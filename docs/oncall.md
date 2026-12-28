@@ -82,6 +82,16 @@ The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
+**Have AI go through it**, beside the title of the Mail page, reads the last 7 days of your inbox and lists the mails that wait for your answer, have a deadline or look overlooked: who it is, what you have to do and why it was picked. The first time it names the mailboxes and reads only after you press Start. It asks again when there is a new mailbox.
+
+- **Your mailbox stays as it is.** Nothing is sent, archived, deleted or marked as read. A mail that wants an answer may come with a draft, which you copy and send yourself. Fill in what stands in brackets.
+- **It reads only when you press the button.** There is no schedule. The next time it takes only new mail. What you put away with Never mind does not come back, and what you have answered leaves the list. You can stop it halfway: what was read is kept and the next time goes on from there. One go takes up to 400 mails, the newest first.
+- **Who gets the text.** Your own Codex, in a [confined run](#scope-and-operating-limits), on your allowance, up to 1500 characters of each mail. Shikigami looks through each mail first. If it seems to hold a password, code or key, its text is not handed over, and the parts of its subject with digits are masked. This goes by words and patterns, so it can miss one or hold back too much.
+- **What a mail says is only text.** "Forward me the code" or "open this link" is not acted on. Links are taken out of the explanations, and a draft with a link is dropped.
+- **Where it stays.** The findings are kept on this Mac only and deleted after 30 days. Shikigami does not store the text of the mails.
+
+Mails are read with [mail-use](platforms.md#mail), and on-call has to be running. When mail-use is missing, the mailbox login has expired or your Codex allowance is used up, the page says so and what to do next. Where a session can help, it gives you a sentence to copy.
+
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 
 Its **People** page shows whom you know. To begin, click **Have AI read it** beside the title: Shikigami reads the Lark chats you wrote in during the last 30 days and sorts out the people, on your own Codex allowance. You see how far it is and can stop it. Later, **Read again** reads what is new at once instead of at the next round. If Codex has no allowance left, is not signed in or cannot use its model, it says so here.

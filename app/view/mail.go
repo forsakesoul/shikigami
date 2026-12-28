@@ -22,7 +22,7 @@ func (m *Model) mailbox() desk.Mailbox {
 func (m *Model) mail() {
 	t := m.T
 	of := func() []desk.Mail { return m.mailbox().Items }
-	column(t.Mail, nil)
+	column(t.Mail, func() { ui.Show(m.hasRound, m.goThrough) })
 	sheet(func() {
 		ui.DynamicOn(func() string { return m.mailbox().Trouble }, func(why string) {
 			if why == "" {
@@ -38,7 +38,22 @@ func (m *Model) mail() {
 				}
 			})
 		})
-		ui.Show(func() bool { return len(of()) == 0 }, func() { nothing(icons.Mail, t.NoMail, t.NoMailSub, nil) })
+		ui.Show(m.hasRound, m.findings)
+		ui.Show(func() bool { return len(of()) == 0 && !m.hasRound() }, func() { nothing(icons.Mail, t.NoMail, t.NoMailSub, nil) })
+		// Nothing at all to show: the same button in the middle.
+		ui.Show(func() bool {
+			r := m.round()
+			return m.hasRound() && len(of()) == 0 && len(r.Items) == 0 && !r.Running
+		}, func() {
+			ui.DynamicOn(func() bool { return m.round().Last.IsZero() || m.round().Stopped }, func(fresh bool) {
+				if fresh {
+					nothing(icons.Mail, t.Round.Never, t.Round.NeverSub, m.goThrough)
+					return
+				}
+				nothing(icons.CircleCheck, t.Round.Clear, t.Round.ClearSub, m.goThrough)
+				ui.Text(m.standing).Style(small, s.TextAlign(s.Center), s.AlignSelf(s.Center))
+			})
+		})
 		ui.Show(func() bool { return len(of()) > 0 }, func() {
 			section(t.MailWaits, func() {
 				ui.For(of, func(x desk.Mail) string { return x.ID }, func(x desk.Mail) {

@@ -4,6 +4,7 @@
 //
 // The user's own sessions, which are handed a chat on purpose, are not run from here.
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -103,7 +104,7 @@ const text = (file: string) => { try { return readFileSync(file, "utf8"); } catc
 /** The program goes on when the service is started anew, and leaves its exit code. The end takes everything with it that it started. */
 const SCRIPT = 'd=$1; shift; ( sleep ' + LIFE_S + '; rm -f "$d/prompt"; kill -9 0 ) & "$@" <"$d/prompt" >"$d/out" 2>"$d/err"; c=$?; rm -f "$d/prompt"; echo $c >"$d/part"; mv "$d/part" "$d/code"; kill -9 0';
 
-/** Takes the commands of `ocs` that a draft needs and answers as it does: spawn, resume, status, result and cancel. */
+/** Takes the commands of `ocs` that a draft needs and answers as it does: spawn, resume, status, result and cancel; and drop, which leaves nothing of a run that is over. */
 export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
   const dirOf = (id: string | undefined) => { if (id === undefined || !ID.test(id)) throw Error("No such run"); return join(placeOf(env()), "runs", id); };
   const look = (id: string) => {
@@ -118,17 +119,19 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
     if (good && code === "0") return { ...more, state: "ended", code: 0, reply: told.reply };
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : whyNot(told, text(join(dir, "err"))) };
   };
-  const start = (id: string, prompt: string, how: { session?: string; keep?: boolean }) => {
+  /** schema: what the answer has to look like, as JSON. */
+  const start = (id: string, prompt: string, { schema, ...how }: { session?: string; keep?: boolean; schema?: string }) => {
     const e = env(), bin = codexPath(e), dir = dirOf(id);
     if (bin === null) throw new NotStarted("start");
     if (existsSync(dir)) throw Error("There is such a run already");
     let args: string[] | null, own: NodeJS.ProcessEnv;
-    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), how); } catch { throw new NotStarted("start"); }
+    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
     if (args === null) throw new NotStarted("old");
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
     // The text goes in by a file: arguments show in the list of processes.
     writeFileSync(join(dir, "prompt"), prompt, { mode: 0o600 });
+    if (schema) writeFileSync(join(dir, "schema.json"), schema, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
     const p = spawn("/bin/sh", ["-c", SCRIPT, "shikigami-run", dir, bin, ...args], { cwd: join(dir, "empty"), env: own, detached: true, stdio: "ignore" });
     p.on("error", () => {});
@@ -148,10 +151,11 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
       rmSync(join(dir, "prompt"), { force: true });
       return look(first!);
     }
+    if (op === "drop") { if (look(first!).state !== "running") rmSync(dirOf(first), { recursive: true, force: true }); return { id: first }; }
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
-    const id = flag("--run-id"), prompt = args.slice(end + 1).join(" ");
+    const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
-    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep") });
+    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep"), ...(schema ? { schema } : {}) });
     const before = look(first!);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
     return start(id, prompt, { session: before.session as string });
@@ -165,3 +169,25 @@ function tidy(env: NodeJS.ProcessEnv): void {
   try { for (const f of readdirSync(sessions, { recursive: true }) as string[]) if (f.endsWith(".jsonl") && old(join(sessions, f), 2 * DAY)) rmSync(join(sessions, f), { force: true }); } catch { /* none yet */ }
 }
 export const confined = confinedRuns();
+
+/** slow: no answer in time. */
+export type Refusal = RunTrouble | "slow" | "stopped";
+export type Answer = { ok: true; text: string } | { ok: false; why: Refusal };
+export type Asker = (prompt: string, schema: object, signal: AbortSignal) => Promise<Answer>;
+/** One question that is waited for. Nothing of it stays on the disk. */
+export function asking(run = confined, patienceMs = 5 * 60_000): Asker {
+  return async (prompt, schema, signal) => {
+    if (signal.aborted) return { ok: false, why: "stopped" };
+    const id = randomUUID(), until = Date.now() + patienceMs;
+    try { run("spawn", "--run-id", id, "--schema", JSON.stringify(schema), "--", prompt); } catch (e) { return { ok: false, why: troubleOf(e) }; }
+    try {
+      for (;;) {
+        const r = run("result", id);
+        if (r.state === "ended") return { ok: true, text: r.reply };
+        if (r.state !== "running") return { ok: false, why: r.trouble ?? "failed" };
+        if (signal.aborted || Date.now() > until) { run("cancel", id); return { ok: false, why: signal.aborted ? "stopped" : "slow" }; }
+        await Bun.sleep(300);
+      }
+    } finally { try { run("drop", id); } catch { /* gone already */ } }
+  };
+}

@@ -14,7 +14,7 @@ import { WAKE_SPEC, parseTtl, wakeCommand, wakeCommands, type Sent, type WakeCli
 import { cliRunner } from "../run.ts";
 import type { About } from "../../wake.ts";
 import type { CliRun } from "../types.ts";
-import { MAIL_CHAT, MAIL_GID_RE, accounts, day, inboxTop, isObject, line, mailCliPath, mailId, mailJson, mailThread, refuseMail, showMail, type Json } from "./chat.ts";
+import { MAIL_CHAT, MAIL_GID_RE, accounts, day, inboxTop, isObject, line, mailCliPath, mailId, mailJson, mailThread, refuseMail, sentPath, showMail, type Json } from "./chat.ts";
 
 export const MAIL_SPEC = { ...WAKE_SPEC, value: [...WAKE_SPEC.value, "from", "subject", "account"] } as const;
 
@@ -69,7 +69,6 @@ async function account(run: CliRun, named: string | undefined, flag: string, T: 
   return hit.id;
 }
 
-const SENT_NAME = /^(?:sent|sent[ -](?:messages|items|mail)|已发送|已发送邮件|已发送消息|已发邮件|已傳送|寄件備份|送信済み(?:メール)?)$/i;
 const same = (a: unknown, b: string) => String(a ?? "").replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 interface SentBox { path: string; top: number }
@@ -79,12 +78,8 @@ const recentSent = async (run: CliRun, chat: string, path: string) => {
 };
 /** The Sent folder and its newest UID, read before sending; null when there is none to be found. */
 async function sentBox(run: CliRun, chat: string): Promise<SentBox | null> {
-  const f = mailJson(await run(["email", "folders", "--account-id", chat, "--json"]));
-  if (!f.ok || !Array.isArray(f.value.folders)) return null;
-  const folder = f.value.folders.filter(isObject).find((x) => /\\Sent\b/i.test(String(x.attributes ?? "")) ||
-    SENT_NAME.test(String(x.name ?? "").split(/[/.]/).pop() ?? ""));
-  const path = folder?.path ?? folder?.name;
-  if (typeof path !== "string" || path === "") return null;
+  const path = await sentPath(run, chat);
+  if (path === null) return null;
   const rows = await recentSent(run, chat, path);
   return rows === null ? null : { path, top: Math.max(0, ...rows.map((x) => x.uid)) };
 }
