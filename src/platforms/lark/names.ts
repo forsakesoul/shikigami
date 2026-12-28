@@ -7,8 +7,9 @@ import { clean, key } from "./duty.ts";
 /** The user wants no nickname: the plain name. */
 export const PLAIN = "-";
 const HAN = /\p{Script=Han}/u, WIDE = /[^\x00-\u{24f}]/u;
-const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const finds = (name: string, all = "") => new RegExp(WIDE.test(name) ? escaped(name) : "(?<![\\p{L}\\p{N}])" + escaped(name) + "(?![\\p{L}\\p{N}])", "iu" + all);
+export const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A Latin name is a word of its own, also right beside Chinese or Japanese: "找Nora吧". */
+export const finds = (name: string, all = "") => new RegExp(WIDE.test(name) ? escaped(name) : "(?<![\\p{Script=Latin}\\p{N}])" + escaped(name) + "(?![\\p{Script=Latin}\\p{N}])", "iu" + all);
 export const says = (text: string, name: string): boolean => name !== "" && finds(name).test(text);
 
 /** Good enough for a nickname: short, no pronoun, nothing said in anger. */

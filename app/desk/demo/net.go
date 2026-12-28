@@ -121,6 +121,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 
 // unasked takes those who are settled out of the questions.
 func unasked(x *desk.Net, keys []string) {
+	x.Org.Orphans = slices.DeleteFunc(slices.Clone(x.Org.Orphans), func(q desk.Orphans) bool { return slices.Contains(keys, q.Keys[0]) })
 	var left []desk.Settle
 	for _, q := range x.Org.Asks {
 		q.Keys = slices.DeleteFunc(slices.Clone(q.Keys), func(k string) bool { return slices.Contains(keys, k) })
@@ -227,6 +228,12 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			set(side, desk.Part{What: "mention", Text: a.Text, Sure: true, By: "said"})
 		}
 		x.Nicks = slices.DeleteFunc(slices.Clone(x.Nicks), func(n desk.Nick) bool { return n.Text == a.Text })
+	case desk.NoteHeir:
+		for i := range x.People {
+			if l := x.People[i].Loose; l != nil && strings.Join(l.IDs, ",") == a.ID {
+				x.People[i].Loose = nil
+			}
+		}
 	case desk.NoteLink:
 		k, _ := at(a.ID)
 		if k == nil {

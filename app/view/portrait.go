@@ -1,6 +1,12 @@
 package view
 
 import (
+	"bytes"
+	"image"
+	"image/draw"
+	_ "image/jpeg"
+	_ "image/png"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -14,6 +20,43 @@ type pictures interface {
 }
 
 var meTone = tone{s.LightDark(s.Hex("#ffffff"), s.Hex("#1b1c20")), s.LightDark(s.Hex("#1c1f26"), s.Hex("#eceef2"))}
+
+var goneTone = tone{s.LightDark(s.Hex("#7b8088"), s.Hex("#9a9fa8")), s.LightDark(s.Hex("#e9ebee"), s.Hex("#33363d"))}
+
+// gone tells whether somebody left the company: by the key of the account, or
+// by their ID when work is all the user has with them.
+func (m *Model) gone(key string) bool {
+	if m.web().Gone[key] != "" {
+		return true
+	}
+	k := m.owner(key)
+	return k.Left != "" && k.ID == key && !k.In(desk.Life) && !k.In(desk.Fans)
+}
+
+// goneMark stands beside the name of who left.
+func (m *Model) goneMark(key string) {
+	ui.Show(func() bool { return m.gone(key) }, func() { pill(m.T.Net.Left, goneTone) })
+}
+
+// likewise is a picture, without its colors for who left.
+func (m *Model) likewise(file string, gone bool) *ui.Bitmap {
+	if !gone || file == "" {
+		return m.bitmap(file)
+	}
+	b, seen := m.bitmaps["gray "+file]
+	if !seen {
+		b = m.bitmap(file)
+		if from, ok := m.svc.(pictures); ok {
+			if img, _, err := image.Decode(bytes.NewReader(from.Picture(file))); err == nil {
+				pale := image.NewGray(img.Bounds())
+				draw.Draw(pale, pale.Bounds(), img, img.Bounds().Min, draw.Src)
+				b = ui.NewBitmap(pale)
+			}
+		}
+		m.bitmaps["gray "+file] = b
+	}
+	return b
+}
 
 // owner is the person behind the key of an account.
 func (m *Model) owner(key string) desk.Known {
@@ -61,11 +104,11 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 	type shown struct {
 		file       string
 		work, life bool
-		fans       bool
+		fans, gone bool
 	}
 	of := func() shown {
 		k := m.owner(key)
-		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != ""}
+		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != "", m.gone(key)}
 	}
 	radius := size / 2
 	if group {
@@ -75,7 +118,7 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 	e.Children(func() {
 		defer rim(size, radius)
 		ui.DynamicOn(of, func(x shown) {
-			if b := m.bitmap(x.file); b != nil {
+			if b := m.likewise(x.file, x.gone); b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(radius))
 				return
 			}
@@ -83,6 +126,8 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 			switch {
 			case key == "me":
 				t = meTone
+			case x.gone:
+				t = goneTone
 			case x.work && x.life:
 				t = tone{s.Palette.Text, s.Transparent}
 			case x.work:
@@ -101,7 +146,7 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 				break
 			}
 			ui.Box().Style(s.Width(size), s.Height(size), s.Background(t.tint), s.Align(s.Center), s.Justify(s.Center)).Draw(func(p *ui.Painter, r ui.Rect) {
-				if x.work && x.life && key != "me" {
+				if x.work && x.life && !x.gone && key != "me" {
 					p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W / 2, H: r.H}, circleInk[desk.Life].tint, 0)
 					p.Fill(ui.Rect{X: r.X + r.W/2, Y: r.Y, W: r.W / 2, H: r.H}, circleInk[desk.Work].tint, 0)
 				}

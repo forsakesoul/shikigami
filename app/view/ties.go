@@ -19,6 +19,9 @@ type ties map[string]tie
 func tied(people []desk.Known, me []desk.Part) ties {
 	owner, out := map[string]string{"me": "me"}, ties{}
 	for _, k := range people {
+		if k.Left != "" {
+			continue // has no place in it any more
+		}
 		for _, x := range k.Sides {
 			owner[x.Key] = k.ID
 		}
@@ -31,7 +34,7 @@ func tied(people []desk.Known, me []desk.Part) ties {
 	add("me", desk.Side{Parts: me}.Of("boss"))
 	for _, k := range people {
 		for _, x := range k.Sides {
-			if x.App == "lark" {
+			if x.App == "lark" && k.Left == "" {
 				add(k.ID, x.Of("boss"))
 			}
 		}

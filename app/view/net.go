@@ -46,6 +46,7 @@ type webbing struct {
 	unseen *ui.Signal[int]             // who found no room in the graph
 	worker *ui.Signal[string]          // the session whose chats show; none: those of the person
 	rows   *ui.Signal[int]             // 1: the sessions as a list
+	toLeft bool                        // the list opens at who left the company
 }
 
 // told is the last change, as the page of people says it.
@@ -57,7 +58,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0)}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false}
 	m.openCard = ""
 	m.told.Set(told{})
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
@@ -98,7 +99,7 @@ func (m *Model) net() {
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
-						ui.Show(func() bool { return len(w.here()) > 0 }, w.graph, none)
+						ui.Show(func() bool { return len(w.drawable())+w.leavers() > 0 }, w.graph, none)
 					}
 				})
 				w.speak()
@@ -421,7 +422,7 @@ func (w *webbing) speak() {
 
 // progress is about how many of those from work something is noted.
 func (w *webbing) progress() (known, all int) {
-	for _, k := range w.web().People {
+	for _, k := range staying(w.web().People) {
 		for _, x := range k.Sides {
 			if x.Circle != desk.Work {
 				continue
@@ -543,6 +544,8 @@ func (w *webbing) uncounted(n desk.Net) string {
 // ringName is what stands on a ring, and over those of it in the list.
 func (w *webbing) ringName(ring int, n desk.Net) string {
 	switch {
+	case ring == ringLeft:
+		return w.T.Net.Left
 	case ring == 1:
 		return w.T.Net.OftenIs(n.Counted.Often)
 	case ring == 0 && n.Counted.State == "done":
