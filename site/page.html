@@ -107,6 +107,31 @@
   </div></div>
 </section>
 
+<section id="session" class="act" data-shape="bubble" data-day="1" data-time="02:30" data-x="0.48" data-y="0.05" data-size="0.92">
+  <div class="col">
+    <h2>{{sessionH}}</h2>
+    <p class="lead">{{sessionP}}</p>
+    <div class="says"><button type="button" data-side="chat" aria-pressed="true">{{sideChat}}</button><button type="button" data-side="session" aria-pressed="false">{{sideSession}}</button></div>
+    <div class="flip" id="flip">
+      <div class="chat">
+        <p class="bar"><b>{{chatName}}</b><span>{{note}}</span></p>
+        <div class="log pair"><p><span>{{c1}}</span></p><p class="me"><span>{{c2}}</span></p></div>
+      </div>
+      <div class="term" inert>
+        <p class="bar"><b>{{chatName}}</b><span>Claude Code</span></p>
+        <ol>
+          <li class="woke">{{s1}}</li>
+          <li class="run">grep -n " 500 " logs/login.log</li>
+          <li class="go">{{s2}}</li>
+          <li class="ask"><b>{{me}}</b> {{s3}}</li>
+          <li class="go">{{s4}}</li>
+        </ol>
+      </div>
+    </div>
+    <p class="small">{{sessionNote}}</p>
+  </div>
+</section>
+
 <section id="wake" class="act long" data-shape="prompt" data-day="1" data-time="03:40" data-x="0.48" data-y="0.05" data-size="0.92">
   <div class="pin"><div class="col">
     <h2>{{wakeH}}</h2>
