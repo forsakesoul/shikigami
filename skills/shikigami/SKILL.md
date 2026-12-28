@@ -98,6 +98,7 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
   that needs its length.
 - Lost the rules of a group? `shikigami lark party rules <oc_chat>` prints them.
 - The user does not want to be woken for "收到" or "我查下" in a chat: `shikigami lark party acks <oc_chat> skip` (`wake` undoes it).
+- The user does not want one wake for every "改好了" or "deployed": `shikigami lark party results <oc_chat> 5` collects such replies for up to 5 minutes (1-15; `now` undoes it). Questions and trouble still come at once.
 - Whether "[sent by AI]" goes in front is the user's setting (App > Settings). It is added by itself: never write it. For one
   group: `shikigami lark party label <oc_chat> on|off|default`.
 - Never deny that an AI writes. If somebody seriously asks, send nothing and tell the user.

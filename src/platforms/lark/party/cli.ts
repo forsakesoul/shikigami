@@ -20,10 +20,11 @@ import { larkMessages } from "../i18n.ts";
 import { autostartState, disableAutostart, enableAutostart, type AutostartPlan } from "../../../lan-autostart.ts";
 import { pollerLogPath, readState, updateState } from "../../../wake.ts";
 import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiTypeLike, larkCliRunner, larkDir, parseLarkJson, isExternalChatError, larkExtRunner, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
+import { MAX_HOLD } from "./results.ts";
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
   noteRefused, looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
-  guidance, meantBy, noteReaction, setAcks,
+  guidance, meantBy, noteReaction, setAcks, setHold,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
 
@@ -71,7 +72,7 @@ export function partyNoteText(lang: Locale): PartyNoteText {
 
 /** What each command takes. The only list: ../cli.ts leaves the flags of `party` to it. */
 export const PARTY_FLAGS: Record<string, string[]> = {
-  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], acks: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
+  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], acks: [], results: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
 };
 
 /** `shikigami lark party …`: a Lark group to work through one issue, each person (and their agent) as themselves. */
@@ -147,6 +148,13 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       if (rest.length !== 3 || !["wake", "skip"].includes(rest[2]!)) throw new Error(L.usage);
       setAcks(chat, rest[2] === "skip", env);
       console.log(L.partyAcksSet(chat, rest[2] === "skip"));
+      return;
+    }
+    if (action === "results") {
+      const n = rest[2] === "now" ? null : Number(rest[2]);
+      if (rest.length !== 3 || (n !== null && (!Number.isInteger(n) || n < 1 || n > MAX_HOLD))) throw new Error(L.usage);
+      if (!setHold(chat, n, env)) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
+      console.log(L.partyResultsSet(chat, n));
       return;
     }
     if (action === "rules" || action === "label") {
@@ -735,7 +743,8 @@ function watching(m: PartyMember, state: LarkState, L: PartyMessages): string {
   return h?.owner === m.owner && h.state === "offline" ? L.partyStateGone : L.partyStateOn;
 }
 export function memberLine(m: PartyMember, sends: number, L: PartyMessages, promises = 0, loop = false, state?: LarkState): string {
-  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "", m.words !== undefined ? "--words " + m.words.join(",") : "",
+  const hold = state === undefined ? undefined : party(state).holds?.[m.chat];
+  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "", m.words !== undefined ? "--words " + m.words.join(",") : "", hold !== undefined ? L.partyResultsTag(hold) : "",
     m.bots !== undefined ? L.partyBotsTag(m.bots) : "", m.keep === true ? L.partyKeep : L.partyActive(new Date(m.active).toLocaleString()),
     m.trusted !== undefined ? L.partyTrustedTag + (promises > 0 ? "  " + L.partyPromisesTag(promises) : "")
       : loop ? L.partyLoopStopped : sendLimit(m) === Infinity ? "" : sends >= sendLimit(m) ? L.partyLoopPaused(sendLimit(m), hourlyGuard(m)) : L.partyLoop(sends, sendLimit(m))].filter((s) => s !== "").join("  ");

@@ -1,5 +1,6 @@
 import { investigationHint } from "../investigation.ts";
 import { isAck } from "./acks.ts";
+import { isQuestion, isResult } from "./results.ts";
 export { selfNameHits } from "../self-name.ts";
 import {control, covered, enqueue, held, heldBy, isAnswer, markHuman, unspeak} from "../routing.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
@@ -112,7 +113,7 @@ export function setLimit(chat: string, limit: number | null, env: NodeJS.Process
 }
 
 /** What people said to each other in an --all group, kept until it is worth a wake. */
-interface Kept { message: LarkMessage; kind: WakeKind }
+interface Kept { message: LarkMessage; kind: WakeKind; /** Only a result, kept because the user wants that here (`party results`). */ held?: true; /** Its own words, when the topic stands before them. */ words?: string }
 const KEPT = 30, KEPT_BYTES = 1500;
 
 export interface PartyState {
@@ -140,13 +141,15 @@ export interface PartyState {
   /** chat → an unfinished run of messages in an --all group: its newest id, when that one and the first were seen. */
   settle: Record<string, { id: string; at: number; first: number }>;
   /** chat → messages that can wait, and since when: they go out together, or with the next wake. */
-  later?: Record<string, { at: number; items: Kept[] }>;
+  later?: Record<string, { at: number; items: Kept[]; /** When they go out at the latest. */ until?: number }>;
   /** chat → what we asked there last. */
   waits?: Record<string, Wait>;
   /** chat → the shape of our last longer messages there. */
   shapes?: Record<string, Shape[]>;
   /** Chats where a mere "got it" wakes nobody (`party acks <chat> skip`): for the group's session and for watches there. */
   quietAcks?: string[];
+  /** chat → for how many minutes replies that only report a result are collected there. */
+  holds?: Record<string, number>;
   /** The user's names, as Lark shows them. */
   names?: string[];
   /** chat → when our agent started each send in the last hour (--all groups: at most LOOP_LIMIT per rolling hour). */
@@ -211,6 +214,17 @@ export const toAll = (m: LarkMessage): boolean => mentionsOf(m).some((x) => x.id
 export const skipsAck = (state: LarkState, chat: string, m: LarkMessage): boolean => party(state).quietAcks?.includes(chat) === true && isAck(m.content ?? "");
 export function setAcks(chat: string, skip: boolean, env: NodeJS.ProcessEnv): void {
   updateState(env, (state) => { const p = party(state), rest = (p.quietAcks ?? []).filter((x) => x !== chat); p.quietAcks = skip ? [...rest, chat] : rest; });
+}
+
+/** Collect replies that only report a result for so many minutes; null: they wake at once again, with what is kept. False when this machine has not joined the group. */
+export function setHold(chat: string, minutes: number | null, env: NodeJS.ProcessEnv, now = Date.now()): boolean {
+  return updateState(env, (state) => {
+    const p = party(state), { [chat]: _, ...rest } = p.holds ?? {}, kept = p.later?.[chat];
+    if (!p.members.some((m) => m.chat === chat)) return false;
+    p.holds = minutes === null ? rest : { ...rest, [chat]: minutes };
+    if (kept?.items.some((x) => x.held)) kept.until = Math.min(kept.until ?? Infinity, now + (minutes ?? 0) * 60_000);
+    return true;
+  });
 }
 
 export type WakeKind = "mention" | "reply" | "message";
@@ -480,7 +494,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
   const report: PartyReport = { delivered: 0, failed: 0, members: 0, errors: [], unread: [], settling: 0 };
   const expired = updateState(env, (state) => {
     const p = party(state);
-    const gone = p.members.filter((m) => m.keep !== true && now() - m.active > PARTY_IDLE_MS);
+    const gone = p.members.filter((m) => m.keep !== true && now() - m.active > PARTY_IDLE_MS && !p.later?.[m.chat]?.items.length);
     p.members = p.members.filter((m) => !gone.includes(m));
     for (const m of gone) forgetChat(p, m.chat);
     return gone;
@@ -556,7 +570,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
           if (name && !p.names?.includes(name)) p.names = [name, ...(p.names ?? [])].slice(0, 3);
           if (m.deleted !== true && asks(plainText(m))) {
             const to = listed.find((x) => x.message_id === m.reply_to)?.sender?.id, of = mentionsOf(m).flatMap((x) => (x.id?.startsWith("ou_") ? [x.id] : []));
-            p.waits = { ...p.waits, [chat]: { at: larkTime(m.create_time) ?? now(), of: [...of, ...(to !== undefined && to !== self ? [to] : [])] } };
+            p.waits = { ...p.waits, [chat]: { at: larkTime(m.create_time) ?? now(), of: [...of, ...(to !== undefined && to !== self ? [to] : [])], ...(isQuestion(plainText(m)) ? {} : { q: false }) } };
           }
           const shape = shapeOf(m);
           if (shape !== null) p.shapes = { ...p.shapes, [chat]: withShape(p.shapes?.[chat], shape) };
@@ -593,9 +607,9 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
       batch.push({ message: orphan(message, claim, went), kind });
       batch.sort((a, b) => num(a.message.message_position)! - num(b.message.message_position)!);
     }
-    if (current !== undefined && canKeep(deps, chat, batch, self)) keep(deps, chat, batch.splice(0));
+    if (current !== undefined && canKeep(deps, chat, batch, self, listed)) keep(deps, chat, batch.splice(0));
     const later = party(readState(env)).later?.[chat], kept = (later?.items ?? []).filter((x) => !listed.some((m) => m.message_id === x.message.message_id && m.deleted === true));
-    const due = later !== undefined && (now() - later.at >= (deps.digestMs ?? 0) || later.items.length >= KEPT);
+    const due = later !== undefined && (now() >= (later.until ?? later.at + (deps.digestMs ?? 0)) || later.items.length >= KEPT);
     const waits = batch.length > 0 && current !== undefined && unsettled(deps, chat, batch);
     if (waits === true) {
       reached = beforeBatch;
@@ -621,20 +635,36 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
   return report;
 }
 
-/** Do all of these ask nothing of us? */
-function canKeep(deps: PartyPollDeps, chat: string, batch: readonly Kept[], self: string): boolean {
-  if (!deps.digestMs || batch.length === 0) return false;
-  const p = party(readState(deps.env)), member = p.members.find((x) => x.chat === chat);
-  return batch.every(({ message: m, kind }) => kind === "message" && wordsIn(m, member).length === 0 && !pressing({ text: plainText(m), from: m.sender?.id,
-    toOthers: mentionsOf(m).some((x) => x.id?.startsWith("ou_") && x.id !== self) || typeof m.reply_to === "string" }, p.names ?? [], p.waits?.[chat], deps.now()));
+/** Do all of these ask nothing of us? Notes which are results that the user wants collected. */
+function canKeep(deps: PartyPollDeps, chat: string, batch: Kept[], self: string, listed: readonly LarkMessage[]): boolean {
+  const p = party(readState(deps.env)), member = p.members.find((x) => x.chat === chat), hold = p.holds?.[chat];
+  if ((!deps.digestMs && hold === undefined) || batch.length === 0) return false;
+  const chatter = ({ message: m, kind }: Kept) => !!deps.digestMs && kind === "message" && wordsIn(m, member).length === 0 && !pressing({ text: plainText(m), from: m.sender?.id,
+    toOthers: mentionsOf(m).some((x) => x.id?.startsWith("ou_") && x.id !== self) || typeof m.reply_to === "string" }, p.names ?? [], p.waits?.[chat], deps.now());
+  const result = ({ message: m, kind, words }: Kept) => {
+    if (hold === undefined || kind === "message" || typeof m.reply_to !== "string" || m.sender_gone !== undefined || toAll(m) || wordsIn(m, member).length > 0) return false;
+    if (m.msg_type !== undefined && m.msg_type !== "text" && m.msg_type !== "post") return false;
+    // Whoever asked a question waits for the answer, however short it is.
+    const quoted = listed.find((x) => x.message_id === m.reply_to), wait = p.waits?.[chat];
+    if ((quoted !== undefined && isQuestion(plainText(quoted))) || p.asks.some((a) => a.id === m.reply_to)) return false;
+    if (wait !== undefined && wait.q !== false && deps.now() - wait.at < WAIT_MS && (wait.of.length === 0 || (m.sender?.id !== undefined && wait.of.includes(m.sender.id)))) return false;
+    return isResult(unmark(words ?? plainText(m)));
+  };
+  const held = batch.map(result);
+  if (!batch.every((x, i) => held[i] || chatter(x))) return false;
+  held.forEach((yes, i) => { if (yes) batch[i] = { ...batch[i]!, held: true }; });
+  return true;
 }
 /** In the state file, so that they are there after a restart and for whichever session follows the group then. */
 function keep(deps: PartyPollDeps, chat: string, batch: readonly Kept[]): void {
   updateState(deps.env, (state) => {
-    const p = party(state), old = p.later?.[chat];
-    const fresh = batch.filter((x) => !old?.items.some((o) => o.message.message_id === x.message.message_id)).map(({ message: m, kind }) => ({ kind, message: {
+    const p = party(state), old = p.later?.[chat], digest = deps.digestMs ?? 0, now = deps.now();
+    const fresh = batch.filter((x) => !old?.items.some((o) => o.message.message_id === x.message.message_id)).map(({ message: m, kind, held }) => ({ kind, ...(held ? { held } : {}), message: {
       message_id: m.message_id, chat_id: m.chat_id, content: clip(plainText(m), KEPT_BYTES), message_position: m.message_position, create_time: m.create_time, msg_type: m.msg_type, sender: m.sender, reply_to: m.reply_to } as LarkMessage }));
-    if (fresh.length > 0) p.later = { ...p.later, [chat]: { at: old?.at ?? deps.now(), items: [...(old?.items ?? []), ...fresh] } };
+    if (fresh.length === 0) return;
+    // The first that is due takes the others along: nothing waits longer because something came after it.
+    const until = Math.min(old === undefined ? Infinity : old.until ?? old.at + digest, ...fresh.map((x) => now + (x.held ? (p.holds?.[chat] ?? 0) * 60_000 : digest)));
+    p.later = { ...p.later, [chat]: { at: old?.at ?? now, items: [...(old?.items ?? []), ...fresh], until } };
   });
 }
 /** They were handed over. What was kept meanwhile stays. */
@@ -693,7 +723,7 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
   };
   const listed = await list("+chat-messages-list", "--chat-id", chat);
   if (listed === null) return;
-  const mine = new Set(state.mine), threads = { ...before?.threads }, batch: Array<{ message: LarkMessage; kind: WakeKind }> = [], all: LarkMessage[] = [], own: string[] = [];
+  const mine = new Set(state.mine), threads = { ...before?.threads }, batch: Kept[] = [], all: LarkMessage[] = [], own: string[] = [];
   const roots = new Map(listed.flatMap((m) => (typeof m.thread_id === "string" && THREAD_ID_RE.test(m.thread_id) ? [[m.thread_id, m] as const] : [])));
   let again = false;
   const older = Object.entries(threads).filter(([id, t]) => !roots.has(id) && now() - t.at < TOPIC_LIVE_MS).sort((a, b) => b[1].at - a[1].at).slice(0, TOPICS).map(([id]) => id);
@@ -722,10 +752,10 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
       const claim = kind === null ? undefined : claimed(deps, member, [m.reply_to, root?.message_id, said.at(-1)?.message_id]), went = claim === undefined ? "group" : await wakeSender(deps, member, m, claim, true, report);
       if (went === "retry") again = true;
       if (went === "retry" || went === "done") continue;
-      if (kind !== null) { batch.push({ message: { ...(claim === undefined ? m : orphan(m, claim, went)), content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind }); all.push(...replies); }
+      if (kind !== null) { batch.push({ message: { ...(claim === undefined ? m : orphan(m, claim, went)), content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind, words: plainText(m) }); all.push(...replies); }
     }
   }
-  if (canKeep(deps, chat, batch, self)) keep(deps, chat, batch.splice(0));
+  if (canKeep(deps, chat, batch, self, [...listed, ...all])) keep(deps, chat, batch.splice(0));
   if (batch.length > 0) {
     const later = party(readState(env)).later?.[chat];
     if ((await deliverTo(deps, await stillOpen(deps, [...(later?.items ?? []), ...batch], all, self, chat), member, report, false, false, all)) === "retry") return;
@@ -872,7 +902,7 @@ async function withOrigins<T extends { message: LarkMessage }>(run: LarkRun, ite
 }
 
 /** Same rules as watches: in flight before the dm, only exit 1 / no spawn retried, never resent. */
-async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: LarkMessage; kind: WakeKind }>, member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = []): Promise<"done" | "retry"> {
+async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = []): Promise<"done" | "retry"> {
   const keyOf = (m: LarkMessage) => "p:" + String(m.message_id) + "@" + member.chat;
   // Already handed over, or in flight (a crashed poller's unknown outcome): never again.
   const taken = updateState(deps.env, (state) => {
@@ -916,7 +946,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
   const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
-  const code = await deps.deliver(member.owner, partyBatchNote(items, { ...member, label }, text, brief, people, kept), kept);
+  const code = await deps.deliver(member.owner, partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message")), kept);
   const retry = code === null || code === 1;
   const gaveUp = updateState(deps.env, (state) => {
     state.inflight = state.inflight.filter((x) => !keys.includes(x));
@@ -930,7 +960,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
       const wait = party(state).waits?.[member.chat];
-      const last = items.filter((x) => x.kind !== "message" && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
+      const last = items.filter((x) => x.kind !== "message" && x.held !== true && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
       if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
       // Only a wake that surely arrived has told the rules.
       if (code === 0) noteTold(state, member.owner, tells, context, deps.now());
@@ -948,7 +978,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
 }
 
 function forgetChat(p: PartyState, chat: string): void {
-  delete p.cursors[chat]; delete p.polled[chat]; delete p.heard?.[chat]; delete p.sends[chat]; delete p.pending[chat]; delete p.times[chat]; delete p.reacts[chat]; delete p.emojis?.[chat]; delete p.settle[chat]; delete p.turns?.[chat]; delete p.stopped?.[chat]; delete p.topics?.[chat]; delete p.unanswered?.[chat]; delete p.later?.[chat]; delete p.waits?.[chat]; delete p.shapes?.[chat];
+  delete p.cursors[chat]; delete p.polled[chat]; delete p.heard?.[chat]; delete p.sends[chat]; delete p.pending[chat]; delete p.times[chat]; delete p.reacts[chat]; delete p.emojis?.[chat]; delete p.settle[chat]; delete p.turns?.[chat]; delete p.stopped?.[chat]; delete p.topics?.[chat]; delete p.unanswered?.[chat]; delete p.later?.[chat]; delete p.waits?.[chat]; delete p.shapes?.[chat]; delete p.holds?.[chat];
   if (p.quietAcks !== undefined) p.quietAcks = p.quietAcks.filter((x) => x !== chat);
 }
 
