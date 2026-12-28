@@ -23,6 +23,8 @@ that `--as user` is added when no `--as` is given and `--format json` is always 
   `chat_mode` p2p, looked up once by the poller) every later message from the other side wakes the owner
   anyway: people answer a DM with plain messages, not quotes (#126). The watch lasts its `--for`, so end it
   with `shikigami lark unwatch` (or send with `--once`) once you have the answer.
+- In a group, these count as an answer too when they come later: a quote of the message that yours replied to, a reply in the
+  topic under it, and a quote of any message by somebody your message @-mentions or answers.
 
 Needs [lark-cli](https://github.com/larksuite/cli) logged in (`lark-cli auth login`). On Windows, Shikigami locates `lark-cli.exe` on PATH or under the official npm installation. Set `OCS_LARK_CLI` to its full executable path for a custom install. Batch wrappers are rejected. Windows reads existing watches, group owners and cursors directly from the same OCS home. Previous Windows builds had no Lark login service to transfer. The macOS on-call login service is separate.
 

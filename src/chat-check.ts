@@ -11,6 +11,9 @@ export function checkProfile(env: NodeJS.ProcessEnv): void {
   }
 }
 
+/** An address and what follows it up to the next space or Chinese character. */
+export const LINK = /\bhttps?:\/\/[^\s\p{Script=Han}，。；！？、）】」]+/giu;
+
 type Item = { id: string; level: string; name: string; flagged: boolean; advice: string; hits?: { line: number; excerpt: string }[] };
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = []): string[] | null {
   if (!/\p{Script=Han}/u.test(text)) return null;
@@ -21,7 +24,7 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
     const draft = join(dir, "message.txt");
     writeFileSync(draft, text, { mode: 0o600 });
     const raw = execFileSync(bin, ["detect", draft, "--chat", "--history", "-", "--json"], {
-      input: JSON.stringify(history.slice(-10)), encoding: "utf8", stdio: ["pipe", "pipe", "ignore"],
+      input: JSON.stringify(history.slice(-10).map(h => h.replace(LINK, "").trim()).filter(h => h !== "")), encoding: "utf8", stdio: ["pipe", "pipe", "ignore"],
       timeout: 10000, env: { PATH: env.PATH ?? process.env.PATH },
     });
     const report = JSON.parse(raw) as { meta: {mode: string}; items: Item[] };

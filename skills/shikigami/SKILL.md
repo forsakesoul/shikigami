@@ -29,7 +29,7 @@ that is not shown here.
 
 | The user wants | Run |
 | --- | --- |
-| This session to follow a group | `shikigami lark party join <oc_chat> --keep --mention-only` (an @ or a reply to the user wakes it); with `--all` instead of `--mention-only`, every message reaches it, talk between others collected for a few minutes |
+| This session to follow a group | `shikigami lark party join <oc_chat> --keep --mention-only` (an @ or a reply to the user wakes it); with `--all` instead of `--mention-only`, every message reaches it, talk between others collected for a few minutes. `--words <a,b,…>` also wakes on a project's name, a branch or a commit id that nobody puts an @ to |
 | A new group to work on one issue | `shikigami lark party new "<title>" --with <name>,<mail>` |
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami lark oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
@@ -84,6 +84,8 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
   sessions. `party send` wants `--checked '<where you looked, and what still uses it>'`. Do not know? Say so.
 - The user wrote in the group: `party send` waits five minutes, and says until when. Do not work around it. You said
   something wrong there? `party send <oc_chat> --fix <om_id of your message> -- "…"` goes out at once.
+  Did the user tell you in this session to send this one message now? Then add `--now`. Never add it by yourself.
+- An @ has to be the member's full name in the group; `party send` refuses a name that is nobody's and names similar ones.
 - Asked whether you still follow a group: `shikigami lark party status <oc_chat>` says so, or why not.
 - You write as the user. Do not promise work, dates or decisions for them. Ask in the group with `--ask`, or ask
   the user.
