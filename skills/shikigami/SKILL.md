@@ -131,6 +131,7 @@ shikigami lark oncall know tag <name> '<boss, client, …>' [off]     # what som
 shikigami lark oncall know card <name|me>      # title, team, whom they report to, city, office, and whether that is the user's office
 shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no]   # '' takes one away
 shikigami lark oncall know org                 # the organisation as far as it is known; "?" = guessed
+shikigami lark oncall know back                # only when the user asks to learn from the whole year: up to 40 model runs a day for weeks
 ```
 
 - When the user tells you who is responsible for something, or that it changed, note it with `know add` so that the other

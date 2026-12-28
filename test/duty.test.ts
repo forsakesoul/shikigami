@@ -43,7 +43,7 @@ test("a reading gives the parts; areas and projects under other names stay one",
   guess("p2", "Blog", "frontend");
   guess("p3", "Shop", "null", "unknown");
   expect(says()).toEqual(["karl: Blog · 前端", "karl: Shop · 后端 · login (接口设计)", "lin: Shop"]);
-  expect(find("Shop · 后端 · login (接口设计)").seen).toBe(2);
+  expect(find("Shop · 后端 · login (接口设计)").seen).toBe(1); // the same day is no second time
   expect(projectNames(desk)).toEqual(["Shop", "Blog"]);
   guess("p2", "Shop", "backend"); // says less than what is known
   guess("p2", null);
