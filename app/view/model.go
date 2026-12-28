@@ -31,6 +31,7 @@ const (
 	pageChats    = "chats"
 	pageSessions = "sessions"
 	pageMail     = "mail"
+	pageDouyin   = "douyin"
 	pagePeople   = "people"
 	pageSettings = "settings"
 )

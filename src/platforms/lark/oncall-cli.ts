@@ -29,6 +29,7 @@ import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
+import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 
 const withWechat = (desk: Desk) => {
   const wechat = wechatDesk();
@@ -52,12 +53,13 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)));
+  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts());
   const desk = withWechat(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
     const serving = desk.serve();
     for (const other of desk.others) if (other instanceof WechatDesk) void other.follow(desk);
+    void followDouyin(desk);
     showScreen(desk);
     return serving;
   }

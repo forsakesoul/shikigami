@@ -48,6 +48,19 @@ export async function inTab<T>(chrome: CliRun, session: string, browser: string,
     return await work(run);
   } finally { await run(["done"]); }
 }
+/** Runs a script that takes a while and ends with an object. It is started and asked for afterwards: a page that is still
+ * settling cuts off a call that waits for its answer. Null when nothing came back within `steps` seconds. */
+export async function evaluateLong(run: CliRun, script: string, deps: Pace, steps = 45): Promise<Json | null> {
+  const started = answer(await run(["eval", "--background", "(() => { window.__shikigami = null; " + script + ".then((r) => { window.__shikigami = r; }, () => { window.__shikigami = { error: 'page' }; }); return { started: true }; })()"]));
+  if (inner(inner(started.data, "result"), "started") !== true) return null;
+  for (let i = 0; i < steps; i++) {
+    await deps.wait(1000);
+    const r = await evaluate(run, "window.__shikigami ? { done: window.__shikigami } : {}");
+    if (r === null) return null;
+    if (isObject(r.done)) return r.done;
+  }
+  return null;
+}
 export const evaluate = async (run: CliRun, script: string): Promise<Json | null> => {
   const v = inner(answer(await run(["eval", "--background", script])).data, "result");
   return isObject(v) ? v : null;

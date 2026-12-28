@@ -1,5 +1,6 @@
 // Douyin, looked at by hand through its creator site: comments under the user's newest works. No private messages.
 import type { Site } from "../check.ts";
+import { GET, HOME } from "./page.ts";
 
 /** Works whose comments are read in one look, one request each. */
 const WORKS = 5;
@@ -7,16 +8,7 @@ const WORKS = 5;
 // of the last 30 days have another list of comments than older ones.
 const script = `(async () => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const get = async (path, params) => {
-  const r = await fetch(path + '?' + new URLSearchParams({ aid: '2906', ...params }), { credentials: 'include', headers: { 'agw-js-conv': 'str' } });
-  if (r.headers.get('x-vc-bdturing-parameters')) return { error: 'challenge' };
-  if (r.status === 401) return { error: 'signed_out' };
-  if (r.status === 429) return { error: 'limited' };
-  if (!r.ok) return { error: 'http' };
-  let v;
-  try { v = JSON.parse(await r.text()); } catch { return { error: 'shape' }; }
-  return v.status_code === 0 ? { v } : { error: v.status_code === 8 ? 'signed_out' : 'http' };
-};
+${GET}
 const list = await get('/aweme/v1/creator/item/list', { cursor: '0', count: '20' });
 if (list.error) return { error: list.error };
 const works = list.v.item_info_list || (list.v.total_count === 0 ? [] : null);
@@ -39,4 +31,4 @@ for (const w of works.filter((w) => Number(w.comment_count) > 0).slice(0, ${WORK
 return { comments };
 })()`;
 
-export const DOUYIN: Site = { id: "douyin", name: { en: "Douyin", zh: "抖音", ja: "抖音（Douyin）", es: "Douyin" }, url: "https://creator.douyin.com/creator-micro/home", script };
+export const DOUYIN: Site = { id: "douyin", name: { en: "Douyin", zh: "抖音", ja: "抖音（Douyin）", es: "Douyin" }, url: HOME, script };
