@@ -1,0 +1,239 @@
+package demo
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
+
+// notes are what is made up about the people.
+var notes = map[string]names{
+	"zh-Hans": {"backend": "后端负责人", "frontend": "前端工程师", "qa": "测试", "design": "设计师", "head": "技术总监", "pm": "产品经理", "ops": "运维", "t1": "账务组", "t2": "星图组", "c1": "杭州", "c2": "成都", "o1": "3 楼", "d1": "账务 · 对账接口", "d2": "星图 · 发布", "friend": "朋友", "sis": "表妹", "met": "大学同学", "about": "一起爬山", "old": "老粉，常问种菜"},
+	"en":      {"backend": "Backend lead", "frontend": "Frontend engineer", "qa": "Tester", "design": "Designer", "head": "Head of engineering", "pm": "Product manager", "ops": "Operations", "t1": "Ledger", "t2": "Starmap", "c1": "Bristol", "c2": "Leeds", "o1": "3rd floor", "d1": "Ledger · reconciliation API", "d2": "Starmap · releases", "friend": "Friend", "sis": "Cousin", "met": "At university", "about": "We go hiking", "old": "Long-time follower, asks about plants"},
+	"ja":      {"backend": "バックエンド責任者", "frontend": "フロントエンド担当", "qa": "テスト担当", "design": "デザイナー", "head": "技術部長", "pm": "プロダクト担当", "ops": "インフラ担当", "t1": "経理チーム", "t2": "スターマップ", "c1": "京都", "c2": "札幌", "o1": "3 階", "d1": "経理 · 照合 API", "d2": "スターマップ · リリース", "friend": "友だち", "sis": "いとこ", "met": "大学で", "about": "一緒に山登り", "old": "昔からのファン、野菜の質問が多い"},
+	"es":      {"backend": "Responsable de backend", "frontend": "Ingeniero de frontend", "qa": "Pruebas", "design": "Diseño", "head": "Directora técnica", "pm": "Producto", "ops": "Operaciones", "t1": "Contabilidad", "t2": "Starmap", "c1": "Valencia", "c2": "Bilbao", "o1": "3.ª planta", "d1": "Contabilidad · API de conciliación", "d2": "Starmap · versiones", "friend": "Amigo", "sis": "Prima", "met": "En la universidad", "about": "Vamos de excursión", "old": "Seguidor de siempre, pregunta por plantas"},
+}
+
+// net is the made-up people of the other pages, and some more.
+func net(scene Scene, now time.Time, lang string) *desk.Net {
+	if scene == Empty {
+		return &desk.Net{}
+	}
+	n, w := cast[lang], notes[lang]
+	said := func(what, text string) desk.Part { return desk.Part{What: what, Text: text, Sure: true, By: "said"} }
+	read := func(what, text string) desk.Part { return desk.Part{What: what, Text: text, By: "read"} }
+	boss := func(key, name string) desk.Part {
+		return desk.Part{What: "boss", Text: name, To: key, Sure: true, By: "book"}
+	}
+	at := func(app, key, name string, parts ...desk.Part) desk.Side {
+		c := map[string]desk.Circle{"lark": desk.Work, "wechat": desk.Life}[app]
+		if c == "" {
+			c = desk.Fans
+		}
+		return desk.Side{Circle: c, App: app, Key: key, Name: name, Parts: parts}
+	}
+	of := func(degree, hours int, sides ...desk.Side) desk.Known {
+		k := desk.Known{ID: sides[0].Key, Name: sides[0].Name, Degree: degree, Sides: sides, Last: now.Add(-time.Duration(hours) * time.Hour)}
+		for i, x := range sides {
+			by := "said"
+			if i == 0 {
+				by = "main"
+			}
+			k.Accounts = append(k.Accounts, desk.Handle{Key: x.Key, App: x.App, Name: x.Name, By: by})
+		}
+		return k
+	}
+	via := func(k desk.Known, id, why string, shared int) desk.Known {
+		k.Via, k.Why, k.Shared = id, why, shared
+		return k
+	}
+	duty := func(k desk.Known, text string, sure bool) desk.Known {
+		k.Sides[0].Duties = []desk.Duty{{Text: text, Sure: sure}}
+		return k
+	}
+	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
+		duty(of(1, 1, at("lark", "p1", n["c1"], said("title", w["backend"]), said("team", w["t1"]), boss("p2", n["c4"]), said("city", w["c1"]), said("near", "yes"), read("tone", "direct")),
+			at("wechat", "wechat:p1w", n["c1"], said("relation", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
+		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("care", "ask"))),
+		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
+		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
+		of(1, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
+		of(1, 30, at("wechat", "wechat:p6", n["c6"], said("relation", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
+		of(1, 44, at("wechat", "wechat:o8", n["o8"], said("relation", w["friend"]))),
+		of(1, 26, at("douyin", "douyin:v1", n["v1"], said("about", w["old"]))),
+		via(of(2, 50, at("lark", "p7", n["p7"], said("title", w["pm"]), said("team", w["t2"]), boss("p2", n["c4"]))), "p2", "boss", 0),
+		via(of(2, 60, at("lark", "o1", n["o1"], read("title", w["qa"]), read("team", w["t1"]))), "p1", "chats", 3),
+		via(of(2, 70, at("lark", "o2", n["o2"], read("team", w["t1"]))), "p1", "chats", 2),
+		via(of(2, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), "p4", "chats", 2),
+		via(of(2, 90, at("lark", "o4", n["o4"])), "p5", "chats", 1),
+		via(of(2, 95, at("douyin", "douyin:v3", n["v3"])), "douyin:v1", "chats", 1),
+	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
+	x.Web = desk.Web{Sessions: []desk.Worker{
+		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
+		{ID: "s3", Name: n["s3"], Project: "ledger", Open: true, CanOpen: true}, {ID: "s5", Name: n["s5"], Project: "starmap", Open: true, CanOpen: true},
+	}, Matters: []desk.Matter{
+		{Chat: "c2", Name: n["c2"], Group: true, Session: "s1", Kind: "follows"}, {Chat: "c1", Name: n["c1"], Session: "s1", Kind: "waits", Who: "p1"},
+		{Chat: "c1", Name: n["c1"], Session: "s3", Kind: "topic", Who: "p1"}, {Chat: "c3", Name: n["c3"], Group: true, Session: "s2", Kind: "follows"},
+		{Chat: "c4", Name: n["c4"], Session: "s2", Kind: "waits", Who: "p2"}, {Chat: "c9", Name: n["c9"], Session: "s2", Kind: "follows", Who: "p4"},
+	}, Pass: []struct{ From, To string }{{"s5", "s2"}}}
+	for i := range x.People {
+		for j := range x.People[i].Sides {
+			if y := &x.People[i].Sides[j]; y.App == "wechat" {
+				y.Learn = &desk.Study{}
+				if y.Key == "wechat:p6" {
+					y.Learn = &desk.Study{On: true, Last: now.Add(-5 * time.Hour)}
+				}
+			}
+		}
+	}
+	return x
+}
+
+func cloneNet(x *desk.Net) *desk.Net {
+	if x == nil {
+		return nil
+	}
+	c := *x
+	c.People, c.Asks, c.Web.Matters = slices.Clone(x.People), slices.Clone(x.Asks), slices.Clone(x.Web.Matters)
+	for i := range c.People {
+		k := &c.People[i]
+		k.Sides, k.Accounts = slices.Clone(k.Sides), slices.Clone(k.Accounts)
+		for j := range k.Sides {
+			k.Sides[j].Parts = slices.Clone(k.Sides[j].Parts)
+		}
+	}
+	return &c
+}
+
+// Note changes the made-up people. Every change is kept, to take it back.
+func (d *Service) Note(ctx context.Context, a desk.Action) (desk.Noted, error) {
+	if err := d.wait(ctx); err != nil {
+		return desk.Noted{}, err
+	}
+	d.mu.Lock()
+	was := cloneNet(d.s.Net)
+	got, err := d.note(a)
+	if err != nil {
+		d.s.Net = was
+	} else if a.Do != desk.NoteUndo && (len(got.Noted) > 0 || a.Do != desk.NoteSay) {
+		d.n++
+		got.Undo = fmt.Sprint("u", d.n)
+		d.before[got.Undo] = was
+	}
+	d.mu.Unlock()
+	if err == nil {
+		d.changed()
+	}
+	return got, err
+}
+
+func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
+	x := d.s.Net
+	at := func(key string) (*desk.Known, *desk.Side) {
+		for i := range x.People {
+			for j := range x.People[i].Sides {
+				if x.People[i].Sides[j].Key == key {
+					return &x.People[i], &x.People[i].Sides[j]
+				}
+			}
+		}
+		return nil, nil
+	}
+	set := func(side *desk.Side, p desk.Part) {
+		side.Parts = slices.DeleteFunc(side.Parts, func(y desk.Part) bool { return y.What == p.What })
+		if p.Text != "" {
+			side.Parts = append(side.Parts, p)
+		}
+	}
+	switch a.Do {
+	case desk.NoteUndo:
+		old, ok := d.before[a.ID]
+		if !ok {
+			return got, desk.ErrExpired
+		}
+		delete(d.before, a.ID)
+		d.s.Net = old
+	case desk.NoteSet:
+		for _, key := range strings.Split(a.ID, ",") {
+			_, side := at(key)
+			if side == nil {
+				return got, errGone
+			}
+			set(side, desk.Part{What: a.Tag, Text: a.Text, Sure: true, By: "said", To: a.Person})
+		}
+	case desk.NoteLink:
+		k, _ := at(a.ID)
+		if k == nil {
+			return got, errGone
+		}
+		h := desk.Handle{Key: a.Tag + ":@" + a.Text, App: a.Tag, Name: a.Text, By: "said"}
+		c := desk.Fans
+		if a.Tag == "wechat" {
+			c = desk.Life
+		}
+		side := desk.Side{Circle: c, App: a.Tag, Key: h.Key, Name: h.Name}
+		if a.Person != "" {
+			o, other := at(a.Person)
+			if o == nil {
+				return got, errGone
+			}
+			side, h = *other, o.Accounts[0]
+			h.By = "said"
+			id := o.ID
+			into := k.ID
+			x.People = slices.DeleteFunc(x.People, func(y desk.Known) bool { return y.ID == id })
+			i := slices.IndexFunc(x.People, func(y desk.Known) bool { return y.ID == into })
+			k = &x.People[i]
+		}
+		k.Sides, k.Accounts, k.Degree = append(k.Sides, side), append(k.Accounts, h), 1
+		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
+	case desk.NotePart:
+		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
+	case desk.NoteUnlink:
+		k, side := at(a.ID)
+		if k == nil || len(k.Sides) < 2 {
+			return got, errGone
+		}
+		one := *side
+		k.Sides = slices.DeleteFunc(k.Sides, func(y desk.Side) bool { return y.Key == a.ID })
+		k.Accounts = slices.DeleteFunc(k.Accounts, func(y desk.Handle) bool { return y.Key == a.ID })
+		x.People = append(x.People, desk.Known{ID: one.Key, Name: one.Name, Degree: 1, Sides: []desk.Side{one}, Accounts: []desk.Handle{{Key: one.Key, App: one.App, Name: one.Name, By: "main"}}})
+	case desk.NoteLearn:
+		_, side := at(a.ID)
+		if side == nil || side.Learn == nil {
+			return got, errGone
+		}
+		side.Learn = &desk.Study{On: a.Text == "on"}
+	case desk.NoteMove:
+		_, side := at(a.ID)
+		if side == nil {
+			return got, errGone
+		}
+		side.Circle = desk.Circle(a.Tag)
+	case desk.NoteSay:
+		// The real service reads the sentence; here it becomes a note.
+		for i := range x.People {
+			k := &x.People[i]
+			if j := slices.IndexFunc(k.Sides, func(y desk.Side) bool { return y.App != "lark" }); j >= 0 && strings.Contains(a.Text, k.Name) {
+				set(&k.Sides[j], desk.Part{What: "about", Text: a.Text, Sure: true, By: "said"})
+				got.Noted = append(got.Noted, struct{ Name, What, Text string }{k.Name, "about", a.Text})
+				return got, nil
+			}
+		}
+		got.Unclear = []string{a.Text}
+	}
+	return got, nil
+}
+
+func find(list []desk.Worker, id string) string {
+	for _, x := range list {
+		if x.ID == id {
+			return x.Name + " · " + x.Project
+		}
+	}
+	return ""
+}

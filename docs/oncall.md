@@ -84,6 +84,8 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 
+Its **People** page shows whom you know: as a graph (a solid line is somebody you know, a dashed one goes through somebody else), as a list where you can change several people at once, and as the organisation. Click a person for their card. Work, private life and your audience stand apart on it, and a click changes any line. What was only read out of chats has a "?" and a ✓ to confirm it. You can also write a sentence such as "Lin is my mother". There is no save button; every change can be undone in the message that follows. **Sources and rules** lists where the notes come from, and holds the rules for tags. WeChat is not read unless you turn on **Learn from WeChat** on somebody's card. Then only your direct chat with them is read: at first the newest 200 messages of the last 90 days at most, later once a day at most. The text goes to the model that writes drafts. It notes what they are to you, their city, where you met, what you talk about and your tone with them, each with a "?", and only on this Mac. On-call uses what you confirmed, and the tone, for that direct WeChat chat, not in groups and not at work. What you said is not changed, and what you cleared does not come back. **Sessions** draws which session is at which chat and with whom, and which session handed a chat over. Click a session to see only its lines, or a chat to hand it to another session, after a question. No messages are shown there. Tone and "Before sending" say how messages to somebody are written and whether you see them first. Private life and audience are never used at work. The page needs a Shikigami from after 0.53. Phones do not have it and are not sent any of it.
+
 Only an app signed by the author of Shikigami may change anything. The signature of the program that started the command is checked again before every change. Any other program sees the state and may open a chat or go back to a [session](sessions.md), as every program of yours can. The exception is a home for trying things: when `SHIKIGAMI_HOME` and `OCS_HOME` are both set and lie outside your real ones, any build may use the switches there.
 
 ### On your phone
@@ -146,11 +148,13 @@ Each person has a card: title, team, whom they report to, city, office, and whet
 
 ```sh
 shikigami lark oncall know card <name|me>
-shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no]   # '' takes one away
+shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
+shikigami lark oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
+shikigami lark oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
 shikigami lark oncall know org        # by team and by who reports to whom; "?" = guessed
 ```
 
-Home addresses are refused. Health, family, pay and opinions of people are not to be noted. A card gives nobody trust and does not change what on-call may agree to.
+Home addresses are refused. Health, family, pay and opinions of people are not to be noted. People outside work (family, friends, fans) are kept apart: "Lin on WeChat is my mother" is on the private side only, gets into no draft for work and is shown to no session. Where one person has several accounts, one they name as their own in a chat ("my Douyin is …") is linked by itself; the same name only makes a question for you, and what you took apart is not linked again. How you write to somebody is learned from what you typed yourself, and your word goes first. A card gives nobody trust and does not change what on-call may agree to.
 
 The text of the chats goes to the model that writes the drafts. The notes stay on this Mac. The model is told to leave out private life, judgements of people and secrets. Entries have no effect on whom you trust. **Stop learning** keeps the notes, **Forget everything** (under the list) deletes them. WeChat is not read.
 

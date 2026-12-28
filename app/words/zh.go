@@ -58,6 +58,7 @@ var zh = Text{
 	},
 	Open: "打开", OpenAgain: "重新打开", Follows: named("跟进「%s」"),
 	Douyin: douyinZh,
+	Net:    netZh,
 	Mail:   "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
 	NoMail: "没有在等的邮件", NoMailSub: "跟会话说「发邮件问一下某某，等回信了接着做」，\n或者「某某来邮件就告诉我」，就会列在这里",
 	NoSubject: "一封邮件", MailStopped: "现在没有在查新邮件，回信来了也不会叫醒会话。", MailStart: "开始查",
@@ -82,7 +83,7 @@ var zh = Text{
 		}
 		return "不到 1 小时后停"
 	},
-	Home: "总览", Chats: "对话", People: "人和标签", Settings: "设置",
+	Home: "总览", Chats: "对话", People: "人脉", Settings: "设置",
 
 	OnDuty: "正在值班", PausedAll: "已全部暂停", Standby: "待命中", FaultTitle: "值班中断了", Trying: "试写中",
 	LookingAfter:    func(n int) string { return fmt.Sprintf("正在接管 %d 个对话", n) },
@@ -223,6 +224,9 @@ var zh = Text{
 
 	Cancel: "取消", Undo: "撤销",
 	Ask: map[desk.Verb]Question{
+		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
+			return "以后这里的新消息会叫醒下面这个会话，原来的会话不再收到。原来会话在这个群里得到的信任不会带过去。"
+		}, Yes: "交过去"},
 		desk.Close: {Title: named("关闭「%s」？"), Body: body("对话记录会留着，随时能从这里开回来。"), Yes: "关闭"},
 		desk.Open:  {Title: named("用默认参数打开「%s」？"), Body: body("它原来启动时带的参数这里不认识，没法照原样打开。对话会接着原来的。"), Yes: "打开"},
 		desk.Agree: {Title: fixed("同意让它这样做？"), Body: body("只对这一次有效。做法变了，它会重新来问。"), Yes: "同意"},
@@ -246,7 +250,7 @@ var zh = Text{
 		desk.AccountRemove: {Title: named("移除「%s」？"), Body: body("这里的评论和草稿会一起删掉。Chrome 里的登录和抖音上的内容不动，以后可以再添加。"), Yes: "移除"},
 		desk.Cover:         {Title: named("接管「%s」？"), Body: body("新消息会用你的账号自动回复。你在聊天里说了话，它会让开五分钟。"), Yes: "接管"},
 	},
-	Done: map[desk.Verb]func(string) string{
+	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
 		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.Later: fixed("明早 9 点再问你"),
 		desk.Cover: named("已接管「%s」"), desk.Hold: named("已暂停「%s」"), desk.TurnOff: named("已关闭「%s」"), desk.Leave: named("不再跟进「%s」"),

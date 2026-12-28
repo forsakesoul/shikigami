@@ -66,7 +66,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -425,4 +425,69 @@ test("the accounts of another site: shown when they are handed in, and covering 
   expect(await act("dy-send", { id: "c", text: "thanks" })).toEqual({ id: 1, ok: {} });
   expect(await act("dy-send", { id: "gone", text: "thanks" })).toMatchObject({ error: "gone" });
   expect(did).toEqual(["on a", "dy-send c thanks"]);
+});
+
+test("the page of people: a change answers with how to take it back, and a sentence with what was noted", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(s.state()).not.toHaveProperty("people"); // a phone and an older app do not ask for them
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const people = () => (s.state() as any).people.people as { id: string; name: string; sides: { parts: { what: string; text: string }[] }[] }[];
+  expect(people().find((p) => p.id === "ou_lin")).toMatchObject({ name: "小林", degree: 1 });
+  const { undo } = (await act("pp-set", { id: "ou_lin", tag: "tone", text: "casual" })).ok;
+  expect(people().find((p) => p.id === "ou_lin")!.sides[0]!.parts).toMatchObject([{ what: "tone", text: "casual" }]);
+  expect((await act("pp-undo", { id: undo })).ok).toEqual({});
+  expect(people().find((p) => p.id === "ou_lin")!.sides[0]!.parts).toEqual([]);
+  expect(await act("pp-undo", { id: undo })).toMatchObject({ error: "expired" });
+  expect((await act("pp-say", { text: "小林坐我对面" })).ok).toMatchObject({ noted: [{ name: "小林", what: "near" }], unclear: [] });
+  expect(await act("pp-set", { id: "ou_nobody", tag: "city", text: "杭州" })).toMatchObject({ error: "failed" });
+  expect(ran).toEqual([]);
+});
+
+test("sessions and their chats: who is at what, without a word from the messages; a chat goes to another session only after a yes", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const moved: string[][] = [];
+  let owner = "claude-a";
+  desk.party = { members: () => [{ chat: "oc_g", owner, title: "联调群" }], leave: () => true, transfer: (...x) => { moved.push(x); owner = x[2]; return true; } };
+  deps.run = async (...c) => { ran.push(c); return c.includes("who") ? JSON.stringify({ entries: ["a", "b"].map((x) => ({ kind: "claude", id: "claude-" + x, name: "会话" + x, project: "ledger", status: "idle", capabilities: { wake: "available" } })) }) : ""; };
+  await s.lookAtSessions();
+  updateState(process.env, (x) => { x.watches.push({ id: "om_1", chat: "oc_lin", as: "user", owner: "claude-a", created: now, expires: now + 1e6, position: 1, thread: null, chatWide: true, p2p: true, replies: [] } as never); });
+  const web = () => (s.state() as any).people.web;
+  expect(web().sessions.map((x: any) => [x.id, x.project])).toEqual([["claude-a", "ledger"], ["claude-b", "ledger"]]);
+  expect(web().matters).toMatchObject([{ chat: "oc_g", name: "联调群", group: true, session: "claude-a", kind: "follows" }, { chat: "oc_lin", name: "小林", group: false, session: "claude-a", kind: "waits", who: "ou_lin" }]);
+  const q = (await act("pp-hand", { id: "oc_g", person: "claude-b" })).ask!;
+  expect(q).toMatchObject({ name: "联调群", detail: "会话b · ledger" });
+  expect(moved).toEqual([]);
+  expect((await confirm(q.question)).ok).toEqual({});
+  expect(moved).toEqual([["oc_g", "claude-a", "claude-b"]]);
+  const direct = (await act("pp-hand", { id: "oc_lin", person: "claude-b" })).ask!;
+  await confirm(direct.question);
+  expect(ran.at(-1)!.slice(-5)).toEqual(["lark", "handoff", "oc_lin", "--to", "claude-b"]);
+  for (const to of ["claude-x", "claude-a"]) expect(await act("pp-hand", { id: "oc_lin", person: to })).toMatchObject({ error: "gone" });
+  may = false;
+  expect(await act("pp-hand", { id: "oc_lin", person: "claude-b" })).toMatchObject({ error: "readonly" });
+});
+
+test("a person's WeChat is read only where the user switches it on, and never without WeChat", async () => {
+  await act("pp-say", { text: "微信里的林秋是我妈妈" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const mum = () => (s.state() as any).people.people.find((p: any) => p.name === "林秋").sides[0];
+  const key = mum().key;
+  expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
+  const found: string[] = [];
+  let hit = true;
+  const other = { app: "wechat", plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
+  desk.others.push(other as never);
+  try {
+    expect(mum().learn).toEqual({ on: false });
+    hit = false;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "failed" });
+    expect(mum().learn).toEqual({ on: false });
+    hit = true;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ ok: {} });
+    expect(found).toEqual(["林秋", "林秋"]);
+    expect(mum().learn).toEqual({ on: true });
+    await act("pp-learn", { id: key, text: "off" });
+    expect(mum().learn).toEqual({ on: false });
+    expect(await act("pp-learn", { id: "ou_lin", text: "on" })).toMatchObject({ error: "gone" });
+  } finally { desk.others.pop(); }
 });

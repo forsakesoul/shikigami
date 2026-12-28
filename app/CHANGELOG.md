@@ -1,5 +1,16 @@
 # Shikigami for Mac
 
+## 0.4.0
+
+- People has a graph of sessions: which session is at which chat, and with whom. Hand a chat to another session from there.
+- Douyin: comments that deserve your own words come first, with the reason. Somebody who may be in need comes before all and gets no drafted reply.
+- Learn from WeChat, only about people you name, each with a switch that is off at first. "Sources and rules" shows where the notes come from. Needs shikigami 0.55.0.
+
+## 0.3.0
+
+- A page for the people you know: a graph of whom you know directly and through whom the others are, a list, the organisation, and a card for each person. Work, private life and fans are kept apart.
+- Say it in one sentence ("Lin on WeChat is my mother"), or click a line to change it. Every change can be taken back. Needs shikigami 0.54.0.
+
 ## 0.2.9
 
 - Times are shown on the clock of this Mac. They were in UTC, so "next look" on the Douyin page was hours off.

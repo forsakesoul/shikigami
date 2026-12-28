@@ -54,6 +54,7 @@ var ja = Text{
 	},
 	Open: "開く", OpenAgain: "開き直す", Follows: named("「%s」を担当"),
 	Douyin: douyinJa,
+	Net:    netJa,
 	Mail:   "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
 	NoMail: "待っているメールはありません", NoMailSub: "セッションに「メールで聞いて、返信が来たら続けて」\nなどと頼むと、ここに並びます",
 	NoSubject: "メール", MailStopped: "新着メールを確認していません。返信が届いてもセッションは再開しません。", MailStart: "確認を始める",
@@ -78,7 +79,7 @@ var ja = Text{
 		}
 		return "あと 1 時間以内"
 	},
-	Home: "ホーム", Chats: "チャット", People: "人とタグ", Settings: "設定",
+	Home: "ホーム", Chats: "チャット", People: "人脈", Settings: "設定",
 
 	OnDuty: "当番中", PausedAll: "すべて一時停止中", Standby: "待機中", FaultTitle: "当番が止まっています", Trying: "試し書き中",
 	LookingAfter:    func(n int) string { return fmt.Sprintf("%d 件のチャットに対応中", n) },
@@ -225,6 +226,9 @@ var ja = Text{
 
 	Cancel: "キャンセル", Undo: "取り消す",
 	Ask: map[desk.Verb]Question{
+		desk.HandOver: {Title: named("「%s」を別のセッションに渡しますか？"), Body: func(desk.App) string {
+			return "今後の新しいメッセージは下のセッションに届き、今のセッションには届きません。グループで今のセッションに与えた信頼は引き継がれません。"
+		}, Yes: "渡す"},
 		desk.Close: {Title: named("「%s」を閉じますか？"), Body: body("会話の記録は残り、いつでもここから開き直せます。"), Yes: "閉じる"},
 		desk.Open:  {Title: named("「%s」を標準のオプションで開きますか？"), Body: body("起動時のオプションに、ここでは扱えないものがあるため、元のとおりには開けません。会話は続きから始まります。"), Yes: "開く"},
 		desk.Agree: {Title: fixed("実行させますか？"), Body: body("今回だけ有効です。やり方が変わるときは、あらためて確認します。"), Yes: "承認"},
@@ -248,7 +252,7 @@ var ja = Text{
 		desk.AccountRemove: {Title: named("「%s」を削除しますか？"), Body: body("ここにあるコメントと下書きも消えます。Chrome のログインと Douyin 上の内容は変わらず、後でもう一度追加できます。"), Yes: "削除"},
 		desk.Cover:         {Title: named("「%s」に対応しますか？"), Body: body("新着メッセージに本人のアカウントで自動返信します。チャットに書き込むと、5 分間は返信を控えます。"), Yes: "対応する"},
 	},
-	Done: map[desk.Verb]func(string) string{
+	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),
 		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
 		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),

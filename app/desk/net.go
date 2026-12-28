@@ -1,0 +1,147 @@
+package desk
+
+import "time"
+
+// Net is the people the user knows, with what is noted about them.
+type Net struct {
+	Me     []Part
+	People []Known
+	Hidden int // more than are sent
+	Asks   []Alike
+	// Back is how far the history was read, and Whole that all of it was.
+	Back  time.Time
+	Whole bool
+	Web   Web
+}
+
+// Web is which session is at which chat.
+type Web struct {
+	Sessions []Worker
+	Matters  []Matter
+	Pass     []struct{ From, To string } // who handed a chat to whom
+}
+
+type Worker struct {
+	ID, Name, Project   string
+	Open, Busy, CanOpen bool
+}
+
+// Matter is a chat that a session follows, waits in, or was woken for (topic).
+type Matter struct {
+	Chat, Name    string
+	Group         bool
+	Session, Kind string
+	Who           string // the key of the other person
+	Last          time.Time
+}
+
+// Circle is a side of life. What is noted on one is not used on another.
+type Circle string
+
+const (
+	Work Circle = "work"
+	Life Circle = "life"
+	Fans Circle = "fans"
+)
+
+// Known is a person, with one side for every account.
+type Known struct {
+	ID, Name string
+	Degree   int // 1: directly
+	// Via is the ID of the person through whom the user knows them; Why is
+	// boss or chats, Shared how many chats.
+	Via, Why string
+	Shared   int
+	Sides    []Side
+	Accounts []Handle
+	Last     time.Time
+}
+
+type Side struct {
+	Circle    Circle
+	App       string
+	Key, Name string
+	Parts     []Part
+	Duties    []Duty
+	Tags      []Tag
+	// Learn tells whether the chat there is read; nil where it cannot be.
+	Learn *Study
+}
+
+type Study struct {
+	On   bool
+	Last time.Time
+}
+
+// Part is one thing noted: title, team, boss, city, office, near, tone, care,
+// and outside work relation, met or about.
+type Part struct {
+	What, Text string
+	Sure       bool
+	By         string // said, book, mac or read
+	To         string // the key of the boss
+}
+
+type Duty struct {
+	Text string
+	Sure bool
+}
+
+// Handle is an account. By is said or own where it was linked, main for the
+// first.
+type Handle struct{ Key, App, Name, By string }
+
+// Alike are two accounts of the same name, maybe of one person.
+type Alike struct{ A, B, Name, Other string }
+
+const (
+	NoteSet    Verb = "pp-set" // ID: keys, with commas; Tag: what; Person: the boss
+	NoteLink   Verb = "pp-link"
+	NotePart   Verb = "pp-part"
+	NoteUnlink Verb = "pp-unlink"
+	NoteMove   Verb = "pp-move"
+	NoteUndo   Verb = "pp-undo"
+	NoteSay    Verb = "pp-say"
+	// HandOver gives a chat to another session, the Person. It is asked first.
+	HandOver Verb = "pp-hand"
+	// NoteLearn has the WeChat chat with somebody read, or not: Text is on or off.
+	NoteLearn Verb = "pp-learn"
+)
+
+// Noted is what became of a change to the people.
+type Noted struct {
+	Undo  string // takes it back
+	Noted []struct{ Name, What, Text string }
+	// Unclear are the sentences that were not understood.
+	Unclear []string
+}
+
+// Side returns the one of an account.
+func (k Known) Side(key string) Side {
+	for _, x := range k.Sides {
+		if x.Key == key {
+			return x
+		}
+	}
+	return Side{}
+}
+
+// Of is what is noted of a kind; empty when nothing is.
+func (x Side) Of(what string) Part {
+	for _, p := range x.Parts {
+		if p.What == what {
+			return p
+		}
+	}
+	return Part{}
+}
+
+// In tells whether somebody has a side there; every one with none asked for.
+func (k Known) In(c Circle) bool {
+	for _, x := range k.Sides {
+		if c == "" || x.Circle == c {
+			return true
+		}
+	}
+	return false
+}

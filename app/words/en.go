@@ -67,6 +67,7 @@ var en = Text{
 	},
 	Open: "Open", OpenAgain: "Open again", Follows: named("follows “%s”"),
 	Douyin: douyinEn,
+	Net:    netEn,
 	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",
@@ -96,7 +97,7 @@ var en = Text{
 		}
 		return "for less than an hour"
 	},
-	Home: "Overview", Chats: "Chats", People: "People and tags", Settings: "Settings",
+	Home: "Overview", Chats: "Chats", People: "People", Settings: "Settings",
 
 	OnDuty: "On call", PausedAll: "Everything is paused", Standby: "Standby", FaultTitle: "On-call has stopped", Trying: "Trial",
 	LookingAfter:    func(n int) string { return "Covering " + count(n, "chat", "chats") },
@@ -237,6 +238,9 @@ var en = Text{
 
 	Cancel: "Cancel", Undo: "Undo",
 	Ask: map[desk.Verb]Question{
+		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {
+			return "New messages there will wake the session below, and no longer the one that has it now. Trust that the old session was given in a group does not go with it."
+		}, Yes: "Hand over"},
 		desk.Close: {Title: named("Close “%s”?"), Body: body("The conversation is kept, and opens again from here at any time."), Yes: "Close"},
 		desk.Open:  {Title: named("Open “%s” with the usual options?"), Body: body("It was started with an option that is not known here, so it cannot open just as it was. The conversation goes on where it stopped."), Yes: "Open"},
 		desk.Agree: {Title: fixed("Let it do this?"), Body: body("It holds for this one time. If the plan changes, it asks again."), Yes: "Agree"},
@@ -260,7 +264,7 @@ var en = Text{
 		desk.AccountRemove: {Title: named("Remove “%s”?"), Body: body("Its comments and drafts are deleted here. The sign-in in Chrome and everything on Douyin stay as they are, and you can add it again."), Yes: "Remove"},
 		desk.Cover:         {Title: named("Cover “%s”?"), Body: body("New messages are answered automatically from your account. When you write in the chat, on-call keeps quiet for five minutes."), Yes: "Cover"},
 	},
-	Done: map[desk.Verb]func(string) string{
+	Done: map[desk.Verb]func(string) string{desk.HandOver: named("“%s” was handed to another session"),
 		desk.Open: named("Opened “%s”"), desk.Close: named("Closed “%s”. It opens again at any time"),
 		desk.Agree: fixed("Agreed. The session goes on"), desk.Refuse: fixed("The session was told not to"), desk.Later: fixed("You are asked again at 9:00"),
 		desk.Cover: named("Covering “%s”"), desk.Hold: named("Paused “%s”"), desk.TurnOff: named("Turned off “%s”"), desk.Leave: named("No longer following “%s”"),

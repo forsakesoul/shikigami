@@ -64,7 +64,7 @@ func TestNoChinese(t *testing.T) {
 						return
 					}
 					if page == pagePeople {
-						b.click(b.m.T.RulesTab)
+						b.click(b.m.T.Net.Sources)
 						look("rules")
 					}
 					if page != pageHome {

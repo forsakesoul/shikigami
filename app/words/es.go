@@ -59,6 +59,7 @@ var es = Text{
 	},
 	Open: "Abrir", OpenAgain: "Reabrir", Follows: named("sigue «%s»"),
 	Douyin: douyinEs,
+	Net:    netEs,
 	Mail:   "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
 	NoMail: "No se espera ningún correo", NoMailSub: "Dile a una sesión «pregúntale por correo y sigue cuando responda»,\no «avísame cuando escriba», y aparecerá aquí",
 	NoSubject: "Un correo", MailStopped: "Ahora nadie busca correo nuevo, así que una respuesta no reactivaría ninguna sesión.", MailStart: "Empezar",
@@ -88,7 +89,7 @@ var es = Text{
 		}
 		return "menos de una hora más"
 	},
-	Home: "Resumen", Chats: "Chats", People: "Personas y etiquetas", Settings: "Ajustes",
+	Home: "Resumen", Chats: "Chats", People: "Personas", Settings: "Ajustes",
 
 	OnDuty: "De guardia", PausedAll: "Todo en pausa", Standby: "En espera", FaultTitle: "La guardia se ha parado", Trying: "Prueba",
 	LookingAfter:    func(n int) string { return "Cubriendo " + count(n, "chat", "chats") },
@@ -229,6 +230,9 @@ var es = Text{
 
 	Cancel: "Cancelar", Undo: "Deshacer",
 	Ask: map[desk.Verb]Question{
+		desk.HandOver: {Title: named("¿Pasar «%s» a otra sesión?"), Body: func(desk.App) string {
+			return "Los mensajes nuevos avisarán a la sesión de abajo y ya no a la actual. La confianza que diste a la actual en un grupo no se traspasa."
+		}, Yes: "Pasar"},
 		desk.Close: {Title: named("¿Cerrar «%s»?"), Body: body("La conversación se conserva y se puede reabrir desde aquí cuando quieras."), Yes: "Cerrar"},
 		desk.Open:  {Title: named("¿Abrir «%s» con las opciones normales?"), Body: body("Se inició con una opción que aquí no se conoce, así que no puede abrirse igual que antes. La conversación sigue donde estaba."), Yes: "Abrir"},
 		desk.Agree: {Title: fixed("¿Dejar que haga esto?"), Body: body("Vale solo esta vez. Si cambia el plan, volverá a preguntar."), Yes: "Aceptar"},
@@ -252,7 +256,7 @@ var es = Text{
 		desk.AccountRemove: {Title: named("¿Quitar «%s»?"), Body: body("Aquí se borran sus comentarios y borradores. La sesión de Chrome y lo que hay en Douyin no cambian, y puedes añadirla de nuevo."), Yes: "Quitar"},
 		desk.Cover:         {Title: named("¿Cubrir «%s»?"), Body: body("Los mensajes nuevos se responderán desde tu cuenta. Si escribes en el chat, calla cinco minutos."), Yes: "Cubrir"},
 	},
-	Done: map[desk.Verb]func(string) string{
+	Done: map[desk.Verb]func(string) string{desk.HandOver: named("«%s» se pasó a otra sesión"),
 		desk.Open: named("«%s» está abierta"), desk.Close: named("«%s» está cerrada. Puedes reabrirla cuando quieras"),
 		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
 		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» en pausa"), desk.TurnOff: named("«%s» desactivado"), desk.Leave: named("Ya no se sigue «%s»"),

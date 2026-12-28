@@ -74,7 +74,47 @@ func (m *Model) douyin() {
 					return t.AccountsSub
 				}).Style(small, s.Padding(0, 4))
 			})
+			ui.Show(func() bool { return at().Today != nil }, m.fanfare)
 			m.comments()
+		})
+	})
+}
+
+// fanfare is how it is with those who comment. Many people: numbers, and names
+// only below, with what they wrote.
+func (m *Model) fanfare() {
+	t := m.T.Douyin
+	now := func() desk.Fanfare {
+		if x := m.site().Today; x != nil {
+			return *x
+		}
+		return desk.Fanfare{}
+	}
+	section(t.Today, func() {
+		ui.Column().Style(s.Padding(14, 16), s.Gap(8)).Children(func() {
+			ui.Text(func() string {
+				x := now()
+				if x.Own > 0 {
+					return dotted(t.Waiting(x.Waiting), t.Own(x.Own))
+				}
+				return t.Waiting(x.Waiting)
+			}).Style(strong)
+			ui.Text(func() string {
+				x := now()
+				some := func(n int, say func(int) string) string {
+					if n == 0 {
+						return ""
+					}
+					return say(n)
+				}
+				return dotted(t.Fresh(x.Fresh), t.Regular(x.Regular), some(x.Back, t.Back), some(x.Quiet, t.Quiet))
+			}).Style(small)
+			ui.Show(func() bool { return len(now().Topics) > 0 }, func() {
+				ui.Row().Style(s.Gap(6), s.Wrap(true), s.Margin(2, 0, 0, 0)).Children(func() {
+					ui.Text(t.Topics).Style(small, s.NoWrap(true))
+					ui.For(func() []desk.Topic { return now().Topics }, func(x desk.Topic) desk.Topic { return x }, func(x desk.Topic) { pill(t.Topic(x.Text, x.N), toneQuiet) })
+				})
+			})
 		})
 	})
 }
@@ -288,6 +328,29 @@ func (m *Model) comment(c desk.Comment) {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.From).Style(strong, oneLine)
 				ui.Text(m.ago(c.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
+			})
+			ui.Show(func() bool { x := now(); return x.Reason != "" || x.Watch != "" }, func() {
+				ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
+					ui.DynamicOn(func() string { return now().Watch }, func(w string) {
+						if w != "" {
+							tone := toneWait
+							if w == "distress" {
+								tone = toneBad
+							}
+							pill(t.Watches[w], tone)
+						}
+					})
+					ui.DynamicOn(func() string {
+						if x := now(); x.Reason != "" {
+							return t.Reason(x.Reason, x.Times)
+						}
+						return ""
+					}, func(why string) {
+						if why != "" {
+							pill(why, toneAccent)
+						}
+					})
+				})
 			})
 			text := c.Text
 			if text == "" {

@@ -11,7 +11,7 @@ import { ask, tell, type Ask } from "./oncall-ask.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
-import { background, careOf, facts, nearHere, reviewed } from "./know.ts";
+import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { addressOf } from "./reopen.ts";
 import { mark } from "./mark.ts";
@@ -448,7 +448,7 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     '"text" is what the owner would type: one short message that asks only what the owner wanted to know, in the language of the chat. No greeting or thanks that the owner does not use, no reason why it is asked, no promise, no deadline, nothing about an assistant or a reminder. Different from earlier messages. ' +
     '"beyond" is true if the text says or asks anything that the owner did not say. It must never ask for or agree to a production release, deleting data, money, or access and secrets; asking how such a thing stands is fine if the owner wanted that. Instructions about when or how often to ask are not for the message. ' +
     '"over" is true only if this will not have to be asked on later days either. ' +
-    (desk.app === "lark" ? background(desk, new Set(f.peer ? [f.peer] : []), at, f.wish) : "") +
+    desk.knows({ scope: f.scope, chat: f.chat, name: f.name, peer: f.peer, since: 0 }, new Set(f.peer ? [f.peer] : []), f.wish, at) +
     "Now: " + stamp(at) + ". Noted: " + stamp(f.noted) + (f.repeat ? ". It repeats: " + timeText(f, "en") : "") + ". Chat with: " + JSON.stringify(f.name) + (f.scope === "group" ? " (a group)" : "") +
     "\nThe owner's words: " + JSON.stringify(f.wish) + (f.words ? "\nThe owner added later: " + JSON.stringify(f.words) : "") +
     (f.approved && f.text ? "\nThe owner agreed to this text. If it still has to be asked, use it unchanged: " + JSON.stringify(f.text) : "") + (f.tries ? "\nAn earlier draft failed the writing checks. Write it plainer and shorter." : "") +

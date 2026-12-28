@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · 简体中文 &nbsp; | &nbsp;
+  <a href="https://shikigami.leeguoo.com/">官网</a> ·
   <a href="#和你无缝切换">和你无缝切换</a> · <a href="#24-小时值班">24 小时值班</a> · <a href="#系统架构">系统架构</a> · <a href="#快速开始">快速开始</a> · <a href="docs/configuration.zh-CN.md">配置</a> · <a href="docs/operations.zh-CN.md">运维</a> · <a href="CONTRIBUTING.zh-CN.md">参与开发</a>
 </p>
 

@@ -433,3 +433,16 @@ func TestTailcat(t *testing.T) {
 		t.Error("a removed phone came back")
 	}
 }
+
+// The people the user knows stay on the Mac.
+func TestNoPeople(t *testing.T) {
+	on, answer := sift([]byte(`{"id":1,"do":"hello","protocol":1,"people":true}`))
+	if answer != nil || strings.Contains(string(on), "people") {
+		t.Errorf("%s %s", on, answer)
+	}
+	for _, v := range []string{"pp-set", "pp-say", "pp-link", "pp-undo"} {
+		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + v + `"}}`)); on != nil {
+			t.Errorf("a phone may %s", v)
+		}
+	}
+}

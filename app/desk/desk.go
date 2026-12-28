@@ -284,6 +284,8 @@ type Snapshot struct {
 	Mail *Mailbox
 	// Douyin is nil when shikigami is too old to say.
 	Douyin *Site
+	// Net is nil when shikigami is too old to say.
+	Net *Net `json:"people"`
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
@@ -396,4 +398,7 @@ type Service interface {
 	Sessions(ctx context.Context, query string, all bool) (History, error)
 	// Find lists chats that are not covered yet.
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
+	// Note changes what is noted about people. It needs no question: each
+	// change can be taken back.
+	Note(ctx context.Context, a Action) (Noted, error)
 }
