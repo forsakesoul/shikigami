@@ -155,7 +155,7 @@ export function stop(desk: Desk): void {
   const l = learning(desk);
   const t = desk.get<Tidy | null>("tidy");
   for (const run of [l.run, t?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
-  if (t?.run) desk.set("tidy", { done: t.done } satisfies Tidy);
+  if (t?.run) desk.set("tidy", { done: t.done, later: t.later } satisfies Tidy);
   put(desk, { ...l, on: false, queue: [], total: 0, run: undefined });
 }
 export function forget(desk: Desk): void {
@@ -332,12 +332,13 @@ export function apply(desk: Desk, run: NonNullable<Learning["run"]>, out: unknow
 }
 
 /** Guesses pile up as fragments. From time to time one person's are put together: one entry per project, errands left out. */
-type Tidy = { /** who → when */ done: Record<string, number>; run?: { id: string; until: number; who: string; ids: string[] } };
+type Tidy = { /** who → when */ done: Record<string, number>; /** who → not before, after a failure */ later?: Record<string, number>; run?: { id: string; until: number; who: string; ids: string[] } };
 const TIDY_MS = 7 * DAY, MANY = 60;
-function untidy(desk: Desk, done: Record<string, number>, now: number): string | undefined {
+function untidy(desk: Desk, { done, later }: Tidy, now: number): string | undefined {
   const people = new Map<string, Fact[]>();
   for (const f of facts(desk)) if (f.kind === "role" && f.state === "guess") people.set(f.who, [...(people.get(f.who) ?? []), f]);
   return [...people].filter(([who, l]) => {
+    if (now < (later?.[who] ?? 0)) return false;
     const at = done[who] ?? 0, changed = l.some((f) => f.first > at);
     // From before this was done at all; too many of them; or some after a week.
     return (at === 0 && l.some((f) => f.days === undefined)) || (changed && l.length > MOST && now - at > DAY) || (changed && l.length > 1 && now - Math.max(at, Math.min(...l.map((f) => f.first))) > TIDY_MS);
@@ -394,16 +395,16 @@ function tidy(desk: Desk, now: number): boolean {
     let ok = false;
     if (state === "ready" || state === "drained") try { ok = applyTidy(desk, who, ids, JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")), now); } catch { /* nothing usable */ }
     // Failed: the notes stay as they are, and it is tried again in a day.
-    desk.set("tidy", { done: { ...t.done, [who]: ok ? now : now - TIDY_MS + DAY } } satisfies Tidy);
+    desk.set("tidy", (ok ? { done: { ...t.done, [who]: now }, later: t.later } : { done: t.done, later: { ...t.later, [who]: now + DAY } }) satisfies Tidy);
     return true;
   }
-  const who = untidy(desk, t.done, now);
+  const who = untidy(desk, t, now);
   if (who === undefined) return false;
   const list = facts(desk).filter((f) => f.who === who && f.kind === "role" && live(f)).sort((a, b) => Number(b.state === "yes") - Number(a.state === "yes") || b.seen - a.seen || b.last - a.last).slice(0, MANY), id = randomUUID();
   desk.set("tidy", { ...t, run: { id, until: now + RUN_MS, who, ids: list.map((f) => f.id) } } satisfies Tidy);
   try {
     if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", id, "--", tidyPrompt(localeOf(desk.get("locale")), cardOf(traitsIn(desk.db), who, now), list, projectNames(desk))).id !== id) throw Error("Run mismatch");
-  } catch { desk.set("tidy", { done: { ...t.done, [who]: now - TIDY_MS + DAY } } satisfies Tidy); }
+  } catch { desk.set("tidy", { done: t.done, later: { ...t.later, [who]: now + DAY } } satisfies Tidy); }
   return true;
 }
 

@@ -138,7 +138,7 @@ shikigami lark oncall know org                 # the organisation as far as it i
   Fill in the parts they named and leave out the others. Use a project name that `know` already lists.
 - "X is my boss", "tag X as supplier": `know tag`. A tag can hold messages to that person until the user has seen them, so
   never take one off unless the user says so.
-- The user says who somebody is or where they sit ("Karl leads the frontend", "she sits opposite me", "Mia moved to Osaka"), also in
+- The user says who somebody is or where they sit ("Ken leads the frontend", "she sits opposite me", "Mia moved to Osaka"), also in
   passing or to correct a message: note it at once with `know set`, one call per person, and say in a few words what you noted. Do not ask
   for it. Never home addresses, health, family, pay or opinions of people.
 - Before you propose a call, a visit or a meeting in person: `know card`. In one office people talk in person; elsewhere nobody can
