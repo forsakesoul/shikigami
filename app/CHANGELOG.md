@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.15.0
+
+- Sessions go by their title instead of a number, and say what they do now: on the graph of sessions, in its list, in requests, mail and notifications. The number is in the tooltip.
+- "No hurry" on the Overview: questions of your sessions that can wait. Answer as many as you like and send them together. They make no sound and do not count in the red number. Needs shikigami 0.68.0.
+
 ## 0.14.0
 
 - Notifications come from this app. What waits for your decision and what broke come up with a sound and are taken away when settled; the rest only goes to Notification Center. A click opens what it is about, and simple requests can be agreed to right there.
