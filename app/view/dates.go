@@ -47,7 +47,10 @@ func (m *Model) planned() {
 			}, func() {
 				m.toggle(t.Switch, func() bool { return m.dates().On }, m.pair(desk.DatesOn, desk.DatesOff, desk.Lark))
 			})
-			ui.Show(func() bool { c := m.Calendar.Get(); return m.dates().On && (c == "unasked" || c == "denied") }, func() {
+			ui.Show(func() bool {
+				c := m.Calendar.Get()
+				return (m.dates().On || len(m.dates().Write) > 0) && (c == "unasked" || c == "denied")
+			}, func() {
 				line()
 				ui.DynamicOn(m.Calendar.Get, func(c string) {
 					sub, do := t.AllowSub, t.Allow

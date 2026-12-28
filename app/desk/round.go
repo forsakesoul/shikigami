@@ -20,6 +20,10 @@ type Round struct {
 	// Unread are the mailboxes that could not be read.
 	Unread []string
 	Items  []Finding
+	// Work: sessions can be opened on this Mac.
+	Work bool
+	// Open is the mail the user looks at.
+	Open *struct{ ID, Text string }
 }
 
 // Finding is a mail that needs the user. Subject, Who and Draft hold words of
@@ -35,10 +39,24 @@ type Finding struct {
 	Draft string
 	// Withheld: it holds a password or code, so the AI saw only its subject.
 	Withheld bool
+	// Gmail: it can be shown there. CanNote: its deadline can go into the
+	// reminders, and Noted: it did.
+	Gmail, CanNote, Noted bool
+	// Group is the matter it belongs to with others, as the AI sorted them.
+	Group, GroupName string
+	// Working: a session was opened for it.
+	Working bool
 }
 
 const (
 	MailRound   Verb = "ml-round"
 	MailStop    Verb = "ml-stop"
 	MailDismiss Verb = "ml-dismiss"
+	MailOpen    Verb = "ml-open"
+	MailShut    Verb = "ml-shut"
+	MailGmail   Verb = "ml-gmail"
+	MailNote    Verb = "ml-note"
+	// MailWork opens one session for all the mails named, their IDs joined by
+	// commas, or goes to the one that has them.
+	MailWork Verb = "ml-work"
 )

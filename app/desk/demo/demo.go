@@ -402,6 +402,26 @@ func (d *Service) apply(a desk.Action) error {
 		if r := s.Mail.Round; r.Running {
 			r.Running, r.Stopped, r.Last, r.Read = false, true, d.Now(), r.Done
 		}
+	case desk.MailWork:
+		ids := strings.Split(a.ID, ",")
+		for i, x := range s.Mail.Round.Items {
+			if slices.Contains(ids, x.ID) {
+				s.Mail.Round.Items[i].Working = true
+			}
+		}
+	case desk.MailShut:
+		s.Mail.Round.Open = nil
+	case desk.MailOpen, desk.MailNote:
+		r := s.Mail.Round
+		i := slices.IndexFunc(r.Items, func(x desk.Finding) bool { return x.ID == a.ID })
+		if i < 0 {
+			return errGone
+		}
+		if a.Do == desk.MailNote {
+			r.Items[i].Noted = true
+			return nil
+		}
+		r.Open = &struct{ ID, Text string }{a.ID, r.Items[i].Subject + "\n\n" + r.Items[i].Why}
 	case desk.MailDismiss:
 		r := s.Mail.Round
 		n := len(r.Items)
