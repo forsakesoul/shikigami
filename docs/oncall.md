@@ -12,7 +12,7 @@ After signing into Lark CLI and Codex, run the following once from a trusted Git
 shikigami lark oncall install
 ```
 
-Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. OCS and Codex run as your user in the installation directory. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
+Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Tap to choose
 
@@ -364,12 +364,15 @@ Control replies use the language of the command. The latest recognized self-chat
 
 ## Scope and operating limits
 
-- This is **live automatic messaging** from your account. Use only with conversations whose contents you are authorized to process with your model. It runs in your current environment. Choose a trusted checkout and review the host's tool permissions. The prompt asks for a draft only. Do not rely on a prompt to enforce access controls.
+- This is **live automatic messaging** from your account. Use only with conversations whose contents you are authorized to process with your model. 
+- Drafts, learning from chats, follow-ups and replies on Douyin are written by Codex in a confined run. It gets the prompt and gives back text. It cannot run commands, change files or use the network, and does not load your MCP servers, hooks, skills or `AGENTS.md`. The model you chose in `~/.codex/config.toml` and your login still apply. The login has to be in `~/.codex/auth.json`, where Codex keeps it by default. One in the system keychain cannot be used.
+- If the Codex on this Mac does not support that, on-call writes no drafts. The chat waits for your review, and Lark and the app say why. Upgrade Codex to go on.
+- A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.
 - Full coverage uses Lark message search with overlapping time windows. Search visibility, indexing delays, service quotas and connectivity affect delivery. Existing [Party groups](party.md#transferring-a-group) take priority, with global fallback for offline local owners. Independent watches keep their own routing. Separate foreground cover commands should be stopped before starting service coverage.
 - The receiver handles new text and rich text, with up to three draft runs and a ten-send limit per chat in a rolling hour. A model can choose silence. Pictures, files and voice messages cannot be read: in a direct chat you get a Lark message to look yourself, in a group it is only noted, and later messages are handled as usual. A draft that fails the checks, ambiguous delivery and other review cases pause that chat for owner attention, and the on-call tab shows the reason. A handoff report contains up to twelve recent chat statuses. Inspect the original conversation for details.
 - The service remembers for a minute who is logged in to Lark, for reading only. Before every message it asks again, and with another account nothing is sent.
 - No application registration, second computer or separate worker account is required. The service cannot operate during sleep, a closed-lid suspension, logout or expired authentication. It does not guarantee an incident resolution, run deployments, or page a second person.
-- `shikigami lark oncall status` shows the last poll, heartbeat, active scope, held chats, recent events and healthy minutes observed in the past 24 hours. A healthy minute means at least one successful control check with a recent poll. It does not prove a message was delivered in that minute. Local records are under `~/.shikigami/oncall`. Event metadata expires after seven days. OCS and your model host keep their own histories.
+- `shikigami lark oncall status` shows the last poll, heartbeat, active scope, held chats, recent events and healthy minutes observed in the past 24 hours. A healthy minute means at least one successful control check with a recent poll. It does not prove a message was delivered in that minute. Local records are under `~/.shikigami/oncall`. Event metadata expires after seven days. Prompts are deleted when a run ends, its files within a day or so of the next run, and conversations that may be continued after two days. Your model provider keeps its own history.
 
 ## Rehearse with a second account
 

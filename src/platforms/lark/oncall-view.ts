@@ -1,3 +1,4 @@
+import { troubleText, type RunTrouble } from "./run-trouble.ts";
 import { control, restsUntil } from "./routing.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { handedTo, type WakeState } from "../../wake.ts";
@@ -203,9 +204,10 @@ export const copy: Record<Locale, typeof en> = {
 };
 export type { Locale };
 /** Why a chat waits for the user. */
-export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "tag" | "paused" | "notes";
+export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "tag" | "paused" | "notes" | Exclude<RunTrouble, "failed">;
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
+    ...troubleText.en,
     unread: "Picture or file, look yourself",
     sent: "Not sure the reply arrived",
     gap: "Too many messages at once to read them all",
@@ -222,6 +224,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     paused: "You paused this chat and they wrote again, nothing was answered",
   },
   zh: {
+    ...troubleText.zh,
     unread: "图片或文件，等你看",
     sent: "不确定回复有没有发出去",
     gap: "新消息太多，没读全",
@@ -238,6 +241,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     paused: "你暂停了这个聊天，对方又发了消息，还没人回",
   },
   ja: {
+    ...troubleText.ja,
     unread: "画像かファイルです。ご確認ください",
     tag: "相手のタグにより自動送信しませんでした。ご自身で返信してください",
     paused: "一時停止中のチャットに新着があります。まだ返信していません",
@@ -254,6 +258,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "「確認します」と返しました。自動では対応できないので、ご確認ください",
   },
   es: {
+    ...troubleText.es,
     unread: "Imagen o archivo, míralo tú",
     sent: "No es seguro que la respuesta llegara",
     gap: "Demasiados mensajes para leerlos todos",

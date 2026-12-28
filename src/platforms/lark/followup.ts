@@ -19,12 +19,14 @@ import { mark } from "./mark.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
 import { passesChatCheck } from "../../chat-check.ts";
-import { replyStyle } from "../../reply-style.ts";
+import { chineseStyle, draftStyle } from "../../reply-style.ts";
+import { troubleOf } from "../../confined.ts";
+import { troubleText, type RunTrouble } from "./run-trouble.ts";
 import { selfCommand } from "../../idle.ts";
 import { dmWake, messageTime, updateState } from "../../wake.ts";
 
 /** How it ended, or why one time was left out. */
-export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | "grave" | "sent" | "front";
+export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front";
 export type Followup = {
   id: string;
   /** The account it goes out from. */
@@ -210,7 +212,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "已取消对「" + n + "」的跟进", moved: (n, time) => "对「" + n + "」的跟进改到 " + time,
     late: (n, time, wish) => "本来 " + time + " 要问「" + n + "」：" + wish + "\n当时没问成（Mac 没醒着，或者值班停着）。现在还问吗？", show: (n) => "跟进，要发给「" + n + "」：", because: "先给你看：",
     skip: (n) => "没问「" + n + "」：", fail: (n) => "跟进「" + n + "」没发，要你自己来：",
-    result: { answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去" },
+    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去" },
     quiet: (n, text) => "「" + n + "」还没回你问的：" + text + "\n不会自动再问。", came: (n) => "「" + n + "」回了：", opened: "原来的会话不在了，已经另开一个来处理。", over: (n) => "对「" + n + "」的重复跟进到期了，不再问。", halted: "已暂停，恢复后再问",
   },
   en: {
@@ -222,7 +224,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "Follow-up with " + n + " cancelled", moved: (n, time) => "Follow-up with " + n + " moved to " + time,
     late: (n, time, wish) => "At " + time + " " + n + " was to be asked: " + wish + "\nThat was missed (the Mac was asleep, or on-call stopped). Ask now?", show: (n) => "Follow-up, to send to " + n + ":", because: "You see it first: ",
     skip: (n) => "Did not ask " + n + ": ", fail: (n) => "The follow-up with " + n + " was not sent and needs you: ",
-    result: { answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front" },
+    result: { ...troubleText.en, answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front" },
     quiet: (n, text) => n + " has not answered yet: " + text + "\nIt is not asked again by itself.", came: (n) => n + " answered:", opened: "The session that asked is gone. Another one was opened for it.", over: (n) => "The repeated follow-up with " + n + " has run out.", halted: "Paused. Goes on when you resume",
   },
   ja: {
@@ -234,7 +236,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "「" + n + "」へのフォローを取り消しました", moved: (n, time) => "「" + n + "」へのフォローを " + time + " に変更しました",
     late: (n, time, wish) => time + " に「" + n + "」へ聞く予定でした: " + wish + "\nMac のスリープか当番の停止で聞けませんでした。今から聞きますか？", show: (n) => "フォロー。「" + n + "」に送る内容:", because: "先に見せる理由: ",
     skip: (n) => "「" + n + "」には聞きませんでした: ", fail: (n) => "「" + n + "」へのフォローは送信していません。ご自身で対応してください: ",
-    result: { answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした" },
+    result: { ...troubleText.ja, answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした" },
     quiet: (n, text) => "「" + n + "」からまだ返事がありません: " + text + "\n自動では聞き直しません。", came: (n) => "「" + n + "」から返事:", opened: "元のセッションがないため、別のセッションを開きました。", over: (n) => "「" + n + "」への定期フォローは期限になりました。", halted: "一時停止中。再開後に聞きます",
   },
   es: {
@@ -246,7 +248,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "Seguimiento con " + n + " cancelado", moved: (n, time) => "Seguimiento con " + n + " cambiado a " + time,
     late: (n, time, wish) => time + ": había que preguntar a " + n + ": " + wish + "\nNo se hizo (el Mac dormía o la guardia estaba parada). ¿Pregunto ahora?", show: (n) => "Seguimiento, para enviar a " + n + ":", because: "Lo ves antes: ",
     skip: (n) => "No se preguntó a " + n + ": ", fail: (n) => "El seguimiento con " + n + " no se envió y te toca a ti: ",
-    result: { answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano" },
+    result: { ...troubleText.es, answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano" },
     quiet: (n, text) => n + " aún no ha respondido: " + text + "\nNo se vuelve a preguntar solo.", came: (n) => n + " respondió:", opened: "La sesión que preguntó ya no está. Se abrió otra.", over: (n) => "El seguimiento repetido con " + n + " ha terminado.", halted: "En pausa. Sigue al reanudar",
   },
 };
@@ -426,10 +428,11 @@ async function begin(main: Desk, desk: Desk, f: Followup, at: number): Promise<v
   try {
     const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", prompt(desk, f, messages, at));
     if (job.id !== run) throw Error("Run mismatch");
-  } catch { return again(main, desk, next, "run", at); }
+  } catch (error) { return again(main, desk, next, "run", at, troubleOf(error)); }
 }
-/** Try once more to get a usable text, a few times. */
-async function again(main: Desk, desk: Desk, f: Followup, why: "run" | "check", at: number): Promise<void> {
+/** Try once more to get a usable text, a few times. Not where Codex itself is what is wrong. */
+async function again(main: Desk, desk: Desk, f: Followup, why: "run" | "check", at: number, trouble: RunTrouble = "failed"): Promise<void> {
+  if (trouble !== "failed") return fail(main, desk, f, trouble, at);
   const tries = (f.tries ?? 0) + 1;
   if (tries >= TRIES) return fail(main, desk, f, why, at);
   put(desk, { ...f, state: "set", run: undefined, tries, go: at });
@@ -441,8 +444,8 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     at: stamp(messageTime(m)), from: m.sender?.id === me ? (own.has(textHash(m.content ?? "")) ? "owner, sent by this follow-up" : "owner") : f.scope === "group" ? m.sender?.name || "other" : "other",
     text: readable(m) ? m.content!.slice(0, 300) : "[" + m.msg_type + ", not visible to you]",
   }));
-  return "Some time ago the owner asked for a follow-up with somebody in a chat. It is due now. Decide from the chat whether it still has to be asked, and if so write the one message. Only read the text below. No actions, sends, shell commands or changes. Only for Chinese messages, read the local stop-slop-zh skill and chat-style.md for style. " +
-    replyStyle.en + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
+  return "Some time ago the owner asked for a follow-up with somebody in a chat. It is due now. Decide from the chat whether it still has to be asked, and if so write the one message. Only read the text below. No actions, sends, shell commands or changes. " +
+    draftStyle.rules + " " + chineseStyle(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
     "answered: the other side has already said what the owner wants to know. settled: it is done or no longer matters" + (f.words ? ", or the owner added that it should not be asked" : "") + ". asked: the owner asked this themselves after noting the follow-up" + (f.sent ? "; lines sent by this follow-up do not count, since the owner wants it asked again" : "") +
     ". ask: it is still open. unsure: you cannot tell, for example because it depends on a picture or file. Then give a text too. " +
     '"why" tells the owner in at most 20 words, in ' + { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[lang(desk)] + ", with what was said and when. " +
@@ -463,6 +466,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
     desk.set("cancel:" + f.run, true);
     return again(main, desk, f, "run", at);
   }
+  if (state === "review" && result.trouble !== undefined && result.trouble !== "failed") return again(main, desk, f, "run", at, result.trouble);
   let out: { decision?: unknown; why?: unknown; text?: unknown; beyond?: unknown; over?: unknown } = {};
   if (state !== "review") try { out = JSON.parse(result.reply) ?? {}; } catch { /* below */ }
   const why = typeof out.why === "string" ? out.why.replace(/\s+/g, " ").slice(0, 120) : "", text = typeof out.text === "string" ? out.text.trim() : "";
