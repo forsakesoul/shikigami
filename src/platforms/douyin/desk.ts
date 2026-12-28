@@ -9,7 +9,7 @@ import { claim, freeAt, line } from "../check.ts";
 import { everythingPaused } from "../paused.ts";
 import type { CliRun } from "../types.ts";
 import { answersScript, boxScript, commentsOf, filledScript, findScript, HOME, lookScript, MARK, whoScript } from "./page.ts";
-import { count, trim } from "./fans.ts";
+import { count, fanOf, trim } from "./fans.ts";
 import { changeDouyin, douyin, TROUBLES, type Comment, type State, type Trouble } from "./state.ts";
 
 /** Between two looks at one account: about half an hour, never the same. */
@@ -167,7 +167,11 @@ export class Douyin {
       for (const [k, w] of Object.entries(works)) if (isObject(w)) x.works[k] = { count: Number(w.count) || 0, at: Number(w.at) || 0 };
       // What is here already is counted first, once.
       if (s.fans === undefined) { s.fans = []; for (const c of [...s.comments].sort((a, b) => a.at - b.at)) count(s, c.uid, c.by, c.from, c.at); }
-      for (const c of found.filter(isObject).sort((a, b) => Number(a.at) - Number(b.at))) if (Number(c.at) > 0) count(s, uid, by(c.by), line(c.from, 60), Number(c.at));
+      for (const c of found.filter(isObject).sort((a, b) => Number(a.at) - Number(b.at))) if (Number(c.at) > 0) {
+        count(s, uid, by(c.by), line(c.from, 60), Number(c.at));
+        const f = fanOf(s, uid, by(c.by), line(c.from, 60));
+        if (f && typeof c.face === "string" && c.face.startsWith("https://") && c.face.length <= 1_000) f.face = c.face;
+      }
       trim(s);
       for (const c of found.filter(isObject)) {
         const id = c.id, when = Number(c.at);

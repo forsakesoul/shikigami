@@ -145,7 +145,7 @@ func (m *Model) chatRow(c desk.Chat) {
 		return answered(c)
 	}
 	ui.Row().Style(row, s.Padding(9, 16)).ContextMenu(func(menu *ui.Menu) { m.chatMenu(menu, ui.Untrack(now)) }).Children(func() {
-		face(c.Name, c.Scope == desk.Group, 32)
+		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.Name).Style(strong, oneLine)

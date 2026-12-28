@@ -11,14 +11,14 @@ import (
 // others are the chats that can still be covered.
 func others(n names) []desk.Chat {
 	return []desk.Chat{
-		{ID: "o1", Name: n["o1"], App: desk.Lark, Scope: desk.Person},
-		{ID: "o2", Name: n["o2"], App: desk.Lark, Scope: desk.Person},
-		{ID: "o3", Name: n["o3"], App: desk.Lark, Scope: desk.Person},
-		{ID: "o4", Name: n["o4"], App: desk.Lark, Scope: desk.Person},
+		{ID: "o1", Name: n["o1"], App: desk.Lark, Scope: desk.Person, Who: "o1"},
+		{ID: "o2", Name: n["o2"], App: desk.Lark, Scope: desk.Person, Who: "o2"},
+		{ID: "o3", Name: n["o3"], App: desk.Lark, Scope: desk.Person, Who: "o3"},
+		{ID: "o4", Name: n["o4"], App: desk.Lark, Scope: desk.Person, Who: "o4"},
 		{ID: "o5", Name: n["o5"], App: desk.Lark, Scope: desk.Group},
 		{ID: "o6", Name: n["o6"], App: desk.Lark, Scope: desk.Group},
 		{ID: "o7", Name: n["o7"], App: desk.Lark, Scope: desk.Group},
-		{ID: "o8", Name: n["o8"], App: desk.WeChat, Scope: desk.Person},
+		{ID: "o8", Name: n["o8"], App: desk.WeChat, Scope: desk.Person, Who: "wechat:o8"},
 		{ID: "o9", Name: n["o9"], App: desk.WeChat, Scope: desk.Group},
 	}
 }
@@ -43,15 +43,15 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "a3", From: n["s3"], At: ago(31), CanOpen: true, WaitsFor: n["c1"], Text: n["a3"]},
 	}
 	s.Chats = []desk.Chat{
-		{ID: "c1", Name: n["c1"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Trusted: true, Last: ago(2)},
+		{ID: "c1", Name: n["c1"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Trusted: true, Last: ago(2), Who: "p1"},
 		{ID: "c2", Name: n["c2"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Working, Review: true, Last: ago(4)},
 		{ID: "c3", Name: n["c3"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Idle, Last: ago(17)},
-		{ID: "c4", Name: n["c4"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(41)},
-		{ID: "c5", Name: n["c5"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(66)},
-		{ID: "c6", Name: n["c6"], App: desk.WeChat, Scope: desk.Person, State: desk.Covered, Last: ago(88)},
+		{ID: "c4", Name: n["c4"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(41), Who: "p2"},
+		{ID: "c5", Name: n["c5"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(66), Who: "p3"},
+		{ID: "c6", Name: n["c6"], App: desk.WeChat, Scope: desk.Person, State: desk.Covered, Last: ago(88), Who: "wechat:p6"},
 		{ID: "c7", Name: n["c7"], App: desk.Lark, Scope: desk.Group, State: desk.Stuck, Reason: desk.ReasonUnread, Session: desk.Idle, Last: ago(35)},
 		{ID: "c8", Name: n["c8"], App: desk.Lark, Scope: desk.Group, State: desk.Stuck, Reason: desk.ReasonOffline, Followed: true, Session: desk.Closed, Last: ago(54)},
-		{ID: "c9", Name: n["c9"], App: desk.Lark, Scope: desk.Person, State: desk.Yours, Session: desk.Idle, Last: ago(2), Until: now.Add(3 * time.Minute)},
+		{ID: "c9", Name: n["c9"], App: desk.Lark, Scope: desk.Person, State: desk.Yours, Session: desk.Idle, Last: ago(2), Until: now.Add(3 * time.Minute), Who: "p4"},
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
 	}

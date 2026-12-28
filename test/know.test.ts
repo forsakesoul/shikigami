@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { kindOf } from "../src/platforms/lark/run-trouble.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { background, facts, forget, judge, know, knows, learn, learning, start, stop, type Fact, type Reader } from "../src/platforms/lark/know.ts";
+import { again, background, facts, forget, judge, know, knows, knowStatus, learn, learning, start, stop, type Fact, type Reader } from "../src/platforms/lark/know.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -150,4 +151,57 @@ test("what the user says in a session is noted as confirmed and replaces the old
   forget(desk);
   expect(facts(desk)).toEqual([]);
   expect(learning(desk).on).toBeFalse();
+});
+
+test("Codex cannot work: it rests, says why, and the chat is read later", async () => {
+  const now = T0 + HOUR;
+  const well = desk.agent;
+  let broken = true;
+  desk.agent = (...a) => (broken && a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: "", trouble: "model" } : well(...a));
+  start(desk);
+  await round(now);
+  expect(knowStatus(desk).trouble).toBe("model");
+  expect(desk.get<number>("learned:oc_a")).toBeUndefined();
+  await round(now + 60_000);
+  expect(prompts).toHaveLength(1); // no trying again and again
+  broken = false;
+  again(desk); // the user does not wait
+  expect(knowStatus(desk).trouble).toBeUndefined();
+  await round(now + 120_000);
+  expect(only()).toMatchObject({ who: KARL });
+});
+test("the run says itself what is wrong", async () => {
+  const well = desk.agent;
+  desk.agent = (...a) => (a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: null, trouble: "quota" } : well(...a));
+  start(desk);
+  await round(T0 + HOUR);
+  expect(knowStatus(desk).trouble).toBe("quota");
+  desk.agent = () => { throw Object.assign(Error("too old"), { trouble: "old" }); };
+  again(desk);
+  await round(T0 + HOUR + 60_000);
+  expect(knowStatus(desk).trouble).toBe("old");
+});
+test("Codex does not start: said, and tried again after an hour", async () => {
+  const well = desk.agent;
+  desk.agent = () => { throw Error("no such program"); };
+  start(desk);
+  await round(T0 + HOUR);
+  expect(knowStatus(desk).trouble).toBe("start");
+  desk.agent = well;
+  await round(T0 + 2 * HOUR + 1);
+  expect(only()).toMatchObject({ who: KARL });
+});
+test("read again at once, and only while the learning is on", async () => {
+  expect(() => again(desk)).toThrow();
+  start(desk);
+  await round(T0 + HOUR);
+  for (let n = 70; n < 77; n++) say(n, KARL, "登录 " + n);
+  await round(T0 + HOUR + 20 * 60_000);
+  expect(prompts).toHaveLength(1);
+  again(desk);
+  await round(T0 + HOUR + 21 * 60_000);
+  expect(prompts).toHaveLength(2);
+});
+test("why a run failed", () => {
+  for (const [text, kind] of [["You've hit your usage limit", "quota"], ['{"status":429}', "quota"], ["The 'x' model is not supported when using Codex", "model"], ["401 Unauthorized", "signin"], ["something", "failed"]] as const) expect(kindOf(text)).toBe(kind);
 });

@@ -144,7 +144,7 @@ func (m *Model) trustedList() {
 		ui.Row().Style(s.Wrap(true), s.Gap(8)).Children(func() {
 			ui.For(of, func(x desk.Trusted) string { return x.ID }, func(x desk.Trusted) {
 				ui.Row().Style(s.Gap(6), s.Height(30), s.Padding(0, 2, 0, 5), s.Radius(15), s.Background(quiet), s.NoShrink(true)).Children(func() {
-					face(x.Name, x.Group, 20)
+					m.portrait(map[bool]string{true: "chat:" + x.ID, false: keyOf(desk.Contact{ID: x.ID, App: x.App})}[x.Group], x.Name, x.Group, 20)
 					ui.Text(x.Name).Style(s.FontSize(12), s.NoWrap(true))
 					iconButton(icons.X, t.Remove+" "+x.Name, func() { m.Do(desk.Action{Do: desk.Distrust, ID: x.ID, App: x.App, Name: x.Name}) }).Disabled(m.locked).
 						Style(s.Width(24), s.Height(24), s.Radius(12))

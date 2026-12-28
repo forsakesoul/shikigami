@@ -1,0 +1,133 @@
+// The pictures people chose for themselves, for the app's own window: from Lark for colleagues and groups, from the comments on
+// Douyin for those who write there. Files on this Mac that only the user can read. No model and no phone gets them. They come
+// with the learning about people and go with it.
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Database } from "bun:sqlite";
+
+export interface Want { key: string; name: string; /** Where it is, if that is known already. */ url?: string }
+interface Face { file?: string; /** Not looked at again before then. */ next: number; fails?: number }
+interface Kept { items: Record<string, Face>; groups?: number; /** Lark does not let us ask: not before then. */ wait?: number }
+type Store = { db: Database; get<T>(key: string): T | undefined; set(key: string, value: unknown): void };
+
+const DAY = 864e5, WEEK = 7 * DAY, MAX = 512 * 1024, ROUND = 10, PEOPLE = 200;
+/** The platforms' own servers for pictures. */
+const HOSTS = /(?:^|\.)(?:feishucdn\.com|larksuitecdn\.com|douyinpic\.com)$/;
+/** Beside the store that says whose they are. */
+export function facesDir(desk: Pick<Store, "db">): string {
+  const at = desk.db.filename;
+  if (!at || at === ":memory:") throw Error("A store without a place");
+  return join(dirname(at), "faces");
+}
+
+export function allowed(url: unknown): url is string {
+  if (typeof url !== "string" || url.length > 2_000) return false;
+  try { const u = new URL(url); return u.protocol === "https:" && u.port === "" && u.username === "" && u.password === "" && HOSTS.test(u.hostname); } catch { return false; }
+}
+/** By what is in it, whatever the server calls it. */
+export function kind(b: Uint8Array): "png" | "jpg" | "gif" | "webp" | undefined {
+  const at = (i: number, s: string) => [...s].every((c, j) => b[i + j] === c.charCodeAt(0));
+  if (b[0] === 0x89 && at(1, "PNG\r\n")) return "png";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (at(0, "GIF8")) return "gif";
+  return at(0, "RIFF") && at(8, "WEBP") ? "webp" : undefined;
+}
+/** Nothing of the user's goes along, and nobody sends us elsewhere. */
+async function download(url: string, get: typeof fetch): Promise<Uint8Array | undefined> {
+  if (!allowed(url)) return undefined;
+  try {
+    const r = await get(url, { redirect: "error", credentials: "omit", headers: { accept: "image/png,image/jpeg" }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok || !r.body || Number(r.headers.get("content-length") ?? 0) > MAX) return undefined;
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) { if ((size += p.length) > MAX) return undefined; parts.push(p); }
+    return Buffer.concat(parts);
+  } catch { return undefined; }
+}
+
+const kept = (desk: Store): Kept => desk.get<Kept | null>("faces") ?? { items: {} };
+/** Which file shows whom. */
+export const facesOf = (desk: Store): Record<string, string> => Object.fromEntries(Object.entries(kept(desk).items).flatMap(([k, f]) => (f.file ? [[k, f.file]] : [])));
+/** All of them, gone. */
+export function forgetFaces(desk: Store): void {
+  desk.db.run("delete from local where k='faces'");
+  if (desk.db.filename && desk.db.filename !== ":memory:") rmSync(facesDir(desk), { recursive: true, force: true });
+}
+
+export interface Source {
+  /** Asks Lark, as the user. Throws when it fails. */
+  api(...args: string[]): Promise<any>;
+  fetch: typeof fetch;
+  now(): number;
+  /** Is the learning about people on? Asked again before anything is kept. */
+  on(): boolean;
+  rest(): Promise<unknown>;
+}
+/** One round: what is missing or a week old, a few at a time. True: something changed. */
+export async function lookAtFaces(desk: Store, src: Source, people: readonly Want[], groups: readonly string[]): Promise<boolean> {
+  if (!src.on()) return false;
+  const now = src.now(), wanted = new Map([{ key: "me", name: "" }, ...people.slice(0, PEOPLE)].map((w): [string, Want] => [w.key, w]));
+  let changed = false;
+  const change = (work: (k: Kept) => void) => { const k = kept(desk); work(k); desk.set("faces", k); };
+  const due = (k: string) => now >= (kept(desk).items[k]?.next ?? 0);
+  const keep = async (key: string, url: unknown) => {
+    const got = allowed(url) ? await download(url, src.fetch) : undefined, type = got && kind(got);
+    if (!src.on()) return; // forgotten in the meantime
+    change((k) => {
+      const old = k.items[key];
+      if (!got || !type) {
+        // A day, then a week: there may be none.
+        const fails = (old?.fails ?? 0) + 1;
+        k.items[key] = { ...old, fails, next: now + (fails === 1 ? DAY : WEEK) };
+        return;
+      }
+      const file = createHash("sha256").update(key).update(got).digest("hex").slice(0, 32) + "." + type;
+      if (file !== old?.file) {
+        const dir = facesDir(desk), part = join(dir, file + ".part");
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        writeFileSync(part, got, { mode: 0o600 });
+        renameSync(part, join(dir, file));
+        changed = true;
+      }
+      k.items[key] = { file, next: now + WEEK };
+    });
+  };
+
+  // Those who are not on the page any more, and files that nothing names.
+  change((k) => {
+    const all = new Set([...wanted.keys(), ...groups.map((g) => "chat:" + g)]);
+    for (const key of Object.keys(k.items)) if (!all.has(key)) { delete k.items[key]; changed = true; }
+    const used = new Set(Object.values(k.items).map((f) => f.file));
+    try { for (const f of readdirSync(facesDir(desk))) if (!used.has(f)) rmSync(join(facesDir(desk), f), { force: true }); } catch { /* none yet */ }
+  });
+
+  const lark = async (work: () => Promise<void>) => {
+    if (now < (kept(desk).wait ?? 0)) return;
+    try { await work(); } catch { change((k) => { k.wait = now + DAY; }); }
+  };
+  if (due("me")) await lark(async () => { const d = await src.api("contact", "+get-user"); await keep("me", (d.user ?? d).avatar_middle); });
+  const fresh = groups.filter((g) => due("chat:" + g));
+  if (fresh.length > 0 && now - (kept(desk).groups ?? 0) >= DAY) await lark(async () => {
+    const d = await src.api("im", "+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "100");
+    change((k) => { k.groups = now; });
+    const at = new Map((d.chats as { chat_id?: string; avatar?: unknown }[]).map((c) => [c.chat_id, c.avatar]));
+    for (const g of fresh) if (src.on()) await keep("chat:" + g, at.get(g));
+  });
+  let left = ROUND;
+  for (const w of wanted.values()) {
+    if (left === 0 || !src.on()) break;
+    if (w.key === "me" || !due(w.key)) continue;
+    if (w.url !== undefined) { left--; await keep(w.key, w.url); continue; }
+    if (!/^ou_\w+$/.test(w.key) || w.name === "" || now < (kept(desk).wait ?? 0)) continue;
+    left--;
+    await lark(async () => {
+      const d = await src.api("api", "GET", "/open-apis/search/v1/user", "--params", JSON.stringify({ query: w.name, page_size: 20 }));
+      // Found by the name, taken by the ID: others have the same name.
+      const hit = (d.users as { open_id?: string; avatar?: { avatar_240?: string } }[] | undefined)?.find((u) => u.open_id === w.key);
+      await keep(w.key, hit?.avatar?.avatar_240);
+    });
+    await src.rest();
+  }
+  return changed;
+}

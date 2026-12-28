@@ -4,7 +4,9 @@ import (
 	"image/png"
 	"os"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -19,31 +21,26 @@ func (b *bench) known(id string) desk.Known {
 
 func TestGraph(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
-	b.has("我", "林知夏", "顾北辰", "苏木", "实线是直接认识，虚线是通过别人认识。点一个人看资料。")
+	b.has("我", "林知夏", "顾北辰", "苏木", "生活", "越靠里，最近说话越近")
 	b.click("生活")
 	if b.tt.HasText("顾北辰") || !b.tt.HasText("小满") {
 		t.Errorf("private life shows %q", b.tt.Texts())
 	}
 	b.click("林知夏")
-	b.has("直接认识", "后端负责人", "大学同学", "只用在这一边，不会带到工作里", "账号")
+	b.has("直接认识", "后端负责人", "大学同学", "工作聊天里不提生活里的事，反过来也一样", "账号")
 }
 
 // What is noted is changed with a click, and taken back with another.
 func TestChangeAndUndo(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
-	var toast ui.Toast
-	b.m.say = func(x ui.Toast) { toast = x }
 	b.click("顾北辰")
 	b.click("语气 先说结论，简短稳重")
-	if err := b.tt.ChooseMenuItem("礼貌，把话说完整"); err != nil {
-		t.Fatal(err)
-	}
-	b.settle()
-	if got := b.known("p2").Side("p2").Of("tone").Text; got != "polite" || toast.Action != b.m.T.Undo || toast.Action == "" {
+	b.click("礼貌，把话说完整")
+	if got := b.known("p2").Side("p2").Of("tone").Text; got != "polite" {
 		t.Fatal(got)
 	}
-	toast.OnAction()
-	b.settle()
+	b.has("记下了")
+	b.click(b.m.T.Undo)
 	if got := b.known("p2").Side("p2").Of("tone").Text; got != "brief" {
 		t.Fatal(got)
 	}
@@ -81,7 +78,7 @@ func TestOrg(t *testing.T) {
 	b.click("组织架构")
 	b.has("顾北辰", "江迟", "白鹭", "还不知道归谁")
 	var line []string
-	for _, x := range tree(b.m.web().People, "?") {
+	for _, x := range tree(b.m.web().People, nil, "?") {
 		if x.id != "" && x.depth > 0 {
 			line = append(line, x.id)
 		}
@@ -96,28 +93,8 @@ func TestOrgLoop(t *testing.T) {
 	who := func(id, boss string) desk.Known {
 		return desk.Known{ID: id, Sides: []desk.Side{{App: "lark", Key: id, Parts: []desk.Part{{What: "boss", Text: boss, To: boss}}}}}
 	}
-	if got := tree([]desk.Known{who("a", "b"), who("b", "a")}, "?"); len(got) != 2 {
+	if got := tree([]desk.Known{who("a", "b"), who("b", "a")}, nil, "?"); len(got) != 2 {
 		t.Error(got)
-	}
-}
-
-// Nobody covers anybody, however many there are.
-func TestPlaces(t *testing.T) {
-	var people []desk.Known
-	for i := range 60 {
-		people = append(people, desk.Known{ID: itoa(i), Degree: 1 + i%2})
-	}
-	spots, left := places(people)
-	if len(spots) != inner+outer || left != 60-inner-outer {
-		t.Fatal(len(spots), left)
-	}
-	const w, h = 548, graphHeight // beside a card in the smallest usual window
-	for i, a := range spots {
-		for _, b := range spots[:i] {
-			if dx, dy := (a.x-b.x)*w/100, (a.y-b.y)*h/100; dx*dx < 40*40 && dy*dy < 40*40 {
-				t.Errorf("%s and %s are %.0f, %.0f apart", a.k.ID, b.k.ID, dx, dy)
-			}
-		}
 	}
 }
 
@@ -131,31 +108,78 @@ func TestPeopleBefore(t *testing.T) {
 	b.has("人", "标签规则", "林知夏")
 }
 
+// One place says where the reading stands, and what can be done about it.
+func TestReading(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	set := func(l desk.Learning, f desk.Fault) {
+		b.alter(func(s *desk.Snapshot) { s.Learning, s.Fault = l, f })
+		b.settle()
+	}
+	w, now := b.m.T.Net, time.Now()
+	set(desk.Learning{}, desk.NoFault)
+	b.has(w.ReadAll)
+	b.click(w.ReadAll)
+	b.has("Codex")
+	set(desk.Learning{On: true}, desk.NoFault)
+	b.has(w.SoonRead, w.Halt)
+	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
+	b.has("已认识", w.Halt)
+	set(desk.Learning{On: true, Last: now}, desk.NoFault)
+	b.has("上次", w.ReadOn)
+	for _, x := range []string{"quota", "model", "signin", "start", "old", "failed"} {
+		set(desk.Learning{On: true, Done: 3, Total: 9, Trouble: x}, desk.NoFault)
+		b.has(w.Troubles[x], w.TryAgain)
+	}
+	set(desk.Learning{On: true, Last: now}, desk.LarkOffline)
+	b.has(w.Troubles["lark"], b.m.T.FaultFix[desk.LarkOffline])
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
 		t.Skip()
 	}
-	for _, x := range []struct {
+	type shot struct {
 		name, lang string
-		tab, w     int
+		tab, w, h  int
 		who        string
-	}{{"graph", "zh-Hans", 0, 1120, ""}, {"card", "zh-Hans", 0, 1120, "p1"}, {"narrow", "en", 0, 860, "p4"}, {"list", "ja", 1, 1120, "p2"}, {"org", "es", 2, 1120, ""}, {"fans", "zh-Hans", 0, 1120, ""}, {"sessions", "zh-Hans", 3, 1120, ""}, {"sources", "zh-Hans", 4, 1120, ""}, {"sources-es", "es", 4, 860, ""}} {
-		page := pagePeople
-		if x.name == "fans" {
-			page = pageDouyin
-		}
-		b := open(t, demo.Normal, page)
+		more       int // people on top of the usual ones
+		dark       bool
+	}
+	for _, x := range []shot{
+		{"graph", "zh-Hans", 0, 1320, 860, "", 0, false}, {"graph-dark", "zh-Hans", 0, 1320, 860, "", 0, true},
+		{"card", "zh-Hans", 0, 1320, 860, "p1", 0, false}, {"card-dark", "zh-Hans", 0, 1320, 860, "p1", 0, true},
+		{"crowd", "zh-Hans", 0, 1320, 860, "", 30, false}, {"crowd-card", "zh-Hans", 0, 1320, 860, "m4", 30, false},
+		{"crowd-dark", "zh-Hans", 0, 1320, 860, "", 30, true},
+		{"min", "zh-Hans", 0, 860, 560, "", 0, false}, {"min-card", "zh-Hans", 0, 860, 560, "p2", 0, false}, {"min-crowd", "zh-Hans", 0, 860, 560, "", 30, false},
+		{"full", "zh-Hans", 0, 1728, 1080, "", 0, false}, {"full-crowd", "zh-Hans", 0, 1728, 1080, "", 30, false},
+		{"list", "zh-Hans", 1, 1320, 860, "p2", 0, false}, {"list-dark", "zh-Hans", 1, 1320, 860, "", 0, true},
+		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
+		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
+		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
+		{"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+	} {
+		b := open(t, demo.Normal, pagePeople)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.m.peopleTab.Set(x.tab)
 		b.settle()
-		b.tt = ui.NewTester(b.m.Main, float32(x.w), 860)
+		b.tt = ui.NewTester(b.m.Main, float32(x.w), float32(x.h))
+		b.tt.SetDark(x.dark)
 		b.settle()
+		if l, ok := map[string]desk.Learning{"read-off": {}, "read-busy": {On: true, Done: 4, Total: 20}, "read-quota": {On: true, Trouble: "quota"}}[x.name]; ok {
+			b.alter(func(s *desk.Snapshot) { s.Learning = l })
+			b.settle()
+		}
+		if x.more > 0 {
+			b.alter(func(s *desk.Snapshot) { s.Net.People = append(slices.Clone(s.Net.People), crowded(x.more)...) })
+			b.settle()
+		}
 		if x.who != "" {
 			b.click(b.known(x.who).Name)
 		}
+		b.tt.Advance(time.Second)
 		f, err := os.Create(dir + "/" + x.name + ".png")
 		if err != nil {
 			t.Fatal(err)
@@ -163,4 +187,23 @@ func TestShots(t *testing.T) {
 		_ = png.Encode(f, b.tt.Image())
 		_ = f.Close()
 	}
+}
+
+// crowded makes up more people, to see the graph with as many as there are in
+// a real one.
+func crowded(n int) (out []desk.Known) {
+	names := strings.Fields("安若素 岑书白 狄青禾 方砚秋 郭南星 韩知遥 姜晚舟 柯以宁 黎见山 莫听雨 倪初晴 欧阳序 潘若溪 秦未央 任清越 邵云深 陶子衿 温如故 薛灵犀 杨晚晴 叶知秋 尹长歌 俞伯安 袁朗 岳临风 詹月白 张北海 赵青梧 郑予安 朱颜")
+	for i := range n {
+		id := "m" + itoa(i)
+		app, circle := "lark", desk.Work
+		if i%5 == 4 {
+			app, circle = "wechat", desk.Life
+		}
+		k := desk.Known{ID: id, Name: names[i%len(names)], Degree: 1, Sides: []desk.Side{{Circle: circle, App: app, Key: id, Name: names[i%len(names)]}}, Accounts: []desk.Handle{{Key: id, App: app, Name: names[i%len(names)], By: "main"}}}
+		if i%6 == 5 {
+			k.Degree, k.Via, k.Why, k.Shared = 2, "p1", "chats", 2
+		}
+		out = append(out, k)
+	}
+	return out
 }

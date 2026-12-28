@@ -69,7 +69,7 @@ func (m *Model) delegateSection() {
 // others.
 func (m *Model) decider(x desk.Delegate, p desk.Decider) {
 	ui.Row().Style(s.Gap(6), s.Height(30), s.Padding(0, 8, 0, 5), s.Radius(15), s.Background(quiet), s.NoShrink(true)).Children(func() {
-		face(p.Name, false, 20)
+		m.portrait(p.ID, p.Name, false, 20)
 		ui.Text(p.Name).Style(s.FontSize(12), s.NoWrap(true))
 		if len(x.People) > 1 {
 			iconButton(icons.X, m.T.Remove+" "+p.Name, func() { m.Do(desk.Action{Do: desk.Unappoint, ID: x.ID, Person: p.ID, Name: p.Name}) }).Disabled(m.locked).

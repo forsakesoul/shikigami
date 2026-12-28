@@ -32,13 +32,14 @@ import { reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
-import { RULES, type Rule } from "./know.ts";
+import { learning, RULES, type Rule } from "./know.ts";
 import { befriend } from "./friends.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
-import { keyOf } from "./people.ts";
+import { appOf, keyOf } from "./people.ts";
+import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, FACES_MS = 45_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -59,7 +60,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -199,6 +200,21 @@ export class AppSession {
   }
   /** The other person of a direct Lark chat, as far as it is known here. */
   private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? readState().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
+  private whoIn(d: Desk, chat: string): string | undefined {
+    if (d === this.desk) return this.peerOf(chat);
+    const peer = this.target(d, chat)?.peer;
+    return peer === undefined ? undefined : keyOf(d.app, peer);
+  }
+  /** Looks for a few pictures, for the app's own window only. */
+  async lookAtFaces(): Promise<void> {
+    if (!this.withPeople || !this.desk.plan() || !learning(this.desk).on || !(await this.deps.mayAct())) return;
+    const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
+    const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { degree: number; accounts: { key: string; name: string }[] }[];
+    // Those the user talks to come first.
+    const want: Want[] = [...seen].sort((a, b) => a.degree - b.degree).flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
+    const groups = (this.chats(this.desk, this.deps.tabs()) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
+    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), fetch, now: this.deps.now, on: () => learning(this.desk).on, rest: () => Bun.sleep(400) }, want, groups)) this.changed();
+  }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
     const a = sessionAsks(this.desk).find((x) => x.id === id), who = a?.message_for && this.peerOf(a.message_for.chat);
@@ -440,6 +456,9 @@ export class AppSession {
         if (w.do === "undelegate") return { parts: [{ desk: lark, act: { do: "undelegate", key: x.key, ...(who ? { id: who.id } : {}) } }], name };
         return { parts: [{ desk: lark, act: { do: "grave", key: x.key, at: x.at, on: w.do === "grave" } }], name, ...(w.do === "grave" ? { detail: delegateWords[l].confirmGrave(x.scope, x.people) } : {}) };
       }
+      case "readnow":
+        if (!learning(lark).on) throw new Refused("gone");
+        return { parts: [{ desk: lark, act: { do: "know", what: "again" } }] };
       case "learn": case "stoplearn": case "forget":
         return { parts: [{ desk: lark, act: { do: "know", what: w.do === "learn" ? "start" : w.do === "forget" ? "forget" : "stop" } }] };
       case "agree": case "refuse": {
@@ -568,7 +587,7 @@ export class AppSession {
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
       const r = rooms.get(chat), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, scope: scope === "person" ? "person" : "group", state, ...why, trusted: d.trustOf(chat).on, last: iso(r?.at), session: this.chatSession(d, chat), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, last: iso(r?.at), session: this.chatSession(d, chat), ...more });
     };
     for (const x of v.separate) {
       if (!x.party) continue;
@@ -637,11 +656,11 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web() } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
-      learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
+      learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
   }
 
@@ -730,5 +749,6 @@ export async function app(make: () => Desk, accounts?: Accounts): Promise<void> 
     if (next !== ran) { ran = next; say({ event: "sessions" }); }
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());
+  if (!trying) every(FACES_MS, () => greeted && s.lookAtFaces());
   await new Promise(() => {});
 }
