@@ -1,14 +1,13 @@
 // bun site/build.ts → site/dist: two plain pages, nothing to run on a server.
-import { cp, mkdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { zh, en } from "./words.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
 const read = (name: string) => Bun.file(`${here}/${name}`).text();
-const [page, css, scene, script] = await Promise.all(["page.html", "style.css", "scene.js", "page.js"].map(read));
-const v = Bun.hash(css + scene + script).toString(36);
+const [page, css] = await Promise.all(["page.html", "style.css"].map(read));
 
 // The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
-const heads = (w: typeof zh) => [w.brand, w.h1, w.voiceH, w.peopleH, w.memoryH, w.sessionH, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
+const heads = (w: typeof zh) => [w.brand, w.h1, w.voiceH, w.peopleH, w.memoryH, w.sessionH, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, w.askH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
 const glyphs = [...new Set(ascii + heads(zh) + heads(en))].sort().join("");
 if (process.argv.includes("--glyphs")) { process.stdout.write(glyphs); process.exit(0); }
@@ -16,12 +15,26 @@ if ((await read("assets/display.txt")) !== glyphs) throw new Error("headings cha
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist + "/en", { recursive: true });
-await cp(here + "/assets", dist + "/assets", { recursive: true });
-await rm(dist + "/assets/display.txt");
+await mkdir(dist + "/assets");
+
+// Every file is named after what is in it. While a new version spreads, a new page then never gets an old file,
+// and never keeps it for a year.
+const named = new Map<string, string>();
+const put = async (name: string, data: Uint8Array | string) => {
+  const to = name.replace(/(\.\w+)$/, `.${Bun.hash(data).toString(36)}$1`);
+  named.set(name, to);
+  await Bun.write(`${dist}/${to}`, data);
+};
+const link = (text: string) => [...named].reduce((t, [from, to]) => t.replaceAll(from, to), text);
+for (const f of await readdir(here + "/assets")) {
+  if (f.endsWith(".txt")) continue;
+  await put("assets/" + f, await Bun.file(`${here}/assets/${f}`).bytes());
+}
+await Bun.write(dist + "/assets/OFL.txt", Bun.file(here + "/assets/OFL.txt"));
 const js = await Bun.build({ entrypoints: [here + "/page.js"], minify: true, target: "browser" });
 if (!js.success) throw new AggregateError(js.logs);
-await Bun.write(dist + "/page.js", js.outputs[0]!);
-await Bun.write(dist + "/style.css", css);
+await put("page.js", await js.outputs[0]!.text());
+await put("style.css", link(css));
 
 const picks = (name: string, list: { who: string }[], on: number) => list.map((p, i) => `<button type="button" data-pick="${name}" data-at="${i}" aria-pressed="${i === on}">${p.who}</button>`).join("");
 for (const w of [zh, en]) {
@@ -30,17 +43,21 @@ for (const w of [zh, en]) {
     voice: picks("voice", w.voice, 1),
     people: picks("people", w.people, 0),
     kin: ["memory-use", "wechat-use", "mail-use", "chrome-use", "stop-slop-zh"].map((n) => `<a href="https://github.com/leeguooooo/${n}">${n}</a>`).join(""),
+    faq: w.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(""),
     steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
     where: `<thead><tr>${w.whereHead.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${w.where.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`,
     foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
   };
   const values: Record<string, unknown> = {
-    ...w, v, voiceWho: w.voice[1]!.who, voiceSay: w.voice[1]!.say, who: w.people[0]!.who, ask1: w.people[0]!.ask, say1st: w.people[0]!.say, base: BASE, ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
-    ld: JSON.stringify({
-      "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Shikigami", alternateName: "式神", description: w.description, inLanguage: w.lang,
+    ...w, voiceWho: w.voice[1]!.who, voiceSay: w.voice[1]!.say, who: w.people[0]!.who, ask1: w.people[0]!.ask, say1st: w.people[0]!.say, base: BASE, locale: w === zh ? "zh_CN" : "en_US", ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
+    ld: JSON.stringify({ "@context": "https://schema.org", "@graph": [{
+      "@type": "SoftwareApplication", name: "Shikigami", alternateName: "式神", description: w.description, inLanguage: w.lang,
       url: BASE + w.path, image: BASE + "assets/icon.png", applicationCategory: "BusinessApplication", operatingSystem: "macOS, Linux, Windows",
       license: "https://opensource.org/license/mit", sameAs: "https://github.com/leeguooooo/shikigami", offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
-    }).replaceAll("<", "\\u003c"),
+    }, {
+      "@type": "FAQPage", inLanguage: w.lang, url: BASE + w.path,
+      mainEntity: w.faq.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
+    }] }).replaceAll("<", "\\u003c"),
     json: JSON.stringify({ js: w.js, voice: w.voice, people: w.people, copy: w.copy, copied: w.copied, you: w.you, on: w.on }).replaceAll("<", "\\u003c"),
   };
   const html = page.replace(/\{\{(#?)(\w+)\}\}/g, (all, list, key) => {
@@ -48,7 +65,7 @@ for (const w of [zh, en]) {
     if (typeof x !== "string") throw new Error("no words for " + all);
     return x;
   });
-  await Bun.write(`${dist}/${w.path}index.html`, html);
+  await Bun.write(`${dist}/${w.path}index.html`, link(html));
 }
 const both = [zh, en].map((w) => `<xhtml:link rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}"/>`).join("");
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
@@ -57,15 +74,41 @@ ${[zh, en].map((w) => `<url><loc>${BASE}${w.path}</loc>${both}</url>`).join("\n"
 </urlset>
 `);
 await Bun.write(dist + "/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${BASE}sitemap.xml\n`);
-// Script and styles are asked for by the hash of what is in them.
-await Bun.write(dist + "/_headers", `/page.js
-  Cache-Control: public, max-age=31536000, immutable
-/style.css
-  Cache-Control: public, max-age=31536000, immutable
-/assets/*
-  Cache-Control: public, max-age=86400
+await Bun.write(dist + "/404.html", `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>404 · Shikigami</title><body style="background:#050d2e;color:#fff6e3;font:18px/1.7 system-ui;display:grid;place-content:center;min-height:90vh;text-align:center"><p>这里没有东西。<a style="color:inherit" href="/">回首页</a></p><p lang="en">Nothing here. <a style="color:inherit" href="/en/">Home</a></p></body></html>`);
+
+// For language models: the same words as the page, without the page.
+const plain = (s: string) => s.replaceAll("<br>", " ").replace(/<a href="([^"]*)">(.*?)<\/a>/g, "[$2]($1)").replace(/<[^>]+>/g, "");
+const about = (w: typeof zh, h: string[]) => `${w.description}
+
+## ${h[0]}
+
+${w.faq.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
+
+## ${h[1]}
+
+${w.where.map(([a, b, c]) => `- ${a}: ${b} (${w.whereHead[2]} ${c})`).join("\n")}
+
+## ${h[2]}
+
+- macOS / Linux: \`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh\`
+- Windows x64: \`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex\`
+${w.steps.map((s) => "- " + plain(s)).join("\n")}
+
+## ${h[3]}
+
+${[[w.docs, w.docsUrl], ...w.foot].map(([a, b]) => `- [${a}](${b})`).join("\n")}`;
+await Bun.write(dist + "/llms.txt", `# Shikigami (式神)
+
+> ${about(en, ["Questions", "Platforms", "Install", "Links"])}
+
+# 中文
+
+${about(zh, ["常见问题", "平台", "安装", "链接"])}
+`);
+
+await Bun.write(dist + "/_headers", `${[...named.values()].map((f) => `/${f}\n  Cache-Control: public, max-age=31536000, immutable`).join("\n")}
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 `);
-console.log("site/dist", v);
+console.log("site/dist", named.get("style.css"), named.get("page.js"));

@@ -4,8 +4,8 @@ const doc = (name: string) => `${GH}/blob/main/docs/${name}`;
 
 export const zh = {
   lang: "zh-CN", other: "en/", otherLang: "en", otherName: "English", root: "./", path: "",
-  title: "式神 Shikigami · 随时有事，帮你顶一下",
-  description: "学你亲手打的消息，知道对面是领导、同事还是下属，用你自己的飞书和微信账号代答。你一开口，就还给你。跑在你自己的电脑上，MIT 开源。",
+  title: "式神 Shikigami：用你自己的账号代答飞书和微信",
+  description: "你不在时，式神用你自己的飞书和微信账号代答，说话像你，也知道对面是领导还是同事。背后是 Claude Code 或 Codex 会话，随时能接手。MIT 开源，跑在你自己的电脑上。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
   h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，就还给你。",
@@ -84,14 +84,25 @@ export const zh = {
   ],
   whereMore: `<a href="${doc("platforms.zh-CN.md")}">每个平台怎么接</a>`,
 
+  askH: "常见问题",
+  faq: [
+    ["式神是什么？", "式神（Shikigami）是跑在你自己电脑上的开源程序。你不在时，它用你自己的飞书或微信账号代答。你在聊天里说一句话，这个聊天就还给你。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，你随时能进去接手。"],
+    ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用注册飞书应用，也不用拉机器人进群。同事还是在原来的聊天里找你。"],
+    ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
+    ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
+    ["要花钱吗？", "式神免费，MIT 开源。它用的 Claude Code、Codex 等工具要你自己有账号，费用按那边的规则算。"],
+    ["需要什么电脑？", "飞书代答需要一台不休眠、一直联网的 Mac。命令行程序也有 Linux 和 Windows x64 版。"],
+    ["用微信代答会被封号吗？", "有被限制的风险。微信没有开放这种用法，先从一个你能随时看着的聊天开始。"],
+  ],
+
   foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`]],
   bye: "消息以你的名义发出去。先从一个聊天开始。",
 };
 
 export const en: typeof zh = {
   lang: "en", other: "../", otherLang: "zh-CN", otherName: "中文", root: "../", path: "en/",
-  title: "Shikigami · Covers for you whenever something comes up",
-  description: "It learns from messages you typed, knows your boss from your teammate, and answers Lark and WeChat from your own accounts. Say a word, and it is yours again. Runs on your own computer, MIT licensed.",
+  title: "Shikigami: AI that answers Lark and WeChat as you",
+  description: "Open source AI that answers Lark (Feishu) and WeChat from your own accounts while you are away. It sounds like you, and you can step into its session any time.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
   h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and the chat is yours again.",
@@ -169,6 +180,17 @@ export const en: typeof zh = {
     ["Slack, Telegram", "Wakes a session on a reply", "Not yet. Yours could be the first"],
   ],
   whereMore: `<a href="${doc("platforms.md")}">How to connect each platform</a>`,
+
+  askH: "Questions",
+  faq: [
+    ["What is Shikigami?", "Shikigami is an open source program that runs on your own computer. While you are away, it answers Lark (Feishu) or WeChat from your own account. Say a word in a chat and that chat is yours again. When something has to be looked up or fixed, a Claude Code or Codex session does it, and you can step into that session at any time."],
+    ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no Lark app to register and no bot to add to a group. People write to you where they always did."],
+    ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
+    ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply, it hands the text to the AI tool you installed, which sends it to its model provider."],
+    ["What does it cost?", "Shikigami is free and MIT licensed. Claude Code, Codex and other tools it uses need your own account, at their prices."],
+    ["Which computer do I need?", "Answering Lark needs a Mac that stays awake and online. The command line program also runs on Linux and Windows x64."],
+    ["Can WeChat restrict my account?", "Yes, that can happen. WeChat does not offer this kind of use. Start with one chat you can keep an eye on."],
+  ],
 
   foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`]],
   bye: "Messages go out under your name. Start with one chat.",
