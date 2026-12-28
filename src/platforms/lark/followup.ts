@@ -465,7 +465,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   }
   let out: { decision?: unknown; why?: unknown; text?: unknown; beyond?: unknown; over?: unknown } = {};
   if (state !== "review") try { out = JSON.parse(result.reply) ?? {}; } catch { /* below */ }
-  const why = typeof out.why === "string" ? out.why.replace(/\s+/g, " ").slice(0, 120) : "", text = typeof out.text === "string" ? out.text.trim() : "";
+  const why = typeof out.why === "string" ? out.why.replace(/\s+/g, " ").slice(0, 120) : "", text = typeof out.text === "string" ? desk.proper(f, out.text.trim(), []) : "";
   if (out.decision === "answered" || out.decision === "settled" || out.decision === "asked") {
     settle(main, desk, f, out.decision, at, why, out.over === true);
     await tell(main, words[lang(main)].skip(f.name) + reason(main, out.decision, why));

@@ -1,7 +1,8 @@
 // The app's page of people: who there is and through whom, what is noted on each side, and what can be changed there.
 // Every change can be taken back. Work and the rest are only side by side here, on the user's own screen.
 import { randomUUID } from "node:crypto";
-import { CARES, cardOf, denyBoss, ME, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
+import { CARES, cardOf, denyBoss, denyNick, ME, nickAnswered, nickAsks, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
+import { meant, namings, PLAIN } from "./names.ts";
 import { clean, key, phrase } from "./duty.ts";
 import { facts, reach, setTag, usable } from "./know.ts";
 import { friend } from "./friends.ts";
@@ -12,7 +13,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
-interface Part { what: string; text: string; sure: boolean; by: string; to?: string }
+interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string } }
 export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string; /** Higher for who leads more. */ lead?: number }
 const MOST = 400;
@@ -48,7 +49,12 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
     const f = friend(desk, k);
     return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(wechat && appOf(k) === "wechat" ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}),
-      parts: lark ? WHATS.flatMap((w) => (c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}) }] : [])) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" })),
+      parts: lark ? WHATS.flatMap((w): Part[] => {
+        const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
+        const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
+        // Heard on one day only: shown, and not used yet.
+        return c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}), ...more }] : once ? [{ what: w, text: once.text, sure: false, by: "once", ...more }] : [];
+      }) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" })),
       duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
       tags: list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => ({ id: f.id, text: f.text, sure: f.state === "yes" })) };
   };
@@ -70,15 +76,18 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     const lead = Math.max(0, ...p.accounts.map((a) => high.get(a.key) ?? 0));
     if (lead > 0) p.lead = lead;
   }
-  return { org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
+  const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
+  return { nicks: nicks.slice(0, 3), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked')";
+const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked','nickasks')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
 export interface Heard { name: string; what: string; text: string }
+/** A name without its scene: is it to their face, or when speaking to others? */
+export interface Which { key: string; name: string; text: string }
 
 class Mixed extends Error {}
 /** Changes from the page, and taking them back while the app is open. */
@@ -127,6 +136,10 @@ export class People {
   settle(yes: readonly string[], no: readonly string[], boss: string) {
     return this.change(() => { for (const k of yes) this.put(k, "boss", "-", boss); for (const k of no) this.deny(k, boss); });
   }
+  /** Whom a nickname means that fits several people; without a key none of them. */
+  nick(k: string, text: string) {
+    return this.change(() => { if (k !== "") this.put(k, "mention", text); nickAnswered(this.desk, text, k === ""); });
+  }
   private deny(k: string, to: string): void { denyBoss(this.desk, k, k === ME ? "me" : this.name(k), to, to === ME ? "me" : this.name(to), this.now()); }
   private guesses() {
     const traits = traitsIn(this.desk.db), all = [...new Set([...this.contacts().map((c) => c.key), ...metIn(this.desk.db).map((m) => m.who), ...traits.filter((t) => t.state === "on").map((t) => t.who)])].filter((k) => k !== ME);
@@ -142,6 +155,7 @@ export class People {
     if (!(WHATS as readonly string[]).includes(what)) throw Error("Unknown: " + what);
     if (what === "boss" && text !== "") { if (!boss) throw Error("Whom?"); setTrait(this.desk, k, name, "boss", boss === ME ? "me" : this.name(boss), now, boss); return; }
     setTrait(this.desk, k, name, what as What, text, now);
+    if ((what === "call" || what === "mention") && text !== "") nickAnswered(this.desk, text, false);
   }
   link(a: string, b: string) {
     return this.change(() => { if (!link(this.desk, { app: appOf(a), key: a, name: this.name(a) }, { app: appOf(b), key: b, name: this.name(b) }, "said", this.now())) throw Error("One account"); });
@@ -164,16 +178,41 @@ export class People {
 
   /** A sentence of the user's, or several. What is not plain is left out and handed back. */
   /** `known`: from a note to oneself, where a sentence may mean something else: only about people that are known, and all of it or nothing. */
-  hear(text: string, known = false): { undo?: string; noted: Heard[]; unclear: string[] } {
+  /** `chosen`: whose card is open, for a sentence that only says "them". */
+  hear(text: string, known = false, chosen = ""): { undo?: string; noted: Heard[]; unclear: string[]; which?: Which } {
     const parts = text.split(/[。；;\n]|(?<=[^\d])\.(?=\s|$)|[，,](?=[^，,]{1,20}(?:是我|坐我|和我|跟我|的(?:抖音|小红书|微信)))/u).map((s) => s.trim()).filter(Boolean).slice(0, 20), noted: Heard[] = [], unclear: string[] = [];
-    let undo: string | undefined;
+    let undo: string | undefined, which: Which | undefined;
     try {
       undo = this.change(() => {
-        for (const s of parts) { const got = known && !this.about(s) ? undefined : this.one(s); if (got) noted.push(got); else unclear.push(s); }
+        for (const s of parts) {
+          const names = this.naming(s, chosen);
+          if (names) { noted.push(...names.noted); which ??= names.which; continue; }
+          const got = known && !this.about(s) ? undefined : this.one(s); if (got) noted.push(got); else unclear.push(s);
+        }
         if (known && unclear.length > 0) throw new Mixed();
       }).undo;
     } catch (e) { if (!(e instanceof Mixed)) throw e; return { noted: [], unclear: parts }; }
-    return { ...(noted.length ? { undo } : {}), noted, unclear };
+    return { ...(noted.length ? { undo } : {}), noted, unclear, ...(which ? { which } : {}) };
+  }
+  /** What the user calls somebody, if that is what the sentence is about. */
+  private naming(s: string, chosen: string): { noted: Heard[]; which?: Which } | undefined {
+    const at = /^(飞书|lark|feishu|微信|wechat)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
+    const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known);
+    if (!got) return undefined;
+    const all = got.list.map((x) => ({ ...x, key: x.who === "" ? chosen : known(x.who) ?? "" }));
+    if (all.some((x) => x.key === "" || x.key === ME)) return undefined;
+    const noted: Heard[] = [];
+    let which: Which | undefined;
+    for (const x of all) {
+      const name = this.name(x.key);
+      if (x.what === undefined) which ??= { key: x.key, name, text: x.nick };
+      else if (x.what === "not") {
+        if (appOf(x.key) === "lark") denyNick(this.desk, x.key, name, x.nick, this.now());
+        else for (const n of apart(this.desk.db)) if (n.key === x.key && (n.what === "call" || n.what === "mention") && key(n.text) === key(x.nick)) this.put(x.key, n.what, "");
+        noted.push({ name, what: "not", text: x.nick });
+      } else { this.put(x.key, x.what, x.nick); noted.push({ name, what: x.what, text: x.nick }); }
+    }
+    return { noted, ...(which ? { which } : {}) };
   }
   /** Does the sentence begin with somebody who is known, or with "I"? */
   private about(s: string): boolean {
@@ -188,6 +227,11 @@ export class People {
     for (const x of [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)])
       if (x.key !== ME && key(x.name) === want && (app === undefined || appOf(x.key) === app)) seen.set(x.key, x.name);
     const work = [...seen].filter(([k]) => appOf(k) === "lark"), list = work.length ? work : [...seen];
+    if (list.length === 0 && (app === undefined || app === "lark")) { // by what the user or others call them
+      const who = meant(traitsIn(this.desk.db), name);
+      if (who.length === 1) return { key: who[0]!, name: this.name(who[0]!) };
+      if (who.length > 1) return "several";
+    }
     return list.length === 0 ? undefined : list.length === 1 ? { key: list[0]![0], name: list[0]![1] } : "several";
   }
   private one(raw: string): Heard | undefined {
