@@ -7,7 +7,14 @@ type Net struct {
 	Me     []Part
 	People []Known
 	Hidden int // more than are sent
-	Asks   []Alike
+	// Counted tells how far the counting is: done, counting, or off while the
+	// learning is. Empty with a service that does not count. So many days as
+	// Often in the last 30 make the inner ring.
+	Counted struct {
+		State string
+		Often int
+	}
+	Asks []Alike
 	// Back is how far the history was read, and Whole that all of it was.
 	Back  time.Time
 	Whole bool
@@ -76,16 +83,22 @@ const (
 // Known is a person, with one side for every account.
 type Known struct {
 	ID, Name string
-	Degree   int // 1: directly
-	// Via is the ID of the person through whom the user knows them; Why is
-	// boss or chats, Shared how many chats.
-	Via, Why string
-	Shared   int
+	// Talk is how much the user talks to them. Nil: not counted.
+	Talk     *Talk
+	Groups   int // how many have both of them
 	Sides    []Side
 	Accounts []Handle
-	Last     time.Time
 	// Lead is higher for who leads more: 3 above the teams, 2 a team.
 	Lead int
+}
+
+// Talk counts what the user wrote to somebody.
+type Talk struct {
+	Ring int // 1 often, 2 at times, 3 never
+	Days int // with a direct message, in the last 30
+	// Last is the day of the last direct one, Group of the last answer or
+	// mention in a group, both like 2026-12-28.
+	Last, Group string
 }
 
 type Side struct {

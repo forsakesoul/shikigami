@@ -21,13 +21,13 @@ func (b *bench) known(id string) desk.Known {
 
 func TestGraph(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
-	b.has("我", "林知夏", "顾北辰", "苏木", "生活", "越靠里，最近说话越近")
+	b.has("我", "林知夏", "顾北辰", "苏木", "生活", "常聊 · 近 30 天 8 天以上", "聊过", "没聊过")
 	b.click("生活")
 	if b.tt.HasText("顾北辰") || !b.tt.HasText("小满") {
 		t.Errorf("private life shows %q", b.tt.Texts())
 	}
 	b.click("林知夏")
-	b.has("直接认识", "后端负责人", "大学同学", "工作聊天里不提生活里的事，反过来也一样", "账号")
+	b.has("近 30 天私聊了 20 天，上次是", "后端负责人", "大学同学", "工作聊天里不提生活里的事，反过来也一样", "账号")
 }
 
 // What is noted is changed with a click, and taken back with another.
@@ -146,7 +146,7 @@ func staffed(x *desk.Snapshot) {
 	n.Asks, n.Org = nil, desk.Org{Top: key(0), Likely: map[string][]desk.Likely{}}
 	asks := map[string][]string{}
 	for i, name := range names {
-		k := desk.Known{ID: key(i), Name: name, Degree: 1}
+		k := desk.Known{ID: key(i), Name: name, Groups: i%4 + 1, Talk: talk(1 + i%3)}
 		side := desk.Side{Circle: desk.Work, App: "lark", Key: key(i), Name: name}
 		add := func(what, text, to string, sure bool) {
 			by := "said"
@@ -290,7 +290,7 @@ func TestShots(t *testing.T) {
 		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
 		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
 		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
-		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"names", "zh-Hans", 0, 1320, 1060, "p1", 0, false}, {"names-dark", "zh-Hans", 0, 1320, 1060, "p1", 0, true}, {"names-ask", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-which", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-es", "es", 0, 1120, 1060, "p1", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"names", "zh-Hans", 0, 1320, 1060, "p1", 0, false}, {"names-dark", "zh-Hans", 0, 1320, 1060, "p1", 0, true}, {"names-ask", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-which", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-es", "es", 0, 1120, 1060, "p1", 0, false}, {"people40", "zh-Hans", 0, 1320, 860, "", 28, false}, {"people40-dark", "zh-Hans", 0, 1320, 860, "", 28, true}, {"people40-chain", "zh-Hans", 0, 1320, 860, "m12", 28, false}, {"people150", "zh-Hans", 0, 1728, 1080, "", 138, false}, {"people150-dark", "zh-Hans", 0, 1728, 1080, "", 138, true}, {"people150-small", "zh-Hans", 0, 1320, 860, "", 138, false}, {"staff-graph", "zh-Hans", 0, 1320, 860, "z9", 0, false}, {"staff-graph-dark", "zh-Hans", 0, 1320, 860, "z9", 0, true}, {"never", "zh-Hans", 0, 1320, 860, "o3", 0, false}, {"counting", "zh-Hans", 0, 1320, 860, "", 0, false}, {"count-off", "zh-Hans", 0, 1320, 860, "", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
 	} {
 		at := pagePeople
 		if x.name == "home" || x.name == "home-dark" {
@@ -312,6 +312,18 @@ func TestShots(t *testing.T) {
 		}
 		if x.more > 0 {
 			b.alter(func(s *desk.Snapshot) { s.Net.People = append(slices.Clone(s.Net.People), crowded(x.more)...) })
+			b.settle()
+		}
+		if x.name == "counting" || x.name == "count-off" {
+			b.alter(func(s *desk.Snapshot) {
+				n := *s.Net
+				n.Counted.State, n.People = map[string]string{"counting": "counting", "count-off": "off"}[x.name], slices.Clone(n.People)
+				for i := range n.People {
+					n.People[i].Talk = nil
+				}
+				s.Net = &n
+				s.Learning.On = x.name == "counting"
+			})
 			b.settle()
 		}
 		if strings.HasPrefix(x.name, "staff") {
@@ -353,6 +365,14 @@ func TestShots(t *testing.T) {
 	}
 }
 
+// talk is somebody in a ring.
+func talk(ring int) *desk.Talk {
+	if ring == 3 {
+		return &desk.Talk{Ring: 3}
+	}
+	return &desk.Talk{Ring: ring, Days: 18 - 8*ring, Last: time.Now().AddDate(0, 0, 1-2*ring).Format("2006-01-02")}
+}
+
 // crowded makes up more people, to see the graph with as many as there are in
 // a real one.
 func crowded(n int) (out []desk.Known) {
@@ -363,9 +383,12 @@ func crowded(n int) (out []desk.Known) {
 		if i%5 == 4 {
 			app, circle = "wechat", desk.Life
 		}
-		k := desk.Known{ID: id, Name: names[i%len(names)], Degree: 1, Sides: []desk.Side{{Circle: circle, App: app, Key: id, Name: names[i%len(names)]}}, Accounts: []desk.Handle{{Key: id, App: app, Name: names[i%len(names)], By: "main"}}}
-		if i%6 == 5 {
-			k.Degree, k.Via, k.Why, k.Shared = 2, "p1", "chats", 2
+		k := desk.Known{ID: id, Name: names[i%len(names)], Talk: talk([]int{1, 2, 3, 2, 3, 3, 2}[i%7]), Sides: []desk.Side{{Circle: circle, App: app, Key: id, Name: names[i%len(names)]}}, Accounts: []desk.Handle{{Key: id, App: app, Name: names[i%len(names)], By: "main"}}}
+		if app == "lark" && i%8 != 7 {
+			k.Sides[0].Parts = []desk.Part{{What: "team", Text: []string{"海棠组", "银杏组", "白桦组", "云杉组", "青竹组"}[i%7%5], Sure: true}}
+			if i > 6 {
+				k.Sides[0].Parts = append(k.Sides[0].Parts, desk.Part{What: "boss", To: "m" + itoa(i%7), Sure: i%2 == 0})
+			}
 		}
 		out = append(out, k)
 	}

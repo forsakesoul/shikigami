@@ -16,7 +16,7 @@ import (
 // tier is a group of the list: a circle, and how the user knows them.
 type tier struct {
 	circle desk.Circle
-	degree int
+	ring   int
 }
 
 func (w *webbing) ranks() (out []tier) {
@@ -25,7 +25,7 @@ func (w *webbing) ranks() (out []tier) {
 		list = []desk.Circle{c}
 	}
 	for _, c := range list {
-		for _, d := range []int{1, 2} {
+		for _, d := range []int{1, 2, 3, 0} {
 			if len(w.within(tier{c, d})) > 0 {
 				out = append(out, tier{c, d})
 			}
@@ -47,7 +47,7 @@ func (w *webbing) within(r tier) (ids []string) {
 		people = leadersFirst(people)
 	}
 	for _, k := range people {
-		if k.In(r.circle) && (k.Degree == 1) == (r.degree == 1) {
+		if k.In(r.circle) && ringOf(k) == r.ring {
 			ids = append(ids, k.ID)
 		}
 	}
@@ -61,18 +61,13 @@ func scroll(fn func()) {
 }
 
 func (w *webbing) list() {
-	t := w.T.Net
 	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		scroll(func() {
 			ui.For(w.ranks, func(r tier) tier { return r }, func(r tier) {
 				ui.Column().Style(s.NoShrink(true)).Children(func() {
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(6, 10, 4, 10)).Children(func() {
 						pill(w.circleName(r.circle), circleInk[r.circle])
-						text := t.FirstHand
-						if r.degree != 1 {
-							text = t.SecondHand
-						}
-						ui.Text(text).Style(s.FontSize(13), s.FontWeight(s.Semibold))
+						ui.Text(func() string { return w.ringName(r.ring, w.web()) }).Style(s.FontSize(13), s.FontWeight(s.Semibold))
 					})
 					ui.For(func() []string { return w.within(r) }, func(id string) string { return id }, func(id string) { w.entry(id, r) })
 				})
@@ -134,14 +129,7 @@ func (w *webbing) entry(id string, r tier) {
 			}
 			cell(1, func() string { return now().Name }, s.FontWeight(s.Semibold))
 			cell(1.2, text("relation", "title"))
-			cell(1.2, func() string {
-				if k := now(); k.Degree != 1 {
-					if via := w.person(k.Via).Name; via != "" {
-						return w.T.Net.Through(via)
-					}
-				}
-				return text("team", "city", "about")()
-			}, s.TextColor(s.Palette.TextMuted))
+			cell(1.2, text("team", "city", "about"), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }

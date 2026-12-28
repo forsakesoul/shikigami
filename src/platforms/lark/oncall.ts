@@ -50,6 +50,7 @@ import { byMessage, followList, followups } from "./followup.ts";
 import { misfits } from "./meet.ts";
 import { corrected, slips, type Behind } from "./names.ts";
 import { traitsIn } from "./card.ts";
+import { countTalk } from "./talk.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck } from "../../chat-check.ts";
@@ -1606,6 +1607,10 @@ export class Desk {
     void (async () => {
       const reader = larkReader(this);
       while (!this.stopping) { try { await learn(this, reader); } catch { await Bun.sleep(60_000); } await Bun.sleep(5000); }
+    })();
+    // How often the user talks to whom. After a failure it goes on from there.
+    void (async () => {
+      while (!this.stopping) { try { await Bun.sleep((await countTalk(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
