@@ -51,19 +51,24 @@ export type Fact = {
   /** Newer messages speak against something the user confirmed. */
   doubt?: boolean;
 };
-type Job = { chat: string; name: string; since: number };
+/** to: read only what is older. parts: how often this stretch was cut because it did not fit into one reading. */
+type Job = { chat: string; name: string; since: number; to?: number; parts?: number };
+/** The way back through the last year, a month at a time, the newest first. */
+type Past = { from: number; /** everything after this has been looked at or is in the queue */ to: number; queue: Job[]; day: string; used: number; wait?: number; /** the user wants it */ year?: boolean };
 export type Learning = {
   on: boolean;
   /** When the last round was started. */
   at: number;
   total: number;
   queue: Job[];
-  run?: { id: string; until: number; job: Job; upTo: number; people: Record<string, { who: string; name: string }>; lines: { at: number; mine: boolean; typed: boolean; text?: string }[] };
+  run?: { id: string; until: number; job: Job; upTo: number; past?: boolean; people: Record<string, { who: string; name: string }>; lines: { at: number; mine: boolean; typed: boolean; text?: string }[] };
 };
 const DAY = 86_400_000;
 export const FIRST_DAYS = 30;
 const ROUND_MS = 4 * 3_600_000, RUN_MS = 5 * 60_000, STALE_MS = 60 * DAY;
-const CHATS = 40, MESSAGES = 300, CHARS = 24_000, LINE = 300, ENOUGH = 6, TEXT = 120, TAG = 16, KEPT = 5;
+const CHATS = 40, MESSAGES = 300, CHARS = 24_000, LINE = 300, ENOUGH = 6, TEXT = 120, TAG = 16, KEPT = 5, DAYS = 40;
+/** History: how far back, how many chats of a month, how often one stretch is continued, and how many readings a day. */
+const BACK = 365 * DAY, MONTH = 30 * DAY, BUSIEST = 15, SPLITS = 3, A_DAY = 40;
 
 const blank: Learning = { on: false, at: 0, total: 0, queue: [] };
 export const learning = (desk: Desk): Learning => desk.get<Learning | null>("know") ?? blank;
@@ -122,9 +127,10 @@ export function sameProject(desk: Desk, keepName: string, dropName: string, yes:
   })();
 }
 const union = (a: string[] | undefined, b: string[] | undefined, n: number) => [...new Set([...(a ?? []), ...(b ?? [])])].sort().slice(-n);
-const merged = (a: Fact, b: Fact): Fact => ({ ...a, ...(a.days && b.days ? { days: union(a.days, b.days, 10) } : {}), ...(a.chats || b.chats ? { chats: union(a.chats, b.chats, 5) } : {}), state: a.state === "yes" || b.state === "yes" ? "yes" : "guess", ...(a.said || b.said ? { said: true } : {}), first: Math.min(a.first, b.first), last: Math.max(a.last, b.last), seen: a.seen + b.seen, ...(a.was || b.was ? { was: [...(a.was ?? []), ...(b.was ?? [])].slice(-KEPT) } : {}) });
+const merged = (a: Fact, b: Fact): Fact => ({ ...a, ...(a.days && b.days ? { days: union(a.days, b.days, DAYS) } : {}), ...(a.chats || b.chats ? { chats: union(a.chats, b.chats, 5) } : {}), state: a.state === "yes" || b.state === "yes" ? "yes" : "guess", ...(a.said || b.said ? { said: true } : {}), first: Math.min(a.first, b.first), last: Math.max(a.last, b.last), seen: a.seen + b.seen, ...(a.was || b.was ? { was: [...(a.was ?? []), ...(b.was ?? [])].slice(-KEPT) } : {}) });
 
-export const stale = (f: Fact, now = Date.now()) => now - f.last > STALE_MS;
+/** Nothing about it for two months. What somebody has done for long is not over after a quiet spell: up to half a year then. */
+export const stale = (f: Fact, now = Date.now()) => now - f.last > STALE_MS + Math.min(2 * STALE_MS, Math.max(0, f.last - (f.days?.[0] ? Date.parse(f.days[0]) : f.last)));
 
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 /** Entries from before the days were noted: first is when it was read, last the newest message. */
@@ -147,9 +153,22 @@ export function usable(list: readonly Fact[], traits: readonly Trait[], now = Da
   return out;
 }
 
-export function start(desk: Desk): void {
+export function start(desk: Desk, now = Date.now()): void {
   // Learned before: go on from there. The first time, the last 30 days.
   put(desk, { ...learning(desk), on: true, at: 0, queue: [], total: 0, run: undefined });
+  if (past(desk) === null) desk.set("past", begin(desk, now));
+}
+/** The user wants the last year read too. Only on their word: the learning is started for 30 days. */
+export function goBack(desk: Desk, now = Date.now()): void {
+  const p = past(desk) ?? begin(desk, now);
+  desk.set("past", { ...p, ...(p.year ? {} : { from: now - BACK, year: true }) } satisfies Past);
+}
+const past = (desk: Desk): Past | null => desk.get<Past | null>("past") ?? null;
+/** The first round takes the last 30 days. Where chats were read before there was a way back, some of that did not fit: look there again. */
+function begin(desk: Desk, now: number): Past {
+  const read = (desk.db.query("select v from local where k like 'learned:%'").all() as { v: string }[]).map((r) => Number(r.v)).filter((t) => t > 0);
+  const to = read.length > 0 ? Math.min(...read) : now - FIRST_DAYS * DAY;
+  return { from: to, to, queue: [], day: "", used: 0 };
 }
 export function stop(desk: Desk): void {
   const l = learning(desk);
@@ -160,7 +179,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k in ('know','projects','tidy','book','cards')");
+  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k in ('know','projects','tidy','book','cards','past')");
 }
 /** The user's word on a fact. */
 export function judge(desk: Desk, id: string, ok: boolean, now = Date.now()): boolean {
@@ -202,9 +221,9 @@ function duty(desk: Desk, d: Partial<Duty>): Duty {
 
 export interface Reader {
   /** Chats where the user wrote since then, the busiest first. */
-  chats(since: number): Promise<{ chat: string; name: string }[]>;
+  chats(since: number, to?: number): Promise<{ chat: string; name: string }[]>;
   /** Newest first, at most MESSAGES. */
-  read(chat: string, since: number): Promise<LarkMessage[]>;
+  read(chat: string, since: number, to?: number): Promise<LarkMessage[]>;
   /** Did an agent send this under the user's name? */
   agent(m: LarkMessage): boolean;
 }
@@ -212,10 +231,10 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
   const iso = (t: number) => new Date(t).toISOString().slice(0, 19) + "Z";
   let log = readSent(env), at = Date.now();
   return {
-    async chats(since) {
+    async chats(since, to) {
       const found = new Map<string, { chat: string; name: string; n: number }>();
       for (let page = 0, token = ""; page < 40; page++) {
-        const r = await desk.api.get("im", "+messages-search", "--sender", desk.plan().owner, "--start", iso(since), "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
+        const r = await desk.api.get("im", "+messages-search", "--sender", desk.plan().owner, "--start", iso(since), ...(to ? ["--end", iso(to)] : []), "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
         for (const m of (r.messages ?? []) as (LarkMessage & { chat_name?: string })[]) {
           if (typeof m.chat_id !== "string" || !/^oc_\w+$/.test(m.chat_id) || m.chat_id === desk.get("self")) continue;
           const c = found.get(m.chat_id) ?? { chat: m.chat_id, name: m.chat_name ?? "", n: 0 };
@@ -227,10 +246,10 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
       }
       return [...found.values()].sort((a, b) => b.n - a.n).slice(0, CHATS);
     },
-    async read(chat, since) {
+    async read(chat, since, to) {
       const out: LarkMessage[] = [];
       for (let token = ""; out.length < MESSAGES;) {
-        const r = await desk.api.get("im", "+chat-messages-list", "--chat-id", chat, "--start", iso(since), "--order", "desc", "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
+        const r = await desk.api.get("im", "+chat-messages-list", "--chat-id", chat, "--start", iso(since), ...(to ? ["--end", iso(to)] : []), "--order", "desc", "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
         if (!Array.isArray(r.messages) || r.messages.some((m: LarkMessage) => m.chat_id !== chat)) throw Error("Invalid chat response");
         out.push(...r.messages);
         token = r.has_more && r.page_token ? r.page_token : "";
@@ -283,9 +302,10 @@ export function apply(desk: Desk, run: NonNullable<Learning["run"]>, out: unknow
   const known = facts(desk), here = new Set(Object.values(run.people).map((p) => p.who));
   const newest = (lines: { at: number }[]) => Math.max(...lines.map((l) => l.at));
   const daysIn = (lines: { at: number }[]) => [...new Set(lines.map((l) => dayOf(l.at)))];
-  const support = (f: Fact, p: { at: number }[]) => keep(desk, { ...f, last: Math.max(f.last, newest(p)), seen: f.seen + 1, days: union(daysOf(f), daysIn(p), 10), chats: union(f.chats, [run.job.chat], 5), chat: run.job.name || f.chat });
+  // The same messages read once more, or more of the same day, are no further evidence.
+  const support = (f: Fact, p: { at: number }[]) => keep(desk, { ...f, last: Math.max(f.last, newest(p)), seen: f.seen + (daysIn(p).some((d) => !daysOf(f).includes(d)) ? 1 : 0), days: union(daysOf(f), daysIn(p), DAYS), chats: union(f.chats, [run.job.chat], 5), chat: run.job.name || f.chat });
   desk.db.transaction(() => {
-    applyAbout(desk, run.people, arr(o.about), proof, new Map([...known, ...traitsIn(desk.db)].filter((f) => f.who !== ME).map((f) => [f.who, f.name])));
+    applyAbout(desk, run.people, arr(o.about), proof, run.past === true, new Map([...known, ...traitsIn(desk.db)].filter((f) => f.who !== ME).map((f) => [f.who, f.name])));
     for (const x of arr(o.again)) {
       const f = known.find((k) => k.id === x.id && here.has(k.who)), p = proof(x.proof);
       if (f && p.length > 0 && (f.state === "guess" || f.state === "yes")) support(f, p);
@@ -336,7 +356,7 @@ type Tidy = { /** who → when */ done: Record<string, number>; /** who → not 
 const TIDY_MS = 7 * DAY, MANY = 60;
 function untidy(desk: Desk, { done, later }: Tidy, now: number): string | undefined {
   const people = new Map<string, Fact[]>();
-  for (const f of facts(desk)) if (f.kind === "role" && f.state === "guess") people.set(f.who, [...(people.get(f.who) ?? []), f]);
+  for (const f of facts(desk)) if (f.kind === "role" && f.state === "guess" && !stale(f, now)) people.set(f.who, [...(people.get(f.who) ?? []), f]);
   return [...people].filter(([who, l]) => {
     if (now < (later?.[who] ?? 0)) return false;
     const at = done[who] ?? 0, changed = l.some((f) => f.first > at);
@@ -371,7 +391,7 @@ export function applyTidy(desk: Desk, who: string, ids: readonly string[], out: 
       if (d.project && !from.some((f) => projectKey(f.project) === projectKey(d.project))) delete d.project;
       if (!named(d) && d.text === "") continue;
       made.push({ id: randomUUID().slice(0, 8), who, name: from[0]!.name, kind: "role", ...d, state: "guess", first: Math.min(...from.map((f) => f.first)), last: Math.max(...from.map((f) => f.last)),
-        seen: from.reduce((n, f) => n + f.seen, 0), days: [...new Set(from.flatMap(daysOf))].sort().slice(-10), chats: [...new Set(from.flatMap((f) => f.chats ?? []))].slice(-5), chat: from.at(-1)!.chat });
+        seen: from.reduce((n, f) => n + f.seen, 0), days: [...new Set(from.flatMap(daysOf))].sort().slice(-DAYS), chats: [...new Set(from.flatMap((f) => f.chats ?? []))].slice(-5), chat: from.at(-1)!.chat });
     }
     for (const f of guesses.values()) keep(desk, { ...f, state: "spare" });
     for (const f of made) keep(desk, f);
@@ -448,13 +468,13 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now()): Promi
     if (state === "wait" && now < run.until) return;
     if (state === "wait") try { desk.agent("cancel", run.id); } catch { /* over already */ }
     if (state === "ready" || state === "drained") try { apply(desk, run, JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""))); } catch { /* nothing usable: on to the next chat */ }
-    desk.set("learned:" + run.job.chat, run.upTo);
+    if (!run.past) desk.set("learned:" + run.job.chat, run.upTo);
     return put(desk, { ...l, run: undefined });
   }
   const job = l.queue[0];
   if (!job) {
     if (tidy(desk, now)) return;
-    if (now - l.at < ROUND_MS) return;
+    if (now - l.at < ROUND_MS) return back(desk, reader, l, now, still);
     const since = now - FIRST_DAYS * DAY;
     // Every chat goes on from where it was read last. A few new lines wait until there are more.
     const chats = await reader.chats(l.at === 0 ? since : Math.max(since, l.at - 7 * DAY));
@@ -462,12 +482,30 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now()): Promi
     const queue = chats.map((c) => ({ ...c, since: Math.max(since, desk.get<number>("learned:" + c.chat) ?? 0) }));
     return put(desk, { ...l, at: now, queue, total: queue.length });
   }
-  const rest = { ...l, queue: l.queue.slice(1) };
+  await one(desk, reader, job, { ...l, queue: l.queue.slice(1) }, now, still);
+}
+/** The next step back through the year, while there is nothing new to read. */
+async function back(desk: Desk, reader: Reader, l: Learning, now: number, still: () => boolean): Promise<void> {
+  const p = past(desk) ?? begin(desk, now), day = dayOf(now), used = p.day === day ? p.used : 0;
+  if (used >= A_DAY || now < (p.wait ?? 0)) return;
+  const job = p.queue[0];
+  if (job) {
+    desk.set("past", { ...p, queue: p.queue.slice(1), day, used } satisfies Past);
+    return one(desk, reader, job, l, now, still, true);
+  }
+  if (p.to <= p.from) return;
+  const since = Math.max(p.from, p.to - MONTH);
+  let chats: { chat: string; name: string }[];
+  try { chats = await reader.chats(since, p.to); } catch { if (still()) desk.set("past", { ...p, wait: now + 3_600_000 } satisfies Past); return; }
+  if (still()) desk.set("past", { ...p, to: since, wait: undefined, queue: chats.slice(0, BUSIEST).map((c) => ({ ...c, since, to: p.to })), day, used } satisfies Past);
+}
+/** Reads one stretch of a chat. `rest` is what stands once that is under way. */
+async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: number, still: () => boolean, old = false): Promise<void> {
   let messages: LarkMessage[];
-  try { messages = await reader.read(job.chat, job.since); } catch { if (still()) put(desk, rest); return; }
+  try { messages = await reader.read(job.chat, job.since, job.to); } catch { if (still()) put(desk, rest); return; }
   if (!still()) return;
   const me = desk.plan().owner;
-  const rows = messages.filter((m) => !m.deleted && (m.msg_type === "text" || m.msg_type === "post") && m.content?.trim() && m.sender?.id && m.sender.sender_type !== "app" && (messageTime(m) ?? 0) > job.since);
+  const rows = messages.filter((m) => !m.deleted && (m.msg_type === "text" || m.msg_type === "post") && m.content?.trim() && m.sender?.id && m.sender.sender_type !== "app" && (messageTime(m) ?? 0) > job.since && (job.to === undefined || (messageTime(m) ?? 0) < job.to));
   if (rows.length < ENOUGH) return put(desk, rest);
   const people: NonNullable<Learning["run"]>["people"] = {}, names = new Map<string, string>();
   const picked: { row: LarkMessage; text: string }[] = [];
@@ -477,28 +515,41 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now()): Promi
     if ((used += text.length + 40) > CHARS) break;
     picked.unshift({ row, text });
   }
+  // Not all of it fits into one reading: the older part comes later, on the way back.
+  const parts = (job.parts ?? 0) + 1, oldest = picked[0] && messageTime(picked[0].row);
+  if (oldest && parts < SPLITS && (picked.length < rows.length || messages.length >= MESSAGES)) {
+    const p = past(desk) ?? begin(desk, now);
+    desk.set("past", { ...p, queue: [{ ...job, to: oldest, parts }, ...p.queue] } satisfies Past);
+  }
+  // Judging a longer line starts a program and holds up the service: on the way back those are not taken for the user's style.
   const lines: NonNullable<Learning["run"]>["lines"] = [], shown: object[] = [];
   for (const { row, text } of picked) {
     const id = row.sender!.id!, mine = id === me, at = messageTime(row) ?? now;
     if (!names.has(id)) { const k = mine ? ME : "p" + (names.size + 1); names.set(id, k); people[k] = { who: mine ? ME : id, name: row.sender!.name || id }; }
     const agent = mine && reader.agent(row);
-    lines.push({ at, mine, typed: mine && !agent && !readsAsAi(row.content!, process.env), text });
+    lines.push({ at, mine, typed: mine && !agent && (!old || row.content!.length < 40) && !readsAsAi(row.content!, process.env), text });
     shown.push({ n: lines.length, at: new Date(at).toISOString().slice(0, 10), who: names.get(id), ...(agent ? { agent: true } : {}), text });
   }
-  const run = { id: randomUUID(), until: now + RUN_MS, job, upTo: messageTime(rows[0]!) ?? now, people, lines };
+  const run = { id: randomUUID(), until: now + RUN_MS, job, upTo: messageTime(rows[0]!) ?? now, ...(old ? { past: true } : {}), people, lines };
   put(desk, { ...rest, run });
   const alias = (who: string) => Object.entries(people).find(([, p]) => p.who === who)?.[0];
   try {
     const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now))));
     if (made.id !== run.id) throw Error("Run mismatch");
+    if (old) { const p = past(desk); if (p) desk.set("past", { ...p, used: p.used + 1 } satisfies Past); }
   } catch { put(desk, rest); }
+}
+/** How far back the chats have been read, and whether that is all of it. */
+export function reach(desk: Desk): { back: number; whole: boolean } | null {
+  const p = past(desk), next = p?.queue[0];
+  return p?.year && learning(desk).on ? { back: next?.to ?? p.to, whole: p.to <= p.from && p.queue.length === 0 } : null;
 }
 
 /** What the tab shows. */
 export function knowStatus(desk: Desk) {
   const l = learning(desk), list = facts(desk);
   const merge = projects(desk).asks;
-  const open = list.filter((f) => f.state === "guess" || f.doubt).sort((a, b) => Number(b.doubt ?? false) - Number(a.doubt ?? false) || b.seen - a.seen || b.last - a.last);
+  const open = list.filter((f) => (f.state === "guess" && !stale(f)) || f.doubt).sort((a, b) => Number(b.doubt ?? false) - Number(a.doubt ?? false) || b.seen - a.seen || b.last - a.last);
   return { tags: tagList(desk), on: l.on, at: l.at, total: l.total, left: l.queue.length + (l.run ? 1 : 0), sure: list.filter((f) => f.state === "yes").length, open: open.length + merge.length,
     noted: list.filter((f) => f.kind !== "tag" && live(f)).length, merge: merge.slice(0, 3),
     ask: open.slice(0, 5).map((f) => ({ id: f.id, name: f.name, me: f.who === ME, ...partsOf(f), role: f.kind === "role", text: (f.kind === "tag" ? "🏷 " : "") + f.text, chat: f.chat, last: f.last, doubt: f.doubt === true })) };
@@ -506,7 +557,7 @@ export function knowStatus(desk: Desk) {
 export const sure = (desk: Desk): Fact[] => facts(desk).filter((f) => f.state === "yes").sort((a, b) => Number(b.who === ME) - Number(a.who === ME) || a.name.localeCompare(b.name) || b.last - a.last);
 
 /** What the tab lists: every entry that holds, also the guesses. */
-export const noted = (desk: Desk): Fact[] => facts(desk).filter(live).sort((a, b) => Number(b.who === ME) - Number(a.who === ME) || a.name.localeCompare(b.name) || a.who.localeCompare(b.who)
+export const noted = (desk: Desk): Fact[] => facts(desk).filter((f) => live(f) && !(f.state === "guess" && stale(f))).sort((a, b) => Number(b.who === ME) - Number(a.who === ME) || a.name.localeCompare(b.name) || a.who.localeCompare(b.who)
   || Number(a.kind === "style") - Number(b.kind === "style") || (a.project ? 0 : 1) - (b.project ? 0 : 1) || (a.project ?? "").localeCompare(b.project ?? "") || order(a) - order(b) || (a.module ?? "").localeCompare(b.module ?? "") || b.last - a.last);
 export const order = (d: Duty): number => { const i = (AREAS as string[]).indexOf(d.area ?? ""); return i >= 0 ? i : d.area ? AREAS.length : AREAS.length + 1; };
 
@@ -652,7 +703,7 @@ export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, no
   }) ?? [];
 }
 
-const usage = "know [<name, project, area, module or word> …] | know add <name|me> ['<what they are responsible for>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>] | know edit <id> [--project …] [--area …] [--module …] [--text …] ('' takes a part away) | know same '<project>' '<other name of it>' [off] | know tag <name> '<boss, client, …>' [off] | know wrong <id> | know card <name|me> | know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] ('' takes one away) | know org";
+const usage = "know [<name, project, area, module or word> …] | know add <name|me> ['<what they are responsible for>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>] | know edit <id> [--project …] [--area …] [--module …] [--text …] ('' takes a part away) | know same '<project>' '<other name of it>' [off] | know tag <name> '<boss, client, …>' [off] | know wrong <id> | know card <name|me> | know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] ('' takes one away) | know org | know back (read the last year too)";
 /** By a name already on record, else looked up in Lark. */
 async function person(desk: Desk, name: string): Promise<[who: string, name: string]> {
   if (/^(?:me|我)$/i.test(name.trim())) return [ME, name.trim()];
@@ -767,6 +818,12 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     if (args.length !== 2 || !judge(desk, args[1]!, false)) throw Error("No such fact");
     return console.log("Removed");
   }
+  if (args[0] === "back") {
+    if (args.length !== 1) throw Error(usage);
+    if (!learning(desk).on) throw Error("The learning is off: the user starts it in the app first");
+    goBack(desk, now);
+    return console.log("The last year is read too, the newest first, at most " + A_DAY + " readings a day. know shows how far it is");
+  }
   if (args.some((a) => a.startsWith("--"))) throw Error(usage);
   // Every word has to fit: "Shop backend" is the backend of Shop, "Karl" all that Karl does.
   const words = args.flatMap((a) => a.toLowerCase().split(/\s+/)).filter(Boolean), { also } = projects(desk);
@@ -775,8 +832,9 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     return words.every((w) => (w === "me" || w === "我" ? f.who === ME : all.includes(w)) || (f.kind === "role" && inArea(f, w)));
   };
   const list = noted(desk).filter(fits), used = new Set(usable(facts(desk), traitsIn(desk.db), now).map((x) => x.f.id));
-  const show = (state: Fact["state"]) => list.filter((f) => f.state === state)
+  const from = facts(desk).filter((f) => f.kind === "role" && f.state === "guess" && stale(f, now) && fits(f)).sort((a, b) => b.last - a.last).slice(0, 20), far = reach(desk);
+  const show = (state: Fact["state"] | "earlier") => (state === "earlier" ? from : list.filter((f) => f.state === state))
     .map((f) => ({ id: f.id, who: f.who === ME ? "me" : f.name, ...(f.kind === "style" ? { style: true } : f.kind === "tag" ? { tag: true } : {}), ...partsOf(f), ...(f.area ? { area: areaName(f.area, lang) } : {}), text: f.text || undefined, last: new Date(f.last).toISOString().slice(0, 10), ...(f.doubt || stale(f, now) ? { outdated: "maybe" } : {}), ...(f.state === "guess" && used.has(f.id) ? { probably: true } : {}) }));
   // Nothing found: the names in use, to look again.
-  console.log(JSON.stringify({ confirmed: show("yes"), guesses: show("guess"), ...(words.length > 0 && list.length === 0 ? { projects: projectNames(desk) } : {}), learning: learning(desk).on }));
+  console.log(JSON.stringify({ confirmed: show("yes"), guesses: show("guess"), ...(words.length > 0 && from.length > 0 ? { earlier: show("earlier") } : {}), ...(words.length > 0 && list.length === 0 ? { projects: projectNames(desk) } : {}), learning: learning(desk).on, ...(far ? { "read back to": new Date(far.back).toISOString().slice(0, 10), ...(far.whole ? {} : { "still reading back": true }) } : {}) }));
 }

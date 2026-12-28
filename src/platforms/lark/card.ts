@@ -26,8 +26,9 @@ export type Trait = {
   state: "on" | "old" | "no";
   first: number;
   last: number;
-  /** How many readings found it. */
+  /** How many readings found it, and the days of the newest messages they rest on. */
   seen: number;
+  days?: string[];
 };
 export const LONG: Record<What, number> = { title: 24, team: 40, boss: 40, city: 20, office: 20, near: 3 };
 const DAY = 86_400_000, STALE_MS = 180 * DAY, TWICE = 2, FIRM = 3;
@@ -113,7 +114,7 @@ export function fetched(desk: Store, who: string, name: string, what: What, valu
 const AWAY = /出差|居家|在家|远程|休假|请假|旅游|旅行|回老家|机场|高铁|这几天|这两天|business trip|working from home|\bwfh\b|remote(?:ly)? today|vacation|holiday|travel|出張|在宅|旅行|休暇|de viaje|vacaciones|desde casa/iu;
 type Line = { at: number; text?: string };
 /** Takes in what one reading says about people. Only what its lines show. */
-export function applyAbout(desk: Store, people: Record<string, { who: string; name: string }>, entries: Record<string, unknown>[], proofOf: (x: unknown) => Line[], names: ReadonlyMap<string, string>): void {
+export function applyAbout(desk: Store, people: Record<string, { who: string; name: string }>, entries: Record<string, unknown>[], proofOf: (x: unknown) => Line[], past: boolean, names: ReadonlyMap<string, string>): void {
   const done = new Set<string>();
   for (const x of entries.slice(0, 20)) {
     const what = x.what as What, person = typeof x.who === "string" && Object.hasOwn(people, x.who) ? people[x.who]! : undefined, lines = proofOf(x.proof);
@@ -131,8 +132,10 @@ export function applyAbout(desk: Store, people: Record<string, { who: string; na
     const all = traitsIn(desk.db), value = { what, text, ...(to ? { to } : {}) }, here = all.filter((t) => t.who === person.who && t.what === what), last = Math.max(...lines.map((l) => l.at));
     if (here.some((t) => t.state === "no" && sameValue(t, value)) || (to !== undefined && loops(all.filter((t) => t.who !== person.who || t.what !== "boss"), person.who, to))) continue;
     done.add(person.who + what);
-    const same = here.find((t) => t.by === "read" && sameValue(t, value));
-    const next: Trait = { ...(same ?? { id: randomUUID().slice(0, 8), who: person.who, ...value, by: "read" as const, first: Date.now(), last: 0, seen: 0 }), name: person.name, state: "on", last: Math.max(same?.last ?? 0, last), seen: (same?.state === "on" ? same.seen : 0) + 1 };
+    const same = here.find((t) => t.by === "read" && sameValue(t, value)), day = new Date(last).toISOString().slice(0, 10), days = same ? same.days ?? [new Date(same.last).toISOString().slice(0, 10)] : [];
+    // What was so back then says nothing against what newer messages show, and the same messages count once.
+    if (past && (same?.state === "old" || here.some((t) => t !== same && t.by === "read" && t.state === "on" && t.last > last))) continue;
+    const next: Trait = { ...(same ?? { id: randomUUID().slice(0, 8), who: person.who, ...value, by: "read" as const, first: Date.now(), last: 0, seen: 0 }), name: person.name, state: "on", last: Math.max(same?.last ?? 0, last), seen: (same?.state === "on" ? same.seen : 0) + (same?.state === "on" && days.includes(day) ? 0 : 1), days: [...new Set([...days, day])].sort().slice(-20) };
     keep(desk, next);
     // Twice and newer: the earlier guess is history.
     if (next.seen >= TWICE) for (const t of here) if (t !== same && t.by === "read" && t.state === "on" && t.last <= next.last) keep(desk, { ...t, state: "old" });
