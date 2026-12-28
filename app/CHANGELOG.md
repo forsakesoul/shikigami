@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.12.0
+
+- Colleagues who left the company are grey and marked everywhere. The graph leaves them out and says how many there are; the list has them at the end, with everything that was noted.
+- When a boss left, one question settles whom their people report to now. A card asks who took over what somebody left behind. Needs shikigami 0.65.0.
+
 ## 0.11.0
 
 - The rings of the People graph mean something: often, at times, never talked. They are counted from your own messages, and nothing you fill in moves anybody.

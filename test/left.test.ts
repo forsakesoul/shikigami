@@ -172,8 +172,8 @@ test("nobody is sent to somebody who left; naming them and writing to them stays
   gone.add(LIN);
   await check();
   const a = absent(desk.db)[0]!;
-  for (const x of ["这个你找林知夏", "你问下小林吧", "@林知夏 看一下", "对账是小林负责", "跟小林确认一下", "帮我问下小林", "ask 林知夏 about it"]) expect([x, pointsTo(x, a)]).toEqual([x, true]);
-  for (const x of ["林知夏已离职，别找小林了", "这段是林知夏写的", "之前是小林负责，现在归顾言", "我去问小林", "不用找小林", "我问过小林了", "小林之前负责对账"]) expect([x, pointsTo(x, a)]).toEqual([x, false]);
+  for (const x of ["这个你找林知夏", "你问下小林吧", "@林知夏 看一下", "对账是小林负责", "跟小林确认一下", "帮我问下小林", "我让小林跟你对一下", "直接私聊小林就行", "ask 林知夏 about it"]) expect([x, pointsTo(x, a)]).toEqual([x, true]);
+  for (const x of ["林知夏已离职，别找小林了", "这段是林知夏写的", "之前是小林负责，现在归顾言", "我去问小林", "不用找小林", "我问过小林了", "小林之前负责对账", "别让小林来了", "别私聊小林了"]) expect([x, pointsTo(x, a)]).toEqual([x, false]);
   const en = { who: LIN, name: "Nora Vale", names: ["Nora Vale", "Nora"] };
   for (const x of ["Please ask Nora", "Nora will look into it", "pregunta a Nora", "Noraさんに確認してください", "这个找Nora吧"]) expect([x, pointsTo(x, en)]).toEqual([x, true]);
   for (const x of ["Nora wrote this", "Nora left the company, do not ask Nora", "Ask Norah"]) expect([x, pointsTo(x, en)]).toEqual([x, false]);
