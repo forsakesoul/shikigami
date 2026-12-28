@@ -402,6 +402,18 @@ Chinese examples include `式神 接管小林`, `式神 接管群 登录联调`,
 
 Send an ordinary message in a covered conversation to reclaim just that conversation. The receiver checks for new activity before sending, cancels a pending draft when you step in and leaves the chat on hold until explicitly covered again. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
 
+## Say that an AI wrote it
+
+Whether messages sent for you say so is up to you. In the Mac app: **Settings > Messages an AI sends for me**. By default nothing is added. With the mark on, a message starts with "[sent by AI]", or "[sent by AI, approved by me]" when you said yes to that text. The words follow the language of the message (Chinese, English, Japanese, Spanish). A change holds from the next message on and can be undone.
+
+- **Exceptions**: one person on their card on the **People** page, one group in its menu under **Chats**. Both can follow the general setting, have the mark, or not. A group's own setting comes before everything else. Somebody's setting counts for direct chats and all their linked accounts.
+- **By message**: write to yourself in Lark "Use AI marks", "Don't add AI marks", "No AI mark for Alex". The answer says what changed, and "undo" takes it back. The name has to be written in full.
+- **What is covered**: on-call replies, messages you approved, follow-ups, first messages, groups that sessions follow, and what a session sends with `shikigami` in Lark, WeChat, DingTalk, Slack, Telegram, X and by mail, and drafted replies on Douyin. What you type yourself is never marked, also a Douyin draft that you changed.
+- **What is not**: a picture, file or card has no text to put it in front of; `shikigami` says so when it sends one. A session that calls `lark-cli` or another tool directly goes past Shikigami.
+- The program adds the mark, not the model, once, where the message leaves. It is taken off again before Shikigami reads your messages, so it is not learned as your way of writing.
+
+No mark only leaves the words out. When somebody seriously asks whether an AI is writing, drafts are told not to deny it and to leave the answer to you. A text that denies it in the usual phrases is not sent.
+
 ## See who is covered
 
 Forgot the commands? Send just `Shikigami` or `式神` to yourself for the current scope and a short menu. You can also ask `Shikigami who are you covering?` or `式神现在接管了哪些群？`. Questions only display information.

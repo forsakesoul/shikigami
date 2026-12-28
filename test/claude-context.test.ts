@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { claudeContext, claudeContextTokens, claudeMemory, firstContextTokens, lastContextTokens } from "../src/claude-context.ts";
+import { claudeContext, claudeContextTokens, claudeMemory, firstContextTokens, lastContextTokens, turnOver } from "../src/claude-context.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 
 autoCleanupTempDirs();
@@ -61,4 +61,24 @@ test("when the session was last compacted, though the last call is still the big
   writeFileSync(path, [...lines, stamp("03", { type: "system", subtype: "compact_boundary" })].join("\n") + "\n");
   expect(claudeMemory("claude-33333333", env)).toEqual({ size: 900, compacted: at("03"), from: at("01") });
   expect(claudeMemory("front-desk", env)).toBeNull();
+});
+
+test("the turn that read a message is over once it ended, whatever the session does since (#190)", () => {
+  const root = tempDir("ocs-ctx-"), env = { OCS_CLAUDE_PROJECTS_DIR: root }, id = "om_msg1", path = join(root, "p1", "44444444-e18f-4ac2-b487-f45f36fa9725.jsonl");
+  mkdirSync(join(root, "p1"));
+  const over = (...lines: object[]) => { writeFileSync(path, lines.map((x) => JSON.stringify(x)).join("\n") + "\n"); return turnOver("claude-44444444", id, env); };
+  const queued = { type: "queue-operation", operation: "enqueue", content: "woken for " + id }, read = { type: "user", message: { content: "woken for " + id } };
+  const handed = { type: "attachment", attachment: { type: "queued_command", prompt: "woken for " + id } };
+  const works = { type: "assistant", message: { stop_reason: "tool_use" } }, ends = { type: "assistant", message: { stop_reason: "end_turn" } }, over2 = { type: "system", subtype: "turn_duration" };
+  const tool = { type: "user", message: { content: [{ type: "tool_result", content: "listed " + id }] } }, next = { type: "user", message: { content: "something else" } };
+  expect(over(read, ends)).toBe(true);
+  expect(over(read, works, over2, next, works)).toBe(true); // at work again, on something else
+  expect(over(works, handed, works, ends)).toBe(true);
+  expect(over(read, works)).toBe(false);
+  expect(over(ends, read)).toBe(false);
+  expect(over(queued, ends)).toBe(false); // the turn before it ended, and it is not read yet
+  expect(over(queued, ends, read, works)).toBe(false);
+  expect(over(tool, ends)).toBe(false); // only seen in a tool's output
+  expect(over(read, { ...ends, isSidechain: true })).toBe(false); // a subagent's
+  expect(turnOver("front-desk", id, env)).toBe(false);
 });

@@ -49,6 +49,7 @@ type Service struct {
 	watchers  map[int]func()
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
+	marked    map[string]marked
 	n         int
 }
 
@@ -59,7 +60,7 @@ type asked struct {
 
 // New makes one up in a language of words.Tags.
 func New(scene Scene, lang string) *Service {
-	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}}
+	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}}
 	d.scene, d.lang = scene, lang
 	return d
 }

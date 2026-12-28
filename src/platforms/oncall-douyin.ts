@@ -9,6 +9,7 @@ import { chineseStyle, draftStyle } from "../reply-style.ts";
 import { Douyin, REPLY_MAX, type Browser } from "./douyin/desk.ts";
 import { REGULAR, reason, today, watch } from "./douyin/fans.ts";
 import { HOME } from "./douyin/page.ts";
+import { deniesAi, unmark } from "../mark.ts";
 import { nameKey } from "./lark/people.ts";
 import type { Comment, State } from "./douyin/state.ts";
 import { commitmentHits } from "./lark/commitment.ts";
@@ -53,8 +54,8 @@ export function drafts(d: Douyin, agent: Desk["agent"], locale: Locale, now = Da
       x.tried = now;
       if (reply === null) x.why = "quiet";
       else if (typeof reply !== "string" || reply.trim() === "") x.why = trouble ?? "run";
-      else if ([...reply].length > REPLY_MAX || commitmentHits(reply).length > 0 || !appropriateLanguage(c.text, reply) || !passesChatCheck(reply, recent(s), env)) x.why = "checks";
-      else x.draft = reply.trim();
+      else if ([...reply].length > REPLY_MAX || deniesAi(reply) || commitmentHits(reply).length > 0 || !appropriateLanguage(c.text, reply) || !passesChatCheck(reply, recent(s), env)) x.why = "checks";
+      else { x.draft = unmark(reply).trim(); x.own = undefined; }
     });
   }
   topics(d, agent, locale, now);
@@ -111,7 +112,7 @@ function topics(d: Douyin, agent: Desk["agent"], locale: Locale, now: number): v
 /** Which comments a run was given, by number. After a restart its answer counts nobody, and the next day asks anew. */
 const asked = new Map<string, string[]>();
 /** What the user answered lately, so that the next one is not the same. */
-const recent = (s: State): string[] => s.comments.filter((c) => c.state === "sent" && c.reply).sort((a, b) => a.reply!.at - b.reply!.at).slice(-10).map((c) => c.reply!.text);
+const recent = (s: State): string[] => s.comments.filter((c) => c.state === "sent" && c.reply).sort((a, b) => a.reply!.at - b.reply!.at).slice(-10).map((c) => unmark(c.reply!.text));
 
 const stopWords: Record<Locale, { title: (name: string) => string; signedOut: string; other: string }> = {
   zh: { title: (n) => "抖音「" + n + "」停了", signedOut: "要重新登录抖音，登录后它会接着看评论。", other: "它不再看新评论了，点开看原因。" },
@@ -205,10 +206,12 @@ export function douyinAccounts(d = new Douyin()): Accounts {
           const a = accountOf(id);
           return a ? { name: a.name, do: async () => (d.remove(id) ? undefined : "gone") } : "gone";
         }
-        case "dy-send":
-          if (!d.take(id, text)) return "failed";
+        case "dy-send": {
+          const from = d.state().comments.find((c) => c.id === id)?.from;
+          if (!d.take(id, text, from === undefined ? undefined : nameKey("douyin", from))) return "failed";
           later(d.deliver(id), changed);
           return undefined;
+        }
         case "dy-dismiss": return d.dismiss(id) ? undefined : "gone";
         case "dy-visit": return (await d.visit(id)) ? undefined : "gone";
         case "dy-open": { const a = accountOf(id); return a && (await d.show(a.dir, HOME)) ? undefined : "gone"; }

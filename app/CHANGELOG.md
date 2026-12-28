@@ -1,5 +1,18 @@
 # Shikigami for Mac
 
+## 0.14.0
+
+- Notifications come from this app. What waits for your decision and what broke come up with a sound and are taken away when settled; the rest only goes to Notification Center. A click opens what it is about, and simple requests can be agreed to right there.
+- Settings has Notifications: how each kind comes, whether Lark is used when you are away, quiet hours, and a button to try it. If macOS does not allow notifications, the app says so. Needs shikigami 0.67.0; with an older one everything stays as before.
+
+## 0.13.0
+
+- Settings has a choice for the messages an AI sends for you: no mark, as before, or "[sent by AI]" in front, with a sample of what others see. A person's card and a group's menu can have their own. Needs shikigami 0.66.0.
+
+## 0.12.1
+
+- Search on Chats finds everybody in Lark and WeChat you have a chat with, also by their English name or nickname, and also when the last message was long ago. Search on People knows those names too. Needs shikigami 0.65.1.
+
 ## 0.12.0
 
 - Colleagues who left the company are grey and marked everywhere. The graph leaves them out and says how many there are; the list has them at the end, with everything that was noted.

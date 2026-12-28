@@ -47,6 +47,8 @@ type webbing struct {
 	worker *ui.Signal[string]          // the session whose chats show; none: those of the person
 	rows   *ui.Signal[int]             // 1: the sessions as a list
 	toLeft bool                        // the list opens at who left the company
+	// other has who was found by another name, with what was looked for.
+	other *ui.Signal[map[string]string]
 }
 
 // told is the last change, as the page of people says it.
@@ -58,7 +60,8 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, ui.NewSignalFunc(map[string]string(nil), nil)}
+	w.findOthers()
 	m.openCard = ""
 	m.told.Set(told{})
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
@@ -215,9 +218,55 @@ func (w *webbing) shown() []desk.Known {
 	return slices.DeleteFunc(w.here(), func(k desk.Known) bool { return !w.found(k) })
 }
 
+// findOthers looks for people by names that the page does not have, such as
+// the English name that a colleague has in Lark.
+func (w *webbing) findOthers() {
+	stop := func() {}
+	ui.Watch(w.query.Get, func(q, _ string) {
+		stop()
+		var ctx context.Context
+		ctx, stop = context.WithCancel(context.Background())
+		q = strings.ToLower(strings.TrimSpace(q))
+		if q == "" {
+			return
+		}
+		for _, app := range []desk.App{desk.Lark, desk.WeChat} {
+			go func() {
+				if !typed(ctx, q) {
+					return
+				}
+				p, _ := w.svc.Find(ctx, app, desk.Person, q)
+				w.post(func() {
+					if ctx.Err() != nil || len(p.Items) == 0 {
+						return
+					}
+					w.other.Update(func(old map[string]string) map[string]string {
+						all := map[string]string{}
+						for who, by := range old {
+							if by == q {
+								all[who] = by
+							}
+						}
+						for _, c := range p.Items {
+							if c.Who != "" && c.Match != "" {
+								all[c.Who] = q
+							}
+						}
+						return all
+					})
+				})
+			}()
+		}
+	})
+}
+
 // found tells whether somebody matches what is looked for.
 func (w *webbing) found(k desk.Known) bool {
 	q := w.query.Get()
+	by := strings.ToLower(strings.TrimSpace(q))
+	if by != "" && slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return w.other.Get()[x.Key] == by }) {
+		return true
+	}
 	return matches(k.Name, q) || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
 		return matches(x.Name, q) || slices.ContainsFunc(x.Parts, func(p desk.Part) bool { return matches(p.Text, q) }) || slices.ContainsFunc(x.Tags, func(g desk.Tag) bool { return matches(g.Text, q) })
 	})
@@ -248,6 +297,8 @@ func (m *Model) note(a desk.Action) {
 				title = t.Rewriting
 			case a.Do == desk.NoteUndo:
 				title = t.Undone
+			case a.Do == desk.NoteMark:
+				title = t.MarkSet
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
 				title = t.Unclear(strings.Join(got.Unclear, " / "))
 			case len(got.Noted) > 0:

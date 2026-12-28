@@ -54,3 +54,19 @@ test("a message read twice counts once, and ten are kept", () => {
   for (let i = 0; i < 15; i++) kept = withShape(kept, { ...s, id: "om_" + i });
   expect(kept).toHaveLength(10);
 });
+
+test("a word, a name or a number is taken whole, at the start and at the end (#193)", () => {
+  const edges = (text: string) => { const s = shapeOf(said(1, text))!; return [s.open, s.close]; };
+  const middle = "这个接口已经改好了可以直接拿去用试试看，";
+  expect(edges("Login 这边" + middle + "先看 login。")).toEqual(["Login", "login"]);
+  expect(edges("看v20261228版" + middle + "版本是20261228")).toEqual(["看v20261228", "20261228"]);
+  expect(edges("改 api 好了" + middle + "再看 my app")).toEqual(["改api", "my app"]);
+  // Chinese is cut as before.
+  expect(edges("刚刚查过一遍了" + middle + "确实没问题的。")).toEqual(["刚刚查过", "没问题的"]);
+});
+
+test("different words with the same last four letters are not the same ending (#193)", () => {
+  const of = (...ends: string[]) => ends.map((e, i) => shapeOf(said(i, "第" + "一二三"[i] + "件事情说的是" + "这个接口已经改好了可以直接拿去用试试看 " + e))!).reduce<Shape[]>(withShape, []);
+  expect(worn(of("login", "plugin", "relogin"))?.close ?? []).toEqual([]);
+  expect(worn(of("login", "plugin", "login"))?.close).toEqual(["login"]);
+});

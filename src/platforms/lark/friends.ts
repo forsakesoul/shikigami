@@ -94,7 +94,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     picked.unshift({ m, text });
   }
   for (const { m, text } of picked) {
-    const own = m.sender!.id === reader.owner, agent = own && (reader.ours(m.content!) || readsAsAi(m.content!, process.env));
+    const own = m.sender!.id === reader.owner, agent = own && (m.marked === true || reader.ours(m.content!) || readsAsAi(m.content!, process.env));
     lines.push({ n: lines.length + 1, at: new Date(messageTime(m)!).toISOString().slice(0, 10), who: own ? "me" : "them", ...(agent ? { agent: true } : {}), text });
     if (own && !agent) mine.push(lines.length);
   }

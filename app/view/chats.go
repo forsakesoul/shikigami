@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -53,13 +54,33 @@ func (m *Model) under(c desk.Chat) string {
 	return kind
 }
 
+// typed waits until nothing more is typed: every search asks Lark and WeChat.
+// It is false when something else is looked for by then.
+func typed(ctx context.Context, query string) bool {
+	if strings.TrimSpace(query) == "" {
+		return true
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(300 * time.Millisecond):
+		return true
+	}
+}
+
 // chats is one list to find a chat in and switch it on or off.
 func (m *Model) chats() {
 	t := m.T
 	query, scope := ui.NewSignal(""), ui.NewSignal(0)
 	found, searching := ui.NewSignalFunc([]desk.Chat(nil), nil), ui.NewSignal(0)
+	// Somebody may be found by a name that does not show, such as their
+	// English one.
+	other := func(c desk.Chat) bool {
+		q := strings.ToLower(strings.TrimSpace(query.Get()))
+		return slices.ContainsFunc(found.Get(), func(f desk.Chat) bool { return f.ID == c.ID && f.Match != "" && f.Query == q })
+	}
 	fits := func(c desk.Chat) bool {
-		return matches(c.Name, query.Get()) && (scope.Get() == 0 || (scope.Get() == 1) == (c.Scope == desk.Person))
+		return (matches(c.Name, query.Get()) || other(c)) && (scope.Get() == 0 || (scope.Get() == 1) == (c.Scope == desk.Person))
 	}
 	mine := func() []desk.Chat {
 		out := slices.DeleteFunc(slices.Clone(m.snap.Get().Chats), func(c desk.Chat) bool { return !fits(c) })
@@ -80,15 +101,21 @@ func (m *Model) chats() {
 		return out
 	}
 	// Lark answers at once and WeChat after seconds: each shows as it comes.
-	round := 0
+	round, stop := 0, func() {}
 	look := func(q string) {
+		stop()
+		var ctx context.Context
+		ctx, stop = context.WithCancel(context.Background())
 		round++
 		mine, first := round, true
 		for _, app := range []desk.App{desk.Lark, desk.WeChat} {
 			for _, kind := range []desk.Scope{desk.Person, desk.Group} {
 				searching.Update(func(n int) int { return n + 1 })
 				go func() {
-					p, _ := m.svc.Find(context.Background(), app, kind, q)
+					var p desk.Page
+					if typed(ctx, q) {
+						p, _ = m.svc.Find(ctx, app, kind, q)
+					}
 					m.post(func() {
 						searching.Update(func(n int) int { return n - 1 })
 						if round != mine {
@@ -159,9 +186,14 @@ func (m *Model) chatRow(c desk.Chat) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.Name).Style(strong, oneLine)
+				if c.Match != "" {
+					ui.Text(c.Match).Style(small, oneLine)
+				}
 				m.goneMark(c.Who)
 				ui.Show(func() bool { return now().Review }, func() { pill(t.Review, toneAccent) })
 				ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
+				ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
+				ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
 			})
 			ui.Text(func() string {
 				if x := now(); x.ID != "" {
@@ -233,6 +265,16 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		return
 	}
 	menu.Item(t.TrustIt).Checked(c.Trusted).OnClick(flip(c.Trusted, desk.Trust, desk.Distrust))
+	if m.snap.Peek().Marks != nil && c.Scope == desk.Group {
+		n := t.Net
+		menu.Submenu(n.MarkTitle, func(sub *ui.Menu) {
+			for i, label := range []string{m.follow(), n.MarkOn, n.MarkOff} {
+				sub.Item(label).Radio(c.Mark == marks[i]).OnClick(func() {
+					m.note(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
+				})
+			}
+		})
+	}
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))

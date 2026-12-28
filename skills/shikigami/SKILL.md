@@ -98,7 +98,9 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
   that needs its length.
 - Lost the rules of a group? `shikigami lark party rules <oc_chat>` prints them.
 - The user does not want to be woken for "收到" or "我查下" in a chat: `shikigami lark party acks <oc_chat> skip` (`wake` undoes it).
-- The user wants it visible that an agent writes: `shikigami lark party label <oc_chat> on`.
+- Whether "[sent by AI]" goes in front is the user's setting (App > Settings). It is added by itself: never write it. For one
+  group: `shikigami lark party label <oc_chat> on|off|default`.
+- Never deny that an AI writes. If somebody seriously asks, send nothing and tell the user.
 - A refused send says why and shows the sentence. Fix that sentence and keep the facts. Do not go around the check with
   another tool.
 - If a send ends without a confirmed result, look in the chat before sending again.

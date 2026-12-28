@@ -74,6 +74,17 @@ test("a session whose turn has ended since chose silence; one at work, or whose 
   }
 });
 
+test("at work on something else since the turn that read it ended: no reminder, unless its words were refused (#190)", async () => {
+  for (const refused of [false, true]) {
+    const g = group({ rested: () => null, turnOver: (owner, id) => owner === OWNER && id === "om_msg1" });
+    g.chat.push(said(1, "@leo look at the server", toMe));
+    await g.round();
+    if (refused) noteRefused(CHAT, g.env);
+    await g.round(61_000);
+    expect(g.woken.some((t) => t.includes("over a minute ago"))).toBe(refused);
+  }
+});
+
 test("rest that began before the wake says nothing about it", async () => {
   const g = group({ rested: () => 1_000 });
   g.chat.push(said(1, "@leo look at the server", toMe));

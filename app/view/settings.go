@@ -52,6 +52,7 @@ func (m *Model) settings() {
 			line()
 			m.trustedList()
 		})
+		ui.Show(func() bool { return at().Marks != nil }, m.markSection)
 		m.delegateSection()
 		section(t.LearnSection, func() {
 			setting(t.KeepLearning, func() string {
@@ -80,6 +81,35 @@ func (m *Model) settings() {
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))
 		}
+	})
+}
+
+// markSection is whether what an AI sends says so, with what others see then.
+func (m *Model) markSection() {
+	t := m.T.Net
+	on := func() bool { x := m.snap.Get().Marks; return x != nil && x.On }
+	section(t.MarkTitle, func() {
+		setting(t.Mark, t.MarkSub, func() {
+			m.options(t.MarkTitle, func() int { return map[bool]int{true: 1}[on()] }, func(i int) {
+				m.note(desk.Action{Do: desk.NoteMark, Tag: "all", Text: []string{"off", "on"}[i]})
+			}, t.MarkOff, t.MarkOn)
+		})
+		line()
+		ui.Column().Style(s.Padding(12, 16), s.Gap(8)).Children(func() {
+			ui.Text(t.MarkSeen).Style(small)
+			ui.Text(func() string {
+				if on() {
+					return t.MarkWord + t.MarkEg
+				}
+				return t.MarkEg
+			}).Style(normal, s.Padding(8, 12), s.Background(quiet), s.Radius(12), s.AlignSelf(s.Start))
+			ui.Text(func() string {
+				if on() {
+					return t.MarkYes
+				}
+				return t.MarkNone
+			}).Style(small)
+		})
 	})
 }
 
