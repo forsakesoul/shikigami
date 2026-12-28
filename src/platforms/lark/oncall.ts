@@ -44,7 +44,7 @@ import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
 import { openAsks, pollAsks, standing } from "./oncall-ask.ts";
-import { settings, wishes } from "./oncall-delegate.ts";
+import { ONLY, settings, wishes } from "./oncall-delegate.ts";
 import { pollDelegates } from "./oncall-deputy.ts";
 import { freeHand, given } from "./oncall-mandate.ts";
 import { byMessage, followList, followups } from "./followup.ts";
@@ -366,11 +366,11 @@ export class Desk {
       review: reviewed(this),
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
-      asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved })).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)),
+      asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved })).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.plan() ? given(this) : [],
       free: this.plan() ? freeHand(this) : null,
       reads: this.plan() ? standing(this) : [],
-      delegates: this.app === "lark" && this.plan() ? settings(this) : [],
+      delegates: this.app === "lark" && this.plan() ? settings(this).map((s) => ({ ...s, ...(s.scope.kind === "group" && !s.scope.direct ? { counts: ONLY } : {}) })) : [],
       wishes: this.app === "lark" && this.plan() ? wishes(this) : [],
       writing: rooms.filter((r) => r.run && r.status === "drafting").map((r) => r.run!),
       scope: p?.allSince

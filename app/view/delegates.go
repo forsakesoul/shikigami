@@ -18,6 +18,14 @@ func deciders(x desk.Delegate) string {
 	return strings.Join(names, ", ")
 }
 
+// scopeOf says where they decide.
+func (m *Model) scopeOf(x desk.Delegate) string {
+	if x.Direct {
+		return m.T.ScopeName("direct", x.Name)
+	}
+	return m.T.ScopeName(x.Scope, x.Name)
+}
+
 // delegateSection has the people who decide for the user. A session suggests
 // them; only the user's yes to the whole question sets them.
 func (m *Model) delegateSection() {
@@ -30,7 +38,7 @@ func (m *Model) delegateSection() {
 		section(t.DelegateSection, func() {
 			ui.For(func() []desk.Delegate { return at().Suggested }, key, func(x desk.Delegate) {
 				between(func() bool { l := at().Suggested; return len(l) == 0 || l[0].ID == x.ID })
-				setting(t.ScopeName(x.Scope, x.Name)+": "+deciders(x), t.SuggestedBy(x.From), func() {
+				setting(m.scopeOf(x)+": "+deciders(x), t.SuggestedBy(x.From), func() {
 					button(t.NotThem, nil, plain, func() { m.Do(desk.Action{Do: desk.Dismiss, ID: x.ID}) }).Disabled(m.locked)
 					button(t.LookAt, nil, primary, func() { m.Do(desk.Action{Do: desk.Appoint, ID: x.ID, Name: deciders(x)}) }).Disabled(m.locked)
 				})
@@ -39,17 +47,17 @@ func (m *Model) delegateSection() {
 				between(func() bool { l := at().Delegates; return len(at().Suggested) == 0 && (len(l) == 0 || l[0].ID == x.ID) })
 				ui.Row().Style(row).Children(func() {
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(8)).Children(func() {
-						ui.Text(t.ScopeName(x.Scope, x.Name)).Style(strong)
+						ui.Text(m.scopeOf(x)).Style(strong)
 						ui.Row().Style(s.Wrap(true), s.Gap(8)).Children(func() {
 							for _, p := range x.People {
 								m.decider(x, p)
 							}
 						})
 					})
-					button(t.EndIt, nil, danger, func() { m.Do(desk.Action{Do: desk.Unappoint, ID: x.ID, Name: deciders(x)}) }).Label(t.EndIt + " " + t.ScopeName(x.Scope, x.Name)).Disabled(m.locked)
+					button(t.EndIt, nil, danger, func() { m.Do(desk.Action{Do: desk.Unappoint, ID: x.ID, Name: deciders(x)}) }).Label(t.EndIt + " " + m.scopeOf(x)).Disabled(m.locked)
 				})
 				setting(t.GraveToo, t.GraveSub, func() {
-					m.toggle(t.GraveToo+" "+t.ScopeName(x.Scope, x.Name), func() bool { return of(x.ID).Grave }, func(on bool) {
+					m.toggle(t.GraveToo+" "+m.scopeOf(x), func() bool { return of(x.ID).Grave }, func(on bool) {
 						do := desk.Ungrave
 						if on {
 							do = desk.Grave

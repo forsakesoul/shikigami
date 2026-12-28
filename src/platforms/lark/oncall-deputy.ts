@@ -8,7 +8,8 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { redact } from "../../report.ts";
 import { canWait, messageTime, readState } from "../../wake.ts";
 import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tellLate, type About, type Ask } from "./oncall-ask.ts";
-import { delegateWords, isGrave, lookUp, members, settingFor, still, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
+import { delegateWords, isGrave, lookUp, members, offered, settingFor, still, toWiden, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
+import { isFree } from "./oncall-mandate.ts";
 import { leftIn } from "./left.ts";
 import { careOf, reviewed } from "./know.ts";
 import { larkOut } from "./mark.ts";
@@ -86,7 +87,13 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   const body = text.trim(), user = async (why?: Why) => ({ ask: await ask(desk, owner, body, at, undefined, about), ...(why ? { why } : {}) });
   if (stands(desk, owner, about, at)) return user();
   const go = goesTo(desk, place, body, about), w = cli(l);
-  if ("why" in go) return user(go.why);
+  if ("why" in go) {
+    // From the direct chat of somebody who decides in a group: the user can settle that in the same tap. At night it would be one more message, so the next request has it.
+    const widen = go.why === "nobody" && place.chat && !about.blocked && !about.readOnly && !about.final && !asleep(at) && !isFree(desk, at) ? await toWiden(desk, place.chat).catch(() => undefined) : undefined;
+    const put = await ask(desk, owner, body, at, undefined, { ...about, ...(widen ? { widen } : {}) });
+    if (widen && put.widen) offered(desk, widen, owner, at);
+    return { ask: put, why: go.why };
+  }
   if (body === "" || body.length > MAX_ASK) throw Error(w.head + "\n· " + w.long);
   // Nobody who left the company decides anything.
   const { to: whole, grave } = go, me = desk.plan().owner, gone = leftIn(desk.db), set = { ...whole, people: whole.people.filter((p) => !gone.has(p.id)) };
@@ -97,7 +104,7 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   let topic = false, inGroup: Person[] = [], names: string[], own: string[] = [], direct: string[] = [], chats: (Person & { chat?: string })[] = [];
   try {
     if (desk.api.identity() !== me) throw Error("Lark login changed");
-    const [info, all] = await Promise.all([lookUp(desk, [me]), place.chat ? members(desk, place.chat) : []]);
+    const [info, all] = await Promise.all([lookUp(desk, [me]), place.chat && !(set.scope.kind === "group" && set.scope.direct) ? members(desk, place.chat) : []]);
     names = [...info.map((p) => p.name), ...all.filter((p) => p.id === me).map((p) => p.name), ...ownNames(readState(process.env))];
     inGroup = set.people.filter((p) => all.some((x) => x.id === p.id));
     const since = at - 7 * DAY, typed = (m: LarkMessage) => !m.deleted && m.msg_type === "text" && !!m.content?.trim();

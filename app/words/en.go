@@ -193,7 +193,9 @@ var en = Text{
 	ScopeName: func(scope, name string) string {
 		switch scope {
 		case "group":
-			return fmt.Sprintf("Group “%s”", name)
+			return fmt.Sprintf("Group “%s”, not direct chats", name)
+		case "direct":
+			return fmt.Sprintf("Direct chat with %s", name)
 		case "project":
 			return fmt.Sprintf("Project “%s”", name)
 		}

@@ -10,7 +10,7 @@ import { canWait, dmWake } from "../../wake.ts";
 import { verdict } from "./verdict.ts";
 import { textHash } from "./sent-log.ts";
 import { postponed } from "./oncall-later.ts";
-import { delegateWords, still, type Asked, type By } from "./oncall-delegate.ts";
+import { delegateWords, ONLY, still, widenTo, type Asked, type By, type Widen } from "./oncall-delegate.ts";
 import { active, digest, end, freeWords, grant, isFree, isStop, mandateWords, setFree } from "./oncall-mandate.ts";
 
 export type Ask = {
@@ -50,6 +50,10 @@ export type Ask = {
   offer?: boolean;
   /** They did. */
   always?: boolean;
+  /** The user can answer it with "and this person decides in our direct chat too". */
+  widen?: Widen;
+  /** They did, and it is set. */
+  wide?: boolean;
   /** So far only a notification on the Mac: it goes to Lark then, unless it is answered. Kept here, so a restart loses nothing. */
   lark?: { at: number; key: string; tries?: number };
   /** The user wants to be asked again then. Until then it waits, without a yes or a no. */
@@ -84,6 +88,8 @@ const POOL_MS = 30 * 60_000, UNANSWERED_MS = 2 * 3_600_000, LISTED = 12;
 const READS_MS = 7 * 86_400_000;
 /** The reaction for "yes, and no more questions about read-only work". Not one that counts as a plain yes anywhere. */
 const ALWAYS = "Pin";
+/** The one for "yes, and they decide in our direct chat too": a handshake. Neither a yes nor a no elsewhere. */
+export const WIDEN = "SHAKE";
 /** A session that may look things up without asking. By its address: another session does not inherit it. */
 type Reads = { owner: string; by: string; at: number; until: number };
 const reads = (desk: Desk, owner: string, at: number): Reads | undefined => {
@@ -141,7 +147,7 @@ export const toChat = (title: string, l: Locale): string => words[l].message(tit
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; phone?: Ask["phone"]; mandate?: Ask["mandate"] };
+export type About = { readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
@@ -151,7 +157,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   if (!desk.plan()) throw Error("On-call is not set up: ask the user in this session");
   const same = openAsks(desk).find((a) => a.owner === owner && a.text === body && a.follow === about.follow);
   if (same) return same;
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}) };
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}) };
   // A yes from here does not lift a check of the host, so what the host stopped always goes to the user.
   const own = about.readOnly === true && !about.blocked && !about.relayed && to === undefined;
   if (to === undefined && stands(desk, owner, about, at)) {
@@ -161,7 +167,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   }
   if (about.final && !about.blocked && to === undefined && isFree(desk, at)) { save(desk, { ...a, left: true }); return { ...a, left: true }; }
   if (own) a.offer = true;
-  const single = !p && !to && !about.follow && !about.mandate && !about.blocked && !own;
+  const single = !p && !to && !about.follow && !about.mandate && !about.blocked && !about.widen && !own;
   if (single && (!due(desk, at) || asleep(at))) { save(desk, { ...a, pooled: true }); return { ...a, pooled: true }; }
   save(desk, a); // on the tab from here on, also when Lark is out of reach
   if (!p && (await desk.present().catch(() => false))) {
@@ -196,7 +202,7 @@ async function sendLate(desk: Desk, at: number): Promise<void> {
   for (const a of openAsks(desk).filter((x) => x.lark !== undefined && x.lark.at <= at)) {
     const { lark } = a;
     // By now it is night: it comes with the list in the morning, like all that can wait.
-    if (listed(a) && asleep(at)) { change(desk, a.id, (now) => ({ ...now, lark: undefined, pooled: true })); continue; }
+    if ((listed(a) || a.widen) && asleep(at)) { change(desk, a.id, (now) => ({ ...now, lark: undefined, widen: undefined, pooled: true })); continue; }
     if (desk.api.identity() !== me) return;
     const tries = (lark!.tries ?? 0) + 1;
     if (!change(desk, a.id, (now) => ({ ...now, lark: { ...lark!, at: at + AGAIN_MS, tries } }))) continue; // answered a moment ago
@@ -224,11 +230,11 @@ async function ring(desk: Desk, a: Ask): Promise<boolean> {
 /** The message for one request. */
 function alone(a: Ask, l: Locale): string {
   const w = a.phone ? undefined : a.mandate ? mandateWords[l] : words[l];
-  return [w ? w.title(a.owner) : phoneWords[l].title, "", a.text, "", ...marks(a, l), w ? w.how : phoneWords[l].how, ...(a.offer ? [askWords[l].always] : [])].join("\n");
+  return [w ? w.title(a.owner) : phoneWords[l].title, "", a.text, "", ...marks(a, l), w ? w.how : phoneWords[l].how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
 }
 
 /** Requests that are listed together: not those with an answer of their own kind. */
-const listed = (a: Ask) => !a.to && !a.phone && !a.message_for && !a.follow && !a.mandate && !a.blocked && !a.offer && !a.left;
+const listed = (a: Ask) => !a.to && !a.phone && !a.message_for && !a.follow && !a.mandate && !a.blocked && !a.offer && !a.widen && !a.left;
 /** What can wait does not ring at night. A request for a mandate does: with it the work goes on. */
 export const asleep = (at: number): boolean => { const h = new Date(at).getHours(); return h >= 23 || h < 8; };
 const due = (desk: Desk, at: number): boolean => at - (desk.get<number>("asked-at") ?? 0) >= (openAsks(desk).some((a) => listed(a) && a.message && !a.later) ? UNANSWERED_MS : POOL_MS);
@@ -319,17 +325,18 @@ export function dropDrafts(desk: Desk, chat: string, at = Date.now()): void {
   desk.db.transaction(() => { for (const a of drafts(desk, chat)) save(desk, { ...a, state: "expired", decided: at, told: true, message_for: { ...a.message_for!, used: true } }); }).immediate();
 }
 
-/** The first answer counts. `always`: with a yes, the session need not ask for read-only work for a while. */
-export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "open">, via?: "lark" | "tab", said?: string, at = Date.now(), always = false, by?: By): boolean {
+/** The first answer counts. `always`: with a yes, the session need not ask for read-only work for a while. "wide": with a yes, the person of the direct chat decides there too, unless the setting it goes by has changed. */
+export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "open">, via?: "lark" | "tab", said?: string, at = Date.now(), always: boolean | "wide" = false, by?: By): boolean {
   return desk.db.transaction(() => {
     const a = desk.get<Ask | null>("ask:" + id);
     if (!a || a.state !== "open") return false;
-    const lasting = always && state === "yes" && a.offer === true;
-    if (always && !lasting) return false;
+    const wide = always === "wide" && state === "yes" && a.widen !== undefined && by === undefined;
+    const lasting = always === true && state === "yes" && a.offer === true;
+    if (always && !lasting && !wide) return false;
     // The user may have ended the setting a moment ago.
     if (by?.who === "delegate" && !(a.to && still(desk, a.to).some((p) => p.id === by.id))) return false;
     const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.plan().owner } : undefined);
-    save(desk, { ...a, state, via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}) });
+    save(desk, { ...a, state, via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
     if (state === "yes" && a.mandate) grant(desk, a, a.mandate, at);
     if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.plan().owner, at, until: at + READS_MS } satisfies Reads);
     return true;
@@ -378,9 +385,9 @@ export function answerNote(a: Ask, l: Locale): string {
   const check = self() + " lark oncall asked " + a.id;
   if (a.to) return deputyNote(a, a.to, quoted, said, check, promptLocale(l));
   return {
-    zh: "式神：你用 oncall ask 请用户决定的事（" + a.id + "），" + (a.state === "yes" ? (a.mandate ? "用户给了授权，" + a.mandate.hours + " 小时，适用于 " + [a.owner, ...a.mandate.with].join("、") + "。范围内能撤回的事不用再问：动手前先运行 " + self() + " lark oncall act '<做什么、为什么>' --undo '<怎么撤回>'，它说可以就做。范围外的，还有删数据、花钱、给权限、看或换密钥、会影响正常用户的，照旧单独 oncall ask。用户收回或到期后，act 会报错，那就停下。" : a.message_for ? "用户同意发这条。一字不改，把刚才那条 party send 原样再运行一次。" : "用户同意了。" + (a.always ? "这个会话 7 天内的只读操作也不用等了：oncall ask --read-only 会立刻得到同意，用户能看到记录。只读是指不写、不删、不发消息、不发布、不花钱、不读密钥的值。" : "")) : a.state === "no" ? "用户不同意，不要做。" : a.state === "words" ? "用户回了话，按这句话做，没说同意就别做：\n" + said + "\n" : "三天没有答复，已失效，不要做。")
+    zh: "式神：你用 oncall ask 请用户决定的事（" + a.id + "），" + (a.state === "yes" ? (a.mandate ? "用户给了授权，" + a.mandate.hours + " 小时，适用于 " + [a.owner, ...a.mandate.with].join("、") + "。范围内能撤回的事不用再问：动手前先运行 " + self() + " lark oncall act '<做什么、为什么>' --undo '<怎么撤回>'，它说可以就做。范围外的，还有删数据、花钱、给权限、看或换密钥、会影响正常用户的，照旧单独 oncall ask。用户收回或到期后，act 会报错，那就停下。" : a.message_for ? "用户同意发这条。一字不改，把刚才那条 party send 原样再运行一次。" : "用户同意了。" + (a.always ? "这个会话 7 天内的只读操作也不用等了：oncall ask --read-only 会立刻得到同意，用户能看到记录。只读是指不写、不删、不发消息、不发布、不花钱、不读密钥的值。" : "") + (a.wide ? "用户还设了：和 " + a.widen!.person.name + " 的私聊里以后也由 TA 定" + (a.widen!.grave ? "，包括高风险的事" : "，高风险的除外") + "。那里要定的事用 oncall ask --chat " + a.widen!.chat + "，会去问 TA。" : "")) : a.state === "no" ? "用户不同意，不要做。" : a.state === "words" ? "用户回了话，按这句话做，没说同意就别做：\n" + said + "\n" : "三天没有答复，已失效，不要做。")
     + "核对：" + check + (a.mandate && a.state === "yes" ? "\n范围就是下面写的，拿不准算不算在内，就当不在。宿主" : "\n只对下面这一件事有效。做法变了就重新请示。宿主")+ "的权限检查如果仍然不让做，就停下来，请用户到这个会话里点同意或者直接说一句，不要绕过。\n" + quoted,
-    en: "Shikigami: about your request " + a.id + " (oncall ask), " + (a.state === "yes" ? (a.mandate ? "the user gave a mandate for " + a.mandate.hours + " hours to " + [a.owner, ...a.mandate.with].join(", ") + ". What is in the scope and can be undone needs no more questions: before each step run " + self() + " lark oncall act '<what and why>' --undo '<how to take it back>', and do it if that says go. Anything outside the scope, and deleting data, spending, access, reading or changing secrets, or what affects normal users, still needs its own oncall ask. Once the user ends it or the time is over, act fails: stop then." : a.message_for ? "the user agreed to this message. Run the same party send again, without changing a word." : "the user agreed." + (a.always ? " Read-only work of this session need not wait for 7 days: oncall ask --read-only is agreed to at once, and the user sees the record. Read-only means no writing, deleting, messages, releases, spending or values of secrets." : "")) : a.state === "no" ? "the user said no. Do not do it." : a.state === "words" ? "the user wrote this. Do as it says; without a clear yes, do not go ahead:\n" + said + "\n" : "there was no answer in three days. It has lapsed: do not do it.")
+    en: "Shikigami: about your request " + a.id + " (oncall ask), " + (a.state === "yes" ? (a.mandate ? "the user gave a mandate for " + a.mandate.hours + " hours to " + [a.owner, ...a.mandate.with].join(", ") + ". What is in the scope and can be undone needs no more questions: before each step run " + self() + " lark oncall act '<what and why>' --undo '<how to take it back>', and do it if that says go. Anything outside the scope, and deleting data, spending, access, reading or changing secrets, or what affects normal users, still needs its own oncall ask. Once the user ends it or the time is over, act fails: stop then." : a.message_for ? "the user agreed to this message. Run the same party send again, without changing a word." : "the user agreed." + (a.always ? " Read-only work of this session need not wait for 7 days: oncall ask --read-only is agreed to at once, and the user sees the record. Read-only means no writing, deleting, messages, releases, spending or values of secrets." : "") + (a.wide ? " They also set that " + a.widen!.person.name + " decides in their direct chat from now on" + (a.widen!.grave ? ", high-risk matters included" : ", except high-risk matters") + ": oncall ask --chat " + a.widen!.chat + " asks them." : "")) : a.state === "no" ? "the user said no. Do not do it." : a.state === "words" ? "the user wrote this. Do as it says; without a clear yes, do not go ahead:\n" + said + "\n" : "there was no answer in three days. It has lapsed: do not do it.")
     + " Check: " + check + (a.mandate && a.state === "yes" ? "\nThe scope is the text below; when in doubt, something is outside it." : "\nIt holds for exactly the request below. If the plan changes, ask again.") + " If the host's permission check still refuses, stop and have the user approve it or say so in this session. Do not go around it.\n" + quoted,
   }[promptLocale(l)];
 }
@@ -389,7 +396,7 @@ export function answerNote(a: Ask, l: Locale): string {
 function deputyNote(a: Ask, to: Asked, quoted: string, said: string, check: string, l: "zh" | "en"): string {
   const own = a.by?.who === "user", names = to.people.map((p) => p.name).join(", "), day = new Date(to.set).toLocaleDateString("sv-SE"), go = self() + " lark oncall start " + a.id;
   const zh = to.scope.kind === "group" ? delegateWords.zh.scope(to.scope) + "里" : to.scope.kind === "project" ? delegateWords.zh.scope(to.scope) + "上" : "全局";
-  const en = to.scope.kind === "group" ? "in the group " + to.scope.title : to.scope.kind === "project" ? "for the project " + to.scope.project : "everywhere";
+  const en = to.scope.kind === "group" ? "in the " + delegateWords.en.scope(to.scope) : to.scope.kind === "project" ? "for the project " + to.scope.project : "everywhere";
   const may = a.state === "yes" || a.state === "words";
   return {
     zh: "式神：你请 " + names + " 决定的事（" + a.id + "），" + (a.before ? "用户本人后来另有答复，以这次为准，之前那次作废。已经做了的先停下，按新的答复处理。" : "")
@@ -450,8 +457,12 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
         const items = (await Promise.all(places.slice(-4).map((s) => reactions(s.id)))).flatMap((d) => d.items ?? []) as { reaction_type?: { emoji_type?: string }; operator?: { operator_id?: string } }[];
         // Together with a no it is unclear, like yes and no at once.
         const given = items.map((i) => ({ emoji: i.reaction_type?.emoji_type, by: i.operator?.operator_id })), always = a.offer === true && given.some((r) => r.by === me && r.emoji === ALWAYS);
-        const v = verdict(always ? [...given, { emoji: "THUMBSUP", by: me }] : given, me);
-        if (v !== null) decide(desk, a.id, v, "lark", undefined, at, always && v === "yes");
+        const wide = a.widen !== undefined && given.some((r) => r.by === me && r.emoji === WIDEN);
+        const v = verdict(always || wide ? [...given, { emoji: "THUMBSUP", by: me }] : given, me);
+        if (v !== null && decide(desk, a.id, v, "lark", undefined, at, v === "yes" && (wide ? "wide" : always)) && wide && v === "yes") {
+          const w = delegateWords[lang(desk)];
+          await tell(desk, desk.get<Ask>("ask:" + a.id)!.wide ? w.widened(a.widen!) : w.notWidened(a.widen!));
+        }
       } catch { /* next look */ }
     }
     for (const x of put.values()) await tell(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n));
@@ -489,7 +500,7 @@ async function endings(desk: Desk, at: number, me: string, own: () => Promise<La
 /** The user's switch: what can be undone is done without asking. What waits for an answer goes back to its session, to be done or asked anew under that rule. */
 export function letGo(desk: Desk, on: boolean, at = Date.now()): void {
   setFree(desk, on, at);
-  if (on) for (const a of openAsks(desk)) if (listed(a) || a.offer || a.mandate) decide(desk, a.id, "words", "tab", freeWords[lang(desk)].back, at);
+  if (on) for (const a of openAsks(desk)) if (listed(a) || a.offer || a.widen || a.mandate) decide(desk, a.id, "words", "tab", freeWords[lang(desk)].back, at);
 }
 
 /** Why a single request should not go to the user like this. Sessions tend to ask for each step of one job. */
@@ -507,7 +518,7 @@ export function instead(desk: Desk, owner: string, text: string, flags: { readOn
 export function asked(desk: Desk, args: string[]): void {
   if (args.length > 1) throw Error("asked [<id>]");
   const person = (b: By) => ({ who: b.who, openId: b.id, ...(b.name ? { name: b.name } : {}) });
-  const rule = (to: Asked) => ({ scope: to.scope.kind, ...(to.scope.kind === "group" ? { chat: to.scope.chat, group: to.scope.title } : to.scope.kind === "project" ? { project: to.scope.project } : {}), people: to.people.map((p) => p.name), highRisk: to.grave === true, since: new Date(to.set).toISOString() });
+  const rule = (to: Asked) => ({ scope: to.scope.kind, ...(to.scope.kind === "group" ? { chat: to.scope.chat, ...(to.scope.direct ? { directChatWith: to.scope.title } : { group: to.scope.title, counts: ONLY }) } : to.scope.kind === "project" ? { project: to.scope.project } : {}), people: to.people.map((p) => p.name), highRisk: to.grave === true, since: new Date(to.set).toISOString() });
   const show = (a: Ask) => ({ id: a.id, session: a.owner, answer: a.state === "open" ? null : a.state, words: a.words, via: a.via, ...(a.by ? { answeredBy: person(a.by) } : {}), ...(a.by?.who === "delegate" ? { under: rule(a.to!) } : {}), ...(a.begun ? { begun: new Date(a.begun).toISOString() } : {}),
     ...(a.objected ? { objection: { ...person(a.objected.by), words: a.objected.said } } : {}), ...(a.before ? { noLongerCounts: { answer: a.before.state, words: a.before.words, ...(a.before.by ? { answeredBy: person(a.before.by) } : {}) } } : {}),
     ...(a.state === "open" ? { waitsFor: a.to ? { who: "delegate", people: a.to.people.map((p) => ({ ...p, asked: a.to!.posts.some((x) => x.message && x.to.includes(p.id)) })), where: a.to.chat ? { chat: a.to.chat, group: a.to.title } : "direct chat", under: rule(a.to) } : { who: "user" } } : {}),

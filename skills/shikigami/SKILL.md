@@ -229,7 +229,10 @@ shikigami lark oncall delegate suggest --chat <oc_chat> <ou_person> …   # when
 ```
 
 - A plain `oncall ask` can reach a colleague too. Write it as the user would ask them: what, effect, undo, in plain words. No ids,
-  paths or session addresses, nothing from direct chats. In a group everybody reads it. If the check refuses the text, rewrite it.
+  paths or session addresses, nothing from direct chats. In a group everybody reads it.
+- Set for a group means that group only. Their "yes" in a direct chat with the user is not the user's; the wake says so. About
+  a matter from a direct chat, ask with `--chat <that direct chat>`: the user can then let them decide there too, in one tap.
+- If the check refuses the text, rewrite it.
 - What cannot be undone, production, deleting data, money, access and secrets: say so plainly, with `--final` where it fits. These
   go to the user unless they allowed otherwise. Never word a request so that it passes as harmless.
 - `asked` shows who answered and under which setting. Woken by an objection: stop, and tell the user what is already done.

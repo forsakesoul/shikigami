@@ -10,9 +10,11 @@ Tell a session: "for this group, ask Tess" or "ask Tess and Mia about project St
 
 | Setting | Counts for |
 | --- | --- |
-| A group | Requests about that group |
+| A group | Requests about that group, not from direct chats with its people |
 | A project | Requests of sessions that work in its repository, or that name the project. Projects are those of your [tags](oncall.md#tags). |
 | Everywhere | All other requests of all sessions, whatever group or direct chat they come from |
+
+**A group means that group only.** In a direct chat with the same person, or in another group, their word does not count, and requests from there still come to you. A wake from that direct chat tells the session so. The first time a session asks you something from it (`oncall ask --chat <the direct chat>`), the request brings one more choice: react with 🤝 (SHAKE), or press the button on the on-call tab, to agree and to let that person decide in your direct chat too. It covers that one chat, on the terms of the group: high-risk matters only if they are switched on there. A plain 👍 agrees to the request and changes nothing else. For three days the suggestion also waits where you set people. It comes again only after you changed the group's setting. Ending the setting of the group does not end the one for the direct chat: each has its own button.
 
 The narrowest one counts: group, then project, then everywhere. Without any, you are asked as before. Up to five people can be in one setting.
 

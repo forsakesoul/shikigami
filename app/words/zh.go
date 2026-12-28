@@ -179,7 +179,9 @@ var zh = Text{
 	ScopeName: func(scope, name string) string {
 		switch scope {
 		case "group":
-			return fmt.Sprintf("群「%s」", name)
+			return fmt.Sprintf("群「%s」，不含私聊", name)
+		case "direct":
+			return fmt.Sprintf("和 %s 的私聊", name)
 		case "project":
 			return fmt.Sprintf("项目「%s」", name)
 		}

@@ -3,8 +3,20 @@ package view
 import (
 	"testing"
 
+	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
+
+// A direct chat is named as one, and a group says that it is no more than that.
+func TestScopeOf(t *testing.T) {
+	m := open(t, demo.Normal, pageSettings).m
+	if got := m.scopeOf(desk.Delegate{Scope: "group", Name: "林知夏", Direct: true}); got != "和 林知夏 的私聊" {
+		t.Error(got)
+	}
+	if got := m.scopeOf(desk.Delegate{Scope: "group", Name: "发布"}); got != "群「发布」，不含私聊" {
+		t.Error(got)
+	}
+}
 
 // Nobody decides for the user before a yes to the whole question, and high-risk
 // matters take one of their own.
