@@ -16,9 +16,21 @@ func matches(name, query string) bool {
 	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(query)))
 }
 
+// stopped says whether a chat is covered but gets no answers now: one press
+// goes on with it.
+func stopped(c desk.Chat) bool {
+	switch c.State {
+	case desk.Held, desk.Yours:
+		return true
+	case desk.Stuck: // a picture holds nothing up, and a closed session is opened again instead
+		return c.Reason != desk.ReasonUnread && c.Reason != desk.ReasonOffline
+	}
+	return false
+}
+
 // answered says whether a chat's switch is on.
 func answered(c desk.Chat) bool {
-	return c.ID != "" && c.State != desk.Held && c.State != desk.Off
+	return c.ID != "" && c.State != desk.Off && !stopped(c)
 }
 
 // under is the line below a chat's name.
@@ -28,7 +40,15 @@ func (m *Model) under(c desk.Chat) string {
 	case desk.Stuck:
 		return kind + " · " + t.Reasons[c.Reason]
 	case desk.Yours:
-		return kind + " · " + t.Yours
+		if c.Until.IsZero() {
+			return kind + " · " + t.Yours
+		}
+		return kind + " · " + t.YoursUntil(c.Until)
+	case desk.Held:
+		if c.Waiting == 0 {
+			return kind + " · " + t.OnHold
+		}
+		return kind + " · " + t.OnHoldWaiting(c.Waiting)
 	}
 	return kind
 }
@@ -138,11 +158,14 @@ func (m *Model) chatRow(c desk.Chat) {
 				}
 				return m.under(c)
 			}).Style(small, oneLine, s.TextColor(func() s.Color {
-				if now().State == desk.Stuck {
+				if x := now(); x.State == desk.Stuck || x.Waiting > 0 {
 					return amber
 				}
 				return s.Palette.TextMuted
 			}))
+		})
+		ui.Show(func() bool { return stopped(now()) }, func() {
+			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)
 		})
 		ui.Show(func() bool { return now().ID != "" }, func() {
 			iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(func(menu *ui.Menu) { m.chatMenu(menu, ui.Untrack(now)) })
@@ -180,7 +203,10 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
 		return
 	}
-	if c.State == desk.Yours || c.State == desk.Stuck {
+	if c.State == desk.Yours { // the row has Resume; this keeps it from going on by itself
+		menu.Item(t.PauseIt).OnClick(m.about(c, desk.Hold))
+		menu.Separator()
+	} else if c.State == desk.Stuck && !stopped(c) {
 		menu.Item(t.Resume).OnClick(m.about(c, desk.Cover))
 		menu.Separator()
 	}

@@ -292,7 +292,7 @@ func (d *Service) apply(a desk.Action) error {
 		if c == nil {
 			return errGone
 		}
-		c.State, c.Reason = st, ""
+		c.State, c.Reason, c.Until, c.Waiting = st, "", time.Time{}, 0
 		return nil
 	}
 	switch a.Do {

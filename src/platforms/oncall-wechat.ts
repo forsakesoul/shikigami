@@ -11,7 +11,7 @@ import { readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
-import { note, say, trial, trusted, wakeSession } from "./lark/oncall-session.ts";
+import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
@@ -232,7 +232,7 @@ export class WechatDesk extends Desk {
     this.api.switched = false;
     if (p?.owner === owner) return;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k in ('paused','held-chats','selected')");
+    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected')");
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
   }
   /** The status, which is worth showing without WeChat too: `error` then says why. */
@@ -288,7 +288,7 @@ export class WechatDesk extends Desk {
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
       const busy = this.db.query("select 1 from local where k like 'cancel:%' limit 1").get();
-      if (busy || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
+      if (busy || (this.get<string[]>("held-chats") ?? []).length > 0 || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
       this.set("lastPoll", Date.now());
       this.set("error", null);
       this.set("failing", null);
@@ -306,8 +306,8 @@ export class WechatDesk extends Desk {
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string }, owner = main.plan()?.owner;
-      const woken = (a.why === "open" || a.why === "look") && (await wakeSession(this, k.slice(6), a.name, a.why));
-      if (owner && !woken) main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner });
+      const settled = await this.settled(k.slice(6), a);
+      if (owner && !settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);

@@ -19,7 +19,7 @@ const stillAsksEn = " Production releases, deleting data, money, and access or s
 
 var en = Text{
 	Locale: "en", Space: " ", AppName: "Shikigami",
-	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "Trusted", TrustIt: "Trust what they ask for",
+	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "May agree for you", TrustIt: "Trust what they ask for",
 	Sessions2: "Sessions", SearchSessions: "Search titles, folders and what was said", NoSessions: "No sessions", NoSessionsSub: "Claude Code and Codex sessions used on this Mac show up here",
 	SessionsSub: "Close a session whenever you like. It opens again from here, as the same conversation. Nothing is deleted.", ReadingSessions: "Reading the sessions on this Mac. These are the ones read so far", DirGone: "Its folder is gone, cannot open",
 	GoTo: "Go to", CloseSession: "Close", Pin: "Pin", Unpin: "Unpin", Pinned: "Pinned",
@@ -137,7 +137,9 @@ var en = Text{
 
 	CoverChat: "Choose chats", SearchChats: "Search people and groups", Searching: "Looking for other chats", NoMatch: "Nothing found",
 
-	Yours: "back with you",
+	Yours: "back with you", OnHold: "paused", PauseIt: "Pause",
+	YoursUntil:    func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
+	OnHoldWaiting: func(n int) string { return fmt.Sprintf("paused, %d unanswered", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
 		desk.ReasonUnsure: "Not sure the reply arrived", desk.ReasonOffline: "Its session is closed",
@@ -256,7 +258,7 @@ var en = Text{
 		desk.Forget:        {Title: fixed("Forget who does what?"), Body: body("Everything noted is deleted, and learning stops. This cannot be undone."), Yes: "Forget everything", Danger: true},
 		desk.AccountOn:     {Title: named("Cover the Douyin comments of “%s”?"), Body: body("Douyin may restrict accounts that are operated automatically, and this risk cannot be ruled out. Shikigami will look for new comments from time to time and show you drafted replies. It never sends one by itself."), Yes: "Cover"},
 		desk.AccountRemove: {Title: named("Remove “%s”?"), Body: body("Its comments and drafts are deleted here. The sign-in in Chrome and everything on Douyin stay as they are, and you can add it again."), Yes: "Remove"},
-		desk.Cover:         {Title: named("Cover “%s”?"), Body: body("New messages are answered automatically from your account. Once you write in the chat, it is yours again."), Yes: "Cover"},
+		desk.Cover:         {Title: named("Cover “%s”?"), Body: body("New messages are answered automatically from your account. When you write in the chat, on-call keeps quiet for five minutes."), Yes: "Cover"},
 	},
 	Done: map[desk.Verb]func(string) string{
 		desk.Open: named("Opened “%s”"), desk.Close: named("Closed “%s”. It opens again at any time"),

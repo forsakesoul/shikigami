@@ -11,7 +11,7 @@ const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos sig
 
 var es = Text{
 	Locale: "es", Space: " ", AppName: "Shikigami",
-	AllTab: "Todos", Covered: "Añadidos", NotCovered: "Otros chats", SomeChats: "Chats sueltos", Trusted: "De confianza", TrustIt: "Confiar en lo que pida",
+	AllTab: "Todos", Covered: "Añadidos", NotCovered: "Otros chats", SomeChats: "Chats sueltos", Trusted: "Puede aceptar por ti", TrustIt: "Confiar en lo que pida",
 	Sessions2: "Sesiones", SearchSessions: "Buscar por título, carpeta o contenido", NoSessions: "No hay sesiones", NoSessionsSub: "Aquí aparecen las sesiones de Claude Code y Codex usadas en este Mac",
 	SessionsSub: "Cierra las sesiones cuando quieras. Se vuelven a abrir desde aquí, con la misma conversación. No se borra nada.", ReadingSessions: "Leyendo las sesiones de este Mac. Estas son las leídas hasta ahora", DirGone: "Su carpeta ya no existe, no se puede abrir",
 	GoTo: "Ir", CloseSession: "Cerrar", Pin: "Fijar", Unpin: "Dejar de fijar", Pinned: "Fijadas",
@@ -129,7 +129,9 @@ var es = Text{
 
 	CoverChat: "Elegir chats", SearchChats: "Buscar personas y grupos", Searching: "Buscando otros chats", NoMatch: "Sin resultados",
 
-	Yours: "a tu cargo",
+	Yours: "a tu cargo", OnHold: "en pausa", PauseIt: "Pausar",
+	YoursUntil:    func(t time.Time) string { return "escribiste allí, sigue a las " + clock(t) },
+	OnHoldWaiting: func(n int) string { return fmt.Sprintf("en pausa, %d sin responder", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
 		desk.ReasonUnsure: "No es seguro que la respuesta llegara", desk.ReasonOffline: "Su sesión está cerrada",
@@ -248,7 +250,7 @@ var es = Text{
 		desk.Forget:        {Title: fixed("¿Olvidar quién hace qué?"), Body: body("Se borra todo lo anotado y se deja de aprender. No se puede deshacer."), Yes: "Olvidar todo", Danger: true},
 		desk.AccountOn:     {Title: named("¿Cubrir los comentarios de Douyin de «%s»?"), Body: body("Douyin puede restringir las cuentas que se manejan de forma automática, y ese riesgo no se puede descartar. Shikigami mirará los comentarios nuevos de vez en cuando y te mostrará respuestas en borrador. Nunca envía ninguna por su cuenta."), Yes: "Cubrir"},
 		desk.AccountRemove: {Title: named("¿Quitar «%s»?"), Body: body("Aquí se borran sus comentarios y borradores. La sesión de Chrome y lo que hay en Douyin no cambian, y puedes añadirla de nuevo."), Yes: "Quitar"},
-		desk.Cover:         {Title: named("¿Cubrir «%s»?"), Body: body("Los mensajes nuevos se responderán desde tu cuenta. En cuanto escribas en el chat, vuelve a ti."), Yes: "Cubrir"},
+		desk.Cover:         {Title: named("¿Cubrir «%s»?"), Body: body("Los mensajes nuevos se responderán desde tu cuenta. Si escribes en el chat, calla cinco minutos."), Yes: "Cubrir"},
 	},
 	Done: map[desk.Verb]func(string) string{
 		desk.Open: named("«%s» está abierta"), desk.Close: named("«%s» está cerrada. Puedes reabrirla cuando quieras"),

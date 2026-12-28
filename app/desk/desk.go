@@ -31,7 +31,7 @@ type State string
 const (
 	Covered State = "covered" // new messages are answered
 	Held    State = "held"    // paused; offered for resuming
-	Yours   State = "yours"   // the user wrote there and has the chat again
+	Yours   State = "yours"   // the user wrote there; it goes on by itself at Until
 	Stuck   State = "stuck"   // stopped by itself; Reason says why
 	Off     State = "off"     // not covered, also under "everything"
 )
@@ -79,6 +79,10 @@ type Chat struct {
 	Review  bool
 	Trusted bool
 	Last    time.Time
+	// Until is when a chat that is Yours goes on by itself.
+	Until time.Time
+	// Waiting counts the messages in a Held chat that nobody answered.
+	Waiting int
 }
 
 // Ask is a session's request that only the user can answer.

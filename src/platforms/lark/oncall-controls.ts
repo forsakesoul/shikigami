@@ -177,10 +177,10 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "live":
     case "start":
       // Only the question that is on the screen may start replies, and only while nothing else changed.
-      if (act.do !== "start" || !known(p, act.target)) {
+      if (act.do !== "start" || !(known(p, act.target) || desk.restsUntil(act.target.chat) !== undefined)) {
         if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== p.epoch || fresh(panel, now) === undefined) throw Error("Expired");
       }
-      if (act.do === "start") { desk.applySelection(p, "start", { ...act.target, since: now }); held(act.target.chat, false); return undefined; }
+      if (act.do === "start") { desk.goOn(p, { ...act.target, since: now }); held(act.target.chat, false); return undefined; }
       if (act.do === "live") { desk.setTrial(false); return undefined; }
       desk.coverAll(now);
       return undefined;
@@ -192,6 +192,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "hold":
     case "off": {
       const wish = desk.get<string>("note:" + act.target.chat);
+      desk.hold(act.target, act.do === "hold");
       desk.applySelection(p, "stop", act.target);
       if (wish && act.do === "hold") desk.set("note:" + act.target.chat, wish); // a pause ends; handing back does not
       held(act.target.chat, act.do === "hold");

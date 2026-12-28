@@ -72,7 +72,9 @@ type Text struct {
 
 	// Chats.
 	CoverChat, SearchChats, Searching, NoMatch string
-	Yours                                      string
+	Yours, OnHold, PauseIt                     string
+	YoursUntil                                 func(t time.Time) string
+	OnHoldWaiting                              func(n int) string
 	Reasons                                    map[desk.Reason]string
 	Sessions                                   map[desk.Session]string
 	Kind                                       func(app desk.App, scope desk.Scope) string
@@ -171,6 +173,9 @@ func For(tag string) *Text {
 	}
 	return &en
 }
+
+// clock is the time here in hours and minutes.
+func clock(t time.Time) string { return t.Local().Format("15:04") }
 
 // since is the day and the time here as a language writes them. The service
 // sends times in UTC.

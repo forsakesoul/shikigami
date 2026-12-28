@@ -203,7 +203,7 @@ export const copy: Record<Locale, typeof en> = {
 };
 export type { Locale };
 /** Why a chat waits for the user. */
-export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "tag";
+export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "tag" | "paused";
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
     unread: "Picture or file, look yourself",
@@ -218,6 +218,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     open: "On-call did not answer, but they may be waiting for you",
     look: "On-call said you are on it. It cannot do that itself: please take a look",
     tag: "Held back because of the tag on this person: answer yourself",
+    paused: "You paused this chat and they wrote again, nothing was answered",
   },
   zh: {
     unread: "图片或文件，等你看",
@@ -232,10 +233,12 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     open: "值班没有回，对方可能还在等你",
     look: "已经替你应了一声，值班自己处理不了，要你去看",
     tag: "这个人的标签要你先看，没有自动发，请你来回",
+    paused: "你暂停了这个聊天，对方又发了消息，还没人回",
   },
   ja: {
     unread: "画像かファイルです。ご確認ください",
     tag: "相手のタグにより自動送信しませんでした。ご自身で返信してください",
+    paused: "一時停止中のチャットに新着があります。まだ返信していません",
     sent: "返信が届いたか不明",
     gap: "新着が多く、すべて読めていません",
     run: "下書きを作成できませんでした",
@@ -260,6 +263,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     open: "No se respondió, pero quizá esperan tu respuesta",
     look: "Se contestó que lo estás mirando. No puede hacerlo por sí solo: échale un vistazo",
     tag: "No se envió por la etiqueta de esta persona: contesta tú",
+    paused: "Pausaste este chat y han vuelto a escribir; nadie ha contestado",
   },
 };
 export function language(line: string): Locale {
