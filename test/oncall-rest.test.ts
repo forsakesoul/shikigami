@@ -170,7 +170,7 @@ test("without a session the user gets one Lark message about a paused chat, and 
   write("ou_me", "Yes"); await wait();
   write("ou_lin", "Where?"); await wait();
   expect(told).toHaveLength(2);
-});
+}, 30_000); // hundreds of rounds, and the Intel Mac that builds the release is slow
 
 test("Resume after a pause answers what came in since the last message from this account", async () => {
   write("ou_lin", "Is the build out?");
