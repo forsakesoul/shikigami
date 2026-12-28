@@ -53,6 +53,8 @@ type Net struct {
 	Chosen                                                                                                                                                                                                                                             func(n int) string
 	Reports                                                                                                                                                                                                                                            func(n int) string
 	Back                                                                                                                                                                                                                                               func(time.Time) string
+	// LastSaid is when something was last said in a session.
+	LastSaid func(ago string) string
 	// MarkTitle is whether what an AI sends says so. MarkWord is the mark itself, as in src/mark.ts.
 	MarkTitle, Mark, MarkSub, MarkOff, MarkOn, MarkFollow, MarkSeen, MarkWord, MarkEg, MarkYes, MarkNone, MarkSet string
 	// Parts, Tones, Cares and Near name what the service writes in one word.
@@ -157,10 +159,10 @@ var netZh = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s 的「%s」和 %s 的「%s」是同一个人吗？", a, b, c, d)
 	},
-	Yes:       "是",
-	No:        "不是",
-	Duties:    "负责",
-	HowTo:     "怎么说话",
+	Yes:    "是",
+	No:     "不是",
+	Duties: "负责",
+	HowTo:  "怎么说话", LastSaid: named("最后活动：%s"),
 	MarkTitle: "AI 替我发的消息", Mark: "AI 标记", MarkSub: "选了马上生效。你自己打的字不会标。单个人在人物卡片里改，单个群在对话页的菜单里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
 	MarkSeen: "对方会看到", MarkWord: "[AI 代发] ", MarkEg: "可以，明天上午发你", MarkYes: "你点过同意再发的，写「[AI 代发，本人已确认]」。", MarkNone: "只是不加字。对方认真问是不是 AI，不会否认，会转给你来答。", MarkSet: "改好了",
 
@@ -292,10 +294,10 @@ var netEn = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s “%s” and %s “%s”: the same person?", a, b, c, d)
 	},
-	Yes:       "Yes",
-	No:        "No",
-	Duties:    "Takes care of",
-	HowTo:     "How you talk",
+	Yes:    "Yes",
+	No:     "No",
+	Duties: "Takes care of",
+	HowTo:  "How you talk", LastSaid: named("Last active: %s"),
 	MarkTitle: "Messages an AI sends for me", Mark: "AI mark", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
 	MarkSeen: "They will see", MarkWord: "[sent by AI] ", MarkEg: "Sure, I'll send it tomorrow morning", MarkYes: "With your yes to the text it reads “[sent by AI, approved by me]”.", MarkNone: "It only leaves the words out. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkSet: "Changed",
 
@@ -425,10 +427,10 @@ var netJa = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s の「%s」と %s の「%s」は同じ人ですか？", a, b, c, d)
 	},
-	Yes:       "はい",
-	No:        "いいえ",
-	Duties:    "担当",
-	HowTo:     "話し方",
+	Yes:    "はい",
+	No:     "いいえ",
+	Duties: "担当",
+	HowTo:  "話し方", LastSaid: named("最後の動き：%s"),
 	MarkTitle: "AI が代わりに送るメッセージ", Mark: "AI の印", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
 	MarkSeen: "相手に見える文", MarkWord: "[AI 代理送信] ", MarkEg: "大丈夫です。明日の午前に送ります", MarkYes: "あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。", MarkNone: "印を付けないだけです。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkSet: "変更しました",
 
@@ -562,10 +564,10 @@ var netEs = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s «%s» y %s «%s»: ¿son la misma persona?", a, b, c, d)
 	},
-	Yes:       "Sí",
-	No:        "No",
-	Duties:    "Se encarga de",
-	HowTo:     "Cómo le hablas",
+	Yes:    "Sí",
+	No:     "No",
+	Duties: "Se encarga de",
+	HowTo:  "Cómo le hablas", LastSaid: named("Última actividad: %s"),
 	MarkTitle: "Mensajes que la IA envía por mí", Mark: "Marca de IA", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
 	MarkSeen: "Lo que verán", MarkWord: "[enviado por IA] ", MarkEg: "Claro, te lo envío mañana por la mañana", MarkYes: "Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]».", MarkNone: "Solo se omite el texto. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkSet: "Cambiado",
 

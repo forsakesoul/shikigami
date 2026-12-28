@@ -597,3 +597,18 @@ test("the mark on what an AI sends: for all, a person and a group, each taken ba
   expect(state().marks).toEqual({ on: false });
   for (const bad of [{ tag: "x", text: "on" }, { tag: "all", text: "" }, { tag: "all", text: "maybe" }, { tag: "chats", id: "oc_unknown", text: "on" }]) expect(await act("pp-mark", bad)).toHaveProperty("error");
 });
+
+test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
+  deps.doing = (id) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "差三笔，等补单", from: "summary", at: now - 7_200_000, last: now, stale: true } : undefined);
+  (s as any).live = [{ id: "claude-a", name: "ledger-a9", project: "ledger", busy: false, keys: ["claude-a"] }];
+  ask("a1", "发布");
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(JSON.stringify(s.state())).not.toMatch(/八月对账|差三笔/);
+  expect((s.state() as any).asks[0].from).toBe("ledger-a9");
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  s.state();
+  await s.lookAtDoings();
+  const x = s.state() as any;
+  expect(x.asks[0].from).toBe("八月对账");
+  expect(x.people.web.sessions.find((w: any) => w.id === "claude-a")).toMatchObject({ name: "八月对账", code: "ledger-a9", doing: "差三笔，等补单", since: expect.any(String), last: expect.any(String) });
+});

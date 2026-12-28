@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { version } from "../../../package.json";
 import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
+import type { Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
@@ -109,6 +110,9 @@ export interface Deps {
   hasRex: () => boolean;
   /** Every session on this Mac; made when first asked for. */
   sessions: () => Sessions;
+  /** What a session is about and does now, from its transcript; and a look at the names of the tabs. */
+  doing?: (owner: string) => Doing | undefined;
+  names?: () => Promise<void>;
   accounts?: Accounts;
   round?: MailRound;
   dates?: DatesPage;
@@ -217,7 +221,7 @@ export class AppSession {
     }
     for (const [chat, x] of Object.entries(state.topics ?? {})) if (now - x.at < 30 * 60_000) put(chat, x.owner, "topic", x.at, false);
     const list = [...matters.values()], ids = new Set([...list.map((m) => m.session), ...[...pass.values()].flatMap((p) => [p.from, p.to]), ...this.live.map((l) => l.id)]);
-    return { sessions: [...ids].map((id) => { const l = live(id); return { id, name: this.sessionName(id), project: l?.project ?? "", open: l !== undefined, busy: l?.busy === true, canOpen: l !== undefined || tabs[id] !== undefined }; }),
+    return { sessions: [...ids].map((id) => { const l = live(id); const d = this.doing(id), code = this.sessionCode(id); return { id, name: this.sessionName(id), ...(code !== this.sessionName(id) ? { code } : {}), ...(d?.text ? { doing: d.text, ...(d.stale ? { since: iso(d.at) } : {}) } : {}), ...(d?.last ? { last: iso(d.last - (d.last % 60_000)) } : {}), project: l?.project ?? "", open: l !== undefined, busy: l?.busy === true, canOpen: l !== undefined || tabs[id] !== undefined }; }),
       matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
   }
   /** The other person of a direct Lark chat, as far as it is known here. */
@@ -676,7 +680,29 @@ export class AppSession {
 
   // ---- what the app shows ----
 
-  private sessionName(owner: string): string {
+  private does = new Map<string, Doing | undefined>();
+  private wanted = new Set<string>();
+  /** Only for the app on this Mac: what was said in a session does not go to a phone. */
+  private doing(owner: string): Doing | undefined {
+    if (!this.withPeople) return undefined;
+    const id = this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.id ?? owner;
+    this.wanted.add(id);
+    return this.does.get(id);
+  }
+  /** Reads what the sessions shown since the last time do. A long transcript takes a moment, so others get their turn. */
+  async lookAtDoings(): Promise<void> {
+    if (!this.withPeople || !this.deps.doing) return;
+    const ids = [...this.wanted];
+    this.wanted.clear();
+    for (const id of this.does.keys()) if (!ids.includes(id)) this.does.delete(id);
+    for (const id of ids) {
+      try { this.does.set(id, this.deps.doing(id)); } catch { /* as before */ }
+      await Bun.sleep(0);
+    }
+  }
+  /** What the user knows a session by: the title that the page of sessions has too. */
+  private sessionName(owner: string): string { return this.doing(owner)?.title || this.sessionCode(owner); }
+  private sessionCode(owner: string): string {
     return this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.name ?? this.deps.tabs()[owner]?.name ?? owner;
   }
   private fault(): string {
@@ -780,12 +806,17 @@ export class AppSession {
   /** Looks at the sessions on this Mac. */
   async lookAtSessions(): Promise<void> {
     const data = await who(process.env, () => this.deps.run("ocs", "who", "--json"), { need: [] });
-    if (data === null) return;
+    if (data === null) return this.lookAtTabs();
     try {
       const pids = new Map((data.entries as { id?: string; pid?: number }[]).map((e) => [e.id, e.pid]));
       this.live = roster(data)?.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, keys: s.keys, pid: pids.get(s.id) })) ?? this.live;
       this.files.clear();
     } catch { /* next look */ }
+    await this.lookAtTabs();
+  }
+  private async lookAtTabs(): Promise<void> {
+    if (this.withPeople) await this.deps.names?.().catch(() => {});
+    await this.lookAtDoings();
   }
   /** Names cost a request to Lark each. */
   async lookAtNames(): Promise<void> {
@@ -817,10 +848,12 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const say = (m: object) => process.stdout.write(JSON.stringify(m) + "\n");
   console.log = console.error; // only messages belong on the pipe
   const sys = systemDeps();
-  let past: Sessions | undefined;
+  let past: Sessions | undefined, names: Sessions | undefined;
+  const mine = () => (names ??= new Sessions(sys));
   const desk = make(), s = new AppSession(desk, {
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates,
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
@@ -847,7 +880,11 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
       if (greeted) return push();
       greeted = true;
       await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {})]), Bun.sleep(5_000)]);
+      try { s.state(); } catch { /* push() tells */ } // which sessions there are to look at
+      const told = s.lookAtDoings();
+      await Promise.race([told, Bun.sleep(1_500)]);
       push();
+      void told.then(push);
       if (!trying) void look();
     });
   });

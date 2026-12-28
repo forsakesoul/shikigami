@@ -72,6 +72,13 @@ type Web struct {
 type Worker struct {
 	ID, Name, Project   string
 	Open, Busy, CanOpen bool
+	// Code is what it is called by where it has no title, empty when Name is
+	// that already.
+	Code string
+	// Doing is what it does now, in a sentence or two. Since is set when that
+	// was written long before Last, when something was last said.
+	Doing       string
+	Since, Last time.Time
 }
 
 // Matter is a chat that a session follows, waits in, or was woken for (topic).
