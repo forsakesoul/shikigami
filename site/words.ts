@@ -41,6 +41,11 @@ export const zh = {
   chatName: "小林", chatNote: "用你的账号代答",
   m1: "登录又报 500 了", m2: "把报错那次的 request ID 发我下", m3: "找到了，刚才连错环境了", m4: "无需回复",
 
+  sessionH: "聊天背后是会话<br>随时进去接手", sessionP: "接管的聊天各连着一个 Claude Code 或 Codex 会话。点开就看到它查到哪了，你接着说。",
+  sideChat: "飞书", sideSession: "会话", sessionNote: "会话开在 Rex 的标签里。关掉了也能重新打开，接着原来的对话。",
+  c1: "登录又报 500 了", c2: "我看下日志",
+  s1: "小林：登录又报 500 了", s2: "找到了，token 过期后没有刷新。改法和给小林的草稿写好了，等你看", me: "你", s3: "改法可以。先别回，我自己跟小林说", s4: "好，我只改代码，不发消息",
+
   wakeH: "同事回了话<br>会话自己醒过来", wakeP: "写代码还用 Claude Code 或 Codex。会话在群里问了人，有人回，它就带着上下文接着做。",
   t1: "去群里问下后端，token 过期时间改了没", t3: "已发到「登录联调」，等回复", t4: "阿青回复了：改成 30 分钟了", t5: "收到，接着改刷新 token 的逻辑",
   termName: "登录改造", ask: "过期时间改了没？",
@@ -121,6 +126,11 @@ export const en: typeof zh = {
   nightH: "Asks when it must<br>Silent when it can be", nightP: "Login returns 500 and the request ID is missing, so it asks. Then Alex finds the wrong environment, and it says nothing more.",
   chatName: "Alex", chatNote: "Answered from your account",
   m1: "Login is returning 500 again", m2: "Can you send the request ID?", m3: "Found it, wrong environment", m4: "No reply needed",
+
+  sessionH: "Behind the chat, a session<br>Step in any time", sessionP: "Each chat it covers has a Claude Code or Codex session. Open it, see how far it got, and carry on from there.",
+  sideChat: "Lark", sideSession: "Session", sessionNote: "Sessions open in Rex tabs. A closed one opens again with the same conversation.",
+  c1: "login gives a 500 again", c2: "checking the logs",
+  s1: "Alex: login gives a 500 again", s2: "Found it: the token is not refreshed after it expires. The fix and a draft for Alex are ready for you", me: "You", s3: "The fix is fine. Don't answer Alex, I'll do it myself", s4: "OK, I'll only change the code and send nothing",
 
   wakeH: "A colleague answers<br>The session wakes up", wakeP: "You still code in Claude Code or Codex. When a session has asked somebody in a group, the answer wakes it and it carries on with its context.",
   t1: "Ask backend in the group whether the token lifetime changed", t3: "Sent to “Login QA”, waiting for an answer", t4: "Nora answered: it is 30 minutes now", t5: "Got it, back to the token refresh",

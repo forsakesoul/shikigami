@@ -8,7 +8,7 @@ const [page, css, scene, script] = await Promise.all(["page.html", "style.css", 
 const v = Bun.hash(css + scene + script).toString(36);
 
 // The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
-const heads = (w: typeof zh) => [w.brand, w.h1, w.voiceH, w.peopleH, w.memoryH, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
+const heads = (w: typeof zh) => [w.brand, w.h1, w.voiceH, w.peopleH, w.memoryH, w.sessionH, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
 const glyphs = [...new Set(ascii + heads(zh) + heads(en))].sort().join("");
 if (process.argv.includes("--glyphs")) { process.stdout.write(glyphs); process.exit(0); }
