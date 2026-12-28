@@ -15,7 +15,7 @@ const DAY = 864e5, WEEK = 7 * DAY, MINUTES = 10 * 60_000, MAX = 512 * 1024, PEOP
 /** Renewed in one round, those never looked for in one round, and how many at the same time. */
 const ROUND = 10, FIRST = 60, AT_ONCE = 3;
 /** The platforms' own servers for pictures. */
-const HOSTS = /(?:^|\.)(?:feishucdn\.com|larksuitecdn\.com|douyinpic\.com)$|^(?:wx|thirdwx)\.qlogo\.cn$/;
+const HOSTS = /(?:^|\.)(?:feishucdn\.com|larksuitecdn\.com|douyinpic\.com)$|^(?:(?:wx|thirdwx)\.qlogo\.cn|mmhead\.(?:c2c|hk)\.wechat\.com|wework\.qpic\.cn)$/;
 /** Beside the store that says whose they are. */
 export function facesDir(desk: Pick<Store, "db">): string {
   const at = desk.db.filename;
