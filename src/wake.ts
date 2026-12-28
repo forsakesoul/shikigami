@@ -17,6 +17,7 @@ import { acquireLock, ocsHome } from "./store.ts";
 import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
+import type { LateRead } from "./late.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message } from "./platforms/types.ts";
 
@@ -116,6 +117,8 @@ export interface WakeState {
   told?: Record<string, Told>;
   /** message id → the session that sent it: a quote of it finds that session, also when another one follows the chat. */
   senders?: Record<string, Sender>;
+  /** direct chat → up to where it was read when its last watch ended: late answers are still looked for (late.ts). */
+  late?: Record<string, LateRead>;
   /** "<owner>@<chat>" → how many messages of a direct chat woke the session without an hour's break, and whether it was
    * told that it can hand the chat over. */
   talks?: Record<string, { n: number; at: number; hinted?: true }>;
@@ -555,7 +558,11 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const report: PollReport = { delivered: 0, failed: 0, errors: [], watches: 0 };
   const pruned = updateState(env, platform, (state) => {
     const before = state.watches.length;
+    const ended = state.watches.filter((w) => w.expires <= now());
     state.watches = state.watches.filter((w) => w.expires > now());
+    for (const w of ended) if (platform.id === "lark" && w.as === "user" && w.p2p === true && w.sole === undefined && !state.watches.some((x) => x.chat === w.chat) &&
+      Object.values(state.senders ?? {}).some((s) => s.chat === w.chat && s.got !== true && s.over !== true && now() - s.at < SENT_KEEP_MS))
+      state.late = { ...state.late, [w.chat]: { read: state.polled["user:" + w.chat] ?? w.created, position: state.chats["user:" + w.chat] ?? w.position ?? -1 } };
     const liveThreads = new Set(state.watches.flatMap((w) => [w.thread, w.aside ?? null]).filter((t): t is string => t !== null));
     for (const t of Object.keys(state.threads)) if (!liveThreads.has(t)) delete state.threads[t];
     const liveChats = new Set(state.watches.map((w) => w.as + ":" + w.chat));

@@ -41,6 +41,7 @@ import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
+import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { partyMessages } from "./party/i18n.ts";
 
@@ -76,6 +77,8 @@ export function larkWake(lang: Locale): WakeCli {
   const P = partyMessages(lang);
   let measured = 0;
   const seen = new ChatActivity();
+  // Looks are ten minutes apart; every chat is still read four times a day.
+  const lateList = new ChatActivity({ gap: 3 * LATE_MS, sure: 6 * 3_600_000, rest: true }), lateClock = { at: 0 };
   const activity = (env: NodeJS.ProcessEnv) => { const s = readState(env); return new Set([...party(s).members, ...s.watches].map((x) => x.chat)).size >= FEW ? seen : undefined; };
   return {
     activity,
@@ -142,6 +145,9 @@ export function larkWake(lang: Locale): WakeCli {
           await c.authFailed(party(readState(c.env)).members.map((m) => m.owner), error);
         },
       });
+      const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env),
+        allowWatch: (s, w, m) => !skipsAck(s, w.chat, m), roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
+        free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
       const state = readState(c.env);
       const groups = party(state).members, solo = handed(state).filter((w) => !groups.some((m) => m.chat === w.chat));
       await refreshTabs(c.env, [...groups.map((m) => ({ ...m, paused: me !== undefined && held(state, m.chat, me) })), ...solo.map((w) => ({ chat: w.chat, owner: w.owner, ...(w.sole.name !== undefined ? { title: w.sole.name } : {}) }))], report.unread, {
@@ -160,16 +166,17 @@ export function larkWake(lang: Locale): WakeCli {
           deliver: c.deliver,
         }).catch((e) => c.log("desk: " + String(e)));
       }
-      return { errors: report.errors, active: report.members > 0, delivered: report.delivered + report.settling };
+      return { errors: report.errors, active: report.members > 0 || late.active, delivered: report.delivered + report.settling + late.delivered };
     },
     status: () => {
       const state = readState(), p = party(state), H = handoffMessages(lang), me = control(state)?.owner;
       const gone = handed(state).filter((w) => w.sole.gone !== undefined).map((w) => ({ chat: w.chat, name: w.sole.name ?? w.chat, owner: w.owner, since: w.sole.gone!, from: w.sole.from,
         unseen: (w.sole.waiting ?? []).filter((x) => x.to === undefined).length, oncall: me !== undefined && w.sole.taken !== undefined && answersDirect(state, w.chat, me) !== undefined }));
+      const late = lateUnseen(state, Date.now());
       return {
         owners: p.members.map((m) => m.owner),
-        json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone },
-        lines: [...p.members.map((m) => memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state)), ...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall))],
+        json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late },
+        lines: [...p.members.map((m) => memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state)), ...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id))],
         needsAutostart: p.members.some((m) => m.keep === true),
       };
     },

@@ -17,10 +17,13 @@ const SAME_MS = 5000;
 export const FEW = 4;
 
 export class ChatActivity implements Activity {
+  /** `gap`: looks further apart than this say nothing about the time between them. `sure`: how long the list is believed.
+   * `rest`: a chat that is not among the 100 has nothing new, or it would be. */
+  constructor(private limits: { gap: number; sure: number; rest?: boolean } = { gap: GAP_MS, sure: SURE_MS }) {}
   private order: string[] = [];
   /** The look with which an unbroken row of looks began, and the last one. */
   private since = Infinity;
-  private at = 0;
+  at = 0;
   private failed = -Infinity;
   /** When a chat was last seen to move up, or stood among the first. */
   private moved = new Map<string, number>();
@@ -29,7 +32,7 @@ export class ChatActivity implements Activity {
   private reset(): void { this.order = []; this.since = Infinity; this.moved.clear(); }
   /** `read`, or the later look that found nothing new since. */
   quietAt(chat: string, read: number): number {
-    const still = this.since <= read && this.at > read && this.at - read < SURE_MS && (this.moved.get(chat) ?? Infinity) <= read;
+    const still = this.since <= read && this.at > read && this.at - read < this.limits.sure && (this.moved.get(chat) ?? (this.limits.rest === true ? -Infinity : Infinity)) <= read;
     return still ? this.at : read;
   }
   /** Looks again, once for all who ask in the same round. */
@@ -39,7 +42,7 @@ export class ChatActivity implements Activity {
   private async ask(run: LarkRun, now: number): Promise<void> {
     const gap = now - this.at;
     if (gap >= 0 && gap < SAME_MS) return;
-    if (gap < 0 || gap > GAP_MS) this.reset();
+    if (gap < 0 || gap > this.limits.gap) this.reset();
     if (now - this.failed >= 0 && now - this.failed < FAILED_MS) return;
     const got = parseLarkJson(await run(["im", "+chat-list", "--as", "user", "--types", "p2p,group", "--sort", "active_time", "--page-size", "100", "--format", "json"]));
     const chats = got.ok && Array.isArray(got.data.chats) ? (got.data.chats as { chat_id?: unknown }[]).flatMap((c) => (typeof c.chat_id === "string" ? [c.chat_id] : [])) : [];
