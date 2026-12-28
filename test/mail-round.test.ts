@@ -226,6 +226,11 @@ test("links and long strings are cut out, and only talk of passwords, codes and 
   expect(cover("Your order " + key + " is on its way: https://example.com/t?k=" + key)).toBe("Your order … is on its way: …");
   expect(cover("We use cookies. 2 dollars per million tokens.")).toBe("We use cookies. 2 dollars per million tokens.");
   for (const x of ["token: abc123", "Your token is abc123", "cookie=abc", "password reset " + key, "API key " + key, "验证码 771204", "sk-abcdef1234567890abcd"]) expect([x, cover(x)]).toEqual([x, null]);
+  const hex = "3f9a1c7be2".repeat(4);
+  for (const x of ["Your login token 8F3K2Q expires in 10 minutes", "token\n483920", "token\n\n483920", "483 920\nis the token", "Use this token to sign in:\n7h2k9q", "Here is your access token " + hex, "session cookie sid " + hex, "トークン 483920", "ログイン用のトークンです",
+    "482913 is your verification number", "G-482913", "token " + hex, "Keep it: sk-" + hex]) expect([x, cover(x)]).toEqual([x, null]);
+  for (const x of ["$2.50 per million tokens, 1,000,000 tokens free until 2027-01-31", "Our cookie policy changed.\nRead it by Friday."]) expect(cover(x)).toBe(x);
+  expect(cover("Reference " + hex + " for your parcel")).toBe("Reference … for your parcel");
   box([mail(1, { subject: "Partnership", body: "Shall we work together? https://example.com/u?t=" + key })]);
   await go();
   expect(lettersOf(asked[0]!)[0]).toMatchObject({ subject: "Partnership", text: "Shall we work together? …" });

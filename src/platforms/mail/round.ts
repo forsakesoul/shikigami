@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import type { Answer, Asker, Refusal } from "../../confined.ts";
-import { secretive } from "../../secretive.ts";
+import { secretive, SECRETS } from "../../secretive.ts";
 import { acquireLock } from "../../store.ts";
 import { platformDir } from "../../wake.ts";
 import type { CliRun } from "../types.ts";
@@ -118,16 +118,25 @@ export function trouble(env: NodeJS.ProcessEnv, why: Trouble, now: number): void
 // ---- reading
 
 /** A code to sign in with: words and digits that memory.ts, made for notes, does not look for. */
-const CODE = /动态码|校验码|确认码|認証コード|確認コード|暗証番号|contraseña|clave|c[óo]digo de (?:verificaci[óo]n|seguridad|acceso|confirmaci[óo]n)|\b(?:verification|security|login|log-?in|sign-?in|access|confirmation|authentication|one-?time) (?:code|pin|link)\b|\byour code\b|\bcode is\b|\bPIN\b/iu;
+const CODE = /动态码|校验码|确认码|認証コード|確認コード|暗証番号|contraseña|clave|c[óo]digo de (?:verificaci[óo]n|seguridad|acceso|confirmaci[óo]n)|\b(?:verification|security|login|log-?in|sign-?in|access|confirmation|authentication|one-?time) (?:code|number|pin|link)\b|\b\d{4,8} is your\b|\bG-\d{5,}\b|\byour code\b|\bcode is\b|\bPIN\b/iu;
 export const withholds = (text: string): boolean => secretive(text) || CODE.test(text);
-/** Links carry sign-in keys, and long mixed strings may be keys: they are cut out of what is handed over. */
-const HIDDEN = [/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, /(?=[\w+/-]*\d)(?=[\w+/-]*[a-z])(?=[\w+/-]*[A-Z])[\w+/-]{24,}/g];
-/** The words alone are talk, of prices per token or a cookie policy; followed by a value they are not. */
-const TALK = /\b(?:tokens?|cookies?)\b(?!["'`]?\s*(?:is\b|[:=：是]))/gi;
-/** What the model may see of a mail; null if it holds a password, code or key by name, and nothing of it may be seen. */
+const LINK = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
+/** Links carry sign-in keys, and long strings with digits may be keys: they are cut out of what is handed over. */
+const LONG = /(?=[\w+/=-]*\d)(?=[\w+/=-]*[a-z])[\w+/=-]{24,}/gi;
+/** Also words for something that goes with a value: prices per token and cookie policies are talk. */
+const TALK = /\b(?:tokens?|cookies?)\b(?!["'`]?\s*(?:is\b|[:=：是]))/gi, TOKEN = /\b(?:tokens?|cookies?)\b|トークン|クッキー/i;
+/** One for signing in is never talk. */
+const SIGN_IN = /\b(?:log-?in|sign-?(?:in|up)|access|session|auth\w*|refresh|bearer|security|verification|reset|one-?time|api)[\s_-]+(?:tokens?|cookies?)\b|(?:ログイン|アクセス|認証|セッション)[\s・]*(?:用の?)?(?:トークン|クッキー)/i;
+const COUNTED = /[$€£¥]\s?\d[\d.,]*|\d[\d.,]*\s?(?:%|円|元|usd\b|eur\b|jpy\b|(?:million |billion )?tokens\b)|\b\d{1,3}(?:,\d{3})+\b|\b\d{4}([-/.])\d{1,2}\1\d{1,2}\b/gi;
+/** Something like a code or key: five characters or more with a digit among them, amounts and dates aside. */
+const valued = (s: string): boolean => /(?=[a-z_-]*\d)[a-z\d][\w-]{4,}|\b\d{3} \d{3}\b/i.test(s.replace(COUNTED, " "));
+/** What the model may see of a mail; null if it may hold a password, code or key, and nothing of it may be seen. In doubt it is held back. */
 export function cover(text: string): string | null {
-  const plain = HIDDEN.reduce((t, re) => t.replace(re, "…"), text);
-  return withholds(plain.replace(TALK, "")) ? null : plain;
+  const said = text.replace(LINK, "…"), lines = said.split("\n").filter((l) => l.trim() !== "");
+  if (SIGN_IN.test(said) || lines.some((l, i) => TOKEN.test(l) && valued(lines.slice(Math.max(0, i - 1), i + 2).join("\n")))) return null;
+  // Looked at before the long strings go: a key with a known beginning is held back, not cut out.
+  const rest = said.replace(TALK, "");
+  return SECRETS[0]!.test(rest) || CODE.test(rest) ? null : said.replace(LONG, "…");
 }
 /** Of a withheld mail only this much of the subject is told: no digits, and nothing that looks like a key. */
 const masked = (subject: string): string => subject.replace(/[\w+/=-]*\d[\w+/=-]*/g, "…");
