@@ -245,6 +245,8 @@ func (m *Model) note(a desk.Action) {
 				title = t.Rewriting
 			case a.Do == desk.NoteUndo:
 				title = t.Undone
+			case a.Do == desk.NoteMark:
+				title = t.MarkSet
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
 				title = t.Unclear(strings.Join(got.Unclear, " / "))
 			case len(got.Noted) > 0:

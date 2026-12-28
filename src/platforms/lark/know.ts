@@ -275,7 +275,7 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
     },
     agent(m) {
       if (Date.now() - at > 60_000) { log = readSent(env); at = Date.now(); }
-      return log.has(String(m.message_id), m.content ?? "", messageTime(m));
+      return m.marked === true || log.has(String(m.message_id), m.content ?? "", messageTime(m));
     },
     // Only plain text: anything else reads back differently from how it was sent.
     changed: (m) => (m as { updated?: unknown }).updated === true && m.msg_type === "text" && log.changed(String(m.message_id), m.content ?? ""),

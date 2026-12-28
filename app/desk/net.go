@@ -97,6 +97,8 @@ type Side struct {
 	Tags      []Tag
 	// Learn tells whether the chat there is read; nil where it cannot be.
 	Learn *Study
+	// Mark is on or off where they have their own setting for Marks.
+	Mark string
 }
 
 type Study struct {
@@ -156,6 +158,9 @@ const (
 	NoteSettle Verb = "pp-settle"
 	// NoteNick tells whom a Nick, the Text, means: the ID, or none of them.
 	NoteNick Verb = "pp-nick"
+	// NoteMark sets Marks: Tag is all, people (ID: an account) or chats (ID: the
+	// chat), Text on, off or, for as set for all, empty.
+	NoteMark Verb = "pp-mark"
 )
 
 // Noted is what became of a change to the people.

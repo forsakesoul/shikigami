@@ -10,10 +10,10 @@ import { canWait, messageTime, readState } from "../../wake.ts";
 import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tellLate, type About, type Ask } from "./oncall-ask.ts";
 import { delegateWords, isGrave, lookUp, members, settingFor, still, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
 import { careOf, reviewed } from "./know.ts";
-import { mark } from "./mark.ts";
+import { larkOut } from "./mark.ts";
 import { selfNameHits } from "./self-name.ts";
 import { routes } from "./oncall-view.ts";
-import { agentSent, asking, binding, held, ownNames } from "./routing.ts";
+import { agentSent, asking, held, ownNames } from "./routing.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { verdict } from "./verdict.ts";
 
@@ -135,7 +135,7 @@ const last = (desk: Desk, id: string, more: Partial<Post>): void => edit(desk, i
 async function say(desk: Desk, to: Asked, p: Post, words: string, key: string, under?: string): Promise<{ id: string; chat?: string }> {
   if (desk.api.identity() !== desk.plan().owner) throw Error("Lark login changed");
   const at = to.chat ? to.people.filter((x) => p.to.includes(x.id)).map((x) => '<at user_id="' + x.id + '">' + x.name.replace(/[<>&]/g, "") + "</at> ").join("") : "";
-  const body = at + words.replace(/<\/?at\b[^>]*>/gi, ""), text = to.chat && (binding(desk.wake(), to.chat) as { label?: boolean } | undefined)?.label === true ? mark(body) : body;
+  const text = larkOut(at + words.replace(/<\/?at\b[^>]*>/gi, ""), to.chat ? { chat: to.chat } : { chat: p.chat, person: p.to[0] });
   const note = (chat: string) => desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, 20));
   if (p.chat) note(p.chat);
   asking(process.env, to.chat, p.to);

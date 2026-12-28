@@ -220,6 +220,14 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				ui.Text(func() string { return t.Example(w.person(id).Name) }).Style(small)
 			})
 		})
+		ui.Show(func() bool { return w.snap.Get().Marks != nil }, func() {
+			ui.Column().Style(s.Gap(6), s.Padding(8, 0, 2, 0)).Children(func() {
+				ui.Text(t.MarkTitle).Style(normal)
+				w.options(t.MarkTitle, func() int { return max(0, slices.Index(marks, now().Mark)) }, func(i int) {
+					w.note(desk.Action{Do: desk.NoteMark, Tag: "people", ID: x.Key, Text: marks[i]})
+				}, w.follow(), t.MarkOn, t.MarkOff).Style(s.AlignSelf(s.Start))
+			})
+		})
 		w.trust(x)
 		ui.Show(func() bool { return now().Learn != nil }, func() {
 			ui.Row().Style(s.Gap(8), s.Padding(8, 0, 2, 0)).Children(func() {
@@ -230,6 +238,12 @@ func (w *webbing) side(id string, now func() desk.Side) {
 		})
 	})
 }
+
+// marks are the choices for one person or chat; the first is as set for all.
+var marks = []string{"", "on", "off"}
+
+// follow names that first choice.
+func (m *Model) follow() string { return m.T.Net.MarkFollow }
 
 const partWide = 84
 

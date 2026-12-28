@@ -13,7 +13,7 @@ const PARTY_HELP: Record<Locale, string> = {
     ["send <oc_chat> [--reply-to <om_id> [--topic]] [--ask] [--check] [--long] [--need '<why>'] [--checked '<why>'] [--fix <om_id>] [--now] -- <text>|-", "send as the user; - reads the text from stdin; --check only checks it; --long when the length is needed; --checked for telling somebody to stop or delete something; --fix corrects your own message, also while the user writes; --now for what the user told you to send right now"],
     ["rules <oc_chat>", "how to answer in this group, in full"],
     ["acks <oc_chat> skip|wake", "skip: a mere \"got it\" or \"I'll check\" in this chat does not wake the session"],
-    ["label <oc_chat> on|off", "mark agent-written messages as sent by AI, when the user asks for it"],
+    ["label <oc_chat> on|off|default", "mark agent-written messages here as sent by AI, or not, whatever the general setting; default: as set for all"],
     ["react <oc_chat> <om_id> [emoji_type]", "react to a message, OK by default"],
     ["invite <oc_chat> --with <names>", "add people"],
     ["announce <oc_chat>", "put how to join in the group announcement"],
@@ -32,7 +32,7 @@ const PARTY_HELP: Record<Locale, string> = {
     ["send <oc_chat> [--reply-to <om_id> [--topic]] [--ask] [--check] [--long] [--need '<why>'] [--checked '<why>'] [--fix <om_id>] [--now] -- <正文>|-", "以用户身份发消息，- 表示从标准输入读正文；--check 只检查不发；--long 表示确实要写这么长；让人停掉、删掉东西要带 --checked；--fix 更正自己发过的话，用户正在说话时也能发；用户让你现在就发的那条带 --now"],
     ["rules <oc_chat>", "在这个群怎么回，完整规则"],
     ["acks <oc_chat> skip|wake", "skip：这个群里只说「收到」「我查下」的消息不叫醒会话"],
-    ["label <oc_chat> on|off", "用户要求时，给 agent 写的消息标上「AI 代发」"],
+    ["label <oc_chat> on|off|default", "单独定这个群的 AI 消息带不带「AI 代发」标记；default 是跟随总设置"],
     ["react <oc_chat> <om_id> [emoji_type]", "给消息点表情，默认 OK"],
     ["invite <oc_chat> --with <名字>", "拉人进群"],
     ["announce <oc_chat>", "把加入方法写进群公告"],
@@ -51,7 +51,7 @@ const PARTY_HELP: Record<Locale, string> = {
     ["send <oc_chat> [--reply-to <om_id> [--topic]] [--ask] [--check] [--long] [--need '<理由>'] [--checked '<理由>'] [--fix <om_id>] [--now] -- <本文>|-", "ユーザー本人として送信します。- は標準入力から本文を読みます。--check は確認だけ、--long は長文が必要なとき"],
     ["rules <oc_chat>", "このグループでの答え方（全文）"],
     ["acks <oc_chat> skip|wake", "skip：このチャットの「了解です」「確認します」だけのメッセージではセッションを起こしません"],
-    ["label <oc_chat> on|off", "ユーザーが求めたとき、エージェントの文章に AI が送った印を付けます"],
+    ["label <oc_chat> on|off|default", "このグループだけ AI の印を付けるか付けないかを決めます。default は全体の設定に従います"],
     ["react <oc_chat> <om_id> [emoji_type]", "メッセージにリアクションします（標準は OK）"],
     ["invite <oc_chat> --with <名前>", "メンバーを追加します"],
     ["announce <oc_chat>", "参加方法をグループのお知らせに書きます"],
@@ -70,7 +70,7 @@ const PARTY_HELP: Record<Locale, string> = {
     ["send <oc_chat> [--reply-to <om_id> [--topic]] [--ask] [--check] [--long] [--need '<motivo>'] [--checked '<motivo>'] [--fix <om_id>] [--now] -- <texto>|-", "envía como el usuario; con - lee el texto de la entrada estándar; --check solo lo revisa; --long si tiene que ser largo"],
     ["rules <oc_chat>", "cómo responder en este grupo, completo"],
     ["acks <oc_chat> skip|wake", "skip: un simple «recibido» o «lo miro» en este chat no despierta la sesión"],
-    ["label <oc_chat> on|off", "marca los mensajes del agente como enviados por IA, si el usuario lo pide"],
+    ["label <oc_chat> on|off|default", "decide solo para este grupo si los mensajes de la IA llevan marca; default sigue el ajuste general"],
     ["react <oc_chat> <om_id> [emoji_type]", "reacciona a un mensaje, OK si no se indica otra"],
     ["invite <oc_chat> --with <nombres>", "añade personas"],
     ["announce <oc_chat>", "explica cómo unirse en el anuncio del grupo"],
@@ -106,7 +106,7 @@ const en = {
   partyNoticeOnly: (chat: string, id: string) => "Only a notice, reminder or schedule, with no question, choice or request for you: send no text. Do nothing, or now and then react with an emoji that fits (OK, Get, THUMBSUP, DONE, THANKS, SMILE…), not always the same. If it means work for you, tell the user in this session: shikigami lark party react " + chat + " " + id + " <emoji>",
   partyQuiet: "A notice, small talk or something not meant for you: do nothing, and add no reaction either.",
   partyUnmarked: ", with no AI marker",
-  partyMarked: "The user has these messages marked: \"[sent by AI]\" is put in front for you, do not write it yourself.",
+  partyMarked: "The user has these messages marked: \"[sent by AI]\" is put in front by itself, never write it yourself.",
   partyBrief: (chat: string, id: string, trusted: boolean) => "Reply: shikigami lark party send " + chat + " --reply-to " + id + " -- '…'  (rules as before: silence is fine, say first that you are on work that takes a while" + (trusted ? "" : ", --ask for what commits them") + "; all of them: shikigami lark party rules " + chat + ")",
   partyRemind: (chat: string, id: string, group: string) => "[shikigami lark party] " + group + ": " + id + " was sent to you over a minute ago and has no answer yet. If they asked for something, answer now, before you go on with the work: shikigami lark party send " + chat + " --reply-to " + id + " -- '…'  A few words are enough. If it is refused, do what the message says and send other words; do not go on without it. Only a notice, or already answered: ignore this.",
   partyAcksSet: (chat: string, skip: boolean) => "shikigami lark: " + (skip ? "a mere \"got it\" or \"I'll check\" in " + chat + " no longer wakes a session" : "every answer in " + chat + " wakes the session again"),
@@ -154,6 +154,7 @@ const en = {
   partyHeld: (id: string, why: "up" | "tag" | "chat") => "shikigami lark: not sent yet. " + (why === "up" ? "It asks something of a person where the user wants to see that first" : why === "tag" ? "The user wants to see everything to this person first" : "The user wants to see messages to this chat first") + ", so it is with the user now (" + id + ", in Lark and on the on-call tab). The answer wakes you; after a yes run the same command again, unchanged. Go on with other work, and do not send it another way.",
   partyHoldOff: "not sent: the user has to see this first, and on-call is not running. Show it to them in this session",
   partyCommit: (hits: string) => "shikigami lark: not sent, this commits the user (taking on work, a time, a position or someone's plan). That is theirs to decide: send the plan with --ask and wait for their 👍; plain facts go out directly.\n" + hits,
+  partyDenies: "shikigami lark: not sent, it says that no AI is writing. Never deny that. If they seriously ask, send nothing and tell the user in this session, so that they answer themselves.",
   partyThirdPerson: (names: string) => "shikigami lark: not sent, it names the user (" + names + "). You are the user in this group: write in the first person, and not \"after " + names + " confirms\" (to wait for them, send with --ask).",
   partySlop: (hits: string) => "shikigami lark: not sent, this reads as AI-written (stop-slop). Rewrite it the way you would type in a chat and send again.\n" + hits,
   partyWrote: (speaker: string, group: string) => "[lark party] " + speaker + " wrote in Lark group " + group + " (you joined it with --all):",
@@ -257,7 +258,7 @@ const zh: typeof en = {
   partyNoticeOnly: (chat, id) => "对方只是通知、提醒或说安排，没有提问、让你选或找你要东西时，不回文字。可以不管，偶尔点个表情也行，按内容挑（OK、Get、THUMBSUP、DONE、THANKS、SMILE 等），别总用同一个。里面有你要做的活，在这个会话里告诉用户：shikigami lark party react " + chat + " " + id + " <表情>",
   partyQuiet: "通知、闲聊，或者不是找你的消息：什么都不用做，也别点表情。",
   partyUnmarked: "，没有 AI 标记",
-  partyMarked: "用户要求在这个群标明代发：消息前面会自动加「[AI 代发]」，你不用写。",
+  partyMarked: "用户要求这里标明代发：消息前面会自动加「[AI 代发]」，你别自己写。",
   partyBrief: (chat, id, trusted) => "回复：shikigami lark party send " + chat + " --reply-to " + id + " -- '…'（规则照旧：可以不回，要花时间的先应一声" + (trusted ? "" : "，替用户答应事情用 --ask") + "。全文：shikigami lark party rules " + chat + "）",
   partyRemind: (chat, id, group) => "[shikigami lark party] " + group + "：" + id + " 找你一分多钟了，还没人应声。对方要你查或处理事情的，现在就回，回完再接着做：shikigami lark party send " + chat + " --reply-to " + id + " -- '…'　几个字就行。被拦下就照提示处理，换个说法再发，别跳过去干活。只是通知，或者已经有人回了，就不用管。",
   partyAcksSet: (chat, skip) => "shikigami lark: " + chat + (skip ? " 里只说「收到」「我查下」的消息不再叫醒会话" : " 里「收到」这类消息也会叫醒会话了"),
@@ -305,6 +306,7 @@ const zh: typeof en = {
   partyHeld: (id, why) => "shikigami lark: 还没发。" + (why === "up" ? "这条在向用户的上级（或用户标过的人）要东西" : why === "tag" ? "发给这个人的消息，用户都要先看" : "用户要先看发到这个群的消息") + "，已经交给用户看（" + id + "，在飞书和值班标签上）。答复会叫醒你；同意后原样再运行一次这条命令。先做别的，别换别的方式发。",
   partyHoldOff: "没发出去：这条要用户先看，但值班没在运行。请在这个会话里给用户看",
   partyCommit: (hits) => "shikigami lark: 没发出去，这条替用户答应了事（接活、承诺时间、定口径或同意别人的方案）。这要用户拍板：用 --ask 把方案发出去，等用户点 👍；纯事实问答直接发。\n" + hits,
+  partyDenies: "shikigami lark: 没发出去，这条在否认是 AI 发的。不许这样说。对方认真问的话先别回，在这个会话里告诉用户，由本人来答。",
   partyThirdPerson: (names) => "shikigami lark: 没发出去，正文里提到了用户本人（" + names + "）。你在群里就是用户本人：改成第一人称，也别写「等 " + names + " 确认」这类话（要等用户拍板就用 --ask）。",
   partySlop: (hits) => "shikigami lark: 没发出去，这条读着像 AI 写的（stop-slop）。按平时聊天的说法改完再发。\n" + hits,
   partyWrote: (speaker, group) => "[飞书群] " + speaker + " 在飞书群 " + group + " 发了消息（你用 --all 加入）：",
@@ -394,7 +396,7 @@ const zh: typeof en = {
 export type PartyMessages = typeof en;
 /** What only the agent reads: how to write in a group, and why a send of its own was held back. English and Chinese. */
 type Rule = "partyNoticeOnly" | "partyQuiet" | "partyUnmarked" | "partyMarked" | "partyBrief" | "partyRemind" | "partySilent" | "partyOnly"
-  | "partyOnlyTrusted" | "partyKnow" | "partyPerson" | "partyPersonAgain" | "partyWorn" | "partyWords" | "partyToAll" | "partyBadFlag" | "partyWhose" | "partyRequest" | "partyCommit" | "partyThirdPerson"
+  | "partyOnlyTrusted" | "partyKnow" | "partyPerson" | "partyPersonAgain" | "partyWorn" | "partyWords" | "partyToAll" | "partyBadFlag" | "partyWhose" | "partyRequest" | "partyCommit" | "partyThirdPerson" | "partyDenies"
   | "partySlop" | "partyTooLong" | "partySameWords" | "partyHeld" | "partyAsked" | "partyDecided" | "partyShare"
   | "partyPausedByUser" | "partyRests" | "partyStoodIn" | "partyFixWhat" | "partyFixOnce" | "partyHalt" | "partyReactsMany" | "partyReactsSame" | "partyLoopLeft" | "partyClaimed" | "partyReactOwn";
 type ForPeople = Omit<PartyMessages, Rule>;

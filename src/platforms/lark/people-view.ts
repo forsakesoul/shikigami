@@ -9,12 +9,14 @@ import { friend } from "./friends.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, through, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
+import { setMark, undoMark, type MarkChange } from "../../mark.ts";
+import { setChatMark, shownMarks } from "./mark.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
-interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string } }
+interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
 export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string; /** Higher for who leads more. */ lead?: number }
 const MOST = 400;
 
@@ -45,10 +47,11 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   const bosses = new Map([...names.keys()].flatMap((w) => { const b = cardOf(traits, w, now).boss?.to; return b ? [[w, b] as const] : []; }));
   const own = new Set(contacts.map((c) => c.key));
   const first = new Set([...names.keys()].filter((w) => appOf(w) !== "lark" || own.has(w) || met.some((m) => m.who === w && m.direct) || traits.some((t) => t.who === w && t.by === "said" && t.state === "on") || list.some((f) => f.who === w && f.kind === "tag" && f.state === "yes") || bosses.get(ME) === w || bosses.get(w) === ME));
+  const marks = shownMarks()?.people ?? {};
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
     const f = friend(desk, k);
-    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(wechat && appOf(k) === "wechat" ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}),
+    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(wechat && appOf(k) === "wechat" ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
       parts: lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
@@ -93,6 +96,7 @@ class Mixed extends Error {}
 /** Changes from the page, and taking them back while the app is open. */
 export class People {
   private changes: Change[] = [];
+  private marks = new Map<string, MarkChange>();
   constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now) {}
 
   /** Runs one change, all of it or nothing, and says how it can be taken back. */
@@ -106,6 +110,8 @@ export class People {
   }
   /** Only what this change wrote, and only where nothing else has written since. */
   undo(id: string): boolean {
+    const m = this.marks.get(id);
+    if (m) { this.marks.delete(id); return undoMark(m); }
     const c = this.changes.find((x) => x.id === id);
     if (!c) return false;
     this.changes = this.changes.filter((x) => x !== c);
@@ -115,6 +121,18 @@ export class People {
     this.desk.db.transaction(() => { for (const k of keys) { const v = before.get(k); if (v === undefined) this.desk.db.run("delete from local where k=?", [k]); else this.desk.db.run("insert into local(k,v) values(?,?) on conflict(k) do update set v=excluded.v", [k, v]); } })();
     return true;
   }
+  /** The mark on what an AI sends: for everybody, for all accounts of somebody, or for one chat. `to` null: as for everybody. */
+  mark(kind: "all" | "people" | "chats", id: string, to: boolean | null): { undo: string } {
+    if (kind === "people") this.name(id);
+    if (kind !== "all" && id === "") throw Error("Whose?");
+    const undo = randomUUID();
+    this.marks.set(undo, kind === "chats" ? setChatMark(id, to) : setMark(kind, kind === "all" ? [] : personOf(persons(this.desk.db), id)?.accounts.map((a) => a.key) ?? [id], to));
+    return { undo };
+  }
+  /** Somebody known by exactly this name. */
+  known(name: string): { key: string; name: string } | "several" | undefined { return this.find(clean(name)); }
+  /** The names people are known by, for finding one in a sentence. */
+  called(): string[] { return this.names(); }
   name(k: string): string {
     const all = [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
     const n = all.find((x) => x.key === k)?.name;

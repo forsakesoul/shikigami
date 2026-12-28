@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
+import { isMarked, mark, unmark } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { replyStyle } from "../../reply-style.ts";
 import { WAKE_SPEC, parseTtl, wakeCommand, wakeCommands, type Sent, type WakeCli, type WakeText } from "../../wake-cli.ts";
@@ -41,11 +42,21 @@ export function mailArgs(args: readonly string[], T = sendMessages(detectLang())
   return { values, bools, positional };
 }
 
+/** The mark, where the user wants one, goes on the first line of the text. */
+function marked(body: string, html: boolean, person: string | undefined): string {
+  if (!isMarked({ person })) return unmark(body);
+  if (!html) return mark(body);
+  const text = body.replace(/<[^>]*>/g, " "), m = mark(text).slice(0, -unmark(text).length).trim(), at = /<body\b[^>]*>/i.exec(body);
+  return body.includes(m) ? body : at ? body.slice(0, at.index + at[0].length) + "<p>" + m + "</p>" + body.slice(at.index + at[0].length) : "<p>" + m + "</p>" + body;
+}
 /** `--body-file -` reads our stdin: mail-use runs without one and would send an empty mail. */
-function withBody(args: string[], stdin: () => string, T: ReturnType<typeof sendMessages>): { args: string[]; done: () => void } {
+function withBody(given: string[], stdin: () => string, T: ReturnType<typeof sendMessages>, person?: string): { args: string[]; done: () => void } {
+  const html = given.includes("--is-html"), args = given.map((a, n) => (a.startsWith("--body=") ? "--body=" + marked(a.slice(7), html, person) : given[n - 1] === "--body" ? marked(a, html, person) : a));
+  const named = args.findIndex((a) => a === "--body-file" || a.startsWith("--body-file=")), from = named < 0 ? undefined : args[named]!.includes("=") ? args[named]!.slice(12) : args[named + 1];
+  if (from !== undefined && from !== "-" && isMarked({ person })) return withBody([...args.slice(0, named), "--body-file=-", ...args.slice(named + (args[named] === "--body-file" ? 2 : 1))], () => readFileSync(from, "utf8"), T, person);
   const i = args.findIndex((a, n) => a === "--body-file=-" || (a === "--body-file" && args[n + 1] === "-"));
   if (i < 0) return { args, done: () => {} };
-  const body = stdin();
+  const body = marked(stdin(), html, person);
   if (body.trim() === "") throw Error(T.notSent(T.emptyStdin));
   const dir = mkdtempSync(join(tmpdir(), "shikigami-mail-"));
   const path = join(dir, "body.txt");
@@ -137,8 +148,9 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
     if (kind === "send") box = await sentBox(run, chat);
   }
 
+  const recipients = (parsed.values.get("--to") ?? []).flatMap((x) => x.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? []);
   let body: ReturnType<typeof withBody>;
-  try { body = withBody(passed, options.stdin ?? (() => readFileSync(0, "utf8")), T); } catch (e) { return fail(e instanceof Error ? e.message : String(e)); }
+  try { body = withBody(passed, options.stdin ?? (() => readFileSync(0, "utf8")), T, recipients.length === 1 ? "mail:" + recipients[0]!.toLowerCase() : undefined); } catch (e) { return fail(e instanceof Error ? e.message : String(e)); }
   let result: Awaited<ReturnType<CliRun>>;
   try { result = await run(["email", kind, ...body.args, "--json"]); } finally { body.done(); }
   process.stdout.write(result.stdout);

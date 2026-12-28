@@ -151,6 +151,8 @@ func (m *Model) chatRow(c desk.Chat) {
 				ui.Text(c.Name).Style(strong, oneLine)
 				ui.Show(func() bool { return now().Review }, func() { pill(t.Review, toneAccent) })
 				ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
+				ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
+				ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
 			})
 			ui.Text(func() string {
 				if x := now(); x.ID != "" {
@@ -222,6 +224,16 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		return
 	}
 	menu.Item(t.TrustIt).Checked(c.Trusted).OnClick(flip(c.Trusted, desk.Trust, desk.Distrust))
+	if m.snap.Peek().Marks != nil && c.Scope == desk.Group {
+		n := t.Net
+		menu.Submenu(n.MarkTitle, func(sub *ui.Menu) {
+			for i, label := range []string{m.follow(), n.MarkOn, n.MarkOff} {
+				sub.Item(label).Radio(c.Mark == marks[i]).OnClick(func() {
+					m.note(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
+				})
+			}
+		})
+	}
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))

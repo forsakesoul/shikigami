@@ -90,7 +90,12 @@ type Chat struct {
 	Waiting int
 	// Who is the key of the other person, as in Net.
 	Who string
+	// Mark is on or off where the chat has its own setting for Marks.
+	Mark string
 }
+
+// Marks tells whether what an AI sends for the user says so in front.
+type Marks struct{ On bool }
 
 // Ask is a session's request that only the user can answer.
 type Ask struct {
@@ -285,6 +290,8 @@ type Snapshot struct {
 	Contacts []Contact
 	Rules    []TagRule
 
+	// Marks is nil when shikigami is too old to say.
+	Marks *Marks
 	// Free is nil when shikigami is too old to say.
 	Free *FreeHand
 	// Delegates is nil when shikigami is too old to say.

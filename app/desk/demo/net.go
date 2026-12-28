@@ -143,13 +143,19 @@ func cloneNet(x *desk.Net) *desk.Net {
 	return &c
 }
 
+// marked is what the marks were, but for those of people.
+type marked struct {
+	all   *desk.Marks
+	chats []desk.Chat
+}
+
 // Note changes the made-up people. Every change is kept, to take it back.
 func (d *Service) Note(ctx context.Context, a desk.Action) (desk.Noted, error) {
 	if err := d.wait(ctx); err != nil {
 		return desk.Noted{}, err
 	}
 	d.mu.Lock()
-	was := cloneNet(d.s.Net)
+	was, marks := cloneNet(d.s.Net), marked{d.s.Marks, d.s.Chats}
 	got, err := d.note(a)
 	if err != nil {
 		d.s.Net = was
@@ -157,6 +163,9 @@ func (d *Service) Note(ctx context.Context, a desk.Action) (desk.Noted, error) {
 		d.n++
 		got.Undo = fmt.Sprint("u", d.n)
 		d.before[got.Undo] = was
+		if a.Do == desk.NoteMark {
+			d.marked[got.Undo] = marks
+		}
 	}
 	d.mu.Unlock()
 	if err == nil {
@@ -191,6 +200,30 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		}
 		delete(d.before, a.ID)
 		d.s.Net = old
+		if x, ok := d.marked[a.ID]; ok {
+			d.s.Marks, d.s.Chats = x.all, x.chats
+			delete(d.marked, a.ID)
+		}
+	case desk.NoteMark:
+		switch a.Tag {
+		case "all":
+			d.s.Marks = &desk.Marks{On: a.Text == "on"}
+		case "chats":
+			i := slices.IndexFunc(d.s.Chats, func(c desk.Chat) bool { return c.ID == a.ID })
+			if i < 0 {
+				return got, errGone
+			}
+			d.s.Chats = slices.Clone(d.s.Chats)
+			d.s.Chats[i].Mark = a.Text
+		default:
+			k, _ := at(a.ID)
+			if k == nil {
+				return got, errGone
+			}
+			for i := range k.Sides {
+				k.Sides[i].Mark = a.Text
+			}
+		}
 	case desk.NoteSet:
 		for _, key := range strings.Split(a.ID, ",") {
 			_, side := at(key)

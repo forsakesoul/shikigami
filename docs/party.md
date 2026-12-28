@@ -193,9 +193,10 @@ latest messages are yours.
 
 ### Marking messages as sent by AI
 
-`party label <oc_chat> on` puts "[sent by AI]" (Chinese text: "[AI 代发]") in front of what the agent sends there, and
-"[sent by AI, approved by me]" when it carries out an `--ask` you approved. Off by default, kept across a rejoin and a
-transfer. It also covers what the on-call service writes while it stands in for the group's session.
+A setting for everything an AI sends in your name, off by default ([details](oncall.md#say-that-an-ai-wrote-it)). For one
+group, `party label <oc_chat> on` marks it whatever the general setting is, `off` never does, and `default` follows the
+general setting. "[sent by AI]" (Chinese text: "[AI 代发]") goes in front, and "[sent by AI, approved by me]" when the agent
+carries out an `--ask` you approved. A group marked with an earlier version stays marked.
 
 ### After an approval
 

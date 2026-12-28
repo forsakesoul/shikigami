@@ -440,7 +440,7 @@ func TestNoPeople(t *testing.T) {
 	if answer != nil || strings.Contains(string(on), "people") {
 		t.Errorf("%s %s", on, answer)
 	}
-	for _, v := range []string{"pp-set", "pp-say", "pp-link", "pp-undo"} {
+	for _, v := range []string{"pp-set", "pp-say", "pp-link", "pp-undo", "pp-mark"} {
 		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + v + `"}}`)); on != nil {
 			t.Errorf("a phone may %s", v)
 		}

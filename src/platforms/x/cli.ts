@@ -4,6 +4,7 @@
 // has --confirm. There are no direct messages and no new posts here.
 import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
+import { outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { replyStyle } from "../../reply-style.ts";
 import { WAKE_SPEC, parseTtl, wakeCommand, wakeCommands, type Sent, type WakeCli, type WakeText } from "../../wake-cli.ts";
@@ -48,7 +49,7 @@ export async function reply(run: CliRun, kind: "send" | "reply", args: readonly 
     if (args[i + 1] === undefined) return fail(T.needsValue(a));
     values.set(a, args[++i]!);
   }
-  const text = values.get("--text")?.trim() ?? "", to = postId(values.get("--reply-to") ?? "");
+  const said = values.get("--text")?.trim() ?? "", text = said === "" ? "" : outgoing(said, {}, env), to = postId(values.get("--reply-to") ?? "");
   if (text === "") return fail(T.required("--text"));
   if (to === null) return fail(X.badPost);
   const s = xSettings(env);

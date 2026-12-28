@@ -15,9 +15,9 @@ import { strays } from "./memory.ts";
 import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { addressOf } from "./reopen.ts";
-import { mark } from "./mark.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
+import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
@@ -478,6 +478,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   }
   if ((out.decision !== "ask" && out.decision !== "unsure") || text === "") return again(main, desk, f, "run", at);
   if (graveHits(text).length > 0) return fail(main, desk, f, "grave", at);
+  if (deniesAi(text)) return again(main, desk, f, "check", at);
   const { messages } = await desk.api.read(target(f, at - BACK), true), me = desk.plan().owner;
   const history = messages.filter((m) => m.sender?.id === me && readable(m)).slice(0, 10).reverse().map((m) => m.content!);
   const agreed = f.approved === textHash(text);
@@ -527,8 +528,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
   if (!mayGo(f, at)) return agreed ? undefined : put(desk, { ...f, state: "set" });
   if (!agreed && late(f, at)) return put(desk, { ...f, state: "set" });
   if (f.tried && at - f.tried < AGAIN) return;
-  const label = f.scope === "group" && (binding(desk.wake(), f.chat) as { label?: boolean } | undefined)?.label === true;
-  const text = label ? mark(f.text!, agreed) : f.text!, to = target(f, at - BACK);
+  const text = f.text!, to = target(f, at - BACK);
   let next = f, out: string | null;
   const guard = async () => {
     const latest = await desk.api.read(to);
@@ -543,7 +543,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
       // Neither on-call nor the group's session takes it for the user speaking.
       desk.set("said:" + f.chat, [textHash(text), ...(desk.get<string[]>("said:" + f.chat) ?? [])].slice(0, 20));
       if (desk.app === "lark" && control(desk.wake())) updateState(process.env, (s) => { const c = control(s); if (c) c.out[f.chat] = { hash: digest(text), at: Date.now() }; });
-    });
+    }, agreed);
   } catch (error) {
     if (error instanceof Moved) return put(desk, { ...f, state: "set", go: at }); // somebody wrote: look again
     if (error instanceof NotSent) {
