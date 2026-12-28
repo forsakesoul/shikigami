@@ -62,6 +62,10 @@ type Model struct {
 
 	page      *ui.Signal[string]
 	peopleTab *ui.Signal[int]
+	// told is the last change on the page of people.
+	told *ui.Signal[told]
+	// bitmaps are the pictures of people that were read, nil for bad ones.
+	bitmaps map[string]*ui.Bitmap
 	// openCard is the ID of the person whose card the page of people opens with.
 	openCard string
 
@@ -105,7 +109,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 	return &Model{
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0),
+		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		question: ui.NewSignal[*desk.Question](nil), sending: ui.NewSignal(false), finding: command.NewState(),
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},

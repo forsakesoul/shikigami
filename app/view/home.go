@@ -210,7 +210,7 @@ func (m *Model) stuck() {
 			ui.For(of, func(c desk.Chat) string { return c.ID }, func(c desk.Chat) {
 				between(func() bool { l := of(); return len(l) == 0 || l[0].ID == c.ID })
 				ui.Row().Style(row).Children(func() {
-					face(c.Name, c.Scope == desk.Group, 32)
+					m.likeness(c, 32)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 						ui.Text(c.Name).Style(strong, oneLine)
 						ui.Row().Style(s.Gap(5)).Children(func() {

@@ -323,7 +323,7 @@ func (m *Model) comment(c desk.Comment) {
 		}
 	})
 	ui.Row().Style(row, s.Align(s.Start)).Children(func() {
-		face(c.From, false, 32)
+		m.portrait(ui.Untrack(func() string { return m.fan(c.From) }), c.From, false, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.From).Style(strong, oneLine)

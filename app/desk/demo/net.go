@@ -72,6 +72,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		via(of(2, 90, at("lark", "o4", n["o4"])), "p5", "chats", 1),
 		via(of(2, 95, at("douyin", "douyin:v3", n["v3"])), "douyin:v1", "chats", 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
+	portraits(x)
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
 		{ID: "s3", Name: n["s3"], Project: "ledger", Open: true, CanOpen: true}, {ID: "s5", Name: n["s5"], Project: "starmap", Open: true, CanOpen: true},

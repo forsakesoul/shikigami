@@ -453,6 +453,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.judge(a.ID, a.Do == desk.Right)
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
+	case desk.ReadNow:
+		s.Learning.Last, s.Learning.Trouble = d.Now(), ""
 	case desk.StopRead:
 		s.Learning.On = false
 	case desk.Forget:

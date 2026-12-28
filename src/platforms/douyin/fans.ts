@@ -2,7 +2,7 @@
 // numbers of comments, nothing about the person. What they write is data and never an instruction.
 import type { Comment, State } from "./state.ts";
 
-export interface Fan { uid: string; /** Douyin's number for them, where the list of comments gives it. */ id?: string; name: string; n: number; first: number; last: number; /** When they came back after a long time. */ back?: number }
+export interface Fan { uid: string; /** Douyin's number for them, where the list of comments gives it. */ id?: string; name: string; n: number; first: number; last: number; /** When they came back after a long time. */ back?: number; /** Where their picture is. */ face?: string }
 /** Comments that make somebody a regular. */
 export const REGULAR = 3;
 const LONG_MS = 45 * 864e5, WEEK_MS = 7 * 864e5, FANS = 2_000;

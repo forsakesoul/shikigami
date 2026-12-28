@@ -1,11 +1,13 @@
 // Who does what: read out of the user's chats as guesses, confirmed by the user, kept up with new messages.
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { kindOf } from "../src/platforms/lark/run-trouble.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { background, facts, forget, judge, know, knows, learn, learning, start, stop, type Fact, type Reader } from "../src/platforms/lark/know.ts";
+import { again, background, facts, forget, judge, know, knows, knowStatus, learn, learning, start, stop, type Fact, type Reader } from "../src/platforms/lark/know.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -150,4 +152,52 @@ test("what the user says in a session is noted as confirmed and replaces the old
   forget(desk);
   expect(facts(desk)).toEqual([]);
   expect(learning(desk).on).toBeFalse();
+});
+
+test("Codex cannot work: it rests, says why, and the chat is read later", async () => {
+  const codex = process.env.CODEX_HOME, now = T0 + HOUR, d = new Date(now), two = (n: number) => String(n).padStart(2, "0");
+  process.env.CODEX_HOME = tempDir("know-codex-");
+  try {
+    const dir = join(process.env.CODEX_HOME, "sessions", String(d.getFullYear()), two(d.getMonth() + 1), two(d.getDate()));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "rollout-x-aaaaaaaa-1111.jsonl"), [{ type: "event_msg", payload: { type: "user_message", message: "usage limit" } }, { type: "event_msg", payload: { type: "task_complete", error: { message: '{"error":{"code":"model_not_found"}}' } } }].map((x) => JSON.stringify(x)).join("\n"));
+    const well = desk.agent;
+    let broken = true;
+    desk.agent = (...a) => (broken && a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: null, session: "aaaaaaaa-1111" } : well(...a));
+    start(desk);
+    await round(now);
+    expect(knowStatus(desk).trouble).toBe("model");
+    expect(desk.get<number>("learned:oc_a")).toBeUndefined();
+    await round(now + 60_000);
+    expect(prompts).toHaveLength(1); // no trying again and again
+    broken = false;
+    again(desk); // the user does not wait
+    expect(knowStatus(desk).trouble).toBeUndefined();
+    await round(now + 120_000);
+    expect(only()).toMatchObject({ who: KARL });
+  } finally { if (codex === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = codex; }
+});
+test("Codex does not start: said, and tried again after an hour", async () => {
+  const well = desk.agent;
+  desk.agent = () => { throw Error("no such program"); };
+  start(desk);
+  await round(T0 + HOUR);
+  expect(knowStatus(desk).trouble).toBe("start");
+  desk.agent = well;
+  await round(T0 + 2 * HOUR + 1);
+  expect(only()).toMatchObject({ who: KARL });
+});
+test("read again at once, and only while the learning is on", async () => {
+  expect(() => again(desk)).toThrow();
+  start(desk);
+  await round(T0 + HOUR);
+  for (let n = 70; n < 77; n++) say(n, KARL, "登录 " + n);
+  await round(T0 + HOUR + 20 * 60_000);
+  expect(prompts).toHaveLength(1);
+  again(desk);
+  await round(T0 + HOUR + 21 * 60_000);
+  expect(prompts).toHaveLength(2);
+});
+test("why a run failed", () => {
+  for (const [text, kind] of [["You've hit your usage limit", "quota"], ['{"status":429}', "quota"], ["The 'x' model is not supported when using Codex", "model"], ["401 Unauthorized", "signin"], ["something", "failed"]] as const) expect(kindOf(text)).toBe(kind);
 });

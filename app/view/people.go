@@ -95,7 +95,7 @@ func (m *Model) person(c desk.Contact) {
 		return func() { m.Do(desk.Action{Do: v, ID: id, App: c.App, Name: c.Name, Tag: tag}) }
 	}
 	ui.Row().Style(row, s.Padding(9, 16), s.Gap(8)).Children(func() {
-		face(c.Name, false, 32)
+		m.portrait(keyOf(c), c.Name, false, 32)
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Padding(0, 0, 0, 4)).Children(func() {
 			ui.Text(c.Name).Style(strong, oneLine)
 			ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
