@@ -21,7 +21,7 @@ import { binding, control, digest } from "./routing.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
-import { troubleText, type RunTrouble } from "./run-trouble.ts";
+import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfCommand } from "../../idle.ts";
 import { dmWake, messageTime, updateState } from "../../wake.ts";
 

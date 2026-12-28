@@ -2,7 +2,7 @@
   "name": "Shikigami",
   "slug": "shikigami",
   "identifier": "com.leeguooooo.shikigami.app",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
   "updates": {

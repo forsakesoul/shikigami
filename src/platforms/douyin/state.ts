@@ -1,6 +1,6 @@
 // The Douyin accounts the user looks after here, and the comments that wait for them. One file, for the service and the app's
 // side of it. No cookies, no passwords: the session stays in Chrome.
-import type { RunTrouble } from "../lark/run-trouble.ts";
+import type { RunTrouble } from "../../run-trouble.ts";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock } from "../../store.ts";

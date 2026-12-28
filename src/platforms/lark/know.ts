@@ -18,7 +18,7 @@ import { isSuperior } from "./request.ts";
 import { routes } from "./oncall-view.ts";
 import { redact } from "../../report.ts";
 import { forgetFaces } from "./faces.ts";
-import { troubleIn, type RunTrouble } from "./run-trouble.ts";
+import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 import { messageTime } from "../../wake.ts";
 
 export { ME };

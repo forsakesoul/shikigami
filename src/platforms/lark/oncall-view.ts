@@ -1,4 +1,4 @@
-import { troubleText, type RunTrouble } from "./run-trouble.ts";
+import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { control, restsUntil } from "./routing.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { handedTo, type WakeState } from "../../wake.ts";

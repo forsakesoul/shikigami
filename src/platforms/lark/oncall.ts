@@ -53,7 +53,7 @@ import { notesDir, recalled, settleReleases, strays, type Recalled } from "./mem
 import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { confined, troubleOf } from "../../confined.ts";
-import { whyRun } from "./run-trouble.ts";
+import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./routing.ts";
 import { handed, UNREAD_MS } from "./absent-holder.ts";
 import { canWait, deaf, handedTo, updateState, readState, type WakeState } from "../../wake.ts";
