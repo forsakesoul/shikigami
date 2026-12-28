@@ -41,6 +41,8 @@ const MAX_LIFETIME_MS = 7 * 86_400_000;
 export const SOLE_MS = 7 * 86_400_000;
 /** A break this long ends a talk. */
 const TALK_MS = 3_600_000, TALKS_KEEP = 200;
+/** What goes on about a matter the user began by hand, without naming it again. */
+const TOPIC_MS = 30 * 60_000;
 
 /** Lark: the platform of every state written before there was a choice. */
 const defaultChatPlatform = () => chatPlatform("lark");
@@ -122,6 +124,18 @@ export interface WakeState {
   /** "<owner>@<chat>" → how many messages of a direct chat woke the session without an hour's break, and whether it was
    * told that it can hand the chat over. */
   talks?: Record<string, { n: number; at: number; hinted?: true }>;
+  /** direct chat → our newest message there: what the next one answers when it quotes nothing. */
+  last?: Record<string, string>;
+  /** direct chat → the session that was woken for a matter the user began there by hand. */
+  topics?: Record<string, { owner: string; at: number }>;
+}
+/** Whose a message is that answers something the user typed (platforms/lark/topic.ts). */
+export interface Topic {
+  owner?: string; project?: string;
+  /** The session that follows the chat works on it itself. */
+  stays?: true;
+  /** Several fit, so none was taken. */
+  others: { owner: string; project: string }[];
 }
 
 /** Which session sent a message. No text is kept. */
@@ -373,6 +387,10 @@ export interface NoteText {
   mayBe?: (others: readonly AlsoHere[], id: string) => string;
   /** The session that sent the quoted message is closed, so this one was woken instead. */
   senderGone?: (owner: string) => string;
+  /** It answers what the user typed by hand, and this session was picked for it although it does not follow the chat. */
+  picked?: (project: string | undefined, follower: string, id: string, chat: string) => string;
+  /** The same, but nobody was picked: the session that follows the chat got it. */
+  byHand?: (others: Topic["others"], id: string) => string;
 }
 
 const ORIGIN_BYTES = 420;
@@ -429,6 +447,9 @@ export interface PollDeps {
   /** Runs `ocs dm --as <platform> -- <owner> <text>`; null = it never started (retryable). `later`: a busy session gets it
    * when its turn ends, together with what else waits. */
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
+  /** Whose a message of a direct chat is that answers `typed`, a message sent from the user's account without a session on
+   * record. null: an agent sent that after all, or nobody can tell. */
+  topic?: (message: Message, typed: Message, follower: string) => Promise<Topic | null>;
   /** Need not interrupt a session that is at work. */
   patient?: (message: Message, watch: Watch) => boolean;
   /** A line to add to the wake of a direct chat, once per session and chat; `turns`: messages in this talk so far. */
@@ -472,7 +493,7 @@ const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
 };
 
 /** Wake one session for one message, at most once. `gone`: the closed session it would have been for. */
-export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string): Promise<"done" | "retry"> {
+export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
   const { env, now } = deps, platform = deps.platform ?? defaultChatPlatform(), source = deps.source ?? platform.source(deps.run);
   const id = String(message.message_id);
   let watch = routed, aside: string | undefined;
@@ -498,8 +519,8 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   if (go === "hold") return "retry";
   if (!go) return "done";
   const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said);
-  const near = gone === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
-  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
+  const near = gone === undefined && why === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
+  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
   const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
   let shown = message;
@@ -630,10 +651,54 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   });
   snapshot = readState(env, platform);
 
-  const deliverOne = async (m: Message, all: readonly Watch[], routed: Watch | null, inThread: boolean): Promise<"done" | "retry" | null> => {
-    const chat = all[0]!.chat, state = readState(env, platform), claim = claimOf(state, chat, [m.reply_to], now());
+  const own = (m: Message, as: Identity) => m.sender?.id !== undefined && ([] as Array<string | undefined>).concat(deps.selfIds[as]).includes(m.sender.id);
+  /** What a message of a direct chat answers: a session's message further up the quotes, or one the user typed. */
+  const answers = async (state: WakeState, m: Message, w: Watch, listed: readonly Message[]): Promise<{ claim: Claim } | { typed: Message } | null> => {
+    const quotes = typeof m.reply_to === "string" && m.reply_to !== "", here = num(m.message_position) ?? Infinity;
+    let id = quotes ? m.reply_to! : listed.filter((x) => own(x, w.as) && x.deleted !== true && x.msg_type !== "system" && (num(x.message_position) ?? Infinity) < here).sort((a, b) => num(a.message_position)! - num(b.message_position)!).at(-1)?.message_id ?? state.last?.[w.chat];
+    for (let hops = 0; id !== undefined && hops < 4; hops++) {
+      const claim = claimOf(state, w.chat, [id], now());
+      if (claim !== undefined) return quotes ? { claim } : null;
+      if (state.senders?.[id] !== undefined || state.watches.some((x) => x.id === id)) return null;
+      const known = listed.find((x) => x.message_id === id), found = known === undefined ? await source.lookup(w.as, [id]) : undefined;
+      const x: Message | undefined = known ?? (found?.ok ? found.value.find((y) => y.message_id === id) : undefined);
+      if (x === undefined || x.deleted === true) return null;
+      if (own(x, w.as)) return quotes || now() - (messageTime(x) ?? 0) < RECENT_MS ? { typed: x } : null;
+      id = typeof x.reply_to === "string" && x.reply_to !== "" ? x.reply_to : undefined;
+    }
+    return null;
+  };
+  /** A direct chat holds several matters: what the user began there by hand is for the session that works on it. */
+  const byTopic = async (state: WakeState, m: Message, w: Watch, typed: Message): Promise<"done" | "retry"> => {
+    const t = await deps.topic!(m, typed, w.owner).catch(() => null), chat = w.chat, id = String(m.message_id);
+    if (t === null) return wakeFor(deps, report, m, w, false);
+    // Named nothing: it goes on with the matter before, unless a session wrote there since.
+    const before = t.owner === undefined && t.stays !== true && t.others.length === 0 ? state.topics?.[chat] : undefined;
+    const goes = before !== undefined && now() - before.at < TOPIC_MS && !Object.values(state.senders ?? {}).some((s) => s.chat === chat && s.got !== true && s.at > before.at);
+    const live = goes ? await deps.roster?.([before.owner]) ?? null : null;
+    const owner = t.owner ?? (goes && live?.has(before.owner.toLowerCase()) === true ? before.owner : undefined);
+    if (owner === undefined || owner.toLowerCase() === w.owner.toLowerCase()) return wakeFor(deps, report, m, w, false, undefined, t.stays === true || owner !== undefined ? undefined : deps.text.byHand?.(t.others, id));
+    const made: Watch = { id: String(typed.message_id), chat, as: w.as, owner, created: now(), expires: 0, position: null, thread: null, chatWide: false, p2p: true, replies: [], once: true };
+    const went = await wakeFor(deps, report, m, made, false, undefined, deps.text.picked?.(t.project, w.owner, id, chat));
+    if (went === "done") updateState(env, platform, (s) => {
+      if (!s.handled.includes(id)) return; // not to be answered by any session
+      // From here on it is that session's, as if it had been passed on.
+      if (s.senders?.[id] === undefined) noteSender(s, id, { owner, chat, got: true }, now());
+      s.topics = Object.fromEntries([...Object.entries(s.topics ?? {}).filter(([c, x]) => c !== chat && now() - x.at < TOPIC_MS), [chat, { owner, at: now() }] as const]);
+      deps.log(id + " in " + chat + " answers what the user typed: " + owner + " instead of " + w.owner);
+    });
+    return went;
+  };
+  const deliverOne = async (m: Message, all: readonly Watch[], routed: Watch | null, inThread: boolean, listed: readonly Message[] = []): Promise<"done" | "retry" | null> => {
+    const chat = all[0]!.chat, state = readState(env, platform);
+    let claim = claimOf(state, chat, [m.reply_to], now());
+    if (claim === undefined && deps.topic !== undefined && routed !== null && routed.p2p === true && !inThread && handedTo(state, chat, now()) === undefined && loose(routed, m, false)) {
+      const to = await answers(state, m, routed, listed);
+      if (to !== null && "typed" in to) return byTopic(state, m, routed, to.typed);
+      claim = to?.claim;
+    }
     if (claim === undefined) return routed === null ? null : wakeFor(deps, report, m, routed, inThread);
-    const grouped = deps.grouped?.(state, chat, m, deps.selfIds) === true, own = claimWatch(state, claim, all[0]!.as);
+    const grouped = deps.grouped?.(state, chat, m, deps.selfIds) === true, theirs = claimWatch(state, claim, all[0]!.as);
     if (grouped && !inThread) return "done"; // the group's own round knows whose it is
     const others = all.filter((w) => w.owner !== claim.owner);
     if (others.length > 0 || grouped) {
@@ -646,13 +711,13 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       }
     }
     // Nobody else is there: it waits in the inbox of the session that sent the message.
-    return wakeFor(deps, report, m, own, inThread);
+    return wakeFor(deps, report, m, theirs, inThread);
   };
 
   // Only the sending identity counts as "us": with --as user, the bot of the same app answering is a real reply.
   const skip = (m: Message, watchIds: ReadonlySet<string>, as: Identity) =>
     m.deleted === true || m.msg_type === "system" || typeof m.message_id !== "string" || watchIds.has(m.message_id) ||
-    (m.sender?.id !== undefined && ([] as Array<string | undefined>).concat(deps.selfIds[as]).includes(m.sender.id));
+    own(m, as);
   const watchIds = new Set(snapshot.watches.map((w) => w.id));
 
   // 2. Main chat streams, one listing per (identity, chat).
@@ -696,7 +761,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     for (const m of messages) {
       if (!skip(m, watchIds, as)) {
         const watch = routeChatMessage(readState(env, platform).watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches);
-        const went = await deliverOne(m, watches, watch, false);
+        const went = await deliverOne(m, watches, watch, false, listed);
         if (went === null) deps.log("not routed: " + String(m.message_id) + " in " + chat + " is not a reply to a watched message (watch with --wide for every message)");
         else if (went === "retry") { complete = false; break; }
       }
@@ -704,6 +769,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     }
     updateState(env, platform, (state) => {
       state.chats[key] = Math.max(state.chats[key] ?? -Infinity, reached);
+      const mine = as === "user" && watches[0]!.p2p === true ? listed.filter((m) => own(m, as) && m.deleted !== true && typeof m.message_id === "string" && num(m.message_position) !== null).sort((a, b) => num(a.message_position)! - num(b.message_position)!).at(-1)?.message_id : undefined;
+      if (mine !== undefined && state.last?.[chat] !== mine) state.last = { ...Object.fromEntries(Object.entries(state.last ?? {}).filter(([c]) => state.watches.some((w) => w.chat === c))), [chat]: mine };
       if (messages.some((m) => (num(m.message_position) ?? -Infinity) > cursor)) hear(state, key);
       if (complete) state.polled[key] = Math.max(state.polled[key] ?? 0, partial ? lastRead : listedAt);
     });
