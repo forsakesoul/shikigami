@@ -62,6 +62,8 @@ type Model struct {
 
 	page      *ui.Signal[string]
 	peopleTab *ui.Signal[int]
+	// openCard is the ID of the person whose card the page of people opens with.
+	openCard string
 
 	// past is the sessions found for wanted, and with all also those that are
 	// not worth a place in the list.

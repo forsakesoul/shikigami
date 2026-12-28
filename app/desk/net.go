@@ -106,6 +106,9 @@ const (
 	HandOver Verb = "pp-hand"
 	// NoteLearn has the WeChat chat with somebody read, or not: Text is on or off.
 	NoteLearn Verb = "pp-learn"
+	// NoteRewrite sends a message that waits for a yes back to its session, to
+	// be written anew by what is noted now.
+	NoteRewrite Verb = "pp-rewrite"
 )
 
 // Noted is what became of a change to the people.

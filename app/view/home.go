@@ -130,6 +130,9 @@ func (m *Model) forYou() {
 		ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
 			between(func() bool { l := of(); return len(l) == 0 || l[0].ID == a.ID })
 			m.ask(a)
+			if a.Who != "" && !onPhone {
+				m.writtenBy(a)
+			}
 		})
 		ui.Show(func() bool { return len(of()) == 0 }, func() {
 			ui.Row().Style(row).Children(func() {

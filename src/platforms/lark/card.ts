@@ -122,7 +122,9 @@ type Line = { at: number; text?: string; mine?: boolean; typed?: boolean };
 export function applyAbout(desk: Store, people: Record<string, { who: string; name: string }>, entries: Record<string, unknown>[], proofOf: (x: unknown) => Line[], past: boolean, names: ReadonlyMap<string, string>): void {
   const done = new Set<string>();
   for (const x of entries.slice(0, 20)) {
-    const what = x.what as What, person = typeof x.who === "string" && Object.hasOwn(people, x.who) ? people[x.who]! : undefined, lines = proofOf(x.proof);
+    const what = x.what as What, person = typeof x.who === "string" && Object.hasOwn(people, x.who) ? people[x.who]! : undefined;
+    // A trip says nothing about where somebody works, and nothing against the other lines.
+    const lines = proofOf(x.proof).filter((l) => !(what === "city" || what === "office" || what === "near") || !AWAY.test(l.text ?? ""));
     if (!person || lines.length === 0 || !WHATS.includes(what) || typeof x.value !== "string" || done.has(person.who + what)) continue;
     let text = clean(x.value), to: string | undefined;
     if (what === "care") continue; // the user's word only
@@ -135,7 +137,6 @@ export function applyAbout(desk: Store, people: Record<string, { who: string; na
       [text, to] = [boss.name, boss.who];
     }
     if (!usual(what, text)) continue;
-    if ((what === "city" || what === "office" || what === "near") && lines.some((l) => AWAY.test(l.text ?? ""))) continue;
     if ((what === "city" || what === "office") && !lines.some((l) => key(l.text).includes(key(text)))) continue;
     const all = traitsIn(desk.db), value = { what, text, ...(to ? { to } : {}) }, here = all.filter((t) => t.who === person.who && t.what === what), last = Math.max(...lines.map((l) => l.at));
     if (here.some((t) => t.state === "no" && sameValue(t, value)) || (to !== undefined && loops(all.filter((t) => t.who !== person.who || t.what !== "boss"), person.who, to))) continue;
@@ -143,7 +144,9 @@ export function applyAbout(desk: Store, people: Record<string, { who: string; na
     const same = here.find((t) => t.by === "read" && sameValue(t, value)), day = new Date(last).toISOString().slice(0, 10), days = same ? same.days ?? [new Date(same.last).toISOString().slice(0, 10)] : [];
     // What was so back then says nothing against what newer messages show, and the same messages count once.
     if (past && (same?.state === "old" || here.some((t) => t !== same && t.by === "read" && t.state === "on" && t.last > last))) continue;
-    const next: Trait = { ...(same ?? { id: randomUUID().slice(0, 8), who: person.who, ...value, by: "read" as const, first: Date.now(), last: 0, seen: 0 }), name: person.name, state: "on", last: Math.max(same?.last ?? 0, last), seen: (same?.state === "on" ? same.seen : 0) + (same?.state === "on" && days.includes(day) ? 0 : 1), days: [...new Set([...days, day])].sort().slice(-20) };
+    // Lines of several days in one reading are worth two readings, never more.
+    const worth = same?.state !== "on" && new Set(lines.map((l) => new Date(l.at).toISOString().slice(0, 10))).size >= TWICE ? TWICE : 1;
+    const next: Trait = { ...(same ?? { id: randomUUID().slice(0, 8), who: person.who, ...value, by: "read" as const, first: Date.now(), last: 0, seen: 0 }), name: person.name, state: "on", last: Math.max(same?.last ?? 0, last), seen: (same?.state === "on" ? same.seen : 0) + (same?.state === "on" && days.includes(day) ? 0 : worth), days: [...new Set([...days, day])].sort().slice(-20) };
     keep(desk, next);
     // Twice and newer: the earlier guess is history.
     if (next.seen >= TWICE) for (const t of here) if (t !== same && t.by === "read" && t.state === "on" && t.last <= next.last) keep(desk, { ...t, state: "old" });

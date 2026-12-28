@@ -227,6 +227,8 @@ export interface Reader {
   read(chat: string, since: number, to?: number): Promise<LarkMessage[]>;
   /** Did an agent send this under the user's name? */
   agent(m: LarkMessage): boolean;
+  /** Did the user change what an agent had sent? */
+  changed?(m: LarkMessage): boolean;
 }
 export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Reader {
   const iso = (t: number) => new Date(t).toISOString().slice(0, 19) + "Z";
@@ -262,6 +264,8 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
       if (Date.now() - at > 60_000) { log = readSent(env); at = Date.now(); }
       return log.has(String(m.message_id), m.content ?? "", messageTime(m));
     },
+    // Only plain text: anything else reads back differently from how it was sent.
+    changed: (m) => (m as { updated?: unknown }).updated === true && m.msg_type === "text" && log.changed(String(m.message_id), m.content ?? ""),
   };
 }
 
@@ -276,7 +280,7 @@ export function learnPrompt(lang: Locale, name: string, people: Record<string, {
     "title: job and field in at most " + 24 + " characters, with leader or the like if they lead others, for example frontend leader: look for who assigns work, schedules and decides, and what kind of work others bring to them. team: the team's name. " +
     "boss: whom they report to, as a key of People or a name from the lines: somebody who assigns their work or approves it more than once, not somebody who asks a favour. city: where they work, as written in the lines. office: only its name or floor, as written. " +
     'near, never for "me": "same" if the lines show that they and "me" work in one office (come over to my desk, I am right behind you), "other" if they show that they do not. A business trip, some days at home or a visit is neither city nor near. No home address. ' +
-    'tone, never for "me": how "me" writes to this person, from at least 3 lines of "me" without "agent":true that are said to them: "brief" conclusion first, short and measured, as to a superior; "direct" straight, no pleasantries; "polite" polite and complete, as to a client; "casual" as to a friend. Leave it out if it is mixed. ' +
+    'tone, never for "me": how "me" writes to this person, from at least 3 lines of "me" without "agent":true that are said to them: "brief" conclusion first, short and measured, as to a superior; "direct" straight, no pleasantries; "polite" polite and complete, as to a client; "casual" as to a friend. Leave it out if it is mixed. A line with "edited":true is one that "me" corrected by hand after an agent wrote it: it shows best how "me" wants to sound. ' +
     "facts: at most 8 new ones that will still be useful in a month. role: a project, area or duty somebody is responsible for, what they decide, or what to go to them for. Something done once, a fix, a check or an answer, is not a role: it has to come up on different days or be said to be theirs. One entry for a project instead of several fragments. Somebody claiming a role for themselves is a weak hint: look for what they do and what others bring to them. " +
     "project, area, module: only for a role, each null unless the lines show it. One entry per project, area and module: somebody can be in several projects with a different part in each, and two modules are two entries. " +
     "project: the product or system, by the name the chat uses, at most 30 characters, not the name of the chat or of a single task. If it is one under Projects, whatever it is called here, use the first name given there. " +
@@ -528,9 +532,9 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
   for (const { row, text } of picked) {
     const id = row.sender!.id!, mine = id === me, at = messageTime(row) ?? now;
     if (!names.has(id)) { const k = mine ? ME : "p" + (names.size + 1); names.set(id, k); people[k] = { who: mine ? ME : id, name: row.sender!.name || id }; }
-    const agent = mine && reader.agent(row);
-    lines.push({ at, mine, typed: mine && !agent && (!old || row.content!.length < 40) && !readsAsAi(row.content!, process.env), text });
-    shown.push({ n: lines.length, at: new Date(at).toISOString().slice(0, 10), who: names.get(id), ...(agent ? { agent: true } : {}), text });
+    const edited = mine && reader.changed?.(row) === true, agent = mine && !edited && reader.agent(row);
+    lines.push({ at, mine, typed: edited || (mine && !agent && (!old || row.content!.length < 40) && !readsAsAi(row.content!, process.env)), text });
+    shown.push({ n: lines.length, at: new Date(at).toISOString().slice(0, 10), who: names.get(id), ...(agent ? { agent: true } : {}), ...(edited ? { edited: true } : {}), text });
   }
   meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now);
   // Somebody who names their own account elsewhere: no guess, so it needs no question.

@@ -491,3 +491,21 @@ test("a person's WeChat is read only where the user switches it on, and never wi
     expect(await act("pp-learn", { id: "ou_lin", text: "on" })).toMatchObject({ error: "gone" });
   } finally { desk.others.pop(); }
 });
+
+test("a message that waits can go back to its session, to be written by what is noted now", async () => {
+  desk.set("ask:m1", { id: "m1", owner: "claude-a", text: "To send in 小林:\n\n明天来我办公室聊", at: now, state: "open", message_for: { chat: "oc_lin", hash: "h" } });
+  desk.set("ask:x1", { id: "x1", owner: "claude-a", text: "发布", at: now, state: "open" });
+  const asks = () => (s.state() as any).asks as { id: string; who?: string }[];
+  expect(asks().some((a) => a.who)).toBe(false); // an app or a phone that did not ask for people
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(asks().find((a) => a.id === "m1")!.who).toBe("ou_lin");
+  await act("pp-set", { id: "ou_lin", tag: "city", text: "上海" });
+  expect(await act("pp-rewrite", { id: "x1" })).toMatchObject({ error: "gone" });
+  may = false;
+  expect(await act("pp-rewrite", { id: "m1" })).toMatchObject({ error: "readonly" });
+  may = true;
+  expect(await act("pp-rewrite", { id: "m1" })).toMatchObject({ ok: {} });
+  expect(desk.get<any>("ask:m1")).toMatchObject({ state: "words", words: expect.stringContaining("上海") });
+  expect(asks().map((a) => a.id)).toEqual(["x1"]);
+  expect(await act("pp-rewrite", { id: "m1" })).toMatchObject({ error: "gone" });
+});

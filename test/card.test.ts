@@ -254,3 +254,17 @@ test("a card gives nobody trust, and forgetting everything forgets it", async ()
   forget(desk);
   expect(traitsIn(desk.db)).toEqual([]);
 });
+
+test("lines of two days in one reading are enough to show it as a guess, and a trip among them takes nothing away", () => {
+  const D = 86_400_000, lines = [{ at: NOW - 3 * D, text: "我这两天在上海出差" }, { at: NOW - 2 * D, text: "我在成都了" }, { at: NOW - D, text: "成都这边网断了" }].map((l) => ({ ...l, mine: false, typed: false }));
+  const once = (value: string, proof: number[]) => apply(desk, { id: "r", until: 0, job: { chat: "oc_x", name: "群", since: 0 }, upTo: 9, people: { p2: { who: QING, name: "阿青" } }, lines }, { about: [{ who: "p2", what: "city", value, proof }] });
+  once("上海", [1]);
+  expect(traitsIn(desk.db)).toEqual([]);
+  once("成都", [1, 2]);
+  expect(card(QING).city).toBeUndefined(); // one day, without the trip
+  desk.db.run("delete from local where k like 'trait:%'");
+  once("成都", [1, 2, 3]);
+  expect(card(QING).city).toMatchObject({ text: "成都", sure: false, firm: false });
+  once("成都", [1, 2, 3]); // the same messages again
+  expect(card(QING).city).toMatchObject({ firm: false });
+});

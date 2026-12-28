@@ -1,6 +1,7 @@
 package view
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -92,4 +93,36 @@ func TestStudy(t *testing.T) {
 	if b.tt.HasText("只读你点名的人") {
 		t.Error("offered without WeChat")
 	}
+}
+
+func TestWrittenBy(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.alter(func(s *desk.Snapshot) {
+		s.Asks = []desk.Ask{{ID: "a2", From: "对账脚本", To: "林知夏", Who: "p1", Text: "明天能对一下么"}}
+	})
+	b.has("按：")
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		b.shot(t, dir)
+	}
+	text := b.m.basis("p1")
+	if !strings.Contains(text, "？") || !strings.HasPrefix(text, "按：") {
+		t.Error(text)
+	}
+	b.click("看资料")
+	if b.m.Page() != pagePeople {
+		t.Fatal(b.m.Page())
+	}
+	b.has("从微信聊天里学习") // the card is open
+	b.m.page.Set(pageHome)
+	b.settle()
+	b.click("按这个重写")
+	if len(b.m.snap.Peek().Asks) != 2 {
+		t.Error("still waits")
+	}
+}
+
+func TestProgress(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.alter(func(s *desk.Snapshot) { s.Learning = desk.Learning{On: true, Done: 3, Total: 20} })
+	b.has("已认识", "正在读聊天 3/20")
 }
