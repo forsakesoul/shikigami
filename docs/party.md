@@ -33,7 +33,8 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
 - **Answer first.** When a message addressed to you woke the session and nobody has answered a minute later, the session is
   reminded once. A word or a reaction from your account is an answer, typed by you or sent by the agent, also in the topic under it, or on another message of the same wake.
   There is no reminder when somebody else who was mentioned too has answered, when the message only answers your own question,
-  or when the session has already read it and ended its turn without a reply. If a send was refused, the reminder still comes.
+  or when the session has already read it and ended its turn without a reply, even if it is at work on something else by now or a command of it still runs
+  in the background. This can be told for Claude Code sessions on this Mac. If a send was refused, the reminder still comes.
 - **When it was written.** Every quoted message carries its send time. A message that is more than 15 minutes old when it
   arrives is marked as late, so the agent checks whether it still matters before it answers.
 - **Shape of the last messages.** When several of your recent longer messages in the group have three paragraphs or more, or open or end

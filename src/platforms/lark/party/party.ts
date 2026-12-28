@@ -454,6 +454,8 @@ export interface PartyPollDeps {
   context?: (owner: string) => Context | null;
   /** Since when the session behind an address has rested; null while it works, or when that cannot be told. */
   rested?: (owner: string) => number | null;
+  /** Whether the turn in which that session read this message is over, also when it works on something else since. */
+  turnOver?: (owner: string, id: string) => boolean;
   /** Our own app id (lark-cli's appId): its messages never wake, even with --bots. */
   selfBot?: string;
   onError?: (error: LarkError) => Promise<void>;
@@ -677,7 +679,7 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
   if (others) { drop(); return; }
   const sending = party(state).pending[chat];
   if (now() - open.at < ANSWER_MS || (sending !== undefined && now() - sending < PENDING_MS)) return; // the answer is on its way
-  if (open.refused !== true && (deps.rested?.(member.owner) ?? 0) > open.at) { drop(); return; }
+  if (open.refused !== true && ((deps.rested?.(member.owner) ?? 0) > open.at || deps.turnOver?.(member.owner, open.id) === true)) { drop(); return; }
   try {
     const found = parseLarkJson(await deps.run(["im", "reactions", "list", "--as", "user", "--params", JSON.stringify({ message_id: open.id, page_size: 50 }), "--format", "json"]));
     if (!found.ok) return; // not known: look again next round

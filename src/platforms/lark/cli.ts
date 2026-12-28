@@ -16,7 +16,7 @@ import { ChatActivity, FEW } from "./activity.ts";
 import { readFileSync } from "node:fs";
 import { piHook } from "./pi.ts";
 import { migrate } from "./migrate.ts";
-import { claudeContext, claudeMemory } from "../../claude-context.ts";
+import { claudeContext, claudeMemory, turnOver } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
 import { claimWatch, holder, isAuthError, moveSenders, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
@@ -155,6 +155,7 @@ export function larkWake(lang: Locale): WakeCli {
         roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         toSender: senderWaker({ ...c, now: Date.now }, lang),
         rested: (owner) => restedSince(owner, c.env),
+        turnOver: (owner, id) => turnOver(owner, id, c.env),
         deliver: c.deliver,
         onError: async (error) => {
           if (!isAuthError(error)) return;
