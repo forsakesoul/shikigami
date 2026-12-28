@@ -128,6 +128,7 @@ var ja = Text{
 	},
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("一時停止中、未返信 %d 件", n) },
 	Reasons: map[desk.Reason]string{
+		desk.ReasonQuota: "Codex の利用枠を使い切ったため、作成していません", desk.ReasonModel: "Codex の今のモデルが使えないため、作成していません", desk.ReasonSignIn: "Codex にログインしていないため、作成していません", desk.ReasonStart: "Codex を起動できないため、作成していません", desk.ReasonOld: "Codex が古く、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",

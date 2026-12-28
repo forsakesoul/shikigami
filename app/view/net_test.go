@@ -126,7 +126,7 @@ func TestReading(t *testing.T) {
 	b.has("已认识", w.Halt)
 	set(desk.Learning{On: true, Last: now}, desk.NoFault)
 	b.has("上次", w.ReadOn)
-	for _, x := range []string{"quota", "model", "signin", "start", "failed"} {
+	for _, x := range []string{"quota", "model", "signin", "start", "old", "failed"} {
 		set(desk.Learning{On: true, Done: 3, Total: 9, Trouble: x}, desk.NoFault)
 		b.has(w.Troubles[x], w.TryAgain)
 	}

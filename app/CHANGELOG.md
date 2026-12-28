@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.5.1
+
+- When Codex could not write a reply, the message says why: allowance used up, not signed in, model not available, or a Codex that is too old. Needs shikigami 0.58.1.
+
 ## 0.5.0
 
 - The People page is drawn anew: private life on the left, work on the right, and the closer to the middle, the more recently you talked. It fills the window, and with many people the lines show only for the one you point at.
