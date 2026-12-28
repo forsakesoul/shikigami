@@ -168,7 +168,7 @@ export class AppSession {
       if (verb === "pp-undo") { if (!p.undo(id)) throw new Refused("expired"); return {}; }
       const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
       if (ids.length === 0) throw new Refused("gone");
-      const done = verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? p.link(id, other) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      const done = verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
       return { undo: done.undo };
     } finally { this.done(); }
   }

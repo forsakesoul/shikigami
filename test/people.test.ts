@@ -145,3 +145,12 @@ test("tags of the user still count on the work side", () => {
   setTag(desk, GU, "顾言", "老板", true, now);
   expect(one("顾言").find((p) => p.id === GU)!.sides[0]!.tags).toMatchObject([{ text: "老板", sure: true }]);
 });
+test("the example on the page is understood in every language", () => {
+  for (const [s, relation] of [["Lin is my mother", "mother"], ["Lin は母です", "母"], ["Lin es mi madre", "madre"], ["微信里的林秋是我妈妈", "妈妈"]])
+    expect(people.hear(s!).noted).toMatchObject([{ what: "relation", text: relation }]);
+});
+test("an account by its name, also one that is known already", () => {
+  people.account(GU, "wechat", "林秋");
+  expect(one("顾言").find((p) => p.id !== "wechat:wx_gu")!.accounts.map((a) => a.key)).toEqual([GU, "wechat:wx_mum"]);
+  expect(() => people.account(GU, "lark", "陆小满")).toThrow();
+});

@@ -58,6 +58,7 @@ var zh = Text{
 	},
 	Open: "打开", OpenAgain: "重新打开", Follows: named("跟进「%s」"),
 	Douyin: douyinZh,
+	Net:    netZh,
 	Mail:   "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
 	NoMail: "没有在等的邮件", NoMailSub: "跟会话说「发邮件问一下某某，等回信了接着做」，\n或者「某某来邮件就告诉我」，就会列在这里",
 	NoSubject: "一封邮件", MailStopped: "现在没有在查新邮件，回信来了也不会叫醒会话。", MailStart: "开始查",
@@ -82,7 +83,7 @@ var zh = Text{
 		}
 		return "不到 1 小时后停"
 	},
-	Home: "总览", Chats: "对话", People: "人和标签", Settings: "设置",
+	Home: "总览", Chats: "对话", People: "人脉", Settings: "设置",
 
 	OnDuty: "正在值班", PausedAll: "已全部暂停", Standby: "待命中", FaultTitle: "值班中断了", Trying: "试写中",
 	LookingAfter:    func(n int) string { return fmt.Sprintf("正在接管 %d 个对话", n) },

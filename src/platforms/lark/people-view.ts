@@ -105,6 +105,14 @@ export class People {
   link(a: string, b: string) {
     return this.change(() => { if (!link(this.desk, { app: appOf(a), key: a, name: this.name(a) }, { app: appOf(b), key: b, name: this.name(b) }, "said", this.now())) throw Error("One account"); });
   }
+  /** Another account, by the name it goes by there. */
+  account(k: string, app: string, called: string) {
+    const to = appNamed(app), name = clean(called), a = { app: appOf(k), key: k, name: this.name(k) };
+    if (!to || to === "lark" || !name || name.length > 60) throw Error("Which account?");
+    const b = this.find(name, to);
+    if (b === "several") throw Error("Several are called " + name);
+    return this.change(() => { if (!link(this.desk, a, b ? { app: to, ...b } : { app: to, key: nameKey(to, name), name }, "said", this.now())) throw Error("One account"); });
+  }
   part(a: string, b: string) { this.name(a); this.name(b); return this.change(() => part(this.desk, a, b)); }
   unlink(k: string) { return this.change(() => { if (!unlink(this.desk, k)) throw Error("Not linked"); }); }
   move(k: string, to: string) {
@@ -138,10 +146,10 @@ export class People {
       link(this.desk, { app: appOf(a.key), key: a.key, name: a.name }, b ? { app, key: b.key, name: b.name } : { app, key: nameKey(app, name), name }, "said", this.now());
       return { name: a.name, what: "account", text: m[2]! + " " + name };
     }
-    m = /^(.+?)\s*(?:是|就是)\s*我(?:的)?\s*(\S{1,8})$/u.exec(s) ?? /^(.+?)\s+is\s+my\s+(.{2,16})$/iu.exec(s);
+    m = /^(.+?)\s*(?:是|就是)\s*我(?:的)?\s*(\S{1,8})$/u.exec(s) ?? /^(.+?)\s+is\s+my\s+(.{2,16})$/iu.exec(s) ?? /^(.+?)\s+es\s+mi\s+(.{2,16})$/iu.exec(s) ?? /^(.+?)\s*は\s*(?:私の)?\s*(.{1,6}?)(?:です|だ)$/u.exec(s);
     if (m) {
-      const who = where(m[1]!), rel = clean(m[2]!), home = /^(?:妈妈|妈|母亲|爸爸|爸|父亲|姐姐|妹妹|哥哥|弟弟|老公|老婆|妻子|丈夫|女朋友|男朋友|儿子|女儿|爷爷|奶奶|外公|外婆|舅舅|阿姨|叔叔|家人|亲戚|朋友|同学|邻居|房东|教练|mother|mom|father|dad|sister|brother|wife|husband|son|daughter|friend|classmate|neighbou?r|landlord|coach)$/iu.test(rel);
-      const work = /^(?:同事|老板|上级|领导|leader|下属|客户|供应商|boss|manager|colleague|client|customer|supplier)$/iu.test(rel);
+      const who = where(m[1]!), rel = clean(m[2]!), home = /^(?:妈妈|妈|母亲|爸爸|爸|父亲|姐姐|妹妹|哥哥|弟弟|老公|老婆|妻子|丈夫|女朋友|男朋友|儿子|女儿|爷爷|奶奶|外公|外婆|舅舅|阿姨|叔叔|家人|亲戚|朋友|同学|邻居|房东|教练|mother|mom|father|dad|sister|brother|wife|husband|son|daughter|friend|classmate|neighbou?r|landlord|coach|母|父|妻|夫|姉|妹|兄|弟|息子|娘|友だち|友達|いとこ|madre|padre|hermana|hermano|mujer|esposa|marido|hija|hijo|amigo|amiga|primo|prima|vecino|vecina)$/iu.test(rel);
+      const work = /^(?:同事|老板|上级|领导|leader|下属|客户|供应商|boss|manager|colleague|client|customer|supplier|同僚|上司|部下|jefe|jefa|compañero|compañera|cliente|proveedor)$/iu.test(rel);
       if ((!home && !work) || !who.name || who.name.length > 30) return undefined;
       const a = this.find(who.name, who.app ?? (work ? "lark" : undefined));
       if (a === "several") return undefined;
