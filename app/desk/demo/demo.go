@@ -152,6 +152,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	if c.Mail != nil {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items)}
 	}
+	c.Douyin = cloneSite(c.Douyin)
 	for i := range c.Contacts {
 		c.Contacts[i].Tags = slices.Clone(c.Contacts[i].Tags)
 	}
@@ -192,7 +193,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 			}
 		}
 		return "", true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -475,6 +476,8 @@ func (d *Service) apply(a desk.Action) error {
 			return nil
 		}
 		return errGone
+	case desk.BrowserList, desk.BrowserConnect, desk.SignInOpen, desk.SignInCheck, desk.SignInCancel, desk.AccountLook, desk.AccountOn, desk.AccountOff, desk.AccountRemove, desk.AccountOpen, desk.CommentReply, desk.CommentDismiss, desk.CommentVisit, desk.ToolInstall:
+		return d.site(a)
 	case desk.OpenSession, desk.OpenChat:
 		// Nothing to open in a made-up service.
 	}

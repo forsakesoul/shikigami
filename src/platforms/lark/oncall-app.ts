@@ -49,10 +49,17 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart"] as const;
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
+  "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
+/** The Douyin accounts, for the app's page of them. oncall-cli.ts hands them in: a platform does not know another one. */
+export interface Accounts {
+  view(): object | undefined;
+  /** Carries out a wish, or says what to ask first. What takes long goes on after the answer. */
+  act(verb: string, id: string, text: string, changed: () => void): Promise<"gone" | "failed" | undefined | { name: string; detail?: string; do: () => Promise<"gone" | "failed" | undefined> }>;
+}
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
 type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: Panel }[]; work?: { at: number; do: () => Promise<void> } };
@@ -71,6 +78,7 @@ export interface Deps {
   hasRex: () => boolean;
   /** Every session on this Mac; made when first asked for. */
   sessions: () => Sessions;
+  accounts?: Accounts;
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -162,6 +170,7 @@ export class AppSession {
       if (verb === "retry") return this.retry();
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
         this.changed();
@@ -248,6 +257,14 @@ export class AppSession {
         until: iso(w.expires), last: iso(w.answered), answers: w.replies.length, once: w.once === true,
       })),
     };
+  }
+  private async account(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
+    const work = this.deps.accounts;
+    if (!work) throw new Refused("unknown");
+    const ended = (x: "gone" | "failed" | undefined) => { this.changed(); if (x) throw new Refused(x); };
+    const got = await work.act(verb, id, words, () => this.changed());
+    if (typeof got !== "object") { ended(got); return undefined; }
+    return this.wonder(got.name, "", async () => { await this.allowed(); ended(await got.do()); }, got.detail);
   }
   /** The session is not told: it only is not woken any more. */
   private unwatch(id: string): Asked {
@@ -522,7 +539,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), rules, rex: this.deps.hasRex(), mail: this.mail(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
@@ -562,7 +579,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami lark oncall app` */
-export async function app(make: () => Desk): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -573,7 +590,7 @@ export async function app(make: () => Desk): Promise<void> {
   let past: Sessions | undefined;
   const desk = make(), s = new AppSession(desk, {
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts,
   });
   let before = "", greeted = false;
   const push = () => {

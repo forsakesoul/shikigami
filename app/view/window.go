@@ -57,6 +57,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.sessions()
 						case pageMail:
 							m.mail()
+						case pageDouyin:
+							m.douyin()
 						case pagePeople:
 							m.people()
 						case pageSettings:
@@ -108,6 +110,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 			ui.SidebarItem(pageChats, icons.MessagesSquare, t.Chats)
 			ui.SidebarItem(pageSessions, icons.SquareTerminal, t.Sessions2)
 			ui.Show(func() bool { return m.snap.Get().Mail != nil }, func() { ui.SidebarItem(pageMail, icons.Mail, t.Mail) })
+			ui.Show(func() bool { return m.snap.Get().Douyin != nil }, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
 			ui.SidebarItem(pagePeople, icons.Users, t.People)
 			ui.SidebarItem(pageSettings, icons.Settings, t.Settings)
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
@@ -308,6 +311,9 @@ func (m *Model) palette() {
 		add("p3", t.People, "", func() { m.Go(pagePeople) }, key(ui.Key4))
 		if x.Mail != nil {
 			add("p6", t.Mail, "", func() { m.Go(pageMail) }, key(ui.Key5))
+		}
+		if x.Douyin != nil {
+			add("p7", t.Douyin.Name, "", func() { m.Go(pageDouyin) }, key(ui.Key6))
 		}
 		add("p4", t.Settings, "", func() { m.Go(pageSettings) }, key(ui.KeyComma))
 		for _, x := range m.past.Get().Items {

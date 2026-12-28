@@ -50,7 +50,7 @@ func TestNoChinese(t *testing.T) {
 			continue
 		}
 		for _, scene := range demo.Scenes {
-			for _, page := range []string{pageHome, pageChats, pageSessions, pageMail, pagePeople, pageSettings} {
+			for _, page := range []string{pageHome, pageChats, pageSessions, pageMail, pageDouyin, pagePeople, pageSettings} {
 				t.Run(tag+"/"+string(scene)+"/"+page, func(t *testing.T) {
 					b := open(t, scene, page)
 					b.speak(tag)
@@ -73,7 +73,7 @@ func TestNoChinese(t *testing.T) {
 					for _, a := range []desk.Action{
 						{Do: desk.CoverAll}, {Do: desk.CoverAll, App: desk.WeChat}, {Do: desk.GoLive}, {Do: desk.TrustAll}, {Do: desk.Free}, {Do: desk.Learn}, {Do: desk.Forget}, {Do: desk.Appoint, ID: "all"}, {Do: desk.Grave, ID: "group:c2"},
 						{Do: desk.Trust, ID: "c2"}, {Do: desk.Leave, ID: "c2"}, {Do: desk.Agree, ID: "a1"}, {Do: desk.Agree, ID: "a2"}, {Do: desk.Cover, ID: "o1"},
-						{Do: desk.Close, ID: "s1"}, {Do: desk.Close, ID: "s2"},
+						{Do: desk.AccountOn, ID: "y1"}, {Do: desk.AccountRemove, ID: "y1"}, {Do: desk.Close, ID: "s1"}, {Do: desk.Close, ID: "s2"},
 					} {
 						b.m.Do(a)
 						b.settle()

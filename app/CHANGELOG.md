@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.2.7
+
+- A page for Douyin: add accounts, see new comments with a drafted reply, and send the ones you approve. Covering an account is off until you turn it on. Needs shikigami 0.49.0.
+
 ## 0.2.6
 
 - New versions install by themselves. The app starts again when nobody has used the Mac for five minutes and its window is closed, or for two hours when it is open. It comes back the way you left it.

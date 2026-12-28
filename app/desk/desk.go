@@ -278,6 +278,8 @@ type Snapshot struct {
 
 	// Mail is nil when shikigami is too old to say.
 	Mail *Mailbox
+	// Douyin is nil when shikigami is too old to say.
+	Douyin *Site
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
@@ -352,6 +354,8 @@ type Action struct {
 	Rule Rule   `json:"rule,omitempty"`
 	// Person is the one to take off a setting; empty for all of them.
 	Person string `json:"person,omitempty"`
+	// Text is what the user wrote.
+	Text string `json:"text,omitempty"`
 }
 
 // Question is what the service wants to hear a yes to before it acts. The

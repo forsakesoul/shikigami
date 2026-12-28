@@ -43,6 +43,22 @@ func (m *Model) switches() {
 				m.toggle(t.AllWeChat, func() bool { return at().WeChatAll }, m.pair(desk.CoverAll, desk.UncoverAll, desk.WeChat))
 			})
 		})
+		// It cannot be set up on a phone.
+		ui.Show(func() bool { return at().Douyin != nil && !onPhone }, func() {
+			line()
+			setting(t.Douyin.Name, func() string {
+				on, open := 0, 0
+				for _, a := range m.site().Accounts {
+					open += a.Open
+					if a.On && !a.Stopped {
+						on++
+					}
+				}
+				return t.Douyin.Covers(on, open)
+			}, func() {
+				button(t.Douyin.See, nil, plain, func() { m.Go(pageDouyin) })
+			})
+		})
 		line()
 		setting(t.TrialMode, t.TrialModeSub, func() {
 			m.toggle(t.TrialMode, func() bool { return at().Trial }, m.pair(desk.StartTry, desk.GoLive, desk.Lark))

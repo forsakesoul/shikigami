@@ -38,6 +38,8 @@ type Text struct {
 	MailCame                                                           func(n int, ago string) string
 	MailLeft                                                           func(d time.Duration) string
 
+	Douyin Site
+
 	// Pages.
 	Home, Chats, People, Settings string
 

@@ -6,15 +6,13 @@ import { join } from "node:path";
 import type { Locale } from "../i18n.ts";
 import { acquireLock } from "../store.ts";
 import { platformDir } from "../wake.ts";
-import { answer, chromeRunner, chromeUsePath, evaluate, inTab, inner, isObject, reach, type Pace } from "./chrome.ts";
+import { chromeRunner, chromeUsePath, evaluateLong, inTab, isObject, reach, type Pace } from "./chrome.ts";
 import type { CliRun } from "./types.ts";
 
 export const CHECK_SPEC = { value: ["browser"], bool: ["json"] } as const;
 /** Not sooner after the last look than this. */
 export const GAP_MS = 10 * 60_000;
 const KEEP = 30;
-/** How long the page may take to read, in steps of a second. */
-const STEPS = 45;
 
 type Reason = "signed_out" | "challenge" | "limited" | "http" | "page" | "shape" | "open" | "closed";
 const REASONS: ReadonlySet<string> = new Set<Reason>(["signed_out", "challenge", "limited", "http", "page", "shape", "open"]);
@@ -38,7 +36,7 @@ export interface CheckDeps extends Pace { now: () => number }
 const real: CheckDeps = { now: Date.now, random: Math.random, wait: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
 /** Other people's words on one line: no line breaks and no terminal codes. */
-const line = (v: unknown, max = 500): string => {
+export const line = (v: unknown, max = 500): string => {
   const s = typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim() : "";
   const chars = [...s];
   return chars.length > max ? chars.slice(0, max).join("") + "…" : s;
@@ -48,16 +46,21 @@ function rows<T extends { at: number }>(v: unknown, row: (o: Record<string, unkn
   return v.filter(isObject).map((o) => row(o, Number(o.at))).filter((r) => Number.isFinite(r.at) && r.at > 0).sort((a, b) => b.at - a.at).slice(0, KEEP);
 }
 
+/** When the site may be looked at again; 0 for now. Whoever looks and with whichever account, it is one site. */
+export function freeAt(id: Site["id"], env: NodeJS.ProcessEnv, now: number): number {
+  let last = 0;
+  try { last = Number((JSON.parse(readFileSync(join(platformDir(env, id), "check.json"), "utf8")) as { last?: unknown }).last) || 0; } catch { /* never looked */ }
+  // A time in the future is a clock that was set back.
+  return last <= now && now - last < GAP_MS ? last + GAP_MS : 0;
+}
 /** Notes this look, unless the last one was too short a time ago: then how many minutes are left. */
-function claim(site: Site, env: NodeJS.ProcessEnv, now: number): number {
-  const dir = platformDir(env, site.id), path = join(dir, "check.json");
+export function claim(id: Site["id"], env: NodeJS.ProcessEnv, now: number): number {
+  const dir = platformDir(env, id), path = join(dir, "check.json");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const unlock = acquireLock(path + ".lock", env);
   try {
-    let last = 0;
-    try { last = Number((JSON.parse(readFileSync(path, "utf8")) as { last?: unknown }).last) || 0; } catch { /* never looked */ }
-    // A time in the future is a clock that was set back.
-    if (last <= now && now - last < GAP_MS) return Math.ceil((last + GAP_MS - now) / 60_000);
+    const free = freeAt(id, env, now);
+    if (free > 0) return Math.ceil((free - now) / 60_000);
     writeFileSync(path, JSON.stringify({ last: now }), { mode: 0o600 });
     return 0;
   } finally { unlock(); }
@@ -66,20 +69,9 @@ function claim(site: Site, env: NodeJS.ProcessEnv, now: number): number {
 export async function check(site: Site, browser: string, chrome: CliRun, env: NodeJS.ProcessEnv, deps: CheckDeps = real): Promise<Checked> {
   const there = await reach(chrome, browser);
   if (there !== "open") return { ok: false, reason: there === "closed" ? "closed" : "open" };
-  const minutes = claim(site, env, deps.now());
+  const minutes = claim(site.id, env, deps.now());
   if (minutes > 0) return { ok: false, reason: "early", minutes };
-  const v = await inTab(chrome, "shikigami-" + site.id, browser, site.url, deps, async (run) => {
-    // Started and asked for afterwards: a page that is still settling cuts off a call that waits for its answer.
-    const started = answer(await run(["eval", "--background", "(() => { window.__shikigami = null; " + site.script + ".then((r) => { window.__shikigami = r; }, () => { window.__shikigami = { error: 'page' }; }); return { started: true }; })()"]));
-    if (inner(inner(started.data, "result"), "started") !== true) return null;
-    for (let i = 0; i < STEPS; i++) {
-      await deps.wait(1000);
-      const r = await evaluate(run, "window.__shikigami ? { done: window.__shikigami } : {}");
-      if (r === null) return null;
-      if (isObject(r.done)) return r.done;
-    }
-    return null;
-  });
+  const v = await inTab(chrome, "shikigami-" + site.id, browser, site.url, deps, (run) => evaluateLong(run, site.script, deps));
   if (v === "failed") return { ok: false, reason: "open" };
   if (v === null) return { ok: false, reason: "page" };
   if (v.error !== undefined) return { ok: false, reason: typeof v.error === "string" && REASONS.has(v.error) ? v.error as Reason : "page" };

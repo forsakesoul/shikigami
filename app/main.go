@@ -308,7 +308,7 @@ func (a *app) menu() {
 			{Label: t.PauseAll + " / " + t.ResumeAll, Accelerator: "CmdOrCtrl+Shift+P", Click: click(a.m.Toggle)},
 		}},
 		{Label: t.MenuView, Submenu: []*mygo.MenuItem{
-			page(t.Home, "home", "CmdOrCtrl+1"), page(t.Chats, "chats", "CmdOrCtrl+2"), page(t.Sessions2, "sessions", "CmdOrCtrl+3"), page(t.People, "people", "CmdOrCtrl+4"), page(t.Mail, "mail", "CmdOrCtrl+5"),
+			page(t.Home, "home", "CmdOrCtrl+1"), page(t.Chats, "chats", "CmdOrCtrl+2"), page(t.Sessions2, "sessions", "CmdOrCtrl+3"), page(t.People, "people", "CmdOrCtrl+4"), page(t.Mail, "mail", "CmdOrCtrl+5"), page(t.Douyin.Name, "douyin", "CmdOrCtrl+6"),
 			page(t.Settings, "settings", "CmdOrCtrl+,"), mygo.Separator(),
 			{Label: t.Search, Accelerator: "CmdOrCtrl+K", Click: click(func() { a.open(); a.m.Find() })},
 		}},

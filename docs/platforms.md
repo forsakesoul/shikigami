@@ -139,7 +139,7 @@ The maintainers checked reading on a real account. Sending has only run against 
 
 ## Xiaohongshu and Douyin
 
-These two are only looked at by hand. There is no wake, no poller and no setting for one, and nothing can be sent. Both sites lock accounts that look automated, so use this now and then, and know that the risk is not zero.
+On the command line these two are only looked at by hand: no wake, no poller, nothing is sent. Douyin also has [a page in the Mac app](#douyin-in-the-mac-app) that can look by itself and send the replies you approve. Both sites lock accounts that look automated, so use this now and then, and know that the risk is not zero.
 
 ```sh
 chrome-use browsers                                      # which Chrome users there are
@@ -155,6 +155,21 @@ shikigami douyin check --browser "Profile 1" --json
 - `OCS_CHROME_USE_CLI` points to another chrome-use.
 
 The maintainers ran both on a real account. An unread Xiaohongshu chat and comments under a Douyin work of the last 30 days did not come up there; those have only run against made-up answers.
+
+### Douyin in the Mac app
+
+The **Douyin** page of the [Mac app](oncall.md#the-mac-app) looks after the comments of one or more accounts. It needs on-call to be set up, and chrome-use with its extension in Chrome.
+
+- **Add an account.** Press **Add account**, choose a Chrome user and sign in on Douyin's own page, for example with its QR code. Then press **I have signed in**; the page shows the name and Douyin ID it found. One Chrome user holds one account. Shikigami does not read passwords, codes or cookies.
+- **Cover is off until you turn it on**, for each account. On-call then looks about every half hour, at uneven times and not from 23:00 to 8:00. The limit of one look at Douyin in 10 minutes also holds here, for all accounts together and with `douyin check`. The page says how long is left.
+- **It stops by itself** when Douyin asks for a verification, nobody is signed in or another account is, and says why. You turn it on again. When Chrome is closed it waits.
+- **What it reads:** new comments under the newest 20 works. Replies below a comment and private messages are not read.
+- **Replies are drafts.** They are written like on-call's drafts for chats, with your style and the same checks. The comment goes to the model as data. Nothing is sent until you press **Send**, and there are no automatic replies.
+- **Sending** opens the work's comments in a background tab, finds that comment, compares the signed-in account, fills in the text and presses Douyin's own button. Then it looks whether the reply is there. If that is not clear it says so and never sends the reply again.
+- **Pause everything** stops looking and sending. When on-call does not run, nobody looks and no drafts are written; the page says so.
+- Accounts, comments and drafts are kept on this Mac, in `douyin/accounts.json` in the `ocs` home. **Remove** deletes those of an account and leaves Chrome and Douyin alone.
+
+The maintainers checked on a real account who is signed in, the list of works, the comments of older works, and that the right comment and its reply box are found. Not yet tried for real: comments of works from the last 30 days, typing and sending a reply, and several accounts. Those have only run against made-up pages.
 
 ## Adding a platform
 

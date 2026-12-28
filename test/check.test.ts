@@ -92,15 +92,15 @@ test("check · the command needs a Chrome user and chrome-use, and has no other 
   await expect(run(["check"], [["browser", "Test"]])).rejects.toThrow("again in 10 min");
 });
 
-test("check · nothing can make it repeat: no poller, no timer, no switch", () => {
+test("check · nothing can make the command repeat: no poller, no timer, no switch", () => {
   expect(CHECK_SPEC).toEqual({ value: ["browser"], bool: ["json"] });
   for (const id of ["xiaohongshu", "douyin"]) expect(chatPlatformIds()).not.toContain(id);
   const dir = join(import.meta.dir, "..", "src", "platforms");
-  for (const p of ["check.ts", ...["xiaohongshu", "douyin"].flatMap((d) => readdirSync(join(dir, d)).map((x) => join(d, x)))]) {
+  for (const p of ["check.ts", "douyin/site.ts", "douyin/page.ts", ...readdirSync(join(dir, "xiaohongshu")).map((x) => join("xiaohongshu", x))]) {
     const source = readFileSync(join(dir, p), "utf8");
     expect([p, /setInterval|wake-cli|autostart|registerWatch/.test(source)]).toEqual([p, false]);
     // Calls of the two sites that mark, write or delete.
-    expect([p, /message\/read|comment\/(?:post|publish|reply\b|digg|delete)|method:\s*'POST'/.test(source)]).toEqual([p, false]);
+    expect([p, /message\/read|comment\/(?:post|publish|reply\/['"]|digg|delete|action)|method:\s*'POST'/.test(source)]).toEqual([p, false]);
   }
 });
 

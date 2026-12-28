@@ -66,7 +66,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -398,4 +398,31 @@ test("the mails that sessions wait for are listed, and stopping one takes a yes"
   expect(await act("unwatch", { id: "m1@example.com" })).toMatchObject({ error: "gone" });
   await act("mailstart");
   expect(ran.at(-1)!.slice(-2)).toEqual(["mail", "start"]);
+});
+
+test("the accounts of another site: shown when they are handed in, and covering one takes a yes", async () => {
+  expect(await act("dy-on", { id: "a" })).toMatchObject({ error: "unknown" });
+  expect((s.state() as any).douyin).toBeUndefined();
+  const did: string[] = [];
+  s = new AppSession(desk, { ...deps, accounts: {
+    view: () => ({ installed: true, accounts: [], comments: [] }),
+    act: async (verb, id, text) => {
+      if (verb === "dy-on") return { name: "Clay", do: async () => { did.push("on " + id); return undefined; } };
+      if (id === "gone") return "gone";
+      did.push([verb, id, text].join(" "));
+      return undefined;
+    },
+  } });
+  expect((s.state() as any).douyin).toEqual({ installed: true, accounts: [], comments: [] });
+  const q = (await act("dy-on", { id: "a" })).ask!;
+  expect(q.name).toBe("Clay");
+  expect(did).toEqual([]);
+  may = false;
+  expect(await confirm(q.question)).toMatchObject({ error: "readonly" });
+  expect(did).toEqual([]);
+  may = true;
+  await confirm((await act("dy-on", { id: "a" })).ask!.question);
+  expect(await act("dy-send", { id: "c", text: "thanks" })).toEqual({ id: 1, ok: {} });
+  expect(await act("dy-send", { id: "gone", text: "thanks" })).toMatchObject({ error: "gone" });
+  expect(did).toEqual(["on a", "dy-send c thanks"]);
 });
