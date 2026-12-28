@@ -20,7 +20,7 @@ import { migrate } from "./migrate.ts";
 import { claudeContext, claudeMemory, turnOver } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
-import { claimWatch, holder, isAuthError, moveSenders, moveWatches, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
+import { claimWatch, holder, isAuthError, messageTime, moveSenders, moveWatches, noteReader, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
 import {
   CHAT_ID_RE, LARK_CHAT, LARK_SENDER, MESSAGE_ID_RE, THREAD_ID_RE, larkCliPath, larkCliRunner,
   LARK_DEFAULT_INTERVAL_S, chatName, larkHookContext, larkHookSends, parseLarkJson, type LarkIdentity, type LarkMessage, type LarkRun,
@@ -50,7 +50,7 @@ import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
 import { orphaned, tellOrphans } from "./orphans.ts";
 import { lastWord, unpause } from "./unpause.ts";
-import { lastTyped, pickTopic, type Room } from "./topic.ts";
+import { lastTyped, pickTopic, withReaders, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
 import { noMark } from "../../mark.ts";
 import { larkArgs, recipientOf, unmark } from "./mark.ts";
@@ -130,7 +130,8 @@ export function larkWake(lang: Locale): WakeCli {
       const rooms = new Map<string, Room>();
       for (const [address, owner] of live) { const cwd = places.get(address); if (cwd !== undefined && owner !== "") rooms.set(owner, { owner, cwd }); }
       const at = lastTyped(env);
-      return pickTopic([m.content ?? "", typed.content ?? ""], live.get(follower.toLowerCase()) ?? follower, [...rooms.values()], (owner) => at.get(owner.toLowerCase()) ?? 0, projectAliases(env));
+      const own = live.get(follower.toLowerCase()) ?? follower, last = (owner: string) => at.get(owner.toLowerCase()) ?? 0, list = [...rooms.values()];
+      return withReaders(pickTopic([m.content ?? "", typed.content ?? ""], own, list, last, projectAliases(env)), messageTime(typed) ?? Date.now(), own, list, readState(env).readers?.[String(m.chat_id ?? typed.chat_id ?? "")] ?? {}, last, Date.now());
     },
     about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
@@ -343,6 +344,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
         return got === "go" ? { go: true } : { go: false, id: got.id };
       },
       stopped: (m) => tellStop(new Desk(), m.title, m.why),
+      read: (chat) => { const own = whoAmI(env)[0]; if (own !== undefined) updateState(env, (s) => noteReader(s, chat, own, Date.now())); },
       unpause: async (chat) => {
         const me = whoAmI(env), desk = new Desk();
         desk.activeService = receiverRunning(); // it routes group messages by what is published
