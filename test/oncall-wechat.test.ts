@@ -115,6 +115,12 @@ test("pictures are asked for by id; an older wechat-use has none", async () => {
   await expect(api(1).pictures(new Set([LIN]))).rejects.toThrow();
 });
 
+test("somebody without a recent chat is found in the address book, by nickname too", async () => {
+  wechat.ready();
+  expect(await wechat.search("person", "lin")).toEqual([{ chat: LIN, scope: "person", name: "小林", since: 0, peer: LIN, match: "Lin" }] as never);
+  expect(await wechat.search("group", "lin")).toEqual([]);
+});
+
 test("only people and groups can be picked", async () => {
   wechat.ready();
   expect((await wechat.candidates("person")).items.map((t) => t.chat)).toEqual([LIN]);

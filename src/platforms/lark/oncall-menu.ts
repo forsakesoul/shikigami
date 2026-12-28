@@ -256,6 +256,29 @@ export async function candidates(
   }
   return { items, token };
 }
+/** A chat that was looked for: `match` is the other name it was found by, such as the English name of a colleague. */
+export type Hit = Target & { match?: string };
+/** Everybody and every group that Lark finds by a name, however long ago the last message was. */
+export async function searched(desk: Desk, scope: Target["scope"], query: string): Promise<Hit[]> {
+  const p = desk.plan(), drill = desk.get<{ group: string; direct: string }>("drill"), out: Hit[] = [], q = query.trim().toLowerCase();
+  if (scope === "person") {
+    const r = await desk.api.get("contact", "+search-user", "--query", query, "--page-size", "20");
+    if (!Array.isArray(r?.users)) throw Error("Invalid search page");
+    for (const u of r.users as { open_id?: string; localized_name?: string; p2p_chat_id?: string; match_segments?: unknown[] }[]) {
+      // Without a chat there is nothing to cover yet.
+      if (!u.localized_name || !/^ou_\w+$/.test(u.open_id ?? "") || !/^oc_\w+$/.test(u.p2p_chat_id ?? "") || u.open_id === p.owner) continue;
+      const by = u.match_segments?.find((x): x is string => typeof x === "string" && x.trim() !== "");
+      out.push({ name: u.localized_name, chat: u.p2p_chat_id!, scope, peer: u.open_id!, since: 0, ...(u.localized_name.toLowerCase().includes(q) ? {} : { match: (by ?? query).slice(0, 40) }) });
+    }
+  } else {
+    const r = await desk.api.get("im", "+chat-search", "--query", query);
+    if (!Array.isArray(r?.chats)) throw Error("Invalid search page");
+    // Lark also returns groups with a member of that name: too many to be of use.
+    for (const x of r.chats as { chat_id?: string; name?: string; chat_status?: string }[])
+      if (/^oc_\w+$/.test(x.chat_id ?? "") && x.name?.toLowerCase().includes(q) && (x.chat_status ?? "normal") === "normal") out.push({ name: x.name, chat: x.chat_id!, scope, peer: undefined, since: 0 } as Hit);
+  }
+  return out.filter((t) => t.chat !== desk.get("self") && (!drill || t.chat === (scope === "person" ? drill.direct : drill.group)));
+}
 async function picker(desk: Desk, lang: Locale, page: Page) {
   const p = desk.plan(),
     c = labels[lang],

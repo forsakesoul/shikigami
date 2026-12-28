@@ -90,6 +90,9 @@ type Chat struct {
 	Waiting int
 	// Who is the key of the other person, as in Net.
 	Who string
+	// Match is the other name that a search found the chat by, and Query what
+	// was looked for, in lower case.
+	Match, Query string
 }
 
 // Ask is a session's request that only the user can answer.

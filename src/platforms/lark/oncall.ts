@@ -3,7 +3,7 @@ import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
 import { appropriateLanguage } from "./oncall-policy.ts";
-import { candidates, menu, pollMenu } from "./oncall-menu.ts";
+import { candidates, menu, pollMenu, searched, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
@@ -256,6 +256,10 @@ export class Desk {
   /** `every`: also chats that a session follows. */
   candidates(scope: Target["scope"], token?: string, every = false) {
     return candidates(this, scope, token, every);
+  }
+  /** By name among all chats, not only the recent ones. */
+  search(scope: Target["scope"], query: string): Promise<Hit[]> {
+    return searched(this, scope, query);
   }
   trust(): Trusted {
     const saved = this.get<Trusted | null>(TRUSTED), owner = this.plan()?.owner ?? "";

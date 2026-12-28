@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.12.1
+
+- Search on Chats finds everybody in Lark and WeChat you have a chat with, also by their English name or nickname, and also when the last message was long ago. Search on People knows those names too. Needs shikigami 0.65.1.
+
 ## 0.12.0
 
 - Colleagues who left the company are grey and marked everywhere. The graph leaves them out and says how many there are; the list has them at the end, with everything that was noted.
