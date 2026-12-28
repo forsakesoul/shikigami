@@ -718,8 +718,9 @@ export class Desk {
           ) || followsOn(x.content.trim())),
       );
     this.set("lastSelf", me[0].message_id);
-    if (await this.jot(me.slice(0, index < 0 ? 1 : index))) return;
-    if (!m?.content) return pollMenu(this);
+    // A command beside it still counts, also when the note could not be answered.
+    const noted = await this.jot(me.slice(0, index < 0 ? 1 : index)).catch((e) => { if (m) return undefined; throw e; });
+    if (!m?.content || noted === m.message_id) return noted ? undefined : pollMenu(this);
     const lang = /^shikigami$/i.test(m.content.trim())
         ? localeOf(this.get("locale"))
         : language(m.content.trim()),
@@ -786,8 +787,8 @@ export class Desk {
   }
   private people?: People;
   private jotted?: string;
-  /** A sentence about somebody among the user's notes to themselves. True: it was noted, and the user told so. */
-  private async jot(rows: LarkMessage[]): Promise<boolean> {
+  /** A sentence about somebody among the user's notes to themselves. The message it was, when it was noted and the user told so. */
+  private async jot(rows: LarkMessage[]): Promise<string | undefined> {
     const log = readSent(process.env);
     // What a session or this service wrote there is not the user's word.
     const own = rows.filter((x) => x.chat_id === this.get("self") && x.sender?.id === this.api.owner && !x.deleted && x.msg_type === "text" && x.content && !log.has(String(x.message_id), x.content, larkTime(x.create_time) ?? null));
@@ -798,9 +799,9 @@ export class Desk {
       this.jotted = got.undo;
       if (this.api.identity() !== this.api.owner) throw Error("Lark login changed");
       await this.api.get("im", "+messages-send", "--user-id", this.api.owner, "--text", got.say, "--idempotency-key", hash("jot" + x.message_id!).slice(0, 32));
-      return true;
+      return x.message_id;
     }
-    return false;
+    return undefined;
   }
   available(p: Plan, t: Target) {
     if (

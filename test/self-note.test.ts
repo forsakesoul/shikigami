@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => { desk.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 const write = async (content: string, more: object = {}) => {
   self = [{ message_id: "om_n" + ++n, chat_id: "oc_self", msg_type: "text", content, create_time: "2026-12-28 12:00", sender: { id: ME }, ...more }, ...self];
-  (desk as any).notes = undefined;
+  (desk as any).selfRead = undefined;
   await desk.control();
 };
 const city = () => cardOf(traitsIn(desk.db), GU, Date.now()).city?.text;
@@ -42,6 +42,13 @@ test("a sentence to oneself is noted, said back, and taken back with a word", as
   expect(told).toHaveLength(2);
   await write("式神 记住顾言调到上海了");
   expect(city()).toBe("上海");
+});
+
+test("a command sent just before such a sentence is still done", async () => {
+  self = [{ message_id: "om_cmd", chat_id: "oc_self", msg_type: "text", content: "式神 帮助", create_time: "2026-12-28 12:00", sender: { id: ME } }, ...self];
+  await write("顾言调到上海了");
+  expect(city()).toBe("上海");
+  expect(told).toHaveLength(2);
 });
 
 test("other notes stay the user's own business", async () => {
