@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
-import { handedTo, holder, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
+import { handedTo, holder, passedTo, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
 import { CHAT_ID_RE, larkDir, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 
@@ -21,6 +21,7 @@ const en = {
   usage: "usage: shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>|-]",
   taken: (owner: string, chat: string, me: string) => "shikigami lark: not sent, nothing changed. This direct chat (" + chat + ") was handed to " + owner + ", and only that session writes there. Pass on what matters with: ocs dm " + owner + " \"…\". To take the chat back: " + back(chat, me),
   answering: (owner: string, chat: string, me: string) => "shikigami lark: not sent. That message woke " + owner + ", which answers it. To take the whole chat over: " + back(chat, me),
+  passed: (owner: string, id: string) => "shikigami lark: not sent. " + id + " was passed to " + owner + ", and only that session answers it. Pass on what matters with: ocs dm " + owner + " \"…\"",
   keep: (chat: string) => "shikigami lark: this whole chat was handed to you, so nothing was changed. To stop following it: shikigami lark unwatch " + chat,
   released: (chat: string, n: number) => "shikigami lark: no longer following " + chat + " (" + n + " watched message(s) ended); no session has it now",
   group: "that is a group. Give a group to another session with: shikigami lark party join <oc_chat> --to <address> --takeover",
@@ -56,6 +57,7 @@ const zh: typeof en = {
   usage: "用法: shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>|-]",
   taken: (owner, chat, me) => "shikigami lark: 没有发出，也没有改动。这个私聊（" + chat + "）已经交给 " + owner + "，只有它能在那里说话。要转告的事用：ocs dm " + owner + " \"…\"。要拿回来：" + back(chat, me),
   answering: (owner, chat, me) => "shikigami lark: 没有发出。那条消息叫醒的是 " + owner + "，由它来回。要把整个私聊接过来：" + back(chat, me),
+  passed: (owner, id) => "shikigami lark: 没有发出。" + id + " 已经转给 " + owner + "，只有它能回这条。要转告的事用：ocs dm " + owner + " \"…\"",
   keep: (chat) => "shikigami lark: 这个私聊整个交给了你，没有改动。不再跟进用：shikigami lark unwatch " + chat,
   released: (chat, n) => "shikigami lark: 不再跟进 " + chat + "（结束了 " + n + " 条在盯的消息），现在没有会话负责它",
   group: "这是群。把群交给别的会话用：shikigami lark party join <oc_chat> --to <地址> --takeover",
@@ -88,13 +90,17 @@ const zh: typeof en = {
   lost: (name, chat, to, me) => "[飞书] 和 " + name + " 的私聊（" + chat + "）现在归 " + to + "。那里的消息不会再叫醒你，你往那里发也会被拦下。手里还没发的草稿不要发，用 ocs dm " + to + " \"…\" 转给它。要拿回来：" + back(chat, me),
 };
 // Read by agents, like the reminder of the hook: English does for the others.
-const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en, usage: "使い方: shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>|-]", tab: (name) => name + " さんとのチャット" },
-  es: { ...en, usage: "uso: shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>|-]", tab: (name) => "Chat con " + name } };
+const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en, usage: "使い方: shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>|-]",
+  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
+  es: { ...en, usage: "uso: shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>|-]",
+  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
 export const handoffMessages = (lang: Locale): typeof en => texts[lang];
 
 const same = (owner: string, me: readonly string[]) => me.includes(owner.toLowerCase());
 /** Why this session may not write in a direct chat: another one has all of it, or is answering that very message. */
 export function refused(state: WakeState, chat: string, me: readonly string[], T: typeof en, replyTo?: string, now = Date.now()): string | undefined {
+  const passed = passedTo(state, replyTo, now);
+  if (passed !== undefined) return same(passed.owner, me) ? undefined : T.passed(passed.owner, replyTo!);
   const whole = holder(state, chat, now), as = me[0] ?? "<address>";
   if (whole !== undefined) return same(whole.owner, me) ? undefined : T.taken(whole.owner, chat, as);
   // Handed to a session that is gone: anybody may answer.
@@ -125,7 +131,7 @@ export async function targetOf(state: WakeState, args: readonly string[], run: L
   }
   if (replyTo === undefined) return {};
   const known = state.watches.find((w) => w.id === replyTo || w.replies.includes(replyTo));
-  return { replyTo, chat: known?.chat ?? (whole.length > 0 || look ? await ask("+messages-mget", "--message-ids", replyTo) : undefined) };
+  return { replyTo, chat: known?.chat ?? passedTo(state, replyTo, now)?.chat ?? (whole.length > 0 || look ? await ask("+messages-mget", "--message-ids", replyTo) : undefined) };
 }
 
 export interface Direct { chat: string; peer?: string; name: string; latest: { id: string; position: number | null; thread: string | null } }
@@ -177,7 +183,7 @@ export function moveBack(env: NodeJS.ProcessEnv, chat: string, to: string, undo:
 
 /** Stop following a direct chat altogether. How many watches ended. */
 export function release(env: NodeJS.ProcessEnv, chat: string): number {
-  return updateState(env, (state) => { const had = state.watches.length; state.watches = state.watches.filter((w) => w.chat !== chat); return had - state.watches.length; });
+  return updateState(env, (state) => { const had = state.watches.length; state.watches = state.watches.filter((w) => w.chat !== chat); for (const s of Object.values(state.senders ?? {})) if (s.chat === chat) s.over = true; return had - state.watches.length; });
 }
 
 /** The direct chat behind an open_id or oc_ id, its other person and its newest message. */

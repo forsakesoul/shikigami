@@ -1,7 +1,7 @@
 // The session that a direct chat was handed to is not running any more (docs/handoff.md, "When the session is closed").
 // As with groups, two looks in a row have to miss it, and nothing is deleted: the chat is nobody's until the session is back.
 // Meanwhile on-call answers if it covers the chat. Else the session that handed it over is told what came.
-import { handedTo, readState, updateState, type Delivered, type Sole, type WakeState, type Watch } from "../../wake.ts";
+import { handedTo, moveSenders, readState, updateState, type Delivered, type Sole, type WakeState, type Watch } from "../../wake.ts";
 import type { handoffMessages } from "./handoff.ts";
 import { answersDirect, presence } from "./routing.ts";
 
@@ -69,6 +69,7 @@ export function moveHolder(env: NodeJS.ProcessEnv, chat: string, owner: string, 
     const s = handedTo(state, chat);
     if (s?.sole === undefined || s.owner !== owner) return false;
     for (const w of state.watches) if (w.chat === chat && w.owner === owner) w.owner = to;
+    moveSenders(state, chat, owner, to);
     delete s.sole.gone; delete s.sole.misses; delete s.sole.taken;
     return true;
   });

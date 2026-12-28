@@ -41,7 +41,7 @@ export interface PartyCore {
   /** Put a message to the user before it goes out: "go" after their yes to exactly this text, else the id of the request. */
   hold?: (m: { chat: string; title: string; text: string }) => Promise<{ go: true } | { go: false; id: string }>;
   /** Who has the group now, when the calling session had it before: it may not write there. */
-  moved?: (chat: string) => string | undefined;
+  moved?: (chat: string, replyTo?: string) => string | undefined;
   /** The user's yes is not needed any more for messages that the old session of a group still wanted to send. */
   dropHeld?: (chat: string) => void;
   /** Sending has stopped in a group: tell the user. */
@@ -59,7 +59,7 @@ export function terminalConfirm(question: string, env: NodeJS.ProcessEnv = proce
 /** Wake-note wording for pollParty. */
 export function partyNoteText(lang: Locale): PartyNoteText {
   const P = partyMessages(lang);
-  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll,
+  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll, mayBe: larkMessages(lang).mayBe, senderGone: larkMessages(lang).senderGone,
     silent: P.partySilent, only: P.partyOnly, onlyTrusted: P.partyOnlyTrusted, person: P.partyPerson, know: P.partyKnow, whose: P.partyWhose, lang, quoted: larkMessages(lang).quoted, decided: P.partyDecided,
     quiet: P.partyQuiet, unmarked: P.partyUnmarked, marked: P.partyMarked, brief: P.partyBrief, personAgain: P.partyPersonAgain, digest: P.partyDigest,
     batch: P.partyBatch, item: P.partyItem, more: P.partyMore };
@@ -396,12 +396,12 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (late !== undefined) throw new Error(late); // the user wrote or paused meanwhile
   if (replyTo && control(snap)?.jobs[chat]?.ids.includes(replyTo)) throw new Error(L.partyStoodIn);
   let by = "";
-  if (replyTo !== undefined) { try { by = core.resolveOwner(undefined); } catch { /* not in a session: one reply per message */ } }
+  try { by = core.resolveOwner(undefined); } catch { /* not in a session: one reply per message */ }
   if(replyTo&&!reserveReply(env,chat,me,replyTo,by,soon))throw Error(L.partyClaimed(replyTo, readState(env).handled.find((k) => k.startsWith("answered:" + replyTo + "@"))?.split("@")[1]));
   const member = party(readState(env)).members.find((m) => m.chat === chat);
   const budget = beginSend(chat, env);
   // After beginSend: from there on the group cannot move, so no draft of an old session slips out.
-  const now = budget.ok ? core.moved?.(chat) : undefined;
+  const now = budget.ok ? core.moved?.(chat, replyTo) : undefined;
   if (now !== undefined) { if (replyTo) settleReply(env, replyTo, true); endSend(chat, "failed", env); throw new Error(L.partyMoved(now)); }
   if (!budget.ok) { if(replyTo)settleReply(env,replyTo,true); console.error(budget.loop ? L.partyLooping(chat) : L.partyPaused(budget.count, sendLimit(member), chat, budget.hourly, budget.resumes)); process.exitCode = 1;
     if (firstStop(chat, env)) await core.stopped?.({ chat, title: member?.title ?? chat, why: budget.loop ? "loop" : budget.hourly ? "limit" : "row" }).catch(() => {});
@@ -450,7 +450,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (result.ok && (MESSAGE_ID_RE.test(id) || viaExt)) {
     if(viaExt)updateState(env,state=>{const c=control(state);if(c)c.out[chat]={at:Date.now(),hash:digest(converted.text)}});
     if(replyTo)settleReply(env,replyTo,false,by);
-    endSend(chat, { id }, env);
+    endSend(chat, { id }, env, Date.now(), by);
     if (fix !== undefined) updateState(env, (s) => { s.handled.push("fixed:" + fix); });
     // Nothing stopped this commitment: keep it so the user can see what was promised for them.
     if ((trusted || toTrusted) && !approvedReply && promised) recordPromise({ chat, id, at: Date.now(), text: body }, env);
