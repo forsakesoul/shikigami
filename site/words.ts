@@ -8,7 +8,7 @@ export const zh = {
   description: "你不在时，式神用你自己的飞书和微信账号代答，说话像你，也知道对面是领导还是同事。背后是 Claude Code 或 Codex 会话，随时能接手。MIT 开源，跑在你自己的电脑上。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
-  h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，就还给你。",
+  h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，它就让开。",
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。值班代答需要一台不休眠的 Mac。",
 
@@ -52,7 +52,7 @@ export const zh = {
 
   holdH: "拿不准就停",
   hold: [
-    ["你开口", "在哪个聊天里说一句话，哪个聊天就还给你，还没发出的草稿会取消。"],
+    ["你开口", "你在哪个聊天里说话，它就在哪个聊天让开五分钟，还没发出的草稿会取消。想一直自己聊，点「暂停」。"],
     ["不确定送到没有", "暂停这个聊天，等你来看。"],
     ["发生产、删数据、花钱", "会话先来问你。点 👍 或 👎，答复会叫醒它。"],
     ["想先看看它怎么回", "打开「试写」，只写草稿，不发出去。"],
@@ -66,7 +66,7 @@ export const zh = {
   steps: [
     "装好以后新开一个 Claude Code 或 Codex 会话，直接说要做什么，比如「现在接管了谁」。",
     `要值班，先在 Mac 上登录好 Lark CLI、OCS 和 Codex，再按<a href="${doc("oncall.zh-CN.md")}">值班说明</a>安装服务。`,
-    "给自己发「式神」，选一个测试聊天。请对方发个问题，等它答完，你回一句就接手了。",
+    "给自己发「式神」，选一个测试聊天。请对方发个问题，等它答完，你回一句，它就让开了。",
   ],
 
   appH: "开关放在菜单栏里", appP: "谁在代答、哪些事等你点头，打开窗口就能看到。Mac App 需要 macOS 13，不装也能值班。",
@@ -86,7 +86,7 @@ export const zh = {
 
   askH: "常见问题",
   faq: [
-    ["式神是什么？", "式神（Shikigami）是跑在你自己电脑上的开源程序。你不在时，它用你自己的飞书或微信账号代答。你在聊天里说一句话，这个聊天就还给你。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，你随时能进去接手。"],
+    ["式神是什么？", "式神（Shikigami）是跑在你自己电脑上的开源程序。你不在时，它用你自己的飞书或微信账号代答。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，你随时能进去接手。"],
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用注册飞书应用，也不用拉机器人进群。同事还是在原来的聊天里找你。"],
     ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
     ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
@@ -105,7 +105,7 @@ export const en: typeof zh = {
   description: "Open source AI that answers Lark (Feishu) and WeChat from your own accounts while you are away. It sounds like you, and you can step into its session any time.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
-  h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and the chat is yours again.",
+  h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and it steps aside.",
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a Mac that stays awake.",
 
@@ -149,7 +149,7 @@ export const en: typeof zh = {
 
   holdH: "When unsure, it stops",
   hold: [
-    ["You speak up", "Say something in a chat and that chat is yours again. A draft that was not sent is cancelled."],
+    ["You speak up", "Write in a chat and it keeps quiet there for five minutes. A draft that was not sent is cancelled. Press Pause to keep the chat to yourself."],
     ["Not sure it arrived", "It pauses that chat until you look."],
     ["Production, deletions, spending", "The session asks you first. Tap 👍 or 👎 and the answer wakes it."],
     ["You want to see its replies first", "Turn on Trial. It writes drafts and sends none."],
@@ -163,7 +163,7 @@ export const en: typeof zh = {
   steps: [
     "Open a new Claude Code or Codex session and say what you need, for example “who is covered right now?”.",
     `To have chats answered, sign in to Lark CLI, OCS and Codex on a Mac, then install the service with the <a href="${doc("oncall.md")}">on-call guide</a>.`,
-    "Send yourself “Shikigami” and pick a test chat. Have somebody ask a question, let it answer, then write one line to take over.",
+    "Send yourself “Shikigami” and pick a test chat. Have somebody ask a question, let it answer, then write one line and it steps aside.",
   ],
 
   appH: "The switches sit in your menu bar", appP: "Open the window to see who is covered and what waits for your word. The Mac app needs macOS 13. On-call works without it too.",
@@ -183,7 +183,7 @@ export const en: typeof zh = {
 
   askH: "Questions",
   faq: [
-    ["What is Shikigami?", "Shikigami is an open source program that runs on your own computer. While you are away, it answers Lark (Feishu) or WeChat from your own account. Say a word in a chat and that chat is yours again. When something has to be looked up or fixed, a Claude Code or Codex session does it, and you can step into that session at any time."],
+    ["What is Shikigami?", "Shikigami is an open source program that runs on your own computer. While you are away, it answers Lark (Feishu) or WeChat from your own account. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. When something has to be looked up or fixed, a Claude Code or Codex session does it, and you can step into that session at any time."],
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no Lark app to register and no bot to add to a group. People write to you where they always did."],
     ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
     ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply, it hands the text to the AI tool you installed, which sends it to its model provider."],
