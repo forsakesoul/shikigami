@@ -19,7 +19,7 @@ import { migrate } from "./migrate.ts";
 import { claudeContext, claudeMemory, turnOver } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
-import { claimWatch, holder, isAuthError, moveSenders, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
+import { claimWatch, holder, isAuthError, moveSenders, moveWatches, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
 import {
   CHAT_ID_RE, LARK_CHAT, LARK_SENDER, MESSAGE_ID_RE, THREAD_ID_RE, larkCliPath, larkCliRunner,
   LARK_DEFAULT_INTERVAL_S, chatName, larkHookContext, larkHookSends, parseLarkJson, type LarkIdentity, type LarkMessage, type LarkRun,
@@ -33,7 +33,7 @@ import { restedSince } from "../../live.ts";
 import type { AutostartPlan } from "../../lan-autostart.ts";
 import type { PollerService } from "../../poller-service.ts";
 import {
-  liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
+  askOcs, spawnerOf, liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
 import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, skipsAck, wakesUs, type PartyPollDeps } from "./party/party.ts";
@@ -47,6 +47,8 @@ import type { Message } from "../types.ts";
 import { absentAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
+import { orphaned, tellOrphans } from "./orphans.ts";
+import { lastWord, unpause } from "./unpause.ts";
 import { lastTyped, pickTopic, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
 import { noMark } from "../../mark.ts";
@@ -64,7 +66,7 @@ const SIZES_MS = 60_000;
 /** A direct chat this long, beside so many other chats, is worth a session of its own. */
 const LONG_TALK = 5, MANY_CHATS = 2;
 
-export const LARK_SPEC = { value: ["allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots"], minPos: 1, maxPos: null } as const;
+export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots"], minPos: 1, maxPos: null } as const;
 
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
@@ -119,6 +121,7 @@ export function larkWake(lang: Locale): WakeCli {
       return me !== undefined && m !== undefined && wakesUs(msg, m, me, new Set([...p.mine, ...Object.keys(state.senders ?? {})]), [ids.bot].flat()[0]) !== null;
     },
     roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
+    spawner: spawnerOf,
     topic: async (env, m, typed, follower) => {
       if (unmark(typed.content ?? "") !== (typed.content ?? "") || readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
       const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [follower], sure: true });
@@ -175,7 +178,9 @@ export function larkWake(lang: Locale): WakeCli {
       });
       const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env), about: (x, told, w) => about(c.env, x, told, lang, w.chat), // it only reads direct chats
         allowWatch: (s, w, m) => !skipsAck(s, w.chat, m), roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
+        spawner: (owner) => spawnerOf(c.env, owner),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
+      await tellOrphans(c.env, lang, Date.now(), { tell: (text) => tell(new Desk(), text), title: (chat) => chatName(c.run, "user", chat, async () => me), log: c.log });
       const state = readState(c.env);
       const groups = party(state).members, solo = handed(state).filter((w) => !groups.some((m) => m.chat === w.chat));
       await refreshTabs(c.env, [...groups.map((m) => ({ ...m, paused: me !== undefined && held(state, m.chat, me) })), ...solo.map((w) => ({ chat: w.chat, owner: w.owner, ...(w.sole.name !== undefined ? { title: w.sole.name } : {}) }))], report.unread, {
@@ -203,8 +208,8 @@ export function larkWake(lang: Locale): WakeCli {
       const late = lateUnseen(state, Date.now());
       return {
         owners: p.members.map((m) => m.owner),
-        json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late },
-        lines: [...p.members.map((m) => memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state)), ...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id))],
+        json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late, unseen: orphaned(state) },
+        lines: [...p.members.map((m) => memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state)), ...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id)), ...orphaned(state).map((x) => larkMessages(lang).statusUnseen(x.owner, x.chat, x.ids.length))],
         needsAutostart: p.members.some((m) => m.keep === true),
       };
     },
@@ -233,7 +238,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
     migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
     party: [],
   };
@@ -337,6 +342,14 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
         return got === "go" ? { go: true } : { go: false, id: got.id };
       },
       stopped: (m) => tellStop(new Desk(), m.title, m.why),
+      unpause: async (chat) => {
+        const me = whoAmI(env), desk = new Desk();
+        desk.activeService = receiverRunning(); // it routes group messages by what is published
+        // Without a session it has to be the user's own terminal.
+        if (me.length === 0 && (!process.stdin.isTTY || !process.stdout.isTTY || env.CLAUDECODE !== undefined)) return false;
+        const typed = me.length === 0 ? undefined : lastWord(await askOcs(env, ["peek", me[0]!, "--last-human", "--json"]));
+        return unpause(desk, chat, lang, me.length === 0 ? {} : { session: me[0]!, typed }, (text) => tell(desk, text));
+      },
       resolveOwner: (explicit) => W.resolveOwner(explicit, L, env),
       selfUser: async (run) => (await selfIds(run)).user,
       followed: (run, chat) => nameAfterChat(run, chat, flag("to"), env, "user", true),
@@ -420,6 +433,21 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
       follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
       stopped: (chat, m) => me.length > 0 && stopped(chat, () => me, m), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
+    return;
+  }
+  if (sub === "watch" && parsed.flags.has("from")) {
+    const from = flag("from") ?? "", to = W.resolveOwner(flag("to"), L, env);
+    if (rest.length !== 0 || [...parsed.flags.keys()].some((k) => k !== "from" && k !== "to") || W.resolveOwner(from, L, env).toLowerCase() === to.toLowerCase()) throw new Error(L.usage);
+    const live = await liveAddresses(env);
+    if (live === null) throw new Error(H.noRoster);
+    const next = live.get(to.toLowerCase());
+    if (next === undefined) throw new Error(H.gone(to));
+    // A session that runs gives its watches away itself.
+    if (live.has(from.toLowerCase()) && !whoAmI(env).includes(from.toLowerCase())) { console.error(L.stillThere(from)); process.exitCode = 4; return; }
+    const moved = takeWatches(env, from, next || to);
+    console.log(L.moved(from, next || to, moved.watches, moved.chats.length, moved.chats.join(", ")));
+    if (moved.groups.length > 0) console.log(L.movedNotGroups(from, moved.groups.length, moved.groups.join(", ")));
+    if (moved.watches > 0) await W.reportPoller(L, env);
     return;
   }
   const owner = W.resolveOwner(flag("to"), L, env);
@@ -507,6 +535,19 @@ export async function unfit(args: readonly string[], known: string | undefined, 
   if (called) return slipText(lang, called, slips(text, called));
   const who = [...people][0]!, here = near.get(who), hits = misfits(text, here, recent.slice(0, 5).map((m) => m.content ?? ""));
   return hits.length === 0 ? null : misfitText(lang, recent.find((m) => m.sender!.id === who)?.sender?.name || who, here!, hits);
+}
+
+/** Everything a session waits for is another one's now, also direct chats it was given as a whole. The groups it follows are not. */
+export function takeWatches(env: NodeJS.ProcessEnv, from: string, to: string): { watches: number; chats: string[]; groups: string[] } {
+  const now = Date.now(), k = from.toLowerCase(), before = readState(env);
+  const own = before.watches.filter((w) => w.expires > now && w.owner.toLowerCase() === k);
+  for (const w of handed(before, now)) if (w.owner.toLowerCase() === k) moveHolder(env, w.chat, w.owner, to);
+  updateState(env, (s) => {
+    moveWatches(s, from, to);
+    for (const x of Object.values(s.orphans ?? {})) if (x.owner.toLowerCase() === k) x.items = [];
+    for (const o of Object.keys(s.parked)) if (o.toLowerCase() === k) delete s.parked[o];
+  });
+  return { watches: own.length, chats: [...new Set(own.map((w) => w.chat))], groups: party(before).members.filter((m) => m.owner.toLowerCase() === k).map((m) => m.chat) };
 }
 
 /** A new session beside this one: in Rex a tab of the same Rex session. Its rounds are not reported, it reports what matters itself. */

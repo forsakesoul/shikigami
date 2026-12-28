@@ -7,7 +7,7 @@
 // that on-call answers or that was handed over.
 import { chatPlatform } from "./platforms/index.ts";
 import type { ChatSource, CliRun, Message } from "./platforms/types.ts";
-import { claimOf, claimWatch, handedTo, messageTime, readState, SENT_KEEP_MS, updateState, wakeFor, whereIs, type Claim, type PollDeps, type WakeState } from "./wake.ts";
+import { claimOf, claimWatch, handedTo, heirOf, messageTime, noteOrphan, readState, SENT_KEEP_MS, updateState, wakeFor, whereIs, type Claim, type PollDeps, type WakeState } from "./wake.ts";
 
 export const LATE_MS = 10 * 60_000;
 /** Chats read after one list. The others wait for the next one. */
@@ -97,9 +97,10 @@ async function lookAt(deps: LateDeps, source: ChatSource, chat: string, last: La
     if (deps.roster !== undefined && live === null) return again();
     const there = whereIs(env, claim, live, now());
     if (there === "hold") return again();
-    const next = there === "here" ? claim.owner : others.find((o) => live?.has(o.toLowerCase()));
+    const next = there === "here" ? claim.owner : others.find((o) => live?.has(o.toLowerCase())) ?? await heirOf(claim.owner, live, deps.spawner);
     if (next === undefined) {
       unseen = { owner: claim.owner, id: messages.at(-1)!.message_id!, at: now() };
+      updateState(env, (s) => { for (const m of messages) noteOrphan(s, m, claim.owner, chat, true, now()); });
       deps.log("late answer " + unseen.id + " in " + chat + ": " + claim.owner + " is closed and nobody else wrote there");
       continue;
     }

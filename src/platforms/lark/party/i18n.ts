@@ -203,7 +203,8 @@ const en = {
     (hourly ? "in the last hour (limit " + limit + " an hour" + (resumes !== null ? "; the next one can go at " + new Date(resumes).toLocaleTimeString() : "") + "). Tell the user; it resumes by itself, or with: shikigami lark party resume " + chat + ". If the user wants more here: shikigami lark party limit " + chat + " <1-60>|off"
       : "in a row (limit " + limit + "). Ask the user; it resumes when they speak in the group, or with: shikigami lark party resume " + chat),
   partyResumed: (chat: string) => "shikigami lark: goes on in " + chat + ": messages wake the session and it can send. The count starts again",
-  partyPausedByUser: "shikigami lark: not sent: the user paused this group (on-call tab, or \"take back\"). Only they start it again there. Tell them in this session if something cannot wait.",
+  partyPausedByUser: "shikigami lark: not sent: the user paused this group (on-call tab, or \"take back\"). They start it again there. If they told you in this session to go on: party resume <chat>. If something cannot wait, tell them in this session.",
+  partyResumeNot: (chat: string) => "shikigami lark: still paused, nothing changed: " + chat + ". The user paused this group. A session can end that only right after the user typed in it that the group should go on, and only for a group that a session follows. A message from another session does not count. Ask them to say so here, or to press Resume on the on-call tab.",
   partyRests: (until: string) => "shikigami lark: not sent: the user wrote in this group just now, so it is theirs until " + until + ". Then it goes on by itself, and messages that came meanwhile wake you. Look at what they said before you write. If they told you in this session to send exactly this now: the same command with --now. To go on with the whole group: party resume <chat>. To correct something you said there, do not wait: party send <chat> --fix <om_id of your message> -- <text>.",
   partyStoodIn: "shikigami lark: not sent: on-call answers this message, because this session could not be reached when it came",
   partyFixWhat: "shikigami lark: --fix takes the om_id of a message this machine's agent sent in the group, without --reply-to",
@@ -357,7 +358,8 @@ const zh: typeof en = {
     (hourly ? "最近一小时在这个群里发了 " + count + " 条（每小时上限 " + limit + " 条" + (resumes !== null ? "，" + new Date(resumes).toLocaleTimeString() + " 后能发下一条" : "") + "）。跟用户说一声；到时自动恢复，或者运行：shikigami lark party resume " + chat + "。用户想放宽就运行：shikigami lark party limit " + chat + " <1-60>|off"
       : "已经在这个群里连续发了 " + count + " 条（上限 " + limit + "）。先问用户；用户在群里说话后自动恢复，或者运行：shikigami lark party resume " + chat),
   partyResumed: (chat) => "shikigami lark: " + chat + " 继续：有消息会叫醒会话，也能发。连发计数重新开始",
-  partyPausedByUser: "shikigami lark: 没发出去：用户暂停了这个群（值班标签，或者「我来接手」）。只有用户能在那里恢复。事情等不了，就在这个会话里告诉用户。",
+  partyPausedByUser: "shikigami lark: 没发出去：用户暂停了这个群（值班标签，或者「我来接手」）。用户可以在那里恢复。用户在这个会话里让你继续，就用 party resume <chat>。事情等不了，就在这个会话里告诉用户。",
+  partyResumeNot: (chat) => "shikigami lark: 还是暂停，没有改动：" + chat + "。这个群是用户暂停的。用户刚在这个会话里打字说了继续，会话才能解除，而且这个群要有会话在跟。别的会话转述的不算。请用户在这里说一声，或者在值班标签里点恢复。",
   partyRests: (until) => "shikigami lark: 没发出去：用户刚在群里说了话，" + until + " 前由用户自己来。到点自动继续，期间的消息那时会叫醒你。发之前先看用户说了什么。用户在这个会话里让你现在就发这一条，同一条命令加 --now；让你整个群都继续，用 party resume <chat>。要更正你自己在群里说过的话，不用等：party send <chat> --fix <你那条的 om_id> -- <正文>。",
   partyStoodIn: "shikigami lark: 没发出去：这条消息来的时候会话不在，值班已经接手回复",
   partyFixWhat: "shikigami lark: --fix 后面写本机 agent 在这个群里发过的那条消息的 om_id，不能同时用 --reply-to",
@@ -406,7 +408,7 @@ export type PartyMessages = typeof en;
 type Rule = "partyNoticeOnly" | "partyQuiet" | "partyUnmarked" | "partyMarked" | "partyBrief" | "partyRemind" | "partySilent" | "partyOnly"
   | "partyOnlyTrusted" | "partyKnow" | "partyPerson" | "partyPersonAgain" | "partyWorn" | "partyWords" | "partyToAll" | "partyBadFlag" | "partyWhose" | "partyRequest" | "partyCommit" | "partyThirdPerson" | "partyDenies"
   | "partySlop" | "partyTooLong" | "partySameWords" | "partyHeld" | "partyAsked" | "partyDecided" | "partyShare"
-  | "partyPausedByUser" | "partyRests" | "partyStoodIn" | "partyFixWhat" | "partyFixOnce" | "partyHalt" | "partyReactsMany" | "partyReactsSame" | "partyLoopLeft" | "partyClaimed" | "partyReactOwn";
+  | "partyPausedByUser" | "partyResumeNot" | "partyRests" | "partyStoodIn" | "partyFixWhat" | "partyFixOnce" | "partyHalt" | "partyReactsMany" | "partyReactsSame" | "partyLoopLeft" | "partyClaimed" | "partyReactOwn";
 type ForPeople = Omit<PartyMessages, Rule>;
 const L = "shikigami lark: ";
 const ja: ForPeople = {

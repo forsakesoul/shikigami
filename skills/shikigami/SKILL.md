@@ -34,6 +34,7 @@ that is not shown here.
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami lark oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
+| What a closed session was waiting for ("take over what claude-… watched") | `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
 | One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`; the chat stays with you |
 | A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring |
@@ -275,6 +276,7 @@ shikigami lark oncall ask --final '<what cannot be undone>' '<what you want to d
   `party read <oc_chat> <om_id>`. Pictures there show as `[Image: img_…]`: `lark-cli im +messages-resources-download`.
   Put long details that only one person needs in a topic with `--reply-to <om_id> --topic`, and keep the answer in the group.
 - Standing groups have no message limit. `party limit <chat> <n>|off`, `party resume` after a stop, and `--takeover` from another session: when the user says so.
+- The user paused a group and now says in your session that it goes on: `party resume <chat>`. It works only right after they typed that to you, and they are told. Exit 1: still paused, so say that and do not try to send.
 - `shikigami lark oncall uninstall` and `shikigami lark stop` end it for every chat. Prefer the narrow command.
 
 ## Restarting a session

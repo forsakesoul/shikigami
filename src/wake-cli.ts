@@ -84,6 +84,8 @@ export interface WakeText extends NoteText {
   statusWhoFailed: string;
   statusContext: (owner: string, tokens: number, big: boolean, start?: number | null) => string;
   statusOwnerGone: (owner: string, gone: boolean, held: { count: number; since: string } | null) => string;
+  /** Messages that a closed session still watches. */
+  statusWatchesGone?: (owner: string, n: number, chats: number) => string;
   authFailed: (detail: string) => string;
 }
 
@@ -115,6 +117,8 @@ export interface WakeCli {
   grouped?: import("./wake.ts").PollDeps["grouped"];
   /** Which sessions run: a reply to what a closed one sent goes to another. */
   roster?(env: NodeJS.ProcessEnv, need: readonly string[]): Promise<import("./wake.ts").Roster>;
+  /** Which session opened this one. */
+  spawner?(env: NodeJS.ProcessEnv, owner: string): Promise<string | undefined>;
   /** Text in the user's language. */
   L: WakeText;
   /** The platform's CLI, or null when it is not installed. */
@@ -167,11 +171,27 @@ export function platformAutostartPlan(id: string, env: NodeJS.ProcessEnv, platfo
   return autostartPlan(platform, selfCommand(), env, home, service);
 }
 
+const spawners = { at: 0, map: new Map<string, string>() };
+/** The session that opened this one with `ocs spawn`, as far as ocs knows. */
+export async function spawnerOf(env: NodeJS.ProcessEnv, owner: string): Promise<string | undefined> {
+  if (Date.now() - spawners.at > 30_000) {
+    spawners.map = readSpawned(await askOcs(env, ["spawned", "--all", "--json"]));
+    spawners.at = Date.now();
+  }
+  return spawners.map.get(owner.toLowerCase());
+}
+export function readSpawned(out: string | null): Map<string, string> {
+  try {
+    const list = JSON.parse(out ?? "[]") as { address?: unknown; spawner?: unknown }[];
+    return new Map(list.flatMap((x) => (typeof x.address === "string" && typeof x.spawner === "string" ? [[x.address.toLowerCase(), x.spawner] as const] : [])));
+  } catch { return new Map(); }
+}
+
 /** Runs `ocs who --json`; null when it failed. */
-export function askOcs(env: NodeJS.ProcessEnv): Promise<string | null> {
+export function askOcs(env: NodeJS.ProcessEnv, args: readonly string[] = ["who", "--json"]): Promise<string | null> {
   return new Promise((resolve) => {
     let out = "";
-    const child = spawn("ocs", ["who", "--json"], { env: cleanEnvironment(env, "ocs"), stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn("ocs", [...args], { env: cleanEnvironment(env, "ocs"), stdio: ["ignore", "pipe", "ignore"] });
     const finish = (value: string | null) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { child.kill("SIGTERM"); finish(null); }, 30_000);
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
@@ -358,7 +378,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     }
     if (json) {
       console.log(JSON.stringify({ poller, watches: live.length, autostart, ...extra.json,
-        notRunning: running === null ? null : missing, parked, contexts, contextStarts }));
+        notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, contexts, contextStarts }));
       return;
     }
     console.log(poller === null ? L.pollerOff : L.pollerUp(poller.pid) + (poller.lastError ? " — " + poller.lastError : ""));
@@ -366,7 +386,14 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     // The login item exists but the manager has it unloaded: it will not start the poller, not even at login (#134).
     if (autostart === "on" && plan !== null && typeof process.getuid === "function" && pollerService(plan, process.platform, process.getuid())?.loaded?.() === false) console.log(L.statusNotLoaded);
     console.log(live.length === 0 ? L.none : "shikigami " + P.id + ": " + live.length + " watched message(s)");
-    for (const w of live) console.log(watchLine(w));
+    const apart = L.statusWatchesGone !== undefined;
+    for (const w of live) if (!apart || !missing.includes(w.owner)) console.log(watchLine(w));
+    if (apart) for (const owner of missing) {
+      const own = live.filter((w) => w.owner === owner);
+      if (own.length === 0) continue;
+      console.log(L.statusWatchesGone!(owner, own.length, new Set(own.map((w) => w.chat)).size));
+      for (const w of own) console.log("  " + watchLine(w));
+    }
     for (const line of extra.lines) console.log(line);
     if (running === null && owners.length > 0) console.log(L.statusWhoFailed);
     for (const [owner, tokens] of Object.entries(contexts)) {
@@ -601,7 +628,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
-    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, mayBe: L.mayBe, senderGone: L.senderGone, picked: L.picked, byHand: L.byHand };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     let lastActive = Date.now();
     let idsAt = Date.now();
@@ -616,7 +643,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (began - idsAt > own.again) { own = knownIds(own.ids, await cli.selfIds(run)); idsAt = began; }
         try {
           const report = await pollOnce({
-            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster,
+            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
             topic: cli.topic && ((m, typed, follower) => cli.topic!(env, m, typed, follower)),
             text,
             deliver,

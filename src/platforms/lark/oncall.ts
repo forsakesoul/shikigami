@@ -630,7 +630,7 @@ export class Desk {
     if (this.activeService) this.announce(next);
     updateState(process.env, (s) => {
       const c = control(s);
-      if (c) c.held = c.held.filter((x) => x !== chat);
+      if (c) { c.held = c.held.filter((x) => x !== chat); c.excluded = c.excluded.filter((x) => x !== chat); }
     });
   }
   rooms() {

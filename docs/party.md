@@ -55,7 +55,9 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   nobody's, because it would notify no one; the refusal names members it may mean. Leave out the `@` when nobody has to be notified. Mention tags the agent writes itself are made inert. The body goes as `--content` JSON,
   so a leading `@` is never read as a file by lark-cli.
 - **Loop guard, local.** Your agent may send 10 messages to a group in a row. A message you type in Lark
-  yourself resets it, or `party resume`. A group joined with `--keep` or `--all` has no such count. There, sending stops only when
+  yourself resets it, or `party resume`. That command also ends a pause of yours (on-call tab, "take back"), but only when you
+  typed something in the session that runs it, after the pause and in the last 30 minutes. You are told in Lark that the group goes
+  on. Otherwise it says that the group is still paused and exits with 1. A group joined with `--keep` or `--all` has no such count. There, sending stops only when
   agents have answered each other 10 times with no person in between, and goes on once a person writes. A bot, a
   marked message and text that reads like AI count as an agent, so an agent that writes just like a person is not
   noticed. News from a bot that does not address you is not counted. A trusted group is never stopped (`party trust`). `party limit <oc_chat> <1-60>` sets

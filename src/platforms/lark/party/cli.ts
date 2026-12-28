@@ -51,6 +51,8 @@ export interface PartyCore {
   dropHeld?: (chat: string) => void;
   /** Sending has stopped in a group: tell the user. */
   stopped?: (m: { chat: string; title: string; why: "loop" | "limit" | "row" }) => Promise<void>;
+  /** End a pause that the user set, if they said so in this session; false: still paused. */
+  unpause?: (chat: string) => Promise<boolean>;
   /** Ask the user in their own terminal; null when there is none (an agent's shell). Tests pass their own. */
   confirm?: (question: string) => string | null;
 }
@@ -178,6 +180,8 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     }
     if (action === "resume") {
       if (rest.length !== 2) throw new Error(L.usage);
+      const paused = control(readState(env))?.excluded.includes(chat) === true;
+      if (paused && (!party(readState(env)).members.some((m) => m.chat === chat) || (await core.unpause?.(chat)) !== true)) { console.error(L.partyResumeNot(chat)); process.exitCode = 1; return; }
       resumeParty(chat, env);
       console.log(L.partyResumed(chat));
       return;
