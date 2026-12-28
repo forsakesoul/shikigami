@@ -7,9 +7,9 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import type { Answer, Asker, Refusal } from "../../confined.ts";
+import { secretive } from "../../secretive.ts";
 import { acquireLock } from "../../store.ts";
 import { platformDir } from "../../wake.ts";
-import { secretive } from "../lark/memory.ts";
 import type { CliRun } from "../types.ts";
 import { accounts, day, inboxSince, isObject, line, mailId, mailJson, mailRefs, mailThread, sentPath, showAll, type Json, type MailAccount } from "./chat.ts";
 
