@@ -1,0 +1,68 @@
+package words
+
+import "github.com/leeguooooo/shikigami/app/desk"
+
+// Notify is what the app says of its notifications. What they say themselves
+// comes from the service.
+type Notify struct {
+	Title                                           string
+	Decide, DecideSub, Fault, FaultSub, FYI, FYISub string
+	How                                             map[desk.How]string
+	Lark, LarkSub, Quiet, QuietSub, NeverQuiet      string
+	From, To, Try, TrySub, TryIt, Tried             string
+	Denied, DeniedSub, Allow                        string
+	// Yes and No are the buttons on a notification.
+	Yes, No string
+}
+
+var notifyZh = Notify{
+	Title:  "通知",
+	Decide: "要你定", DecideSub: "会话在等你点头。答了才撤，不会自己消失",
+	Fault: "出事了", FaultSub: "值班停了、登录过期、消息没发出去。同一件只报一次，好了自动撤",
+	FYI: "告诉一声", FYISub: "对方回了、跟进结束了。不用你做什么",
+	How:  map[desk.How]string{desk.Banner: "弹出来", desk.List: "只进通知中心", desk.Never: "不要"},
+	Lark: "人不在时发飞书", LarkSub: "离开 Mac，或者 5 分钟没理，要你定的和出事的发到飞书。告诉一声的不发",
+	Quiet: "安静时间", QuietSub: "这段时间能等的不响，早上再说", NeverQuiet: "没有安静时间，随时会响", From: "从几点", To: "到几点",
+	Try: "试一下", TrySub: "看看通知能不能弹出来", TryIt: "发一条试试", Tried: "发出去了，看屏幕右上角",
+	Denied: "macOS 没让式神弹通知", DeniedSub: "要你定的事只能发到飞书。去系统设置里允许，马上就好", Allow: "去允许",
+	Yes: "同意", No: "不同意",
+}
+
+var notifyEn = Notify{
+	Title:  "Notifications",
+	Decide: "Your decision", DecideSub: "A session waits for your yes. It is taken away once you answered",
+	Fault: "Something broke", FaultSub: "On-call stopped, a sign-in expired, a message did not go out. Told once, and gone when it works again",
+	FYI: "For your information", FYISub: "Somebody answered, a follow-up ended. Nothing to do",
+	How:  map[desk.How]string{desk.Banner: "Show", desk.List: "List only", desk.Never: "Off"},
+	Lark: "Use Lark when I am away", LarkSub: "Decisions and faults go to Lark when you left the Mac, or did not react for 5 minutes. The rest never does",
+	Quiet: "Quiet hours", QuietSub: "What can wait makes no sound then and comes in the morning", NeverQuiet: "Never quiet: it may ring at any hour", From: "From", To: "To",
+	Try: "Try it", TrySub: "See whether notifications come up", TryIt: "Send one", Tried: "Sent. Look at the top right of the screen",
+	Denied: "macOS does not show Shikigami’s notifications", DeniedSub: "Decisions can only reach you in Lark. Allow notifications in System Settings", Allow: "Allow…",
+	Yes: "Agree", No: "Refuse",
+}
+
+var notifyJa = Notify{
+	Title:  "通知の設定",
+	Decide: "判断してほしいこと", DecideSub: "セッションが返事を待っています。答えると消えます",
+	Fault: "問題が起きたとき", FaultSub: "当番の停止、ログイン切れ、送信の失敗。同じことは 1 回だけ、直れば自動で消えます",
+	FYI: "お知らせ", FYISub: "返事が来た、フォローが終わったなど。対応は不要です",
+	How:  map[desk.How]string{desk.Banner: "表示する", desk.List: "通知センターのみ", desk.Never: "なし"},
+	Lark: "離席中は Lark に送る", LarkSub: "Mac を離れているとき、または 5 分反応がないとき、判断と問題だけを Lark に送ります",
+	Quiet: "静かな時間", QuietSub: "急がないものは音を出さず、朝に知らせます", NeverQuiet: "静かな時間はありません。いつでも鳴ります", From: "開始", To: "終了",
+	Try: "試す", TrySub: "通知が表示されるか確かめます", TryIt: "1 件送る", Tried: "送りました。画面の右上を見てください",
+	Denied: "macOS が式神の通知を許可していません", DeniedSub: "判断してほしいことは Lark にしか届きません。システム設定で許可してください", Allow: "許可する…",
+	Yes: "承認", No: "却下",
+}
+
+var notifyEs = Notify{
+	Title:  "Notificaciones",
+	Decide: "Decides tú", DecideSub: "Una sesión espera tu sí. Se quita cuando respondes",
+	Fault: "Algo falló", FaultSub: "La guardia se paró, caducó una sesión, no salió un mensaje. Se avisa una vez y se quita al arreglarse",
+	FYI: "Para que lo sepas", FYISub: "Alguien respondió, terminó un seguimiento. No hay que hacer nada",
+	How:  map[desk.How]string{desk.Banner: "Mostrar", desk.List: "Solo en la lista", desk.Never: "No"},
+	Lark: "Usar Lark si no estoy", LarkSub: "Las decisiones y los fallos van a Lark si dejaste el Mac o no reaccionas en 5 minutos. Lo demás, nunca",
+	Quiet: "Horas de silencio", QuietSub: "Lo que puede esperar no suena y llega por la mañana", NeverQuiet: "Sin silencio: puede sonar a cualquier hora", From: "Desde", To: "Hasta",
+	Try: "Probar", TrySub: "Comprueba si aparecen las notificaciones", TryIt: "Enviar una", Tried: "Enviada. Mira arriba a la derecha de la pantalla",
+	Denied: "macOS no muestra las notificaciones de Shikigami", DeniedSub: "Las decisiones solo te llegan por Lark. Permítelas en Ajustes del Sistema", Allow: "Permitir…",
+	Yes: "Aceptar", No: "Rechazar",
+}

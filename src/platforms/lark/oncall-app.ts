@@ -341,7 +341,7 @@ export class AppSession {
     return new Notices(this.desk, {
       now: this.deps.now, say, locked: () => locked(this.deps.run), here: () => atMac(this.deps.run), stopped: () => this.fault() === "stopped",
       name: (owner) => this.sessionName(owner), person: (a) => (a.message_for ? this.peerOf(a.message_for.chat) : undefined),
-      face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpe?g)$/.test(f) ? join(facesDir(this.desk), f) : undefined; },
+      face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpg)$/.test(f) ? f : undefined; },
       locale: () => this.locale ?? localeOf(this.desk.get("locale")),
     });
   }
