@@ -197,6 +197,18 @@ test("a group message about a project wakes the session with who has it", async 
   await pollParty({ env, now: () => Date.now(), log: () => {}, text: partyNoteText("en"), selfUser: ME, run: async () => ({ code: 0, stdout: JSON.stringify({ ok: true, data: { messages } }), stderr: "" }), deliver: async (_o, note) => { woken.push(note); return 0; } });
   expect(woken).toHaveLength(1);
   expect(woken[0]).toContain("the noted duties (? = read out of chats, not confirmed): karl: Shop · Backend.");
+  // The session has it in its context now, until it changes.
+  const again = async (n: number) => {
+    messages.push({ ...messages[0]!, message_id: "om_ask0000" + n, content: "@me the Shop is still down", message_position: String(n) });
+    await pollParty({ env, now: () => Date.now(), log: () => {}, text: partyNoteText("en"), selfUser: ME, run: async () => ({ code: 0, stdout: JSON.stringify({ ok: true, data: { messages } }), stderr: "" }), deliver: async (_o, note) => { woken.push(note); return 0; } });
+  };
+  await again(2);
+  expect(woken).toHaveLength(2);
+  expect(woken[1]).not.toContain("noted duties");
+  await know(desk, ["add", "lin", "--project", "Shop", "--area", "ops"]);
+  await again(3);
+  expect(woken[2]).toContain("lin: Shop");
+  expect(woken[2]).not.toContain("karl: Shop");
 });
 
 test("the line about whose it is fits into the longest wake", () => {

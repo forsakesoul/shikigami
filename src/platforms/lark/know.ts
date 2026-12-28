@@ -665,16 +665,28 @@ function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: Trait[],
     } finally { db.close(); }
   } catch { return null; }
 }
-/** For a wake: a line about each writer that this session has not been told yet, and what to note as told. */
+const changed = (line: string | undefined, name: string, lang: Locale): string => ({
+  zh: line === undefined ? name + "：之前告诉你的资料已经去掉，别再用。" : "资料变了，以这条为准：" + line,
+  en: line === undefined ? name + ": what you were told about them no longer holds." : "Changed since you were told, this holds now: " + line,
+  ja: line === undefined ? name + "：以前伝えた情報は取り消されました。使わないでください。" : "情報が変わりました。こちらが最新です：" + line,
+  es: line === undefined ? name + ": lo que se te dijo ya no vale." : "Ha cambiado, ahora vale esto: " + line,
+})[lang];
+/** For a wake: a line about each writer that this session has not been told yet or that changed since, and what to note as told. */
 export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now()): { lines: string[]; tells: string[] } {
   return outside(env, (list, traits) => {
     const lines: string[] = [], tells: string[] = [];
     let unknown = false;
     if (!traits.some((t) => t.who !== ME)) return { lines, tells }; // nobody asked for any of this
     for (const who of [...new Set(writers)].slice(0, 3)) {
-      const c = cardOf(traits, who, now), line = cardLine(c, tagsOf(list, who, now), lang), k = "who:" + who + ":" + Bun.hash(line).toString(36);
+      const c = cardOf(traits, who, now), tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);
+      // That a guess became certain is no news.
+      const plain = cardLine({ ...c, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w, { ...c[w], sure: true }]] : []))) }, tags, lang), slot = "who:" + who + ":", k = slot + Bun.hash(plain).toString(36);
       if (c.near === undefined) unknown = true;
-      if (line !== "" && !told.includes(k)) { lines.push(line.slice(0, 160)); tells.push(k); }
+      if (told.includes(k)) continue;
+      const before = told.some((x) => x.startsWith(slot));
+      if (line === "" && !before) continue;
+      lines.push(before ? changed(line === "" ? undefined : line.slice(0, 160), clean(c.name).slice(0, 30) || who, lang) : line.slice(0, 160));
+      tells.push(k);
     }
     if (unknown && !told.includes("place")) { lines.push(unknownPlace(lang)); tells.push("place"); }
     return { lines, tells };
