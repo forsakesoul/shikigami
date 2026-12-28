@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.3.0
+
+- A page for the people you know: a graph of whom you know directly and through whom the others are, a list, the organisation, and a card for each person. Work, private life and fans are kept apart.
+- Say it in one sentence ("Lin on WeChat is my mother"), or click a line to change it. Every change can be taken back. Needs shikigami 0.54.0.
+
 ## 0.2.9
 
 - Times are shown on the clock of this Mac. They were in UTC, so "next look" on the Douyin page was hours off.
