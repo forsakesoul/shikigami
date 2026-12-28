@@ -404,9 +404,11 @@ function trustLine(messages: LarkMessage[], member: PartyMember, T: PartyNoteTex
 }
 
 /** Who is responsible for what the messages are about, when the user's notes say so. */
-function dutyLine(text: string, deps: Pick<PartyPollDeps, "env" | "text">): string | undefined {
-  const { whose, lang } = deps.text, people = whose === undefined ? [] : concerned(deps.env, text, lang ?? "en");
-  return whose === undefined || people.length === 0 ? undefined : whose(clip(people.join("; "), 400));
+function dutyLine(text: string, deps: Pick<PartyPollDeps, "env" | "text">, told: readonly string[]): { line?: string; tells: string[] } {
+  const { whose, lang } = deps.text, key = (x: string) => "duty:" + Bun.hash(x.replace(/\?$/, "")).toString(36);
+  // What the session has in its context already is not said again.
+  const people = whose === undefined ? [] : concerned(deps.env, text, lang ?? "en").filter((x) => !told.includes(key(x)));
+  return whose === undefined || people.length === 0 ? { tells: [] } : { line: whose(clip(people.join("; "), 400)), tells: people.map(key) };
 }
 
 export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeKind, T: PartyNoteText, brief = false, people: Trusted | null = null): string {
@@ -912,14 +914,15 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const brief = deps.text.brief !== undefined && said.includes(rules), hinted = said.includes(hint) ? undefined : investigationHint(member.chat, deps.env);
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const about = whoLines(deps.env, items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])), said, deps.text.lang ?? "en", deps.now());
-  tells.push(...about.tells);
+  const duty = dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps, said);
+  tells.push(...about.tells, ...duty.tells);
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
   // Nothing says that these are for this session, except that it follows the group.
   const open = items.filter((x) => x.message.sender_gone === undefined && !(typeof x.message.reply_to === "string" && ownClaim(deps, member, x.message.reply_to)));
   const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const code = await deps.deliver(member.owner, partyBatchNote(items, member, text, brief, people, kept), kept);
   const retry = code === null || code === 1;
