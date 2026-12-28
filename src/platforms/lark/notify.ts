@@ -46,7 +46,7 @@ export function asleep(at: number, desk?: Desk): boolean {
 
 export const APP = "com.leeguooooo.shikigami.app";
 /** How long the app has to say that it showed something: when it runs, and when it has to start first. */
-const SHOW_MS = 10_000, START_MS = 30_000, LAUNCH_MS = 10 * 60_000, AGAIN_MS = 60_000, TRIES = 3;
+const SHOW_MS = 10_000, START_MS = 30_000, LAUNCH_MS = 10 * 60_000, AGAIN_MS = 60_000, TRIES = 3, MISSED_MS = 5 * 60_000;
 const DAY = 86_400_000, STALE_MS = DAY / 2, KEEP_MS = 7 * DAY;
 
 const key = (id: string) => "notice:" + id;
@@ -109,9 +109,11 @@ export async function carry(desk: Desk, at = Date.now()): Promise<void> {
   const how = choice(desk);
   for (const n of notices(desk)) {
     if (at - n.at > KEEP_MS || (n.tier === "fyi" && !n.sent && at - n.at > STALE_MS)) { forgetNotice(desk, n.id); continue; }
-    if (n.tier !== "fault" || n.over || n.seen || n.shown || n.larked || !how.lark) continue;
+    if (n.tier !== "fault" || n.over || n.seen || n.larked || !how.lark) continue;
+    // Do Not Disturb hides it, and macOS says that it was shown: what nobody clicked goes to Lark, like a request.
+    if (n.shown && at - n.shown < MISSED_MS) continue;
     const tries = n.tries ?? 0;
-    if (tries >= TRIES || (n.to === "mac" && reached(desk, n.id, at) !== "failed") || asleep(at, desk) || at - (n.tried ?? 0) < AGAIN_MS) continue;
+    if (tries >= TRIES || (n.to === "mac" && !n.shown && reached(desk, n.id, at) !== "failed") || asleep(at, desk) || at - (n.tried ?? 0) < AGAIN_MS) continue;
     amend(desk, n.id, { to: "lark", tries: tries + 1, tried: at });
     const sent = await toSelf(desk, n.text).catch(() => undefined);
     if (sent !== undefined) amend(desk, n.id, { larked: at });

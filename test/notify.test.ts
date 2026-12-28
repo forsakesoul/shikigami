@@ -77,7 +77,7 @@ test("three kinds: a decision and a fault come up with a sound, the rest only go
   ack();
   here = false;
   await tell(desk, "又回了", { tier: "fyi", title: "小林" });
-  await carry(desk, now + HOUR);
+  await carry(desk, now + 4 * MIN);
   expect(sent).toEqual([]);
   await tell(desk, "登录过期了", { tier: "fault", title: "飞书" });
   expect(sent.map((x) => x.text)).toEqual(["登录过期了"]);
@@ -163,6 +163,18 @@ test("several at once make one notification that follows how many are left", asy
   expect(gone()).toEqual(["ask:" + first.id]);
 });
 
+test("a fault that nobody clicked goes to Lark after five minutes: Do Not Disturb may have hidden it", async () => {
+  for (const id of ["a", "b", "c"]) await tell(desk, "出事 " + id, { id, tier: "fault", title: "值班" });
+  await n.look();
+  ack();
+  n.opened("b");
+  clear(desk, "c");
+  await carry(desk, now + 4 * MIN);
+  expect(sent).toEqual([]);
+  await carry(desk, now + 6 * MIN); await carry(desk, now + HOUR);
+  expect(sent.map((x) => x.text)).toEqual(["出事 a"]);
+});
+
 test("at night a fault makes no sound on the Mac and waits for the morning in Lark; other hours can be set", async () => {
   const night = new Date(2026, 11, 24, 23, 30).getTime(), morning = new Date(2026, 11, 25, 8, 1).getTime();
   at(night);
@@ -175,11 +187,11 @@ test("at night a fault makes no sound on the Mac and waits for the morning in La
   await carry(desk, night + HOUR);
   expect(sent).toEqual([]);
   await carry(desk, morning);
-  expect(sent.map((x) => x.text)).toEqual(["值班停了"]);
+  expect(sent.map((x) => x.text)).toEqual(["抖音要重新登录", "值班停了"]);
   expect([choose(desk, "from", "9"), choose(desk, "to", "9")]).toEqual([true, true]); // never quiet
   at(night);
   await tell(desk, "又停了", { id: "z", tier: "fault", title: "值班" });
-  expect(sent).toHaveLength(2);
+  expect(sent).toHaveLength(3);
 });
 
 test("an app that is not there is started once, behind everything, and Lark gets it when it does not answer", async () => {

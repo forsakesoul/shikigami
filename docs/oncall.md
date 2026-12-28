@@ -271,7 +271,7 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
 - macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
 - Three or more that wait make one notification. On a locked screen it only says how many wait.
-- If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it.
+- If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it. A decision or a fault that you leave for five minutes goes to Lark too, as Do Not Disturb may have hidden it.
 - Between 23:00 and 8:00 what can wait makes no sound. A Focus mode of the Mac is respected.
 - **Settings > Notifications** in the app: how each kind comes, whether Lark is used when you are away, the quiet hours, and a button to try it. When macOS does not allow notifications, this page and the Overview say so and open the right page of System Settings.
 - A session can add one sentence for the notification: `oncall ask --short 'Restart the test server, about a minute' '<the whole request>'`. Without it the first sentence is taken.
