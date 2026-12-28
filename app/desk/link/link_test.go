@@ -73,6 +73,12 @@ func fake(kind string) {
 				say(`{"event":"state","state":{"version":%q}}`, m.Locale)
 				continue
 			}
+			if kind == "notices" && strings.Contains(in.Text(), `"notifies":true`) {
+				say(`{"id":%d,"ok":{"protocol":1,"can":["pause"]}}`, m.ID)
+				say(`{"event":"notify","notice":{"id":"n1","title":"标题","text":"正文","list":false,"sound":true,"buttons":true,"group":"g","image":"x.png"}}`)
+				say(`{"event":"unnotify","ids":["n0","n2"]}`)
+				continue
+			}
 			switch kind {
 			case "newer":
 				say(`{"id":%d,"error":"protocol","message":"This is protocol 9"}`, m.ID)
@@ -102,6 +108,8 @@ func fake(kind string) {
 				}
 			case "hold":
 				say(`{"id":%d,"error":"%s","message":""}`, m.ID, m.Act["id"])
+			case "nt-open":
+				say(`{"id":%d,"ok":{"page":"home","ask":%q}}`, m.ID, m.Act["id"])
 			case "off":
 				os.Exit(1)
 			default:
@@ -113,6 +121,9 @@ func fake(kind string) {
 			} else {
 				say(`{"id":%d,"error":"expired","message":""}`, m.ID)
 			}
+		case "notified":
+			say(`{"id":%d,"ok":{}}`, m.ID)
+			say(`{"event":"unnotify","ids":[%q]}`, in.Text())
 		case "phones":
 			say(`{"id":%d,"ok":{}}`, m.ID)
 			if strings.Contains(in.Text(), `"error":"no network"`) {
@@ -128,6 +139,13 @@ func fake(kind string) {
 }
 
 func start(t *testing.T, kind string) *Client {
+	c := prepare(t, kind)
+	c.Start()
+	t.Cleanup(c.Close)
+	return c
+}
+
+func prepare(t *testing.T, kind string) *Client {
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -138,8 +156,6 @@ func start(t *testing.T, kind string) *Client {
 	c.Locate = func() (Command, error) {
 		return Command{Args: []string{self}, Env: env("FAKE", kind, "FAKE_FILE", file)}, nil
 	}
-	c.Start()
-	t.Cleanup(c.Close)
 	return c
 }
 

@@ -26,7 +26,7 @@ function setup(t: Target) {
   const api = new OncallApi("ou_me");
   const desk = new Desk(api, tempDir("oncall-unread-"));
   const plan: Plan = { owner: "ou_me", epoch: "one", allSince: 0, targets: { [t.chat]: t }, excluded: [] };
-  desk.set("plan", plan); desk.set("locale", "zh");
+  desk.set("plan", plan); desk.set("locale", "zh"); desk.set("notify", { from: 0, to: 0 }); // at any hour
   let messages: LarkMessage[] = [];
   api.read = async () => ({ messages, has_more: false });
   api.identity = () => "ou_me";

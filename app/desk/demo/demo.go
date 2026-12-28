@@ -156,6 +156,10 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	}
 	c.Douyin = cloneSite(c.Douyin)
 	c.Net, c.Dates = cloneNet(c.Net), cloneDates(c.Dates)
+	if c.Notify != nil {
+		n := *c.Notify
+		c.Notify = &n
+	}
 	for i := range c.Contacts {
 		c.Contacts[i].Tags = slices.Clone(c.Contacts[i].Tags)
 	}
@@ -322,6 +326,9 @@ func (d *Service) apply(a desk.Action) error {
 		} else {
 			s.All = false
 		}
+	case desk.NoticeSet:
+		return s.Notify.Set(a.ID, a.Text)
+	case desk.NoticeTest:
 	case desk.StartTry:
 		s.Trial = true
 	case desk.GoLive:

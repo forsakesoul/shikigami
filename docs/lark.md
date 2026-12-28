@@ -107,9 +107,9 @@ When an answer comes for a session that is not running any more (two looks at le
 
 - **The session that opened it** with `ocs spawn` is woken instead. If that one is closed too, the one that opened that. From then
   on it has the watches of this chat, and the wake says so and how to take over the rest.
-- **Nobody is left:** you get a message in Lark and a notification on the Mac: who wrote, how many messages, and since when they
-  wait. Messages of one minute are told together, and you are told at most every 15 minutes per chat. The messages also stay in the
-  inbox of the closed session, in case you open it again. Without on-call set up there is only the notification.
+- **Nobody is left:** you are [told](oncall.md#notifications) as of a fault, on the Mac or in Lark: who wrote, how many messages, and
+  since when they wait. Messages of one minute are told together, and you are told once per chat. It is taken back when you
+  answer there or the session is open again. The messages also stay in the inbox of the closed session. This needs on-call set up.
 - `shikigami lark status` lists the watches of closed sessions apart from the others, and messages nobody has answered.
 - `shikigami lark watch --from <closed session> [--to <address>]` moves everything it waited for in one go, also direct chats that
   were handed to it. The groups it follows stay: `party join --takeover`. A session that is still running can only give its

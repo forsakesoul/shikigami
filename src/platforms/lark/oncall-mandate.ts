@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
+import { tell, toSelf } from "./notify.ts";
 
 export const HOURS = 72;
 /** The user lets every session do what can be undone, until they switch it off. Kept like a mandate for everybody. */
@@ -108,15 +109,17 @@ export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Pr
     lines.push(freeWords[l].leftHow);
   }
   if (items.length > 0 && active(desk, at).length > 0) lines.push("", w.foot);
-  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", lines.join("\n"), "--idempotency-key", randomUUID());
-  if (typeof sent?.message_id === "string") desk.set("digest-message", sent.message_id);
+  // In Lark wherever the user is: they answer it there. The Mac only mentions it.
+  const message = await toSelf(desk, lines.join("\n"));
+  if (message !== undefined) desk.set("digest-message", message);
+  await tell(desk, lines[0]!, { id: "digest", tier: "fyi", title: "Shikigami", body: lines[0]!, open: { page: "home" } }, at);
   desk.db.transaction(() => {
     for (const { id } of due) {
       const m = desk.get<Mandate>("mandate:" + id)!;
       save(desk, { ...m, did: m.did.map((d) => (d.at < from ? { ...d, told: true } : d)) });
     }
   }).immediate();
-  return typeof sent?.message_id === "string" ? { message: sent.message_id, left } : undefined;
+  return message !== undefined ? { message, left } : undefined;
 }
 
 /** What the tab shows. */

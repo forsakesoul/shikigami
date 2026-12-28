@@ -90,6 +90,8 @@ type Model struct {
 	chosen *ui.Signal[map[string]bool]
 	// AskCalendar has macOS ask the user, or shows where to change it.
 	AskCalendar func()
+	// AllowNotices shows where the user lets the app show notifications.
+	AllowNotices func()
 	// say shows a message in the main window.
 	say func(ui.Toast)
 	// Demo: the data is made up.
@@ -119,7 +121,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		question: ui.NewSignal[*desk.Question](nil), sending: ui.NewSignal(false), finding: command.NewState(),
-		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
+		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 	}
@@ -328,6 +330,12 @@ func (m *Model) copy(command string) {
 	mygo.Clipboard.WriteText(command)
 	m.say(ui.Toast{Title: m.T.Copied})
 }
+
+// Ask shows a whole request, to be agreed to or left.
+func (m *Model) Ask(id string) { m.Do(desk.Action{Do: desk.Agree, ID: id}) }
+
+// Fail says why something did not happen.
+func (m *Model) Fail(err error) { m.fail(err) }
 
 // Go shows a page.
 func (m *Model) Go(page string) { m.page.Set(page) }

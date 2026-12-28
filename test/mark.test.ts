@@ -211,7 +211,7 @@ const MARKED: Record<string, number> = {
   "platforms/telegram/cli.ts": 1, "platforms/wechat/cli.ts": 1, "platforms/x/cli.ts": 1,
 };
 /** To the user themselves, in their own chat; or no sending at all. service.ts hands over to the tasks.ts of each app. */
-const OWN: Record<string, number> = { "platforms/lark/oncall-ask.ts": 4, "platforms/lark/oncall-mandate.ts": 1, "platforms/lark/oncall-menu.ts": 1, "platforms/lark/oncall.ts": 3, "platforms/lark/chat.ts": 1, "platforms/lark/sent-log.ts": 2, "service.ts": 2 };
+const OWN: Record<string, number> = { "platforms/lark/notify.ts": 1, "platforms/lark/chat.ts": 1, "platforms/lark/sent-log.ts": 2, "service.ts": 2 };
 test("every place that sends goes through the one decision", () => {
   const src = join(import.meta.dir, "../src"), found: Record<string, number> = {};
   for (const f of readdirSync(src, { recursive: true, encoding: "utf8" })) {

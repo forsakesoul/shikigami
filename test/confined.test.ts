@@ -200,6 +200,7 @@ test("Codex cannot run: the chat waits for the user, who is told why", async () 
   await d.tick();
   expect(d.rooms()[0]).toMatchObject({ status: "review", why: "old" });
   let told = "";
+  d.set("notify", { from: 0, to: 0 }); // at any hour
   Object.assign(d.api, { get: async (...a: string[]) => { if (a.includes("--text")) told = a[a.indexOf("--text") + 1]!; return {}; } });
   await d.alerts();
   expect(told).toContain(reasons.en.old);

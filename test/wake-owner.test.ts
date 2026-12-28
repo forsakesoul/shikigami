@@ -1,6 +1,7 @@
 // Who sent it answers it (#151): a quote wakes the session that wrote the message, whoever follows the chat.
 import { expect, test } from "bun:test";
 import { larkWake, senderWaker, takeWatches } from "../src/platforms/lark/cli.ts";
+import type { Say } from "../src/platforms/lark/notify.ts";
 import { orphaned, tellOrphans } from "../src/platforms/lark/orphans.ts";
 import { readSpawned } from "../src/wake-cli.ts";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
@@ -221,8 +222,8 @@ test("#200: the session that waits is closed: the one that opened it is woken an
 });
 
 test("#200: nobody is left: the user is told once for several messages, whose they are and since when they wait", async () => {
-  const w = world("p2p"), said: string[] = [];
-  const tell = () => tellOrphans(w.env, "zh", w.now(), { tell: async (t) => { said.push(t); }, title: async () => null, log: () => {} });
+  const w = world("p2p"), said: string[] = [], about: Say[] = [], cleared: string[] = [];
+  const tell = () => tellOrphans(w.env, "zh", w.now(), { tell: async (t, a) => { said.push(t); about.push(a); }, clear: (id) => { cleared.push(id); }, title: async () => null, log: () => {} });
   w.send(SENDER, "om_sent1");
   w.live([THIRD]);
   w.said("om_a1", "在吗", { create_time: w.at() });
@@ -238,6 +239,7 @@ test("#200: nobody is left: the user is told once for several messages, whose th
   expect(said).toHaveLength(1);
   expect(said[0]).toMatch(/karl 私聊里回了 2 条，还没人看。.*等了 (9|10) 分钟/);
   expect(said[0]).toContain("接手 " + SENDER + " 盯的消息");
+  expect(about[0]).toMatchObject({ id: "unseen:" + CHAT, tier: "fault", title: "karl 的消息没人看", open: { chat: CHAT, app: "lark" }, who: KARL });
   expect(w.who()).toEqual([SENDER, SENDER]); // also in its inbox, should it be opened again
   expect(orphaned(readState(w.env))).toMatchObject([{ owner: SENDER, ids: ["om_a1", "om_a2"] }]);
   w.said("om_a3", "?");
@@ -246,11 +248,23 @@ test("#200: nobody is left: the user is told once for several messages, whose th
   expect(said).toHaveLength(1); // not for every message
   await w.round(15 * 60_000);
   await tell();
-  expect(said[1]).toContain("回了 1 条");
-  // The user answers: settled.
+  expect(said).toHaveLength(1);
+  expect(cleared).toEqual([]);
+  // The user answers: settled, and taken off the screen.
   w.said("om_own", "来了", { sender: { id: ME, name: "leo", sender_type: "user" } });
   await w.round();
   expect(orphaned(readState(w.env))).toEqual([]);
+  await tell();
+  await tell();
+  expect(cleared).toEqual(["unseen:" + CHAT]);
+  // Later it can happen again.
+  w.said("om_a4", "还有一件事");
+  await w.round(); // the last look is long ago: look twice again
+  await w.round(20_000);
+  await w.round(60_000);
+  await tell();
+  expect(said).toHaveLength(2);
+  expect(said[1]).toContain("回了 1 条");
 });
 
 test("#200: a session that is back, a roster that cannot be read and a paused chat start nothing", async () => {

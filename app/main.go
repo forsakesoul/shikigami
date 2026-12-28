@@ -92,6 +92,7 @@ func main() {
 			go a.link.Tell()
 		}
 		a.link.Pairing = a.pairing()
+		a.notices()
 		a.m.Phones = a.host
 	}
 	a.m.Demo = *made

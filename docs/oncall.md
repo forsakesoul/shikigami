@@ -238,9 +238,9 @@ Sessions look things up, run tests and change code on their own branch without a
 shikigami lark oncall ask 'Release v1.2 to production. Restarts for 10 s. Undo: switch back to v1.1.'
 ```
 
-The request goes to your own Lark chat and appears at the top of the on-call tab, with a notification on the Mac. Answer with 👍 or 👎, reply to the message in your own words, or use the buttons on the tab. The answer wakes that session.
+The request appears at the top of the on-call tab. When you are at the Mac it comes up there as a notification, otherwise it goes to your own Lark chat. Answer with 👍 or 👎, reply to the message in your own words, or use the buttons on the tab. The answer wakes that session.
 
-- **At the Mac?** When you used it in the last three minutes and it is not locked, a request that would go out at once comes as a notification there first, and on the tab. If you do not answer within five minutes, it goes to Lark, without a second notification. When you are away, or it cannot be told, both come at once. At night nothing is added: what can wait and is still open at 23:00 joins the list in the morning. Shikigami reads only the time since your last input and whether the screen is locked. If you do not allow notifications for Script Editor on the Mac, only the tab shows the request during those five minutes.
+- **At the Mac?** When you used it in the last three minutes and it is not locked, a request comes as a notification of the Mac app, and goes to Lark only if you do not answer within five minutes, or at once if the app says that macOS did not show it. When you are away it goes to Lark alone. An answer on either side takes the notification away. Shikigami reads only the time since your last input and whether the screen is locked. See [Notifications](#notifications).
 - **Not now?** Reply "ask me tomorrow", "later" or "ask me again at 15:00", or use the buttons on the tab. You get one line that says when, and the request comes up again then. Until that time it is neither a yes nor a no, it does not hold up other requests, and 👍 or 👎 still works. "Later" is an hour, not at night. A reply to a list puts off all of it. "Do it on Friday" is an answer and goes to the session.
 - **Somebody else can decide.** For a group, a project or everywhere you can name people whom sessions ask instead of you. High-risk matters still come to you unless you switch that on. See [Let somebody else decide](delegates.md).
 - **Free hand.** A switch on the on-call tab and in the Mac app, under Settings > Trust. While it is on, every session does what can be undone without asking you, including production releases, changes to test systems and access opened for a while. Each step is noted first with how to undo it, and you get the summary at 9:00 and 21:00. Deleting data, spending, revoking a key in use and anything else that cannot be undone is left undone, and no message asks you about it. It is in the same summary, with what exactly cannot be undone. Reply "do 1" to have number 1 done; 👍 on the summary does nothing. What still comes to you at once: a phone that wants to connect, a step that the session's own permission check stopped, and messages of a chat set to **Show me first**. Requests that waited when you switched it on go back to their sessions, neither agreed to nor refused. Switch it off at any time, or reply "stop" to the summary. The session itself judges what can be undone, and Shikigami cannot check it.
@@ -256,6 +256,25 @@ The request goes to your own Lark chat and appears at the top of the on-call tab
 - Read-only means no writing, deleting, messages, releases, spending or values of secrets. The session says so itself and Shikigami cannot check it, so allow it only for a session you trust with that. Everything else is asked one by one as before.
 - It does not replace your agent's permission checks. With `--blocked` a session says that such a check stopped it, so that you see why it asks. These requests always come to you. If the host still refuses after your yes, the session stops and you approve it or say so there.
 - Only your own account's reaction or reply counts. A program that can already use your Lark login on this Mac could fake one, so this is no protection against a hostile agent.
+
+## Notifications
+
+Everything Shikigami tells you by itself is of one of three kinds. The Mac app shows it; without the app, decisions and faults go to Lark.
+
+| | On the Mac | When you are away |
+| --- | --- | --- |
+| **Your decision**: a session waits for a yes | comes up with a sound, and is taken away once you answered | Lark |
+| **Something broke**: on-call stopped, a sign-in expired, a message did not go out, a Douyin account has to sign in again, a reply came for a session that is closed | comes up with a sound, once, and is taken away when it works again | Lark |
+| **For your information**: somebody answered, a follow-up ended, a session went on with a group you had paused | only in Notification Center, without a sound | nothing |
+
+- **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
+- **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
+- macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
+- Three or more that wait make one notification. On a locked screen it only says how many wait.
+- If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it. A decision or a fault that you leave for five minutes goes to Lark too, as Do Not Disturb may have hidden it.
+- Between 23:00 and 8:00 what can wait makes no sound. A Focus mode of the Mac is respected.
+- **Settings > Notifications** in the app: how each kind comes, whether Lark is used when you are away, the quiet hours, and a button to try it. When macOS does not allow notifications, this page and the Overview say so and open the right page of System Settings.
+- A session can add one sentence for the notification: `oncall ask --short 'Restart the test server, about a minute' '<the whole request>'`. Without it the first sentence is taken.
 
 ## Follow-ups: ask somebody later
 

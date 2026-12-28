@@ -1,6 +1,7 @@
 // #197: the user paused a group and then says in a session that it goes on.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../../src/platforms/lark/oncall-api.ts";
+import type { Say } from "../../src/platforms/lark/notify.ts";
 import type { Plan } from "../../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../../src/platforms/lark/oncall.ts";
 import { partyCommand, type PartyCore } from "../../src/platforms/lark/party/cli.ts";
@@ -27,7 +28,7 @@ beforeEach(() => {
   told = [];
 });
 afterEach(() => { desk.db.close(); process.exitCode = 0; if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
-const tell = async (t: string) => { told.push(t); };
+const tell = async (t: string, about: Say) => { told.push(t); expect(about).toMatchObject({ tier: "fyi", title: "联调群" }); };
 const why = () => heldBy(readState(), CHAT, ME);
 const since = () => desk.plan().exceptions![CHAT]!.since;
 

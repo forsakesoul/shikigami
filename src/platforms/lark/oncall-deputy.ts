@@ -127,7 +127,7 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   if (hits.length > 0) throw Error([w.head, ...hits.map((h) => "· " + h)].join("\n"));
   const wait = asleep(at), scope = set.scope;
   const first: Post = { to: chat ? people.map((p) => p.id) : [people[0]!.id], ...(chat ?? chats[0]?.chat ? { chat: chat ?? chats[0]!.chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 };
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}),
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}),
     to: { key: set.key, scope, people, set: set.at, ...(grave ? { grave: true } : {}), ...(place.project ? { project: place.project } : {}), ...(chat ? { chat, title: scope.kind === "group" ? scope.title : await title(desk, chat) } : {}), ...(chat && place.under ? { under: place.under, ...(topic ? { topic } : {}) } : {}), posts: [first] } };
   save(desk, a); // on the tab from here on
   if (!wait) await post(desk, a.id, at).catch(() => {}); // the service tries again

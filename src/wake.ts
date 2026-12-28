@@ -134,10 +134,11 @@ export interface WakeState {
   topics?: Record<string, { owner: string; at: number }>;
 }
 export interface Orphans {
-  owner: string; name: string; p2p: boolean;
-  /** `position` in the chat: what the user writes after it settles it. `told`: the user knows of it. */
-  items: { id: string; at: number; position: number; told?: true }[];
-  /** When the first that the user does not know of was noted, and when they were told last. */
+  /** Who wrote; `from` is their id. */
+  owner: string; name: string; from?: string; p2p: boolean;
+  /** `position` in the chat: what the user writes after it settles it. None left: settled. */
+  items: { id: string; at: number; position: number }[];
+  /** When the first of them was noted, and when the user was told. */
   since: number; told?: number;
 }
 /** Whose a message is that answers something the user typed (platforms/lark/topic.ts). */
@@ -245,8 +246,8 @@ export function moveWatches(state: WakeState, from: string, to: string, chat?: s
 export function noteOrphan(state: WakeState, m: Message, owner: string, chat: string, p2p: boolean, now: number): void {
   const old = state.orphans?.[chat], id = String(m.message_id);
   if (old?.items.some((x) => x.id === id)) return;
-  const items = [...(old?.items ?? []), { id, at: messageTime(m) ?? now, position: num(m.message_position) ?? Number.MAX_SAFE_INTEGER }].slice(-WAITING_KEEP);
-  state.orphans = { ...state.orphans, [chat]: { owner, name: m.sender?.name || m.sender?.id || "?", p2p, items, since: old?.items.some((x) => x.told !== true) ? old.since : now, ...(old?.told !== undefined ? { told: old.told } : {}) } };
+  const open = old?.items.length ? old : undefined, items = [...(open?.items ?? []), { id, at: messageTime(m) ?? now, position: num(m.message_position) ?? Number.MAX_SAFE_INTEGER }].slice(-WAITING_KEEP);
+  state.orphans = { ...state.orphans, [chat]: { owner, name: m.sender?.name || m.sender?.id || "?", ...(m.sender?.id ? { from: m.sender.id } : {}), p2p, items, since: open?.since ?? now, ...(open?.told !== undefined ? { told: open.told } : {}) } };
 }
 export interface AlsoHere { owner: string; id: string; at: number }
 /** Other sessions that wrote in the chat within a day, the last one first: a message that answers nothing may be for them. */
@@ -714,7 +715,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     if (at === "hold") return "retry";
     if (at === "here") {
       // Back: what it missed was in its inbox.
-      if (state.orphans?.[w.chat]?.owner === w.owner) updateState(env, platform, (s) => { delete s.orphans?.[w.chat]; });
+      if (state.orphans?.[w.chat]?.owner === w.owner) updateState(env, platform, (s) => { const x = s.orphans?.[w.chat]; if (x !== undefined) x.items = []; });
       return plain();
     }
     const to = await heirOf(w.owner, live, deps.spawner);

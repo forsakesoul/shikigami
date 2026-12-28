@@ -3,6 +3,8 @@ package view
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/words"
 )
@@ -14,6 +16,7 @@ func TestUpdate(t *testing.T) {
 		b := open(t, demo.Normal, pageHome)
 		b.speak(tag)
 		b.m.AppVersion = "1.2.3"
+		b.tt = ui.NewTester(b.m.Main, 1080, 2400) // the version is at the end of a long page
 		b.m.page.Set(pageSettings)
 		b.settle()
 		if !b.tt.HasText("1.2.3") || b.tt.HasText(b.m.T.CheckUpdates) {

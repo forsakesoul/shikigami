@@ -13,6 +13,7 @@ import { deniesAi, unmark } from "../mark.ts";
 import { nameKey } from "./lark/people.ts";
 import type { Comment, State } from "./douyin/state.ts";
 import { commitmentHits } from "./lark/commitment.ts";
+import { clear, notices, tell } from "./lark/notify.ts";
 import { appropriateLanguage, draftState } from "./lark/oncall-policy.ts";
 import { stopRun, type Desk } from "./lark/oncall.ts";
 import type { Accounts } from "./lark/oncall-app.ts";
@@ -113,9 +114,25 @@ const asked = new Map<string, string[]>();
 /** What the user answered lately, so that the next one is not the same. */
 const recent = (s: State): string[] => s.comments.filter((c) => c.state === "sent" && c.reply).sort((a, b) => a.reply!.at - b.reply!.at).slice(-10).map((c) => unmark(c.reply!.text));
 
+const stopWords: Record<Locale, { title: (name: string) => string; signedOut: string; other: string }> = {
+  zh: { title: (n) => "抖音「" + n + "」停了", signedOut: "要重新登录抖音，登录后它会接着看评论。", other: "它不再看新评论了，点开看原因。" },
+  en: { title: (n) => "Douyin “" + n + "” stopped", signedOut: "Sign in to Douyin again and it goes on with the comments.", other: "It no longer looks at new comments. Open it to see why." },
+  ja: { title: (n) => "抖音「" + n + "」が止まりました", signedOut: "抖音にもう一度ログインすると、コメントの確認を続けます。", other: "新しいコメントを確認していません。開くと理由が分かります。" },
+  es: { title: (n) => "Douyin «" + n + "» se paró", signedOut: "Vuelve a iniciar sesión en Douyin y seguirá con los comentarios.", other: "Ya no mira los comentarios nuevos. Ábrelo para ver por qué." },
+};
+/** An account that stopped by itself is told about once, until it goes on. */
+export async function stops(main: Desk, d: Pick<Douyin, "state">): Promise<void> {
+  const w = stopWords[localeOf(main.get("locale"))], accounts = d.state().accounts;
+  for (const n of notices(main)) if (n.id.startsWith("douyin:") && !accounts.some((a) => n.id === "douyin:" + a.uid && a.stopped)) clear(main, n.id);
+  for (const a of accounts) if (a.stopped) {
+    const title = w.title(a.name), body = a.stopped.reason === "signed_out" ? w.signedOut : w.other;
+    await tell(main, title + "\n" + body, { id: "douyin:" + a.uid, tier: "fault", title, body, open: { page: "douyin" } });
+  }
+}
+
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followDouyin(main: Desk, d = new Douyin()): Promise<void> {
-  void (async () => { while (!main.stopping) { try { await d.round(); } catch { /* the next round */ } await Bun.sleep(15_000); } })();
+  void (async () => { while (!main.stopping) { try { await d.round(); } catch { /* the next round */ } await stops(main, d).catch(() => {}); await Bun.sleep(15_000); } })();
   while (!main.stopping) {
     try { drafts(d, main.agent, localeOf(main.get("locale"))); } catch { /* the next round */ }
     await Bun.sleep(5_000);

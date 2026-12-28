@@ -2,7 +2,8 @@ import { investigation } from "./investigation.ts";
 import {refresh} from "./refresh.ts";
 import {oncall} from "./oncall-cli.ts";
 import { Desk, receiverRunning } from "./oncall.ts";
-import { asleep, dropDrafts, heldDrafts, hold, tell, tellStop } from "./oncall-ask.ts";
+import { asleep, dropDrafts, heldDrafts, hold, tellStop } from "./oncall-ask.ts";
+import { clear, tell } from "./notify.ts";
 import { exec } from "./oncall-jump.ts";
 import { fresh, freshMessages, openClaude, type FreshDeps } from "./fresh.ts";
 import { clearDesks, deskMessages, lay as layDesk, plan as planDesk, tellGrown, trusted } from "./desk.ts";
@@ -180,7 +181,7 @@ export function larkWake(lang: Locale): WakeCli {
         allowWatch: (s, w, m) => !skipsAck(s, w.chat, m), roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         spawner: (owner) => spawnerOf(c.env, owner),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
-      await tellOrphans(c.env, lang, Date.now(), { tell: (text) => tell(new Desk(), text), title: (chat) => chatName(c.run, "user", chat, async () => me), log: c.log });
+      await tellOrphans(c.env, lang, Date.now(), { tell: (text, about) => tell(new Desk(), text, about), clear: (id) => clear(new Desk(), id), title: (chat) => chatName(c.run, "user", chat, async () => me), log: c.log });
       const state = readState(c.env);
       const groups = party(state).members, solo = handed(state).filter((w) => !groups.some((m) => m.chat === w.chat));
       await refreshTabs(c.env, [...groups.map((m) => ({ ...m, paused: me !== undefined && held(state, m.chat, me) })), ...solo.map((w) => ({ chat: w.chat, owner: w.owner, ...(w.sole.name !== undefined ? { title: w.sole.name } : {}) }))], report.unread, {
@@ -285,7 +286,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       live: pidsLive, start: startOf, blockOf: rexBlockOf, tab: member === undefined ? undefined : readTabs(env)[member.owner]?.name, exec,
       move: (a, b) => moveGroup(chat, a, b, env),
       held: { list: () => (receiverRunning() ? heldDrafts(new Desk(), chat) : []), drop: () => { if (receiverRunning()) dropDrafts(new Desk(), chat); } },
-      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text), say: (line) => console.log(line),
+      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text, { tier: "fault", title: member?.title ?? chat, open: { page: "chats" } }), say: (line) => console.log(line),
     };
   };
   if (sub === "party" && rest[0] === "fresh") {
@@ -348,7 +349,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
         // Without a session it has to be the user's own terminal.
         if (me.length === 0 && (!process.stdin.isTTY || !process.stdout.isTTY || env.CLAUDECODE !== undefined)) return false;
         const typed = me.length === 0 ? undefined : lastWord(await askOcs(env, ["peek", me[0]!, "--last-human", "--json"]));
-        return unpause(desk, chat, lang, me.length === 0 ? {} : { session: me[0]!, typed }, (text) => tell(desk, text));
+        return unpause(desk, chat, lang, me.length === 0 ? {} : { session: me[0]!, typed }, (text, about) => tell(desk, text, about));
       },
       resolveOwner: (explicit) => W.resolveOwner(explicit, L, env),
       selfUser: async (run) => (await selfIds(run)).user,
