@@ -1,5 +1,12 @@
 # Shikigami for Mac
 
+## 0.5.0
+
+- The People page is drawn anew: private life on the left, work on the right, and the closer to the middle, the more recently you talked. It fills the window, and with many people the lines show only for the one you point at.
+- People have their own pictures from Lark and Douyin. WeChat hands out none, so the first letter stays.
+- "Have AI read it" beside the title starts the reading of your chats, shows how far it is, and says why when it cannot go on.
+- Under a message that waits for your yes: what it was written by, and a button to have it written anew. Needs shikigami 0.58.0.
+
 ## 0.4.1
 
 - A chat that gets no answers now looks that way: its switch is off and Resume is in the row. The line below says when on-call goes on, or how many messages wait in a paused chat.
