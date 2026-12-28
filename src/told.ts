@@ -21,10 +21,13 @@ export function remembered(t: Told | undefined, c: Context | null, now: number):
   return t.wakes < WAKES && now - t.at < HOURS_MS ? t.said : [];
 }
 
+/** "who:<id>:<what was said>": of these only the last one holds, so that a value that comes back is told again. */
+const slot = (key: string): string => (key.startsWith("who:") ? key.slice(0, key.lastIndexOf(":") + 1) : key);
+
 /** After a wake that surely arrived. */
 export function noteTold(state: WakeState, owner: string, said: readonly string[], c: Context | null, now: number): void {
   const old = state.told?.[owner], still = remembered(old, c, now), size = c?.size ?? null;
-  const next: Told = still.length > 0 ? { at: old!.at, size: size ?? old!.size, wakes: old!.wakes + 1, said: [...new Set([...still, ...said])] } : { at: now, size, wakes: 0, said: [...said] };
+  const next: Told = still.length > 0 ? { at: old!.at, size: size ?? old!.size, wakes: old!.wakes + 1, said: [...new Set([...still.filter((x) => !said.some((y) => slot(y) === slot(x))), ...said])] } : { at: now, size, wakes: 0, said: [...said] };
   const { [owner]: _, ...others } = state.told ?? {};
   state.told = Object.fromEntries([...Object.entries(others), [owner, next] as const].slice(-KEEP));
 }

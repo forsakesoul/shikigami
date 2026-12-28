@@ -9,6 +9,8 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { careOf } from "../src/platforms/lark/know.ts";
 import { readTrusted } from "../src/platforms/lark/trust.ts";
+import { noteTold, remembered } from "../src/told.ts";
+import { emptyState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -210,7 +212,27 @@ test("a wake says who wrote once per context, and not to propose a meeting where
   expect(first.lines).toEqual(["阿青：同事，前端 leader，汇报给老莫", expect.stringContaining("别提打电话")]);
   expect(whoLines(env(), [QING], first.tells, "zh", NOW).lines).toEqual([]);
   await know(desk, ["set", "阿青", "--same-office", "yes"], NOW);
-  expect(whoLines(env(), [QING], first.tells, "zh", NOW).lines).toEqual(["阿青：同事，前端 leader，和用户同一间办公室，汇报给老莫"]);
+  const second = whoLines(env(), [QING], first.tells, "zh", NOW);
+  expect(second.lines).toEqual(["资料变了，以这条为准：阿青：同事，前端 leader，和用户同一间办公室，汇报给老莫"]);
+  // Back to what it was: the session believes the newer one, so it is told again.
+  const state = emptyState();
+  noteTold(state, "claude-a", first.tells, null, NOW);
+  noteTold(state, "claude-a", second.tells, null, NOW);
+  await know(desk, ["set", "阿青", "--same-office", ""], NOW);
+  const third = whoLines(env(), [QING], remembered(state.told!["claude-a"], null, NOW), "zh", NOW);
+  expect(third.lines).toEqual(["资料变了，以这条为准：阿青：同事，前端 leader，汇报给老莫"]);
+  expect(whoLines(env(), [QING], third.tells.concat("place"), "zh", NOW).lines).toEqual([]);
+});
+
+test("a guess that became certain is not told again, and what was taken away is", () => {
+  for (let i = 0; i < 2; i++) read([{ who: "p3", what: "city", value: "杭州" }], "我在杭州这边");
+  const first = whoLines(env(), [WANG], [], "zh", NOW);
+  expect(first.lines[0]).toContain("多半在杭州");
+  setTrait(desk, WANG, "小王", "city", "杭州", NOW);
+  expect(whoLines(env(), [WANG], first.tells, "zh", NOW).lines).toEqual([]);
+  setTrait(desk, WANG, "小王", "city", "", NOW);
+  setTrait(desk, QING, "阿青", "title", "设计师", NOW);
+  expect(whoLines(env(), [WANG], first.tells, "zh", NOW).lines).toEqual([expect.stringContaining("已经去掉")]);
 });
 
 test("the organisation: by team, who leads first, guesses marked, the rest listed apart", () => {
