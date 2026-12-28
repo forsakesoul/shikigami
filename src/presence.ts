@@ -3,6 +3,12 @@
 /** A Mac nobody touched for this long counts as left. */
 export const AWAY_MS = 3 * 60_000;
 
+/** The screen is locked, or that cannot be told. */
+export async function locked(exec: (...command: string[]) => Promise<string | null>): Promise<boolean> {
+  const root = await exec("/usr/sbin/ioreg", "-n", "Root", "-d", "1", "-a");
+  return root === null || /<key>CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(root);
+}
+
 /** `idle`: ioreg's HIDIdleTime in nanoseconds; `root`: ioreg's root as XML, with the sessions at the screen. */
 export function present(idle: string | null, root: string | null, uid: number | undefined): boolean {
   const ns = /"HIDIdleTime" = (\d+)/.exec(idle ?? "")?.[1];

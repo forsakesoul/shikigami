@@ -7,6 +7,7 @@ import { perform } from "../src/platforms/lark/oncall-controls.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { notices } from "../src/platforms/lark/notify.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -156,7 +157,7 @@ test("a paused chat is not answered however long it takes; its session shows the
   expect(shown().waiting).toBe(0);
 });
 
-test("without a session the user gets one Lark message about a paused chat, and another only after answering", async () => {
+test("without a session the user hears once about a paused chat, and another only after answering", async () => {
   live = false;
   await perform(desk, { do: "hold", target: lin }, undefined);
   const wait = () => rounds(60);
@@ -166,10 +167,12 @@ test("without a session the user gets one Lark message about a paused chat, and 
   write("ou_lin", "Is the build out?"); await wait();
   write("ou_lin", "Hello?"); await wait();
   desk.db.close(); desk = start(); await wait();
-  expect(told).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 小林"]);
+  const heard = () => notices(desk).map((n) => n.text);
+  expect(heard()).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 小林"]);
   write("ou_me", "Yes"); await wait();
   write("ou_lin", "Where?"); await wait();
-  expect(told).toHaveLength(2);
+  expect(heard()).toHaveLength(2);
+  expect(told).toEqual([]);
 }, 30_000); // hundreds of rounds, and the Intel Mac that builds the release is slow
 
 test("Resume after a pause answers what came in since the last message from this account", async () => {

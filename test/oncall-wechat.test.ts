@@ -6,6 +6,7 @@ import { classify } from "../src/platforms/lark/oncall-policy.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { handoverPrompt, note, openHandovers, say } from "../src/platforms/lark/oncall-session.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { notices } from "../src/platforms/lark/notify.ts";
 import { WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
@@ -558,6 +559,7 @@ test("a closed WeChat is opened while somebody is covered, and a missing sign-in
     await d.round(desk);
     expect(told()).toBe(setup.zh.wechatLogin);
     const sent: string[] = [];
+    desk.set("notify", { from: 0, to: 0 }); // at any hour
     desk.api.get = (async (...args: string[]) => { sent.push(args[args.indexOf("--text") + 1]!); return {}; }) as typeof desk.api.get;
     await desk.alerts();
     expect(sent).toEqual([setup.zh.wechatLogin]);
@@ -610,7 +612,8 @@ test("in WeChat too: five minutes after the user's own message it goes on, and a
     await desk.alerts();
     history = [row(305, "Hello?"), ...history];
     for (let i = 6; i < 12; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); await desk.alerts(); }
-    expect(told).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 微信 小林"]);
+    expect(told).toEqual([]); // nothing broke: only on the Mac
+    expect(notices(desk).map((n) => n.text)).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 微信 小林"]);
     expect(calls.filter((c) => c[0] === "send")).toHaveLength(1);
   } finally { setSystemTime(); }
 });

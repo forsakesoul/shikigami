@@ -40,6 +40,9 @@ import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
+import { choose } from "./notify.ts";
+import { Notices } from "./oncall-notices.ts";
+import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
 const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
@@ -65,7 +68,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -130,6 +133,8 @@ export class AppSession {
   changed: () => void = () => {};
   /** Set for the app's own window, which can pair phones. */
   phones?: Phones;
+  /** Set for an app that shows notifications, on this Mac. */
+  notices?: Notices;
 
   constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now()); }
 
@@ -163,6 +168,7 @@ export class AppSession {
           await this.allowed();
           await this.phones.told(m.now);
           return { id, ok: {} };
+        case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
         case "confirm": await this.confirm(m.question); return { id, ok: {} };
         default: throw new Refused("unknown");
       }
@@ -297,6 +303,7 @@ export class AppSession {
     if (verb === "chat" || verb === "session") return this.open(wish);
     if (verb === "open") return this.resume(wish.id);
     if (verb === "pin" || verb === "unpin") { this.deps.sessions().history.pin(this.deps.sessions().one(wish.id).id, verb === "pin"); return Promise.resolve(undefined); }
+    if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
     return this.inTurn(async () => {
@@ -319,6 +326,31 @@ export class AppSession {
       }
       const { parts, name, detail } = this.parts(wish);
       return this.carryOut(parts, name, detail);
+    });
+  }
+  /** A click on a notification, a button on it, or its settings. */
+  private async notified(verb: Verb, id: string, value: string): Promise<object | undefined> {
+    const n = this.notices;
+    if (!n) throw new Refused("unknown");
+    if (verb === "nt-test") { n.trial(); void n.look(); return undefined; }
+    if (verb === "nt-set") { if (!choose(this.desk, id, value)) throw new Refused("unknown"); this.changed(); return undefined; }
+    if (verb === "nt-yes" || verb === "nt-no") {
+      if (!n.answer(id, verb === "nt-yes")) throw new Refused("gone");
+      this.done();
+      return undefined;
+    }
+    const to = n.opened(id), other = to.chat ?? to.session;
+    if (other === undefined) return { page: to.page ?? "home", ...(to.ask ? { ask: to.ask } : {}) };
+    try { await this.open({ do: to.chat ? "chat" : "session", id: other, app: to.app ?? "lark", tag: "", rule: "", person: "" }); return {}; }
+    catch { return { page: to.chat ? "chats" : "home" }; } // the page that has it, at least
+  }
+  /** What notifications need to know of the rest. */
+  notes(say: (m: object) => void): Notices {
+    return new Notices(this.desk, {
+      now: this.deps.now, say, locked: () => locked(this.deps.run), here: () => atMac(this.deps.run), stopped: () => this.fault() === "stopped",
+      name: (owner) => this.sessionName(owner), person: (a) => (a.message_for ? this.peerOf(a.message_for.chat) : undefined),
+      face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpg)$/.test(f) ? f : undefined; },
+      locale: () => this.locale ?? localeOf(this.desk.get("locale")),
     });
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
@@ -490,7 +522,7 @@ export class AppSession {
         const x = wishes(lark, this.deps.now()).find((x) => x.key === w.id), l = this.locale ?? localeOf(lark.get("locale"));
         if (!x) throw new Refused("gone");
         return w.do === "nodelegate" ? { parts: [{ desk: lark, act: { do: "nodelegate", key: x.key } }] }
-          : { parts: [{ desk: lark, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: delegateWords[l].confirm(x.scope, x.people) };
+          : { parts: [{ desk: lark, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: delegateWords[l].confirm(x.scope, x.people, x.grave) };
       }
       case "undelegate": case "grave": case "ungrave": {
         const x = settingOf(lark, w.id), l = this.locale ?? localeOf(lark.get("locale")), who = x?.people.find((p) => p.id === w.person);
@@ -703,7 +735,7 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
-  private scope(s: Scope) { return { scope: s.kind, name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
+  private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
     const lark = this.desk, fault = this.fault();
     if (fault === "setup") return { version, fault };
@@ -726,6 +758,7 @@ export class AppSession {
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
+      ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
@@ -795,6 +828,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     if (line.trim() === "") return;
     // A paired phone's own process never hears this: the app writes its greeting anew.
     if (!s.phones && line.includes('"phones":true')) s.phones = new Phones(desk, { now: Date.now, mayAct, say });
+    if (!s.notices && line.includes('"notifies":true')) { const n = (s.notices = s.notes(say)); void mayAct().then((may) => { n.on = may; }); }
     void s.handle(line).then(async (answer) => {
       say(answer);
       if (!("ok" in answer) || !line.includes('"hello"')) return;
@@ -811,6 +845,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
   every(PUSH_MS, () => { if (process.ppid !== parent || self() !== began) process.exit(0); push(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
+  every(1_000, () => (greeted ? s.notices?.look() : undefined));
   every(ROSTER_MS, () => greeted && s.lookAtSessions());
   // Which sessions run changes by itself; only looked at once the app has shown them.
   let ran = "";

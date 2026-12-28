@@ -461,7 +461,7 @@ export interface PollDeps {
   selfIds: Partial<Record<Identity, string | string[]>>;
   /** Called once per hour at most when the platform reports an auth failure. */
   /** What is known about who wrote, unless the session was told, and what to note as told. */
-  about?: (message: Message, told: readonly string[]) => { lines: string[]; tells: string[] };
+  about?: (message: Message, told: readonly string[], watch: Watch) => { lines: string[]; tells: string[] };
   /** The context of the session behind an address, when it can be told. */
   context?: (owner: string) => Context | null;
   authFailed?: (owners: string[], error: ChatError) => Promise<void>;
@@ -518,7 +518,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   });
   if (go === "hold") return "retry";
   if (!go) return "done";
-  const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said);
+  const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said, watch);
   const near = gone === undefined && why === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
   const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
   const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };

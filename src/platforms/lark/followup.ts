@@ -7,7 +7,9 @@ import type { Desk } from "./oncall.ts";
 import { APPS, localeOf, promptLocale, type Locale } from "../../i18n.ts";
 import { NotSent, Several } from "./oncall-api.ts";
 import { appropriateLanguage, draftState, readable, type Follow, type Target } from "./oncall-policy.ts";
-import { ask, tell, type Ask } from "./oncall-ask.ts";
+import { ask, type Ask } from "./oncall-ask.ts";
+import { tell, type Say } from "./notify.ts";
+import { keyOf } from "./people.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
@@ -412,12 +414,14 @@ async function step(main: Desk, desk: Desk, f: Followup, at: number): Promise<vo
 function settle(main: Desk, desk: Desk, f: Followup, result: Result, at: number, why = "", over = false): void {
   const next = f.repeat && !over ? nextTime(f.repeat, Math.max(at, f.due)) : null;
   put(desk, next === null ? { ...fresh(f), state: "done", result, why: why || undefined, ended: at } : { ...fresh(f), state: "set", due: next, exact: true, result, why: why || undefined });
-  if (f.repeat && !over && next === null) void tell(main, words[lang(main)].over(f.name));
+  if (f.repeat && !over && next === null) void tell(main, words[lang(main)].over(f.name), about(desk, f, "fyi"), at);
 }
+/** A click opens the chat it is about. */
+const about = (desk: Desk, f: Followup, tier: "fault" | "fyi"): Say => ({ tier, title: f.name, group: "follow:" + f.id, open: { chat: f.chat, app: desk.app }, ...(f.scope === "person" && f.peer ? { who: keyOf(desk.app, f.peer) } : {}) });
 const reason = (main: Desk, result: Result, why: string) => words[lang(main)].result[result] + (why ? " · " + why : "");
 async function fail(main: Desk, desk: Desk, f: Followup, result: Result, at: number, why = ""): Promise<void> {
   settle(main, desk, f, result, at, why, result === "account" || result === "left");
-  await tell(main, words[lang(main)].fail(f.name) + reason(main, result, why) + "\n" + f.wish);
+  await tell(main, words[lang(main)].fail(f.name) + reason(main, result, why) + "\n" + f.wish, about(desk, f, "fault"), at);
 }
 /** Put it to the user: whether to ask now, or this text. */
 async function put2user(main: Desk, desk: Desk, f: Followup, about: "late" | "show", body: string, at: number): Promise<void> {
@@ -482,7 +486,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   const why = typeof out.why === "string" ? out.why.replace(/\s+/g, " ").slice(0, 120) : "", text = typeof out.text === "string" ? desk.proper(f, out.text.trim(), []) : "";
   if (out.decision === "answered" || out.decision === "settled" || out.decision === "asked") {
     settle(main, desk, f, out.decision, at, why, out.over === true);
-    await tell(main, words[lang(main)].skip(f.name) + reason(main, out.decision, why));
+    await tell(main, words[lang(main)].skip(f.name) + reason(main, out.decision, why), about(desk, f, "fyi"), at);
     if (f.owner && out.decision !== "asked") await wake(desk, f.owner, answerNote(f, "", why, lang(main)));
     return;
   }
@@ -602,7 +606,7 @@ async function listen(main: Desk, desk: Desk, f: Followup, at: number): Promise<
   if (f.then === undefined && since > WATCH) return settle(main, desk, f, "quiet", at);
   if (f.then === undefined && !f.reminded && since >= REMIND && daytime(at)) {
     put(desk, { ...f, looked: at, reminded: true });
-    return tell(main, words[lang(main)].quiet(f.name, f.sent!.text));
+    return tell(main, words[lang(main)].quiet(f.name, f.sent!.text), about(desk, f, "fyi"), at);
   }
   put(desk, { ...f, looked: at });
 }
@@ -625,7 +629,7 @@ async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessag
   const hand = f.owner !== undefined && !!main.get("block") && !main.get("drill");
   if (hand) desk.set("open:" + f.chat, { name: f.name, at });
   const w = words[lang(main)];
-  await tell(main, w.came(f.name) + "\n" + body + (hand ? "\n" + w.opened : ""));
+  await tell(main, w.came(f.name) + "\n" + body + (hand ? "\n" + w.opened : ""), about(desk, f, "fyi"), at);
 }
 
 const self = () => selfCommand().map((x) => (/^[\w./-]+$/.test(x) ? x : "'" + x.replaceAll("'", "'\\''") + "'")).join(" ");

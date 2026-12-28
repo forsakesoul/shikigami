@@ -3,9 +3,10 @@ module github.com/leeguooooo/shikigami/app
 go 1.27.5
 
 require (
-	github.com/egoist/mygo v1.0.0-beta.15
+	github.com/egoist/mygo v1.0.0-beta.17
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/tailscale/tailcat v0.8.0
+	golang.org/x/image v0.46.0
 	golang.org/x/text v0.44.0
 	tailscale.com v1.105.0-pre.0.20261118173401-6a92f86aceb2
 )
@@ -55,7 +56,6 @@ require (
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
-	golang.org/x/image v0.46.0
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect

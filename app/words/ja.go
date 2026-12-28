@@ -57,6 +57,7 @@ var ja = Text{
 	Net:    netJa,
 	Round:  roundJa,
 	Dates:  datesJa,
+	Notify: notifyJa,
 	Mail:   "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
 	NoMail: "待っているメールはありません", NoMailSub: "セッションに「メールで聞いて、返信が来たら続けて」\nなどと頼むと、ここに並びます",
 	NoSubject: "メール", MailStopped: "新着メールを確認していません。返信が届いてもセッションは再開しません。", MailStart: "確認を始める",
@@ -179,7 +180,9 @@ var ja = Text{
 	ScopeName: func(scope, name string) string {
 		switch scope {
 		case "group":
-			return fmt.Sprintf("グループ「%s」", name)
+			return fmt.Sprintf("グループ「%s」（個人チャットは除く）", name)
+		case "direct":
+			return fmt.Sprintf("%s さんとの個人チャット", name)
 		case "project":
 			return fmt.Sprintf("プロジェクト「%s」", name)
 		}
@@ -259,7 +262,7 @@ var ja = Text{
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),
-		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
+		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
 		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.MailStart: fixed("新着メールの確認を始めました"),

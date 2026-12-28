@@ -24,6 +24,7 @@ func (m *Model) home() {
 			})
 		})
 		m.hero()
+		m.noNotices()
 		m.forYou()
 		m.planned()
 		m.switches()

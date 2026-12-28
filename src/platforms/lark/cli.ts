@@ -42,6 +42,8 @@ import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
+import { decidesHere } from "./oncall-delegate.ts";
+import type { Message } from "../types.ts";
 import { absentAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
@@ -69,6 +71,12 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 export interface Parsed { positional: string[]; flags: Map<string, string | true> }
+
+/** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
+function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] };
+  return { lines: [...who.lines, ...here.lines], tells: [...who.tells, ...here.tells] };
+}
 
 /** Wakes the session that sent what a message in a group answers, though another session follows the group. */
 export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliver" | "ids" | "text"> & { now: () => number }, lang: Locale): NonNullable<PartyPollDeps["toSender"]> {
@@ -120,7 +128,7 @@ export function larkWake(lang: Locale): WakeCli {
       const at = lastTyped(env);
       return pickTopic([m.content ?? "", typed.content ?? ""], live.get(follower.toLowerCase()) ?? follower, [...rooms.values()], (owner) => at.get(owner.toLowerCase()) ?? 0, projectAliases(env));
     },
-    about: (env, m, told) => whoLines(env, m.sender?.id && m.sender.sender_type !== "app" ? [m.sender.id] : [], told, lang),
+    about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
     patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
     aside: (state, w, turns) => {
@@ -165,7 +173,7 @@ export function larkWake(lang: Locale): WakeCli {
           await c.authFailed(party(readState(c.env)).members.map((m) => m.owner), error);
         },
       });
-      const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
+      const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env), about: (x, told, w) => about(c.env, x, told, lang, w.chat), // it only reads direct chats
         allowWatch: (s, w, m) => !skipsAck(s, w.chat, m), roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
       const state = readState(c.env);
@@ -272,7 +280,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       live: pidsLive, start: startOf, blockOf: rexBlockOf, tab: member === undefined ? undefined : readTabs(env)[member.owner]?.name, exec,
       move: (a, b) => moveGroup(chat, a, b, env),
       held: { list: () => (receiverRunning() ? heldDrafts(new Desk(), chat) : []), drop: () => { if (receiverRunning()) dropDrafts(new Desk(), chat); } },
-      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text), say: (line) => console.log(line),
+      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text, { tier: "fault", title: member?.title ?? chat, open: { page: "chats" } }), say: (line) => console.log(line),
     };
   };
   if (sub === "party" && rest[0] === "fresh") {

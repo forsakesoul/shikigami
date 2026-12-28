@@ -6,7 +6,7 @@ import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { answerNote, asked, decide, instead, openAsks, pollAsks, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
-import { delegate, delegateWords, isGrave, settingFor, settings, suggest, wishes, type By } from "../src/platforms/lark/oncall-delegate.ts";
+import { decidesHere, delegate, delegateWords, isGrave, settingFor, settings, suggest, wishes, type By } from "../src/platforms/lark/oncall-delegate.ts";
 import { askThem, begin, goesTo, pollDelegates, textHits } from "../src/platforms/lark/oncall-deputy.ts";
 import { oncall } from "../src/platforms/lark/oncall-cli.ts";
 import { sameProject } from "../src/platforms/lark/know.ts";
@@ -86,7 +86,7 @@ test("a session only suggests; the user's confirmed press sets it, and ends it a
   expect(goesTo(desk, { chat: G }, TEXT, {})).toEqual({ why: "nobody" });
   await expect(perform(desk, { do: "delegate", key: w.key, at: w.at }, undefined)).rejects.toThrow("Expired");
   const panel = await perform(desk, acts().find((x) => x.do === "ask" && x.then.do === "delegate")!, undefined);
-  expect(view(panel).text.replace(/\s+/g, " ")).toContain("What you answer comes first");
+  expect(view(panel).text.replace(/\s+/g, "")).toContain("Whatyouanswercomesfirst"); // wrapped anywhere
   // Another suggestion since then is not what the user saw.
   later(1000);
   await suggest(desk, S, { chat: G }, [ANN]);
@@ -472,4 +472,131 @@ test("the command line passes the flags of delegate suggest on", async () => {
     expect(said).not.toMatch(/unknown (?:flag|option)|usage/i);
     expect(said).toMatch(/not set up|Only for a session|session/i);
   }
+});
+
+const DM = dm(KIT);
+test("a group's setting does not reach into direct chats: the question says so, and so do the list and the status", async () => {
+  for (const l of ["zh", "en", "ja", "es"] as const) {
+    expect(delegateWords[l].confirm({ kind: "group", chat: G, title: "Team" }, [{ id: KIT, name: "Kit" }])).toMatch(/只管这个群|this group only|このグループだけ|solo para este grupo/);
+    expect(delegateWords[l].confirm({ kind: "all" }, [{ id: KIT, name: "Kit" }])).not.toMatch(/只管这个群|this group only|このグループだけ|solo para este grupo/);
+  }
+  await set({ chat: G }, KIT);
+  expect(goesTo(desk, { chat: DM }, TEXT, {})).toEqual({ why: "nobody" });
+  expect(view().text.replace(/\s+/g, " ")).toContain("Kit (not direct chats or other groups)");
+  expect(desk.status().delegates[0]).toMatchObject({ counts: expect.stringContaining("not in direct chats") });
+});
+
+test("the first request from the direct chat of somebody who decides in a group: one handshake agrees to it and lets them decide there too", async () => {
+  await set({ chat: G }, KIT);
+  const other = await put({ chat: dm(ANN) });
+  expect(other.widen).toBeUndefined(); // Ann decides nowhere
+  const a = await put({ chat: DM }, {}, TEXT + "?");
+  expect(a).toMatchObject({ widen: { chat: DM, person: { id: KIT, name: "Kit" }, group: "Layout team", grave: false } });
+  expect(a.pooled).toBeUndefined();
+  expect(told.at(-1)).toContain("🤝 yes, and Kit also decides in your direct chat");
+  expect(told.at(-1)).toContain("high-risk matters still come to you");
+  expect((await put({ chat: DM }, {}, "And shall we keep it for the evening?")).widen).toBeUndefined(); // offered once
+  const on = stored(a.id).message!;
+  react(on, "SHAKE", KIT); // only the user's own
+  await look();
+  expect(stored(a.id).state).toBe("open");
+  react(on, "SHAKE", ME);
+  await look();
+  expect(stored(a.id)).toMatchObject({ state: "yes", wide: true });
+  expect(settings(desk).find((s) => s.key === "group:" + DM)).toMatchObject({ scope: { chat: DM, direct: true, title: "Kit" }, people: [{ id: KIT }] });
+  expect(settings(desk).find((s) => s.key === "group:" + DM)!.grave).toBeUndefined();
+  expect(wishes(desk)).toEqual([]);
+  expect(told.at(-1)).toContain("Kit now decides for you in your direct chat too");
+  expect(woken.find((w) => w.text.includes(a.id))!.text).toContain("oncall ask --chat " + DM);
+  // From now on it is put to them, in that chat. High-risk matters and other chats are still the user's.
+  const b = await put({ chat: DM }, {}, "Shall we show the banner on Friday as well?");
+  expect(b.to).toMatchObject({ key: "group:" + DM, posts: [{ to: [KIT], chat: DM }] });
+  expect(b.to!.chat).toBeUndefined();
+  write(KIT, "yes", { chat_id: DM, reply_to: posted(b) });
+  await look();
+  expect(stored(b.id)).toMatchObject({ by: { who: "delegate", id: KIT } });
+  expect(goesTo(desk, { chat: DM }, "Shall I delete the old rows?", {})).toEqual({ why: "grave" });
+  expect(goesTo(desk, { chat: dm(UMA) }, TEXT, {})).toEqual({ why: "nobody" });
+});
+
+test("a plain yes widens nothing; a no beside the handshake is unclear; a setting that changed meanwhile is not copied", async () => {
+  await set({ chat: G }, KIT);
+  const a = await put({ chat: DM });
+  react(stored(a.id).message!, "THUMBSUP", ME);
+  await look();
+  expect(stored(a.id)).toMatchObject({ state: "yes" });
+  expect(settings(desk)).toHaveLength(1);
+  // High-risk matters were added in the group: that is another setting, so it is offered again, on those terms.
+  await press("grave", (x) => x.key === "group:" + G);
+  later(3 * HOUR);
+  const b = await put({ chat: DM }, {}, "Shall we show the banner on Friday as well?");
+  expect(b.widen).toMatchObject({ grave: true });
+  expect(told.at(-1)).toContain("high-risk matters are included");
+  const on = stored(b.id).message!;
+  react(on, "SHAKE", ME); react(on, "ThumbsDown", ME);
+  await look();
+  expect(stored(b.id).state).toBe("open");
+  reactions = reactions.filter((r) => r.emoji !== "ThumbsDown");
+  await perform(desk, acts().find((x) => x.do === "grave" && x.on === false)!, undefined);
+  await look();
+  expect(stored(b.id)).toMatchObject({ state: "yes" });
+  expect(stored(b.id).wide).toBeUndefined();
+  expect(settings(desk)).toHaveLength(1);
+  expect(told.at(-1)).toContain("Nothing was set for the direct chat with Kit");
+});
+
+test("on the tab it is one button with one question, also with high-risk matters; the suggestion beside the settings does the same", async () => {
+  await set({ chat: G }, KIT);
+  await press("grave");
+  const a = await put({ chat: DM });
+  await expect(perform(desk, { do: "answer", id: a.id, yes: true, always: "wide" }, undefined)).rejects.toThrow("Expired");
+  const panel = await perform(desk, acts().find((x) => x.do === "ask" && x.then.do === "answer" && x.then.always === "wide")!, undefined);
+  expect(view(panel).text.replace(/\s+/g, "")).toContain("Kitalsodecidesinyourdirectchat");
+  await perform(desk, acts(panel).find((x) => x.do === "answer" && x.yes && x.always === "wide")!, panel);
+  expect(stored(a.id)).toMatchObject({ state: "yes", via: "tab", wide: true });
+  expect(settings(desk).find((s) => s.key === "group:" + DM)).toMatchObject({ grave: true });
+  await perform(desk, { do: "undelegate", key: "group:" + DM }, undefined);
+  desk.set("widen:" + DM, null);
+  later(3 * HOUR);
+  await put({ chat: DM }, {}, "Shall we show the banner on Friday as well?");
+  expect(wishes(desk)).toMatchObject([{ key: "group:" + DM, grave: true, scope: { direct: true } }]);
+  expect(delegateWords.en.confirm(wishes(desk)[0]!.scope, wishes(desk)[0]!.people, true)).toContain("they also decide what cannot be undone");
+  await press("delegate");
+  expect(settings(desk).find((s) => s.key === "group:" + DM)).toMatchObject({ grave: true, people: [{ id: KIT }] });
+});
+
+test("nothing is offered at night, for what the host stopped, for a final step, or when Lark does not say whose chat it is", async () => {
+  await set({ chat: G }, KIT);
+  expect((await put({ chat: DM }, { blocked: true })).widen).toBeUndefined();
+  expect((await put({ chat: DM }, { final: "the old page is gone" }, TEXT + "!")).widen).toBeUndefined();
+  lark = false;
+  expect((await put({ chat: DM }, {}, TEXT + " now")).widen).toBeUndefined();
+  lark = true;
+  setSystemTime(new Date(2026, 11, 24, 23, 30));
+  expect(await put({ chat: DM }, {}, TEXT + " tonight")).toMatchObject({ pooled: true });
+  setSystemTime(new Date(2026, 11, 25, 10));
+  expect((await put({ chat: DM }, {}, TEXT + " today")).widen).toBeDefined();
+});
+
+test("a wake from their direct chat says whether their word counts there, once, and again when that changes", async () => {
+  const home = desk.db.filename.replace(/\/oncall\/desk\.sqlite$/, ""), env = { SHIKIGAMI_HOME: home, HOME: home };
+  const line = (who: string, chat: string, said: string[] = [], l: "zh" | "en" = "en") => decidesHere(env, who, chat, said, l);
+  expect(line(KIT, DM).lines).toEqual([]);
+  await set({ chat: G }, KIT);
+  const first = line(KIT, DM);
+  expect(first.lines).toHaveLength(1);
+  expect(first.lines[0]).toContain("Kit decides for the user in Layout team, except high-risk matters. That does not count in this direct chat");
+  expect(first.lines[0]).toContain("oncall ask --chat " + DM);
+  expect(line(KIT, DM, [], "zh").lines[0]).toContain("这个私聊里不算");
+  expect(line(KIT, DM, first.tells).lines).toEqual([]);
+  expect(line(UMA, dm(UMA)).lines).toEqual([]);
+  await press("grave");
+  expect(line(KIT, DM, first.tells).lines[0]).toContain("high-risk matters included");
+  const a = await put({ chat: DM });
+  decide(desk, a.id, "yes", "tab", undefined, Date.now(), "wide");
+  expect(line(KIT, DM, first.tells).lines[0]).toContain("in this direct chat too");
+  // With a setting for everything they decide here anyway.
+  await set({ all: true }, UMA);
+  await set({ chat: G }, UMA);
+  expect(line(UMA, dm(UMA)).lines).toEqual([]);
 });

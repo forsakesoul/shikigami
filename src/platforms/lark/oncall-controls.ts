@@ -2,9 +2,9 @@
 import type { Desk } from "./oncall.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { binding } from "./routing.ts";
-import { decide, letGo, postpone, recall } from "./oncall-ask.ts";
+import { decide, letGo, postpone, recall, type Ask } from "./oncall-ask.ts";
 import { morning, soon } from "./oncall-later.ts";
-import { dropWish, endDelegates, setDelegates, setGrave } from "./oncall-delegate.ts";
+import { canWiden, dropWish, endDelegates, setDelegates, setGrave } from "./oncall-delegate.ts";
 import { end } from "./oncall-mandate.ts";
 import { EVERYBODY } from "./trust.ts";
 import { cancel, followList, move, otherTimes } from "./followup.ts";
@@ -26,7 +26,7 @@ export type Act =
   /** Stop following it for good. The user stays in the group and the session stays open. */
   | { do: "leave"; chat: string; name: string; owner: string; direct?: boolean }
   /** The user's answer to a session's request. */
-  | { do: "answer"; id: string; yes: boolean; always?: boolean }
+  | { do: "answer"; id: string; yes: boolean; /** Also for later: read-only work of this session, or ("wide") the direct chat it came from. */ always?: boolean | "wide" }
   /** Ask the user again in an hour, or in the morning. */
   | { do: "later"; id: string; to: "hour" | "morning" }
   /** Read-only work of this session is asked about again. */
@@ -173,6 +173,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "answer":
       // A yes needs the whole request on the screen first.
       if (act.yes && (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined)) throw Error("Expired");
+      if (act.always === "wide") { const w = desk.get<Ask | null>("ask:" + act.id)?.widen; if (!w || !canWiden(desk, w)) throw Error("Changed"); }
       if (!decide(desk, act.id, act.yes ? "yes" : "no", "tab", undefined, now, act.always)) throw Error("Already answered");
       return undefined;
     case "all":

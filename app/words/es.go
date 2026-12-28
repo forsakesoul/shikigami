@@ -62,6 +62,7 @@ var es = Text{
 	Net:    netEs,
 	Round:  roundEs,
 	Dates:  datesEs,
+	Notify: notifyEs,
 	Mail:   "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
 	NoMail: "No se espera ningún correo", NoMailSub: "Dile a una sesión «pregúntale por correo y sigue cuando responda»,\no «avísame cuando escriba», y aparecerá aquí",
 	NoSubject: "Un correo", MailStopped: "Ahora nadie busca correo nuevo, así que una respuesta no reactivaría ninguna sesión.", MailStart: "Empezar",
@@ -185,7 +186,9 @@ var es = Text{
 	ScopeName: func(scope, name string) string {
 		switch scope {
 		case "group":
-			return fmt.Sprintf("Grupo «%s»", name)
+			return fmt.Sprintf("Grupo «%s», sin chats directos", name)
+		case "direct":
+			return fmt.Sprintf("Chat directo con %s", name)
 		case "project":
 			return fmt.Sprintf("Proyecto «%s»", name)
 		}
@@ -263,7 +266,7 @@ var es = Text{
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("«%s» se pasó a otra sesión"),
 		desk.Open: named("«%s» está abierta"), desk.Close: named("«%s» está cerrada. Puedes reabrirla cuando quieras"),
-		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
+		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.NoticeTest: fixed(notifyEs.Tried), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
 		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» en pausa"), desk.TurnOff: named("«%s» desactivado"), desk.Leave: named("Ya no se sigue «%s»"),
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.MailStart: fixed("Buscando correo nuevo"),

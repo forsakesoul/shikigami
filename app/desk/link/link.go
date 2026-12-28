@@ -40,6 +40,8 @@ type Client struct {
 	// ask the user about the phone in Lark.
 	Pairing *Pairing
 	telling sync.Mutex
+	// Notices, when set, shows notifications on this Mac.
+	Notices *Notices
 
 	mu       sync.Mutex
 	proc     *proc // nil while none answers
@@ -103,6 +105,9 @@ type answer struct {
 		Key string
 		Yes bool
 	}
+	// With the events "notify" and "unnotify".
+	Notice *desk.Notice
+	IDs    []string
 }
 
 func New() *Client {
@@ -333,6 +338,9 @@ func (c *Client) greeting(lang string) map[string]any {
 	if c.Pairing != nil {
 		m["phones"] = true
 	}
+	if c.Notices != nil {
+		m["notifies"] = true
+	}
 	if lang != "" {
 		m["locale"] = lang
 	}
@@ -391,6 +399,12 @@ func (c *Client) read(p *proc, out io.Reader) {
 				}
 			})
 			continue
+		}
+		if a.Event == "notify" && c.Notices != nil && a.Notice != nil {
+			c.Notices.Show(*a.Notice)
+		}
+		if a.Event == "unnotify" && c.Notices != nil {
+			c.Notices.Take(a.IDs)
 		}
 		if a.Event != "" {
 			continue

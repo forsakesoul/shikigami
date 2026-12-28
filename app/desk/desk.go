@@ -310,6 +310,8 @@ type Snapshot struct {
 	Douyin *Site
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
+	// Notify is nil when shikigami is too old to say, and on a phone.
+	Notify *Notify
 	// Net is nil when shikigami is too old to say.
 	Net *Net `json:"people"`
 
