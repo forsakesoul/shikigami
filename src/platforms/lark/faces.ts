@@ -1,5 +1,5 @@
 // The pictures people chose for themselves, for the app's own window: from Lark for colleagues and groups, from the comments on
-// Douyin for those who write there. Files on this Mac that only the user can read. No model and no phone gets them. They come
+// Douyin for those who write there, from WeChat's own contacts. Files on this Mac that only the user can read. No model and no phone gets them. They come
 // with the learning about people and go with it.
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -8,12 +8,14 @@ import type { Database } from "bun:sqlite";
 
 export interface Want { key: string; name: string; /** Where it is, if that is known already. */ url?: string }
 interface Face { file?: string; /** Not looked at again before then. */ next: number; fails?: number }
-interface Kept { items: Record<string, Face>; groups?: number; /** Lark does not let us ask: not before then. */ wait?: number }
+interface Kept { items: Record<string, Face>; groups?: number; /** Lark does not answer or let us ask: not before then. */ wait?: number; /** The same for WeChat. */ wechat?: number }
 type Store = { db: Database; get<T>(key: string): T | undefined; set(key: string, value: unknown): void };
 
-const DAY = 864e5, WEEK = 7 * DAY, MAX = 512 * 1024, ROUND = 10, PEOPLE = 200;
+const DAY = 864e5, WEEK = 7 * DAY, MINUTES = 10 * 60_000, MAX = 512 * 1024, PEOPLE = 200;
+/** Renewed in one round, those never looked for in one round, and how many at the same time. */
+const ROUND = 10, FIRST = 60, AT_ONCE = 3;
 /** The platforms' own servers for pictures. */
-const HOSTS = /(?:^|\.)(?:feishucdn\.com|larksuitecdn\.com|douyinpic\.com)$/;
+const HOSTS = /(?:^|\.)(?:feishucdn\.com|larksuitecdn\.com|douyinpic\.com)$|^(?:wx|thirdwx)\.qlogo\.cn$/;
 /** Beside the store that says whose they are. */
 export function facesDir(desk: Pick<Store, "db">): string {
   const at = desk.db.filename;
@@ -58,6 +60,8 @@ export function forgetFaces(desk: Store): void {
 export interface Source {
   /** Asks Lark, as the user. Throws when it fails. */
   api(...args: string[]): Promise<any>;
+  /** Where the pictures of these WeChat contacts and groups are, by ID; undefined when wechat-use cannot tell. */
+  wechat?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   fetch: typeof fetch;
   now(): number;
   /** Is the learning about people on? Asked again before anything is kept. */
@@ -104,23 +108,16 @@ export async function lookAtFaces(desk: Store, src: Source, people: readonly Wan
 
   const lark = async (work: () => Promise<void>) => {
     if (now < (kept(desk).wait ?? 0)) return;
-    try { await work(); } catch { change((k) => { k.wait = now + DAY; }); }
+    // Without the permission it stays that way; anything else may be over soon.
+    try { await work(); } catch (e) { change((k) => { k.wait = now + (/scope|permission|9999167[29]/i.test(String(e)) ? DAY : MINUTES); }); }
   };
   if (due("me")) await lark(async () => { const d = await src.api("contact", "+get-user"); await keep("me", (d.user ?? d).avatar_middle); });
-  const fresh = groups.filter((g) => due("chat:" + g));
-  if (fresh.length > 0 && now - (kept(desk).groups ?? 0) >= DAY) await lark(async () => {
-    const d = await src.api("im", "+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "100");
-    change((k) => { k.groups = now; });
-    const at = new Map((d.chats as { chat_id?: string; avatar?: unknown }[]).map((c) => [c.chat_id, c.avatar]));
-    for (const g of fresh) if (src.on()) await keep("chat:" + g, at.get(g));
-  });
-  let left = ROUND;
-  for (const w of wanted.values()) {
-    if (left === 0 || !src.on()) break;
-    if (w.key === "me" || !due(w.key)) continue;
-    if (w.url !== undefined) { left--; await keep(w.key, w.url); continue; }
-    if (!/^ou_\w+$/.test(w.key) || w.name === "" || now < (kept(desk).wait ?? 0)) continue;
-    left--;
+
+  // Those with no answer yet come first and many at a time, so that the page fills up at once. A renewal has time.
+  const known = kept(desk).items, isNew = (k: string) => known[k] === undefined, ours = (k: string) => k.startsWith("wechat:") && !k.startsWith("wechat:@");
+  const open = [...wanted.values()].filter((w) => w.key !== "me" && due(w.key) && (w.url !== undefined || ours(w.key) || (/^ou_\w+$/.test(w.key) && w.name !== "")));
+  const jobs: (() => Promise<void>)[] = [...open.filter((w) => isNew(w.key)).slice(0, FIRST), ...open.filter((w) => !isNew(w.key)).slice(0, ROUND)].filter((w) => !ours(w.key)).map((w) => async () => {
+    if (w.url !== undefined) return keep(w.key, w.url);
     await lark(async () => {
       const d = await src.api("api", "GET", "/open-apis/search/v1/user", "--params", JSON.stringify({ query: w.name, page_size: 20 }));
       // Found by the name, taken by the ID: others have the same name.
@@ -128,6 +125,33 @@ export async function lookAtFaces(desk: Store, src: Source, people: readonly Wan
       await keep(w.key, hit?.avatar?.avatar_240);
     });
     await src.rest();
-  }
+  });
+  const fresh = groups.filter((g) => due("chat:" + g)), ownGroup = (g: string) => g.endsWith("@chatroom"), larkGroups = fresh.filter((g) => !ownGroup(g));
+  if (larkGroups.length > 0 && now - (kept(desk).groups ?? 0) >= DAY) jobs.push(() => lark(async () => {
+    const d = await src.api("im", "+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "100");
+    change((k) => { k.groups = now; });
+    const at = new Map((d.chats as { chat_id?: string; avatar?: unknown }[]).map((c) => [c.chat_id, c.avatar]));
+    jobs.push(...larkGroups.map((g) => () => keep("chat:" + g, at.get(g))));
+  }));
+  // WeChat's contacts are read once for all of them.
+  const friends = new Map([...open.filter((w) => ours(w.key)).map((w) => [w.key.slice("wechat:".length), w.key] as const), ...fresh.filter(ownGroup).map((g) => [g, "chat:" + g] as const)]);
+  if (src.wechat && friends.size > 0 && now >= (kept(desk).wechat ?? 0)) jobs.push(async () => {
+    let at: Map<string, string> | undefined;
+    try { at = await src.wechat!(new Set(friends.keys())); } catch { change((k) => { k.wechat = now + MINUTES; }); return; }
+    // An older wechat-use: nobody is marked as without a picture, for it may be upgraded.
+    if (at === undefined) { change((k) => { k.wechat = now + 6 * MINUTES; }); return; }
+    jobs.push(...[...friends].map(([id, key]) => () => keep(key, at.get(id)?.replace(/^http:/, "https:"))));
+  });
+  let busy = 0;
+  const work = async () => {
+    while (src.on()) {
+      const job = jobs.shift();
+      // One that is under way may bring more.
+      if (job === undefined) { if (busy === 0) return; await Bun.sleep(20); continue; }
+      busy++;
+      try { await job(); } finally { busy--; }
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
   return changed;
 }

@@ -108,6 +108,11 @@ export function setTrait(desk: Store, who: string, name: string, what: What, val
   })();
   return made;
 }
+/** The user says that somebody does not report there: neither a reading nor a rule brings it back. */
+export function denyBoss(desk: Store, who: string, name: string, to: string, called: string, now = Date.now()): void {
+  const said = { what: "boss" as const, text: called, to }, same = traitsIn(desk.db).find((t) => t.who === who && t.what === "boss" && t.by !== "book" && sameValue(t, said));
+  keep(desk, { ...(same ?? { id: randomUUID().slice(0, 8), first: now, seen: 1, by: "said" as const }), who, name, ...said, state: "no", last: now });
+}
 /** From Lark's contacts or this Mac: replaces what was from there. */
 export function fetched(desk: Store, who: string, name: string, what: What, value: string, by: "book" | "mac", now: number): void {
   const text = clean(value), here = traitsIn(desk.db).filter((t) => t.who === who && t.what === what && t.by === by && t.state === "on"), same = here.find((t) => sameValue(t, { what, text }));

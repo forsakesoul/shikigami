@@ -62,6 +62,15 @@ func (w *webbing) matterName(m desk.Matter) string {
 	return cmp.Or(m.Name, w.T.Net.Someone)
 }
 
+// party is the picture of whoever a chat in the graph is with.
+func (w *webbing) party(m desk.Matter, size float32) ui.Element {
+	chat := ""
+	if m.Group {
+		chat = m.Chat
+	}
+	return w.addressee(m.Who, chat, w.matterName(m), size)
+}
+
 const (
 	workHigh, workStep     = 40, 50
 	matterHigh, matterStep = 54, 72
@@ -162,17 +171,19 @@ func (w *webbing) sessions() {
 
 func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
 	project := "\x00"
+	const few = 4 // pictures in a row
 	for _, x := range list {
 		if x.Project != project {
 			project = x.Project
 			ui.Text(cmp.Or(project, w.T.Net.NoFree)).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Margin(8, 10, -8, 10))
 		}
 		var names []string
+		var with []desk.Matter
 		n := 0
 		for _, m := range web.Matters {
 			if m.Session == x.ID {
 				if name := w.matterName(m); !slices.Contains(names, name) {
-					names = append(names, name)
+					names, with = append(names, name), append(with, m)
 				}
 				n++
 			}
@@ -184,8 +195,13 @@ func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
 			return s.Transparent
 		})).Children(func() {
 			ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.Basis(0), s.MinWidth(0), oneLine)
-			pill(w.standing(x))
+			ui.Row().Style(s.MinWidth(64), s.NoShrink(true)).Children(func() { pill(w.standing(x)) })
 			ui.Text(itoa(n)).Style(small, digits)
+			ui.Row().Style(s.Gap(4), s.Width(few*24), s.NoShrink(true)).Children(func() {
+				for _, m := range with[:min(len(with), few)] {
+					w.party(m, 20)
+				}
+			})
 			ui.Text(dotted(names...)).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1.6), s.Basis(0), s.MinWidth(0), oneLine)
 		})
 	}
@@ -278,7 +294,8 @@ func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter,
 					return accent
 				}
 				return orbitInk
-			}), s.Padding(0, 12), s.Hover(s.Background(pane))).Children(func() {
+			}), s.Padding(0, 10), s.Gap(9), s.Hover(s.Background(pane))).Children(func() {
+				w.party(m, 28)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 					ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.4), oneLine)
 					ui.Text(t.Kinds[m.Kind]).Style(s.FontSize(11.5), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine)
@@ -390,9 +407,12 @@ func (w *webbing) hands(mine func(desk.Matter) bool, about func(desk.Matter) str
 					} else {
 						w.edit.Set(mark)
 					}
-				}).Style(s.Direction(s.Vertical), s.Align(s.Start), s.Padding(6, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
-					ui.Text(name).Style(strong, s.MaxWidth(s.Fill), oneLine)
-					ui.Text(func() string { return about(m) }).Style(small, s.MaxWidth(s.Fill), oneLine)
+				}).Style(s.Align(s.Center), s.Justify(s.Start), s.Gap(10), s.Padding(6, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
+					w.party(m, 28)
+					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						ui.Text(name).Style(strong, oneLine)
+						ui.Text(func() string { return about(m) }).Style(small, oneLine)
+					})
 				})
 				ui.Show(open, func() {
 					ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 8, 10, 8)).Children(func() {

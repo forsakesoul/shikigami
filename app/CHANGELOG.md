@@ -1,5 +1,12 @@
 # Shikigami for Mac
 
+## 0.6.0
+
+- The organisation goes from the top down. After a few answers to "Reports to" it works out the rest: guesses are dashed, and one question at the top settles several people at once, with one undo.
+- Choosing whom somebody reports to shows the three likeliest with the reason. The others are behind a search.
+- City, office and title offer first what others in the same team have.
+- Pictures come as soon as the app opens, and are also in the overview, the chats, the messages that wait for your yes and the sessions. Needs shikigami 0.59.0.
+
 ## 0.5.1
 
 - When Codex could not write a reply, the message says why: allowance used up, not signed in, model not available, or a Codex that is too old. Needs shikigami 0.58.1.

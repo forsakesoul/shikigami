@@ -14,7 +14,7 @@ import {
 import type { Target, Drill } from "./oncall-policy.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
-export type DeskApi = Omit<OncallApi, "bin" | "run">;
+export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined> };
 
 /** The app refused the message before it went anywhere: trying again is safe. */
 export class NotSent extends Error {}

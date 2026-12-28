@@ -102,8 +102,9 @@ type Ask struct {
 	// To is the chat the text goes to, for a message held back; empty for
 	// an action.
 	To string
-	// Who is the key of the person it goes to, in a direct chat.
-	Who string
+	// Who is the key of the person it goes to, in a direct chat, and Chat
+	// the ID of the chat.
+	Who, Chat string
 	// WaitsFor names who is asked instead of the user; empty when it is theirs.
 	WaitsFor string
 	// CanOpen: the session's tab can be shown.

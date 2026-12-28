@@ -68,10 +68,13 @@ test("Lark does not let us: not asked again for a day, the others go on", async 
   expect(w.calls).toEqual(["+get-user"]);
   expect(Object.keys(facesOf(desk))).toEqual(["douyin:@fan"]);
 });
-test("a few at a time, and gone with the page", async () => {
+test("all at once the first time, renewed a few at a time, and gone with the page", async () => {
   const { w, src } = world(), many = Array.from({ length: 30 }, (_, i) => ({ key: "douyin:@" + i, name: "n" + i, url: FAN.url + "?" + i }));
   await lookAtFaces(desk, src, many, []);
-  expect(w.fetched.length).toBe(11);
+  expect(w.fetched.length).toBe(31);
+  w.now += 8 * DAY;
+  await lookAtFaces(desk, src, many, []);
+  expect(w.fetched.length).toBe(42);
   await lookAtFaces(desk, src, [], []);
   expect(Object.keys(facesOf(desk))).toEqual(["me"]);
   expect(readdirSync(facesDir(desk)).length).toBe(1);
@@ -90,4 +93,28 @@ test("off, or forgotten in the middle: nothing is kept", async () => {
   const slow: Source = { ...src, fetch: (async () => { w.on = false; return new Response(PNG as unknown as BodyInit); }) as unknown as typeof fetch };
   await lookAtFaces(desk, slow, [FAN], []);
   expect(facesOf(desk)).toEqual({});
+});
+test("WeChat: read once for all, only those who show, and an older wechat-use is asked again later", async () => {
+  const { w, src } = world(), LIN = { key: "wechat:wxid_lin", name: "林秋" }, asked: string[][] = [];
+  let at: Map<string, string> | undefined;
+  const with_ = { ...src, wechat: async (ids: ReadonlySet<string>) => { asked.push([...ids]); return at; } };
+  await lookAtFaces(desk, with_, [LIN, { key: "wechat:@name", name: "只有名字" }], ["9@chatroom"]);
+  expect(asked).toEqual([["wxid_lin", "9@chatroom"]]);
+  await lookAtFaces(desk, with_, [LIN], ["9@chatroom"]);
+  expect(asked).toHaveLength(1);
+  w.now += DAY;
+  at = new Map([["wxid_lin", "http://wx.qlogo.cn/mmhead/a/0"], ["9@chatroom", "https://elsewhere.test/g"]]);
+  await lookAtFaces(desk, with_, [LIN], ["9@chatroom"]);
+  expect(w.fetched).toContain("https://wx.qlogo.cn/mmhead/a/0");
+  expect(w.fetched.some((u) => u.includes("elsewhere"))).toBeFalse();
+  expect(Object.keys(facesOf(desk)).sort()).toEqual(["me", "wechat:wxid_lin"]);
+});
+test("a stumble of Lark is over soon", async () => {
+  const { w, src } = world(), well = w.api;
+  w.api = () => { throw Error("+get-user failed timeout"); };
+  await lookAtFaces(desk, src, [A], []);
+  w.api = well;
+  w.now += 11 * 60_000;
+  await lookAtFaces(desk, src, [A], []);
+  expect(Object.keys(facesOf(desk)).sort()).toEqual(["me", "ou_a"]);
 });
