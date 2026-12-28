@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answer, chromeRunner, chromeUsePath, evaluate, evaluateLong, inTab, inner, isObject, reach, type Json, type Pace } from "../chrome.ts";
+import { answer, chromeThere, chromeUsePath, evaluate, evaluateLong, inTab, inner, isObject, ownChromeRunner, reach, type Json, type Pace } from "../chrome.ts";
 import { claim, freeAt, line } from "../check.ts";
 import { everythingPaused } from "../paused.ts";
 import type { CliRun } from "../types.ts";
@@ -32,12 +32,15 @@ export interface DouyinDeps extends Pace {
   now: () => number;
   /** chrome-use; null where it is not installed. */
   chrome: () => CliRun | null;
+  /** Google Chrome was used on this Mac. */
+  chromeThere: () => boolean;
   /** Runs a program and says whether it went well. */
   run: (...command: string[]) => Promise<boolean>;
 }
 export const douyinDeps = (env: NodeJS.ProcessEnv): DouyinDeps => ({
   now: Date.now, random: Math.random, wait: (ms) => new Promise((r) => setTimeout(r, ms)),
-  chrome: () => { const bin = chromeUsePath(env, "OCS_CHROME_USE_CLI"); return bin === null ? null : chromeRunner(bin, env); },
+  chrome: () => { const bin = chromeUsePath(env, "OCS_CHROME_USE_CLI"); return bin === null ? null : ownChromeRunner(bin, env); },
+  chromeThere,
   run: async (...command) => { try { return (await Bun.spawn(command, { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 60_000 }).exited) === 0; } catch { return false; } },
 });
 const known = (v: unknown): Trouble => ((TROUBLES as readonly unknown[]).includes(v) ? v as Trouble : "page");
@@ -59,14 +62,16 @@ export class Douyin {
 
   // ---- accounts ----
 
-  /** The users of Google Chrome on this Mac. Null: chrome-use does not say. */
+  /** The users of Google Chrome on this Mac. Null: chrome-use does not say, or macOS did not let it look. */
   async browsers(): Promise<Browser[] | null> {
     const chrome = this.deps.chrome();
     if (chrome === null) return null;
     const list = inner(answer(await chrome(["browsers", "--json"])).data, "browsers");
     if (!Array.isArray(list)) return null;
-    return list.filter(isObject).flatMap((b) => (typeof b.dir === "string" && /^[\w][\w .-]{0,60}$/.test(b.dir) && String(b.root).endsWith("/Google/Chrome")
+    const users = list.filter(isObject).flatMap((b) => (typeof b.dir === "string" && /^[\w][\w .-]{0,60}$/.test(b.dir) && String(b.root).endsWith("/Google/Chrome")
       ? [{ dir: b.dir, name: line(b.name, 60) || b.dir, connected: b.connected === true, extension: b.hasExtension === true && b.extensionDisabled !== true }] : []));
+    // While macOS asks the user, and after a no, chrome-use names nobody and calls that a success.
+    return users.length === 0 && this.deps.chromeThere() ? null : users;
   }
   /** Shows a page in a Chrome user, in front: only ever after a click. */
   show(dir: string, url: string): Promise<boolean> { return this.deps.run("/usr/bin/open", "-na", "Google Chrome", "--args", "--profile-directory=" + dir, url); }

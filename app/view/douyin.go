@@ -136,7 +136,14 @@ func (m *Model) browsers() {
 				})
 			})
 			ui.Show(func() bool { return len(of()) == 0 }, func() {
-				ui.Row().Style(row).Children(func() { ui.Text(t.NoBrowsers).Style(small, s.Grow(1), s.MinWidth(0)) })
+				ui.Row().Style(row).Children(func() {
+					ui.Text(func() string {
+						if m.site().Unlisted {
+							return t.NotAllowed
+						}
+						return t.NoBrowsers
+					}).Style(small, s.Grow(1), s.MinWidth(0))
+				})
 			})
 		})
 		ui.Row().Style(s.Gap(8), s.Padding(0, 4)).Children(func() {

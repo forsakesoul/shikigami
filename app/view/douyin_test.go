@@ -150,6 +150,16 @@ func TestDouyinNeeds(t *testing.T) {
 	b.has("要先装 chrome-use，式神靠它打开你的 Chrome。装好以后回到这里。", "去安装")
 }
 
+// macOS did not let us see who uses Chrome: that is not the same as nobody.
+func TestDouyinNotAllowed(t *testing.T) {
+	b := open(t, demo.Empty, pageDouyin)
+	b.click("添加账号")
+	b.alter(func(x *desk.Snapshot) { x.Douyin.Browsers, x.Douyin.Unlisted = nil, true })
+	b.has(b.m.T.Douyin.NotAllowed, "刷新")
+	b.alter(func(x *desk.Snapshot) { x.Douyin.Unlisted = false })
+	b.has(b.m.T.Douyin.NoBrowsers)
+}
+
 // The overview leads here; a service from before this has no page for it.
 func TestDouyinFromHome(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)

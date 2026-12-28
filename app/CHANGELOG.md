@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.2.8
+
+- Douyin: when macOS has not allowed reading Chrome's users, the page says so and what to click. It used to say that there are none.
+
 ## 0.2.7
 
 - A page for Douyin: add accounts, see new comments with a drafted reply, and send the ones you approve. Covering an account is off until you turn it on. Needs shikigami 0.49.0.
