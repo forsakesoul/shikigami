@@ -13,6 +13,7 @@ import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted, wakeSession } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
+import { memory } from "./lark/memory.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
@@ -336,6 +337,7 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
   if (op === "note") return note(desk, rest);
   if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
+  if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "say") {
     if (rest.length !== 2) throw Error("say <chat> <text>");

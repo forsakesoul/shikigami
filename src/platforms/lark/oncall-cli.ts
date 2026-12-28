@@ -24,6 +24,7 @@ import { covers, end, FREE, given, HOURS, isFree, note as noteStep } from "./onc
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
 import { know } from "./know.ts";
+import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
@@ -200,6 +201,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "phone") return phone(desk, rest, { now: Date.now, sleep: Bun.sleep, start: () => desk.exec("open", "-g", "-b", "com.leeguooooo.shikigami.app"), running: receiverRunning });
   if (op === "followup") return followup(desk, rest, receiverRunning, session);
   if (op === "know") return know(desk, rest);
+  if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
     const usage = "ask [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone>] [--chat <oc_… the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] <text> [<session>], or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };

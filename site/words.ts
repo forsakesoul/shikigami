@@ -27,7 +27,7 @@ export const zh = {
   ],
 
   memoryH: "你记过的事<br>它也记得", memoryP: "和 use 家族连着：记忆、微信、邮件、浏览器。",
-  memorySoon: "开发中", memoryAsk: "测试环境的域名是啥来着", memoryFrom: "上周记的", memorySay: "test.example.com 上周换过，旧的别用了",
+  memorySoon: "你放行过的笔记才会用", memoryAsk: "测试环境的域名是啥来着", memoryFrom: "上周记的", memorySay: "test.example.com 上周换过，旧的别用了",
 
   coverH: "一句话交出去<br>一句话拿回来", coverP: "在飞书里发给自己就行。点下面几句试试，天色会跟着变。",
   selfChat: "发给自己", demo: "网页演示，不会发出真消息",
@@ -108,7 +108,7 @@ export const en: typeof zh = {
   ],
 
   memoryH: "What you noted<br>it remembers", memoryP: "Tied into the use family: memory, WeChat, mail, browser.",
-  memorySoon: "In the works", memoryAsk: "what was the domain of the test environment", memoryFrom: "noted last week", memorySay: "test.example.com, it changed last week. don't use the old one",
+  memorySoon: "Only notes you release", memoryAsk: "what was the domain of the test environment", memoryFrom: "noted last week", memorySay: "test.example.com, it changed last week. don't use the old one",
 
   coverH: "One line hands over<br>One line takes back", coverP: "Send it to yourself in Lark. Try the lines below and watch the sky.",
   selfChat: "Message to yourself", demo: "A demo on this page. Nothing is sent",
