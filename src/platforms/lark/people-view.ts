@@ -185,7 +185,7 @@ export class People {
     try {
       undo = this.change(() => {
         for (const s of parts) {
-          const names = this.naming(s, chosen);
+          const names = this.naming(s, chosen, !known);
           if (names) { noted.push(...names.noted); which ??= names.which; continue; }
           const got = known && !this.about(s) ? undefined : this.one(s); if (got) noted.push(got); else unclear.push(s);
         }
@@ -195,9 +195,9 @@ export class People {
     return { ...(noted.length ? { undo } : {}), noted, unclear, ...(which ? { which } : {}) };
   }
   /** What the user calls somebody, if that is what the sentence is about. */
-  private naming(s: string, chosen: string): { noted: Heard[]; which?: Which } | undefined {
+  private naming(s: string, chosen: string, loose: boolean): { noted: Heard[]; which?: Which } | undefined {
     const at = /^(飞书|lark|feishu|微信|wechat)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
-    const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known);
+    const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known, loose);
     if (!got) return undefined;
     const all = got.list.map((x) => ({ ...x, key: x.who === "" ? chosen : known(x.who) ?? "" }));
     if (all.some((x) => x.key === "" || x.key === ME)) return undefined;
