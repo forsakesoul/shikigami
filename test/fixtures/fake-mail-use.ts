@@ -21,7 +21,7 @@ const row = (m: any) => ({
 });
 const full = (m: any) => ({
   ...row(m), from: m.from ?? m.address, to: "me@example.com", cc: "", body: m.body ?? "", body_source: "text", body_truncated: false,
-  attachments: m.attachments ?? [], in_reply_to: m.in_reply_to ?? "", references: m.references ?? "",
+  attachments: m.attachments ?? [], in_reply_to: m.in_reply_to ?? "", references: m.references ?? "", list_unsubscribe: m.list_unsubscribe ?? "",
 });
 const inFolder = (folder: string) => box.mails.filter((m: any) => m.account_id === flag("--account-id") && m.folder === folder && m.date >= (flag("--since") ?? ""))
   .sort((a: any, b: any) => b.uid - a.uid);

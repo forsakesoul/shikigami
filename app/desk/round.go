@@ -1,0 +1,44 @@
+package desk
+
+import "time"
+
+// Round is what the AI found when it went through the mail. It only does so
+// when the user presses the button.
+type Round struct {
+	// Days is how far back it reads.
+	Days int
+	// Trouble is why there is no result: the names are those of words.Round.
+	Trouble     string
+	Running     bool
+	Done, Total int
+
+	// Last is when the last one ended; zero before the first. Stopped: by the
+	// user. More: there were more mails than one takes.
+	Last           time.Time
+	Read, Withheld int
+	More, Stopped  bool
+	// Unread are the mailboxes that could not be read.
+	Unread []string
+	Items  []Finding
+}
+
+// Finding is a mail that needs the user. Subject, Who and Draft hold words of
+// strangers.
+type Finding struct {
+	ID, Who, Address, Subject, Account string
+	At                                 time.Time
+	// Kind is reply, due or missed.
+	Kind      string
+	What, Why string
+	// Due is a day as 2006-01-02, or empty.
+	Due   string
+	Draft string
+	// Withheld: it holds a password or code, so the AI saw only its subject.
+	Withheld bool
+}
+
+const (
+	MailRound   Verb = "ml-round"
+	MailStop    Verb = "ml-stop"
+	MailDismiss Verb = "ml-dismiss"
+)

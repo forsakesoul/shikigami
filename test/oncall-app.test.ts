@@ -400,6 +400,30 @@ test("the mails that sessions wait for are listed, and stopping one takes a yes"
   expect(ran.at(-1)!.slice(-2)).toEqual(["mail", "start"]);
 });
 
+test("the round through the mail: only for the app on this Mac, only from the signed one, and it asks first", async () => {
+  const did: string[] = [];
+  s = new AppSession(desk, { ...deps, round: { view: () => ({ items: [] }), act: async (verb, id, locale) => {
+    if (verb === "ml-round") return { name: "", detail: "me@example.com", do: async () => { did.push("round " + locale); return undefined; } };
+    did.push(verb + " " + id);
+    return undefined;
+  } } });
+  // A phone's greeting has no people in it.
+  expect((s.state() as any).mail.round).toBeUndefined();
+  expect(await act("ml-round")).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "ja", people: true });
+  expect((s.state() as any).mail.round).toEqual({ items: [] });
+  const q = (await act("ml-round")).ask!;
+  expect(q.detail).toBe("me@example.com");
+  expect(did).toEqual([]);
+  may = false;
+  expect(await act("ml-dismiss", { id: "a" })).toMatchObject({ error: "readonly" });
+  expect(await confirm(q.question)).toMatchObject({ error: "readonly" });
+  may = true;
+  await confirm((await act("ml-round")).ask!.question);
+  await act("ml-dismiss", { id: "a" });
+  expect(did).toEqual(["round ja", "ml-dismiss a"]);
+});
+
 test("the accounts of another site: shown when they are handed in, and covering one takes a yes", async () => {
   expect(await act("dy-on", { id: "a" })).toMatchObject({ error: "unknown" });
   expect((s.state() as any).douyin).toBeUndefined();

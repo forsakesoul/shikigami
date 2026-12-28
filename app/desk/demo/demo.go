@@ -151,7 +151,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	c.Contacts = slices.Clone(c.Contacts)
 	c.Delegates, c.Suggested = slices.Clone(c.Delegates), slices.Clone(c.Suggested)
 	if c.Mail != nil {
-		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items)}
+		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin = cloneSite(c.Douyin)
 	c.Net = cloneNet(c.Net)
@@ -205,6 +205,9 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 				return x.Subject, true
 			}
 		}
+	case desk.MailRound:
+		// Asked once, about the mailboxes it may read.
+		return mailbox, d.s.Mail.Round.Last.IsZero()
 	case desk.Cover:
 		// Going on after a pause needs no question; a new chat does.
 		c := d.chat(a.ID)
@@ -387,6 +390,19 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.MailStart:
 		s.Mail.Trouble = ""
+	case desk.MailRound:
+		d.goThrough()
+	case desk.MailStop:
+		if r := s.Mail.Round; r.Running {
+			r.Running, r.Stopped, r.Last, r.Read = false, true, d.Now(), r.Done
+		}
+	case desk.MailDismiss:
+		r := s.Mail.Round
+		n := len(r.Items)
+		r.Items = slices.DeleteFunc(r.Items, func(x desk.Finding) bool { return x.ID == a.ID })
+		if len(r.Items) == n {
+			return errGone
+		}
 	case desk.Trust, desk.Distrust:
 		on := a.Do == desk.Trust
 		if c := d.chat(a.ID); c != nil {

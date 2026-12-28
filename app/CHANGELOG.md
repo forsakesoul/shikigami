@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.7.0
+
+- "Have AI go through it" on the Mail page reads the last 7 days of your inbox and lists what waits for your answer, has a deadline or looks overlooked, with the reason and sometimes a draft to copy. It asks first which mailboxes it may read. It sends nothing and changes nothing in your mailbox. Needs shikigami 0.60.0.
+
 ## 0.6.0
 
 - The organisation goes from the top down. After a few answers to "Reports to" it works out the rest: guesses are dashed, and one question at the top settles several people at once, with one undo.

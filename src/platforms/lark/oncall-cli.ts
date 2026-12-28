@@ -31,6 +31,7 @@ import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touc
 import type { PartyActions } from "./oncall-absent.ts";
 import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
+import { followMail, mailRound } from "../oncall-mail.ts";
 
 const withWechat = (desk: Desk) => {
   const wechat = wechatDesk();
@@ -54,13 +55,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts());
+  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()));
   const desk = withWechat(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
     const serving = desk.serve();
     for (const other of desk.others) if (other instanceof WechatDesk) void other.follow(desk);
     void followDouyin(desk);
+    void followMail(desk);
     showScreen(desk);
     return serving;
   }

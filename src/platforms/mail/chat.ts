@@ -107,7 +107,7 @@ const MAX_PAGES = 10;
  * times mail-use prints follow the zone its daemon started in. The poller's cursor (a UID) decides what is new.
  * mail-use lists the highest UIDs first.
  */
-async function inboxSince(run: CliRun, account: string, since: number): Promise<ChatResult<{ rows: Json[]; hasMore: boolean }>> {
+export async function inboxSince(run: CliRun, account: string, since: number): Promise<ChatResult<{ rows: Json[]; hasMore: boolean }>> {
   const rows = new Map<number, Json>();
   for (let page = 0; page < MAX_PAGES; page++) {
     const r = mailJson(await run(["email", "list", "--account-id", account, "--folder", "INBOX", "--since", day(since - 86_400_000),
@@ -121,6 +121,17 @@ async function inboxSince(run: CliRun, account: string, since: number): Promise<
 }
 const sorted = (rows: Map<number, Json>): Json[] => [...rows.values()].sort((a, b) => uidOf(a) - uidOf(b));
 
+const SENT_NAME = /^(?:sent|sent[ -](?:messages|items|mail)|已发送|已发送邮件|已发送消息|已发邮件|已傳送|寄件備份|送信済み(?:メール)?)$/i;
+/** The Sent folder; null when there is none to be found. */
+export async function sentPath(run: CliRun, account: string): Promise<string | null> {
+  const f = mailJson(await run(["email", "folders", "--account-id", account, "--json"]));
+  if (!f.ok || !Array.isArray(f.value.folders)) return null;
+  const folder = f.value.folders.filter(isObject).find((x) => /\\Sent\b/i.test(String(x.attributes ?? "")) ||
+    SENT_NAME.test(String(x.name ?? "").split(/[/.]/).pop() ?? ""));
+  const path = folder?.path ?? folder?.name;
+  return typeof path === "string" && path !== "" ? path : null;
+}
+
 export const BODY_CHARS = 2000;
 const SHOW_AT_ONCE = 20;
 
@@ -130,11 +141,11 @@ export async function showMail(run: CliRun, gid: string): Promise<ChatResult<Jso
 }
 
 /** Bodies and thread headers by gid. What mail-use could not read is in `failed` with its reason. */
-async function showAll(run: CliRun, gids: string[]): Promise<ChatResult<{ mails: Map<string, Json>; failed: Map<string, string> }>> {
+export async function showAll(run: CliRun, gids: string[], chars = BODY_CHARS): Promise<ChatResult<{ mails: Map<string, Json>; failed: Map<string, string> }>> {
   const mails = new Map<string, Json>(), failed = new Map<string, string>();
   for (let i = 0; i < gids.length; i += SHOW_AT_ONCE) {
     const batch = gids.slice(i, i + SHOW_AT_ONCE);
-    const result = await run(["email", "show", ...batch, "--text-only", "--body-max-len", String(BODY_CHARS), "--json"]);
+    const result = await run(["email", "show", ...batch, "--text-only", "--body-max-len", String(chars), "--json"]);
     const r = mailJson(result);
     let value: unknown = null;
     if (r.ok) value = r.value;

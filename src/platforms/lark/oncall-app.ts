@@ -60,7 +60,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -73,6 +73,11 @@ export interface Accounts {
   fans?(): Contact[];
   /** Carries out a wish, or says what to ask first. What takes long goes on after the answer. */
   act(verb: string, id: string, text: string, changed: () => void): Promise<"gone" | "failed" | undefined | { name: string; detail?: string; do: () => Promise<"gone" | "failed" | undefined> }>;
+}
+/** The round the AI makes through the mail, for the page of it. Handed in like the accounts. */
+export interface MailRound {
+  view(): object | undefined;
+  act(verb: string, id: string, locale: Locale): ReturnType<Accounts["act"]>;
 }
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
@@ -93,6 +98,7 @@ export interface Deps {
   /** Every session on this Mac; made when first asked for. */
   sessions: () => Sessions;
   accounts?: Accounts;
+  round?: MailRound;
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -285,6 +291,7 @@ export class AppSession {
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
+      if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
@@ -364,7 +371,9 @@ export class AppSession {
     const now = this.deps.now(), watches = readState(process.env, chatPlatform("mail")).watches.filter((w) => w.expires > now), tabs = this.deps.tabs();
     let poller: { pid?: unknown; lastError?: unknown } | null = null;
     try { poller = JSON.parse(readFileSync(pollerPath(process.env, "mail"), "utf8")); process.kill(Number(poller!.pid), 0); } catch { poller = null; }
+    const round = this.withPeople ? this.deps.round?.view() : undefined; // never for a phone
     return {
+      ...(round ? { round } : {}),
       trouble: watches.length === 0 ? "" : poller === null ? "stopped" : poller.lastError ? "unread" : "",
       items: watches.sort((a, b) => (b.answered ?? b.created) - (a.answered ?? a.created)).map((w) => ({
         id: w.id, new: w.match !== undefined, subject: w.match ? w.match.subject ?? "" : w.about?.subject ?? "", who: w.match ? w.match.from ?? "" : w.about?.who ?? "",
@@ -376,8 +385,15 @@ export class AppSession {
   private async account(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     const work = this.deps.accounts;
     if (!work) throw new Refused("unknown");
+    return this.settle(await work.act(verb, id, words, () => this.changed()));
+  }
+  private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
+    if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale"))));
+  }
+  /** What came of a button: done, or a question first. */
+  private settle(got: Awaited<ReturnType<Accounts["act"]>>): Asked | undefined {
     const ended = (x: "gone" | "failed" | undefined) => { this.changed(); if (x) throw new Refused(x); };
-    const got = await work.act(verb, id, words, () => this.changed());
     if (typeof got !== "object") { ended(got); return undefined; }
     return this.wonder(got.name, "", async () => { await this.allowed(); ended(await got.do()); }, got.detail);
   }
@@ -700,7 +716,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami lark oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -711,7 +727,7 @@ export async function app(make: () => Desk, accounts?: Accounts): Promise<void> 
   let past: Sessions | undefined;
   const desk = make(), s = new AppSession(desk, {
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts,
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round,
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
