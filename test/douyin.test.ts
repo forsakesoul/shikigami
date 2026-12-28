@@ -431,3 +431,54 @@ test("douyin · the reply box is only used when it is the one of this comment, e
   expect(run(filledScript("@c1", "By the  lake."), scope)).toEqual({ ok: true });
   expect(send.attrs.get("data-shikigami")).toBe("send");
 });
+
+test("douyin · fans are counted once per comment, and who comes often or comes back is put first with the reason", async () => {
+  const DAY = 864e5, f = setup({ found: [1, 2, 3].map((i) => comment({ id: "@a" + i, from: "Ann", by: "80001", at: T0 - i * MIN })).concat(comment({ id: "@b", from: "Bob", by: "80002", at: T0 - MIN / 2 }), comment({ id: "@z", from: "Zoe", answered: true, at: T0 - 9 * MIN })) });
+  await f.add();
+  await f.d.look(ME);
+  f.clock.at += GAP_MS;
+  await f.d.look(ME); // the same comments again
+  expect(f.d.state().fans!.map((x) => [x.name, x.n]).sort()).toEqual([["Ann", 3], ["Bob", 1], ["Zoe", 1]]);
+  const view = () => douyinView(f.d, undefined, f.clock.at) as any;
+  expect(view().comments.map((c: any) => [c.from, c.reason, c.times])).toEqual([["Ann", "regular", 3], ["Ann", "regular", 3], ["Ann", "regular", 3], ["Bob", "", 0]]);
+  expect(view().today).toMatchObject({ waiting: 4, own: 3, fresh: 3, regular: 1, back: 0, quiet: 0 });
+  f.clock.at += 60 * DAY;
+  expect(view().today).toMatchObject({ regular: 0, quiet: 1 });
+  // Bob is back, under a new name.
+  f.site.found = [comment({ id: "@b2", from: "Bobby", by: "80002", at: f.clock.at - MIN })];
+  await f.d.look(ME);
+  expect(view().comments[0]).toMatchObject({ from: "Bobby", reason: "back", times: 2 });
+  expect(view().today).toMatchObject({ back: 1 });
+  expect(douyinAccounts(f.d).fans!()).toEqual([{ key: "douyin:@ann", app: "douyin", name: "Ann" }]);
+});
+
+test("douyin · somebody in need comes first and gets no drafted reply; a double, abuse and ads are marked", async () => {
+  const f = setup({ found: [["@1", "最近真的不想活了", "Kim"], ["@2", "快来领奖", "Walker"], ["@3", "你个傻逼", "Lee"], ["@4", "加我微信有兼职", "Max"], ["@5", "笑得我想死", "Pat"], ["@6", "想死你了", "Sam"]].map(([id, text, from], i) => comment({ id, text, from, at: T0 - (10 - i) * MIN })) });
+  await f.add();
+  await f.d.look(ME);
+  const asked: string[] = [];
+  const agent = (...a: string[]) => { if (a[0] === "spawn") asked.push(a.at(-1)!); return { state: "working" } as never; };
+  for (let i = 0; i < 3; i++) drafts(f.d, agent as never, "zh", f.clock.at, f.env as never);
+  expect(asked.some((x) => x.includes("不想活"))).toBe(false);
+  const seen = (douyinView(f.d, undefined, T0) as any).comments;
+  expect(seen[0]).toMatchObject({ from: "Kim", watch: "distress", why: "care", draft: "" });
+  expect(Object.fromEntries(seen.map((c: any) => [c.from, c.watch]))).toEqual({ Kim: "distress", Walker: "double", Lee: "abuse", Max: "ad", Pat: "", Sam: "" });
+});
+
+test("douyin · topics are counted by people here, and what a model makes up does not count", async () => {
+  const f = setup({ found: Array.from({ length: 9 }, (_, i) => comment({ id: "@t" + i, from: "P" + (i % 6), text: "Where is this? " + i, at: T0 - (20 - i) * MIN })) });
+  await f.add();
+  await f.d.look(ME);
+  let id = "", reply = "";
+  const agent = (...a: string[]) => {
+    if (a[0] === "spawn") { if (a.at(-1)!.startsWith("Only sum up")) id = a[a.indexOf("--run-id") + 1]!; return {}; }
+    if (a[0] === "result" && a[1] === id && reply) return { id, state: "ended", code: 0, residual: false, reply };
+    return { state: "running" };
+  };
+  drafts(f.d, agent as never, "en", f.clock.at, f.env as never);
+  expect(id).not.toBe("");
+  reply = JSON.stringify({ topics: [{ text: "Where it is", comments: [0, 1, 2, 6, 99, "x"] }, { text: "Made up", comments: [77, 78] }, { text: "One person", comments: [0] }] });
+  drafts(f.d, agent as never, "en", f.clock.at + 5_000, f.env as never);
+  expect(f.d.state().topics).toMatchObject({ list: [{ text: "Where it is", n: 3 }] });
+  expect(f.d.state().topics!.run).toBeUndefined();
+});

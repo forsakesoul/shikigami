@@ -130,43 +130,43 @@ func (m *Model) person(c desk.Contact) {
 
 var ruleOrder = []string{string(desk.RuleOff), string(desk.RuleAsks), string(desk.RuleAll)}
 
-func (m *Model) rules() {
+func (m *Model) rules() { sheet(m.tagRules) }
+
+func (m *Model) tagRules() {
 	t := m.T
-	sheet(func() {
-		ui.Column().Style(s.Gap(10)).Children(func() {
-			ui.Text(t.RulesSub).Style(normal, s.TextColor(s.Palette.TextMuted), s.Padding(0, 4))
-			ui.Column().Style(card).Children(func() {
-				ui.For(func() []string {
-					var out []string
-					for _, r := range m.snap.Get().Rules {
-						out = append(out, r.Tag)
-					}
-					return out
-				}, func(x string) string { return x }, func(tag string) {
-					now := func() desk.TagRule {
-						return find(m.snap.Get().Rules, func(r desk.TagRule) bool { return r.Tag == tag })
-					}
-					ui.Row().Style(row, s.Padding(10, 16)).Children(func() {
-						ui.Row().Style(s.Width(120), s.NoShrink(true)).Children(func() { m.chip(desk.Tag{Text: tag, Sure: true}) })
-						ui.Text(func() string { return t.RuleCount(now().People) }).Style(small, digits, s.Grow(1))
-						v := ui.NewSignal(string(ui.Untrack(now).Rule))
-						ui.Watch(func() string { return string(now().Rule) }, func(r, _ string) { v.Set(r) })
-						ui.SelectNamed(v, ruleOrder, func(r string) string { return t.Rules[desk.Rule(r)] }).Label(tag).Disabled(m.locked).Style(s.Width(270)).
-							OnChange(func() { m.Do(desk.Action{Do: desk.SetRule, Tag: tag, Rule: desk.Rule(v.Peek())}) })
-					})
-					line()
-				})
-				draft := ui.NewSignal("")
+	ui.Column().Style(s.Gap(10)).Children(func() {
+		ui.Text(t.RulesSub).Style(normal, s.TextColor(s.Palette.TextMuted), s.Padding(0, 4))
+		ui.Column().Style(card).Children(func() {
+			ui.For(func() []string {
+				var out []string
+				for _, r := range m.snap.Get().Rules {
+					out = append(out, r.Tag)
+				}
+				return out
+			}, func(x string) string { return x }, func(tag string) {
+				now := func() desk.TagRule {
+					return find(m.snap.Get().Rules, func(r desk.TagRule) bool { return r.Tag == tag })
+				}
 				ui.Row().Style(row, s.Padding(10, 16)).Children(func() {
-					ui.TextInput(draft).Placeholder(t.OwnTag).OnSubmit(func() {
-						if v := strings.TrimSpace(draft.Peek()); v != "" {
-							m.Do(desk.Action{Do: desk.SetRule, Tag: v, Rule: desk.RuleOff})
-							draft.Set("")
-						}
-					}).Label(t.OwnTag).Style(s.Width(200), s.Height(30), s.FontSize(13))
+					ui.Row().Style(s.Width(120), s.NoShrink(true)).Children(func() { m.chip(desk.Tag{Text: tag, Sure: true}) })
+					ui.Text(func() string { return t.RuleCount(now().People) }).Style(small, digits, s.Grow(1))
+					v := ui.NewSignal(string(ui.Untrack(now).Rule))
+					ui.Watch(func() string { return string(now().Rule) }, func(r, _ string) { v.Set(r) })
+					ui.SelectNamed(v, ruleOrder, func(r string) string { return t.Rules[desk.Rule(r)] }).Label(tag).Disabled(m.locked).Style(s.Width(270)).
+						OnChange(func() { m.Do(desk.Action{Do: desk.SetRule, Tag: tag, Rule: desk.Rule(v.Peek())}) })
 				})
+				line()
 			})
-			ui.Text(t.RulesNote).Style(small, s.Padding(0, 4))
+			draft := ui.NewSignal("")
+			ui.Row().Style(row, s.Padding(10, 16)).Children(func() {
+				ui.TextInput(draft).Placeholder(t.OwnTag).OnSubmit(func() {
+					if v := strings.TrimSpace(draft.Peek()); v != "" {
+						m.Do(desk.Action{Do: desk.SetRule, Tag: v, Rule: desk.RuleOff})
+						draft.Set("")
+					}
+				}).Label(t.OwnTag).Style(s.Width(200), s.Height(30), s.FontSize(13))
+			})
 		})
+		ui.Text(t.RulesNote).Style(small, s.Padding(0, 4))
 	})
 }

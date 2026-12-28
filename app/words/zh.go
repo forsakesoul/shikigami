@@ -222,6 +222,9 @@ var zh = Text{
 
 	Cancel: "取消", Undo: "撤销",
 	Ask: map[desk.Verb]Question{
+		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
+			return "以后这里的新消息会叫醒下面这个会话，原来的会话不再收到。原来会话在这个群里得到的信任不会带过去。"
+		}, Yes: "交过去"},
 		desk.Close: {Title: named("关闭「%s」？"), Body: body("对话记录会留着，随时能从这里开回来。"), Yes: "关闭"},
 		desk.Open:  {Title: named("用默认参数打开「%s」？"), Body: body("它原来启动时带的参数这里不认识，没法照原样打开。对话会接着原来的。"), Yes: "打开"},
 		desk.Agree: {Title: fixed("同意让它这样做？"), Body: body("只对这一次有效。做法变了，它会重新来问。"), Yes: "同意"},
@@ -245,7 +248,7 @@ var zh = Text{
 		desk.AccountRemove: {Title: named("移除「%s」？"), Body: body("这里的评论和草稿会一起删掉。Chrome 里的登录和抖音上的内容不动，以后可以再添加。"), Yes: "移除"},
 		desk.Cover:         {Title: named("接管「%s」？"), Body: body("新消息会用你的账号自动回复。你在聊天里一开口，就由你接手。"), Yes: "接管"},
 	},
-	Done: map[desk.Verb]func(string) string{
+	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
 		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.Later: fixed("明早 9 点再问你"),
 		desk.Cover: named("已接管「%s」"), desk.Hold: named("已暂停「%s」"), desk.TurnOff: named("已关闭「%s」"), desk.Leave: named("不再跟进「%s」"),

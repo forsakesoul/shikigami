@@ -15,6 +15,18 @@ let act = null, opening = !still && scrollY < innerHeight / 2;
 // What the visitor did in the demo of the second act: null, or whether something is covered.
 let covered = null;
 
+/* The card with the chat on one side and its session on the other. It turns by itself once. */
+let turned = false, chosen = false;
+function side(name) {
+  const back = name === "session";
+  $("#flip").classList.toggle("back", back);
+  $("#flip .chat").inert = back; $("#flip .term").inert = !back;
+  for (const b of $$("[data-side]")) b.setAttribute("aria-pressed", String(b.dataset.side === name));
+  $("#session").dataset.shape = back ? "prompt" : "bubble";
+  if (act?.id === "session") stage(false);
+}
+for (const b of $$("[data-side]")) b.addEventListener("click", () => { chosen = true; side(b.dataset.side); });
+
 function stage(jump) {
   const d = act.dataset, own = act.id === "cover" && covered !== null;
   const shape = opening ? "plane" : own ? (covered ? "fox" : "plane") : d.shape;
@@ -34,6 +46,7 @@ function scrolled() {
     if (act?.id === "cover") covered = null;
     if (act) opening = false;
     act = next; stage(false);
+    if (act.id === "session" && !turned) { turned = true; setTimeout(() => { if (!chosen) side("session"); }, still ? 0 : 1500); }
   }
   paper?.aim({ scroll: Math.min(scrollY / innerHeight / 7, 1) });
   paper?.show(sheet.getBoundingClientRect().top > 0);

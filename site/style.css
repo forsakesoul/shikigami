@@ -111,6 +111,19 @@ dd { margin: 3px 0 0; }
 .says a:hover { background: var(--red); }
 .says button[aria-pressed="true"] { background: var(--cream); color: var(--navy); }
 
+/* a chat in front, its session behind */
+.flip { display: grid; margin-top: 18px; max-width: 520px; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.5, 0, .2, 1.15); perspective: 1400px; }
+.flip > * { grid-area: 1 / 1; margin-top: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .8s cubic-bezier(.5, 0, .2, 1.1); }
+.flip .term, .flip.back .chat { transform: rotateY(180deg); }
+.flip.back .term { transform: rotateY(360deg); }
+.term .bar span { color: #9fb0ea; }
+.flip .ask { color: var(--cream); }
+.flip .ask b { background: var(--red); padding: 1px 7px; margin-right: 4px; }
+.flip li { opacity: 0; }
+.flip.back li { opacity: 1; transition: opacity .3s calc(.7s + var(--n) * .55s); }
+.flip li:nth-child(1) { --n: 0; } .flip li:nth-child(2) { --n: 1; } .flip li:nth-child(3) { --n: 2; } .flip li:nth-child(4) { --n: 4; } .flip li:nth-child(5) { --n: 5.5; }
+@media (prefers-reduced-motion: reduce) { .flip > *, .flip.back li { transition: none; } }
+
 /* the sheet at the end */
 #dawn { margin-bottom: 12vh; }
 #dawn h2 { font-size: clamp(64px, min(10vw, 19vh), 170px); line-height: .98; }
@@ -137,6 +150,11 @@ th, td { padding: 14px 24px 14px 0; border-top: 1px solid #0a1c5533; vertical-al
 thead th { border: 0; font-size: 14px; font-weight: 500; color: #4a5682; }
 tbody th { font: 25px/1.25 var(--display); white-space: nowrap; }
 .where > p { margin-top: 22px; }
+details { border-top: 1px solid #0a1c5533; max-width: 860px; }
+.faq h2 { margin-bottom: 30px; }
+summary { cursor: pointer; padding: 16px 0; font-size: 19px; font-weight: 600; }
+summary:hover { color: var(--red); }
+details p { padding: 0 0 20px; max-width: 720px; }
 footer { margin-top: 120px !important; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; font-size: 15px; }
 footer nav { margin-left: auto; display: flex; gap: 8px 22px; flex-wrap: wrap; }
 

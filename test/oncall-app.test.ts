@@ -442,3 +442,52 @@ test("the page of people: a change answers with how to take it back, and a sente
   expect(await act("pp-set", { id: "ou_nobody", tag: "city", text: "杭州" })).toMatchObject({ error: "failed" });
   expect(ran).toEqual([]);
 });
+
+test("sessions and their chats: who is at what, without a word from the messages; a chat goes to another session only after a yes", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const moved: string[][] = [];
+  let owner = "claude-a";
+  desk.party = { members: () => [{ chat: "oc_g", owner, title: "联调群" }], leave: () => true, transfer: (...x) => { moved.push(x); owner = x[2]; return true; } };
+  deps.run = async (...c) => { ran.push(c); return c.includes("who") ? JSON.stringify({ entries: ["a", "b"].map((x) => ({ kind: "claude", id: "claude-" + x, name: "会话" + x, project: "ledger", status: "idle", capabilities: { wake: "available" } })) }) : ""; };
+  await s.lookAtSessions();
+  updateState(process.env, (x) => { x.watches.push({ id: "om_1", chat: "oc_lin", as: "user", owner: "claude-a", created: now, expires: now + 1e6, position: 1, thread: null, chatWide: true, p2p: true, replies: [] } as never); });
+  const web = () => (s.state() as any).people.web;
+  expect(web().sessions.map((x: any) => [x.id, x.project])).toEqual([["claude-a", "ledger"], ["claude-b", "ledger"]]);
+  expect(web().matters).toMatchObject([{ chat: "oc_g", name: "联调群", group: true, session: "claude-a", kind: "follows" }, { chat: "oc_lin", name: "小林", group: false, session: "claude-a", kind: "waits", who: "ou_lin" }]);
+  const q = (await act("pp-hand", { id: "oc_g", person: "claude-b" })).ask!;
+  expect(q).toMatchObject({ name: "联调群", detail: "会话b · ledger" });
+  expect(moved).toEqual([]);
+  expect((await confirm(q.question)).ok).toEqual({});
+  expect(moved).toEqual([["oc_g", "claude-a", "claude-b"]]);
+  const direct = (await act("pp-hand", { id: "oc_lin", person: "claude-b" })).ask!;
+  await confirm(direct.question);
+  expect(ran.at(-1)!.slice(-5)).toEqual(["lark", "handoff", "oc_lin", "--to", "claude-b"]);
+  for (const to of ["claude-x", "claude-a"]) expect(await act("pp-hand", { id: "oc_lin", person: to })).toMatchObject({ error: "gone" });
+  may = false;
+  expect(await act("pp-hand", { id: "oc_lin", person: "claude-b" })).toMatchObject({ error: "readonly" });
+});
+
+test("a person's WeChat is read only where the user switches it on, and never without WeChat", async () => {
+  await act("pp-say", { text: "微信里的林秋是我妈妈" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const mum = () => (s.state() as any).people.people.find((p: any) => p.name === "林秋").sides[0];
+  const key = mum().key;
+  expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
+  const found: string[] = [];
+  let hit = true;
+  const other = { app: "wechat", plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
+  desk.others.push(other as never);
+  try {
+    expect(mum().learn).toEqual({ on: false });
+    hit = false;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "failed" });
+    expect(mum().learn).toEqual({ on: false });
+    hit = true;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ ok: {} });
+    expect(found).toEqual(["林秋", "林秋"]);
+    expect(mum().learn).toEqual({ on: true });
+    await act("pp-learn", { id: key, text: "off" });
+    expect(mum().learn).toEqual({ on: false });
+    expect(await act("pp-learn", { id: "ou_lin", text: "on" })).toMatchObject({ error: "gone" });
+  } finally { desk.others.pop(); }
+});

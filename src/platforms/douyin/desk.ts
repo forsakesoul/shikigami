@@ -9,6 +9,7 @@ import { claim, freeAt, line } from "../check.ts";
 import { everythingPaused } from "../paused.ts";
 import type { CliRun } from "../types.ts";
 import { answersScript, boxScript, commentsOf, filledScript, findScript, HOME, lookScript, MARK, whoScript } from "./page.ts";
+import { count, trim } from "./fans.ts";
 import { changeDouyin, douyin, TROUBLES, type Comment, type State, type Trouble } from "./state.ts";
 
 /** Between two looks at one account: about half an hour, never the same. */
@@ -49,6 +50,8 @@ const meOf = (v: unknown): Me | null => {
   if (!isObject(v) || typeof v.uid !== "string" || !/^\d{1,30}$/.test(v.uid)) return null;
   return { uid: v.uid, name: line(v.name, 60) || v.uid, handle: line(v.handle, 60) };
 };
+
+const by = (v: unknown): string | undefined => (typeof v === "string" && /^[1-9]\d{3,29}$/.test(v) ? v : undefined);
 
 export class Douyin {
   constructor(readonly env: NodeJS.ProcessEnv = process.env, private deps: DouyinDeps = douyinDeps(env)) {}
@@ -162,13 +165,17 @@ export class Douyin {
       if (!x) return;
       Object.assign(x, { name: me.name, handle: me.handle, looking: undefined, read: at, failures: 0, trouble: undefined, left: Number(v.left) || undefined });
       for (const [k, w] of Object.entries(works)) if (isObject(w)) x.works[k] = { count: Number(w.count) || 0, at: Number(w.at) || 0 };
+      // What is here already is counted first, once.
+      if (s.fans === undefined) { s.fans = []; for (const c of [...s.comments].sort((a, b) => a.at - b.at)) count(s, c.uid, c.by, c.from, c.at); }
+      for (const c of found.filter(isObject).sort((a, b) => Number(a.at) - Number(b.at))) if (Number(c.at) > 0) count(s, uid, by(c.by), line(c.from, 60), Number(c.at));
+      trim(s);
       for (const c of found.filter(isObject)) {
         const id = c.id, when = Number(c.at);
         if (typeof id !== "string" || id === "" || id.length > 200 || typeof c.item !== "string" || typeof c.plain !== "string" || !(when > 0)) continue;
         const old = s.comments.find((y) => y.id === id);
         if (old) { if (old.state === "open" && c.answered === true) Object.assign(old, { state: "answered", moved: at, run: undefined }); continue; }
         if (c.answered === true) continue; // the user was there first
-        s.comments.push({ id, uid, item: c.item, plain: c.plain, recent: c.recent === true, title: line(c.title, 80), from: line(c.from, 60), text: line(c.text), at: when, state: "open", moved: at });
+        s.comments.push({ id, uid, ...(by(c.by) ? { by: by(c.by) } : {}), item: c.item, plain: c.plain, recent: c.recent === true, title: line(c.title, 80), from: line(c.from, 60), text: line(c.text), at: when, state: "open", moved: at });
       }
     });
     return "ok";

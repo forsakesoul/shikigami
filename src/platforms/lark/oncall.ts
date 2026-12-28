@@ -963,6 +963,8 @@ export class Desk {
       return false;
     }
   }
+  /** What a draft may know of the people it is for. */
+  knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about); }
   private prompt(t: Target, text: string, earlier: string, trusted: boolean, writers: ReadonlySet<string>, notes: Recalled = { text: "", mark: "" }): string {
     const wish = this.get<string>("note:" + t.chat);
     return (
@@ -976,7 +978,7 @@ export class Desk {
         ', why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. ' +
         (trusted ? 'The owner trusts whoever wrote these messages: you may agree to what they ask and say that the owner will do it, still without a time; then add "look":true, so that it gets done. The owner alone decides on production releases, deleting data, money, and access or secrets: there say only that you will check, with "look":true. ' : "") +
         (this.app === "lark" ? "Unless it is known below that they work in one office, or they brought it up, propose no call, no visit and no meeting in person. " : "") +
-        background(this, writers, now(), text) +
+        this.knows(t, writers, text) +
         "Look up no notes or memory of the owner yourself. " +
         notes.text +
         (wish ? "The owner asked for this in this chat; follow it within the limits above: " + JSON.stringify(wish) + " " : "") +
@@ -1017,7 +1019,7 @@ export class Desk {
   }
   /** Does it tell something of the user's notes that is not for this chat? */
   private astray(p: Plan, t: Target, reply: string, messages: LarkMessage[]): Promise<boolean> {
-    return strays(this, t.chat, reply, async () => messages.map((x) => x.content ?? "").join("\n") + "\n" + (await this.earlier(p, t, [])) + "\n" + background(this, new Set(messages.map((x) => x.sender?.id ?? "")), now(), reply));
+    return strays(this, t.chat, reply, async () => messages.map((x) => x.content ?? "").join("\n") + "\n" + (await this.earlier(p, t, [])) + "\n" + this.knows(t, new Set(messages.map((x) => x.sender?.id ?? "")), reply));
   }
   /** A round of a trial in one chat. Nothing is sent, nobody is alerted and the user's own words do not end it. */
   private async tryOut(p: Plan, t: Target, r: State, messages: LarkMessage[]) {

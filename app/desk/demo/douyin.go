@@ -27,11 +27,12 @@ func douyin(scene Scene, now time.Time, n names) *desk.Site {
 		{ID: "y2", Name: n["y2"], Handle: "clay_demo", Chrome: n["b3"], Browser: "Profile 2", On: true, Read: ago(60 * 26), Trouble: "signed_out", Stopped: true},
 	}
 	x.Comments = []desk.Comment{
-		{ID: "k1", Account: "y1", Title: n["w1"], From: n["v1"], Text: n["t1"], At: ago(35), State: desk.CommentOpen, Draft: n["r1"]},
+		{ID: "k1", Account: "y1", Title: n["w1"], From: n["v1"], Text: n["t1"], At: ago(35), State: desk.CommentOpen, Draft: n["r1"], Reason: "regular", Times: 7},
 		{ID: "k2", Account: "y1", Title: n["w1"], From: n["v2"], Text: n["t2"], At: ago(52), State: desk.CommentOpen, Drafting: true},
 		{ID: "k4", Account: "y2", Title: n["w2"], From: n["v4"], Text: n["t4"], At: ago(60 * 27), State: desk.CommentUnsure, Reply: n["r4"]},
 		{ID: "k3", Account: "y2", Title: n["w2"], From: n["v3"], Text: n["t3"], At: ago(60 * 28), State: desk.CommentSent, Reply: n["r3"]},
 	}
+	x.Today = &desk.Fanfare{Own: 1, Fresh: 12, Regular: 5, Back: 1, Quiet: 2, Topics: []desk.Topic{{Text: n["q1"], N: 6}, {Text: n["q2"], N: 3}}}
 	if scene == Offline {
 		x.Free = now.Add(7 * time.Minute)
 	}
@@ -41,6 +42,19 @@ func douyin(scene Scene, now time.Time, n names) *desk.Site {
 
 // count keeps the numbers of the accounts true.
 func count(x *desk.Site) {
+	if x.Today != nil {
+		now := *x.Today
+		now.Waiting, now.Own = 0, 0
+		for _, c := range x.Comments {
+			if c.State == desk.CommentOpen {
+				now.Waiting++
+				if c.Reason != "" {
+					now.Own++
+				}
+			}
+		}
+		x.Today = &now
+	}
 	for i := range x.Accounts {
 		a := &x.Accounts[i]
 		a.Open = 0

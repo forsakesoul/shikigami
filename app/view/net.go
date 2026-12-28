@@ -36,18 +36,25 @@ type webbing struct {
 func (m *Model) net() {
 	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal("")}
 	t := m.T.Net
-	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, m.T.RulesTab).Label(m.T.People) })
-	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 3 }, func(rules bool) {
+	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, t.Sessions, t.Sources).Label(m.T.People) })
+	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
 		if rules {
-			m.rules()
+			sheet(func() {
+				w.sources()
+				m.tagRules()
+			})
 			return
 		}
 		ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(960), s.AlignSelf(s.Center), s.Padding(4, 20, 32, 20), s.Gap(14)).Children(func() {
-						w.top()
+						ui.Show(func() bool { return m.peopleTab.Get() != 3 }, w.top)
 						ui.DynamicOn(m.peopleTab.Get, func(tab int) {
+							if tab == 3 {
+								w.sessions()
+								return
+							}
 							ui.Show(func() bool { return len(w.shown()) > 0 }, func() {
 								switch tab {
 								case 1:
@@ -65,7 +72,7 @@ func (m *Model) net() {
 								}
 							})
 						})
-						ui.Show(func() bool { n := m.web(); return n.Whole || !n.Back.IsZero() }, func() {
+						ui.Show(func() bool { n := m.web(); return m.peopleTab.Get() != 3 && (n.Whole || !n.Back.IsZero()) }, func() {
 							ui.Text(func() string {
 								if n := m.web(); !n.Whole {
 									return t.Back(n.Back)
@@ -124,11 +131,16 @@ func (m *Model) note(a desk.Action) {
 		got, err := m.svc.Note(context.Background(), a)
 		m.post(func() {
 			if err != nil {
+				m.undone.Update(func(n int) int { return n + 1 })
 				m.fail(err)
 				return
 			}
 			title := t.Noted
 			switch {
+			case a.Do == desk.NoteLearn && a.Text == "on":
+				title = t.StudyOn
+			case a.Do == desk.NoteLearn:
+				title = t.StudyOff
 			case a.Do == desk.NoteUndo:
 				title = t.Undone
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
@@ -656,6 +668,13 @@ func (w *webbing) side(now func() desk.Side) {
 			})
 		})
 		w.trust(x)
+		ui.Show(func() bool { return now().Learn != nil }, func() {
+			ui.Row().Style(s.Gap(8), s.Padding(2, 0)).Children(func() {
+				ui.Text(t.Study).Style(small, s.Grow(1), s.MinWidth(0))
+				w.study(now)
+			})
+			ui.Text(t.StudySub).Style(small)
+		})
 		if x.App == "lark" {
 			ui.Text(t.Work2).Style(small, s.Margin(4, 0, 0, 0))
 		} else {

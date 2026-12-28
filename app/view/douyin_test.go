@@ -177,3 +177,18 @@ func TestDouyinFromHome(t *testing.T) {
 		t.Error("a page with nothing behind it")
 	}
 }
+
+func TestDouyinToday(t *testing.T) {
+	b := open(t, demo.Normal, pageDouyin)
+	b.has("今天", "2 条没回 · 1 条值得你亲自回", "这周新来 12 人 · 常来 5 人 · 1 人隔了很久又来了 · 2 个常来的人很久没来", "花盆要多大（6 人）", "常来，评论过 7 次")
+	b.click("不用回 阿木")
+	b.has("1 条没回")
+	b.alter(func(x *desk.Snapshot) {
+		x.Douyin.Comments = []desk.Comment{{ID: "k9", Account: "y1", From: "X", Text: "…", State: desk.CommentOpen, Watch: "distress", Why: "care"}}
+	})
+	b.has("可能需要帮助", "这条请你亲自看。式神不替你拟，对方可能需要帮助。")
+	b.alter(func(x *desk.Snapshot) { x.Douyin.Today = nil })
+	if b.tt.HasExactText("大家在说") {
+		t.Error("an older service has no numbers")
+	}
+}

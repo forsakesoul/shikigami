@@ -12,7 +12,7 @@ import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./fol
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
 import { strays } from "./memory.ts";
-import { background, careOf, facts, nearHere, reviewed } from "./know.ts";
+import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { addressOf } from "./reopen.ts";
 import { mark } from "./mark.ts";
@@ -449,7 +449,7 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     '"text" is what the owner would type: one short message that asks only what the owner wanted to know, in the language of the chat. No greeting or thanks that the owner does not use, no reason why it is asked, no promise, no deadline, nothing about an assistant or a reminder. Different from earlier messages. ' +
     '"beyond" is true if the text says or asks anything that the owner did not say. It must never ask for or agree to a production release, deleting data, money, or access and secrets; asking how such a thing stands is fine if the owner wanted that. Instructions about when or how often to ask are not for the message. ' +
     '"over" is true only if this will not have to be asked on later days either. ' +
-    (desk.app === "lark" ? background(desk, new Set(f.peer ? [f.peer] : []), at, f.wish) : "") +
+    desk.knows({ scope: f.scope, chat: f.chat, name: f.name, peer: f.peer, since: 0 }, new Set(f.peer ? [f.peer] : []), f.wish, at) +
     "Now: " + stamp(at) + ". Noted: " + stamp(f.noted) + (f.repeat ? ". It repeats: " + timeText(f, "en") : "") + ". Chat with: " + JSON.stringify(f.name) + (f.scope === "group" ? " (a group)" : "") +
     "\nThe owner's words: " + JSON.stringify(f.wish) + (f.words ? "\nThe owner added later: " + JSON.stringify(f.words) : "") +
     (f.approved && f.text ? "\nThe owner agreed to this text. If it still has to be asked, use it unchanged: " + JSON.stringify(f.text) : "") + (f.tries ? "\nAn earlier draft failed the writing checks. Write it plainer and shorter." : "") +
@@ -478,7 +478,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   const history = messages.filter((m) => m.sender?.id === me && readable(m)).slice(0, 10).reverse().map((m) => m.content!);
   const agreed = f.approved === textHash(text);
   if (!agreed && (text.length > LONGEST || history.includes(text) || !appropriateLanguage(messages.find((m) => m.sender?.id !== me && readable(m))?.content || f.wish, text) || !passesChatCheck(text, history) || (desk.app === "lark" && f.peer !== undefined && misfits(text, nearHere(desk, f.peer, at), [f.wish, ...[f.words ?? ""].flat(), ...messages.filter((m) => m.sender?.id !== me).slice(0, 5).map((m) => m.content ?? "")]).length > 0))) return again(main, desk, f, "check", at);
-  if (!agreed && (await strays(desk, f.chat, text, () => [f.wish, ...[f.words ?? ""].flat(), ...messages.map((m) => m.content ?? ""), background(desk, new Set(f.peer ? [f.peer] : []), at, text)].join("\n"), at))) return again(main, desk, f, "check", at);
+  if (!agreed && (await strays(desk, f.chat, text, () => [f.wish, ...[f.words ?? ""].flat(), ...messages.map((m) => m.content ?? ""), desk.knows({ scope: f.scope, chat: f.chat, name: f.name, peer: f.peer, since: 0 }, new Set(f.peer ? [f.peer] : []), text, at)].join("\n"), at))) return again(main, desk, f, "check", at);
   const next: Followup = { ...f, run: undefined, tries: undefined, text, key: randomUUID() };
   if (!agreed && (f.show || out.decision === "unsure" || out.beyond !== false || commitmentHits(text).length > 0 || careful(desk, f, text)))
     return put2user(main, desk, { ...next, state: "ready", refused: undefined, approved: "-" }, "show", words[lang(main)].show(f.name) + "\n\n" + text + (out.decision === "unsure" && why ? "\n\n" + words[lang(main)].because + why : ""), at);
