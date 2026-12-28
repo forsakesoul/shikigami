@@ -21,6 +21,13 @@ type Site struct {
 	Comments, CommentsSub, NoComments, Picture, Drafting, Write   string
 	Send, Skip, Visit, TooLong, Sending, Sent, Unsure, GotIt      string
 	NoDraft, Troubles                                             map[string]string
+	// Those who comment.
+	Today, Topics               string
+	Waiting, Own                func(n int) string
+	Fresh, Regular, Back, Quiet func(n int) string
+	Topic                       func(text string, n int) string
+	Reason                      func(reason string, n int) string
+	Watches                     map[string]string
 }
 
 // Because says why something came to nothing.
@@ -42,7 +49,19 @@ func some(format string) func(string) string {
 }
 
 var douyinZh = Site{
-	Name: "抖音", See: "去看看", Add: "添加账号",
+	Today: "今天", Topics: "大家在说",
+	Waiting: func(n int) string { return fmt.Sprintf("%d 条没回", n) }, Own: func(n int) string { return fmt.Sprintf("%d 条值得你亲自回", n) },
+	Fresh: func(n int) string { return fmt.Sprintf("这周新来 %d 人", n) }, Regular: func(n int) string { return fmt.Sprintf("常来 %d 人", n) },
+	Back: func(n int) string { return fmt.Sprintf("%d 人隔了很久又来了", n) }, Quiet: func(n int) string { return fmt.Sprintf("%d 个常来的人很久没来", n) },
+	Topic: func(text string, n int) string { return fmt.Sprintf("%s（%d 人）", text, n) },
+	Reason: func(reason string, n int) string {
+		if reason == "back" {
+			return fmt.Sprintf("隔了很久又来，评论过 %d 次", n)
+		}
+		return fmt.Sprintf("常来，评论过 %d 次", n)
+	},
+	Watches: map[string]string{"distress": "可能需要帮助", "double": "和你同名，当心冒充", "abuse": "骂人", "ad": "像广告"},
+	Name:    "抖音", See: "去看看", Add: "添加账号",
 	Covers: func(on, open int) string {
 		if on == 0 && open == 0 {
 			return "还没有接管账号"
@@ -76,7 +95,7 @@ var douyinZh = Site{
 	Picture: "（图片或表情）", Drafting: "正在拟回复…", Write: "写回复",
 	Send: "发送", Skip: "不用回", Visit: "打开作品", TooLong: "最多 500 字", Sending: "正在发送，要一两分钟", Sent: "已发出",
 	Unsure: "不明：不确定有没有发出去。请打开作品看一眼，式神不会重发。", GotIt: "知道了",
-	NoDraft: map[string]string{"run": "草稿没写出来，请自己写", "checks": "草稿没通过检查，请自己写", "quiet": "看起来不用回，或者要你来答"},
+	NoDraft: map[string]string{"care": "这条请你亲自看。式神不替你拟，对方可能需要帮助。", "run": "草稿没写出来，请自己写", "checks": "草稿没通过检查，请自己写", "quiet": "看起来不用回，或者要你来答"},
 	Troubles: map[string]string{
 		"no_cli": "没找到 chrome-use，请先安装。", "closed": "这个 Chrome 用户没打开，或者扩展没连上。打开它，或者点「连接」。", "open": "chrome-use 打不开抖音的页面，请稍后再试。",
 		"signed_out": "抖音没有登录。在这个 Chrome 用户里重新登录，再回来试。", "challenge": "抖音要求验证，或者限制了账号。请自己打开创作者中心处理，先停一段时间。",
@@ -87,7 +106,19 @@ var douyinZh = Site{
 }
 
 var douyinEn = Site{
-	Name: "Douyin", See: "Open", Add: "Add account",
+	Today: "Today", Topics: "What people say",
+	Waiting: func(n int) string { return fmt.Sprintf("Not answered: %d", n) }, Own: func(n int) string { return fmt.Sprintf("Worth your own words: %d", n) },
+	Fresh: func(n int) string { return fmt.Sprintf("New this week: %d", n) }, Regular: func(n int) string { return fmt.Sprintf("Regulars: %d", n) },
+	Back: func(n int) string { return fmt.Sprintf("Back after a long time: %d", n) }, Quiet: func(n int) string { return fmt.Sprintf("Regulars not seen for long: %d", n) },
+	Topic: func(text string, n int) string { return fmt.Sprintf("%s (people: %d)", text, n) },
+	Reason: func(reason string, n int) string {
+		if reason == "back" {
+			return fmt.Sprintf("Back after a long time, comments: %d", n)
+		}
+		return fmt.Sprintf("Comes often, comments: %d", n)
+	},
+	Watches: map[string]string{"distress": "May need help", "double": "Has your name, maybe an impostor", "abuse": "Abuse", "ad": "Looks like an ad"},
+	Name:    "Douyin", See: "Open", Add: "Add account",
 	Covers: func(on, open int) string {
 		if on == 0 && open == 0 {
 			return "No account is covered"
@@ -121,7 +152,7 @@ var douyinEn = Site{
 	Picture: "(a picture or sticker)", Drafting: "Drafting a reply…", Write: "Write a reply",
 	Send: "Send", Skip: "No reply", Visit: "Open post", TooLong: "500 characters at most", Sending: "Sending, this takes a minute or two", Sent: "Sent",
 	Unsure: "Not known whether it went out. Open the post and look; Shikigami will not send it again.", GotIt: "Got it",
-	NoDraft: map[string]string{"run": "No draft came back, please write it yourself", "checks": "The draft failed the checks, please write it yourself", "quiet": "Seems to need no reply, or only you can answer"},
+	NoDraft: map[string]string{"care": "Please read this one yourself. Shikigami drafts nothing here: this person may need help.", "run": "No draft came back, please write it yourself", "checks": "The draft failed the checks, please write it yourself", "quiet": "Seems to need no reply, or only you can answer"},
 	Troubles: map[string]string{
 		"no_cli": "chrome-use was not found. Install it first.", "closed": "This Chrome user is not open, or its extension is not connected. Open it, or press Connect.", "open": "chrome-use could not open Douyin. Try again later.",
 		"signed_out": "Nobody is signed in to Douyin. Sign in again in this Chrome user, then try again.", "challenge": "Douyin asks for a verification or has restricted the account. Open the creator site and see to it yourself, and leave this alone for a while.",
@@ -132,7 +163,19 @@ var douyinEn = Site{
 }
 
 var douyinJa = Site{
-	Name: "Douyin", See: "見る", Add: "アカウントを追加",
+	Today: "今日", Topics: "話題",
+	Waiting: func(n int) string { return fmt.Sprintf("未返信 %d 件", n) }, Own: func(n int) string { return fmt.Sprintf("自分で返したい %d 件", n) },
+	Fresh: func(n int) string { return fmt.Sprintf("今週の新しい人 %d 人", n) }, Regular: func(n int) string { return fmt.Sprintf("よく来る人 %d 人", n) },
+	Back: func(n int) string { return fmt.Sprintf("久しぶりの人 %d 人", n) }, Quiet: func(n int) string { return fmt.Sprintf("しばらく来ていない常連 %d 人", n) },
+	Topic: func(text string, n int) string { return fmt.Sprintf("%s（%d 人から）", text, n) },
+	Reason: func(reason string, n int) string {
+		if reason == "back" {
+			return fmt.Sprintf("久しぶり、コメント %d 回", n)
+		}
+		return fmt.Sprintf("よく来る人、コメント %d 回", n)
+	},
+	Watches: map[string]string{"distress": "助けが必要かもしれません", "double": "同じ名前です。なりすましに注意", "abuse": "暴言", "ad": "広告のようです"},
+	Name:    "Douyin", See: "見る", Add: "アカウントを追加",
 	Covers: func(on, open int) string {
 		if on == 0 && open == 0 {
 			return "対応中のアカウントはありません"
@@ -166,7 +209,7 @@ var douyinJa = Site{
 	Picture: "（画像またはスタンプ）", Drafting: "返信を下書き中…", Write: "返信を書く",
 	Send: "送信", Skip: "返信しない", Visit: "作品を開く", TooLong: "500 文字までです", Sending: "送信中です。1、2 分かかります", Sent: "送信済み",
 	Unsure: "送信できたか分かりません。作品を開いて確かめてください。式神が送り直すことはありません。", GotIt: "了解",
-	NoDraft: map[string]string{"run": "下書きができませんでした。自分で書いてください", "checks": "下書きが確認を通りませんでした。自分で書いてください", "quiet": "返信は不要か、本人しか答えられない内容のようです"},
+	NoDraft: map[string]string{"care": "これはご自身で読んでください。助けが必要な人かもしれないので、式神は下書きしません。", "run": "下書きができませんでした。自分で書いてください", "checks": "下書きが確認を通りませんでした。自分で書いてください", "quiet": "返信は不要か、本人しか答えられない内容のようです"},
 	Troubles: map[string]string{
 		"no_cli": "chrome-use が見つかりません。先に入れてください。", "closed": "この Chrome ユーザーが開いていないか、拡張機能が接続されていません。開くか、「接続」を押してください。", "open": "chrome-use が Douyin のページを開けませんでした。後でもう一度試してください。",
 		"signed_out": "Douyin にログインしていません。この Chrome ユーザーでログインし直してから試してください。", "challenge": "Douyin が確認を求めているか、アカウントが制限されています。自分でクリエイターページを開いて対応し、しばらく使わないでください。",
@@ -177,7 +220,19 @@ var douyinJa = Site{
 }
 
 var douyinEs = Site{
-	Name: "Douyin", See: "Ver", Add: "Añadir cuenta",
+	Today: "Hoy", Topics: "De qué hablan",
+	Waiting: func(n int) string { return fmt.Sprintf("Sin responder: %d", n) }, Own: func(n int) string { return fmt.Sprintf("Merecen tu propia respuesta: %d", n) },
+	Fresh: func(n int) string { return fmt.Sprintf("Nuevos esta semana: %d", n) }, Regular: func(n int) string { return fmt.Sprintf("Habituales: %d", n) },
+	Back: func(n int) string { return fmt.Sprintf("Han vuelto tras mucho tiempo: %d", n) }, Quiet: func(n int) string { return fmt.Sprintf("Habituales que hace mucho no vienen: %d", n) },
+	Topic: func(text string, n int) string { return fmt.Sprintf("%s (personas: %d)", text, n) },
+	Reason: func(reason string, n int) string {
+		if reason == "back" {
+			return fmt.Sprintf("Vuelve tras mucho tiempo, comentarios: %d", n)
+		}
+		return fmt.Sprintf("Viene a menudo, comentarios: %d", n)
+	},
+	Watches: map[string]string{"distress": "Puede necesitar ayuda", "double": "Lleva tu nombre, quizá un impostor", "abuse": "Insultos", "ad": "Parece publicidad"},
+	Name:    "Douyin", See: "Ver", Add: "Añadir cuenta",
 	Covers: func(on, open int) string {
 		if on == 0 && open == 0 {
 			return "Ninguna cuenta cubierta"
@@ -211,7 +266,7 @@ var douyinEs = Site{
 	Picture: "(una imagen o pegatina)", Drafting: "Preparando una respuesta…", Write: "Escribe una respuesta",
 	Send: "Enviar", Skip: "No responder", Visit: "Abrir publicación", TooLong: "500 caracteres como máximo", Sending: "Enviando, tarda un minuto o dos", Sent: "Enviada",
 	Unsure: "No se sabe si salió. Abre la publicación y compruébalo; Shikigami no la enviará otra vez.", GotIt: "Entendido",
-	NoDraft: map[string]string{"run": "No llegó ningún borrador; escríbela tú", "checks": "El borrador no pasó las comprobaciones; escríbela tú", "quiet": "Parece que no necesita respuesta, o solo tú puedes darla"},
+	NoDraft: map[string]string{"care": "Lee este tú mismo. Shikigami no propone respuesta: puede que esta persona necesite ayuda.", "run": "No llegó ningún borrador; escríbela tú", "checks": "El borrador no pasó las comprobaciones; escríbela tú", "quiet": "Parece que no necesita respuesta, o solo tú puedes darla"},
 	Troubles: map[string]string{
 		"no_cli": "No se encontró chrome-use. Instálalo primero.", "closed": "Este usuario de Chrome no está abierto o su extensión no está conectada. Ábrelo o pulsa Conectar.", "open": "chrome-use no pudo abrir Douyin. Prueba más tarde.",
 		"signed_out": "No hay ninguna sesión de Douyin. Vuelve a entrar con este usuario de Chrome y prueba otra vez.", "challenge": "Douyin pide una verificación o ha restringido la cuenta. Abre tú el sitio de creadores y no uses esto durante un tiempo.",

@@ -60,6 +60,8 @@ type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string;
 /** The Douyin accounts, for the app's page of them. oncall-cli.ts hands them in: a platform does not know another one. */
 export interface Accounts {
   view(): object | undefined;
+  /** Those who come often, for the page of people. */
+  fans?(): Contact[];
   /** Carries out a wish, or says what to ask first. What takes long goes on after the answer. */
   act(verb: string, id: string, text: string, changed: () => void): Promise<"gone" | "failed" | undefined | { name: string; detail?: string; do: () => Promise<"gone" | "failed" | undefined> }>;
 }
@@ -161,7 +163,7 @@ export class AppSession {
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
   private withPeople = false;
-  private known(): Contact[] { return this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })); }
+  private known(): Contact[] { return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...(this.deps.accounts?.fans?.() ?? [])]; }
   /** What the page of people changes. Nothing here sends or gives trust; each answer says how to take it back. */
   private person(verb: string, a: Record<string, unknown>): object {
     const id = text(a.id), other = text(a.person), p = this.people;
