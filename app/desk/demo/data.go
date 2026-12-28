@@ -38,7 +38,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Asks = []desk.Ask{
 		{ID: "a1", From: n["s2"], At: ago(6), CanOpen: true, CanLater: true,
 			Text: n["a1"]},
-		{ID: "a2", From: n["s1"], At: ago(23), CanOpen: true, CanLater: true, To: n["c2"],
+		{ID: "a2", From: n["s1"], At: ago(23), CanOpen: true, CanLater: true, To: n["c2"], Chat: "c2",
 			Text: n["a2"]},
 		{ID: "a3", From: n["s3"], At: ago(31), CanOpen: true, WaitsFor: n["c1"], Text: n["a3"]},
 	}

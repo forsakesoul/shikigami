@@ -58,7 +58,7 @@ func (d *Service) Picture(file string) []byte {
 // portraits gives some of the made-up people a picture; the others keep the
 // first letter of their name, as with an account that shows none.
 func portraits(x *desk.Net) {
-	x.Faces = map[string]string{}
+	x.Faces = map[string]string{"me": "me.png"}
 	for i, k := range x.People {
 		if i%5 != 1 && i%5 != 3 {
 			x.Faces[k.Accounts[0].Key] = k.Accounts[0].Key + ".png"

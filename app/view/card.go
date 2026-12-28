@@ -228,7 +228,12 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 		w.note(desk.Action{Do: desk.NoteSet, ID: key, Tag: what, Text: text, Person: boss})
 	}
 	names := w.names(what)
-	words := func(p desk.Part) string { return cmp.Or(names[p.Text], p.Text) }
+	words := func(p desk.Part) string {
+		if p.To == "me" {
+			return t.Me
+		}
+		return cmp.Or(names[p.Text], p.Text)
+	}
 	open := func() bool { return w.edit.Get() == mark }
 	ui.Column().Style(s.NoShrink(true), s.Margin(0, -8), s.Radius(9), s.Background(func() s.Color {
 		if open() {
@@ -291,24 +296,13 @@ func (w *webbing) choices(label, what, key string, circle desk.Circle, p desk.Pa
 	ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 8, 10, 8)).Children(func() {
 		switch {
 		case what == "boss":
-			option(t.Me, t.Me, p.To == "me", func() { set(t.Me, "me") })
-			leads := w.colleagues(key)
-			for _, x := range leads[:min(len(leads), 5)] {
-				option(x.Name, label+" "+x.Name, p.To == x.Key, func() { set(x.Name, x.Key) })
-			}
-			if len(leads) > 5 {
-				option(t.Other+"…", label+" "+t.Other, false, nil).Menu(func(menu *ui.Menu) {
-					for _, x := range leads[5:min(len(leads), 45)] {
-						menu.Item(x.Name).Checked(p.To == x.Key).OnClick(func() { set(x.Name, x.Key) })
-					}
-				})
-			}
+			w.bosses(label, key, p, set)
 		case names != nil:
 			for _, v := range ordered(what) {
 				option(names[v], names[v], p.Text == v, func() { set(v, "") })
 			}
 		default:
-			list := w.common(what, circle)
+			list := w.common(what, circle, key)
 			if p.Text != "" && !slices.Contains(list, p.Text) {
 				list = append([]string{p.Text}, list...)
 			}
@@ -331,18 +325,28 @@ func (w *webbing) choices(label, what, key string, circle desk.Circle, p desk.Pa
 }
 
 // common are the values that others of the circle have, the most frequent
-// first.
-func (w *webbing) common(what string, circle desk.Circle) []string {
+// first, and before them those of the same team.
+func (w *webbing) common(what string, circle desk.Circle, key string) []string {
 	count := map[string]int{}
 	var list []string
 	if what == "relation" && circle == desk.Life {
 		list = slices.Clone(w.T.Net.Relations)
 	}
 	fixed := len(list)
+	team := ""
+	if circle == desk.Work && what != "team" {
+		team = ui.Untrack(func() desk.Side { return w.account(key) }).Of("team").Text
+	}
 	for _, k := range ui.Untrack(w.web).People {
 		for _, x := range k.Sides {
 			if p := x.Of(what); x.Circle == circle && p.Text != "" && len([]rune(p.Text)) <= 12 {
-				if count[p.Text]++; !slices.Contains(list, p.Text) {
+				if x.Key == key {
+					continue
+				}
+				if count[p.Text]++; team != "" && x.Of("team").Text == team {
+					count[p.Text] += 1000
+				}
+				if !slices.Contains(list, p.Text) {
 					list = append(list, p.Text)
 				}
 			}
@@ -352,19 +356,93 @@ func (w *webbing) common(what string, circle desk.Circle) []string {
 	return list[:min(len(list), 5)]
 }
 
-// colleagues are those somebody may report to; who has people already goes
-// first.
-func (w *webbing) colleagues(key string) (out []desk.Side) {
-	leads := map[string]int{}
-	for _, k := range ui.Untrack(w.web).People {
-		for _, x := range k.Sides {
-			if x.App != "lark" || x.Key == key {
-				continue
+// account is the side behind a key, the user's own among them.
+func (w *webbing) account(key string) desk.Side {
+	if key == "me" {
+		return desk.Side{Key: "me", App: "lark", Circle: desk.Work, Parts: w.web().Me}
+	}
+	return w.owner(key).Side(key)
+}
+
+// bosses offers whom somebody may report to: the three likeliest with the
+// reason, and the others behind a search.
+func (w *webbing) bosses(label, key string, p desk.Part, set func(text, boss string)) {
+	t, likely := w.T.Net, ui.Untrack(w.web).Org.Likely[key]
+	row := func(to, name, why string) {
+		ui.ButtonBase().Label(label+" "+name).OnClick(func() { set(name, to) }).Style(s.Width(s.Fill), s.Justify(s.Start), s.Align(s.Center), s.Gap(9), s.Padding(5, 10, 5, 6), s.Radius(10), s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong), s.Background(paper), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+			w.portrait(to, name, false, 28)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.35), oneLine)
+				if why != "" {
+					ui.Text(why).Style(s.FontSize(11.5), s.LineHeight(1.35), s.TextColor(s.Palette.TextMuted), oneLine)
+				}
+			})
+			if p.To == to {
+				ui.Icon(icons.Check).Style(s.Width(14), s.Height(14), s.TextColor(accent), s.NoShrink(true))
 			}
-			out = append(out, x)
-			leads[x.Of("boss").To]++
+		})
+	}
+	reason := func(l desk.Likely) string {
+		if title := ui.Untrack(func() desk.Side { return w.account(l.To) }).Of("title").Text; l.Why == "title" && title != "" {
+			return title
+		}
+		if why := t.Whys[l.Why]; why != nil {
+			return why(l.N)
+		}
+		return ""
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		for _, l := range likely {
+			if name := ui.Untrack(func() string { return w.called(l.To) }); name != "" {
+				row(l.To, name, reason(l))
+			}
+		}
+		more, query := ui.NewSignal(len(likely) == 0), ui.NewSignal("")
+		ui.Show(more.Get, func() {
+			ui.SearchField(query).Placeholder(t.FindOne).Label(t.FindOne).Style(s.Height(30), s.Width(s.Fill))
+			ui.DynamicOn(query.Get, func(q string) {
+				n := 0
+				for _, x := range ui.Untrack(func() []desk.Side { return w.colleagues(key) }) {
+					name := ui.Untrack(func() string { return w.called(x.Key) })
+					if n == 6 || !matches(name, strings.TrimSpace(q)) || slices.ContainsFunc(likely, func(l desk.Likely) bool { return l.To == x.Key }) {
+						continue
+					}
+					row(x.Key, name, dotted(x.Of("title").Text, x.Of("team").Text))
+					n++
+				}
+			})
+		}, func() { option(t.Others+"…", label+" "+t.Others, false, func() { more.Set(true) }) })
+	})
+}
+
+// colleagues are those somebody may report to: the same team first, then who
+// talked last. Nobody is offered their own people.
+func (w *webbing) colleagues(key string) (out []desk.Side) {
+	all := []desk.Side{w.account("me")}
+	up := map[string]string{"me": all[0].Of("boss").To}
+	for _, k := range w.web().People {
+		for _, x := range k.Sides {
+			if x.App == "lark" {
+				all, up[x.Key] = append(all, x), x.Of("boss").To
+			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b desk.Side) int { return leads[b.Key] - leads[a.Key] })
+	for _, x := range all {
+		at, steps := x.Key, 0
+		for ; at != "" && at != key && steps < len(all); steps++ {
+			at = up[at]
+		}
+		if at != key {
+			out = append(out, x)
+		}
+	}
+	team := w.account(key).Of("team").Text
+	other := func(x desk.Side) int {
+		if team != "" && x.Of("team").Text == team {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(out, func(a, b desk.Side) int { return other(a) - other(b) })
 	return out
 }
