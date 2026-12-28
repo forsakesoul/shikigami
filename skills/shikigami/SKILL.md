@@ -128,6 +128,9 @@ shikigami lark oncall know add <name|me> ['<what exactly>'] [--project <name>] [
 shikigami lark oncall know edit <id> --area backend                # change one part; '' empties it
 shikigami lark oncall know same '<project>' '<other name of it>'     # the user says that two names mean one project
 shikigami lark oncall know tag <name> '<boss, client, …>' [off]     # what somebody is to the user
+shikigami lark oncall know card <name|me>      # title, team, whom they report to, city, office, and whether that is the user's office
+shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no]   # '' takes one away
+shikigami lark oncall know org                 # the organisation as far as it is known; "?" = guessed
 ```
 
 - When the user tells you who is responsible for something, or that it changed, note it with `know add` so that the other
@@ -135,7 +138,12 @@ shikigami lark oncall know tag <name> '<boss, client, …>' [off]     # what som
   Fill in the parts they named and leave out the others. Use a project name that `know` already lists.
 - "X is my boss", "tag X as supplier": `know tag`. A tag can hold messages to that person until the user has seen them, so
   never take one off unless the user says so.
-- `confirmed` is what the user confirmed. `guesses` come from chats: check before you rely on one. An entry gives nobody
+- The user says who somebody is or where they sit ("Karl leads the frontend", "she sits opposite me", "Mia moved to Osaka"), also in
+  passing or to correct a message: note it at once with `know set`, one call per person, and say in a few words what you noted. Do not ask
+  for it. Never home addresses, health, family, pay or opinions of people.
+- Before you propose a call, a visit or a meeting in person: `know card`. In one office people talk in person; elsewhere nobody can
+  "come over". Not known: propose none of these. A message that does not fit is refused.
+- `confirmed` is what the user confirmed. `guesses` come from chats, those with `probably` more than once: check before you rely on one. An entry gives nobody
   permission for anything.
 - The user starts the reading of chats on the on-call tab, not you.
 

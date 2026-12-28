@@ -108,6 +108,8 @@ export interface WakeCli {
   allowWatch?: import("./wake.ts").PollDeps["allowWatch"];
   patient?: import("./wake.ts").PollDeps["patient"];
   aside?: import("./wake.ts").PollDeps["aside"];
+  /** What is known about who wrote. */
+  about?: (env: NodeJS.ProcessEnv, message: Message, told: readonly string[]) => { lines: string[]; tells: string[] };
   grouped?: import("./wake.ts").PollDeps["grouped"];
   /** Which sessions run: a reply to what a closed one sent goes to another. */
   roster?(env: NodeJS.ProcessEnv, need: readonly string[]): Promise<import("./wake.ts").Roster>;
@@ -615,7 +617,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster,
             text,
             deliver,
-            context: (owner) => claudeMemory(owner, env),
+            context: (owner) => claudeMemory(owner, env), about: cli.about && ((m, told) => cli.about!(env, m, told)),
             authFailed: async (owners, error) => {
               stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
               for (const owner of owners) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);

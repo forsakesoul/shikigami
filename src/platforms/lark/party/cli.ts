@@ -6,7 +6,8 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 // core command layer (../cli.ts); what it needs from there comes in as PartyCore.
 import { mark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
-import { caution } from "../know.ts";
+import { caution, nearOf } from "../know.ts";
+import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
 import { checkProfile, outOfScale, recentTexts, sameWords, slopHits } from "./check.ts";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
@@ -375,6 +376,14 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   // Addressed to one of them: named, answered, or the only other person in the chat.
   const others = users.filter((u) => u.id !== me);
   const to = async (people: ReadonlySet<string>) => people.size > 0 && (converted.mentioned.some((u) => people.has(u.id)) || (others.length === 1 && people.has(others[0]!.id)) || (await wroteIt(run, chat, replyTo, people)));
+  // A call to somebody at the next desk, "come over" to another city.
+  if (need.length < 8 && !approvedReply && meetHits(body).length > 0) {
+    const near = nearOf(env), theirs = (await recentLookup).others.slice(0, 5);
+    for (const here of [true, false]) {
+      const hits = misfits(body, here, theirs), people = new Set([...near].flatMap(([id, x]) => (x === here && id !== me ? [id] : [])));
+      if (hits.length > 0 && (await to(people))) refusals.push(misfitText(lang, others.filter((u) => people.has(u.id) && (others.length === 1 || converted.mentioned.some((m) => m.id === u.id))).map((u) => u.name).join(", ") || (lang === "zh" ? "对方" : lang === "ja" ? "相手" : lang === "es" ? "La otra persona" : "The other person"), here, hits));
+    }
+  }
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
   const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);

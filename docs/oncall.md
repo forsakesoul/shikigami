@@ -110,11 +110,13 @@ Shikigami can work out from your Lark chats what you and your colleagues are res
 - **First reading.** The chats you wrote in during the last 30 days, at most the 40 busiest and the newest 300 messages of each. One chat at a time, which can take half an hour. Replies to people go on meanwhile.
 - **After that** it looks every four hours and reads on where it stopped, once a chat has at least six new messages. When someone took something over, the old entry is dropped, or you are asked if you had confirmed it.
 - **An entry has four parts**: project, area (frontend, backend, app, testing, product, design, ops or any other word), module and details. Each can be empty, and somebody can have a different part in each of several projects. Older entries of one sentence go on working.
-- **You confirm.** What is read out of a chat is a guess, listed on the tab with **Right** and **Wrong**. Drafts only use what you confirmed. A wrong one is not brought up again. Entries without support for 60 days count as possibly outdated.
+- **You confirm.** What is read out of a chat is a guess, listed on the tab with **Right** and **Wrong**. A wrong one is not brought up again. Entries without support for 60 days count as possibly outdated.
+- **Used without your yes, but marked.** A guess counts as probable once two readings on different days found it. Drafts and wakes then use it as a guess, at most five per person. Something done once is not used. Neither is a guess that contradicts the title you gave somebody.
+- **Put in order.** Fragments of one person's work are joined into one entry per project, first after the upgrade and then about once a week. What is left out is kept but not used. Each person costs one run of the model that writes the drafts.
 - **Change one part.** **Show the … noted** lists everything by person or by project: who does the frontend, who the backend, who has which module. **Change**, or a click on a name in a project, lets you replace one part. That counts as your yes, and the AI does not change it back. Entries with a "?" are guesses.
 - **Two names, one project.** When the AI takes two names for one project it asks you. You can also press **Same as another** in the list by project. Both names are understood from then on. `know same … off` separates the names again; entries that were joined stay under the first until you change them.
 - **Say it once.** Tell any session "Karl has the login backend of Shop now" and it notes it with `shikigami lark oncall know add`. Such an entry counts as confirmed.
-- **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. Drafts look at those entries first. Both use only what you confirmed.
+- **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. Drafts look at those entries first. A "?" marks what you did not confirm.
 - **Your own style** is learned from lines you typed yourself. Messages that agents sent under your name are left out.
 
 ```sh
@@ -125,6 +127,24 @@ shikigami lark oncall know edit <id> [--project …] [--area …] [--module …]
 shikigami lark oncall know same '<project>' '<other name of it>' [off]
 shikigami lark oncall know wrong <id>
 ```
+
+### Who somebody is and where they work
+
+Each person has a card: title, team, whom they report to, city, office, and whether that is your office. You have one too.
+
+- **Where it comes from**, the strongest first: what you say, the department in Lark's contacts (asked once a week), and what was read in chats. Something read once is not used. Once two readings agree it counts as probable, until newer messages say otherwise. A business trip or some days at home does not count.
+- **Your own city** is guessed from the time zone of this Mac, but only where a zone stands for one city, such as Tokyo or Singapore. China has a single zone, so there it stays empty. A new zone counts after 14 days.
+- **Say it in passing.** "Karl sits opposite me", "Mia moved to Osaka": any session notes it. Your word replaces a guess, and no reading changes it back.
+- **Where it is used.** Drafts and wakes get one line about whoever wrote. If it is not known where somebody works, they are told to propose no call and no visit.
+- **Before a message goes out** it is checked: a call or an online meeting with somebody in your office, or "come over" to somebody elsewhere, is refused with the reason. This happens only when the place is certain enough, and not when the other side brought it up. A draft of on-call waits for you instead.
+
+```sh
+shikigami lark oncall know card <name|me>
+shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no]   # '' takes one away
+shikigami lark oncall know org        # by team and by who reports to whom; "?" = guessed
+```
+
+Home addresses are refused. Health, family, pay and opinions of people are not to be noted. A card gives nobody trust and does not change what on-call may agree to.
 
 The text of the chats goes to the model that writes the drafts. The notes stay on this Mac. The model is told to leave out private life, judgements of people and secrets. Entries have no effect on whom you trust. **Stop learning** keeps the notes, **Forget everything** (under the list) deletes them. WeChat is not read.
 

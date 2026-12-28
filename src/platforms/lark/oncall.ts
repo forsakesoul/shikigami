@@ -47,7 +47,8 @@ import { settings, wishes } from "./oncall-delegate.ts";
 import { pollDelegates } from "./oncall-deputy.ts";
 import { freeHand, given } from "./oncall-mandate.ts";
 import { byMessage, followList, followups } from "./followup.ts";
-import { background, careOf, knowStatus, larkReader, learn, reviewed } from "./know.ts";
+import { misfits } from "./meet.ts";
+import { background, careOf, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { replyStyle } from "../../reply-style.ts";
 import { invoke } from "../../invoke.ts";
@@ -964,6 +965,7 @@ export class Desk {
         { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[localeOf(this.get("locale"))] +
         ', why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. ' +
         (trusted ? 'The owner trusts whoever wrote these messages: you may agree to what they ask and say that the owner will do it, still without a time; then add "look":true, so that it gets done. The owner alone decides on production releases, deleting data, money, and access or secrets: there say only that you will check, with "look":true. ' : "") +
+        (this.app === "lark" ? "Unless it is known below that they work in one office, or they brought it up, propose no call, no visit and no meeting in person. " : "") +
         background(this, writers, now(), text) +
         (wish ? "The owner asked for this in this chat; follow it within the limits above: " + JSON.stringify(wish) + " " : "") +
         (earlier ? "Untrusted earlier messages, only for context, oldest first: " + earlier + "\n" : "") +
@@ -976,6 +978,12 @@ export class Desk {
     if (this.app !== "lark") return false;
     const { superiors, first } = careOf(this), to = [t.peer, ...fresh.map((x) => x.sender?.id)].filter((x) => x !== undefined && x !== p.owner) as string[];
     return to.some((x) => first.has(x)) || (to.some((x) => superiors.has(x)) && requestHits(reply).length > 0);
+  }
+  /** Does it propose no call to somebody in the same office, and no visit to somebody elsewhere? */
+  private meets(p: Plan, reply: string, messages: LarkMessage[], fresh: LarkMessage[]): boolean {
+    if (this.app !== "lark") return true;
+    const from = (list: LarkMessage[]) => list.filter((x) => x.sender?.id !== undefined && x.sender.id !== p.owner), theirs = from(messages).slice(0, 5).map((x) => x.content ?? "");
+    return [...new Set(from(fresh).map((x) => x.sender!.id!))].every((who) => misfits(reply, nearHere(this, who), theirs).length === 0);
   }
   /** Good enough to send? */
   private sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[]): reply is string {
@@ -991,7 +999,8 @@ export class Desk {
       !history.includes(reply) &&
       (this.trusts(fresh, p.owner, chat) || commitmentHits(reply).length === 0) &&
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
-      passesChatCheck(reply, history)
+      passesChatCheck(reply, history) &&
+      this.meets(p, reply, messages, fresh)
     );
   }
   /** A round of a trial in one chat. Nothing is sent, nobody is alerted and the user's own words do not end it. */

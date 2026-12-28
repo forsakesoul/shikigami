@@ -68,7 +68,7 @@ test("the list belongs to one account, and anything unreadable trusts nobody", (
 });
 
 test("on call: a promise passes only when everybody who wrote is trusted, and the draft is told the limits", () => {
-  const inner = desk as unknown as { sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[]): boolean; trusts(m: LarkMessage[], owner: string, chat: string): boolean; prompt(t: Target, text: string, earlier: string, trusted: boolean): string };
+  const inner = desk as unknown as { sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[]): boolean; trusts(m: LarkMessage[], owner: string, chat: string): boolean; prompt(t: Target, text: string, earlier: string, trusted: boolean, writers: ReadonlySet<string>): string };
   // English: a Chinese draft also needs stop-slop, which CI does not have.
   const one = [said("om_1", LIN)], both = [...one, said("om_2", KARL)];
   expect(inner.sound(plan, "oc_lin", "I'll fix it", one, one)).toBeFalse();
@@ -77,8 +77,8 @@ test("on call: a promise passes only when everybody who wrote is trusted, and th
   expect(inner.sound(plan, "oc_lin", "I'll fix it", both, both)).toBeFalse();
   expect(inner.trusts([said("om_3", ME)], ME, "oc_lin")).toBeFalse();
   expect(inner.trusts([], ME, "oc_lin")).toBeFalse();
-  expect(inner.prompt(lin, "x", "", true)).toContain("production releases, deleting data, money");
-  expect(inner.prompt(lin, "x", "", false)).not.toContain("The owner trusts");
+  expect(inner.prompt(lin, "x", "", true, new Set())).toContain("production releases, deleting data, money");
+  expect(inner.prompt(lin, "x", "", false, new Set())).not.toContain("The owner trusts");
   expect(handoverPrompt("oc_lin", "小林", "zh", "shikigami", "lark", true)).toContain("仍然先问用户");
   expect(handoverPrompt("oc_lin", "小林", "zh", "shikigami")).not.toContain("信任");
 });
