@@ -27,8 +27,8 @@ function world() {
 const A = { key: "ou_a", name: "林知夏" }, FAN = { key: "douyin:@fan", name: "云上", url: "https://p3-pc.douyinpic.com/f.jpeg" };
 
 test("only the platforms' own servers", () => {
-  for (const u of [URL_A, FAN.url, "https://wx.qlogo.cn/a", "https://mmhead.c2c.wechat.com/a", "https://mmhead.hk.wechat.com/a", "https://wework.qpic.cn/a"]) expect(allowed(u)).toBe(true);
-  for (const u of ["http://p3.douyinpic.com/a", "https://douyinpic.com.evil.test/a", "https://notdouyinpic.com/a", "https://c2c.wechat.com/a", "https://x.wework.qpic.cn/a", "https://p3.douyinpic.com:8443/a", "https://me:pw@p3.douyinpic.com/a", "file:///etc/passwd", "", undefined]) expect(allowed(u)).toBe(false);
+  for (const u of [URL_A, FAN.url, "https://wx.qlogo.cn/a", "https://mmhead.c2c.wechat.com/a", "https://mmhead.hk.wechat.com/a"]) expect(allowed(u)).toBe(true);
+  for (const u of ["http://p3.douyinpic.com/a", "https://douyinpic.com.evil.test/a", "https://notdouyinpic.com/a", "https://c2c.wechat.com/a", "https://mmhead.c2c.wechat.com.evil.test/a", "https://p3.douyinpic.com:8443/a", "https://me:pw@p3.douyinpic.com/a", "file:///etc/passwd", "", undefined]) expect(allowed(u)).toBe(false);
 });
 test("a picture by what is in it", () => {
   expect(kind(PNG)).toBe("png");

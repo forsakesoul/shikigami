@@ -135,8 +135,11 @@ export class WechatApi implements DeskApi {
   }
   /** Where the pictures of these contacts and groups are. Undefined: this wechat-use does not say. Of the others nothing is kept. */
   async pictures(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined> {
-    const rows = await this.rows("contacts", "-n", "10000");
-    if (!rows.some((x) => "avatar" in x)) return undefined;
+    const all = [...ids], rows: Record<string, unknown>[] = [];
+    for (let i = 0; i < all.length; i += 2000) {
+      try { rows.push(...(await this.rows("contacts", "--wxid", all.slice(i, i + 2000).join(",")))); }
+      catch (e) { if (e instanceof Error && e.message.endsWith("(exit 2)")) return undefined; throw e; } // it does not know --wxid yet
+    }
     return new Map(rows.flatMap((x) => (typeof x.username === "string" && ids.has(x.username) && typeof x.avatar === "string" && x.avatar !== "" ? [[x.username, x.avatar] as const] : [])));
   }
   private target(scope: Target["scope"], chat: unknown, name: unknown): Target[] {
