@@ -5,6 +5,7 @@ import { constants, Database } from "bun:sqlite";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { redact } from "../report.ts";
 
 export type Agent = "claude" | "codex";
 export interface Past {
@@ -17,6 +18,18 @@ export interface Past {
   worth: boolean;
   pinned: boolean;
 }
+/** What a session is about and what it does now, for a line in a list. Private details are cut out. */
+export interface Doing {
+  id: string; title: string; dir: string;
+  /** Empty when nothing in the last part of the transcript tells. */
+  text: string;
+  /** Claude Code's own summary, the last status it gave, or the last thing the user typed. */
+  from: "summary" | "status" | "prompt" | "";
+  /** When `text` was written, and when something was last said, in ms. */
+  at: number; last: number;
+  /** The talk went on for long after `text`: say when it is from. */
+  stale: boolean;
+}
 export interface Roots { claude: string; codex: string; db: string }
 export const roots = (env: NodeJS.ProcessEnv = process.env, home = homedir()): Roots => ({
   claude: env.CLAUDE_CONFIG_DIR || join(home, ".claude"), codex: env.CODEX_HOME || join(home, ".codex"),
@@ -28,17 +41,30 @@ const CLAUDE_FILE = new RegExp("^(" + UUID + ")\\.jsonl$"), CODEX_FILE = new Reg
 const HEAD = 256 * 1024, TAIL = 64 * 1024, CHUNK = 4 * 1024 * 1024;
 /** One quick question and its answer is not worth a place in the list. */
 const FEW = 10;
+/** How much of the end of a transcript is read for what a session does, how often at most, and how long its word holds
+ * once the talk goes on. */
+const RECENT = [1, 4, 16].map((mb) => mb * 1024 * 1024), AGAIN = 15_000, HOLDS = 30 * 60_000, LOOK_AGAIN = 60_000;
 /** Changes when what is read from a transcript changes; everything is read again then. */
 const VERSION = 1;
 
 type Row = { id: string; agent: Agent; path: string; size: number; mtime: number; at: number; dir: string; title: string; first: string; entry: string; typed: number; replies: number; last: number };
 type Marks = { pins: Set<string>; tabs: Map<string, string> };
 /** What some lines of a transcript say. */
-type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[] };
+type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[]; now?: Partial<Record<"summary" | "status" | "prompt", { text: string; at: number }>> };
 
 const oneLine = (s: string) => [...s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim()].slice(0, 80).join("");
 const words = (content: unknown): string => typeof content === "string" ? content
   : Array.isArray(content) ? content.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text).join("\n") : "";
+const LINK = /^[a-z][a-z0-9+.-]*:\/\/\S+\s*/i;
+/** Without a link in front, which tells nobody anything. */
+const readable = (s: string): string => { let t = s.trim(); while (LINK.test(t)) t = t.replace(LINK, ""); return /[\p{L}\p{N}]/u.test(t) ? t : ""; };
+const flat = (s: string) => [...s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim()].slice(0, 600).join("");
+/** What the user typed, unless it is a command, a link or a notice. */
+const sentence = (said: string) => (/^(?:[</]|\[(?:ocs|shikigami|Request interrupted))/.test(said) ? "" : readable(flat(said)));
+function statusIn(said: string, at: number, into: Found): void {
+  const reason = [...said.matchAll(/^\[ocs-status: ?[a-z-]+\][ \t]*(\S.*)$/gm)].at(-1)?.[1];
+  if (reason) (into.now ??= {}).status = { text: flat(reason), at };
+}
 const slug = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, "-");
 
 /** Whether the user wrote this row. Other sessions, notices and hooks also arrive as "user". */
@@ -58,6 +84,11 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
   try { o = JSON.parse(line.toString("utf8")); } catch { return; }
   if (o.type === "custom-title" && typeof o.customTitle === "string") { into.title = o.customTitle; return; }
   if (o.type === "ai-title" || o.type === "agent-name") { into.name = oneLine(o.aiTitle ?? o.agentName ?? "") || into.name; return; }
+  if (o.type === "system" && o.subtype === "away_summary" && typeof o.content === "string" && !o.isSidechain) {
+    const text = flat(o.content.replace(/\s*\((?:turn off|disable) recaps[^)]*\)\s*$/i, ""));
+    if (text) (into.now ??= {}).summary = { text, at: Date.parse(o.timestamp) || 0 };
+    return;
+  }
   if (o.type !== "user" && o.type !== "assistant") return;
   if (typeof o.cwd === "string" && (into.dir === undefined || (slug(into.dir) !== folder && slug(o.cwd) === folder))) into.dir = o.cwd;
   if (typeof o.entrypoint === "string") into.entry ??= o.entrypoint;
@@ -65,11 +96,15 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
   const at = Date.parse(o.timestamp), said = words(o.message?.content).trim();
   if (o.type === "assistant") {
     into.replies++;
-    if (said) into.text.push(said);
+    if (said) { into.text.push(said); statusIn(said, at || 0, into); }
   } else {
     if (!byHand(o)) return;
     into.typed++;
-    if (said) { into.text.push(said); if (!said.startsWith("<") && !said.startsWith("/")) into.first ??= oneLine(said) || undefined; }
+    if (said) {
+      into.text.push(said);
+      const text = sentence(said);
+      if (text) { into.first ??= oneLine(text); (into.now ??= {}).prompt = { text, at: at || 0 }; }
+    }
   }
   if (at > 0) into.last = Math.max(into.last ?? 0, at);
 }
@@ -81,7 +116,11 @@ function codexLine(line: Buffer, into: Found): void {
     if (o.type !== "response_item" || m?.type !== "message" || !Array.isArray(m.content)) return;
     const said = m.content.filter((p: any) => typeof p?.text === "string").map((p: any) => p.text).join("\n").trim();
     // What Codex tells the model about the machine and the project also comes as the user's.
-    if (m.role === "user" && said !== "" && !/^(<|# AGENTS\.md)/.test(said)) { into.typed++; into.first ??= oneLine(said) || undefined; } else if (m.role === "assistant") into.replies++; else return;
+    if (m.role === "user" && said !== "" && !/^(<|# AGENTS\.md)/.test(said)) {
+      into.typed++;
+      const text = sentence(said);
+      if (text) { into.first ??= oneLine(text); (into.now ??= {}).prompt = { text, at: at || 0 }; }
+    } else if (m.role === "assistant") { into.replies++; statusIn(said, at || 0, into); } else return;
     into.text.push(said);
     if (at > 0) into.last = Math.max(into.last ?? 0, at);
   } catch { /* not a line we know */ }
@@ -162,11 +201,12 @@ export class History {
   /** Bytes not read yet. */
   pending(): number { return this.stale().reduce((n, f) => n + Math.max(0, f.size - (f.row?.at ?? 0)), 0); }
 
-  /** The title and directory of transcripts never seen, from their first and last part: enough for the list. */
-  glance(): void {
+  /** The title and directory of transcripts never seen, from their first and last part: enough for the list. `only`: the
+   * start of an ID. */
+  glance(only = ""): void {
     const codex = this.codex();
     for (const f of this.stale()) {
-      if (f.row !== undefined) continue;
+      if (f.row !== undefined || !f.id.startsWith(only)) continue;
       const got: Found = { typed: 0, replies: 0, text: [] };
       try {
         const fd = openSync(f.path, "r"), folder = basename(dirname(f.path));
@@ -224,7 +264,7 @@ export class History {
 
   private past(r: Row, { pins, tabs }: Marks): Past {
     const own = r.agent === "claude" ? r.entry !== "" && r.entry !== "sdk-cli" : r.entry === "cli";
-    return { id: r.id, agent: r.agent, title: tabs.get(r.id) || r.title || r.first || basename(r.dir) || r.id.slice(0, 8), dir: r.dir, last: r.last || r.mtime, pinned: pins.has(r.id),
+    return { id: r.id, agent: r.agent, title: [tabs.get(r.id), r.title, r.first].map((x) => readable(x ?? "")).find(Boolean) || basename(r.dir) || r.title || r.id.slice(0, 8), dir: r.dir, last: r.last || r.mtime, pinned: pins.has(r.id),
       worth: own && (r.typed > 1 || (r.typed === 1 && r.replies >= FEW)) };
   }
 
@@ -248,6 +288,45 @@ export class History {
     return (this.db.query("select * from sessions where id>=? and id<?").all(id, id + "~") as Row[]).map((r) => this.past(r, marks));
   }
   path(id: string): string | undefined { const p = (this.db.query("select path from sessions where id=?").get(id) as { path: string } | null)?.path; return p !== undefined && existsSync(p) ? p : undefined; }
+
+  private ends = new Map<string, { size: number; mtime: number; read: number; to: number; got: Found }>();
+  private missed = new Map<string, number>();
+  /** What a session does now, by its ID, the start of it or its OCS address (claude-1a2b3c4d). Only the end of its
+   * transcript is read, then what was added, at most every 15 seconds. Undefined: no such session. */
+  doing(ref: string, now = Date.now()): Doing | undefined {
+    let hits = this.find(ref);
+    const id = ref.trim().toLowerCase().replace(/^(claude|codex)-/, "");
+    if (hits.length === 0 && /^[0-9a-f]{8}[0-9a-f-]*$/.test(id) && now - (this.missed.get(id) ?? 0) >= LOOK_AGAIN) {
+      if (this.missed.size > 1_000) this.missed.clear();
+      this.missed.set(id, now);
+      this.glance(id);
+      hits = this.find(ref);
+    }
+    const p = hits.length === 1 ? hits[0]! : undefined, path = p && this.path(p.id);
+    if (!p || !path) return undefined;
+    let end = this.ends.get(p.id);
+    try {
+      const f = statSync(path), mtime = Math.trunc(f.mtimeMs);
+      if (!end || ((end.size !== f.size || end.mtime !== mtime) && now - end.read >= AGAIN)) {
+        const fd = openSync(path, "r"), folder = basename(dirname(path)), old = end !== undefined && end.to <= f.size && f.size - end.to <= RECENT.at(-1)! ? end : undefined;
+        let got: Found = old?.got ?? { typed: 0, replies: 0, text: [] }, to = old?.to ?? 0;
+        const read = (from: number) => { for (const { line, end: at } of lines(fd, from, f.size)) { if (p.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got); got.text.length = 0; to = at; } };
+        try {
+          if (old) read(old.to);
+          // Further back only while nothing was found. A first line that is cut off is not one we know.
+          else for (const back of RECENT) { got = { typed: 0, replies: 0, text: [] }; read(Math.max(0, f.size - back)); if (got.now || back >= f.size) break; }
+        } finally { closeSync(fd); }
+        this.ends.set(p.id, end = { size: f.size, mtime, read: now, to, got });
+      }
+    } catch { if (!end) return undefined; }
+    const { got } = end, last = Math.max(p.last, got.last ?? 0), at = got.now ?? {};
+    const holds = (["summary", "status"] as const).find((k) => at[k] && last - at[k].at <= HOLDS);
+    // What was typed stands until something else is, however long the work on it takes.
+    const from = holds ?? (at.prompt ? "prompt" : at.summary ? "summary" : at.status ? "status" : ""), said = from === "" ? undefined : at[from]!;
+    // A name given a moment ago is not in the list yet.
+    const tab = (this.db.query("select name from tabs where id=?").get(p.id) as { name: string } | null)?.name, title = (!readable(tab ?? "") && readable(oneLine(got.title ?? ""))) || p.title;
+    return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined };
+  }
 
   pin(id: string, on: boolean): void { this.db.query(on ? "insert or ignore into pins values(?)" : "delete from pins where id=?").run(id); }
 
