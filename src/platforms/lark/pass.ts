@@ -4,7 +4,7 @@
 // then on nobody else may answer it (handoff.ts, refused). A receiver that did not get it leaves everything as it was.
 import type { Locale } from "../../i18n.ts";
 import { sentAt } from "../../local-time.ts";
-import { originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
+import { clip, originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
 import { larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 
@@ -117,12 +117,6 @@ export interface PassDeps {
   T: typeof en;
 }
 
-function clip(text: string, bytes: number): string {
-  if (Buffer.byteLength(text) <= bytes) return text;
-  let s = text;
-  while (Buffer.byteLength(s) > bytes - 4) s = s.slice(0, Math.floor(s.length * 0.9));
-  return s + " …";
-}
 const who = (m: LarkMessage): string => (m.sender?.name || m.sender?.id || "?").replace(/\s+/g, " ").slice(0, 40);
 const quoted = (text: string): string[] => text.split("\n").map((l) => "> " + l);
 

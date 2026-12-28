@@ -36,6 +36,16 @@ const HANDLED_KEEP = 2000;
 const REPLIES_KEEP = 200;
 /** Wake bodies over 4096 B are cut to 512 B (docs/wake-protocol.md): keep the whole note well under it. */
 const NOTE_CONTENT_BYTES = 2500;
+/** What a message keeps in a note, however much is said around it. */
+export const LEAST_BYTES = 600;
+/** The beginning of a text, in at most so many bytes. */
+export function clip(text: string, bytes: number): string {
+  if (Buffer.byteLength(text) <= bytes) return text;
+  let s = text;
+  // With no room at all this once went on for ever.
+  while (s !== "" && Buffer.byteLength(s) > bytes - 4) s = s.slice(0, Math.floor(s.length * 0.9));
+  return s + " …";
+}
 const MAX_LIFETIME_MS = 7 * 86_400_000;
 /** A chat that was handed over stays with its session until nothing happened there for this long. */
 export const SOLE_MS = 7 * 86_400_000;
@@ -459,7 +469,7 @@ const ORIGIN_BYTES = 420;
 export function originOf(m: Message): string {
   if (m.deleted === true) return "";
   let text = (m.content ?? "").replace(/\s+/g, " ").trim();
-  if (Buffer.byteLength(text) > ORIGIN_BYTES) { while (Buffer.byteLength(text) > ORIGIN_BYTES - 4) text = text.slice(0, Math.floor(text.length * 0.9)); text += " …"; }
+  text = clip(text, ORIGIN_BYTES);
   return text === "" ? "" : "[in reply to " + (m.sender?.name || m.sender?.id || "?").replace(/\s+/g, " ").slice(0, 40) + ": " + text + "]";
 }
 export const originLine = (m: Message): string[] => typeof m.origin === "string" && m.origin !== "" ? [m.origin] : [];
@@ -468,12 +478,7 @@ export const matchText = (match: Readonly<Record<string, string>>): string => Ob
 
 export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: NoteText, platform: ChatPlatform = defaultChatPlatform()): string {
   const name = (message.sender?.name || message.sender?.id || "?") + sentAt(messageTime(message));
-  let content = message.content ?? "";
-  const origin = originLine(message), room = NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""));
-  if (Buffer.byteLength(content) > room) {
-    while (Buffer.byteLength(content) > room - 4) content = content.slice(0, Math.floor(content.length * 0.9));
-    content += " …";
-  }
+  const origin = originLine(message), content = clip(message.content ?? "", Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""))));
   const reply = platform.replyCommand(message, inThread);
   // Header and the way to answer first, so a cut can only ever lose the tail of the quoted text.
   return [
