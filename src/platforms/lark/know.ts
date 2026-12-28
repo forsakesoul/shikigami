@@ -18,7 +18,7 @@ import { isSuperior } from "./request.ts";
 import { routes } from "./oncall-view.ts";
 import { redact } from "../../report.ts";
 import { forgetFaces } from "./faces.ts";
-import { troubleOf, type RunTrouble } from "./run-trouble.ts";
+import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 import { messageTime } from "../../wake.ts";
 
 export { ME };
@@ -486,7 +486,7 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now()): Promi
   if (l.run) {
     const run = l.run;
     let state: ReturnType<typeof draftState> = "wait", reply = "", why: RunTrouble | undefined;
-    try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleOf(r.session, now); } catch { /* judged by the time limit */ }
+    try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r) ?? "failed"; } catch { /* judged by the time limit */ }
     if (state === "wait" && now < run.until) return;
     if (state === "wait") try { desk.agent("cancel", run.id); } catch { /* over already */ }
     if (why !== undefined) {
@@ -573,10 +573,10 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
     const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now))));
     if (made.id !== run.id) throw Error("Run mismatch");
     if (old) { const p = past(desk); if (p) desk.set("past", { ...p, used: p.used + 1 } satisfies Past); }
-  } catch {
+  } catch (e) {
     const p = past(desk);
     if (old && p) desk.set("past", { ...p, queue: [job, ...p.queue] } satisfies Past);
-    put(desk, { ...rest, queue: old ? rest.queue : [job, ...rest.queue], trouble: { why: "start", at: now } });
+    put(desk, { ...rest, queue: old ? rest.queue : [job, ...rest.queue], trouble: { why: troubleIn(e) ?? "start", at: now } });
   }
 }
 /** How far back the chats have been read, and whether that is all of it. */

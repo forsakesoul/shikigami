@@ -1,5 +1,6 @@
 // The Douyin accounts the user looks after here, and the comments that wait for them. One file, for the service and the app's
 // side of it. No cookies, no passwords: the session stays in Chrome.
+import type { RunTrouble } from "../../run-trouble.ts";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock } from "../../store.ts";
@@ -53,7 +54,7 @@ export interface Comment {
   /** Drafted once, with or without a draft to show for it: "run" none came, "checks" it did not pass, "quiet" nobody needs to answer, "care" the user should write it. */
   tried?: number;
   draft?: string;
-  why?: "run" | "checks" | "quiet" | "care";
+  why?: "run" | "checks" | "quiet" | "care" | Exclude<RunTrouble, "failed">;
   /** The reply that is on its way or out. `clicked`: from then on it may be public. */
   reply?: { text: string; at: number; clicked?: number };
   trouble?: Trouble;
