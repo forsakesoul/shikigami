@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>把消息里约好的事写进「式神」日历，只改自己写的那些。 Shikigami adds the meetings it finds in your messages to a calendar of its own, and changes or removes only those.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>把消息里约好的事写进「式神」日历，只改自己写的那些。 Shikigami adds the meetings it finds in your messages to a calendar of its own, and changes or removes only those.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>把消息里要交的东西写进「式神」列表，只改自己写的那些。 Shikigami adds the deadlines it finds in your messages to a list of its own, and changes or removes only those.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>把消息里要交的东西写进「式神」列表，只改自己写的那些。 Shikigami adds the deadlines it finds in your messages to a list of its own, and changes or removes only those.</string>
+</dict>
+</plist>

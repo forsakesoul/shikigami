@@ -298,6 +298,8 @@ type Snapshot struct {
 	Mail *Mailbox
 	// Douyin is nil when shikigami is too old to say.
 	Douyin *Site
+	// Dates is nil when shikigami is too old to say.
+	Dates *Dates
 	// Net is nil when shikigami is too old to say.
 	Net *Net `json:"people"`
 

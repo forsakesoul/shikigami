@@ -39,6 +39,7 @@ type Text struct {
 	MailLeft                                                           func(d time.Duration) string
 
 	Round  Round
+	Dates  Dates
 	Douyin Site
 	Net    Net
 

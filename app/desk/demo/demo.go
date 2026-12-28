@@ -154,7 +154,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin = cloneSite(c.Douyin)
-	c.Net = cloneNet(c.Net)
+	c.Net, c.Dates = cloneNet(c.Net), cloneDates(c.Dates)
 	for i := range c.Contacts {
 		c.Contacts[i].Tags = slices.Clone(c.Contacts[i].Tags)
 	}
@@ -208,6 +208,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 	case desk.MailRound:
 		// Asked once, about the mailboxes it may read.
 		return mailbox, d.s.Mail.Round.Last.IsZero()
+	case desk.DatesOn:
+		return "Lark\n" + mailbox, true
 	case desk.Cover:
 		// Going on after a pause needs no question; a new chat does.
 		c := d.chat(a.ID)
@@ -388,6 +390,10 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Mail.Items) == n {
 			return errGone
 		}
+	case desk.DatesOn, desk.DatesOff:
+		s.Dates.On = a.Do == desk.DatesOn
+	case desk.DateYes, desk.DateNo, desk.DateUndo:
+		return d.decide(a)
 	case desk.MailStart:
 		s.Mail.Trouble = ""
 	case desk.MailRound:

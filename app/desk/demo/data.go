@@ -30,7 +30,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		Version: "0.27.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
 	}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
-	s.Net = net(scene, now, lang)
+	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
 		return s

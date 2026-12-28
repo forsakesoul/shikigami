@@ -175,6 +175,10 @@ func (a *app) ready() {
 	if a.link != nil {
 		a.link.Start()
 	}
+	closeCalendar := func() {}
+	if a.link != nil && !quietly {
+		closeCalendar = a.calendar()
+	}
 	if a.host != nil {
 		go a.phones()
 	}
@@ -186,6 +190,7 @@ func (a *app) ready() {
 		panelSoon(a)
 	}
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		closeCalendar()
 		a.m.Stop()
 		if a.link != nil {
 			a.link.Close()

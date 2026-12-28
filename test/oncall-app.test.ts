@@ -533,3 +533,24 @@ test("a message that waits can go back to its session, to be written by what is 
   expect(asks().map((a) => a.id)).toEqual(["x1"]);
   expect(await act("pp-rewrite", { id: "m1" })).toMatchObject({ error: "gone" });
 });
+
+test("dates: only for the app on this Mac, only from the signed one, and turning it on asks first", async () => {
+  const did: string[] = [];
+  s = new AppSession(desk, { ...deps, dates: { view: () => ({ on: false }), act: async (verb, id, words, locale) => {
+    if (verb === "dt-on") return { name: "", detail: "Lark", do: async () => { did.push("on " + locale); return undefined; } };
+    did.push([verb, id, words].join(" "));
+    return undefined;
+  } } });
+  expect((s.state() as any).dates).toBeUndefined();
+  expect(await act("dt-on")).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "es", people: true });
+  expect((s.state() as any).dates).toEqual({ on: false });
+  const q = (await act("dt-on")).ask!;
+  may = false;
+  expect(await act("dt-yes", { id: "a", text: "Friday 3pm" })).toMatchObject({ error: "readonly" });
+  expect(await confirm(q.question)).toMatchObject({ error: "readonly" });
+  may = true;
+  await confirm((await act("dt-on")).ask!.question);
+  await act("dt-yes", { id: "a", text: "Friday 3pm" });
+  expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
+});

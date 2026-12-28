@@ -115,15 +115,15 @@ export const withholds = (text: string): boolean => secretive(text) || CODE.test
 const masked = (subject: string): string => subject.replace(/[\w+/=-]*\d[\w+/=-]*/g, "…");
 /** Sent to many by a machine that wants no answer. */
 const BULK = /^(?:no-?reply|do-?not-?reply|news(?:letter)?s?|marketing|promo\w*|offers?|deals|digest|mailer(?:-daemon)?)\b/i;
-const bulk = (address: string, mail: Json): boolean => {
+export const bulk = (address: string, mail: Json): boolean => {
   const u = mail.list_unsubscribe;
   return BULK.test(address) && (typeof u === "string" ? u !== "" : isObject(u) || (Array.isArray(u) && u.length > 0));
 };
 
 interface Letter { row: Json; key: string; account: MailAccount; at: number; address: string }
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
-const addressOf = (from: unknown): string => (/<([^<>]+)>\s*$/.exec(text(from))?.[1] ?? text(from)).trim().toLowerCase();
-const nameOf = (from: unknown): string => line(text(from).replace(/<[^<>]*>\s*$/, "").replace(/"/g, ""), 60);
+export const addressOf = (from: unknown): string => (/<([^<>]+)>\s*$/.exec(text(from))?.[1] ?? text(from)).trim().toLowerCase();
+export const nameOf = (from: unknown): string => line(text(from).replace(/<[^<>]*>\s*$/, "").replace(/"/g, ""), 60);
 
 /** The mails that the user has answered, by the hash of their Message-ID. Only the headers of what they sent are looked at. */
 async function answered(run: CliRun, account: string, since: number): Promise<Set<string>> {
