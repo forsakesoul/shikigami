@@ -22,6 +22,8 @@ test("know and ask take their flags on the command line", async () => {
   expect(JSON.parse((await cli(home, "know", "Shop", "backend")).out).confirmed).toMatchObject([{ who: "me", project: "Shop" }]);
   // Past the parser: it stops only because nothing runs here.
   expect((await cli(home, "ask", "--read-only", "--blocked", "look at a table")).err).toContain("On-call is not running");
+  expect((await cli(home, "ask", "--no-hurry", "blue or green?")).err).toContain("On-call is not running");
+  expect((await cli(home, "ask", "--no-hurry", "--blocked", "blue or green?")).err).toContain("--no-hurry");
   expect((await cli(home, "ask", "--readonly", "look at a table")).err).toContain("--read-only");
   expect((await cli(home, "status", "--project", "x")).code).not.toBe(0);
 }, 30_000);

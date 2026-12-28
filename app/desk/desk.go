@@ -124,6 +124,8 @@ type Ask struct {
 	// Left: it cannot be undone, so the session went on without it. Nothing
 	// waits for the user.
 	Left bool
+	// Calm: a question without hurry. It is answered with Reply.
+	Calm bool
 }
 
 // Rule is what a tag does to messages for the people who have it.
@@ -341,6 +343,7 @@ const (
 	Agree  Verb = "agree"
 	Refuse Verb = "refuse"
 	Later  Verb = "later" // asks again in the morning
+	Reply  Verb = "reply" // answers a Calm one with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"
