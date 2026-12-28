@@ -125,14 +125,6 @@ test("family is never put on a card for work, and a name that several have is no
   expect(people.hear("顾言调到成都了")).toEqual({ noted: [], unclear: ["顾言调到成都了"] });
 });
 
-test("first and second degree, and through whom", () => {
-  contacts = contacts.slice(0, 1);
-  meeting(desk, [{ who: "me", name: "me" }, { who: GU, name: "顾言" }, { who: HE, name: "何川" }], "oc_a", now);
-  meeting(desk, [{ who: "me", name: "me" }, { who: LU, name: "陆小满" }], "oc_b", now);
-  expect(one("何川")[0]).toMatchObject({ degree: 2, via: GU, why: "chats", shared: 1 });
-  expect(one("陆小满")[0]!.degree).toBe(1);
-});
-
 test("the user can move an account, but nothing into work", () => {
   expect(circleOf(desk, dy.key)).toBe("fans");
   link(desk, lark, dy, "said", now);

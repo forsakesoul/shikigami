@@ -223,9 +223,9 @@ export class AppSession {
   async lookAtFaces(): Promise<void> {
     if (!this.withPeople || !this.desk.plan() || !learning(this.desk).on || !(await this.deps.mayAct())) return;
     const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
-    const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { degree: number; accounts: { key: string; name: string }[] }[];
-    // Those the user talks to come first.
-    const want: Want[] = [...seen].sort((a, b) => a.degree - b.degree).flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
+    const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { accounts: { key: string; name: string }[] }[];
+    // Those the user talks to come first, as they are sorted.
+    const want: Want[] = seen.flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
     const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);

@@ -112,17 +112,6 @@ export function meeting(desk: Store, people: { who: string; name: string }[], ch
   }
 }
 export const metIn = (db: Database): Met[] => (db.query("select v from local where k like 'met:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
-/** Through whom the user knows somebody they do not talk to directly: their boss or whoever reports to them, else whoever shares the most chats. */
-export function through(all: readonly Met[], who: string, first: ReadonlySet<string>, bosses: ReadonlyMap<string, string>): { who: string; why: "boss" | "chats"; n: number } | undefined {
-  const up = bosses.get(who);
-  if (up && first.has(up)) return { who: up, why: "boss", n: 0 };
-  const down = [...bosses].find(([w, b]) => b === who && first.has(w))?.[0];
-  if (down) return { who: down, why: "boss", n: 0 };
-  const mine = new Set(all.find((m) => m.who === who)?.chats);
-  const best = all.filter((m) => m.who !== who && first.has(m.who)).map((m) => ({ who: m.who, why: "chats" as const, n: m.chats.filter((c) => mine.has(c)).length })).sort((a, b) => b.n - a.n)[0];
-  return best && best.n > 0 ? best : undefined;
-}
-
 /** A name good enough to ask about: a full name, not "Li" or "admin". */
 const telling = (n: string) => { const k = key(n); return (k.match(/\p{Script=Han}/gu) ?? []).length >= 2 || (/\s/.test(n.trim()) && k.length >= 6); };
 /** Accounts of the same name on two apps, each the only one of that name there. Asked about, never linked by themselves. */

@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -302,8 +304,15 @@ func (w *webbing) asks() {
 func (w *webbing) nicks() {
 	t := w.T.Net
 	ui.DynamicOn(func() string {
-		if l := w.web(); len(l.Nicks) > 0 && len(l.Asks) == 0 && w.peopleTab.Get() != 3 {
-			return l.Nicks[0].Text + "\n" + strings.Join(l.Nicks[0].Who, "\n")
+		l := w.web()
+		if len(l.Asks) > 0 || w.peopleTab.Get() == 3 {
+			return ""
+		}
+		for _, x := range l.Nicks {
+			// Whoever has no name here is no choice.
+			if who := slices.DeleteFunc(slices.Clone(x.Who), func(k string) bool { return strings.TrimSpace(w.called(k)) == "" }); len(who) > 0 {
+				return x.Text + "\n" + strings.Join(who, "\n")
+			}
 		}
 		return ""
 	}, func(all string) {
@@ -402,7 +411,7 @@ func (w *webbing) speak() {
 				if n := w.unseen.Get() + w.web().Hidden; n > 0 {
 					more = t.More(n)
 				}
-				return dotted(t.Closer, more)
+				return more
 			}).Style(small, oneLine)
 		})
 		ui.Row().Style(s.Gap(8)).Children(func() {
@@ -475,18 +484,73 @@ func appOf(key string) string {
 	return "lark"
 }
 
-func (w *webbing) degree(k desk.Known) string {
-	t := w.T.Net
-	via := w.person(k.Via).Name
-	switch {
-	case k.Degree == 1:
-		return t.Direct
-	case via == "":
-		return t.Second
-	case k.Why == "boss":
-		return t.ViaBoss(via)
+// since is how long ago a day like 2026-12-28 was, in a word.
+func (w *webbing) since(day string) string {
+	d, err := time.ParseInLocation("2006-01-02", day, time.Local)
+	if err != nil {
+		return ""
 	}
-	return t.ViaChats(via, k.Shared)
+	y, m, n := w.now.Get().Date()
+	return w.T.Net.Day(max(0, int(math.Round(time.Date(y, m, n, 0, 0, 0, 0, time.Local).Sub(d).Hours()/24))))
+}
+
+// terms is how much the user talks to somebody, in a sentence.
+func (w *webbing) terms(k desk.Known) string {
+	t := w.T.Net
+	together := ""
+	if k.Groups > 0 {
+		together = t.Together(k.Groups)
+	}
+	switch x := k.Talk; {
+	case x == nil:
+		return together
+	case x.Days > 0:
+		return t.Talked(x.Days, w.since(x.Last))
+	case x.Last != "":
+		return t.LastTalk(w.since(x.Last))
+	case x.Group != "":
+		return t.InGroups(w.since(x.Group))
+	case k.Side(k.ID).App != "" && x.Ring == 2:
+		return "" // somebody of the audience
+	case together != "":
+		return t.NeverBut(k.Groups)
+	}
+	return t.NeverTalked
+}
+
+// rung is one in the way up from somebody. sure is about the step to them.
+type rung struct {
+	id, name string
+	sure     bool
+}
+
+// chain is somebody, their boss, the boss of that one and so on.
+func (w *webbing) chain(id string) []rung {
+	out := []rung{{id, w.person(id).Name, true}}
+	for _, x := range tied(w.web().People, w.web().Me).above(id) {
+		name := w.T.Net.Me
+		if x.to != "me" {
+			name = w.person(x.to).Name
+		}
+		out = append(out, rung{x.to, name, x.sure})
+	}
+	return out
+}
+
+// uncounted says why nobody has a ring yet.
+func (w *webbing) uncounted(n desk.Net) string {
+	return map[string]string{"counting": w.T.Net.Counting, "off": w.T.Net.CountOff}[n.Counted.State]
+}
+
+// ringName is what stands on a ring, and over those of it in the list.
+func (w *webbing) ringName(ring int, n desk.Net) string {
+	switch {
+	case ring == 1:
+		return w.T.Net.OftenIs(n.Counted.Often)
+	case ring == 0 && n.Counted.State == "done":
+		return w.T.Net.NotCounted
+	}
+	return w.T.Net.Rings[ring]
 }
 
 func (w *webbing) circleName(c desk.Circle) string {

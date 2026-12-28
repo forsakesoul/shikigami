@@ -15,7 +15,9 @@ import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { befriended, friends, behindPrivately, privately, type FriendReader } from "./lark/friends.ts";
+import { learning } from "./lark/know.ts";
 import { memory } from "./lark/memory.ts";
+import { countPrivate, privateDue } from "./lark/talk.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
@@ -114,6 +116,8 @@ export class WechatApi implements DeskApi {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
     return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type })));
   }
+  /** When the direct chats were last used. */
+  async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** Those to choose from. Older official accounts have ids like people; they send links and never get an answer. */
   async recent(scope: Target["scope"]): Promise<Target[]> {
     const all = await this.sessions(scope), out: (Target | null)[] = all.map(({ at: _at, type: _type, ...t }) => t);
@@ -254,13 +258,17 @@ export class WechatDesk extends Desk {
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
   override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
+  private counts = 0;
   /** Reads the chats of those the user named for it, beside the answers. */
   async study(main: Desk): Promise<void> {
     // "Pause everything" holds for reading too.
-    if (friends(main).length === 0 || (main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null) return;
+    const count = learning(main).on && Date.now() >= this.counts && privateDue(main);
+    if ((main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null || (friends(main).length === 0 && !count)) return;
+    if (count) this.counts = Date.now() + 10 * 60_000; // WeChat may be closed: not again at once
     if (!this.api.owner) this.ready();
     const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
-    await befriended(main, reader);
+    if (count) await countPrivate(main, reader, () => api.times()).catch(() => {});
+    if (friends(main).length > 0) await befriended(main, reader);
   }
   override wake() { return readState(process.env, WECHAT_CHAT); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {

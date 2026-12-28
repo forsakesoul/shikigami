@@ -6,7 +6,8 @@ import { meant, namings, PLAIN } from "./names.ts";
 import { clean, key, phrase } from "./duty.ts";
 import { facts, reach, setTag, usable } from "./know.ts";
 import { friend } from "./friends.ts";
-import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, through, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
+import { spoken, type Spoken } from "./talk.ts";
+import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { setMark, undoMark, type MarkChange } from "../../mark.ts";
@@ -17,7 +18,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
-export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string; /** Higher for who leads more. */ lead?: number }
+export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number }
 const MOST = 400;
 
 /** What is known of the organisation, in the order of the list. */
@@ -44,9 +45,8 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   for (const f of list) if (f.state === "yes" || (f.state === "guess" && use.some((u) => u.f.id === f.id))) put(f.who, f.name);
   for (const n of notes) put(n.key, n.name);
   for (const p of all) for (const a of p.accounts) put(a.key, a.name);
-  const bosses = new Map([...names.keys()].flatMap((w) => { const b = cardOf(traits, w, now).boss?.to; return b ? [[w, b] as const] : []; }));
-  const own = new Set(contacts.map((c) => c.key));
-  const first = new Set([...names.keys()].filter((w) => appOf(w) !== "lark" || own.has(w) || met.some((m) => m.who === w && m.direct) || traits.some((t) => t.who === w && t.by === "said" && t.state === "on") || list.some((f) => f.who === w && f.kind === "tag" && f.state === "yes") || bosses.get(ME) === w || bosses.get(w) === ME));
+  const talk = spoken(desk, now);
+  for (const [k, name] of talk.names) put(k, name);
   const marks = shownMarks()?.people ?? {};
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
@@ -66,12 +66,11 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (done.has(k)) continue;
     const p = personOf(all, k), accounts = p?.accounts ?? [{ key: k, app: appOf(k), name, by: "main" as const, at: 0 }];
     for (const a of accounts) done.add(a.key);
-    const near = accounts.some((a) => first.has(a.key)), via = near ? undefined : through(met, k, first, bosses);
-    const at = Math.max(0, ...accounts.map((a) => met.find((m) => m.who === a.key)?.last ?? 0));
-    people.push({ id: p?.id ?? k, name: p?.name ?? name, degree: near ? 1 : 2, ...(via ? { via: via.who, why: via.why, ...(via.n ? { shared: via.n } : {}) } : {}), sides: accounts.map((a) => side(a.key, a.name)), accounts: accounts.map(({ key: x, app, name: n, by }) => ({ key: x, app, name: n, by })), ...(at ? { last: new Date(at).toISOString() } : {}) });
+    const said = talk.of(accounts.map((a) => a.key)), groups = Math.max(0, ...accounts.map((a) => { const m = met.find((x) => x.who === a.key); return m ? m.chats.length - (m.direct ? 1 : 0) : 0; }));
+    people.push({ id: p?.id ?? k, name: p?.name ?? name, degree: said?.ring === 3 ? 2 : 1, ...(said ? { talk: said } : {}), ...(groups > 0 ? { groups } : {}), sides: accounts.map((a) => side(a.key, a.name)), accounts: accounts.map(({ key: x, app, name: n, by }) => ({ key: x, app, name: n, by })) });
   }
-  const id = (k: string) => people.find((p) => p.accounts.some((a) => a.key === k))?.id;
-  people.sort((a, b) => a.degree - b.degree || (b.last ?? "").localeCompare(a.last ?? "") || a.name.localeCompare(b.name));
+  // Whoever the user talks to more comes first.
+  people.sort((a, b) => (a.talk?.ring ?? 0) - (b.talk?.ring ?? 0) || (b.talk?.days ?? 0) - (a.talk?.days ?? 0) || (b.talk?.last ?? "").localeCompare(a.talk?.last ?? "") || a.name.localeCompare(b.name));
   const far = reach(desk), nodes = nodesOf(traits, list, people.flatMap((p) => p.accounts.map((a) => a.key)), names, now), o = orgOf(nodes), high = rank(o, nodes);
   const guessed = (k: string, parts: Part[]): Part[] => { const g = o.guess.get(k); return g ? [...parts, { what: "boss", text: g.to === ME ? "me" : names.get(g.to) ?? "", sure: false, by: g.by, to: g.to }] : parts; };
   for (const p of people) {
@@ -80,7 +79,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (lead > 0) p.lead = lead;
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
+  return { nicks: nicks.slice(0, 3), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 

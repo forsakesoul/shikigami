@@ -9,14 +9,17 @@ import (
 
 // Net is what the page of the people says.
 type Net struct {
-	Closer, Calm, Hint, FirstHand, SecondHand, NoteIt, Other, Unknown, Perhaps, WillDo, Matters, NoMatter, TalksTo, PickOne, AsMap, AsList, NoFree string
-	Followers, MoreAsks                                                                                                                            func(int) string
-	Count                                                                                                                                          func(work, life, second int) string
-	Through, Example, Sent, SentBy, Project                                                                                                        func(string) string
-	By, Egs, Rules                                                                                                                                 map[string]string
-	Relations                                                                                                                                      []string
-	Place                                                                                                                                          map[string]string
-	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard                                                                                            string
+	Calm, Hint, Counting, CountOff, NotCounted, NeverTalked, NoteIt, Other, Unknown, Perhaps, WillDo, Matters, NoMatter, TalksTo, PickOne, AsMap, AsList, NoFree string
+	Followers, MoreAsks                                                                                                                                          func(int) string
+	Count                                                                                                                                                        func(work, life int) string
+	Talked                                                                                                                                                       func(days int, last string) string
+	OftenIs, Together, NeverBut, Day                                                                                                                             func(int) string
+	Rings                                                                                                                                                        map[int]string
+	LastTalk, InGroups, Example, Sent, SentBy, Project                                                                                                           func(string) string
+	By, Egs, Rules                                                                                                                                               map[string]string
+	Relations                                                                                                                                                    []string
+	Place                                                                                                                                                        map[string]string
+	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard                                                                                                          string
 	// WhoIs asks whom a nickname means, WhichWay when it is used.
 	WhoIs, WhichWay                  func(string) string
 	Nobody, NoNick, ToFace, ToOthers string
@@ -28,25 +31,23 @@ type Net struct {
 	Whys                                      map[string]func(n int) string
 	AllRight, NotAll, Others, FindOne, IsBoss string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
-	ReadAll, ReadOn, Halt, TryAgain, SoonRead                                                                                                                                                                                                                          string
-	LastRead                                                                                                                                                                                                                                                           func(ago string) string
-	Troubles                                                                                                                                                                                                                                                           map[string]string
-	Progress                                                                                                                                                                                                                                                           func(known, all int) string
-	Sources, From, Study, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                                         string
-	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed                                                                                                                                                                                                              string
-	HandTo                                                                                                                                                                                                                                                             func(string) string
-	Idle                                                                                                                                                                                                                                                               func(int) string
-	Kinds                                                                                                                                                                                                                                                              map[string]string
-	Graph, List, Org, All, Work, Life, Fans, Say, Search, Me, Direct, Second, Known, None, NoneSub, Guess, Confirm, Add, Clear, NotSet, Accounts, Unlink, Link, LinkName, Yes, No, Duties, HowTo, ToLife, ToFans, Noted, Undone, SetFor, Apply, Unsorted, Whole, Close string
-	ViaBoss                                                                                                                                                                                                                                                            func(string) string
-	ViaChats                                                                                                                                                                                                                                                           func(who string, n int) string
-	More                                                                                                                                                                                                                                                               func(n int) string
-	Same                                                                                                                                                                                                                                                               func(app, name, app2, name2 string) string
-	NotedN                                                                                                                                                                                                                                                             func(n int) string
-	Unclear                                                                                                                                                                                                                                                            func(string) string
-	Chosen                                                                                                                                                                                                                                                             func(n int) string
-	Reports                                                                                                                                                                                                                                                            func(n int) string
-	Back                                                                                                                                                                                                                                                               func(time.Time) string
+	ReadAll, ReadOn, Halt, TryAgain, SoonRead                                                                                                                                                                                                          string
+	LastRead                                                                                                                                                                                                                                           func(ago string) string
+	Troubles                                                                                                                                                                                                                                           map[string]string
+	Progress                                                                                                                                                                                                                                           func(known, all int) string
+	Sources, From, Study, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                         string
+	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed                                                                                                                                                                                              string
+	HandTo                                                                                                                                                                                                                                             func(string) string
+	Idle                                                                                                                                                                                                                                               func(int) string
+	Kinds                                                                                                                                                                                                                                              map[string]string
+	Graph, List, Org, All, Work, Life, Fans, Say, Search, Me, Known, None, NoneSub, Guess, Confirm, Add, Clear, NotSet, Accounts, Unlink, Link, LinkName, Yes, No, Duties, HowTo, ToLife, ToFans, Noted, Undone, SetFor, Apply, Unsorted, Whole, Close string
+	More                                                                                                                                                                                                                                               func(n int) string
+	Same                                                                                                                                                                                                                                               func(app, name, app2, name2 string) string
+	NotedN                                                                                                                                                                                                                                             func(n int) string
+	Unclear                                                                                                                                                                                                                                            func(string) string
+	Chosen                                                                                                                                                                                                                                             func(n int) string
+	Reports                                                                                                                                                                                                                                            func(n int) string
+	Back                                                                                                                                                                                                                                               func(time.Time) string
 	// MarkTitle is whether what an AI sends says so. MarkWord is the mark itself, as in src/mark.ts.
 	MarkTitle, Mark, MarkSub, MarkOff, MarkOn, MarkFollow, MarkSeen, MarkWord, MarkEg, MarkYes, MarkNone, MarkSet string
 	// Parts, Tones, Cares and Near name what the service writes in one word.
@@ -55,14 +56,28 @@ type Net struct {
 
 var netZh = Net{
 	WhoIs: named("你跟别人说的「%s」是谁？"), WhichWay: named("「%s」是当面叫，还是跟别人提起时叫？"), Nobody: "都不是", NoNick: "不用昵称", ToFace: "当面叫", ToOthers: "跟别人提起",
-	Closer: "越靠里，最近说话越近", Calm: "改动马上生效，随时能撤销。", Hint: "点图上的人看资料。带虚线的是从聊天里推测的，点一下就能改。",
-	FirstHand: "一度，直接有来往", SecondHand: "二度，隔着一个人", NoteIt: "记下", Other: "别的", Unknown: "还不知道，点一下选", Perhaps: "多半是，",
+	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "打开学习后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
+	OftenIs: func(n int) string { return fmt.Sprintf("常聊 · 近 30 天 %d 天以上", n) }, Together: func(n int) string { return fmt.Sprintf("同在 %d 个群", n) }, NeverBut: func(n int) string { return fmt.Sprintf("没单独聊过，同在 %d 个群", n) },
+	Talked: func(n int, last string) string {
+		return fmt.Sprintf("近 30 天私聊了 %d 天，上次是%s", n, last)
+	}, LastTalk: named("上次私聊是%s"), InGroups: named("没单独聊过，上次在群里找 TA 是%s"),
+	Day: func(n int) string {
+		switch n {
+		case 0:
+			return "今天"
+		case 1:
+			return "昨天"
+		}
+		return fmt.Sprintf("%d 天前", n)
+	},
+	Calm: "改动马上生效，随时能撤销。", Hint: "点图上的人看资料。带虚线的是从聊天里推测的，点一下就能改。",
+	NoteIt: "记下", Other: "别的", Unknown: "还不知道，点一下选", Perhaps: "多半是，",
 	WillDo: "式神会这样做", Matters: "手上的事", NoMatter: "手上没有事。", TalksTo: "在和谁说话", PickOne: "只画出选中的这一圈，点会话、事或人可以换。", AsMap: "图", AsList: "列表", NoFree: "空闲",
 	Followers: func(n int) string { return fmt.Sprintf("粉丝 %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("还有 %d 条", n) },
-	Count: func(a, b, c int) string {
-		return fmt.Sprintf("工作 %d 人，生活 %d 人，另有二度 %d 人。", a, b, c)
+	Count: func(a, b int) string {
+		return fmt.Sprintf("工作 %d 人，生活 %d 人", a, b)
 	},
-	Through: named("通过%s"), Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
+	Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
 	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
 	Rules:     map[string]string{"yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
@@ -102,25 +117,21 @@ var netZh = Net{
 	Someone:    "私聊",
 	SomeGroup:  "群",
 
-	Closed:   "已关闭",
-	HandTo:   named("交给「%s」"),
-	Idle:     func(n int) string { return fmt.Sprintf("另有 %d 个会话没有跟进对话", n) },
-	Kinds:    map[string]string{"follows": "在跟进", "waits": "在等回复", "topic": "刚被叫醒"},
-	Graph:    "关系图",
-	List:     "名单",
-	Org:      "组织架构",
-	All:      "全部",
-	Work:     "工作",
-	Life:     "生活",
-	Fans:     "粉丝",
-	Say:      "说一句就记下，比如：微信里的林秋是我妈妈",
-	Search:   "搜索名字、职位、城市",
-	Me:       "我",
-	Direct:   "直接认识",
-	ViaBoss:  named("%s 的上下级"),
-	ViaChats: func(who string, n int) string { return fmt.Sprintf("和 %s 在 %d 个群里", who, n) },
-	Second:   "二度人脉",
-	Known:    "只知道名字",
+	Closed: "已关闭",
+	HandTo: named("交给「%s」"),
+	Idle:   func(n int) string { return fmt.Sprintf("另有 %d 个会话没有跟进对话", n) },
+	Kinds:  map[string]string{"follows": "在跟进", "waits": "在等回复", "topic": "刚被叫醒"},
+	Graph:  "关系图",
+	List:   "名单",
+	Org:    "组织架构",
+	All:    "全部",
+	Work:   "工作",
+	Life:   "生活",
+	Fans:   "粉丝",
+	Say:    "说一句就记下，比如：微信里的林秋是我妈妈",
+	Search: "搜索名字、职位、城市",
+	Me:     "我",
+	Known:  "只知道名字",
 
 	More:     func(n int) string { return fmt.Sprintf("还有 %d 人，在名单里看", n) },
 	None:     "这里还没有人",
@@ -170,12 +181,26 @@ var netZh = Net{
 
 var netEn = Net{
 	WhoIs: named("Who is “%s”, as you call them to others?"), WhichWay: named("Do you say “%s” to their face, or to others?"), Nobody: "None of them", NoNick: "No nickname", ToFace: "To their face", ToOthers: "To others",
-	Closer: "The closer to the middle, the more recently you talked", Calm: "Changes apply at once and can be undone.", Hint: "Click somebody for more. What has a dashed line is guessed from chats, one click changes it.",
-	FirstHand: "First degree, you talk directly", SecondHand: "Second degree, through somebody", NoteIt: "Note it", Other: "Something else", Unknown: "Not known yet, click to choose", Perhaps: "Probably, ",
+	Rings: map[int]string{1: "Often", 2: "At times", 3: "Never talked"}, Counting: "Counting your chats", CountOff: "Turn on learning to see whom you talk to often", NotCounted: "Not counted yet", NeverTalked: "Never talked directly",
+	OftenIs: func(n int) string { return fmt.Sprintf("Often · %d+ of the last 30 days", n) }, Together: func(n int) string { return fmt.Sprintf("Groups with both of you: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Never talked directly, groups with both of you: %d", n) },
+	Talked: func(n int, last string) string {
+		return fmt.Sprintf("Direct chats on %d of the last 30 days, last %s", n, last)
+	}, LastTalk: named("Last direct chat %s"), InGroups: named("Never talked directly, last answered or mentioned in a group %s"),
+	Day: func(n int) string {
+		switch n {
+		case 0:
+			return "today"
+		case 1:
+			return "yesterday"
+		}
+		return fmt.Sprintf("%d days ago", n)
+	},
+	Calm: "Changes apply at once and can be undone.", Hint: "Click somebody for more. What has a dashed line is guessed from chats, one click changes it.",
+	NoteIt: "Note it", Other: "Something else", Unknown: "Not known yet, click to choose", Perhaps: "Probably, ",
 	WillDo: "What Shikigami will do", Matters: "In hand", NoMatter: "Nothing in hand.", TalksTo: "Talking to", PickOne: "Only what belongs to your choice is drawn. Click a session, a chat or a person.", AsMap: "Map", AsList: "List", NoFree: "Idle",
 	Followers: func(n int) string { return fmt.Sprintf("Audience %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("%d more", n) },
-	Count:   func(a, b, c int) string { return fmt.Sprintf("Work %d, private %d, second degree %d.", a, b, c) },
-	Through: named("Through %s"), Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
+	Count:   func(a, b int) string { return fmt.Sprintf("Work %d, private %d", a, b) },
+	Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
 	By:        map[string]string{"said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title"},
 	Egs:       map[string]string{"brief": "Login does not ship today: the payment callback is not verified. You have the result by noon tomorrow.", "direct": "Not today, callback still unverified. Tomorrow noon.", "polite": "Login cannot go live today, as we are still verifying the payment callback. I will send you the result by noon tomorrow.", "casual": "won't make it today, tomorrow then"},
 	Rules:     map[string]string{"yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
@@ -215,25 +240,21 @@ var netEn = Net{
 	Someone:    "Direct chat",
 	SomeGroup:  "Group",
 
-	Closed:   "Closed",
-	HandTo:   named("Hand to “%s”"),
-	Idle:     func(n int) string { return fmt.Sprintf("Sessions without a chat: %d", n) },
-	Kinds:    map[string]string{"follows": "Follows", "waits": "Waits for an answer", "topic": "Just woken"},
-	Graph:    "Graph",
-	List:     "List",
-	Org:      "Organisation",
-	All:      "All",
-	Work:     "Work",
-	Life:     "Private",
-	Fans:     "Audience",
-	Say:      "Say it and it is noted, such as: Lin is my mother",
-	Search:   "Search names, titles, cities",
-	Me:       "Me",
-	Direct:   "You know each other",
-	ViaBoss:  named("Reports to or leads %s"),
-	ViaChats: func(who string, n int) string { return fmt.Sprintf("Shares chats with %s: %d", who, n) },
-	Second:   "Second degree",
-	Known:    "Only the name is known",
+	Closed: "Closed",
+	HandTo: named("Hand to “%s”"),
+	Idle:   func(n int) string { return fmt.Sprintf("Sessions without a chat: %d", n) },
+	Kinds:  map[string]string{"follows": "Follows", "waits": "Waits for an answer", "topic": "Just woken"},
+	Graph:  "Graph",
+	List:   "List",
+	Org:    "Organisation",
+	All:    "All",
+	Work:   "Work",
+	Life:   "Private",
+	Fans:   "Audience",
+	Say:    "Say it and it is noted, such as: Lin is my mother",
+	Search: "Search names, titles, cities",
+	Me:     "Me",
+	Known:  "Only the name is known",
 
 	More:     func(n int) string { return fmt.Sprintf("%d more, see the list", n) },
 	None:     "Nobody here yet",
@@ -283,14 +304,30 @@ var netEn = Net{
 
 var netJa = Net{
 	WhoIs: named("他の人に話した「%s」は誰ですか？"), WhichWay: named("「%s」は本人への呼び方ですか、他の人に話すときですか？"), Nobody: "どれも違う", NoNick: "あだ名なし", ToFace: "本人への呼び方", ToOthers: "他の人に話すとき",
-	Closer: "中心に近いほど最近話した人", Calm: "変更はすぐ反映され、いつでも元に戻せます。", Hint: "人を押すと詳細が出ます。破線はチャットからの推測で、押せば直せます。",
-	FirstHand: "1 次、直接やり取りがある", SecondHand: "2 次、誰かを介して", NoteIt: "記録", Other: "その他", Unknown: "まだ不明。押して選ぶ", Perhaps: "おそらく、",
+	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "学習をオンにすると、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
+	OftenIs: func(n int) string { return fmt.Sprintf("よく話す · 直近 30 日で %d 日以上", n) }, Together: func(n int) string { return fmt.Sprintf("同じグループ：%d", n) }, NeverBut: func(n int) string {
+		return fmt.Sprintf("直接話したことはありません。同じグループ：%d", n)
+	},
+	Talked: func(n int, last string) string {
+		return fmt.Sprintf("直近 30 日で %d 日やり取り、最後は%s", n, last)
+	}, LastTalk: named("最後の個別チャットは%s"), InGroups: named("個別には話していません。グループでの最後のやり取りは%s"),
+	Day: func(n int) string {
+		switch n {
+		case 0:
+			return "今日"
+		case 1:
+			return "昨日"
+		}
+		return fmt.Sprintf("%d 日前", n)
+	},
+	Calm: "変更はすぐ反映され、いつでも元に戻せます。", Hint: "人を押すと詳細が出ます。破線はチャットからの推測で、押せば直せます。",
+	NoteIt: "記録", Other: "その他", Unknown: "まだ不明。押して選ぶ", Perhaps: "おそらく、",
 	WillDo: "式神の対応", Matters: "進行中の件", NoMatter: "進行中の件はありません。", TalksTo: "話している相手", PickOne: "選んだものだけを線で示します。セッション、件、人を押すと切り替わります。", AsMap: "図", AsList: "一覧", NoFree: "空き",
 	Followers: func(n int) string { return fmt.Sprintf("ファン %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("ほか %d 件", n) },
-	Count: func(a, b, c int) string {
-		return fmt.Sprintf("仕事 %d 人、私生活 %d 人、2 次 %d 人。", a, b, c)
+	Count: func(a, b int) string {
+		return fmt.Sprintf("仕事 %d 人、私生活 %d 人", a, b)
 	},
-	Through: named("%s 経由"), Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
+	Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
 	By:        map[string]string{"said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
 	Egs:       map[string]string{"brief": "ログインは本日出せません。決済コールバックの検証が残っています。明日の正午までに結果をお伝えします。", "direct": "今日は無理です。コールバック未検証、明日の昼までに", "polite": "ログイン機能は本日の公開が難しい状況です。決済コールバックを検証中で、明日の正午までに結果をご報告いたします。", "casual": "今日は終わらない、明日やる"},
 	Rules:     map[string]string{"yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
@@ -330,25 +367,21 @@ var netJa = Net{
 	Someone:    "個人チャット",
 	SomeGroup:  "グループ",
 
-	Closed:   "終了済み",
-	HandTo:   named("「%s」に渡す"),
-	Idle:     func(n int) string { return fmt.Sprintf("チャットを担当していないセッション：%d", n) },
-	Kinds:    map[string]string{"follows": "担当中", "waits": "返信待ち", "topic": "呼ばれたばかり"},
-	Graph:    "関係図",
-	List:     "リスト",
-	Org:      "組織図",
-	All:      "すべて",
-	Work:     "仕事",
-	Life:     "プライベート",
-	Fans:     "ファン",
-	Say:      "一言書けば記録します。例：Lin は母です",
-	Search:   "名前、役職、都市で検索",
-	Me:       "自分",
-	Direct:   "直接の知り合い",
-	ViaBoss:  named("%s の上司か部下"),
-	ViaChats: func(who string, n int) string { return fmt.Sprintf("%s と同じグループ：%d", who, n) },
-	Second:   "二次のつながり",
-	Known:    "名前だけわかっています",
+	Closed: "終了済み",
+	HandTo: named("「%s」に渡す"),
+	Idle:   func(n int) string { return fmt.Sprintf("チャットを担当していないセッション：%d", n) },
+	Kinds:  map[string]string{"follows": "担当中", "waits": "返信待ち", "topic": "呼ばれたばかり"},
+	Graph:  "関係図",
+	List:   "リスト",
+	Org:    "組織図",
+	All:    "すべて",
+	Work:   "仕事",
+	Life:   "プライベート",
+	Fans:   "ファン",
+	Say:    "一言書けば記録します。例：Lin は母です",
+	Search: "名前、役職、都市で検索",
+	Me:     "自分",
+	Known:  "名前だけわかっています",
 
 	More:     func(n int) string { return fmt.Sprintf("ほかに %d 人。リストで見られます", n) },
 	None:     "まだ誰もいません",
@@ -398,14 +431,28 @@ var netJa = Net{
 
 var netEs = Net{
 	WhoIs: named("¿Quién es «%s», como le llamas ante otros?"), WhichWay: named("¿Dices «%s» a la cara o al hablar con otros?"), Nobody: "Nadie de estos", NoNick: "Sin apodo", ToFace: "A la cara", ToOthers: "Con otros",
-	Closer: "Cuanto más cerca del centro, más reciente es la charla", Calm: "Los cambios se aplican al momento y se pueden deshacer.", Hint: "Pulsa a alguien para ver más. La línea discontinua es una suposición sacada de los chats: un clic la cambia.",
-	FirstHand: "Primer grado, trato directo", SecondHand: "Segundo grado, a través de alguien", NoteIt: "Anotar", Other: "Otra cosa", Unknown: "Aún no se sabe, pulsa para elegir", Perhaps: "Probablemente, ",
+	Rings: map[int]string{1: "A menudo", 2: "Alguna vez", 3: "Sin hablar"}, Counting: "Contando tus chats", CountOff: "Activa el aprendizaje para ver con quién hablas a menudo", NotCounted: "Aún sin contar", NeverTalked: "Nunca habéis hablado en privado",
+	OftenIs: func(n int) string { return fmt.Sprintf("A menudo · %d+ de los últimos 30 días", n) }, Together: func(n int) string { return fmt.Sprintf("Grupos en común: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Nunca habéis hablado en privado, grupos en común: %d", n) },
+	Talked: func(n int, last string) string {
+		return fmt.Sprintf("Chats privados en %d de los últimos 30 días, el último %s", n, last)
+	}, LastTalk: named("Último chat privado: %s"), InGroups: named("Nunca en privado; en un grupo, la última vez %s"),
+	Day: func(n int) string {
+		switch n {
+		case 0:
+			return "hoy"
+		case 1:
+			return "ayer"
+		}
+		return fmt.Sprintf("hace %d días", n)
+	},
+	Calm: "Los cambios se aplican al momento y se pueden deshacer.", Hint: "Pulsa a alguien para ver más. La línea discontinua es una suposición sacada de los chats: un clic la cambia.",
+	NoteIt: "Anotar", Other: "Otra cosa", Unknown: "Aún no se sabe, pulsa para elegir", Perhaps: "Probablemente, ",
 	WillDo: "Lo que hará Shikigami", Matters: "Entre manos", NoMatter: "Nada entre manos.", TalksTo: "Habla con", PickOne: "Solo se dibuja lo que toca a tu elección. Pulsa una sesión, un chat o una persona.", AsMap: "Mapa", AsList: "Lista", NoFree: "Libre",
 	Followers: func(n int) string { return fmt.Sprintf("Público %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("%d más", n) },
-	Count: func(a, b, c int) string {
-		return fmt.Sprintf("Trabajo %d, vida privada %d, segundo grado %d.", a, b, c)
+	Count: func(a, b int) string {
+		return fmt.Sprintf("Trabajo %d, vida privada %d", a, b)
 	},
-	Through: named("A través de %s"), Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
+	Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
 	By:        map[string]string{"said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
 	Egs:       map[string]string{"brief": "El acceso no sale hoy: falta comprobar el aviso de pago. Tendrás el resultado mañana antes del mediodía.", "direct": "Hoy no sale, falta comprobar el aviso de pago. Mañana a mediodía", "polite": "El acceso no puede publicarse hoy, pues seguimos comprobando el aviso de pago. Le informaré del resultado mañana antes del mediodía.", "casual": "hoy no llego, mañana lo hago"},
 	Rules:     map[string]string{"yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
@@ -445,25 +492,21 @@ var netEs = Net{
 	Someone:    "Chat directo",
 	SomeGroup:  "Grupo",
 
-	Closed:   "Cerrada",
-	HandTo:   named("Pasar a «%s»"),
-	Idle:     func(n int) string { return fmt.Sprintf("Sesiones sin chat: %d", n) },
-	Kinds:    map[string]string{"follows": "Lo sigue", "waits": "Espera respuesta", "topic": "Recién avisada"},
-	Graph:    "Mapa",
-	List:     "Lista",
-	Org:      "Organigrama",
-	All:      "Todos",
-	Work:     "Trabajo",
-	Life:     "Vida privada",
-	Fans:     "Público",
-	Say:      "Escríbelo y queda anotado, por ejemplo: Lin es mi madre",
-	Search:   "Buscar nombres, cargos, ciudades",
-	Me:       "Yo",
-	Direct:   "Os conocéis",
-	ViaBoss:  named("Jefe o equipo de %s"),
-	ViaChats: func(who string, n int) string { return fmt.Sprintf("Comparte chats con %s: %d", who, n) },
-	Second:   "Segundo grado",
-	Known:    "Solo se sabe el nombre",
+	Closed: "Cerrada",
+	HandTo: named("Pasar a «%s»"),
+	Idle:   func(n int) string { return fmt.Sprintf("Sesiones sin chat: %d", n) },
+	Kinds:  map[string]string{"follows": "Lo sigue", "waits": "Espera respuesta", "topic": "Recién avisada"},
+	Graph:  "Mapa",
+	List:   "Lista",
+	Org:    "Organigrama",
+	All:    "Todos",
+	Work:   "Trabajo",
+	Life:   "Vida privada",
+	Fans:   "Público",
+	Say:    "Escríbelo y queda anotado, por ejemplo: Lin es mi madre",
+	Search: "Buscar nombres, cargos, ciudades",
+	Me:     "Yo",
+	Known:  "Solo se sabe el nombre",
 
 	More:     func(n int) string { return fmt.Sprintf("%d más en la lista", n) },
 	None:     "Aún no hay nadie",

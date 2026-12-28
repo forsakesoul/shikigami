@@ -57,9 +57,13 @@ func (w *webbing) graph() {
 				return ""
 			}
 			var b strings.Builder
-			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), ";")
+			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, ";")
 			for _, k := range w.here() {
-				fmt.Fprint(&b, k.ID, k.Name, k.Degree, k.Via, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), w.role(k, w.in()), ";")
+				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), w.role(k, w.in()), ";")
+				for _, x := range k.Sides {
+					p := x.Of("boss")
+					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
+				}
 			}
 			return b.String()
 		}, func(key string) {
@@ -71,16 +75,29 @@ func (w *webbing) graph() {
 	})
 }
 
+// upInk is for who reports to whom, apart from who talks to whom.
+var upInk = s.LightDark(s.Hex("#b3651b"), s.Hex("#eba95f"))
+
 func (w *webbing) drawn(width, height float32) {
 	circle := ui.Untrack(w.in)
 	people := ui.Untrack(w.here)
-	c := plot(people, circle, width, height, circle != "" && len(people) <= fewLines)
+	n := ui.Untrack(w.web)
+	note := w.uncounted(n)
+	if circle == desk.Fans {
+		note = ""
+	}
+	c := plot(people, circle, width, height, circle != "" && len(people) <= fewLines, note != "", func(ring int) string {
+		if circle == desk.Fans {
+			return ""
+		}
+		return w.ringName(ring, n)
+	})
+	up := tied(n.People, n.Me)
 	at := map[string]int{}
 	for i, x := range c.spots {
 		at[x.k.ID] = i
 	}
 	over := ui.NewSignal("")
-	near := func(a, b string) bool { return a == b || c.spots[at[a]].k.Via == b || c.spots[at[b]].k.Via == a }
 	focus := func() string {
 		if id := w.chosen.Get(); id != "" {
 			if _, ok := at[id]; ok {
@@ -89,12 +106,19 @@ func (w *webbing) drawn(width, height float32) {
 		}
 		return ""
 	}
+	kin := map[string]map[string]bool{}
+	near := func(id, f string) bool {
+		if kin[f] == nil {
+			kin[f] = up.kin(f)
+		}
+		return kin[f][id]
+	}
 	bright := func(id string) bool {
 		if w.query.Get() != "" {
 			return w.found(c.spots[at[id]].k)
 		}
-		f := focus()
-		return f == "" || near(id, f)
+		f, h := focus(), over.Get()
+		return f == "" || near(id, f) || h != "" && near(id, h)
 	}
 
 	ground := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill))
@@ -105,50 +129,94 @@ func (w *webbing) drawn(width, height float32) {
 		} else {
 			p.Fill(r, circleGround[circle], 0)
 		}
-		for _, f := range c.rings {
-			orbit := &ui.Path{}
+		round := func(path *ui.Path, f float64) *ui.Path {
 			for i := range 121 {
-				if x, y := c.point(2*math.Pi*float64(i)/120, float64(f)); i == 0 {
-					orbit.MoveTo(r.X+x, r.Y+y)
+				if x, y := c.point(2*math.Pi*float64(i)/120, f); i == 0 {
+					path.MoveTo(r.X+x, r.Y+y)
 				} else {
-					orbit.LineTo(r.X+x, r.Y+y)
+					path.LineTo(r.X+x, r.Y+y)
 				}
 			}
-			p.StrokePath(orbit, 1, orbitInk)
+			return path.Close()
+		}
+		for _, o := range c.rings {
+			if len(o.at) == 1 {
+				p.StrokePath(round(&ui.Path{}, o.at[0]), 1, orbitInk)
+				continue
+			}
+			// Several rows are one ring: a band with all of them on it.
+			band := round(round(&ui.Path{}, o.at[0]), o.at[len(o.at)-1]).FillRule(ui.EvenOdd)
+			p.FillPath(band, orbitInk.Alpha(.38))
+			p.StrokePath(round(round(&ui.Path{}, o.at[0]), o.at[len(o.at)-1]), 1, orbitInk)
 		}
 		f, h := ui.Untrack(focus), over.Peek()
 		if w.query.Peek() != "" {
 			f = ""
 		}
-		for i, x := range c.spots {
-			id := x.k.ID
-			hot := f != "" && near(id, f) && (id == f || x.k.Via == f || c.spots[at[f]].k.Via == id) || h != "" && (id == h || x.k.Via == h)
-			if c.crowd && !hot {
-				continue
+		draw := func(l []pt, thick float32, ink s.Color, dashed, arrow bool) {
+			if len(l) < 2 {
+				return
 			}
-			c.connect(i)
-			l := find(c.lines, func(l strand) bool { return l.to == id })
-			if len(l.at) == 0 {
-				continue
-			}
-			path := (&ui.Path{}).MoveTo(r.X+l.at[0].x, r.Y+l.at[0].y)
-			for _, q := range l.at[1:] {
+			path := (&ui.Path{}).MoveTo(r.X+l[0].x, r.Y+l[0].y)
+			for _, q := range l[1:] {
 				path.LineTo(r.X+q.x, r.Y+q.y)
 			}
-			if x.k.Degree != 1 {
+			if dashed {
 				path.Dash(0, 5, 5)
 			}
+			p.StrokePath(path, thick, ink)
+			if arrow {
+				p.FillPath(arrowhead(l, r, 7+thick), ink)
+			}
+		}
+		chat := func(x spot, hot bool) {
 			ink, thick := circleInk[inside(x.k, circle)].ink, float32(1.5)
 			if hot {
 				thick = 2.5
 			} else if f != "" || w.query.Peek() != "" {
 				ink = ink.Alpha(.25)
 			}
-			p.StrokePath(path, thick, ink)
+			draw(c.path("me", x.k.ID), thick, ink, false, false)
+		}
+		// Only who talked with the user has a line to them.
+		for _, x := range c.spots {
+			if n := ringOf(x.k); !c.crowd && (n == 1 || n == 2) && x.k.ID != f && x.k.ID != h {
+				chat(x, false)
+			}
+		}
+		done := map[tie]bool{}
+		for _, id := range []string{f, h} {
+			i, ok := at[id]
+			if !ok {
+				continue
+			}
+			if n := ringOf(c.spots[i].k); n == 1 || n == 2 {
+				chat(c.spots[i], true)
+			}
+			for _, l := range []struct {
+				of    []tie
+				thick float32
+			}{{up.above(id), 2.5}, {up.shared(id), 2.5}, {up.under(id), 1.3}} {
+				for _, x := range l.of {
+					if !done[x] {
+						done[x] = true
+						draw(c.path(x.from, x.to), l.thick, upInk, !x.sure, true)
+					}
+				}
+			}
 		}
 	})
 	ui.Watch(func() string { return w.chosen.Get() + "|" + over.Get() + "|" + w.query.Get() }, func(string, string) { ground.Repaint() })
 
+	for _, x := range c.captions {
+		b := ui.Text(x.text).Style(s.Position(s.Absolute), s.Left(x.box.x0), s.Top(x.box.y0), s.Width(x.box.x1-x.box.x0), s.FontSize(11), s.LineHeight(1.5), s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
+		if x.ring > 0 {
+			b.Style(s.Radius(9), s.Background(paper), s.FontWeight(s.Semibold))
+		}
+	}
+	if note != "" {
+		ui.Text(note).Style(s.Position(s.Absolute), s.Left(width/2-130), s.Width(260), s.Bottom(14), s.TextAlign(s.Center), s.FontSize(12.5), s.TextColor(s.Palette.TextMuted), oneLine)
+	}
 	place := func(x, y float32) s.Attr { return s.Of(s.Position(s.Absolute), s.Left(x), s.Top(y)) }
 	if c.split {
 		zone := func(c desk.Circle, side s.Attr) {
@@ -184,8 +252,12 @@ func (w *webbing) node(x spot, circle desk.Circle, bright func() bool, over *ui.
 	if x.up {
 		top -= high
 	}
-	side := max(labelWide, x.r*2+6)
-	b := ui.ButtonBase().Label(x.k.Name).Tooltip(dotted(role, ui.Untrack(func() string { return w.degree(x.k) }))).
+	// No wider than it looks: a neighbour close by takes its own clicks.
+	side := max(wide(x.k.Name), x.r*2+6)
+	if x.sub {
+		side = max(side, labelWide)
+	}
+	b := ui.ButtonBase().Label(x.k.Name).Tooltip(dotted(role, ui.Untrack(func() string { return w.terms(x.k) }))).
 		OnClick(func() { w.choose(id) }).
 		OnHover(func(in bool) {
 			if in {
@@ -210,7 +282,7 @@ func (w *webbing) node(x spot, circle desk.Circle, bright func() bool, over *ui.
 	}
 	words := func() {
 		weight, points := s.Weight(s.Semibold), float32(12.5)
-		if x.k.Degree != 1 {
+		if ringOf(x.k) == 3 {
 			weight, points = 400, 12
 		}
 		ui.Column().Style(s.Height(high), s.Width(s.Fill), s.Align(s.Center), s.NoShrink(true)).Children(func() {
@@ -239,4 +311,21 @@ func (w *webbing) followers() (n int) {
 		}
 	}
 	return n
+}
+
+// arrowhead is the head of an arrow at the end of a line.
+func arrowhead(l []pt, r ui.Rect, size float32) *ui.Path {
+	tip, back := l[len(l)-1], l[0]
+	for i := len(l) - 2; i >= 0; i-- {
+		if back = l[i]; math.Hypot(float64(tip.x-back.x), float64(tip.y-back.y)) >= float64(size) {
+			break
+		}
+	}
+	long := float32(math.Hypot(float64(tip.x-back.x), float64(tip.y-back.y)))
+	if long < .1 {
+		return &ui.Path{}
+	}
+	dx, dy := (tip.x-back.x)/long, (tip.y-back.y)/long
+	bx, by := tip.x-dx*size, tip.y-dy*size
+	return (&ui.Path{}).MoveTo(r.X+tip.x, r.Y+tip.y).LineTo(r.X+bx-dy*size*.5, r.Y+by+dx*size*.5).LineTo(r.X+bx+dy*size*.5, r.Y+by-dx*size*.5).Close()
 }

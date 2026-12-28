@@ -1,9 +1,11 @@
 package view
 
 import (
+	"cmp"
 	"container/heap"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 )
@@ -18,30 +20,43 @@ type spot struct {
 
 type pt struct{ x, y float32 }
 
-// strand is a line from one to another, given as points. It goes past
-// everybody else and past every name.
-type strand struct {
-	from, to string // IDs; from is empty for the user
-	at       []pt   // none where there is no way
+// orbit is a ring: 1 those the user talks to often, 2 those they talked to, 3
+// those they never did; 0 while that is not known. It can hold several rows of
+// people, with its line in the middle of them.
+type orbit struct {
+	n  int
+	f  float32   // as a part of rx and ry
+	at []float64 // the rows
 }
 
-// chart is where everybody stands: the user in the middle, those they know
-// around them, the closer the more recently they talked, and outside those who
-// are known through somebody.
+// sign is a word in the graph: the name of a ring on its line, or of a team
+// at the edge.
+type sign struct {
+	text string
+	ring int // 0: a team
+	box  box
+}
+
+// chart is where everybody stands: the user in the middle, and around them
+// the rings. Those of one team stand side by side.
 type chart struct {
 	w, h, cx, cy float32
-	rx, lx, ry   float32   // how far the outer ring is, to the right and to the left
-	rings        []float32 // as parts of rx and ry
+	rx, lx, ry   float32 // how far the outer ring is, to the right and to the left
+	rings        []orbit
 	spots        []spot
-	lines        []strand
+	captions     []sign
+	taken        []box // where nobody can stand
+	paths        map[string][]pt
 	split        bool // private life on the left, work on the right
 	crowd        bool // too many to draw every line at once
 	left         int  // who found no room
+	strays       int  // who stands away from their team
 }
 
 const (
 	meR       = 31
 	nameHigh  = 17
+	aside     = .04 // how far somebody may stand beside the line of their ring
 	subHigh   = 14
 	labelWide = 88
 	fewLines  = 16 // with more, a line shows only for whom it is asked
@@ -54,16 +69,17 @@ func (a box) hits(b box, gap float32) bool {
 }
 
 // wide is about how wide a name is drawn, at 12.5 points.
-func wide(name string) float32 {
-	n := float32(0)
-	for _, r := range name {
+func wide(name string) float32 { return min(wideAt(name, 12.5)+4, labelWide) }
+
+func wideAt(text string, points float32) (n float32) {
+	for _, r := range text {
 		if r > 0x2e80 {
-			n += 12.8
+			n += 1.024 * points
 		} else {
-			n += 7.4
+			n += .592 * points
 		}
 	}
-	return min(n+4, labelWide)
+	return n
 }
 
 func (x spot) label() box {
@@ -81,6 +97,10 @@ func (x spot) label() box {
 func (x spot) disc() box { return box{x.x - x.r, x.y - x.r, x.x + x.r, x.y + x.r} }
 
 func (x spot) hits(y spot) bool {
+	// Most are far away.
+	if dx, dy := x.x-y.x, x.y-y.y; dx > 110 || dx < -110 || dy > 110 || dy < -110 {
+		return false
+	}
 	a, b := [2]box{x.disc(), x.label()}, [2]box{y.disc(), y.label()}
 	for _, p := range a {
 		for _, q := range b {
@@ -105,6 +125,9 @@ func (c *chart) point(angle, f float64) (x, y float32) {
 
 func (c *chart) spot(k desk.Known, angle, f float64, r float32, sub bool) spot {
 	x, y := c.point(angle, f)
+	if ringOf(k) == 1 {
+		r += 3 // those the user talks to often are larger
+	}
 	return spot{k: k, x: x, y: y, r: r, up: y < c.cy-c.ry*0.12, sub: sub}
 }
 
@@ -128,329 +151,428 @@ func (c *chart) free(x spot, more []spot) bool {
 			return false
 		}
 	}
+	if slices.ContainsFunc(c.taken, func(b box) bool { return x.disc().hits(b, 3) || l.hits(b, 3) }) {
+		return false
+	}
 	return !slices.ContainsFunc(c.spots, x.hits) && !slices.ContainsFunc(more, x.hits)
 }
 
-// half is a part of the circle with the people in it.
-type half struct {
-	from, to  float64
-	near, far []desk.Known
+// sector is the part of the circle that belongs to a team, or to those whose
+// team is not known.
+type sector struct {
+	team     string
+	people   []desk.Known
+	from, to float64
+}
+
+func ringOf(k desk.Known) int {
+	if k.Talk == nil {
+		return 0
+	}
+	return k.Talk.Ring
+}
+
+func teamOf(k desk.Known) string {
+	for _, x := range k.Sides {
+		if p := x.Of("team"); x.App == "lark" && p.Text != "" {
+			return strings.TrimSpace(p.Text)
+		}
+	}
+	return ""
+}
+
+// teams sorts people by team, by the name of the team so that it stays where it
+// is, and those without one last.
+func teams(people []desk.Known) (out []sector) {
+	at := map[string]int{}
+	for _, k := range people {
+		t := teamOf(k)
+		i, ok := at[strings.ToLower(t)]
+		if !ok {
+			i = len(out)
+			at[strings.ToLower(t)] = i
+			out = append(out, sector{team: t})
+		}
+		out[i].people = append(out[i].people, k)
+	}
+	slices.SortStableFunc(out, func(a, b sector) int {
+		if (a.team == "") != (b.team == "") {
+			return cmp.Compare(b.team, a.team)
+		}
+		return cmp.Compare(a.team, b.team)
+	})
+	return out
+}
+
+// middleFirst puts who leads in the middle of the list and the others around.
+func middleFirst(people []desk.Known) []desk.Known {
+	var out []desk.Known
+	for i, k := range leadersFirst(people) {
+		if i%2 == 0 {
+			out = append(out, k)
+		} else {
+			out = append([]desk.Known{k}, out...)
+		}
+	}
+	return out
 }
 
 // plot finds everybody a place. In the graph of all, private life is on the
-// left and work on the right.
-func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool) chart {
+// left and work on the right. name is what stands on the line of a ring; note
+// keeps a place for a line of text at the bottom.
+func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool, name func(ring int) string) chart {
 	const top = -math.Pi / 2
 	split := circle == ""
-	middle := w / 2
-	blank := func() chart {
-		return chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-44, 60), split: split}
-	}
-	var axis []desk.Known
-	halves := []half{{from: top, to: top + 2*math.Pi}}
-	if split {
-		halves = []half{{from: top + .1, to: top + math.Pi - .1}, {from: top + math.Pi + .1, to: top + 2*math.Pi - .1}}
-	}
-	total := 0
+	var work, life, axis []desk.Known
+	count := map[int]int{}
 	for _, k := range people {
-		i := 0
-		if split {
-			switch {
-			case k.Degree == 1 && both(k):
-				axis = append(axis, k)
-				total++
-				continue
-			case k.In(desk.Work):
-			case k.In(desk.Life):
-				i = 1
-			default:
-				continue // the audience has a page of its own
+		switch {
+		case !split:
+			work = append(work, k)
+		case both(k):
+			axis = append(axis, k)
+		case k.In(desk.Work):
+			work = append(work, k)
+		case k.In(desk.Life):
+			life = append(life, k)
+		default:
+			continue // the audience has a page of its own
+		}
+		count[ringOf(k)]++
+	}
+	total := len(work) + len(life) + len(axis)
+	middle := w / 2
+	if split && total > fewLines {
+		// More room for the side with more people. The other keeps enough for
+		// somebody of the inner ring to stand beside the user.
+		least := min(max(.22, 225/w), .5)
+		middle = w * min(max(float32(len(life)+4)/float32(len(work)+len(life)+8), least), 1-least)
+	}
+	right, left := teams(work), []sector(nil)
+	if len(life) > 0 {
+		left = []sector{{people: life}}
+	}
+	edge := float32(44)
+	if slices.ContainsFunc(right, func(x sector) bool { return x.team != "" }) {
+		edge = 50 // the names of the teams
+	}
+	blank := func() chart {
+		c := chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-edge, 60), split: split, paths: map[string][]pt{}}
+		if note {
+			c.taken = append(c.taken, box{w/2 - 130, h - 40, w/2 + 130, h})
+		}
+		return c
+	}
+	var rings []int
+	for _, n := range []int{1, 2, 3, 0} { // who is not counted stands outside
+		if count[n] > 0 {
+			rings = append(rings, n)
+		}
+	}
+	best, most := blank(), -1
+	if total == 0 {
+		return best
+	}
+	type size struct {
+		r   float32
+		sub bool
+	}
+	sizes := []size{{21, false}, {19, false}, {17, false}, {15, false}, {13, false}, {11, false}}
+	if total <= fewLines {
+		sizes = append([]size{{23, sub}, {23, false}}, sizes...)
+	}
+	type try struct {
+		size
+		rows int
+		out  float64 // how much further out the first row is
+	}
+	var tries []try
+	for _, z := range sizes {
+		// With a name each takes about this much of the oval. Pictures that
+		// could never fit are not tried, as that takes the longest.
+		if z.r > 11 && float64(total)*float64(2*z.r+10)*float64(2*z.r+nameHigh+8) > .62*math.Pi*float64(w/2-50)*float64(h/2-edge) {
+			continue
+		}
+		for rows := len(rings); rows <= len(rings)+4; rows++ {
+			tries = append(tries, try{z, rows, 0})
+			if rows == len(rings) {
+				tries = append(tries, try{z, rows, .08}, try{z, rows, .16})
 			}
 		}
-		total++
-		if k.Degree == 1 {
-			halves[i].near = append(halves[i].near, k)
+	}
+	bestR := float32(0)
+	for _, z := range tries {
+		// Everybody has a place already, and larger.
+		if best.left == 0 && most >= 0 && z.r < bestR {
+			break
+		}
+		c := blank()
+		if !c.orbits(rings, count, z.rows, z.r, z.out) {
+			continue
+		}
+		for _, o := range c.rings {
+			if text := name(o.n); text != "" {
+				var b box
+				// Beside the top where the rings are close together.
+				for _, turn := range []float64{0, -.3, .3, -.6, .6, -.9, .9} {
+					x, y := c.point(top+turn, float64(o.f))
+					half := wideAt(text, 11)/2 + 7
+					x = min(max(x, half+2), w-half-2)
+					b = box{x - half, y - 9, x + half, y + 9}
+					if !slices.ContainsFunc(c.taken, func(z box) bool { return b.hits(z, 2) }) {
+						break
+					}
+				}
+				c.captions = append(c.captions, sign{text, o.n, b})
+				c.taken = append(c.taken, b)
+			}
+		}
+		for _, k := range axis {
+			c.between(k, z.r, z.sub)
+		}
+		if split {
+			c.around(right, top+.12, top+math.Pi-.12, z.r, z.sub)
+			c.around(left, top+math.Pi+.12, top+2*math.Pi-.12, z.r, z.sub)
 		} else {
-			halves[i].far = append(halves[i].far, k)
+			c.around(right, top+.12, top+2*math.Pi-.12, z.r, z.sub)
+		}
+		c.left = total - len(c.spots)
+		score := 0
+		for _, x := range c.spots {
+			// Those the user talks to count for more than any number of others.
+			score += 1000 * (4 - cmp.Or(ringOf(x.k), 3))
+		}
+		if score += int(z.r)*40 - c.strays*15 - z.rows; score > most {
+			best, most, bestR = c, score, z.r
 		}
 	}
-	// Where nobody is nearer than others, leaders begin.
-	led := slices.Clone(halves)
-	for i := range led {
-		led[i].near = leadersFirst(led[i].near)
-	}
-	c, ok := sparse(blank(), led, axis, sub)
-	if !ok {
-		if split {
-			// More room for the side with more people.
-			work, life := float32(len(halves[0].near)+len(halves[0].far))+4, float32(len(halves[1].near)+len(halves[1].far))+4
-			middle = w * min(max(life/(work+life), .3), .7)
-		}
-		c = many(blank, halves, axis)
-	}
-	c.left = total - len(c.spots)
-	if c.crowd = len(c.spots) > fewLines; !c.crowd {
-		for i := range c.spots {
-			c.connect(i)
-		}
-	}
-	return c
-}
-
-// sparse is for a small number: whoever is known through somebody stands right
-// behind them.
-func sparse(c chart, halves []half, axis []desk.Known, sub bool) (chart, bool) {
-	c.rings = []float32{.59, .97}
-	c.onAxis(axis, .6, 23, sub)
-	if len(c.spots) < len(axis) {
-		return c, false
-	}
-	for _, h := range halves {
-		type unit struct {
-			k    desk.Known
-			kids []desk.Known
-		}
-		var units []unit
-		slots := 0
-		for _, k := range h.near {
-			u := unit{k: k}
-			for _, x := range h.far {
-				if x.Via == k.ID {
-					u.kids = append(u.kids, x)
-				}
-			}
-			slots += max(1, len(u.kids))
-			units = append(units, u)
-		}
-		step, a := (h.to-h.from)/float64(max(1, slots)), h.from
-		if len(axis) > 0 && c.split {
-			// Room at the top for those of both.
-			from, to := h.from, h.to
-			if from < 0 {
-				from += .2
-			} else {
-				to -= .2
-			}
-			step, a = (to-from)/float64(max(1, slots)), from
-		}
-		for _, u := range units {
-			n := float64(max(1, len(u.kids)))
-			f := .68
-			if len(u.kids) > 0 {
-				f = .5
-			}
-			x := c.spot(u.k, a+n*step/2, f, 23, sub)
-			if !c.free(x, nil) {
-				return c, false
-			}
-			c.spots = append(c.spots, x)
-			for i, k := range u.kids {
-				x := c.spot(k, a+step*(float64(i)+.5), .97, 17, false)
-				if !c.free(x, nil) {
-					// A little further in, where the edge is near.
-					if x = c.spot(k, a+step*(float64(i)+.5), .9, 17, false); !c.free(x, nil) {
-						return c, false
-					}
-				}
-				c.spots = append(c.spots, x)
-			}
-			a += n * step
-		}
-	}
-	// Those known through somebody who stands between the halves.
-	n := len(c.spots)
-	for _, h := range halves {
-		rest := h
-		rest.far = slices.DeleteFunc(slices.Clone(h.far), func(k desk.Known) bool {
-			return slices.ContainsFunc(c.spots, func(x spot) bool { return x.k.ID == k.ID })
-		})
-		n += len(rest.far)
-		c.behind(rest)
-	}
-	return c, len(c.spots) == n
-}
-
-// onAxis places those of both halves on the line between them.
-func (c *chart) onAxis(list []desk.Known, first float64, r float32, sub bool) {
-	for _, k := range list {
-		done := false
-		for f := first; f <= .97 && !done; f += .06 {
-			for _, a := range []float64{-math.Pi / 2, math.Pi / 2} {
-				if x := c.spot(k, a, f, r, sub); c.free(x, nil) {
-					c.spots, done = append(c.spots, x), true
-					break
-				}
-			}
-		}
-	}
-}
-
-// many fills one ring after the other, from the middle, with as many as stand
-// there evenly without touching. Pictures get smaller before anybody is left
-// out.
-func many(blank func() chart, halves []half, axis []desk.Known) chart {
-	far := 0
-	for _, h := range halves {
-		far += len(h.far)
-	}
-	var best chart
-	most := -1
-	for _, r := range []float32{21, 18, 15} {
-		for n := 1; n <= 6; n++ {
-			c := blank()
-			last := .97
-			if far > 0 {
-				last = .97 - float64(2*r+34)/float64(c.ry)
-			}
-			if last < .4 {
-				last = .4
-			}
-			for i := range n {
-				f := last
-				if n > 1 {
-					first := max(.36, float64(meR+2*r+26)/float64(c.ry))
-					first = min(first, last)
-					f = first + (last-first)*float64(i)/float64(n-1)
-				}
-				c.rings = append(c.rings, float32(f))
-			}
-			c.onAxis(axis, float64(c.rings[0]), r, false)
-			loose := 0
-			for _, h := range halves {
-				rest := h.near
-				for _, f := range c.rings {
-					got := c.even(rest, h, float64(f), r)
-					c.spots = append(c.spots, got...)
-					rest = rest[len(got):]
-				}
-				for _, k := range rest {
-					if x, ok := c.gap(k, h, r, nil); ok {
-						c.spots = append(c.spots, x)
-						loose++
-					}
-				}
-			}
-			direct := len(c.spots)
-			if far > 0 {
-				c.rings = append(c.rings, .97)
-				for _, h := range halves {
-					c.behind(h)
-				}
-			}
-			// Those the user knows count for more than any number of others,
-			// full rings for more than large pictures.
-			if score := direct*1000 + (len(c.spots)-direct)*12 - loose*25 + int(r)*4 - n; score > most {
-				best, most = c, score
-			}
-		}
-	}
+	best.crowd = total > fewLines
 	return best
 }
 
-// even stands as many of the list as fit on a ring at even distances.
-func (c *chart) even(list []desk.Known, h half, f float64, r float32) []spot {
-	for n := min(len(list), 40); n > 0; n-- {
-		step := (h.to - h.from) / float64(n)
-		for _, shift := range []float64{.5, .35, .65} {
-			var got []spot
-			for i, k := range list[:n] {
-				x := c.spot(k, h.from+step*(float64(i)+shift), f, r, false)
-				if !c.free(x, got) {
-					break
-				}
-				got = append(got, x)
+// orbits gives every ring its rows: one each, and more where more people are.
+// False: that many rows have no room.
+func (c *chart) orbits(rings []int, count map[int]int, rows int, r float32, out float64) bool {
+	n := len(rings)
+	first, last := max(.3, float64(meR+2*(r+3)+nameHigh+6)/float64(c.ry)), .97
+	switch {
+	case rows == 1:
+		first = .74
+	case rows == 2:
+		first = max(first, .52)
+	}
+	first = min(first+out, last)
+	gap := 0.
+	if rows > 1 {
+		if gap = (last - first) / float64(rows-1); (rows > n || out > 0) && gap*float64(c.ry) < float64(2*r+nameHigh+5) {
+			return false
+		}
+	}
+	has := make([]int, n)
+	for i := range has {
+		has[i] = 1
+	}
+	for range rows - n {
+		// Where it is tightest. Further out there is more room in a row.
+		worst, at := 0., 0
+		row := 0
+		for i, k := range rings {
+			mid := first + gap*(float64(row)+float64(has[i]-1)/2)
+			if tight := float64(count[k]) / (mid * float64(has[i])); tight > worst {
+				worst, at = tight, i
 			}
-			if len(got) == n {
-				return got
+			row += has[i]
+		}
+		has[at]++
+	}
+	row := 0
+	for i, k := range rings {
+		o := orbit{n: k}
+		for range has[i] {
+			o.at = append(o.at, first+gap*float64(row))
+			row++
+		}
+		o.f = float32((o.at[0] + o.at[len(o.at)-1]) / 2)
+		c.rings = append(c.rings, o)
+	}
+	return true
+}
+
+func (c *chart) orbit(k desk.Known) orbit {
+	return find(c.rings, func(o orbit) bool { return o.n == ringOf(k) })
+}
+
+// between places somebody of both halves on the line between them.
+func (c *chart) between(k desk.Known, r float32, sub bool) {
+	for turn := 0.; turn < 1.2; turn += .06 {
+		for _, f := range c.orbit(k).at {
+			for _, a := range []float64{math.Pi/2 - turn, math.Pi/2 + turn, -math.Pi/2 + turn, -math.Pi/2 - turn} {
+				if x := c.spot(k, a, f, r, sub); c.free(x, nil) {
+					c.spots = append(c.spots, x)
+					return
+				}
 			}
 		}
 	}
-	return nil
 }
 
-// gap looks for any free place in a half, the closest to the middle first, or
-// to the angle asked for.
-func (c *chart) gap(k desk.Known, h half, r float32, near *float64) (best spot, ok bool) {
-	const turns = 60
-	least := math.Inf(1)
-	for f := .3; f <= .98; f += .034 {
-		if near != nil && f < .8 {
-			continue
+// around gives every team a part of a half, as wide as its fullest ring needs,
+// and the people of the team their places in it.
+func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
+	all := 0.
+	need := make([]float64, len(list))
+	for i, x := range list {
+		in := map[int]int{}
+		for _, k := range x.people {
+			in[ringOf(k)]++
 		}
-		for i := range turns {
-			a := h.from + (h.to-h.from)*(float64(i)+.5)/turns
-			cost := f
-			if near != nil {
-				if cost = math.Abs(a-*near) - f/4; math.Abs(a-*near) > .8 {
+		for _, o := range c.rings {
+			need[i] = max(need[i], (float64(in[o.n])+.3)/(float64(o.f)*float64(len(o.at))))
+		}
+		all += need[i]
+	}
+	type stray struct {
+		k  desk.Known
+		at float64
+	}
+	var lost []stray
+	at := from
+	for i := range list {
+		x := &list[i]
+		x.from, x.to = at, at+(to-from)*need[i]/all
+		at = x.to
+		for _, o := range c.rings {
+			mine := middleFirst(slices.DeleteFunc(slices.Clone(x.people), func(k desk.Known) bool { return ringOf(k) != o.n }))
+			step := (x.to - x.from) / float64(max(1, len(mine)))
+			for j, k := range mine {
+				if s, ok := c.close(k, x.from+step*(float64(j)+.5), x.from, x.to, o, j, r, sub); ok {
+					c.spots = append(c.spots, s)
+				} else {
+					lost = append(lost, stray{k, (x.from + x.to) / 2})
+				}
+			}
+		}
+	}
+	// Whoever has no room beside their team still stands on their own ring.
+	missed := 0
+	for _, x := range lost {
+		if missed > 3 && r > 11 {
+			break // smaller pictures it is
+		}
+		if s, ok := c.close(x.k, x.at, from, to, c.orbit(x.k), 0, r, sub); ok {
+			c.spots = append(c.spots, s)
+			c.strays++
+		} else {
+			missed++
+		}
+	}
+	for _, x := range list {
+		if x.team != "" {
+			c.title(x)
+		}
+	}
+}
+
+// close is the free place on a ring that is the closest to an angle, and not
+// outside of from and to. The rows take turns.
+func (c *chart) close(k desk.Known, angle, from, to float64, o orbit, turn int, r float32, sub bool) (spot, bool) {
+	for off := 0.; off <= to-from; off += .025 + off/12 {
+		for i := range o.at {
+			f := o.at[(turn+i)%len(o.at)]
+			for _, a := range []float64{angle + off, angle - off} {
+				if a < from || a > to {
 					continue
 				}
-			}
-			if cost >= least {
-				continue
-			}
-			if x := c.spot(k, a, f, r, false); c.free(x, nil) {
-				best, least, ok = x, cost, true
+				if x := c.spot(k, a, f, r, sub); c.free(x, nil) {
+					return x, true
+				} else if x.up = !x.up; off > .08 && c.free(x, nil) {
+					return x, true // the name on the other side
+				}
+				if off < .12 {
+					continue
+				}
+				// A little beside the line before far away from the team.
+				for _, by := range []float64{-aside, aside} {
+					x := c.spot(k, a, f+by, r, sub)
+					for range 2 {
+						if c.free(x, nil) {
+							return x, true
+						}
+						x.up = !x.up
+					}
+				}
 			}
 		}
 	}
-	return best, ok
+	return spot{}, false
 }
 
-// behind puts people on the outer ring, each near the one they are known
-// through.
-func (c *chart) behind(h half) {
-	for _, k := range h.far {
-		via := slices.IndexFunc(c.spots, func(x spot) bool { return x.k.ID == k.Via })
-		v := spot{x: c.cx, y: c.cy + 1} // through nobody known here
-		if via >= 0 {
-			v = c.spots[via]
-		}
-		rx := c.rx
-		if v.x < c.cx {
-			rx = c.lx
-		}
-		a := math.Atan2(float64((v.y-c.cy)/c.ry), float64((v.x-c.cx)/rx))
-		for a < h.from-1 {
-			a += 2 * math.Pi
-		}
-		a = min(max(a, h.from), h.to)
-		if x, ok := c.gap(k, h, 14, &a); ok {
-			c.spots = append(c.spots, x)
+// title finds a place for the name of a team, as far out as there is one.
+func (c *chart) title(x sector) {
+	mid, half := (x.from+x.to)/2, wideAt(x.team, 11)/2+2
+	for f := 1.2; f > .4; f -= .03 {
+		for off := 0.; off <= (x.to-x.from)/2; off += .04 {
+			for _, a := range []float64{mid + off, mid - off} {
+				px, py := c.point(a, f)
+				b := box{px - half, py - 8, px + half, py + 8}
+				if b.x0 < 4 || b.y0 < 4 || b.x1 > c.w-4 || b.y1 > c.h-4 || c.split && (b.y0 < 34 && b.x1 > c.w-90 || b.x0 < c.cx+4) {
+					continue
+				}
+				if slices.ContainsFunc(c.taken, func(y box) bool { return b.hits(y, 3) }) || slices.ContainsFunc(c.spots, func(y spot) bool { return b.hits(y.disc(), 3) || b.hits(y.label(), 2) }) {
+					continue
+				}
+				c.captions = append(c.captions, sign{text: x.team, box: b})
+				c.taken = append(c.taken, b)
+				return
+			}
 		}
 	}
 }
 
-// connect finds the line that leads to somebody, around everybody in between.
-func (c *chart) connect(i int) {
-	x := c.spots[i]
-	if slices.ContainsFunc(c.lines, func(l strand) bool { return l.to == x.k.ID }) {
-		return
+// path is the line from one to another, by their IDs; the user is "me". It goes
+// past everybody else and past every name. Nil: there is none.
+func (c *chart) path(from, to string) []pt {
+	if from != "me" && to == "me" {
+		at := slices.Clone(c.path(to, from))
+		slices.Reverse(at)
+		return at
 	}
-	from, v := spot{x: c.cx, y: c.cy, r: meR}, -1
-	if x.k.Degree != 1 {
-		if v = slices.IndexFunc(c.spots, func(y spot) bool { return y.k.ID == x.k.Via }); v < 0 {
-			return
+	key := from + ">" + to
+	if at, ok := c.paths[key]; ok {
+		return at
+	}
+	index := func(id string) int { return slices.IndexFunc(c.spots, func(x spot) bool { return x.k.ID == id }) }
+	a, ai := spot{x: c.cx, y: c.cy, r: meR}, -1
+	if from != "me" {
+		if ai = index(from); ai < 0 {
+			return nil
 		}
-		from = c.spots[v]
+		a = c.spots[ai]
 	}
-	c.lines = append(c.lines, strand{from.k.ID, x.k.ID, c.route(from, x, v, i)})
+	bi := index(to)
+	if bi < 0 {
+		return nil
+	}
+	at := c.route(a, c.spots[bi], ai, bi)
+	c.paths[key] = at
+	return at
 }
 
 // route is a straight line where nobody is in the way, or else the flattest
 // bow that passes everybody. Nil: there is none.
 func (c *chart) route(a, b spot, ai, bi int) []pt {
-	const parts = 36
 	dx, dy := b.x-a.x, b.y-a.y
 	long := float32(math.Hypot(float64(dx), float64(dy)))
 	if long < 1 {
 		return nil
 	}
 	nx, ny := -dy/long, dx/long
+	parts := max(36, int(long/4)) // close enough for the ends to touch
 	bow := func(off, lean float32) []pt {
 		mx, my := a.x+dx*lean+nx*off, a.y+dy*lean+ny*off
 		var out []pt
 		for i := range parts + 1 {
-			t := float32(i) / parts
+			t := float32(i) / float32(parts)
 			u := 1 - t
 			p := pt{u*u*a.x + 2*u*t*mx + t*t*b.x, u*u*a.y + 2*u*t*my + t*t*b.y}
 			if apart(p, a) < a.r+2 || apart(p, b) < b.r+2 {
@@ -576,6 +698,9 @@ func (c *chart) open(p pt, ai, bi int, gap float32) bool {
 		return false
 	}
 	if ai >= 0 && apart(p, spot{x: c.cx, y: c.cy}) < meR+gap {
+		return false
+	}
+	if slices.ContainsFunc(c.taken, func(b box) bool { return p.x > b.x0-1 && p.x < b.x1+1 && p.y > b.y0-1 && p.y < b.y1+1 }) {
 		return false
 	}
 	for i, x := range c.spots {

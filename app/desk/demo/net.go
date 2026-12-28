@@ -36,8 +36,11 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		}
 		return desk.Side{Circle: c, App: app, Key: key, Name: name, Parts: parts}
 	}
-	of := func(degree, hours int, sides ...desk.Side) desk.Known {
-		k := desk.Known{ID: sides[0].Key, Name: sides[0].Name, Degree: degree, Sides: sides, Last: now.Add(-time.Duration(hours) * time.Hour)}
+	of := func(ring, hours int, sides ...desk.Side) desk.Known {
+		k := desk.Known{ID: sides[0].Key, Name: sides[0].Name, Sides: sides, Talk: &desk.Talk{Ring: ring}}
+		if ring < 3 {
+			k.Talk.Last, k.Talk.Days = now.Add(-time.Duration(hours)*time.Hour).Format("2006-01-02"), 20/ring/ring-hours/8
+		}
 		for i, x := range sides {
 			by := "said"
 			if i == 0 {
@@ -47,8 +50,8 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		}
 		return k
 	}
-	via := func(k desk.Known, id, why string, shared int) desk.Known {
-		k.Via, k.Why, k.Shared = id, why, shared
+	met := func(k desk.Known, groups int) desk.Known {
+		k.Groups = groups
 		return k
 	}
 	duty := func(k desk.Known, text string, sure bool) desk.Known {
@@ -62,16 +65,16 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("care", "ask"))),
 		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
 		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
-		of(1, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
-		of(1, 30, at("wechat", "wechat:p6", n["c6"], said("relation", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
-		of(1, 44, at("wechat", "wechat:o8", n["o8"], said("relation", w["friend"]))),
-		of(1, 26, at("douyin", "douyin:v1", n["v1"], said("about", w["old"]))),
-		via(of(2, 50, at("lark", "p7", n["p7"], said("title", w["pm"]), said("team", w["t2"]), boss("p2", n["c4"]))), "p2", "boss", 0),
-		via(of(2, 60, at("lark", "o1", n["o1"], read("title", w["qa"]), read("team", w["t1"]))), "p1", "chats", 3),
-		via(of(2, 70, at("lark", "o2", n["o2"], read("team", w["t1"]))), "p1", "chats", 2),
-		via(of(2, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), "p4", "chats", 2),
-		via(of(2, 90, at("lark", "o4", n["o4"])), "p5", "chats", 1),
-		via(of(2, 95, at("douyin", "douyin:v3", n["v3"])), "douyin:v1", "chats", 1),
+		of(2, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
+		of(2, 30, at("wechat", "wechat:p6", n["c6"], said("relation", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
+		of(2, 44, at("wechat", "wechat:o8", n["o8"], said("relation", w["friend"]))),
+		of(2, 26, at("douyin", "douyin:v1", n["v1"], said("about", w["old"]))),
+		met(of(3, 50, at("lark", "p7", n["p7"], said("title", w["pm"]), said("team", w["t2"]), boss("p2", n["c4"]))), 0),
+		met(of(3, 60, at("lark", "o1", n["o1"], read("title", w["qa"]), read("team", w["t1"]))), 3),
+		met(of(3, 70, at("lark", "o2", n["o2"], read("team", w["t1"]))), 2),
+		met(of(3, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), 2),
+		met(of(3, 90, at("lark", "o4", n["o4"])), 1),
+		met(of(3, 95, at("douyin", "douyin:v3", n["v3"])), 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
 	guess := func(to, name string) desk.Part { return desk.Part{What: "boss", Text: name, To: to, By: "title"} }
 	for i := range x.People {
@@ -92,6 +95,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		"o1": {{To: "p1", Why: "rule"}, {To: "p2", Why: "many", N: 2}, {To: "p7", Why: "many", N: 2}},
 		"o3": {{To: "p7", Why: "many", N: 2}, {To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}},
 	}}
+	x.Counted.State, x.Counted.Often = "done", 8
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
 	x.Web = desk.Web{Sessions: []desk.Worker{
@@ -280,7 +284,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			i := slices.IndexFunc(x.People, func(y desk.Known) bool { return y.ID == into })
 			k = &x.People[i]
 		}
-		k.Sides, k.Accounts, k.Degree = append(k.Sides, side), append(k.Accounts, h), 1
+		k.Sides, k.Accounts = append(k.Sides, side), append(k.Accounts, h)
 		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
 	case desk.NotePart:
 		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
@@ -292,7 +296,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		one := *side
 		k.Sides = slices.DeleteFunc(k.Sides, func(y desk.Side) bool { return y.Key == a.ID })
 		k.Accounts = slices.DeleteFunc(k.Accounts, func(y desk.Handle) bool { return y.Key == a.ID })
-		x.People = append(x.People, desk.Known{ID: one.Key, Name: one.Name, Degree: 1, Sides: []desk.Side{one}, Accounts: []desk.Handle{{Key: one.Key, App: one.App, Name: one.Name, By: "main"}}})
+		x.People = append(x.People, desk.Known{ID: one.Key, Name: one.Name, Sides: []desk.Side{one}, Accounts: []desk.Handle{{Key: one.Key, App: one.App, Name: one.Name, By: "main"}}})
 	case desk.NoteRewrite:
 		n := len(d.s.Asks)
 		if d.s.Asks = slices.DeleteFunc(slices.Clone(d.s.Asks), func(y desk.Ask) bool { return y.ID == a.ID }); len(d.s.Asks) == n {

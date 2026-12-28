@@ -49,22 +49,32 @@ func (w *webbing) mine() {
 	})
 	head(w.T.People)
 	ui.Text(func() string {
-		work, life, second := 0, 0, 0
+		work, life := 0, 0
 		for _, k := range w.web().People {
-			switch {
-			case k.Degree != 1:
-				second++
-			default:
-				if k.In(desk.Work) {
-					work++
-				}
-				if k.In(desk.Life) {
-					life++
-				}
+			if k.In(desk.Work) {
+				work++
+			}
+			if k.In(desk.Life) {
+				life++
 			}
 		}
-		return t.Count(work, life, second)
+		return t.Count(work, life)
 	}).Style(normal)
+	perRing := func() string {
+		in, out := [4]int{}, []string(nil)
+		for _, k := range w.web().People {
+			if k.In(desk.Work) || k.In(desk.Life) {
+				in[ringOf(k)]++
+			}
+		}
+		for _, n := range []int{1, 2, 3} {
+			if in[n] > 0 {
+				out = append(out, t.Rings[n]+" "+itoa(in[n]))
+			}
+		}
+		return dotted(out...)
+	}
+	ui.Show(func() bool { return perRing() != "" }, func() { ui.Text(perRing).Style(small) })
 	ui.Text(t.Hint).Style(small, s.Margin(8, 0, 0, 0))
 	ui.Column().Style(s.Margin(14, 0, 0, 0)).Children(func() {
 		for _, x := range []string{"title", "team", "boss", "city", "office"} {
@@ -95,25 +105,47 @@ func (w *webbing) card(id string) {
 			}).Style(small, oneLine)
 		})
 	})
-	// The way from the user to them.
-	ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(2), s.Radius(10), s.Background(quiet)).Children(func() {
-		type hopper struct{ ID, Name string }
-		ui.DynamicOn(func() hopper { k := w.person(now().Via); return hopper{k.ID, k.Name} }, func(via hopper) {
-			ui.Row().Style(s.Gap(7), s.Wrap(true), s.Align(s.Center)).Children(func() {
-				hop := func(name string, do func()) {
-					ui.ButtonBase().Label(name).OnClick(do).Children(func() { ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true)) })
+	// How much they talk, and whom they report to.
+	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
+		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
+			ui.Show(func() bool { return w.terms(now()) != "" }, func() {
+				ui.Text(func() string { return w.terms(now()) }).Style(s.FontSize(13), s.LineHeight(1.5))
+			})
+			ui.DynamicOn(func() string { return fmt.Sprint(w.chain(id)) }, func(string) {
+				list := ui.Untrack(func() []rung { return w.chain(id) })
+				if len(list) < 2 {
+					return
 				}
-				arrow := func() { ui.Text("→").Style(small) }
-				hop(t.Me, func() { w.choose("") })
-				arrow()
-				if via.ID != "" {
-					hop(via.Name, func() { w.choose(via.ID) })
-					arrow()
-				}
-				ui.Text(func() string { return now().Name }).Style(s.FontSize(13), s.FontWeight(s.Semibold), oneLine)
+				ui.Row().Style(s.Gap(7), s.Wrap(true), s.Align(s.Center)).Children(func() {
+					for i, x := range list {
+						if i > 0 {
+							ink := upInk
+							if !x.sure {
+								ink = s.Palette.TextMuted
+							}
+							ui.Text("→").Style(s.FontSize(13), s.TextColor(ink))
+						}
+						if x.id == id {
+							ui.Text(x.name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true))
+							continue
+						}
+						b := ui.ButtonBase().Label(x.name).OnClick(func() {
+							if x.id == "me" {
+								w.choose("")
+							} else {
+								w.choose(x.id)
+							}
+						}).Style(s.Radius(5), s.Hover(s.Background(paper)))
+						if !x.sure {
+							b.Tooltip(t.Guess)
+						}
+						b.Children(func() {
+							ui.Text(x.name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(accent), s.NoWrap(true))
+						})
+					}
+				})
 			})
 		})
-		ui.Text(func() string { return w.degree(now()) }).Style(small)
 	})
 	ui.For(func() []string {
 		var out []string
@@ -150,7 +182,7 @@ func nicks(k desk.Known) string {
 // manners is what follows from the card.
 func (w *webbing) manners(k desk.Known) (out []string) {
 	r := w.T.Net.Rules
-	if k.Degree != 1 {
+	if ringOf(k) == 3 {
 		out = append(out, r["second"])
 	} else if k.In(desk.Work) {
 		out = append(out, r[find(k.Sides, func(x desk.Side) bool { return x.App == "lark" }).Of("near").Text])
