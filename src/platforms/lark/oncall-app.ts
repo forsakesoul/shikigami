@@ -11,7 +11,7 @@ import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/in
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
-import { pollerPath, readState, removeWatch } from "../../wake.ts";
+import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { localeOf } from "../../i18n.ts";
@@ -615,9 +615,11 @@ export class AppSession {
   /** The button beside a fault: start the service again, or sign in to Lark in a new tab. */
   private async retry(): Promise<undefined> {
     const fault = this.fault();
-    const got = fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
+    const got = fault === "stopped" && !this.away() ? await this.desk.restartPoller()
+      : fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
       : fault === "lark" && this.deps.hasRex() ? await this.deps.run("rex", "run", "--focus=true", "--interactive", "--", "lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user") : null;
     if (got === null && fault !== "") throw new Refused("failed");
+    if (fault === "lark") await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
     return undefined;
   }
 
@@ -673,9 +675,12 @@ export class AppSession {
   private fault(): string {
     const p = this.desk.plan();
     if (!p) return "setup";
-    const beat = this.desk.get<number>("heartbeat") ?? 0;
-    return this.deps.now() - beat > 60_000 ? "stopped" : this.desk.status().online ? "" : "lark";
+    return this.away() ? "stopped" : this.desk.status().online ? "" : this.hung() ? "stopped" : "lark";
   }
+  /** The service itself does not run. */
+  private away(): boolean { return this.deps.now() - (this.desk.get<number>("heartbeat") ?? 0) > 60_000; }
+  /** Lark can be read, but what reads the groups does nothing. */
+  private hung(): boolean { return hangs(process.env, this.deps.now()); }
 
   private chats(d: Desk, tabs: Tabs) {
     const s = d.status(), v = s.coverage, p = d.plan(), rooms = new Map(d.rooms().map((r) => [r.target.chat, r])), held = new Set(pausedChats(d));
