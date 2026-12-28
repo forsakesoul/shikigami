@@ -8,6 +8,7 @@ import { fresh, freshMessages, openClaude, type FreshDeps } from "./fresh.ts";
 import { clearDesks, deskMessages, lay as layDesk, plan as planDesk, tellGrown, trusted } from "./desk.ts";
 import { startOf } from "./reopen.ts";
 import { cover } from "./cover.ts";
+import { pass, passMessages } from "./pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
 import { spawnSync } from "node:child_process";
@@ -18,7 +19,7 @@ import { migrate } from "./migrate.ts";
 import { claudeContext, claudeMemory } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
-import { holder, isAuthError, pollerLogPath, readState, updateState } from "../../wake.ts";
+import { claimWatch, holder, isAuthError, moveSenders, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
 import {
   CHAT_ID_RE, LARK_CHAT, LARK_SENDER, MESSAGE_ID_RE, THREAD_ID_RE, larkCliPath, larkCliRunner,
   LARK_DEFAULT_INTERVAL_S, chatName, larkHookContext, larkHookSends, parseLarkJson, type LarkIdentity, type LarkMessage, type LarkRun,
@@ -32,10 +33,10 @@ import { restedSince } from "../../live.ts";
 import type { AutostartPlan } from "../../lan-autostart.ts";
 import type { PollerService } from "../../poller-service.ts";
 import {
-  liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type WakeCli,
+  liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, skipsAck, wakesUs } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, skipsAck, wakesUs, type PartyPollDeps } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -51,13 +52,24 @@ const SIZES_MS = 60_000;
 /** A direct chat this long, beside so many other chats, is worth a session of its own. */
 const LONG_TALK = 5, MANY_CHATS = 2;
 
-export const LARK_SPEC = { value: ["allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "project", "mode", "words"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots"], minPos: 1, maxPos: null } as const;
+export const LARK_SPEC = { value: ["allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots"], minPos: 1, maxPos: null } as const;
 
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
 }
 
 export interface Parsed { positional: string[]; flags: Map<string, string | true> }
+
+/** Wakes the session that sent what a message in a group answers, though another session follows the group. */
+export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliver" | "ids" | "text"> & { now: () => number }, lang: Locale): NonNullable<PartyPollDeps["toSender"]> {
+  return (m, claim, inThread, counts) => {
+    const s = readState(c.env), follows = party(s).members.find((x) => x.chat === claim.chat)?.owner ?? "";
+    return wakeFor({ env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env),
+      // With the checks, the label and the count of the group.
+      platform: { ...LARK_CHAT, replyCommand: (x) => "shikigami lark party send " + claim.chat + " --reply-to " + String(x.message_id) + " -- '…'" },
+      text: { ...c.text, onlyLark: larkMessages(lang).viaGroup(follows) } }, counts, m, claimWatch(s, claim, "user"), inThread);
+  };
+}
 
 /** Lark's part of the shared wake commands: lark-cli, agent party rounds and status lines. */
 export function larkWake(lang: Locale): WakeCli {
@@ -82,6 +94,11 @@ export function larkWake(lang: Locale): WakeCli {
       // Party wins only on matching messages. Keep thread-only watches.
       return !m||!!msg.thread_message_position||!wakesUs(msg,m,me,new Set(p.mine),[ids.bot].flat()[0]);
     },
+    grouped: (state, chat, msg, ids) => {
+      const me = [ids.user].flat()[0], p = party(state), m = p.members.find((x) => x.chat === chat);
+      return me !== undefined && m !== undefined && wakesUs(msg, m, me, new Set([...p.mine, ...Object.keys(state.senders ?? {})]), [ids.bot].flat()[0]) !== null;
+    },
+    roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
     patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
     aside: (state, w, turns) => {
@@ -116,6 +133,8 @@ export function larkWake(lang: Locale): WakeCli {
         text: partyNoteText(lang), settleMs: 8_000, digestMs: 3 * 60_000,
         ended: (_chat, title) => tellStop(new Desk(), title, "idle"),
         context: (owner) => claudeMemory(owner, c.env),
+        roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
+        toSender: senderWaker({ ...c, now: Date.now }, lang),
         rested: (owner) => restedSince(owner, c.env),
         deliver: c.deliver,
         onError: async (error) => {
@@ -128,7 +147,7 @@ export function larkWake(lang: Locale): WakeCli {
       await refreshTabs(c.env, [...groups.map((m) => ({ ...m, paused: me !== undefined && held(state, m.chat, me) })), ...solo.map((w) => ({ chat: w.chat, owner: w.owner, ...(w.sole.name !== undefined ? { title: w.sole.name } : {}) }))], report.unread, {
         roster: async () => { const pids = new Map<string, number>(); return (await liveAddresses(c.env, undefined, pids, { need })) === null ? null : pids; },
         title: (chat) => chatName(c.run, "user", chat, async () => me),
-        transfer: (chat, owner, to) => { const own = party(readState(c.env)).members.find((m) => m.chat === chat)?.desk, group = transferParty(chat, owner, to, c.env); if (group && own !== undefined) setDesk(chat, to, c.env, () => own); const done = moveHolder(c.env, chat, owner, to) || group; if (done) c.log("party: " + owner + " continues as " + to + " in " + chat); return done; },
+        transfer: (chat, owner, to) => { const own = party(readState(c.env)).members.find((m) => m.chat === chat)?.desk, group = transferParty(chat, owner, to, c.env); if (group && own !== undefined) setDesk(chat, to, c.env, () => own); const done = moveHolder(c.env, chat, owner, to) || group; if (done) updateState(c.env, (s) => { moveSenders(s, undefined, owner, to); }); if (done) c.log("party: " + owner + " continues as " + to + " in " + chat); return done; },
       });
       if (Date.now() - measured >= SIZES_MS) {
         measured = Date.now();
@@ -158,7 +177,7 @@ export function larkWake(lang: Locale): WakeCli {
 }
 
 export function larkHelp(words: string[], lang: Locale): string {
-  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : larkMessages(lang).usage;
+  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : larkMessages(lang).usage;
 }
 
 export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -179,7 +198,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
     migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
     party: [],
   };
@@ -199,7 +218,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   const H = handoffMessages(lang);
   /** Stops a command of a session that may not write in this chat. */
   const stopped = (chat: string | undefined, me: () => string[], replyTo?: string): boolean => {
-    const state = readState(env);
+    const state = readState(env), mine = passedTo(state, replyTo);
+    if (mine !== undefined && me().includes(mine.owner.toLowerCase())) return false; // passed to it, whoever has the chat
     if (chat !== undefined && party(state).members.some((m) => m.chat === chat && m.former !== undefined)) {
       const now = movedOn(state, chat, me());
       if (now !== undefined) { console.error(partyMessages(lang).partyMoved(now)); process.exitCode = 4; return true; }
@@ -211,7 +231,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     process.exitCode = 4;
     return true;
   };
-  if (sub === "party" && ((rest[0] === "send" && !parsed.flags.has("check")) || rest[0] === "react") && stopped(rest[1], () => whoAmI(env), flag("reply-to"))) return;
+  if (sub === "party" && ((rest[0] === "send" && !parsed.flags.has("check")) || rest[0] === "react") && stopped(rest[1], () => whoAmI(env), rest[0] === "react" ? rest[2] : flag("reply-to"))) return;
   if (sub === "party" && rest[0] === "join" && stopped(rest[1], () => { const to = flag("to"); return to === undefined ? whoAmI(env) : [to.toLowerCase()]; })) return;
   const briefOf = (): string | undefined => {
     const from = flag("brief");
@@ -274,7 +294,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "party") {
     await partyCommand(rest, parsed, lang, env, {
-      moved: (chat) => (party(readState(env)).members.some((m) => m.chat === chat && m.former !== undefined) ? movedOn(readState(env), chat, whoAmI(env)) : undefined),
+      moved: (chat, replyTo) => (passedTo(readState(env), replyTo) === undefined && party(readState(env)).members.some((m) => m.chat === chat && m.former !== undefined) ? movedOn(readState(env), chat, whoAmI(env)) : undefined),
       dropHeld: (chat) => { if (receiverRunning()) dropDrafts(new Desk(), chat); },
       hold: async (m) => {
         if (!receiverRunning()) throw new Error(partyMessages(lang).partyHoldOff);
@@ -356,6 +376,17 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     await W.reportPoller(L, env);
     return;
   }
+  if (sub === "pass") {
+    const P = passMessages(lang), id = rest[0], to = flag("to");
+    if (rest.length !== 1 || id === undefined || to === undefined) throw new Error(P.usage);
+    if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
+    W.resolveOwner(to, L, env); // a well-formed address
+    const outside = larkEnvironment(env), me = whoAmI(env);
+    await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
+      follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
+      stopped: (chat, m) => me.length > 0 && stopped(chat, () => me, m), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
+    return;
+  }
   const owner = W.resolveOwner(flag("to"), L, env);
   const ttl = parseTtl(flag("for"), L);
   const overlap=(chat:string)=>{
@@ -408,7 +439,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   // Chat-wide is opt-in: as the user, a direct chat is that person's whole conversation with them.
   const sentAs = parsedResult.identity === "bot" || parsedResult.identity === "user" ? parsedResult.identity : as;
   overlap(chat);
-  await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once") }, L, env);
+  await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
 }
 

@@ -95,6 +95,8 @@ export interface RoundContext {
   run: CliRun;
   ids: Partial<Record<Identity, string | string[]>>;
   log: (line: string) => void;
+  /** The words of a wake note. */
+  text: NoteText;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   /** Tell these owners, at most once an hour across the platform, that the CLI login needs fixing. */
   authFailed: (owners: Iterable<string>, error: ChatError) => Promise<void>;
@@ -106,6 +108,9 @@ export interface WakeCli {
   allowWatch?: import("./wake.ts").PollDeps["allowWatch"];
   patient?: import("./wake.ts").PollDeps["patient"];
   aside?: import("./wake.ts").PollDeps["aside"];
+  grouped?: import("./wake.ts").PollDeps["grouped"];
+  /** Which sessions run: a reply to what a closed one sent goes to another. */
+  roster?(env: NodeJS.ProcessEnv, need: readonly string[]): Promise<import("./wake.ts").Roster>;
   /** Text in the user's language. */
   L: WakeText;
   /** The platform's CLI, or null when it is not installed. */
@@ -592,6 +597,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, mayBe: L.mayBe, senderGone: L.senderGone };
+    const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     let lastActive = Date.now();
     let idsAt = Date.now();
     let fullAt = 0;
@@ -605,8 +612,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (began - idsAt > own.again) { own = knownIds(own.ids, await cli.selfIds(run)); idsAt = began; }
         try {
           const report = await pollOnce({
-            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env),
-            text: { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late },
+            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster,
+            text,
             deliver,
             context: (owner) => claudeMemory(owner, env),
             authFailed: async (owners, error) => {
@@ -615,7 +622,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             },
           });
           const extra = cli.round === undefined ? { errors: [], active: false, delivered: 0 }
-            : await cli.round({ env, run, full, ids: own.ids, log: stamp, deliver, authFailed });
+            : await cli.round({ env, run, full, ids: own.ids, log: stamp, text, deliver, authFailed });
           record.lastPoll = Date.now();
           record.lastError = report.errors[0] ?? extra.errors[0];
           if (report.delivered + (extra.delivered ?? 0) > 0) heard = Date.now();
@@ -649,7 +656,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
   }
 
   /** Register a message the agent sent (or wants to watch) and make sure the poller runs. */
-  async function watch(input: { id: string; chat: string; as: Identity; owner: string; ttlMs: number; chatWide: boolean; once: boolean; thread?: string | null; position?: number | null; match?: Record<string, string>; about?: About }, L: WakeText, env: NodeJS.ProcessEnv): Promise<Watch> {
+  async function watch(input: { id: string; chat: string; as: Identity; owner: string; ttlMs: number; chatWide: boolean; once: boolean; thread?: string | null; position?: number | null; match?: Record<string, string>; about?: About; sent?: boolean }, L: WakeText, env: NodeJS.ProcessEnv): Promise<Watch> {
     const w = registerWatch(input, env, Date.now(), P);
     console.error(L.watching(w.id, w.owner, new Date(w.expires).toLocaleString()));
     await reportPoller(L, env);

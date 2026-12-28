@@ -1,14 +1,18 @@
 import { firstWord, replyStyle } from "../../reply-style.ts";
-import { lateLine } from "../../local-time.ts";
-import type { NoteText } from "../../wake.ts";
+import { lateLine, sentAt } from "../../local-time.ts";
+import type { AlsoHere, NoteText } from "../../wake.ts";
 import type { Locale } from "../../i18n.ts";
 import { wakeMessages, type WakeNames } from "../../i18n-wake.ts";
+const also = (others: readonly AlsoHere[]): string => others.map((x) => x.owner + " (" + x.id + sentAt(x.at).replace(/^ \(/, ", ").replace(/\)$/, "") + ")").join(", ");
+/** `shikigami open` takes the bare id, and knows Claude Code and Codex. */
+const reopen = (owner: string): string | undefined => /^(?:claude|codex)-([0-9a-f]{8})$/i.exec(owner)?.[1];
 const en = {
   usage: "usage: shikigami lark send|reply [--to <address>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply flags>\n" +
     "       shikigami lark oncall install | status | uninstall | followup add <name> '<time>' '<what to ask>' | <command>\n" +
     "       shikigami lark cover <open_id> [--for 15m] [--external <name>] [--reply-to <om_id>]\n" +
     "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "       shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]\n" +
+    "       shikigami lark pass <om_id> --to <address> [--note <text>]\n" +
     "       shikigami lark desk open <oc_chat> [--project <dir>] [--all] [--mode <mode>] [--brief <file>] [--dry-run] | auto <oc_chat> on|off\n" +
     "       shikigami lark migrate [--dry-run] | start|serve [--interval <seconds>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "       shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +
@@ -42,6 +46,9 @@ const en = {
   stop: (origin: string) => "Got what you needed? Stop watching: shikigami lark unwatch " + origin,
   ended: "This was a --once watch: it has ended, nothing more will wake you for it.",
   whole: (chat: string) => "This whole direct chat is yours. Report only what matters. When it is settled: shikigami lark unwatch " + chat,
+  mayBe: (others: readonly AlsoHere[], id: string) => "Perhaps not for you: nothing in it answers a message of yours, and you were woken because you follow this chat. Also wrote here lately: " + also(others) + ". Check whose it is before you answer. If it is theirs: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
+  senderGone: (owner: string) => "The message it answers was sent by " + owner + ", which is closed. Read the chat before you answer." + (reopen(owner) ? " The user can open that session again: shikigami open " + reopen(owner) : ""),
+  viaGroup: (owner: string) => owner + " follows this group; you were woken because this answers what you sent. Only shikigami lark party send reaches Lark; the ocs Reply line below does not.",
   suggest: (chat: string) => "You follow several chats and this one is getting long. A session of its own can take all of it, and you are no longer woken for each message: shikigami lark handoff " + chat + " --spawn --brief <file with what it needs to know>   (an open session: --to <address>). This is said once.",
   reminder: (ids: string[], as: string) => [
     "You just sent Lark message " + ids.join(", ") + " (as " + as + "). Decide whether you wait for an answer:",
@@ -80,6 +87,7 @@ const zh: typeof en = {
     "      shikigami lark cover <open_id> [--for 15m] [--external <名字>] [--reply-to <om_id>]\n" +
     "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "      shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>]\n" +
+    "      shikigami lark pass <om_id> --to <地址> [--note <说明>]\n" +
     "      shikigami lark desk open <oc_chat> [--project <目录>] [--all] [--mode <mode>] [--brief <文件>] [--dry-run] | auto <oc_chat> on|off\n" +
     "      shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "      shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <条数>]\n" +
@@ -113,6 +121,9 @@ const zh: typeof en = {
   stop: (origin) => "需要的回答已经拿到？停止监听：shikigami lark unwatch " + origin,
   ended: "这是 --once 的监听，已经结束，之后不会再因为它叫醒你。",
   whole: (chat) => "这个私聊整个归你，只回报关键的事。事情办完后：shikigami lark unwatch " + chat,
+  mayBe: (others, id) => "这条可能不归你：它没有回你发的消息，叫醒你只因为这个聊天由你跟进。近期在这里发过话的还有：" + also(others) + "。先确认归谁再回。归对方就转过去：shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
+  senderGone: (owner) => "它回的那条是 " + owner + " 发的，那个会话已经关了。先看聊天记录再回。" + (reopen(owner) ? "用户可以把它找回来：shikigami open " + reopen(owner) : ""),
+  viaGroup: (owner) => "这个群由 " + owner + " 跟进，叫醒你是因为这条回的是你发的消息。只有 shikigami lark party send 能发到飞书，下面 ocs 的 Reply 那行不行。",
   suggest: (chat) => "你已经盯着好几处，这个私聊又聊长了。可以整个交给一个专门的会话，之后不会每条都叫醒你：shikigami lark handoff " + chat + " --spawn --brief <写了背景的文件>   （交给已开着的会话用 --to <地址>）。这句只提一次。",
   reminder: (ids, as) => [
     "你刚发了飞书消息 " + ids.join("、") + "（身份 " + as + "）。请判断要不要等回复：",
@@ -161,12 +172,16 @@ const ja: typeof en = {
   ...wakeMessages("ja", names),
   replyStyle: en.replyStyle,
   whole: en.whole,
+  mayBe: (others, id) => "あなた宛てではないかもしれません。あなたのメッセージへの返信ではなく、このチャットを担当しているため起こされました。最近ここに書いたほかのセッション: " + also(others) + "。返信する前に誰の件か確認してください。相手の件なら: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
+  senderGone: (owner) => "返信先のメッセージを送ったのは " + owner + " ですが、そのセッションは閉じています。チャットを読んでから返信してください。" + (reopen(owner) ? "ユーザーは shikigami open " + reopen(owner) + " で開き直せます。" : ""),
+  viaGroup: (owner) => "このグループの担当は " + owner + " です。あなたが送ったメッセージへの返信なので、あなたを起こしました。Lark に届くのは shikigami lark party send だけです。下の ocs の Reply 行では届きません。",
   suggest: en.suggest,
   usage: "使い方: shikigami lark send|reply [--to <アドレス>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply のオプション>\n" +
     "        shikigami lark oncall install | status | uninstall | followup add <名前> '<日時>' '<聞く内容>' | <コマンド>\n" +
     "        shikigami lark cover <open_id> [--for 15m] [--external <名前>] [--reply-to <om_id>]\n" +
     "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "        shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>]\n" +
+    "        shikigami lark pass <om_id> --to <アドレス> [--note <説明>]\n" +
     "        shikigami lark desk open <oc_chat> [--project <ディレクトリ>] [--all] [--mode <mode>] [--brief <ファイル>] [--dry-run] | auto <oc_chat> on|off\n" +
     "        shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "        shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <件数>]\n" +
@@ -195,12 +210,16 @@ const es: typeof en = {
   ...wakeMessages("es", names),
   replyStyle: en.replyStyle,
   whole: en.whole,
+  mayBe: (others, id) => "Quizá no sea para ti: no responde a ningún mensaje tuyo y te ha despertado porque sigues este chat. También han escrito aquí hace poco: " + also(others) + ". Comprueba de quién es antes de responder. Si es suyo: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
+  senderGone: (owner) => "El mensaje al que responde lo envió " + owner + ", que está cerrada. Lee el chat antes de responder." + (reopen(owner) ? " El usuario puede volver a abrir esa sesión: shikigami open " + reopen(owner) : ""),
+  viaGroup: (owner) => owner + " sigue este grupo; te ha despertado porque responde a lo que enviaste. Solo shikigami lark party send llega a Lark; la línea Reply de ocs de abajo no.",
   suggest: en.suggest,
   usage: "uso: shikigami lark send|reply [--to <dirección>] [--for <30m|8h|7d>] [--wide] [--once] -- <opciones de lark-cli im +messages-send|+messages-reply>\n" +
     "     shikigami lark oncall install | status | uninstall | followup add <nombre> '<cuándo>' '<qué preguntar>' | <comando>\n" +
     "     shikigami lark cover <open_id> [--for 15m] [--external <nombre>] [--reply-to <om_id>]\n" +
     "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "     shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>]\n" +
+    "     shikigami lark pass <om_id> --to <dirección> [--note <texto>]\n" +
     "     shikigami lark desk open <oc_chat> [--project <directorio>] [--all] [--mode <mode>] [--brief <archivo>] [--dry-run] | auto <oc_chat> on|off\n" +
     "     shikigami lark migrate [--dry-run] | start|serve [--interval <segundos>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "     shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +

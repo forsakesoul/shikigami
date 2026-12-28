@@ -114,9 +114,86 @@ export interface WakeState {
   parked: Record<string, ParkedWakes>;
   /** owner → the rules its session has in its context. */
   told?: Record<string, Told>;
+  /** message id → the session that sent it: a quote of it finds that session, also when another one follows the chat. */
+  senders?: Record<string, Sender>;
   /** "<owner>@<chat>" → how many messages of a direct chat woke the session without an hour's break, and whether it was
    * told that it can hand the chat over. */
   talks?: Record<string, { n: number; at: number; hinted?: true }>;
+}
+
+/** Which session sent a message. No text is kept. */
+export interface Sender {
+  owner: string; chat: string; at: number;
+  /** One answer settles it (`--once`). */
+  once?: true;
+  /** Answered once, or no longer watched: it wakes nobody any more. */
+  over?: true;
+  /** Not sent by that session: somebody else's message that was passed to it (`lark pass`). Only it answers that one. */
+  got?: true;
+  /** When the session was first missed. */
+  looked?: number;
+}
+export type Claim = Sender & { id: string };
+export const SENT_KEEP_MS = 7 * 86_400_000;
+const SENT_KEEP = 2000, RECENT_MS = 24 * 3_600_000;
+/** A session is gone when two looks this far apart miss it; a first look this old counts for nothing. */
+const LOOK_AGAIN_MS = 20_000, LOOK_OLD_MS = 10 * 60_000;
+
+export function noteSender(state: WakeState, id: string, s: Omit<Sender, "at">, now: number): void {
+  const kept = Object.entries(state.senders ?? {}).filter(([k, x]) => k !== id && now - x.at < SENT_KEEP_MS);
+  state.senders = Object.fromEntries([...kept, [id, { ...s, at: now }] as const].slice(-SENT_KEEP));
+}
+/** Whose the answer to these messages is, the first that is known. In a chat that was handed over as a whole everything is its session's. */
+export function claimOf(state: WakeState, chat: string, ids: ReadonlyArray<string | null | undefined>, now = Date.now()): Claim | undefined {
+  if (handedTo(state, chat, now) !== undefined) return undefined;
+  for (const id of ids) {
+    const s = typeof id === "string" ? state.senders?.[id] : undefined;
+    if (s !== undefined && s.chat === chat && s.over !== true && now - s.at < SENT_KEEP_MS) return { ...s, id: id! };
+  }
+  return undefined;
+}
+/** Who alone may answer this message, because it was passed to them. */
+export function passedTo(state: WakeState, id: string | undefined, now = Date.now()): Sender | undefined {
+  const s = id === undefined ? undefined : state.senders?.[id];
+  return s?.got === true && s.over !== true && now - s.at < SENT_KEEP_MS ? s : undefined;
+}
+/** Another session goes on for `from`, in one chat or (undefined) in all of them. The messages that changed hands. */
+export function moveSenders(state: WakeState, chat: string | undefined, from: string, to: string): string[] {
+  const ids = Object.entries(state.senders ?? {}).filter(([, s]) => s.owner === from && (chat === undefined || s.chat === chat)).map(([id]) => id);
+  for (const id of ids) { state.senders![id]!.owner = to; delete state.senders![id]!.looked; }
+  return ids;
+}
+/** Every live address → its session id; null when it could not be read. */
+export type Roster = ReadonlyMap<string, string> | null;
+/** Not on the roster, and of a kind that would be. */
+const missing = (owner: string, live: Roster): boolean => { const k = owner.toLowerCase(); return live !== null && !k.includes("@") && !["agy", "cursor"].includes(k) && !live.has(k); };
+export const sameSession = (a: string, b: string, live: Roster): boolean => a.toLowerCase() === b.toLowerCase() || (live?.get(a.toLowerCase()) !== undefined && live.get(a.toLowerCase()) === live.get(b.toLowerCase()));
+/** Is the session that sent a message still there? "hold": it was missed for the first time, so look again before somebody else is woken. */
+export function whereIs(env: NodeJS.ProcessEnv, claim: Claim, live: Roster, now: number, platform: ChatPlatform = defaultChatPlatform()): "here" | "gone" | "hold" {
+  const away = missing(claim.owner, live);
+  if (!away && claim.looked === undefined) return "here";
+  return updateState(env, platform, (state) => {
+    const s = state.senders?.[claim.id];
+    if (!away) { delete s?.looked; return "here"; }
+    if (s === undefined) return "gone";
+    const since = s.looked === undefined ? Infinity : now - s.looked;
+    if (since > LOOK_OLD_MS) { s.looked = now; return "hold"; }
+    return since < LOOK_AGAIN_MS ? "hold" : "gone";
+  });
+}
+export interface AlsoHere { owner: string; id: string; at: number }
+/** Other sessions that wrote in the chat within a day, the last one first: a message that answers nothing may be for them. */
+export async function alsoHere(state: WakeState, chat: string, owner: string, now: number, roster?: PollDeps["roster"]): Promise<AlsoHere[]> {
+  const last = new Map<string, AlsoHere>();
+  for (const [id, s] of Object.entries(state.senders ?? {})) if (s.chat === chat && s.got !== true && s.owner !== owner && now - s.at < RECENT_MS && s.at >= (last.get(s.owner)?.at ?? 0)) last.set(s.owner, { owner: s.owner, id, at: s.at });
+  if (last.size === 0) return [];
+  const live = await roster?.([owner, ...last.keys()]) ?? null;
+  return [...last.values()].filter((x) => !missing(x.owner, live) && !sameSession(x.owner, owner, live)).sort((a, b) => b.at - a.at).slice(0, 3);
+}
+/** The watch behind a sent message. One that has ended is made up for this wake. */
+export function claimWatch(state: WakeState, claim: Claim, as: Identity): Watch {
+  return state.watches.find((w) => w.id === claim.id && w.owner === claim.owner) ?? { id: claim.id, chat: claim.chat, as, owner: claim.owner, created: claim.at, expires: 0, position: null, thread: null, chatWide: false,
+    replies: [], ...(claim.once === true ? { once: true } : {}) };
 }
 
 /** The watch that says to whom the whole chat was handed, also while that session is gone. */
@@ -289,6 +366,10 @@ export interface NoteText {
   late?: (times: ReadonlyArray<number | null>, now: number) => string | undefined;
   /** One more line for this wake only. */
   aside?: string;
+  /** The message answers nothing the session wrote, and these others wrote there too. */
+  mayBe?: (others: readonly AlsoHere[], id: string) => string;
+  /** The session that sent the quoted message is closed, so this one was woken instead. */
+  senderGone?: (owner: string) => string;
 }
 
 const ORIGIN_BYTES = 420;
@@ -306,7 +387,7 @@ export const matchText = (match: Readonly<Record<string, string>>): string => Ob
 export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: NoteText, platform: ChatPlatform = defaultChatPlatform()): string {
   const name = (message.sender?.name || message.sender?.id || "?") + sentAt(messageTime(message));
   let content = message.content ?? "";
-  const origin = originLine(message), room = NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join(""));
+  const origin = originLine(message), room = NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""));
   if (Buffer.byteLength(content) > room) {
     while (Buffer.byteLength(content) > room - 4) content = content.slice(0, Math.floor(content.length * 0.9));
     content += " …";
@@ -332,6 +413,10 @@ export interface PollDeps {
   /** Which quiet chats can be left out because nothing came there. */
   activity?: Activity;
   allowWatch?: (state:WakeState,watch:Watch,message:Message,ids:PollDeps["selfIds"])=>boolean;
+  /** Which sessions run; `need`: the addresses that matter. Without it every sender counts as running. */
+  roster?: (need: readonly string[]) => Promise<Roster>;
+  /** Somebody else reads this chat and wakes for this message (Lark's agent party). */
+  grouped?: (state: WakeState, chat: string, message: Message, ids: PollDeps["selfIds"]) => boolean;
   env: NodeJS.ProcessEnv;
   /** Runs the platform's CLI; the platform's ChatSource is built on it unless `source` is given. */
   run: CliRun;
@@ -373,6 +458,91 @@ export function settleInflight(env: NodeJS.ProcessEnv, log: (line: string) => vo
     state.handled.push(...state.inflight);
     state.inflight = [];
   });
+}
+
+/** Did the message reach the watch only because its session follows the chat? */
+const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
+  const to = typeof m.reply_to === "string" && m.reply_to !== "" ? m.reply_to : null;
+  return !inThread && w.match === undefined && !(to !== null && (w.id === to || w.replies.includes(to) || w.parent === to || (m.sender?.id !== undefined && w.asked?.includes(m.sender.id) === true))) && !(w.thread !== null && m.thread_id === w.thread);
+};
+
+/** Wake one session for one message, at most once. `gone`: the closed session it would have been for. */
+export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string): Promise<"done" | "retry"> {
+  const { env, now } = deps, platform = deps.platform ?? defaultChatPlatform(), source = deps.source ?? platform.source(deps.run);
+  const id = String(message.message_id);
+  let watch = routed, aside: string | undefined;
+  const go = updateState(env, platform, (state) => {
+    // Whose it is now: the chat may have been handed over since this round read it.
+    const whole = handedTo(state, routed.chat, now()), sole = whole?.sole;
+    watch = state.watches.find((w) => w.id === routed.id) ?? whole ?? routed;
+    if (state.handled.includes(id) || state.inflight.includes(id) || deps.allowWatch?.(state,watch,message,deps.selfIds)===false) return false;
+    // Missing at the last look: the next one says whether the session is gone.
+    if (sole !== undefined && sole.gone === undefined && (sole.misses ?? 0) > 0 && now() - (sole.looked ?? 0) < LOOK_MS) return "hold";
+    if (whole !== undefined && sole?.gone !== undefined) {
+      sole.waiting = [...(sole.waiting ?? []), { id, at: now() }].slice(-WAITING_KEEP);
+      whole.expires = Math.max(whole.expires, now() + SOLE_MS);
+      state.handled.push(id);
+      deps.log(id + " waits: " + whole.owner + " is gone");
+      return false;
+    }
+    state.inflight.push(id);
+    const talk = state.talks?.[watch.owner + "@" + watch.chat];
+    if (watch.p2p === true && whole === undefined && talk?.hinted !== true) aside = deps.aside?.(state, watch, (talk !== undefined && now() - talk.at < TALK_MS ? talk.n : 0) + 1);
+    return true;
+  });
+  if (go === "hold") return "retry";
+  if (!go) return "done";
+  const context = deps.context?.(watch.owner) ?? null, told = remembered(readState(env, platform).told?.[watch.owner], context, now()).includes("style");
+  const near = gone === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
+  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, aside].filter((x) => x !== undefined).join("\n");
+  const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };
+  // The id a reply quotes says nothing to a session with several matters in one chat.
+  let shown = message;
+  if (platform.quotes === true && typeof message.reply_to === "string") try {
+    const found = await source.lookup(watch.as, [message.reply_to]), from = found.ok ? found.value.find((m) => m.message_id === message.reply_to) : undefined;
+    if (from !== undefined) shown = { ...message, origin: originOf(from) };
+  } catch { /* the wake matters more */ }
+  const code = await deps.deliver(watch.owner, wakeNote(shown, watch, inThread, text, platform), deps.patient?.(message, watch) === true);
+  const retry = code === null || code === 1;
+  const gaveUp = updateState(env, platform, (state) => {
+    state.inflight = state.inflight.filter((x) => x !== id);
+    if (code === 0 && deps.text.replyStyle) noteTold(state, watch.owner, ["style"], context, now());
+    if (retry) {
+      const attempts = (state.attempts[id] ?? 0) + 1;
+      state.attempts[id] = attempts;
+      if (attempts < MAX_ATTEMPTS) return false;
+    }
+    delete state.attempts[id];
+    state.handled.push(id);
+    const whole = handedTo(state, watch.chat, now());
+    if (whole?.sole !== undefined) {
+      whole.expires = Math.max(whole.expires, now() + SOLE_MS);
+      if (!retry && whole.owner === watch.owner) whole.sole.sent = [...(whole.sole.sent ?? []).filter((x) => now() - x.at < SENT_MS), { id, at: now() }].slice(-WAITING_KEEP);
+    }
+    if (watch.p2p === true && !retry) {
+      const key = watch.owner + "@" + watch.chat, { [key]: old, ...others } = state.talks ?? {};
+      const talk = { n: (old !== undefined && now() - old.at < TALK_MS ? old.n : 0) + 1, at: now(), ...(aside !== undefined || old?.hinted === true ? { hinted: true as const } : {}) };
+      state.talks = Object.fromEntries([...Object.entries(others), [key, talk] as const].slice(-TALKS_KEEP));
+    }
+    const w = state.watches.find((x) => x.id === watch.id), sent = state.senders?.[watch.id];
+    if (sent?.once === true && !retry) sent.over = true;
+    if (w !== undefined && w.once === true && !retry) {
+      state.watches = state.watches.filter((x) => x.id !== w.id);
+    } else if (w !== undefined) {
+      w.replies = [...w.replies, id].slice(-REPLIES_KEEP);
+      if (!retry) w.answered = now();
+      w.expires = Math.max(w.expires, Math.min(now() + DEFAULT_TTL_MS, w.created + MAX_LIFETIME_MS));
+    }
+    return retry;
+  });
+  if (!retry) {
+    report.delivered++;
+    deps.log("woke " + watch.owner + " for " + id + " (dm exit " + String(code) + ")");
+    return "done";
+  }
+  report.failed++;
+  deps.log((gaveUp ? "gave up on " : "will retry ") + id + " → " + watch.owner + " (dm exit " + String(code) + ")");
+  return gaveUp ? "done" : "retry";
 }
 
 /** One poll round. Network calls run outside the state lock; every state change re-reads under it. */
@@ -451,79 +621,23 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   });
   snapshot = readState(env, platform);
 
-  const deliverOne = async (message: Message, routed: Watch, inThread: boolean): Promise<"done" | "retry"> => {
-    const id = String(message.message_id);
-    let watch = routed, aside: string | undefined;
-    const go = updateState(env, platform, (state) => {
-      // Whose it is now: the chat may have been handed over since this round read it.
-      const whole = handedTo(state, routed.chat, now()), sole = whole?.sole;
-      watch = state.watches.find((w) => w.id === routed.id) ?? whole ?? routed;
-      if (state.handled.includes(id) || state.inflight.includes(id) || deps.allowWatch?.(state,watch,message,deps.selfIds)===false) return false;
-      // Missing at the last look: the next one says whether the session is gone.
-      if (sole !== undefined && sole.gone === undefined && (sole.misses ?? 0) > 0 && now() - (sole.looked ?? 0) < LOOK_MS) return "hold";
-      if (whole !== undefined && sole?.gone !== undefined) {
-        sole.waiting = [...(sole.waiting ?? []), { id, at: now() }].slice(-WAITING_KEEP);
-        whole.expires = Math.max(whole.expires, now() + SOLE_MS);
-        state.handled.push(id);
-        deps.log(id + " waits: " + whole.owner + " is gone");
-        return false;
+  const deliverOne = async (m: Message, all: readonly Watch[], routed: Watch | null, inThread: boolean): Promise<"done" | "retry" | null> => {
+    const chat = all[0]!.chat, state = readState(env, platform), claim = claimOf(state, chat, [m.reply_to], now());
+    if (claim === undefined) return routed === null ? null : wakeFor(deps, report, m, routed, inThread);
+    const grouped = deps.grouped?.(state, chat, m, deps.selfIds) === true, own = claimWatch(state, claim, all[0]!.as);
+    if (grouped && !inThread) return "done"; // the group's own round knows whose it is
+    const others = all.filter((w) => w.owner !== claim.owner);
+    if (others.length > 0 || grouped) {
+      const live = await deps.roster?.([claim.owner, ...others.map((w) => w.owner)]) ?? null, at = whereIs(env, claim, live, now(), platform);
+      if (at === "hold") return "retry";
+      if (at === "gone") {
+        if (grouped) return "done";
+        const there = others.filter((w) => !missing(w.owner, live)), next = inThread ? newest(there) : routeChatMessage(there, m, platform.matches);
+        if (next !== null) return wakeFor(deps, report, m, next, inThread, claim.owner);
       }
-      state.inflight.push(id);
-      const talk = state.talks?.[watch.owner + "@" + watch.chat];
-      if (watch.p2p === true && whole === undefined && talk?.hinted !== true) aside = deps.aside?.(state, watch, (talk !== undefined && now() - talk.at < TALK_MS ? talk.n : 0) + 1);
-      return true;
-    });
-    if (go === "hold") return "retry";
-    if (!go) return "done";
-    const context = deps.context?.(watch.owner) ?? null, told = remembered(readState(env, platform).told?.[watch.owner], context, now()).includes("style");
-    const extra = [deps.text.late?.([messageTime(message)], now()), aside].filter((x) => x !== undefined).join("\n");
-    const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };
-    // The id a reply quotes says nothing to a session with several matters in one chat.
-    let shown = message;
-    if (platform.quotes === true && typeof message.reply_to === "string") try {
-      const found = await source.lookup(watch.as, [message.reply_to]), from = found.ok ? found.value.find((m) => m.message_id === message.reply_to) : undefined;
-      if (from !== undefined) shown = { ...message, origin: originOf(from) };
-    } catch { /* the wake matters more */ }
-    const code = await deps.deliver(watch.owner, wakeNote(shown, watch, inThread, text, platform), deps.patient?.(message, watch) === true);
-    const retry = code === null || code === 1;
-    const gaveUp = updateState(env, platform, (state) => {
-      state.inflight = state.inflight.filter((x) => x !== id);
-      if (code === 0 && deps.text.replyStyle) noteTold(state, watch.owner, ["style"], context, now());
-      if (retry) {
-        const attempts = (state.attempts[id] ?? 0) + 1;
-        state.attempts[id] = attempts;
-        if (attempts < MAX_ATTEMPTS) return false;
-      }
-      delete state.attempts[id];
-      state.handled.push(id);
-      const whole = handedTo(state, watch.chat, now());
-      if (whole?.sole !== undefined) {
-        whole.expires = Math.max(whole.expires, now() + SOLE_MS);
-        if (!retry && whole.owner === watch.owner) whole.sole.sent = [...(whole.sole.sent ?? []).filter((x) => now() - x.at < SENT_MS), { id, at: now() }].slice(-WAITING_KEEP);
-      }
-      if (watch.p2p === true && !retry) {
-        const key = watch.owner + "@" + watch.chat, { [key]: old, ...others } = state.talks ?? {};
-        const talk = { n: (old !== undefined && now() - old.at < TALK_MS ? old.n : 0) + 1, at: now(), ...(aside !== undefined || old?.hinted === true ? { hinted: true as const } : {}) };
-        state.talks = Object.fromEntries([...Object.entries(others), [key, talk] as const].slice(-TALKS_KEEP));
-      }
-      const w = state.watches.find((x) => x.id === watch.id);
-      if (w !== undefined && w.once === true && !retry) {
-        state.watches = state.watches.filter((x) => x.id !== w.id);
-      } else if (w !== undefined) {
-        w.replies = [...w.replies, id].slice(-REPLIES_KEEP);
-        if (!retry) w.answered = now();
-        w.expires = Math.max(w.expires, Math.min(now() + DEFAULT_TTL_MS, w.created + MAX_LIFETIME_MS));
-      }
-      return retry;
-    });
-    if (!retry) {
-      report.delivered++;
-      deps.log("woke " + watch.owner + " for " + id + " (dm exit " + String(code) + ")");
-      return "done";
     }
-    report.failed++;
-    deps.log((gaveUp ? "gave up on " : "will retry ") + id + " → " + watch.owner + " (dm exit " + String(code) + ")");
-    return gaveUp ? "done" : "retry";
+    // Nobody else is there: it waits in the inbox of the session that sent the message.
+    return wakeFor(deps, report, m, own, inThread);
   };
 
   // Only the sending identity counts as "us": with --as user, the bot of the same app answering is a real reply.
@@ -573,8 +687,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     for (const m of messages) {
       if (!skip(m, watchIds, as)) {
         const watch = routeChatMessage(readState(env, platform).watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches);
-        if (watch === null) deps.log("not routed: " + String(m.message_id) + " in " + chat + " is not a reply to a watched message (watch with --wide for every message)");
-        else if ((await deliverOne(m, watch, false)) === "retry") { complete = false; break; }
+        const went = await deliverOne(m, watches, watch, false);
+        if (went === null) deps.log("not routed: " + String(m.message_id) + " in " + chat + " is not a reply to a watched message (watch with --wide for every message)");
+        else if (went === "retry") { complete = false; break; }
       }
       reached = num(m.message_position)!;
     }
@@ -605,7 +720,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
         // The topic under the message we answered was there before: only what came after our answer is for us.
         const at = messageTime(m), open = watches.filter((w) => w.thread === thread || (at !== null && at + 59_999 >= w.created));
         const target = (replyTo !== null && newest(open.filter((w) => w.id === replyTo || w.replies.includes(replyTo)))) || newest(open);
-        if (target !== null && (await deliverOne(m, target, true)) === "retry") break;
+        if ((await deliverOne(m, watches, target, true)) === "retry") break;
       }
       reached = num(m.thread_message_position)!;
     }
@@ -629,6 +744,8 @@ export interface RegisterInput {
   once?: boolean;
   match?: Record<string, string>;
   about?: About;
+  /** This session sent the message: a quote of it is for this session, for a week. */
+  sent?: boolean;
 }
 
 export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now = Date.now(), platform: ChatPlatform = defaultChatPlatform()): Watch {
@@ -647,7 +764,9 @@ export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now 
       }
     }
     if (whole !== undefined) whole.expires = Math.max(whole.expires, now + SOLE_MS);
-    const existing = state.watches.find((w) => w.id === input.id);
+    const existing = state.watches.find((w) => w.id === input.id), known = state.senders?.[input.id];
+    if (input.sent === true) noteSender(state, input.id, { owner: input.owner, chat: input.chat, ...(input.once === true ? { once: true as const } : {}) }, now);
+    else if (known !== undefined && known.got !== true) { known.owner = input.owner; delete known.over; }
     const watch: Watch = {
       id: input.id, chat: input.chat, as: input.as, owner: whole?.owner ?? input.owner, created: existing?.created ?? now,
       expires: now + input.ttlMs, position: input.position ?? existing?.position ?? null,
@@ -670,9 +789,10 @@ export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now 
 
 export function removeWatch(id: string, env: NodeJS.ProcessEnv, platform: ChatPlatform = defaultChatPlatform()): boolean {
   return updateState(env, platform, (state) => {
-    const before = state.watches.length;
+    const before = state.watches.length, sent = state.senders?.[id], open = sent !== undefined && sent.over !== true;
     state.watches = state.watches.filter((w) => w.id !== id);
-    return state.watches.length !== before;
+    if (open) sent.over = true;
+    return open || state.watches.length !== before;
   });
 }
 
