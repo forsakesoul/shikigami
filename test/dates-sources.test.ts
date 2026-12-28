@@ -49,7 +49,7 @@ test("mail: only the mailboxes that were agreed to, nothing with a code, nothing
 
 test("the page: turning it on names what is read, and a question carries the old and the new time", async () => {
   const env = { ...process.env, OCS_HOME: tempDir("dates-page-") }, now = new Date(2026, 11, 23, 14).getTime(), page = datesPage(env, () => null, () => now);
-  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], made: [] });
+  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], write: [], made: [] });
   const q = await page.act("dt-on", "", "", "en");
   expect(q).toMatchObject({ detail: "Lark" });
   expect(look(env, now).on).toBeUndefined();
@@ -66,6 +66,16 @@ test("the page: turning it on names what is read, and a question carries the old
   await page.act("dt-yes", "p2", "Friday 3pm", "en");
   await page.act("dt-no", "p1", "", "en");
   expect((page.view() as { made: object[] }).made).toMatchObject([{ id: "p1", waiting: false }, { id: "p2", waiting: true }]);
+  // The app writes it, says so, and is given what stands there before the next change. No quote goes with it.
+  const queue = () => (page.view() as { write: { title: string; at: string; off: boolean; ref: string; was?: object }[] }).write;
+  const [w] = queue();
+  expect(w).toMatchObject({ id: "p2", title: "Retro", off: false, ref: "" });
+  expect(await page.act("dt-wrote", "p2", "nonsense", "en")).toBe("gone");
+  await page.act("dt-wrote", "p2", JSON.stringify({ title: w!.title, at: w!.at, off: false, ref: "E1" }), "en");
+  expect(queue()).toEqual([]);
   expect(await page.act("dt-undo", "p2", "", "en")).toBeUndefined();
+  expect(queue()).toMatchObject([{ id: "p2", off: true, ref: "E1", was: { title: "Retro", at: w!.at } }]);
+  await page.act("dt-wrote", "p2", JSON.stringify({ title: w!.title, at: w!.at, off: true, got: "removed" }), "en");
+  expect(queue()).toEqual([]);
   expect(await page.act("dt-undo", "p2", "", "en")).toBe("gone");
 });

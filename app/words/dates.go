@@ -15,6 +15,9 @@ type Dates struct {
 	Now                                func(when string) string
 	Day                                func(time.Time) string
 	Troubles                           map[string]string
+	// List is the calendar and the list of reminders that the app makes.
+	List                                             string
+	AllowTitle, AllowSub, Allow, DeniedSub, Settings string
 }
 
 // Because says why it does not look now.
@@ -26,6 +29,8 @@ func (x Dates) Because(trouble string) string {
 }
 
 var datesZh = Dates{
+	List: "式神", AllowTitle: "写进日历和提醒事项", AllowSub: "有钟点的进日历，只有日期的进提醒事项，都放在单独的「式神」里。macOS 会问你两次", Allow: "允许",
+	DeniedSub: "还没有权限，所以只记在这里。到系统设置的「隐私与安全性」里，把「日历」和「提醒事项」都给式神打开", Settings: "打开系统设置",
 	Title: "日程", Switch: "从消息里认出日程", SwitchSub: "飞书和邮件里约好的时间、要交的东西，自动记下来",
 	Why: map[string]string{"open": "还没说定", "time": "时间不清楚", "zone": "写了别的时区", "stranger": "不认识的人发来的", "cancelled": "对方说取消了", "moved": "对方想改时间"},
 	Yes: "记下", No: "不用", Remove: "取消日程", Keep: "保留", Move: "改时间", Undo: "撤销",
@@ -35,6 +40,8 @@ var datesZh = Dates{
 }
 
 var datesEn = Dates{
+	List: "Shikigami", AllowTitle: "Write them into Calendar and Reminders", AllowSub: "Meetings go into Calendar, deadlines into Reminders, each into a list named Shikigami. macOS asks you twice", Allow: "Allow",
+	DeniedSub: "There is no permission, so they are only kept here. In System Settings, Privacy & Security, turn on Calendars and Reminders for Shikigami", Settings: "Open System Settings",
 	Title: "Dates", Switch: "Find dates in messages", SwitchSub: "Notes what was agreed on and what is due, from Lark and mail",
 	Why: map[string]string{"open": "Not agreed yet", "time": "Time not clear", "zone": "Names another time zone", "stranger": "From somebody you do not know", "cancelled": "They called it off", "moved": "They want another time"},
 	Yes: "Note it", No: "No", Remove: "Remove it", Keep: "Keep it", Move: "Move it", Undo: "Undo",
@@ -44,6 +51,8 @@ var datesEn = Dates{
 }
 
 var datesJa = Dates{
+	List: "式神", AllowTitle: "カレンダーとリマインダーに書き込む", AllowSub: "時刻のある予定はカレンダー、日付だけのものはリマインダーの、専用の「式神」に入ります。macOS が 2 回確認します", Allow: "許可する",
+	DeniedSub: "許可がないため、ここにだけ記録しています。システム設定の「プライバシーとセキュリティ」で、カレンダーとリマインダーの両方を式神に許可してください", Settings: "システム設定を開く",
 	Title: "予定", Switch: "メッセージから予定を見つける", SwitchSub: "Lark とメールで決まった日時や締め切りを自動で記録します",
 	Why: map[string]string{"open": "まだ決まっていません", "time": "日時がはっきりしません", "zone": "別のタイムゾーンの記載あり", "stranger": "知らない人から", "cancelled": "相手が中止と言っています", "moved": "相手が日時を変えたいようです"},
 	Yes: "記録する", No: "不要", Remove: "予定を取り消す", Keep: "残す", Move: "日時を変更", Undo: "元に戻す",
@@ -53,6 +62,8 @@ var datesJa = Dates{
 }
 
 var datesEs = Dates{
+	List: "Shikigami", AllowTitle: "Escribirlas en Calendario y Recordatorios", AllowSub: "Las citas van a Calendario y los plazos a Recordatorios, en una lista propia llamada Shikigami. macOS te preguntará dos veces", Allow: "Permitir",
+	DeniedSub: "No hay permiso, así que solo se guardan aquí. En Ajustes del Sistema, Privacidad y seguridad, activa Calendarios y Recordatorios para Shikigami", Settings: "Abrir Ajustes del Sistema",
 	Title: "Fechas", Switch: "Buscar fechas en los mensajes", SwitchSub: "Anota lo acordado y lo que vence, de Lark y del correo",
 	Why: map[string]string{"open": "Aún sin acordar", "time": "La hora no está clara", "zone": "Menciona otra zona horaria", "stranger": "De alguien que no conoces", "cancelled": "Dicen que se cancela", "moved": "Quieren cambiar la hora"},
 	Yes: "Anotar", No: "No", Remove: "Quitarlo", Keep: "Mantener", Move: "Cambiar", Undo: "Deshacer",

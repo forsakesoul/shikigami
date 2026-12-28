@@ -9,6 +9,21 @@ type Dates struct {
 	Trouble string
 	// Asks are those that are not clear, Made those that are kept.
 	Asks, Made []Plan
+	// Write is what the calendar has yet to follow, for the app to do.
+	Write []Entry
+}
+
+// Entry is a plan to write into the calendar, or to take out when Off.
+type Entry struct {
+	Plan
+	Off bool
+	// Ref and Was are its name there and how it was written; Was is nil if it
+	// never was.
+	Ref string
+	Was *struct {
+		Title string
+		When
+	}
 }
 
 // Plan is one of them. Title, Where, Who and Quote hold words of others.
@@ -41,4 +56,6 @@ const (
 	DateYes  Verb = "dt-yes"
 	DateNo   Verb = "dt-no"
 	DateUndo Verb = "dt-undo"
+	// DateWrote says what came of writing an entry.
+	DateWrote Verb = "dt-wrote"
 )

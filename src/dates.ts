@@ -48,8 +48,9 @@ export interface Plan {
   was?: { time?: Time; from: Origin };
   /** The calendar has yet to follow. */
   due?: true;
-  /** Its name in the calendar. */
+  /** Its name in the calendar, and how it was written there. */
   ref?: string;
+  put?: { title: string; time?: Time };
   /** The user changed or removed it in the calendar: it is theirs now. */
   hands?: true;
   made: number;
@@ -154,8 +155,8 @@ export function undo(env: NodeJS.ProcessEnv, id: string, now: number): boolean {
 // ---- the calendar's side
 
 export type Written = { ref: string } | "removed" | "hands";
-/** What the calendar has yet to follow. */
-export const waiting = (s: Dates): Plan[] => s.plans.filter((p) => p.due && !p.hands);
+/** What the calendar has yet to follow. What is over by now is not added any more. */
+export const waiting = (s: Dates, now = Date.now()): Plan[] => s.plans.filter((p) => p.due && !p.hands && !(p.ref === undefined && p.state === "on" && p.time && over(p.time, now)));
 /** What came of it. `seen` is the plan as it was when it was written: changed since, it is written again. */
 export function wrote(env: NodeJS.ProcessEnv, seen: Pick<Plan, "id" | "state" | "time" | "title">, got: Written, now: number): void {
   change(env, now, (s) => {
@@ -163,6 +164,7 @@ export function wrote(env: NodeJS.ProcessEnv, seen: Pick<Plan, "id" | "state" | 
     if (!p) return;
     if (got === "hands") { Object.assign(p, { hands: true, due: undefined, ask: undefined }); return; }
     p.ref = got === "removed" ? undefined : got.ref;
+    p.put = got === "removed" ? undefined : { title: seen.title, ...(seen.time ? { time: seen.time } : {}) };
     if (p.state === seen.state && p.title === seen.title && JSON.stringify(p.time) === JSON.stringify(seen.time)) p.due = undefined;
   });
 }

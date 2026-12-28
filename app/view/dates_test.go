@@ -67,3 +67,24 @@ func TestNoDates(t *testing.T) {
 		t.Error("a switch with nothing behind it")
 	}
 }
+
+// The app offers to write them, and where there was a no it leads to the settings.
+func TestDatesAllow(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	if b.tt.HasText("写进日历和提醒事项") {
+		t.Fatal("offered where nothing writes")
+	}
+	asked := 0
+	b.m.AskCalendar = func() { asked++ }
+	b.m.Calendar.Set("unasked")
+	b.settle()
+	b.click("允许")
+	b.m.Calendar.Set("denied")
+	b.settle()
+	b.click("打开系统设置")
+	b.m.Calendar.Set("granted")
+	b.settle()
+	if asked != 2 || b.tt.HasText("写进日历和提醒事项") {
+		t.Fatalf("asked %d times, %q", asked, b.tt.Texts())
+	}
+}

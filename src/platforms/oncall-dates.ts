@@ -1,7 +1,7 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark and the mailboxes that the user said yes to. Read only.
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
-import { agree, decline, look, lookRound, turnOff, turnOn, undo, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import { agree, decline, look, lookRound, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -103,6 +103,16 @@ export async function followDates(main: Desk, d: Deps = { env: process.env, now:
   over.abort();
 }
 
+/** What the app says of an entry: how it was when it was written, and what came of it. */
+function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number): boolean {
+  let x: Record<string, unknown>;
+  try { x = JSON.parse(words) as Record<string, unknown>; } catch { return false; }
+  const ref = text(x.ref), at = Date.parse(text(x.at)), day = text(x.day), got = x.got === "hands" || x.got === "removed" ? x.got : ref !== "" ? { ref } : undefined;
+  if (!isObject(x) || got === undefined) return false;
+  const time: Time | undefined = day !== "" ? { day } : Number.isNaN(at) ? undefined : { at };
+  wrote(env, { id, state: x.off === true ? "off" : "on", title: text(x.title), ...(time ? { time } : {}) }, got, now);
+  return true;
+}
 const SHOWN = 8;
 const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day } : { at: new Date(t.at).toISOString() });
 const shown = (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true, who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
@@ -116,12 +126,15 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
         return {
           on: s.on !== undefined, trouble: s.trouble?.why ?? "",
           asks: s.plans.filter((p) => p.ask).map((p) => ({ ...shown(p), why: p.ask!.why, tried: p.ask!.tried === true, who: p.ask!.from.who, quote: p.ask!.from.quote, said: new Date(p.ask!.from.at).toISOString(), old: p.state === "on" ? told(p.time) : {}, at: undefined, day: undefined, ...told(p.ask!.why === "cancelled" ? undefined : p.ask!.time) })),
+          // For the app, which writes the calendar: only it can hold the permission across upgrades.
+          write: waiting(s, now()).map((p) => ({ ...shown(p), off: p.state === "off", ref: p.ref ?? "", ...(p.put ? { was: { title: p.put.title, ...told(p.put.time) } } : {}) })),
           made: s.plans.filter((p) => p.state === "on" && !p.ask && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
     async act(verb, id, words, locale) {
       if (verb === "dt-off") { turnOff(env, now()); return undefined; }
+      if (verb === "dt-wrote") return written(env, id, words, now()) ? undefined : "gone";
       if (verb === "dt-no") return decline(env, id, now()) ? undefined : "gone";
       if (verb === "dt-undo") return undo(env, id, now()) ? undefined : "gone";
       // A time that is not understood is said beside the question.
