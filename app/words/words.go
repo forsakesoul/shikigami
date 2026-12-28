@@ -41,6 +41,7 @@ type Text struct {
 	Round  Round
 	Dates  Dates
 	Notify Notify
+	Calm   Calm
 	Douyin Site
 	Net    Net
 

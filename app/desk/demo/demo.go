@@ -386,7 +386,7 @@ func (d *Service) apply(a desk.Action) error {
 		x := s.Asks[i]
 		x.CanLater, x.Later = false, time.Date(y, mo, day+1, 9, 0, 0, 0, d.Now().Location())
 		s.Asks = append(slices.Delete(s.Asks, i, i+1), x)
-	case desk.Agree, desk.Refuse:
+	case desk.Agree, desk.Refuse, desk.Reply:
 		n := len(s.Asks)
 		s.Asks = slices.DeleteFunc(s.Asks, func(x desk.Ask) bool { return x.ID == a.ID })
 		if len(s.Asks) == n {

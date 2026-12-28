@@ -198,6 +198,7 @@ check stopped you. If the user is not in this session, put it to them and go on 
 shikigami lark oncall ask '<what you want to do, its effect, how to undo it>'   # the answer wakes this session
 shikigami lark oncall ask '<…>' <session>                                      # for a session you coordinate; it gets the answer
 shikigami lark oncall ask --short '<one sentence, at most 80 characters>' '<…>'   # what the user's notification says: what you want, how long, can it be undone
+shikigami lark oncall ask --no-hurry '<question>'                           # not urgent: on the user's list, nothing rings; the answer wakes you. Settled another way: ask --drop <id>
 shikigami lark oncall ask --read-only '<…>'                                    # it only reads; the user can allow that for the session
 shikigami lark oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami lark oncall asked <id>                                               # the recorded answer

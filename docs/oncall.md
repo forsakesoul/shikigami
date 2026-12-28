@@ -257,6 +257,18 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 - It does not replace your agent's permission checks. With `--blocked` a session says that such a check stopped it, so that you see why it asks. These requests always come to you. If the host still refuses after your yes, the session stops and you approve it or say so there.
 - Only your own account's reaction or reply counts. A program that can already use your Lark login on this Mac could fake one, so this is no protection against a hostile agent.
 
+### Questions without hurry
+
+What a session wants to know but does not need now, such as "blue or green?", it can note instead of leaving it in its own tab:
+
+```sh
+shikigami lark oncall ask --no-hurry 'Which of the two pictures do you prefer?'
+```
+
+Nothing rings and nothing is sent. The questions are on the Overview of the Mac app under **No hurry**, after what waits for your decision. Write to as many as you like and send them at once; empty ones stay. Each session is woken once, with all its answers. The on-call tab lists them last, with a plain yes or no, and a list of requests in Lark says how many there are.
+
+A session has ten of them at most, takes one back with `oncall ask --drop <id>` when it is settled, and is told when one got no answer for two weeks. What needs your approval is still asked as above.
+
 ## Notifications
 
 Everything Shikigami tells you by itself is of one of three kinds. The Mac app shows it; without the app, decisions and faults go to Lark.
@@ -270,6 +282,7 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 - **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
 - macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
+- Questions without hurry never make a notification, see below.
 - Three or more that wait make one notification. On a locked screen it only says how many wait.
 - If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it. A decision or a fault that you leave for five minutes goes to Lark too, as Do Not Disturb may have hidden it.
 - Between 23:00 and 8:00 what can wait makes no sound. A Focus mode of the Mac is respected.

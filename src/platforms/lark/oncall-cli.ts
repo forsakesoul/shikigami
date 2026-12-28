@@ -15,7 +15,7 @@ import { selfCommand } from "../../idle.ts";
 import { Desk, home, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
-import { ask, asked, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
+import { ask, asked, drop, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
 import { delegate } from "./oncall-delegate.ts";
 import { askThem, begin, goesTo } from "./oncall-deputy.ts";
 import { keepPlace } from "../../place.ts";
@@ -207,17 +207,27 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
-    const usage = "ask [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone>] [--chat <oc_… the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] <text> [<session>], or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
+    const usage = "ask [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone>] [--chat <oc_… the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] <text> [<session>], or without hurry: ask --no-hurry <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
+    if (rest[0] === "--drop") {
+      if (rest.length !== 2 || !session) throw Error(usage);
+      if (!drop(desk, rest[1]!, session())) throw Error("No open question of this session without hurry has that id. See oncall asked");
+      return console.log("Taken back (" + rest[1] + "): the user no longer sees it.");
+    }
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
     const hours = value("--for"), others = value("--with"), final = value("--final"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
-    const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user"].includes(x));
+    const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user", "--no-hurry"].includes(x));
     if (plain.length < 1 || plain.length > 2 || plain.some((x) => /^--[a-z-]+$/.test(x)) || !session) throw Error(usage);
     if (hours !== undefined ? !(Number(hours) > 0 && Number(hours) <= HOURS) || plain.length > 1 || left.length > 1 : others !== undefined) throw Error(usage);
     if (short !== undefined && (short === "" || short.length > MAX_SHORT || hours !== undefined)) throw Error(usage);
     if (final !== undefined && (!final.trim() || final.length > 300 || hours !== undefined)) throw Error(usage);
     if ((chat !== undefined && !/^oc_\w+$/.test(chat)) || (under !== undefined && (!chat || !/^om_\w+$/.test(under))) || project === "" || ((hours !== undefined || flag("--user")) && (chat ?? project) !== undefined)) throw Error(usage);
+    if (flag("--no-hurry") && (left.length > plain.length + 1 || (hours ?? final ?? chat ?? project ?? short) !== undefined)) throw Error(usage);
     if (!receiverRunning()) throw Error(t.asking);
     const owner = session(plain[1]);
+    if (flag("--no-hurry")) {
+      const a = await ask(desk, owner, plain[0]!, undefined, undefined, { calm: true });
+      return console.log("Noted (" + a.id + "). It is on the user's list after what is urgent, and nothing rings. The answer wakes " + a.owner + "; until then do nothing that depends on it, and do not ask again. If it is settled another way: oncall ask --drop " + a.id + ".");
+    }
     const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
