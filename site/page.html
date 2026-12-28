@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#050d2e">
+<link rel="canonical" href="{{base}}{{path}}">
+<link rel="alternate" hreflang="zh-CN" href="{{base}}">
+<link rel="alternate" hreflang="en" href="{{base}}en/">
+<link rel="alternate" hreflang="x-default" href="{{base}}en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{base}}{{path}}">
+<meta property="og:image" content="{{base}}assets/{{ogImage}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="{{root}}assets/icon.png">
+<link rel="apple-touch-icon" href="{{root}}assets/icon.png">
+<link rel="preload" href="{{root}}assets/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}style.css?{{v}}">
+<script type="application/ld+json">{{ld}}</script>
+</head>
+<body class="night">
+<a class="skip" href="#main">{{skip}}</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<header>
+  <a class="brand" href="#top"><img src="{{root}}assets/fox.webp" width="36" height="36" alt="">{{brand}}</a>
+  <p class="clock" aria-hidden="true"><b id="clock">02:13</b> <span id="who">{{on}}</span></p>
+  <nav><a class="wide" href="{{docsUrl}}">{{docs}}</a><a class="wide" href="https://github.com/leeguooooo/shikigami">GitHub</a><a href="{{other}}" hreflang="{{otherLang}}" lang="{{otherLang}}">{{otherName}}</a></nav>
+</header>
+
+<main id="main">
+<section id="top" class="act hero" data-shape="fox" data-day="1" data-time="02:13" data-x="0.45" data-y="0.06" data-size="1.12">
+  <div class="col">
+    <h1>{{h1}}</h1>
+    <p class="lead">{{lead}}</p>
+    <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+    <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
+  </div>
+  <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
+</section>
+
+<section id="voice" class="act" data-shape="bubble" data-day="0" data-time="17:20" data-x="0.48" data-y="0.08" data-size="0.95">
+  <div class="col">
+    <h2>{{voiceH}}</h2>
+    <p class="lead">{{voiceP}}</p>
+    <div class="says">{{#voice}}</div>
+    <div class="chat" id="voice-card" aria-live="polite">
+      <p class="bar"><b data-who>{{voiceWho}}</b><span>{{note}}</span></p>
+      <div class="log pair"><p><span data-ask>{{voiceAsk}}</span></p><p class="me"><span data-reply>{{voiceSay}}</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="people" class="act" data-shape="dolls" data-day="0" data-time="17:50" data-x="0.48" data-y="0.06" data-size="0.95">
+  <div class="col">
+    <h2>{{peopleH}}</h2>
+    <p class="lead">{{peopleP}}</p>
+    <div class="says">{{#people}}</div>
+    <div class="chat" id="people-card" aria-live="polite">
+      <p class="bar"><b data-who>{{who}}</b><span>{{note}}</span></p>
+      <div class="log pair"><p><span data-ask>{{ask1}}</span></p><p class="me"><span data-reply>{{say1st}}</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="memory" class="act" data-shape="book" data-day="0" data-time="18:10" data-x="0.48" data-y="0.06" data-size="0.95">
+  <div class="col">
+    <h2>{{memoryH}}</h2>
+    <p class="lead">{{memoryP}}</p>
+    <div class="chat">
+      <p class="bar"><b>{{chatName}}</b><span class="soon">{{memorySoon}}</span></p>
+      <div class="log pair"><p><span>{{memoryAsk}}</span></p><p class="from">memory-use · {{memoryFrom}}</p><p class="me"><span>{{memorySay}}</span></p></div>
+    </div>
+    <div class="says">{{#kin}}</div>
+  </div>
+</section>
+
+<section id="cover" class="act" data-shape="plane" data-day="0" data-time="18:42" data-x="0.48" data-y="0.12" data-size="0.92">
+  <div class="col">
+    <h2>{{coverH}}</h2>
+    <p class="lead">{{coverP}}</p>
+    <div class="chat self">
+      <p class="bar"><b>{{selfChat}}</b><span>{{demo}}</span></p>
+      <div id="log" class="log" role="log" tabindex="0" aria-label="{{selfChat}}"></div>
+    </div>
+    <div class="says"><button type="button" data-say="one">{{say1}}</button><button type="button" data-say="two">{{say2}}</button><button type="button" data-say="status">{{say3}}</button><button type="button" data-say="back">{{say4}}</button></div>
+  </div>
+</section>
+
+<section id="night" class="act long" data-shape="fox" data-day="1" data-time="02:13" data-x="0.47" data-y="0.05" data-size="1">
+  <div class="pin"><div class="col">
+    <h2>{{nightH}}</h2>
+    <p class="lead">{{nightP}}</p>
+    <div class="chat">
+      <p class="bar"><b>{{chatName}}</b><span>{{chatNote}}</span></p>
+      <ol class="log steps">
+        <li class="in"><time>02:13</time><span>{{m1}}</span></li>
+        <li class="out"><img src="{{root}}assets/fox.webp" width="28" height="28" alt="{{brand}}"><span>{{m2}}</span></li>
+        <li class="in"><time>02:21</time><span>{{m3}}</span></li>
+        <li class="rest"><img src="{{root}}assets/fox.webp" width="22" height="22" alt="{{brand}}"><span>{{m4}}</span></li>
+      </ol>
+    </div>
+  </div></div>
+</section>
+
+<section id="wake" class="act long" data-shape="prompt" data-day="1" data-time="03:40" data-x="0.48" data-y="0.05" data-size="0.92">
+  <div class="pin"><div class="col">
+    <h2>{{wakeH}}</h2>
+    <p class="lead">{{wakeP}}</p>
+    <div class="term">
+      <p class="bar"><b>{{termName}}</b></p>
+      <ol class="steps">
+        <li class="ask">{{t1}}</li>
+        <li class="run">shikigami lark send -- --chat-id oc_… --text "{{ask}}"</li>
+        <li class="wait">{{t3}}</li>
+        <li class="woke"><time>03:40</time> {{t4}}</li>
+        <li class="go">{{t5}}</li>
+      </ol>
+    </div>
+  </div></div>
+</section>
+
+<section id="hold" class="act" data-shape="pause" data-day="1" data-time="05:20" data-x="0.5" data-y="0.05" data-size="0.92">
+  <div class="col">
+    <h2>{{holdH}}</h2>
+    <dl>{{#hold}}</dl>
+  </div>
+</section>
+
+<section id="dawn" class="act" data-shape="plane" data-day="2" data-time="08:30" data-x="0.44" data-y="0.06" data-size="1">
+  <div class="col">
+    <h2>{{dawnH}}</h2>
+    <p class="lead">{{dawnP}}</p>
+  </div>
+</section>
+
+<div class="sheet" id="sheet">
+  <section id="install" class="install">
+    <div>
+      <h2>{{getH}}</h2>
+      <p class="lead">{{getP}}</p>
+      <h3>{{unix}}</h3>
+      <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+      <h3>{{win}}</h3>
+      <div class="cmd"><code tabindex="0">irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex</code><button type="button" data-copy>{{copy}}</button></div>
+    </div>
+    <div class="first">
+      <h3>{{first}}</h3>
+      <ol>{{#steps}}</ol>
+    </div>
+  </section>
+
+  <section class="app">
+    <h2>{{appH}}</h2>
+    <p class="lead">{{appP}}</p>
+    <div class="cmd"><code tabindex="0">curl -fsSL https://github.com/leeguooooo/shikigami/releases/download/app-v0.2.0/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+    <figure><img src="{{root}}assets/{{appShot}}" width="1080" height="720" loading="lazy" alt="{{appAlt}}"><figcaption>{{appNote}}</figcaption></figure>
+  </section>
+
+  <section class="where">
+    <h2>{{whereH}}</h2>
+    <table>{{#where}}</table>
+    <p>{{whereMore}}</p>
+  </section>
+
+  <footer>
+    <img src="{{root}}assets/fox.webp" width="72" height="72" alt="">
+    <p>{{bye}}</p>
+    <nav>{{#foot}}</nav>
+  </footer>
+</div>
+</main>
+<script type="application/json" id="words">{{json}}</script>
+<script type="module" src="{{root}}page.js?{{v}}"></script>
+</body>
+</html>
