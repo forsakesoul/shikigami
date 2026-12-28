@@ -23,6 +23,7 @@ import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
+import type { Hit } from "./oncall-menu.ts";
 import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
@@ -121,7 +122,7 @@ export class AppSession {
   private turn: Promise<unknown> = Promise.resolve();
   private live: Live[] = [];
   private names = new Map<string, string>();
-  private found = new Map<string, { at: number; items: Target[]; token?: string }>();
+  private found = new Map<string, { at: number; items: Hit[]; token?: string }>();
   private finding = new Map<string, Promise<void>>();
   private files = new Map<string, string | null>();
   /** Every wish that may have changed something ends here. */
@@ -581,7 +582,7 @@ export class AppSession {
     return undefined;
   }
 
-  /** Recent chats by name, for covering one. */
+  /** Chats by name, for covering one: the recent ones, and whatever the app itself finds. A covered one is only named when it goes by another name there. */
   async find(app: Desk["app"], scope: Target["scope"], query: string) {
     const d = this.desks.find((x) => x.app === app);
     if (!d) return [];
@@ -592,17 +593,37 @@ export class AppSession {
       this.finding.set(key, work);
       await work;
     }
-    let f = this.found.get(key);
+    let f = this.found.get(key), wide: Hit[] | undefined;
+    if (wanted !== "") {
+      // Kept like the recent ones: a wish about one of them is looked up there.
+      const k = key + " " + wanted, had = this.found.get(k);
+      if (had && now - had.at <= FOUND_MS) wide = had.items;
+      else {
+        const work = this.finding.get(k) ?? d.search(scope, query.trim()).then((items) => { this.found.set(k, { at: now, items }); }).catch(() => {}).finally(() => this.finding.delete(k));
+        this.finding.set(k, work);
+        await work;
+        wide = this.found.get(k)?.items;
+        for (const [x, y] of this.found) if (x.split(" ").length > 2 && now - y.at > 10 * FOUND_MS) this.found.delete(x);
+      }
+    }
     const p = d.plan(), wake = d.wake(), all = p.allSince > 0 && (app === "lark" || scope === "person");
-    const hits = () => (f?.items ?? []).filter((t) => t.name.toLowerCase().includes(wanted) && binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat));
-    for (let i = 1; i < PAGES && wanted !== "" && hits().length === 0 && f?.token !== undefined; i++) {
+    const free = (t: Target) => binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat);
+    const listed = new Set(wide?.some((t) => t.match) ? (this.chats(d, this.deps.tabs()) as { id: string }[]).map((c) => c.id) : []);
+    const hits = (): Hit[] => {
+      const out = new Map<string, Hit>();
+      for (const t of wide ?? []) if (free(t) || (t.match && listed.has(t.chat))) out.set(t.chat, t);
+      for (const t of f?.items ?? []) if (!out.has(t.chat) && t.name.toLowerCase().includes(wanted) && free(t)) out.set(t.chat, t);
+      return [...out.values()];
+    };
+    // Only when it could not be searched.
+    for (let i = 1; i < PAGES && wanted !== "" && wide === undefined && hits().length === 0 && f?.token !== undefined; i++) {
       const more = await d.candidates(scope, f.token);
       f = { at: f.at, items: [...f.items, ...more.items], token: more.token };
       this.found.set(key, f);
     }
     // Who left the company comes last.
     const gone = app === "lark" ? leftIn(d.db) : new Map(), last = (t: Target) => Number(gone.has(t.peer ?? ""));
-    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, app, scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
+    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
   }
 
   // ---- what the app shows ----
