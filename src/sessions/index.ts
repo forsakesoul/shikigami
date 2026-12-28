@@ -140,6 +140,9 @@ export class Sessions {
     }) ?? []);
   }
 
+  /** Looks at what Rex calls the tabs now, so that sessions go by the names the user sees. */
+  async tabs(): Promise<void> { let live: Running[]; try { live = running(this.deps); } catch { return; } await this.names(live); }
+
   async list(query = "", all = false): Promise<{ items: Shown[]; hidden: number; reading: boolean }> {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
