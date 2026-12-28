@@ -10,6 +10,7 @@ shikigami lark send -- --user-id ou_xxx --text "…"                            
 shikigami lark reply -- --message-id om_xxx --text "…" [--reply-in-thread]          # answer, keep watching
 shikigami lark watch om_xxx            # watch a message that was already sent with lark-cli
 shikigami lark handoff ou_xxx --to claude-1a2b3c4d   # give a whole direct chat to another session
+shikigami lark pass om_xxx --to claude-1a2b3c4d --note "…"   # give one message to another session
 shikigami lark list | status | stop | unwatch om_xxx | autostart on|off
 ```
 
@@ -70,6 +71,38 @@ Where the reminder comes from, per host:
 `$CODEX_HOME/hooks.json`), adds one `PostToolUse` entry with matcher `Bash`, keeps everything else,
 backs the file up first and refuses a file that is not a JSON object. `shikigami lark hook uninstall`
 removes only that entry. The optional Pi extension lives in its own `shikigami.ts` file. Run `shikigami lark hook uninstall pi` to remove it. The hook prints nothing for any other command and never fails the tool call.
+
+## Who gets an answer
+
+Several sessions may write in the same chat. An answer goes to one of them, in this order:
+
+1. **The session that sent the message.** A quote of it, or a reply in the topic under it, wakes that session, even when
+   another one follows the group and also after the watch has ended. This lasts seven days, or until `--once` was used up or
+   `shikigami lark unwatch` ended it. The session that follows the group does not get that message.
+2. **The session that has the chat**, when the sender is closed: two looks at least 20 seconds apart that miss it. The wake
+   names the closed session and how to open it again (`shikigami open <id>`). In a group that on-call covers, on-call
+   answers if the group's own session is closed too. In a direct chat that nobody else watches, the wake is
+   stored for the sender, as before.
+3. **The session that follows the chat**, for everything else. When another running session wrote there in the last 24 hours, the wake
+   adds one line with its address and says to check whose the message is before answering.
+
+A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
+A chat that no watch and no group follows any more is not read, so an answer there wakes nobody.
+A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.
+
+For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
+`lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
+
+## Pass on one message
+
+`shikigami lark pass <om_id> --to <address> [--note <text>]` gives one message to another session on this computer. That session
+gets the text, what it quotes, up to three messages before it and two after it, your note, and the command to answer with.
+
+- From then on only that session may answer the message. The others exit with 4. The chat stays with the session that has it.
+- The receiver has to be running. If it is not, or if the message surely was not delivered, nothing changes and the first session
+  still has to answer. If it is uncertain whether it was seen, the message counts as passed, and the command says so.
+- It is refused for your own messages and for a message that on-call is answering.
+- To give away a whole direct chat, use `handoff`. For a group, see [Transferring a group](party.md#transferring-a-group).
 
 ## Hand a direct chat to another session
 

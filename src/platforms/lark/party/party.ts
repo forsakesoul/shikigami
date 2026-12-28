@@ -24,7 +24,7 @@ import type { DeskNote } from "../desk.ts";
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
 import { lateLine, sentAt } from "../../../local-time.ts";
-import { canWait, isQuiet, each, originLine, originOf, readState, updateState, type Delivered } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
 
@@ -318,6 +318,10 @@ export interface PartyNoteText {
   words?: (words: string) => string;
   /** The message went to everybody (@all). */
   toAll?: string;
+  /** Other sessions wrote here too, and the message answers nothing of this one. */
+  mayBe?: (others: readonly AlsoHere[], id: string) => string;
+  /** The session that sent the quoted message is closed. */
+  senderGone?: (owner: string) => string;
   lang?: Locale;
   quoted: string;
   /** Header of the wake for a decided ask. */
@@ -433,6 +437,9 @@ export interface PartyPollDeps {
   env: NodeJS.ProcessEnv;
   run: LarkRun;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
+  /** Wakes the session that sent the quoted message, when it is not the one that follows the group. */
+  toSender?: (message: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport) => Promise<"done" | "retry">;
+  roster?: PollDeps["roster"];
   now: () => number;
   log: (line: string) => void;
   text: PartyNoteText;
@@ -453,6 +460,26 @@ export interface PartyPollDeps {
 }
 
 export interface PartyReport { delivered: number; failed: number; members: number; errors: string[]; /** Groups Lark would not let us read. */ unread: string[]; /** Groups whose messages wait for the next ones. */ settling: number }
+
+/** Whose message this answers, when that is not the session that follows the group. */
+const claimed = (deps: PartyPollDeps, member: PartyMember, ids: ReadonlyArray<string | null | undefined>): Claim | undefined => {
+  const claim = deps.toSender === undefined ? undefined : claimOf(readState(deps.env), member.chat, ids, deps.now());
+  return claim === undefined || claim.owner.toLowerCase() === member.owner.toLowerCase() ? undefined : claim;
+};
+const ownClaim = (deps: PartyPollDeps, member: PartyMember, id: string): boolean => claimOf(readState(deps.env), member.chat, [id], deps.now())?.owner.toLowerCase() === member.owner.toLowerCase();
+/** "group": the message is for the group's session after all, because the sender is closed (or is that very session). */
+async function wakeSender(deps: PartyPollDeps, member: PartyMember, m: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport): Promise<"done" | "retry" | "group" | "gone"> {
+  const { env, now } = deps, state = readState(env), id = String(m.message_id), key = "p:" + id + "@" + member.chat;
+  const why = heldBy(state, member.chat, deps.selfUser!, now());
+  if (why !== undefined) return why === "rest" ? "retry" : "done";
+  if ([id, key, "answered:" + id, "reacted:" + id].some((k) => state.handled.includes(k)) || [id, key].some((k) => state.inflight.includes(k))) return "done";
+  const live = await deps.roster?.([claim.owner, member.owner]) ?? null;
+  if (sameSession(claim.owner, member.owner, live)) return "group";
+  const at = whereIs(env, claim, live, now());
+  return at === "hold" ? "retry" : at === "gone" ? "gone" : deps.toSender!(m, claim, inThread, report);
+}
+/** The message as the group's session gets it when the sender of what it quotes is closed. */
+const orphan = (m: LarkMessage, claim: Claim, went: "group" | "gone"): LarkMessage => (went === "gone" ? { ...m, sender_gone: claim.owner } : m);
 
 /** One round over every group this machine has joined. */
 export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
@@ -515,6 +542,8 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
     // failed (retryable) wake starts again next round.
     const batch: Array<{ message: LarkMessage; kind: WakeKind }> = [];
     let beforeBatch = cursor;
+    // Answers to what another session sent here: each wakes that session.
+    const theirs: Array<{ message: LarkMessage; kind: WakeKind; claim: Claim; before: number }> = [];
     // Without a place to start from (cursor -1) the group's last minutes are read: what was there before we joined is not for us.
     // Compare at the precision supplied by lark-cli. Keep an ambiguous
     // timestamp in the join minute/second, never the entire previous minute.
@@ -540,19 +569,21 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
           if (shape !== null) p.shapes = { ...p.shapes, [chat]: withShape(p.shapes?.[chat], shape) };
           if (p.mine.includes(id)) return; // read before: what came after it waits for the user to be done
           p.mine = [...p.mine, id].slice(-KEEP);
-          const pending = p.pending[chat];
+          const pending = p.pending[chat], agent = p.sent.includes(id) || (state.senders?.[id] !== undefined && state.senders[id].got !== true);
           const inFlight = pending !== undefined && now() - pending < PENDING_MS;
           if (m.deleted === true) return; // taken back at once: they do not write here
-          if(!p.sent.includes(id)&&!inFlight)markHuman(state,chat,self,id,m.content||"",now(),larkTime(m.create_time)??now());
-          if (!p.sent.includes(id) && !inFlight) { delete p.turns?.[chat]; delete p.stopped?.[chat]; }
-          if (!p.sent.includes(id) && !inFlight && control(state)?.out[chat]?.id!==id && (p.sends[chat] ?? 0) > 0) { p.sends[chat] = 0; delete p.times[chat]; deps.log("party: you spoke in " + chat + "; loop guard reset"); }
+          if(!agent&&!inFlight)markHuman(state,chat,self,id,m.content||"",now(),larkTime(m.create_time)??now());
+          if (!agent && !inFlight) { delete p.turns?.[chat]; delete p.stopped?.[chat]; }
+          if (!agent && !inFlight && control(state)?.out[chat]?.id!==id && (p.sends[chat] ?? 0) > 0) { p.sends[chat] = 0; delete p.times[chat]; deps.log("party: you spoke in " + chat + "; loop guard reset"); }
         });
       } else {
         const state = party(readState(env));
         const current = state.members.find((x) => x.chat === chat);
         const kind = current === undefined || predatesJoin(m.create_time) || isAnswer(readState(env), m) || skipsAck(readState(env), chat, m) ? null : wakesUs(m, current, self, new Set([...state.mine, ...own]), deps.selfBot);
         if (current !== undefined) countTurn(m, chat, kind === "mention" || kind === "reply", env);
-        if (current !== undefined && kind !== null) {
+        const claim = current !== undefined && kind !== null ? claimed(deps, current, [m.reply_to]) : undefined;
+        if (claim !== undefined) theirs.push({ message: m, kind: kind!, claim, before: reached });
+        else if (current !== undefined && kind !== null) {
           if (batch.length === 0) beforeBatch = reached;
           batch.push({ message: m, kind });
         }
@@ -560,6 +591,15 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
       reached = num(m.message_position)!;
     }
     const current = party(readState(env)).members.find((x) => x.chat === chat);
+    let again: number | undefined;
+    for (const { message, kind, claim, before } of theirs) {
+      const went = current === undefined ? "done" : await wakeSender(deps, current, message, claim, false, report);
+      if (went === "retry") again = Math.min(again ?? before, before);
+      if (went !== "group" && went !== "gone") continue;
+      beforeBatch = batch.length === 0 ? before : Math.min(beforeBatch, before);
+      batch.push({ message: orphan(message, claim, went), kind });
+      batch.sort((a, b) => num(a.message.message_position)! - num(b.message.message_position)!);
+    }
     if (current !== undefined && canKeep(deps, chat, batch, self)) keep(deps, chat, batch.splice(0));
     const later = party(readState(env)).later?.[chat], kept = (later?.items ?? []).filter((x) => !listed.some((m) => m.message_id === x.message.message_id && m.deleted === true));
     const due = later !== undefined && (now() - later.at >= (deps.digestMs ?? 0) || later.items.length >= KEPT);
@@ -575,6 +615,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
         complete = false;
       }
     }
+    if (again !== undefined) { reached = Math.min(reached, again); complete = false; }
     updateState(env, (s) => {
       const p = party(s);
       // While it is paused too, so that it is read at once when the user lets it go on.
@@ -616,6 +657,7 @@ function dropKept(env: NodeJS.ProcessEnv, chat: string, sent: { items: readonly 
 /** A session told to answer first may start working all the same, or have its few words refused and go on without them.
  * A minute after the wake, with no word and no reaction from the user's account, it is reminded: once, never again for that message.
  * Not when somebody else it was put to has answered, and not when the session ended its turn since: it read the message and chose silence (#128). */
+const STABLE = /-[0-9a-f]{8}$/i;
 const ANSWER_MS = 60_000, REMIND_UNTIL_MS = 10 * 60_000;
 async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: readonly LarkMessage[], self: string): Promise<void> {
   const { env, now } = deps, chat = member.chat, state = readState(env), open = party(state).unanswered?.[chat];
@@ -623,7 +665,9 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
   const drop = () => updateState(env, (s) => { const u = party(s).unanswered; if (u?.[chat]?.id !== open.id) return false; delete u[chat]; return true; });
   // A reply in the topic under it has no place in the group's own list.
   const under = (m: LarkMessage) => ((m as TopicMessage).thread_replies ?? []).some((r) => r.sender?.id === self && r.deleted !== true && r.message_id !== m.message_id && (m.message_id === open.id || r.reply_to === open.id));
-  const said = listed.some((m) => (m.sender?.id === self && m.deleted !== true && (num(m.message_position) ?? -1) > open.pos) || under(m));
+  // What another session answered here to somebody else is no answer to this. An owner known by a name cannot be compared.
+  const other = (id: string | undefined) => { const s = id === undefined ? undefined : state.senders?.[id]; return s !== undefined && s.got !== true && STABLE.test(member.owner) && s.owner.toLowerCase() !== member.owner.toLowerCase(); };
+  const said = listed.some((m) => (m.sender?.id === self && m.deleted !== true && !other(m.message_id) && (num(m.message_position) ?? -1) > open.pos) || under(m));
   if (said || open.owner !== member.owner || held(state, chat, self, now()) || now() - open.at > REMIND_UNTIL_MS ||
     ["answered:", "reacted:"].some((k) => state.handled.includes(k + open.id)) || listed.some((m) => m.message_id === open.id && m.deleted === true)) { drop(); return; }
   const others = listed.some((m) => m.deleted !== true && m.sender?.id !== undefined && m.sender.id !== self && m.sender.id !== open.by && (num(m.message_position) ?? -1) > open.pos &&
@@ -658,6 +702,7 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
   if (listed === null) return;
   const mine = new Set(state.mine), threads = { ...before?.threads }, batch: Array<{ message: LarkMessage; kind: WakeKind }> = [], all: LarkMessage[] = [], own: string[] = [];
   const roots = new Map(listed.flatMap((m) => (typeof m.thread_id === "string" && THREAD_ID_RE.test(m.thread_id) ? [[m.thread_id, m] as const] : [])));
+  let again = false;
   const older = Object.entries(threads).filter(([id, t]) => !roots.has(id) && now() - t.at < TOPIC_LIVE_MS).sort((a, b) => b[1].at - a[1].at).slice(0, TOPICS).map(([id]) => id);
   for (const id of [...roots.keys(), ...older]) {
     const root = roots.get(id), known = threads[id];
@@ -680,7 +725,11 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
       if (known === undefined && (larkTime(m.create_time) ?? now()) < before.looked - 10 * 60_000) continue;
       const kind = skipsAck(readState(env), chat, m) ? null : wakesUs(ours ? { ...m, reply_to: id } : m, member, self, new Set([...mine, ...own, ...(ours ? [id] : [])]), deps.selfBot);
       countTurn(m, chat, kind === "mention" || kind === "reply", env);
-      if (kind !== null) { batch.push({ message: { ...m, content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind }); all.push(...replies); }
+      // In a topic: the one it quotes, else the session under whose message the topic hangs, else the one that wrote there last.
+      const claim = kind === null ? undefined : claimed(deps, member, [m.reply_to, root?.message_id, said.at(-1)?.message_id]), went = claim === undefined ? "group" : await wakeSender(deps, member, m, claim, true, report);
+      if (went === "retry") again = true;
+      if (went === "retry" || went === "done") continue;
+      if (kind !== null) { batch.push({ message: { ...(claim === undefined ? m : orphan(m, claim, went)), content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind }); all.push(...replies); }
     }
   }
   if (canKeep(deps, chat, batch, self)) keep(deps, chat, batch.splice(0));
@@ -689,6 +738,7 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
     if ((await deliverTo(deps, await stillOpen(deps, [...(later?.items ?? []), ...batch], all, self, chat), member, report, false, false, all)) === "retry") return;
     dropKept(env, chat, later);
   }
+  if (again) return; // read once more; what was handed over is not handed over twice
   updateState(env, (s) => {
     const p = party(s);
     if (p.members.find((m) => m.chat === chat)?.owner !== member.owner) return;
@@ -862,8 +912,12 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const brief = deps.text.brief !== undefined && said.includes(rules), hinted = said.includes(hint) ? undefined : investigationHint(member.chat, deps.env);
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
+  const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
+  // Nothing says that these are for this session, except that it follows the group.
+  const open = items.filter((x) => x.message.sender_gone === undefined && !(typeof x.message.reply_to === "string" && ownClaim(deps, member, x.message.reply_to)));
+  const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const code = await deps.deliver(member.owner, partyBatchNote(items, member, text, brief, people, kept), kept);
   const retry = code === null || code === 1;
@@ -927,7 +981,7 @@ export function joinParty(input: JoinInput, env: NodeJS.ProcessEnv, now = Date.n
     const former = old === undefined ? undefined : old.owner !== input.owner ? formerOf(old, input.owner) : old.former;
     if (former !== undefined && former.length > 0) member.former = former;
     if (old?.desk !== undefined && old.owner === input.owner) member.desk = old.desk;
-    if (old !== undefined && old.owner !== input.owner) giveAsks(p, input.chat, () => input.owner, input.owner);
+    if (old !== undefined && old.owner !== input.owner) { giveAsks(p, input.chat, () => input.owner, input.owner); moveSenders(state, input.chat, old.owner, input.owner); }
     p.members = [...p.members.filter((m) => m !== old), member];
     if (p.cursors[input.chat] === undefined) p.cursors[input.chat] = input.cursor;
     return { member, previous: old !== undefined && old.owner !== input.owner ? old.owner : null };
@@ -945,6 +999,14 @@ export function leaveParty(chat: string, env: NodeJS.ProcessEnv): PartyMember | 
   });
 }
 
+/** Somebody else answers this message: no reminder for the group's session. Inside the caller's change of the state; gives the way back. */
+export function forgetAnswer(state: LarkState, chat: string, id: string): (state: LarkState) => void {
+  const p = party(state), open = p.unanswered?.[chat];
+  if (open?.id !== id) return () => {};
+  delete p.unanswered![chat];
+  return (later) => { const s = party(later); if (s.unanswered?.[chat] === undefined) s.unanswered = { ...s.unanswered, [chat]: open }; };
+}
+
 /** The chat's binding, questions to the user and open answers go to another session, inside the caller's change of the state.
  * `from`: who had the binding, if that was somebody else. `back` undoes it in a later change. */
 export function handParty(state: LarkState, chat: string, to: string): { from?: string; back: (state: LarkState) => void } {
@@ -952,7 +1014,9 @@ export function handParty(state: LarkState, chat: string, to: string): { from?: 
   const trusted = member?.trusted, former = member?.former, desk = member?.desk, open = p.unanswered?.[chat]?.owner, asked = new Map(p.asks.filter((a) => a.chat === chat).map((a) => [a.id, a.owner]));
   if (member !== undefined && from !== undefined) { member.former = formerOf(member, to); member.owner = to; delete member.trusted; delete member.desk; } // trust was given to the old session
   giveAsks(p, chat, () => to, to);
+  const sent = from === undefined ? [] : moveSenders(state, chat, from, to);
   return { ...(from !== undefined ? { from } : {}), back: (later) => {
+    for (const id of sent) { const x = later.senders?.[id]; if (x?.owner === to) x.owner = from!; }
     const s = party(later), m = s.members.find((x) => x.chat === chat);
     if (from !== undefined && m?.owner === to) { m.owner = from; if (trusted !== undefined) m.trusted = trusted; if (desk !== undefined) m.desk = desk; if (former !== undefined) m.former = former; else delete m.former; }
     giveAsks(s, chat, (id) => asked.get(id), open);
@@ -1057,7 +1121,7 @@ export function beginSend(chat: string, env: NodeJS.ProcessEnv, now = Date.now()
 }
 
 /** sent: the id; "failed": lark-cli reported nothing was sent (the budget is returned); "unknown": keep both. */
-export function endSend(chat: string, outcome: { id: string } | "failed" | "unknown", env: NodeJS.ProcessEnv, now = Date.now()): void {
+export function endSend(chat: string, outcome: { id: string } | "failed" | "unknown", env: NodeJS.ProcessEnv, now = Date.now(), /** The session that sent it. */ by = ""): void {
   updateState(env, (state) => {
     const p = party(state);
     if (outcome === "unknown") return; // pending expires by itself; the count stays
@@ -1065,8 +1129,10 @@ export function endSend(chat: string, outcome: { id: string } | "failed" | "unkn
     if (outcome === "failed") { p.sends[chat] = Math.max(0, (p.sends[chat] ?? 1) - 1); p.times[chat]?.pop(); return; }
     p.sent = [...p.sent, outcome.id].slice(-KEEP);
     p.mine = [...p.mine, outcome.id].slice(-KEEP);
-    delete p.unanswered?.[chat]; // the group's list may have been read just before
     const m = p.members.find((x) => x.chat === chat);
+    if (by !== "" && /^om_/.test(outcome.id)) noteSender(state, outcome.id, { owner: by, chat }, now);
+    // The group's list may have been read just before. Another session's words answer something else.
+    if (by === "" || m === undefined || !STABLE.test(m.owner) || by.toLowerCase() === m.owner.toLowerCase()) delete p.unanswered?.[chat];
     if (m !== undefined) m.active = now;
   });
 }

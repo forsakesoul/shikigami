@@ -107,6 +107,7 @@ test("#147: what the user told the session to send goes out with --now; a pause 
   updateState(t.env, (s) => markHuman(s, CHAT, ME, "om_user", "hi", Date.now()));
   await expect(t.send("the token is in auth.ts")).rejects.toThrow("--now");
   await t.send("the token is in auth.ts", { now: true });
+  expect(readState(t.env).senders!.om_new).toMatchObject({ owner: OWNER, chat: CHAT }); // whose it is, for a quote of it
   await t.send("the key is in vault.ts", { now: true, "reply-to": "om_question1" });
   expect(t.sent()).toHaveLength(2);
   publish(t.env, { ...t.plan, epoch: "b", excluded: [CHAT] });
