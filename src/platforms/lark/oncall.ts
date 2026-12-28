@@ -48,7 +48,9 @@ import { pollDelegates } from "./oncall-deputy.ts";
 import { freeHand, given } from "./oncall-mandate.ts";
 import { byMessage, followList, followups } from "./followup.ts";
 import { misfits } from "./meet.ts";
-import { background, careOf, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
+import { corrected, slips, type Behind } from "./names.ts";
+import { traitsIn } from "./card.ts";
+import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
@@ -1044,6 +1046,7 @@ export class Desk {
     try {
       ({ reply, why, waiting, look } = JSON.parse(result.reply));
     } catch {}
+    if (typeof reply === "string") reply = this.proper(t, reply, fresh.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
     r.look = look === true && typeof reply === "string" ? true : undefined;
     const runId = r.run;
     r.previous = outcome === "ready" ? r.run : undefined;
@@ -1124,6 +1127,12 @@ export class Desk {
   }
   /** What a draft may know of the people it is for. */
   knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about); }
+  /** What must not be written to somebody: what the user calls them only when speaking to others. */
+  behind(_t: Pick<Target, "chat">, who: string): Behind | undefined { return behindOf(facts(this), traitsIn(this.db), who, now()); }
+  /** A draft with only such names as the people it answers may read. */
+  proper(t: Pick<Target, "chat" | "peer">, text: string, writers: readonly (string | undefined)[]): string {
+    return [...new Set([t.peer, ...writers])].reduce<string>((s, who) => (who === undefined ? s : corrected(s, this.behind(t, who))), text);
+  }
   private prompt(t: Target, text: string, earlier: string, trusted: boolean, writers: ReadonlySet<string>, notes: Recalled = { text: "", mark: "" }, style = chineseStyle(text + earlier)): string {
     const wish = this.get<string>("note:" + t.chat);
     return (
@@ -1172,6 +1181,7 @@ export class Desk {
       !history.includes(reply) &&
       (this.trusts(fresh, p.owner, chat) || commitmentHits(reply).length === 0) &&
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
+      fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
       passesChatCheck(reply, history) &&
       this.meets(p, reply, messages, fresh)
     );
@@ -1212,6 +1222,7 @@ export class Desk {
       if (outcome === "wait") return;
       let reply: unknown, why: unknown;
       try { ({ reply, why } = JSON.parse(result.reply)); } catch {}
+      if (typeof reply === "string") reply = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
       const usable = outcome !== "review" && (reply === null || typeof reply === "string");
       if (usable) {
         // Judged as of then: the user's own answer may be there already.

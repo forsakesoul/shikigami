@@ -104,6 +104,17 @@ test("another WeChat account is noticed before anything it shows is used, also w
   } finally { setSystemTime(); d.db.close(); }
 });
 
+test("pictures are asked for by id; an older wechat-use has none", async () => {
+  const asked: string[][] = [], api = (code: number) => new WechatApi("wechat-use", async (args) => {
+    asked.push([...args]);
+    return code ? { code, stdout: "", stderr: "错误：不认识的参数：--wxid" } : { code, stdout: JSON.stringify([{ username: LIN, avatar: "http://wx.qlogo.cn/a" }, { username: GROUP }, { username: "wxid_other", avatar: "http://wx.qlogo.cn/b" }]), stderr: "" };
+  }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1);
+  expect(await api(2).pictures(new Set([LIN]))).toBeUndefined();
+  expect(await api(0).pictures(new Set([LIN, GROUP]))).toEqual(new Map([[LIN, "http://wx.qlogo.cn/a"]]));
+  expect(asked.at(-1)!.slice(0, 3)).toEqual(["contacts", "--wxid", LIN + "," + GROUP]);
+  await expect(api(1).pictures(new Set([LIN]))).rejects.toThrow();
+});
+
 test("only people and groups can be picked", async () => {
   wechat.ready();
   expect((await wechat.candidates("person")).items.map((t) => t.chat)).toEqual([LIN]);

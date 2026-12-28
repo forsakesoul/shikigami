@@ -13,7 +13,7 @@ import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
-import { befriended, friends, privately, type FriendReader } from "./lark/friends.ts";
+import { befriended, friends, behindPrivately, privately, type FriendReader } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
@@ -135,8 +135,11 @@ export class WechatApi implements DeskApi {
   }
   /** Where the pictures of these contacts and groups are. Undefined: this wechat-use does not say. Of the others nothing is kept. */
   async pictures(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined> {
-    const rows = await this.rows("contacts", "-n", "10000");
-    if (!rows.some((x) => "avatar" in x)) return undefined;
+    const all = [...ids], rows: Record<string, unknown>[] = [];
+    for (let i = 0; i < all.length; i += 2000) {
+      try { rows.push(...(await this.rows("contacts", "--wxid", all.slice(i, i + 2000).join(",")))); }
+      catch (e) { if (e instanceof Error && e.message.endsWith("(exit 2)")) return undefined; throw e; } // it does not know --wxid yet
+    }
     return new Map(rows.flatMap((x) => (typeof x.username === "string" && ids.has(x.username) && typeof x.avatar === "string" && x.avatar !== "" ? [[x.username, x.avatar] as const] : [])));
   }
   private target(scope: Target["scope"], chat: unknown, name: unknown): Target[] {
@@ -248,6 +251,7 @@ export class WechatDesk extends Desk {
   /** Where people are noted; without it a draft knows nothing about them. */
   main?: Desk;
   /** The private side, in direct chats only: in a group it is nobody's business. */
+  override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
   override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
   /** Reads the chats of those the user named for it, beside the answers. */
   async study(main: Desk): Promise<void> {

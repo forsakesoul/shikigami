@@ -79,6 +79,8 @@ func (w *webbing) card(id string) {
 	now := func() desk.Known { return w.person(id) }
 	w.cardTop(id, func() string { return now().Name }, func() {
 		ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+			// What the user calls them stands beside the name, never instead of it.
+			ui.Text(func() string { return nicks(now()) }).Style(small, oneLine)
 			ui.For(func() []desk.Circle {
 				return slices.DeleteFunc(slices.Clone(circles[1:]), func(c desk.Circle) bool { return !now().In(c) })
 			}, func(c desk.Circle) desk.Circle { return c }, func(c desk.Circle) { pill(w.circleName(c), circleInk[c]) })
@@ -132,6 +134,19 @@ func (w *webbing) card(id string) {
 	})
 }
 
+// nicks are the names the user uses for somebody.
+func nicks(k desk.Known) string {
+	var out []string
+	for _, x := range k.Sides {
+		for _, what := range []string{"call", "mention"} {
+			if p := x.Of(what); p.Text != "" && p.Text != "-" && p.By != "once" && !slices.Contains(out, p.Text) {
+				out = append(out, p.Text)
+			}
+		}
+	}
+	return strings.Join(out, " / ")
+}
+
 // manners is what follows from the card.
 func (w *webbing) manners(k desk.Known) (out []string) {
 	r := w.T.Net.Rules
@@ -171,9 +186,9 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			}
 		})
-		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone"}
+		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention"}
 		if x.App == "lark" {
-			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "care"}
+			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "care"}
 		}
 		for _, what := range whats {
 			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
@@ -232,6 +247,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 		if p.To == "me" {
 			return t.Me
 		}
+		if p.Text == "-" {
+			return t.NoNick
+		}
 		return cmp.Or(names[p.Text], p.Text)
 	}
 	open := func() bool { return w.edit.Get() == mark }
@@ -241,7 +259,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 		}
 		return s.Transparent
 	})).Children(func() {
-		ui.DynamicOn(now, func(p desk.Part) {
+		// A part has a list, so it is compared by what it says.
+		ui.DynamicOn(func() string { return fmt.Sprintf("%+v", now()) }, func(string) {
+			p := ui.Untrack(now)
 			text := words(p)
 			ui.Row().Style(s.Align(s.Start)).Children(func() {
 				ui.ButtonBase().Label(label+" "+cmp.Or(text, t.Add)).Disabled(w.locked).Expanded(open).OnClick(func() {
@@ -261,6 +281,8 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 						from := t.By[p.By]
 						if !p.Sure {
 							e.Style(s.DottedUnderline(true), s.DecorationColor(gray), s.UnderlineOffset(3))
+						}
+						if !p.Sure && p.By != "once" {
 							from = t.Perhaps + from
 						}
 						if from != "" {
@@ -297,6 +319,15 @@ func (w *webbing) choices(label, what, key string, circle desk.Circle, p desk.Pa
 		switch {
 		case what == "boss":
 			w.bosses(label, key, p, set)
+		case what == "call" || what == "mention":
+			list := p.Also
+			if p.Text != "" && p.Text != "-" {
+				list = append([]string{p.Text}, list...)
+			}
+			for _, v := range list {
+				option(v, label+" "+v, p.Text == v && p.Sure, func() { set(v, "") })
+			}
+			option(t.NoNick, label+" "+t.NoNick, p.Text == "-", func() { set("-", "") })
 		case names != nil:
 			for _, v := range ordered(what) {
 				option(names[v], names[v], p.Text == v, func() { set(v, "") })

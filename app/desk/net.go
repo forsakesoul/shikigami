@@ -18,6 +18,7 @@ type Net struct {
 	// Pictures is where these files are on this Mac.
 	Pictures string
 	Org      Org
+	Nicks    []Nick
 }
 
 // Org is what follows from the little that is known of who reports to whom.
@@ -104,13 +105,24 @@ type Study struct {
 }
 
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,
-// and outside work relation, met or about.
+// call and mention (what the user calls them, to them and to others; "-" is
+// no nickname), and outside work relation, met or about.
 type Part struct {
 	What, Text string
 	Sure       bool
-	By         string // said, book, mac or read; a guess by rules: chart or title
-	To         string // the key of the boss
+	By         string   // said, book, mac, read or once (used only when it comes up again); a guess by rules: chart or title
+	To         string   // the key of the boss
+	Also       []string // other values that were found
 }
+
+// Nick is a nickname that could mean several people.
+type Nick struct {
+	Text string
+	Who  []string
+}
+
+// Which is a name without its scene: to their face, or to others?
+type Which struct{ Key, Name, Text string }
 
 type Duty struct {
 	Text string
@@ -142,6 +154,8 @@ const (
 	// NoteSettle answers a Settle: ID are the keys of those who report to the
 	// Person, Text of those who do not.
 	NoteSettle Verb = "pp-settle"
+	// NoteNick tells whom a Nick, the Text, means: the ID, or none of them.
+	NoteNick Verb = "pp-nick"
 )
 
 // Noted is what became of a change to the people.
@@ -150,6 +164,7 @@ type Noted struct {
 	Noted []struct{ Name, What, Text string }
 	// Unclear are the sentences that were not understood.
 	Unclear []string
+	Which   *Which
 }
 
 // Side returns the one of an account.

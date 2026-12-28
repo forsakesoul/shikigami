@@ -58,6 +58,8 @@ func TestConfirmGuess(t *testing.T) {
 
 func TestUnlink(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
 	b.click("林知夏")
 	b.click("拆开 微信")
 	if n := len(b.known("p1").Sides); n != 1 || b.known("wechat:p1w").ID == "" {
@@ -223,6 +225,47 @@ func TestSamePicture(t *testing.T) {
 	}
 }
 
+// What the user calls somebody is one thing to them and another to others.
+func TestNicknames(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	w := b.m.T.Net
+	of := func(key, what string) desk.Part { return b.m.owner(key).Side(key).Of(what) }
+	b.click("林知夏")
+	b.has("当面叫", "知夏", "跟别人提起", "小林")
+	b.click("跟别人提起 小林")
+	b.click("跟别人提起 林姐") // one that was found earlier
+	if p := of("p1", "mention"); p.Text != "林姐" || !p.Sure {
+		t.Errorf("%+v", p)
+	}
+	b.click("当面叫 知夏")
+	b.click("当面叫 " + w.NoNick)
+	if p := of("p1", "call"); p.Text != "-" {
+		t.Errorf("%+v", p)
+	}
+	b.has(w.NoNick)
+}
+
+func TestNicknameQuestions(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	w := b.m.T.Net
+	b.click("不是 纪南风")
+	b.has(w.WhoIs("小江"), "江迟", "苏木", w.Nobody)
+	b.m.told.Set(told{which: desk.Which{Key: "p4", Name: "白鹭", Text: "小白"}})
+	b.settle()
+	b.has("白鹭 · " + w.WhichWay("小白"))
+	b.click(w.ToOthers)
+	if p := b.m.owner("p4").Side("p4").Of("mention"); p.Text != "小白" {
+		t.Errorf("%+v", p)
+	}
+	if b.tt.HasText("白鹭 · " + w.WhichWay("小白")) {
+		t.Error("asked again")
+	}
+	b.click(w.Nobody)
+	if len(b.m.web().Nicks) != 0 {
+		t.Error("asked again")
+	}
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
@@ -247,7 +290,7 @@ func TestShots(t *testing.T) {
 		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
 		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
 		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
-		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"names", "zh-Hans", 0, 1320, 1060, "p1", 0, false}, {"names-dark", "zh-Hans", 0, 1320, 1060, "p1", 0, true}, {"names-ask", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-which", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-es", "es", 0, 1120, 1060, "p1", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
 	} {
 		at := pagePeople
 		if x.name == "home" || x.name == "home-dark" {
@@ -279,11 +322,22 @@ func TestShots(t *testing.T) {
 				b.settle()
 			}
 		}
+		if x.name == "names-ask" {
+			b.alter(func(s *desk.Snapshot) { n := *s.Net; n.Asks = nil; s.Net = &n })
+			b.settle()
+		}
+		if x.name == "names-which" {
+			b.m.told.Set(told{which: desk.Which{Key: "p4", Name: "白鹭", Text: "小白"}})
+			b.settle()
+		}
 		if x.name == "session-list" {
 			b.click("列表")
 		}
 		if x.who != "" {
 			b.click(b.known(x.who).Name)
+			if x.name == "names" {
+				b.click("跟别人提起 小林")
+			}
 			if x.name == "staff-card" {
 				b.settle()
 				b.click(b.m.T.Net.Parts["boss"] + " " + b.known(x.who).Side(x.who).Of("boss").Text)
