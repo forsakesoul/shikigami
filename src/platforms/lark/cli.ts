@@ -42,7 +42,10 @@ import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
-import { nearOf, whoLines } from "./know.ts";
+import { nearOf, projectAliases, whoLines } from "./know.ts";
+import { lastTyped, pickTopic, type Room } from "./topic.ts";
+import { readSent } from "./sent-log.ts";
+import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { partyMessages } from "./party/i18n.ts";
@@ -104,6 +107,15 @@ export function larkWake(lang: Locale): WakeCli {
       return me !== undefined && m !== undefined && wakesUs(msg, m, me, new Set([...p.mine, ...Object.keys(state.senders ?? {})]), [ids.bot].flat()[0]) !== null;
     },
     roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
+    topic: async (env, m, typed, follower) => {
+      if (readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
+      const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [follower], sure: true });
+      if (live === null) return null;
+      const rooms = new Map<string, Room>();
+      for (const [address, owner] of live) { const cwd = places.get(address); if (cwd !== undefined && owner !== "") rooms.set(owner, { owner, cwd }); }
+      const at = lastTyped(env);
+      return pickTopic([m.content ?? "", typed.content ?? ""], live.get(follower.toLowerCase()) ?? follower, [...rooms.values()], (owner) => at.get(owner.toLowerCase()) ?? 0, projectAliases(env));
+    },
     about: (env, m, told) => whoLines(env, m.sender?.id && m.sender.sender_type !== "app" ? [m.sender.id] : [], told, lang),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
     patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },

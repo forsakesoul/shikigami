@@ -1,6 +1,6 @@
 import { firstWord, replyStyle } from "../../reply-style.ts";
 import { lateLine, sentAt } from "../../local-time.ts";
-import type { AlsoHere, NoteText } from "../../wake.ts";
+import type { AlsoHere, NoteText, Topic } from "../../wake.ts";
 import type { Locale } from "../../i18n.ts";
 import { wakeMessages, type WakeNames } from "../../i18n-wake.ts";
 const also = (others: readonly AlsoHere[]): string => others.map((x) => x.owner + " (" + x.id + sentAt(x.at).replace(/^ \(/, ", ").replace(/\)$/, "") + ")").join(", ");
@@ -48,6 +48,8 @@ const en = {
   whole: (chat: string) => "This whole direct chat is yours. Report only what matters. When it is settled: shikigami lark unwatch " + chat,
   mayBe: (others: readonly AlsoHere[], id: string) => "Perhaps not for you: nothing in it answers a message of yours, and you were woken because you follow this chat. Also wrote here lately: " + also(others) + ". Check whose it is before you answer. If it is theirs: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
   senderGone: (owner: string) => "The message it answers was sent by " + owner + ", which is closed. Read the chat before you answer." + (reopen(owner) ? " The user can open that session again: shikigami open " + reopen(owner) : ""),
+  picked: (project: string | undefined, follower: string, id: string, chat: string) => "It answers something the user typed there themselves" + (project === undefined ? ", and goes on with the matter you were woken for before" : ", about " + project + ". You are the session of that project the user typed in last") + ". You do not follow this chat (" + follower + " does), so read first what was said: shikigami lark party read " + chat + " --limit 20. Not yours: shikigami lark pass " + id + " --to " + follower + " --note '…'",
+  byHand: (others: Topic["others"], id: string) => "It answers something the user typed there themselves, not a message of yours, so it may be about another matter." + (others.length > 0 ? " Could be for: " + others.map((x) => x.owner + " (" + x.project + ")").join(", ") + "." : "") + " Check before you answer. If another session works on it (ocs who): shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<address>") + " --note '…'",
   viaGroup: (owner: string) => owner + " follows this group; you were woken because this answers what you sent. Only shikigami lark party send reaches Lark; the ocs Reply line below does not.",
   suggest: (chat: string) => "You follow several chats and this one is getting long. A session of its own can take all of it, and you are no longer woken for each message: shikigami lark handoff " + chat + " --spawn --brief <file with what it needs to know>   (an open session: --to <address>). This is said once.",
   reminder: (ids: string[], as: string) => [
@@ -123,6 +125,8 @@ const zh: typeof en = {
   whole: (chat) => "这个私聊整个归你，只回报关键的事。事情办完后：shikigami lark unwatch " + chat,
   mayBe: (others, id) => "这条可能不归你：它没有回你发的消息，叫醒你只因为这个聊天由你跟进。近期在这里发过话的还有：" + also(others) + "。先确认归谁再回。归对方就转过去：shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
   senderGone: (owner) => "它回的那条是 " + owner + " 发的，那个会话已经关了。先看聊天记录再回。" + (reopen(owner) ? "用户可以把它找回来：shikigami open " + reopen(owner) : ""),
+  picked: (project, follower, id, chat) => "对方回的是用户亲手打的话，" + (project === undefined ? "接着刚才叫你来的那件事" : "说的是 " + project + "，这个项目里用户最近在你这个会话打过字") + "。这个聊天平时由 " + follower + " 跟进，你没看过前文，先看再回：shikigami lark party read " + chat + " --limit 20。不归你就转过去：shikigami lark pass " + id + " --to " + follower + " --note '…'",
+  byHand: (others, id) => "对方回的是用户亲手打的话，不是你发的，可能是另一件事。" + (others.length > 0 ? "可能归：" + others.map((x) => x.owner + "（" + x.project + "）").join("、") + "。" : "") + "先确认再回。归别的会话（ocs who 能查）就转过去：shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<地址>") + " --note '…'",
   viaGroup: (owner) => "这个群由 " + owner + " 跟进，叫醒你是因为这条回的是你发的消息。只有 shikigami lark party send 能发到飞书，下面 ocs 的 Reply 那行不行。",
   suggest: (chat) => "你已经盯着好几处，这个私聊又聊长了。可以整个交给一个专门的会话，之后不会每条都叫醒你：shikigami lark handoff " + chat + " --spawn --brief <写了背景的文件>   （交给已开着的会话用 --to <地址>）。这句只提一次。",
   reminder: (ids, as) => [
@@ -174,6 +178,8 @@ const ja: typeof en = {
   whole: en.whole,
   mayBe: (others, id) => "あなた宛てではないかもしれません。あなたのメッセージへの返信ではなく、このチャットを担当しているため起こされました。最近ここに書いたほかのセッション: " + also(others) + "。返信する前に誰の件か確認してください。相手の件なら: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
   senderGone: (owner) => "返信先のメッセージを送ったのは " + owner + " ですが、そのセッションは閉じています。チャットを読んでから返信してください。" + (reopen(owner) ? "ユーザーは shikigami open " + reopen(owner) + " で開き直せます。" : ""),
+  picked: (project, follower, id, chat) => "ユーザー本人が打ったメッセージへの返信です。" + (project === undefined ? "先ほどあなたが起こされた件の続きです" : project + " の件で、このプロジェクトでユーザーが最後に入力したのがあなたのセッションです") + "。このチャットの担当は " + follower + " なので、先に経緯を読んでください: shikigami lark party read " + chat + " --limit 20。あなたの件でなければ: shikigami lark pass " + id + " --to " + follower + " --note '…'",
+  byHand: (others, id) => "あなたのメッセージではなく、ユーザー本人が打ったメッセージへの返信です。別の件かもしれません。" + (others.length > 0 ? "候補: " + others.map((x) => x.owner + "（" + x.project + "）").join("、") + "。" : "") + "確認してから返信してください。ほかのセッションの件なら（ocs who で確認）: shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<アドレス>") + " --note '…'",
   viaGroup: (owner) => "このグループの担当は " + owner + " です。あなたが送ったメッセージへの返信なので、あなたを起こしました。Lark に届くのは shikigami lark party send だけです。下の ocs の Reply 行では届きません。",
   suggest: en.suggest,
   usage: "使い方: shikigami lark send|reply [--to <アドレス>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply のオプション>\n" +
@@ -212,6 +218,8 @@ const es: typeof en = {
   whole: en.whole,
   mayBe: (others, id) => "Quizá no sea para ti: no responde a ningún mensaje tuyo y te ha despertado porque sigues este chat. También han escrito aquí hace poco: " + also(others) + ". Comprueba de quién es antes de responder. Si es suyo: shikigami lark pass " + id + " --to " + others[0]!.owner + " --note '…'",
   senderGone: (owner) => "El mensaje al que responde lo envió " + owner + ", que está cerrada. Lee el chat antes de responder." + (reopen(owner) ? " El usuario puede volver a abrir esa sesión: shikigami open " + reopen(owner) : ""),
+  picked: (project, follower, id, chat) => "Responde a algo que escribió el propio usuario" + (project === undefined ? " y sigue con el asunto por el que se te despertó antes" : ", sobre " + project + ". Eres la sesión de ese proyecto en la que el usuario escribió por última vez") + ". Este chat lo sigue " + follower + ", así que lee antes lo que se dijo: shikigami lark party read " + chat + " --limit 20. Si no es tuyo: shikigami lark pass " + id + " --to " + follower + " --note '…'",
+  byHand: (others, id) => "Responde a algo que escribió el propio usuario, no a un mensaje tuyo, así que puede ser otro asunto." + (others.length > 0 ? " Podría ser de: " + others.map((x) => x.owner + " (" + x.project + ")").join(", ") + "." : "") + " Compruébalo antes de responder. Si es de otra sesión (ocs who): shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<dirección>") + " --note '…'",
   viaGroup: (owner) => owner + " sigue este grupo; te ha despertado porque responde a lo que enviaste. Solo shikigami lark party send llega a Lark; la línea Reply de ocs de abajo no.",
   suggest: en.suggest,
   usage: "uso: shikigami lark send|reply [--to <dirección>] [--for <30m|8h|7d>] [--wide] [--once] -- <opciones de lark-cli im +messages-send|+messages-reply>\n" +

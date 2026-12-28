@@ -628,6 +628,10 @@ export const nearOf = (env: NodeJS.ProcessEnv, now = Date.now()): ReadonlyMap<st
 /** The same for a draft of the service. */
 export const nearHere = (desk: Desk, who: string, now = Date.now()): boolean | undefined => { const n = cardOf(traitsIn(desk.db), who, now).near; return n?.firm ? n.text === "yes" : undefined; };
 
+/** The other names of each project, for whatever runs outside the on-call service. */
+export const projectAliases = (env: NodeJS.ProcessEnv): Record<string, string[]> =>
+  outside(env, (_list, _traits, db) => { const row = db.query("select v from local where k='projects'").get() as { v: string } | null; return (row && (JSON.parse(row.v) as Projects | null)?.also) ?? {}; }) ?? {};
+
 /** For the group wakes, which run outside the on-call service. */
 export function knows(env: NodeJS.ProcessEnv): boolean {
   const path = join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall", "desk.sqlite");
