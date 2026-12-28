@@ -19,7 +19,7 @@ import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiType
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
   noteRefused, looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
-  guidance, noteReaction, setLabel,
+  guidance, meantBy, noteReaction, setLabel,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
 
@@ -59,7 +59,7 @@ export function terminalConfirm(question: string, env: NodeJS.ProcessEnv = proce
 /** Wake-note wording for pollParty. */
 export function partyNoteText(lang: Locale): PartyNoteText {
   const P = partyMessages(lang);
-  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn,
+  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords,
     silent: P.partySilent, only: P.partyOnly, onlyTrusted: P.partyOnlyTrusted, person: P.partyPerson, know: P.partyKnow, whose: P.partyWhose, lang, quoted: larkMessages(lang).quoted, decided: P.partyDecided,
     quiet: P.partyQuiet, unmarked: P.partyUnmarked, marked: P.partyMarked, brief: P.partyBrief, personAgain: P.partyPersonAgain, digest: P.partyDigest,
     batch: P.partyBatch, item: P.partyItem, more: P.partyMore };
@@ -67,7 +67,7 @@ export function partyNoteText(lang: Locale): PartyNoteText {
 
 /** What each command takes. The only list: ../cli.ts leaves the flags of `party` to it. */
 export const PARTY_FLAGS: Record<string, string[]> = {
-  new: ["to", "with", "keep", "all", "bots", "from-app"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix"], status: [], rules: [], label: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
+  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
 };
 
 /** `shikigami lark party …`: a Lark group to work through one issue, each person (and their agent) as themselves. */
@@ -104,6 +104,9 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (parsed.flags.has("bots") && fromApp !== undefined) throw new Error(L.partyBotsBoth);
   if (fromApp === true || (typeof fromApp === "string" && !fromApp.split(",").every((x) => /^cli_[A-Za-z0-9]{6,32}$/.test(x.trim())))) throw new Error(L.partyBadApp);
   const bots: "all" | string[] | undefined = parsed.flags.has("bots") ? "all" : typeof fromApp === "string" ? [...new Set(fromApp.split(",").map((x) => x.trim()))] : undefined;
+  // --words: what also wakes, such as a project's name or a commit id (#144).
+  const given = parsed.flags.get("words"), wakeOn = typeof given === "string" ? [...new Set(given.split(/[,，]/).map((x) => x.trim()).filter((x) => x !== ""))] : undefined;
+  if (given !== undefined && (wakeOn === undefined || wakeOn.length === 0 || wakeOn.length > 20 || wakeOn.some((x) => [...x].length < 2 || [...x].length > 60))) throw new Error(L.partyBadWords);
   if (action !== "new") {
     const chat = rest[1];
     if (rest.length < 2 || chat === undefined || !CHAT_ID_RE.test(chat)) throw new Error(L.usage);
@@ -184,7 +187,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const chat = String(created.data.chat_id ?? "");
     if (!CHAT_ID_RE.test(chat)) throw new Error(L.partyCreateFailed("no chat_id"));
     const users = await groupUsers(run, chat, L);
-    const { member } = joinParty({ chat, owner, cursor: -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, title, keep, all, bots }, env);
+    const { member } = joinParty({ chat, owner, cursor: -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, title, keep, all, words: wakeOn, bots }, env);
     await writeGuide(run, chat, title, L, env);
     console.log(L.partyCreated(title, chat, invite.map((u) => u.name).join(", ") || "-", owner));
     if (typeof created.data.share_link === "string") console.log("  " + created.data.share_link);
@@ -202,7 +205,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const current=party(readState(env)).members.find(m=>m.chat===chat);
     if(current && current.owner!==owner&&!parsed.flags.has("takeover"))
       throw Error(L.partyTaken(current.owner));
-    if(current&&current.owner===owner&&!["allow-peer","keep","mention-only","all","reaction","bots","from-app"].some(k=>parsed.flags.has(k))){
+    if(current&&current.owner===owner&&!["allow-peer","keep","mention-only","all","reaction","bots","from-app","words"].some(k=>parsed.flags.has(k))){
       console.error(L.partyAlready);
       await core.reportPoller();await core.followed?.(run, chat);return;
     }
@@ -212,9 +215,10 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const listed = parseLarkJson(await run(["im", "+chat-messages-list", "--chat-id", chat, "--as", "user", "--order", "desc", "--page-size", "1", "--no-reactions", "--format", "json"]));
     if (!listed.ok) throw new Error(L.lookupFailed(chat, listed.error.message || listed.error.type));
     const top = Number(((listed.data.messages as LarkMessage[] | undefined) ?? [])[0]?.message_position);
-    const { member, previous } = joinParty({ chat, owner, allowPeer,takeover:parsed.flags.has("takeover"), cursor: Number.isFinite(top) ? top : -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, keep, mentionOnly, all, bots }, env);
+    const { member, previous } = joinParty({ chat, owner, allowPeer,takeover:parsed.flags.has("takeover"), cursor: Number.isFinite(top) ? top : -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, keep, mentionOnly, all, words: wakeOn, bots }, env);
     if (previous !== null) { console.error(L.partyTakenOver(previous)); core.dropHeld?.(chat); }
     console.error(L.partyJoined(chat, member.owner, member.keep === true, member.mentionOnly === true, member.all === true));
+    if (member.words !== undefined) console.error(L.partyWordsSet(member.words.join(", ")));
     afterJoin(member, L, env, core);
     await core.reportPoller();
     await core.followed?.(run, chat);
@@ -313,8 +317,10 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     if (replyTo !== undefined || !party(s).sent.includes(fix)) throw new Error(L.partyFixWhat);
     if (s.handled.includes("fixed:" + fix)) throw new Error(L.partyFixOnce);
   }
+  // What the user told this session to send now goes out while the group is otherwise theirs (#147). A pause stays a pause.
+  const soon = fix !== undefined || parsed.flags.has("now");
   // Before the checks: a text nobody may send now need not be written anew first.
-  const quiet = away(readState(env), chat, me, L, fix !== undefined);
+  const quiet = away(readState(env), chat, me, L, soon);
   if (quiet !== undefined && !parsed.flags.has("check")) throw new Error(quiet);
   const words = rest.slice(2);
   const body = words.length === 1 && words[0] === "-" ? readFileSync(0, "utf8").replace(/\n+$/, "") : words.join(" ");
@@ -326,7 +332,6 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const users = await groupUsers(run, chat, L);
   const converted = withMentions(body, users);
   if (!converted.ok) throw new Error(L.partyAmbiguous(converted.name, converted.candidates.map((u) => u.name + " " + u.id).join(", ")));
-  if (converted.unknown.length > 0) console.error(L.partyUnknownNames(converted.unknown.join(", ")));
   const approvedReply = replyTo !== undefined && party(readState(env)).approved.includes(replyTo);
   const trusted = party(readState(env)).members.find((m) => m.chat === chat)?.trusted !== undefined;
   let slop: string[] | null = null;
@@ -351,6 +356,8 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const promised = commitmentHits(body).length > 0;
   const toTrusted = promised && !trusted && !approvedReply && (await agreed(run, chat, replyTo, readTrusted(env, me)));
   const refusals = sendRefusals(body, { ask: parsed.flags.has("ask"), approved: approvedReply || trusted || toTrusted, slop, names: selfNames(me, users, await contactLookup) }, L);
+  // Sent as plain text, the name would reach nobody, and it is easy to miss that (#143).
+  if (converted.unknown.length > 0) refusals.push(L.partyUnknownNames([...new Set(converted.unknown)].map((n) => { const like = meantBy(n, users); return "@" + n + (like.length > 0 ? " (" + like.map((x) => "@" + x).join(", ") + "?)" : ""); }).join(", ")));
   if (sameWords(body, (await recentLookup).own.map((m) => m.content!))) refusals.push(L.partySameWords(body.trim()));
   // Asking others for something: say first why, and to somebody the user answers to only after the user has seen it.
   const requests = requestHits(body), checked = flag("checked")?.trim() ?? "", need = flag("need")?.trim() || checked;
@@ -378,12 +385,12 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const held = await core.hold({ chat, title: party(readState(env)).members.find((m) => m.chat === chat)?.title ?? chat, text: body });
     if (!held.go) { console.error(L.partyHeld(held.id, upward ? "up" : shown ? "tag" : "chat")); process.exitCode = 4; return; }
   }
-  const snap = readState(env), late = away(snap, chat, me, L, fix !== undefined);
+  const snap = readState(env), late = away(snap, chat, me, L, soon);
   if (late !== undefined) throw new Error(late); // the user wrote or paused meanwhile
   if (replyTo && control(snap)?.jobs[chat]?.ids.includes(replyTo)) throw new Error(L.partyStoodIn);
   let by = "";
   if (replyTo !== undefined) { try { by = core.resolveOwner(undefined); } catch { /* not in a session: one reply per message */ } }
-  if(replyTo&&!reserveReply(env,chat,me,replyTo,by))throw Error(L.partyClaimed(replyTo));
+  if(replyTo&&!reserveReply(env,chat,me,replyTo,by,soon))throw Error(L.partyClaimed(replyTo, readState(env).handled.find((k) => k.startsWith("answered:" + replyTo + "@"))?.split("@")[1]));
   const member = party(readState(env)).members.find((m) => m.chat === chat);
   const budget = beginSend(chat, env);
   // After beginSend: from there on the group cannot move, so no draft of an old session slips out.
@@ -699,7 +706,7 @@ function watching(m: PartyMember, state: LarkState, L: PartyMessages): string {
   return h?.owner === m.owner && h.state === "offline" ? L.partyStateGone : L.partyStateOn;
 }
 export function memberLine(m: PartyMember, sends: number, L: PartyMessages, promises = 0, loop = false, state?: LarkState): string {
-  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "",
+  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "", m.words !== undefined ? "--words " + m.words.join(",") : "",
     m.bots !== undefined ? L.partyBotsTag(m.bots) : "", m.keep === true ? L.partyKeep : L.partyActive(new Date(m.active).toLocaleString()),
     m.trusted !== undefined ? L.partyTrustedTag + (promises > 0 ? "  " + L.partyPromisesTag(promises) : "")
       : loop ? L.partyLoopStopped : sendLimit(m) === Infinity ? "" : sends >= sendLimit(m) ? L.partyLoopPaused(sendLimit(m), hourlyGuard(m)) : L.partyLoop(sends, sendLimit(m))].filter((s) => s !== "").join("  ");

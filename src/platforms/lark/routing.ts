@@ -12,6 +12,8 @@ export type Assignment = {
   since: number;
   key: string;
   epoch: string;
+  /** When on-call took the first of these messages. */
+  at?: number;
 };
 type Binding = { owner: string; chat: string; title?: string };
 export type Health = {
@@ -169,6 +171,16 @@ export function probe(
     project: project ?? previous?.project,
   });
 }
+/** On-call gave these messages up. Unless it wrote there since it took them, they have no answer, and a session may reply to them (#146). */
+export function giveUp(s: WakeState, chat: string): void {
+  const c = control(s), job = c?.jobs[chat];
+  if (!c || !job) return;
+  if (job.at !== undefined && (c.out[chat]?.at ?? 0) < job.at) {
+    const free = new Set(job.ids.map((id) => "answered:" + id));
+    s.handled = s.handled.filter((k) => !free.has(k));
+  }
+  delete c.jobs[chat];
+}
 export const digest = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 export function markHuman(
@@ -195,7 +207,7 @@ export function markHuman(
   if (now - said >= REST_MS) return; // read late: they are long done
   if (!c.held.includes(chat)) c.held.push(chat);
   c.spoke = { ...c.spoke, [chat]: { at: said, id } };
-  delete c.jobs[chat];
+  giveUp(s, chat);
 }
 export function enqueue(
   s: WakeState,
@@ -222,6 +234,7 @@ export function enqueue(
     key: ids.at(-1)!,
     since: Math.max(c.since, prev?.since ?? now - 600000),
     epoch: c.epoch,
+    at: prev?.owner === m.owner ? prev.at : now,
   };
   s.handled.push(
     ...ids,
@@ -239,7 +252,7 @@ export function reserveReply(
   parent: string,
   /** The session that wants to reply. It may add to its own answer (#36). */
   by = "",
-  /** A correction of the session's own message goes out while the user is writing. */
+  /** A correction of the session's own message, or what the user told it to send now, goes out while they are writing. */
   fix = false,
 ) {
   return updateState(env, (s) => {

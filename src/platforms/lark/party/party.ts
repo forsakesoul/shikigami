@@ -65,6 +65,8 @@ export interface PartyMember {
   mentionOnly?: boolean;
   /** Wake on every message people of our tenant post in the group, not only @-mentions of us and replies to us. */
   all?: boolean;
+  /** Words that wake like an @-mention does, whoever the message is for (`--words`). */
+  words?: string[];
   /** When the user marked the group trusted (`party trust <chat> on`, confirmed in their own terminal): no loop guard,
    * no commitment check, no "--ask and wait" in the wake. The stop-slop and own-name checks stay. */
   trusted?: number;
@@ -248,8 +250,20 @@ export function wakesUs(message: LarkMessage, member: PartyMember, selfUser: str
   if (mentionsOf(message).some((x) => x.id === selfUser)) return "mention";
   const replyTo = message.reply_to ?? null;
   if (replyTo !== null && mine.has(replyTo)) return "reply";
+  if (wordsIn(message, member).length > 0) return "message";
   if (member.mentionOnly === true) return null;
   return member.all === true ? "message" : null;
+}
+
+/** The words this session asked for that are in the message. */
+export function wordsIn(message: LarkMessage, member: PartyMember | undefined): string[] {
+  const text = plainText(message).toLowerCase();
+  // A Latin word or an id stands alone: "api" is not in "rapid". Chinese has no spaces to go by.
+  return (member?.words ?? []).filter((w) => {
+    const word = w.toLowerCase(), edge = (c: string | undefined, by: string) => c === undefined || !/[a-z0-9]/.test(c) || !/[a-z0-9]/.test(by);
+    for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + 1)) if (edge(text[i - 1], word[0]!) && edge(text[i + word.length], word.at(-1)!)) return true;
+    return false;
+  });
 }
 
 export interface PartyNoteText {
@@ -289,6 +303,8 @@ export interface PartyNoteText {
   duties?: string;
   /** What our last messages there all did, so that the next one does not. */
   worn?: (x: { many: boolean; open: string[]; close: string[] }) => string;
+  /** The message came because of these words. */
+  words?: (words: string) => string;
   lang?: Locale;
   quoted: string;
   /** Header of the wake for a decided ask. */
@@ -559,8 +575,8 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
 /** Do all of these ask nothing of us? */
 function canKeep(deps: PartyPollDeps, chat: string, batch: readonly Kept[], self: string): boolean {
   if (!deps.digestMs || batch.length === 0) return false;
-  const p = party(readState(deps.env));
-  return batch.every(({ message: m, kind }) => kind === "message" && !pressing({ text: plainText(m), from: m.sender?.id,
+  const p = party(readState(deps.env)), member = p.members.find((x) => x.chat === chat);
+  return batch.every(({ message: m, kind }) => kind === "message" && wordsIn(m, member).length === 0 && !pressing({ text: plainText(m), from: m.sender?.id,
     toOthers: mentionsOf(m).some((x) => x.id?.startsWith("ou_") && x.id !== self) || typeof m.reply_to === "string" }, p.names ?? [], p.waits?.[chat], deps.now()));
 }
 /** In the state file, so that they are there after a restart and for whichever session follows the group then. */
@@ -590,13 +606,16 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
   const { env, now } = deps, chat = member.chat, state = readState(env), open = party(state).unanswered?.[chat];
   if (open === undefined || deps.text.remind === undefined) return;
   const drop = () => updateState(env, (s) => { const u = party(s).unanswered; if (u?.[chat]?.id !== open.id) return false; delete u[chat]; return true; });
-  const said = listed.some((m) => m.sender?.id === self && m.deleted !== true && (num(m.message_position) ?? -1) > open.pos);
+  // A reply in the topic under it has no place in the group's own list.
+  const under = (m: LarkMessage) => ((m as TopicMessage).thread_replies ?? []).some((r) => r.sender?.id === self && r.deleted !== true && r.message_id !== m.message_id && (m.message_id === open.id || r.reply_to === open.id));
+  const said = listed.some((m) => (m.sender?.id === self && m.deleted !== true && (num(m.message_position) ?? -1) > open.pos) || under(m));
   if (said || open.owner !== member.owner || held(state, chat, self, now()) || now() - open.at > REMIND_UNTIL_MS ||
     ["answered:", "reacted:"].some((k) => state.handled.includes(k + open.id)) || listed.some((m) => m.message_id === open.id && m.deleted === true)) { drop(); return; }
   const others = listed.some((m) => m.deleted !== true && m.sender?.id !== undefined && m.sender.id !== self && m.sender.id !== open.by && (num(m.message_position) ?? -1) > open.pos &&
     (m.reply_to === open.id || open.others?.includes(m.sender.id) === true));
   if (others) { drop(); return; }
-  if (now() - open.at < ANSWER_MS) return;
+  const sending = party(state).pending[chat];
+  if (now() - open.at < ANSWER_MS || (sending !== undefined && now() - sending < PENDING_MS)) return; // the answer is on its way
   if (open.refused !== true && (deps.rested?.(member.owner) ?? 0) > open.at) { drop(); return; }
   try {
     const found = parseLarkJson(await deps.run(["im", "reactions", "list", "--as", "user", "--params", JSON.stringify({ message_id: open.id, page_size: 50 }), "--format", "json"]));
@@ -811,8 +830,9 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const rules = "rules" + (member.trusted !== undefined ? "+trusted" : "") + (member.label === true ? "+label" : ""), hint = "hint:" + member.chat;
   const brief = deps.text.brief !== undefined && said.includes(rules), hinted = said.includes(hint) ? undefined : investigationHint(member.chat, deps.env);
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
+  const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const code = await deps.deliver(member.owner, partyBatchNote(items, member, text, brief, people, kept), kept);
   const retry = code === null || code === 1;
@@ -849,7 +869,7 @@ function forgetChat(p: PartyState, chat: string): void {
   delete p.cursors[chat]; delete p.polled[chat]; delete p.heard?.[chat]; delete p.sends[chat]; delete p.pending[chat]; delete p.times[chat]; delete p.reacts[chat]; delete p.emojis?.[chat]; delete p.settle[chat]; delete p.turns?.[chat]; delete p.stopped?.[chat]; delete p.topics?.[chat]; delete p.unanswered?.[chat]; delete p.later?.[chat]; delete p.waits?.[chat]; delete p.shapes?.[chat];
 }
 
-export interface JoinInput { allowPeer?:string; takeover?:boolean; chat: string; owner: string; cursor: number; tenant: string | null; title?: string; keep?: boolean; mentionOnly?: boolean; all?: boolean; bots?: "all" | string[] }
+export interface JoinInput { allowPeer?:string; takeover?:boolean; chat: string; owner: string; cursor: number; tenant: string | null; title?: string; keep?: boolean; mentionOnly?: boolean; all?: boolean; words?: string[]; bots?: "all" | string[] }
 
 /** Bind this machine's session for the group (one per group, explicit transfers only). */
 export function joinParty(input: JoinInput, env: NodeJS.ProcessEnv, now = Date.now()): { member: PartyMember; previous: string | null } {
@@ -865,6 +885,7 @@ export function joinParty(input: JoinInput, env: NodeJS.ProcessEnv, now = Date.n
       ...(input.allowPeer?{allowPeer:input.allowPeer}:{}),
       ...(input.title !== undefined ? { title: input.title } : old?.title !== undefined ? { title: old.title } : {}),
       ...(input.keep === true ? { keep: true } : {}), ...(input.mentionOnly === true ? { mentionOnly: true } : {}), ...(input.all === true ? { all: true } : {}),
+      ...(input.words !== undefined ? { words: input.words } : {}),
       ...(input.bots !== undefined ? { bots: input.bots } : {}),
       // The limit is the user's setting for the group, whichever session answers there.
       ...(old?.limit !== undefined ? { limit: old.limit } : {}),
@@ -1012,6 +1033,7 @@ export function endSend(chat: string, outcome: { id: string } | "failed" | "unkn
     if (outcome === "failed") { p.sends[chat] = Math.max(0, (p.sends[chat] ?? 1) - 1); p.times[chat]?.pop(); return; }
     p.sent = [...p.sent, outcome.id].slice(-KEEP);
     p.mine = [...p.mine, outcome.id].slice(-KEEP);
+    delete p.unanswered?.[chat]; // the group's list may have been read just before
     const m = p.members.find((x) => x.chat === chat);
     if (m !== undefined) m.active = now;
   });
@@ -1023,6 +1045,7 @@ export function noteReaction(chat: string, id: string, emoji: string, env: NodeJ
   return updateState(env, (state) => {
     const p = party(state);
     if (!state.handled.includes("reacted:" + id)) state.handled.push("reacted:" + id);
+    delete p.unanswered?.[chat]; // also on another message of the same wake
     p.reacts[chat] = [...(p.reacts[chat] ?? []).filter((t) => now - t < ALL_WINDOW_MS), now];
     const last = [...(p.emojis?.[chat] ?? []), emoji].slice(-3);
     p.emojis = { ...p.emojis, [chat]: last };
@@ -1047,6 +1070,12 @@ export function recordPromise(promise: PartyPromise, env: NodeJS.ProcessEnv): vo
 }
 
 export interface GroupUser { id: string; name: string }
+
+/** Members somebody may have meant by a name that is nobody's: they share a part of it. */
+export function meantBy(word: string, users: readonly GroupUser[]): string[] {
+  const w = word.toLowerCase(), long = (s: string) => [...s].length >= 2;
+  return [...new Set(users.filter((u) => u.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((part) => long(part) && (w.startsWith(part) || (long(w) && part.startsWith(w))))).map((u) => u.name))].slice(0, 5);
+}
 
 /** Lark text with "@name" turned into real mentions. Exact, case-insensitive names; ambiguous names refuse. */
 /** `text`: Lark open-API text with <at> tags. `plain`: the same with each mention as plain "@name", for a channel
@@ -1077,7 +1106,7 @@ export function withMentions(body: string, users: readonly GroupUser[]): { ok: t
     const name = names.find((n) => rest.toLowerCase().startsWith(n.toLowerCase()) && !/[\p{L}\p{N}_]/u.test(rest[n.length] ?? " "));
     if (name === undefined) {
       const word = /^[\p{L}\p{N}_.-]+/u.exec(rest)?.[0];
-      if (word !== undefined) unknown.push(word);
+      if (word !== undefined && rest[word.length] !== "/") unknown.push(word); // not a package such as @types/node
       out.push(ch); plain.push(ch); i++; continue;
     }
     const candidates = users.filter((u) => u.name.toLowerCase() === name.toLowerCase());

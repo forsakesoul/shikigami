@@ -51,7 +51,7 @@ import { background, careOf, knowStatus, larkReader, learn, reviewed } from "./k
 import { passesChatCheck } from "../../chat-check.ts";
 import { replyStyle } from "../../reply-style.ts";
 import { invoke } from "../../invoke.ts";
-import { binding, control, held, isAnswer, publish } from "./routing.ts";
+import { binding, control, giveUp, held, isAnswer, publish } from "./routing.ts";
 import { handed, UNREAD_MS } from "./absent-holder.ts";
 import { canWait, deaf, handedTo, updateState, readState, type WakeState } from "../../wake.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
@@ -1177,8 +1177,9 @@ export class Desk {
         ) {
           updateState(process.env, (s) => {
             const ctrl = control(s);
-            if (ctrl?.jobs[job.chat]?.key === job.key)
-              delete ctrl.jobs[job.chat];
+            if (ctrl?.jobs[job.chat]?.key !== job.key) return;
+            if (["silent", "superseded", "handoff", "skip"].includes(old.status)) giveUp(s, job.chat);
+            else delete ctrl.jobs[job.chat];
           });
           continue;
         }

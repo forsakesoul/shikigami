@@ -1,5 +1,6 @@
 // What the check of a draft will hold against it, told with the wake, so that the first draft can already be right.
 // The check itself (stop-slop's IM10: the same shape as our last messages) stays what decides.
+import { LINK } from "../../../chat-check.ts";
 import { unmark } from "../mark.ts";
 import type { LarkMessage } from "../chat.ts";
 
@@ -9,7 +10,8 @@ const KEPT = 10, LONG = 20;
 
 export function shapeOf(m: LarkMessage): Shape | null {
   if (typeof m.message_id !== "string" || typeof m.content !== "string" || m.deleted === true || (m.msg_type !== undefined && m.msg_type !== "text" && m.msg_type !== "post")) return null;
-  const text = unmark(m.content), letters = (s: string) => [...s.replace(/[^\p{L}\p{N}]/gu, "")];
+  // A link first is where it belongs, not a way of writing (#148).
+  const text = unmark(m.content).replace(LINK, ""), letters = (s: string) => [...s.replace(/[^\p{L}\p{N}]/gu, "")];
   const said = letters(text.trim().replace(/^(?:@\S+\s+)+/, "")), all = letters(text);
   if (said.length < LONG || !/\p{Script=Han}/u.test(text)) return null;
   return { id: m.message_id, open: said.slice(0, 4).join(""), close: all.slice(-4).join(""), many: text.split("\n").filter((l) => l.trim() !== "").length >= 3 };

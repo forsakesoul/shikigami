@@ -61,6 +61,10 @@ export interface Watch {
   /** A one-to-one chat: every later message from the other side is an answer, as with chatWide.
    * Looked up by the poller; undefined until then. */
   p2p?: boolean;
+  /** What the watched message itself quotes, that message's topic, and whom it asked: people answer there too (#145). */
+  parent?: string;
+  aside?: string;
+  asked?: string[];
   /** Messages already routed to this watch: a reply to one of them is a reply to this watch. */
   replies: string[];
   /** Stop watching after the first reply has been handed over (one answer settles it). */
@@ -244,6 +248,12 @@ export function routeChatMessage(watches: readonly Watch[], message: Message, ma
     if (hit !== null) return hit;
   }
   const position = num(message.message_position);
+  if (replyTo !== null && replyTo !== "") {
+    // Somebody we asked answers under another message, or a person quotes the one we answered. Only what came later.
+    const from = message.sender?.id;
+    const hit = newest(watches.filter((w) => position !== null && w.position !== null && position > w.position && (w.parent === replyTo || (from !== undefined && w.asked?.includes(from) === true))));
+    if (hit !== null) return hit;
+  }
   const wants = (w: Watch) => w.match !== undefined ? matches?.(w.match, message) === true : w.chatWide || w.p2p === true;
   return newest(watches.filter((w) => wants(w) && (position === null || w.position === null || position > w.position)));
 }
@@ -365,7 +375,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const pruned = updateState(env, platform, (state) => {
     const before = state.watches.length;
     state.watches = state.watches.filter((w) => w.expires > now());
-    const liveThreads = new Set(state.watches.map((w) => w.thread).filter((t): t is string => t !== null));
+    const liveThreads = new Set(state.watches.flatMap((w) => [w.thread, w.aside ?? null]).filter((t): t is string => t !== null));
     for (const t of Object.keys(state.threads)) if (!liveThreads.has(t)) delete state.threads[t];
     const liveChats = new Set(state.watches.map((w) => w.as + ":" + w.chat));
     for (const c of Object.keys(state.chats)) if (!liveChats.has(c)) delete state.chats[c];
@@ -391,17 +401,25 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   // 1. Fill in positions and threads of registered messages (mget takes up to 50 ids).
   const lookup = snapshot.watches.filter((w) => w.position === null || w.thread === null);
   const lookUp = (wanted: readonly Watch[]) => each(["user", "bot"] as const, async (as) => {
-    const ids = wanted.filter((w) => w.as === as).map((w) => w.id);
+    const ids = [...new Set(wanted.filter((w) => w.as === as).flatMap((w) => [w.id, ...(w.parent !== undefined && w.aside === undefined ? [w.parent] : [])]))];
     for (let i = 0; i < ids.length; i += 50) {
       const batch = ids.slice(i, i + 50);
       const parsed = await source.lookup(as, batch);
       if (!parsed.ok) { await authFailure(parsed.error); continue; }
       const found = parsed.value;
       updateState(env, platform, (state) => {
+        const self = ([] as Array<string | undefined>).concat(deps.selfIds[as]), others = (list: Array<string | undefined>) => list.filter((x): x is string => typeof x === "string" && x !== "" && !self.includes(x));
+        const asks = (w: Watch, people: string[]) => { const all = [...new Set([...(w.asked ?? []), ...people])]; if (all.length > 0) w.asked = all; };
         for (const m of found) {
+          for (const w of state.watches) if (w.as === as && w.parent === m.message_id && w.chat === (m.chat_id ?? w.chat)) {
+            asks(w, others([m.sender?.id]));
+            if (typeof m.thread_id === "string" && platform.ids.thread.test(m.thread_id) && m.thread_id !== w.thread) w.aside = m.thread_id;
+          }
           const w = state.watches.find((x) => x.id === m.message_id);
           if (w === undefined) continue;
           if (w.position === null) w.position = num(m.message_position);
+          if (typeof m.reply_to === "string" && platform.ids.message.test(m.reply_to)) w.parent = m.reply_to;
+          asks(w, others(Array.isArray(m.mentions) ? (m.mentions as { id?: string }[]).map((x) => x?.id) : []));
           if (w.thread === null && typeof m.thread_id === "string" && platform.ids.thread.test(m.thread_id)) w.thread = m.thread_id;
         }
       });
@@ -503,7 +521,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   // Asked long ago and still no answer: neither the chat nor its threads need a look in every round.
   const heard = (key: string, watches: Watch[]) => Math.max(snapshot.heard?.[key] ?? 0, ...watches.map((w) => Math.max(w.created, w.answered ?? 0)));
   // The list of chats may say that nothing came. It says nothing about threads: a chat with one is read as before.
-  const listed = (watches: Watch[]) => watches.every((w) => w.as === "user" && w.thread === null);
+  const listed = (watches: Watch[]) => watches.every((w) => w.as === "user" && w.thread === null && w.aside === undefined);
   const readAt = (key: string, watches: Watch[]) => { const read = snapshot.polled[key] ?? 0; return listed(watches) ? deps.activity?.quietAt(watches[0]!.chat, read) ?? read : read; };
   const waiting = () => new Set([...groups].filter(([key, watches]) => canWait(now(), heard(key, watches), readAt(key, watches))).map(([key]) => key));
   let rests = waiting();
@@ -553,7 +571,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
 
   // 3. Threads: replies in a thread never show up in the main stream.
   const threads = new Map<string, Watch[]>();
-  for (const w of readState(env, platform).watches) if (w.thread !== null) threads.set(w.thread, [...(threads.get(w.thread) ?? []), w]);
+  for (const w of readState(env, platform).watches) for (const t of new Set([w.thread, w.aside ?? null])) if (t !== null) threads.set(t, [...(threads.get(t) ?? []), w]);
   await each(threads, async ([thread, watches]) => {
     if (watches.every((w) => rests.has(w.as + ":" + w.chat))) return;
     const root = watches.reduce((a, b) => (a.created <= b.created ? a : b));
@@ -567,8 +585,10 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     for (const m of messages) {
       if (!skip(m, watchIds, root.as)) {
         const replyTo = m.reply_to ?? null;
-        const target = (replyTo !== null && newest(watches.filter((w) => w.id === replyTo || w.replies.includes(replyTo)))) || newest(watches)!;
-        if ((await deliverOne(m, target, true)) === "retry") break;
+        // The topic under the message we answered was there before: only what came after our answer is for us.
+        const at = messageTime(m), open = watches.filter((w) => w.thread === thread || (at !== null && at + 59_999 >= w.created));
+        const target = (replyTo !== null && newest(open.filter((w) => w.id === replyTo || w.replies.includes(replyTo)))) || newest(open);
+        if (target !== null && (await deliverOne(m, target, true)) === "retry") break;
       }
       reached = num(m.thread_message_position)!;
     }
