@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { bar } from "../src/platforms/lark/oncall-bar.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { deaf, pollerPath, updateState } from "../src/wake.ts";
+import { deaf, hangs, pollerPath, updateState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -42,6 +42,18 @@ test("on call says it after three minutes, and stops saying it once messages com
   poller(well);
   desk.listenToPoller();
   expect([desk.status().online, bar(desk, true)!.state]).toEqual([true, "on"]);
+});
+
+test("one that runs and does nothing is started again by itself, not more than once in ten minutes", () => {
+  const now = Date.now(), old = { pid: process.pid, started: now - 3_600_000, lastPoll: now - 600_000 };
+  let kicks = 0;
+  desk.restartPoller = async () => { desk.set("poller-kick", Date.now()); kicks++; return ""; };
+  poller({ ...old, failing: now }); expect(hangs()).toBeFalse(); // Lark's side: a start changes nothing
+  poller({ ...old, pid: 2 ** 30 }); expect(hangs()).toBeFalse(); // launchd starts that one
+  desk.listenToPoller(); expect(kicks).toBe(0);
+  poller(old); expect(hangs()).toBeTrue();
+  desk.listenToPoller(); desk.listenToPoller(); expect(kicks).toBe(1);
+  desk.set("poller-kick", now - 11 * 60_000); desk.listenToPoller(); expect(kicks).toBe(2);
 });
 
 test("nobody follows a group: the poller is not needed", () => {
