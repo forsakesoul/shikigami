@@ -134,6 +134,18 @@ func TestReading(t *testing.T) {
 	b.has(w.Troubles["lark"], b.m.T.FaultFix[desk.LarkOffline])
 }
 
+// Whoever a message waits for has the same picture as everywhere.
+func TestSamePicture(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	m := b.m
+	if m.pictureOf("p1") == "" || m.pictureOf("p1") != m.pictureOf(find(m.snap.Get().Chats, func(c desk.Chat) bool { return c.Who == "p1" }).Who) {
+		t.Error("another picture on another page")
+	}
+	if m.pictureOf("me") == "" {
+		t.Error("no picture of the user")
+	}
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
@@ -158,9 +170,15 @@ func TestShots(t *testing.T) {
 		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
 		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
 		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
-		{"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+		{"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
 	} {
-		b := open(t, demo.Normal, pagePeople)
+		at := pagePeople
+		if x.name == "home" || x.name == "home-dark" {
+			at = pageHome
+		} else if x.name == "chats" {
+			at = pageChats
+		}
+		b := open(t, demo.Normal, at)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.m.peopleTab.Set(x.tab)
@@ -175,6 +193,9 @@ func TestShots(t *testing.T) {
 		if x.more > 0 {
 			b.alter(func(s *desk.Snapshot) { s.Net.People = append(slices.Clone(s.Net.People), crowded(x.more)...) })
 			b.settle()
+		}
+		if x.name == "session-list" {
+			b.click("列表")
 		}
 		if x.who != "" {
 			b.click(b.known(x.who).Name)

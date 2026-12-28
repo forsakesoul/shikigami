@@ -39,7 +39,7 @@ import { appOf, keyOf } from "./people.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, FACES_MS = 45_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -211,9 +211,11 @@ export class AppSession {
     const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
     const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { degree: number; accounts: { key: string; name: string }[] }[];
     // Those the user talks to come first.
-    const want: Want[] = [...seen].sort((a, b) => a.degree - b.degree).flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
-    const groups = (this.chats(this.desk, this.deps.tabs()) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
-    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), fetch, now: this.deps.now, on: () => learning(this.desk).on, rest: () => Bun.sleep(400) }, want, groups)) this.changed();
+    const want: Want[] = [...seen].sort((a, b) => a.degree - b.degree).flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
+    const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
+    for (const m of this.web().matters) if (m.group) groups.push(m.chat);
+    for (const a of sessionAsks(this.desk)) if (a.message_for && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
+    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => learning(this.desk).on, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
@@ -655,7 +657,7 @@ export class AppSession {
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
-        ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
+        ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
@@ -709,7 +711,9 @@ export async function app(make: () => Desk, accounts?: Accounts): Promise<void> 
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts,
   });
-  let before = "", greeted = false;
+  let before = "", greeted = false, looking: Promise<void> | undefined;
+  /** What it finds goes out with the next push. */
+  const look = () => (looking ??= s.lookAtFaces().catch(() => {}).finally(() => { looking = undefined; }));
   const push = () => {
     if (!greeted) return;
     let state: object;
@@ -732,6 +736,7 @@ export async function app(make: () => Desk, accounts?: Accounts): Promise<void> 
       greeted = true;
       await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {})]), Bun.sleep(5_000)]);
       push();
+      if (!trying) void look();
     });
   });
   // The app is gone, or this program was replaced by an upgrade: the app starts the new one. Open questions end here.
@@ -749,6 +754,6 @@ export async function app(make: () => Desk, accounts?: Accounts): Promise<void> 
     if (next !== ran) { ran = next; say({ event: "sessions" }); }
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());
-  if (!trying) every(FACES_MS, () => greeted && s.lookAtFaces());
+  if (!trying) every(FACES_MS, () => greeted && look());
   await new Promise(() => {});
 }

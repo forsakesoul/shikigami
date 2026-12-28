@@ -178,7 +178,11 @@ func (m *Model) ask(a desk.Ask) {
 		return
 	}
 	ui.Row().Style(row).Children(func() {
-		glyph(icon, toneWait, 32)
+		if a.To != "" {
+			m.addressee(a.Who, a.Chat, a.To, 32)
+		} else {
+			glyph(icon, toneWait, 32)
+		}
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(title).Style(strong, oneLine)

@@ -71,8 +71,9 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 	if group {
 		radius = size * 0.28
 	}
-	e := ui.Box().Style(s.Width(size), s.Height(size), s.Radius(radius), s.NoShrink(true), s.Overflow(s.Clip))
+	e := ui.Box().Style(s.Width(size), s.Height(size), s.Radius(radius), s.NoShrink(true), s.Overflow(s.Clip), s.Position(s.Relative))
 	e.Children(func() {
+		defer rim(size, radius)
 		ui.DynamicOn(of, func(x shown) {
 			if b := m.bitmap(x.file); b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(radius))
@@ -110,6 +111,23 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 		})
 	})
 	return e
+}
+
+// rim is the edge that pictures and letters have in common: a white picture
+// ends somewhere too.
+func rim(size, radius float32) {
+	ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(size), s.Height(size), s.Radius(radius), s.BorderWidth(1), s.BorderColor(rimInk))
+}
+
+var rimInk = s.LightDark(s.Hex("#0000001a"), s.Hex("#ffffff24"))
+
+// addressee is the picture of whoever a chat is with: a person by the key, a
+// group by the chat.
+func (m *Model) addressee(who, chat, name string, size float32) ui.Element {
+	if who == "" && chat != "" {
+		return m.portrait("chat:"+chat, name, true, size)
+	}
+	return m.portrait(who, name, false, size)
 }
 
 // fan is the key of a commenter.
