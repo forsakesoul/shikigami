@@ -27,7 +27,7 @@ import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncal
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { sessionFor } from "./oncall-session.ts";
+import { project, sessionFor } from "./oncall-session.ts";
 import { reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
@@ -60,7 +60,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -77,7 +77,8 @@ export interface Accounts {
 /** The round the AI makes through the mail, for the page of it. Handed in like the accounts. */
 export interface MailRound {
   view(): object | undefined;
-  act(verb: string, id: string, locale: Locale): ReturnType<Accounts["act"]>;
+  /** `room`: where sessions are opened. */
+  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string }): ReturnType<Accounts["act"]>;
 }
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
@@ -287,6 +288,8 @@ export class AppSession {
     if (verb === "chat" || verb === "session") return this.open(wish);
     if (verb === "open") return this.resume(wish.id);
     if (verb === "pin" || verb === "unpin") { this.deps.sessions().history.pin(this.deps.sessions().one(wish.id).id, verb === "pin"); return Promise.resolve(undefined); }
+    // The same for a mail: it is looked for in the mailbox first.
+    if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
     return this.inTurn(async () => {
       await this.allowed();
       if (verb === "reopen") return this.open(wish);
@@ -380,7 +383,7 @@ export class AppSession {
     try { poller = JSON.parse(readFileSync(pollerPath(process.env, "mail"), "utf8")); process.kill(Number(poller!.pid), 0); } catch { poller = null; }
     const round = this.withPeople ? this.deps.round?.view() : undefined; // never for a phone
     return {
-      ...(round ? { round } : {}),
+      ...(round ? { round: { ...round, work: this.deps.hasRex() } } : {}),
       trouble: watches.length === 0 ? "" : poller === null ? "stopped" : poller.lastError ? "unread" : "",
       items: watches.sort((a, b) => (b.answered ?? b.created) - (a.answered ?? a.created)).map((w) => ({
         id: w.id, new: w.match !== undefined, subject: w.match ? w.match.subject ?? "" : w.about?.subject ?? "", who: w.match ? w.match.from ?? "" : w.about?.who ?? "",
@@ -396,7 +399,7 @@ export class AppSession {
   }
   private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale"))));
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");

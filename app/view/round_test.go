@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -81,5 +82,49 @@ func TestNoRound(t *testing.T) {
 	b.settle()
 	if b.tt.HasText("再过一遍") || b.tt.HasText("让 AI 过一遍") {
 		t.Error("a button with nothing behind it")
+	}
+}
+
+// Every finding can be read here, and a deadline noted.
+func TestRoundActs(t *testing.T) {
+	b := open(t, demo.Normal, pageMail)
+	b.has("看信", "在 Gmail 里打开", "记提醒")
+	b.click("看信 诺拉")
+	if !b.m.reads("r1") {
+		t.Fatal("not open")
+	}
+	b.has("收起")
+	b.click("看信 诺拉")
+	if b.m.reads("r1") {
+		t.Fatal("still open")
+	}
+	b.click("记提醒 " + b.m.round().Items[1].Who)
+	b.has("已记进日程")
+}
+
+// The AI's groups each open one session, and so do the mails that the user
+// ticks.
+func TestRoundSessions(t *testing.T) {
+	b := open(t, demo.Normal, pageMail)
+	working := func() (out []string) {
+		for _, x := range b.m.round().Items {
+			if x.Working {
+				out = append(out, x.ID)
+			}
+		}
+		return
+	}
+	b.has("十月活动 · 2", "单独的", "2 封一起开会话", "开会话处理")
+	b.m.chosen.Set(map[string]bool{"r1": true, "r3": true, "r4": true, "gone": true})
+	b.settle()
+	b.has("取消选择")
+	b.click("3 封一起开会话")
+	if got := working(); !slices.Equal(got, []string{"r1", "r3", "r4"}) || len(b.m.ticked()) != 0 {
+		t.Fatalf("%v", got)
+	}
+	b.has("去会话", "再过一遍")
+	b.click("开会话处理 十月活动")
+	if got := working(); len(got) != 4 {
+		t.Fatalf("%v", got)
 	}
 }

@@ -38,6 +38,9 @@ var letters = map[string][4]letter{
 	},
 }
 
+// matters names what the second and third mail have in common.
+var matters = map[string]string{"zh-Hans": "十月活动", "en": "October event", "ja": "10 月のイベント", "es": "Evento de octubre"}
+
 const mailbox = "me@example.com"
 
 func findings(now time.Time, lang string) []desk.Finding {
@@ -51,13 +54,17 @@ func findings(now time.Time, lang string) []desk.Finding {
 	}
 	for i, l := range letters[lang] {
 		x := &out[i]
+		x.Gmail, x.CanNote = true, x.Due != ""
 		x.Who, x.Subject, x.What, x.Why, x.Draft, x.Account = l.who, l.subject, l.what, l.why, l.draft, mailbox
+	}
+	for i := 1; i <= 2; i++ {
+		out[i].Group, out[i].GroupName = "r2", matters[lang]
 	}
 	return out
 }
 
 func round(scene Scene, now time.Time, lang string) *desk.Round {
-	r := &desk.Round{Days: 7}
+	r := &desk.Round{Days: 7, Work: true}
 	switch scene {
 	case Empty:
 	case Trial:

@@ -411,7 +411,7 @@ test("the round through the mail: only for the app on this Mac, only from the si
   expect((s.state() as any).mail.round).toBeUndefined();
   expect(await act("ml-round")).toMatchObject({ error: "unknown" });
   await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "ja", people: true });
-  expect((s.state() as any).mail.round).toEqual({ items: [] });
+  expect((s.state() as any).mail.round).toEqual({ items: [], work: true });
   const q = (await act("ml-round")).ask!;
   expect(q.detail).toBe("me@example.com");
   expect(did).toEqual([]);

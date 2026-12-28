@@ -118,6 +118,16 @@ export function turnOn(env: NodeJS.ProcessEnv, sources: string[], locale: Locale
 /** What was made stays. */
 export function turnOff(env: NodeJS.ProcessEnv, now: number): void { change(env, now, (s) => { s.on = undefined; s.trouble = undefined; }); }
 
+/** Notes a deadline that the user pointed at, whether or not dates are looked for. */
+export function note(env: NodeJS.ProcessEnv, x: { source: string; chat: string; where: string; title: string; day: string; from: Origin }, now: number): boolean {
+  const title = titleOf(x.title), time = { day: x.day };
+  if (title === "" || over(time, now)) return false;
+  return change(env, now, (s) => {
+    if (!s.plans.some((p) => p.state === "on" && p.title === title && same(p.time, time)))
+      s.plans.push({ id: randomUUID().slice(0, 8), source: x.source, chat: x.source + ":" + x.chat, where: line(x.where, 60), title, time, from: { ...x.from, quote: line(x.from.quote, 200) }, state: "on", due: true, made: now });
+    return true;
+  });
+}
 /** Yes to a question, with the time in the user's words where there was none. "time": it still cannot be worked out. */
 export function agree(env: NodeJS.ProcessEnv, id: string, words: string, now: number): "done" | "gone" | "time" {
   return change(env, now, (s) => {
