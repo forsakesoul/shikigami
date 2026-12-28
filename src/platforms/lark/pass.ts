@@ -4,7 +4,7 @@
 // then on nobody else may answer it (handoff.ts, refused). A receiver that did not get it leaves everything as it was.
 import type { Locale } from "../../i18n.ts";
 import { sentAt } from "../../local-time.ts";
-import { clip, originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
+import { clip, follow, originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
 import { larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 
@@ -182,6 +182,7 @@ export async function pass(id: string, to: string, note: string | undefined, dep
     });
     throw new Error(T.undone(owner));
   }
+  if (!inThread) updateState(env, (s) => follow(s, chat, owner, Date.now()));
   deps.say(T.done(id, owner));
   if (code !== 0 && code !== "deferred") deps.say(T.unsure(owner));
 }

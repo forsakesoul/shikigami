@@ -119,7 +119,7 @@ func TestWrittenBy(t *testing.T) {
 	b.m.page.Set(pageHome)
 	b.settle()
 	b.click("按这个重写")
-	if len(b.m.snap.Peek().Asks) != 2 {
+	if len(b.m.snap.Peek().Asks) != 4 {
 		t.Error("still waits")
 	}
 }

@@ -26,6 +26,7 @@ func (m *Model) home() {
 		m.hero()
 		m.noNotices()
 		m.forYou()
+		m.whenFree()
 		m.planned()
 		m.switches()
 		m.stuck()
@@ -118,16 +119,18 @@ func (m *Model) hero() {
 }
 
 // due is the requests that wait for the user now, without those put off, left
-// undone or put to somebody else.
+// undone or put to somebody else, and without those that have no hurry.
 func due(asks []desk.Ask) []desk.Ask {
-	return slices.DeleteFunc(slices.Clone(asks), func(a desk.Ask) bool { return a.Left || a.WaitsFor != "" || !a.Later.IsZero() })
+	return slices.DeleteFunc(slices.Clone(asks), func(a desk.Ask) bool { return a.Left || a.Calm || a.WaitsFor != "" || !a.Later.IsZero() })
 }
 
 // forYou is the requests of the sessions, a line each. Agreeing shows the
 // whole request first.
 func (m *Model) forYou() {
 	t := m.T
-	of := func() []desk.Ask { return m.snap.Get().Asks }
+	of := func() []desk.Ask {
+		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return a.Calm })
+	}
 	section(t.ForYou, func() {
 		ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
 			between(func() bool { l := of(); return len(l) == 0 || l[0].ID == a.ID })
@@ -146,6 +149,64 @@ func (m *Model) forYou() {
 			})
 		})
 	})
+}
+
+// whenFree is the questions without hurry. The user writes to as many as they
+// like and sends all at once; what is empty stays.
+func (m *Model) whenFree() {
+	t := m.T.Calm
+	of := func() []desk.Ask {
+		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return !a.Calm })
+	}
+	written := func() (out []desk.Action) {
+		for _, a := range of() {
+			if x := strings.TrimSpace(m.answer(a.ID).Get()); x != "" {
+				out = append(out, desk.Action{Do: desk.Reply, ID: a.ID, Name: a.From, Text: x})
+			}
+		}
+		return out
+	}
+	ui.Show(func() bool { return len(of()) > 0 }, func() {
+		section(t.Title, func() {
+			ui.For(of, func(a desk.Ask) string { return a.ID }, func(a desk.Ask) {
+				between(func() bool { l := of(); return len(l) == 0 || l[0].ID == a.ID })
+				draft := m.answer(a.ID)
+				ui.Column().Style(s.Padding(12, 16), s.Gap(6)).Children(func() {
+					ui.Row().Style(s.Gap(6)).Children(func() {
+						ui.Text(a.From).Style(small, oneLine)
+						ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true), s.Grow(1))
+						if a.CanOpen && !onPhone {
+							iconButton(icons.SquareTerminal, m.T.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
+						}
+					})
+					ui.Text(a.Text).Style(normal).Selectable()
+					ui.TextArea(draft).Lines(1, 5).Placeholder(t.Write).Label(t.Write+" "+a.From).
+						Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13), s.Margin(2, 0, 0, 0))
+				})
+			})
+			line()
+			ui.Row().Style(row).Children(func() {
+				ui.Text(t.Sub).Style(small, s.Grow(1), s.MinWidth(0))
+				button(func() string { return t.Send(len(written())) }, icons.Send, primary, func() {
+					for _, a := range ui.Untrack(written) {
+						m.Do(a)
+					}
+				}).Disabled(func() bool { return m.locked.Get() || len(written()) == 0 })
+			})
+		})
+	})
+}
+
+// answer is what the user is writing to a question without hurry. It stays when
+// they look at another page.
+func (m *Model) answer(id string) *ui.Signal[string] {
+	if m.answers == nil {
+		m.answers = map[string]*ui.Signal[string]{}
+	}
+	if m.answers[id] == nil {
+		m.answers[id] = ui.NewSignal("")
+	}
+	return m.answers[id]
 }
 
 func (m *Model) ask(a desk.Ask) {

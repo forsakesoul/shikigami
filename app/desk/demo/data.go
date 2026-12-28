@@ -43,6 +43,8 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "a2", From: n["s1"], At: ago(23), CanOpen: true, CanLater: true, To: n["c2"], Chat: "c2",
 			Text: n["a2"]},
 		{ID: "a3", From: n["s3"], At: ago(31), CanOpen: true, WaitsFor: n["c1"], Text: n["a3"]},
+		{ID: "a4", From: n["s1"], At: ago(140), CanOpen: true, Calm: true, Text: n["a4"]},
+		{ID: "a5", From: n["s3"], At: ago(260), CanOpen: true, Calm: true, Text: n["a5"]},
 	}
 	s.Chats = []desk.Chat{
 		{ID: "c1", Name: n["c1"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Trusted: true, Last: ago(2), Who: "p1"},

@@ -32,7 +32,7 @@ If it cannot be told whether a session is open already, it is not opened.
 
 By default: sessions that are open, that you pinned in the app, that follow a chat, or that you typed in more than once. A single question with a short answer and what scripts ran are left out. A search looks through all of them, and `--all` lists them. This is decided by what the transcript says about who wrote each message, not by the title.
 
-A session is called what its Rex tab was called when it was last seen, else by its title, else by the first thing you typed.
+A session is called what its Rex tab was called when it was last seen, else by its title, else, or when that is only a link, by the first thing you typed.
 
 ## What is read and kept
 

@@ -51,6 +51,8 @@ export interface PartyCore {
   dropHeld?: (chat: string) => void;
   /** Sending has stopped in a group: tell the user. */
   stopped?: (m: { chat: string; title: string; why: "loop" | "limit" | "row" }) => Promise<void>;
+  /** This session has read the chat. */
+  read?: (chat: string) => void;
   /** End a pause that the user set, if they said so in this session; false: still paused. */
   unpause?: (chat: string) => Promise<boolean>;
   /** Ask the user in their own terminal; null when there is none (an agent's shell). Tests pass their own. */
@@ -299,6 +301,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       if (more.length > 10 || (m as { thread_has_more?: boolean }).thread_has_more === true) console.log("    " + L.partyTopicMore(chat, String(m.message_id)));
     };
     for (const m of ((listed.data.messages as LarkMessage[] | undefined) ?? []).slice().reverse()) show(m);
+    try { core.read?.(chat); } catch { /* only helps to tell whose a message is */ }
     return;
   }
 

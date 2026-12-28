@@ -98,9 +98,11 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	x.Counted.State, x.Counted.Often = "done", 8
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	x.Web = desk.Web{Sessions: []desk.Worker{
-		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
-		{ID: "s3", Name: n["s3"], Project: "ledger", Open: true, CanOpen: true}, {ID: "s5", Name: n["s5"], Project: "starmap", Open: true, CanOpen: true},
+		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true, Code: "ledger-a9", Doing: n["do1"], Last: ago(1)},
+		{ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true, Code: "starmap-4c", Doing: n["do2"], Last: ago(3)},
+		{ID: "s3", Name: n["s3"], Project: "ledger", Open: true, CanOpen: true, Code: "ledger-17", Doing: n["do3"], Since: ago(3 * 24 * 60), Last: ago(38)}, {ID: "s5", Name: n["s5"], Project: "starmap", Open: true, CanOpen: true},
 	}, Matters: []desk.Matter{
 		{Chat: "c2", Name: n["c2"], Group: true, Session: "s1", Kind: "follows"}, {Chat: "c1", Name: n["c1"], Session: "s1", Kind: "waits", Who: "p1"},
 		{Chat: "c1", Name: n["c1"], Session: "s3", Kind: "topic", Who: "p1"}, {Chat: "c3", Name: n["c3"], Group: true, Session: "s2", Kind: "follows"},

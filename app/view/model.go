@@ -59,6 +59,8 @@ type Model struct {
 	// undone counts what was asked for and did not happen, for switches to
 	// go back.
 	undone *ui.Signal[int]
+	// answers is what the user is writing to questions without hurry, by ID.
+	answers map[string]*ui.Signal[string]
 
 	page      *ui.Signal[string]
 	peopleTab *ui.Signal[int]

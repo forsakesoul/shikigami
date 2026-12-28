@@ -372,7 +372,7 @@ export class Desk {
       review: reviewed(this),
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
-      asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved })).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)),
+      asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.plan() ? given(this) : [],
       free: this.plan() ? freeHand(this) : null,
       reads: this.plan() ? standing(this) : [],

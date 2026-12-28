@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -55,6 +56,45 @@ func (w *webbing) standing(x desk.Worker) (string, tone) {
 	return w.T.Sessions[desk.Idle], toneQuiet
 }
 
+// workerNow is a session as it is now.
+func (w *webbing) workerNow(id string) desk.Worker {
+	return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == id })
+}
+
+// doing is what a session does now, with the time where that is old.
+func (w *webbing) doing(x desk.Worker) string {
+	if x.Doing == "" || x.Since.IsZero() {
+		return x.Doing
+	}
+	return dotted(w.ago(x.Since)(), x.Doing)
+}
+
+// aboutWorker is all there is to say of a session, a few lines.
+func (w *webbing) aboutWorker(x desk.Worker) string {
+	const long = 240
+	doing := w.doing(x)
+	if r := []rune(doing); len(r) > long {
+		doing = string(r[:long]) + "…"
+	}
+	last := ""
+	if !x.Last.IsZero() {
+		last = w.T.Net.LastSaid(w.ago(x.Last)())
+	}
+	state, _ := w.standing(x)
+	lines := []string{x.Name, dotted(x.Project, state), doing, dotted(last, x.Code)}
+	return strings.Join(slices.DeleteFunc(lines, func(l string) bool { return l == "" }), "\n")
+}
+
+// workersKey changes when the graph of sessions is to be drawn anew. What they
+// do changes all the time and only its text does then.
+func workersKey(list []desk.Worker) string {
+	out := ""
+	for _, x := range list {
+		out += fmt.Sprint(x.ID, x.Name, x.Project, x.Open, x.Busy, x.CanOpen, ";")
+	}
+	return out
+}
+
 func (w *webbing) matterName(m desk.Matter) string {
 	if m.Group {
 		return cmp.Or(m.Name, w.T.Net.SomeGroup)
@@ -80,7 +120,7 @@ func (w *webbing) party(m desk.Matter, size float32) ui.Element {
 }
 
 const (
-	workHigh, workStep     = 40, 50
+	workHigh, workStep     = 54, 64
 	matterHigh, matterStep = 54, 72
 	personR, personStep    = 23, 92
 )
@@ -150,14 +190,16 @@ func (w *webbing) pick(session string) {
 func (w *webbing) sessions() {
 	t := w.T.Net
 	of := func() desk.Web { return w.web().Web }
-	ui.DynamicOn(func() string { x := of(); return fmt.Sprint(x.Sessions, x.Pass) + matterKey(x.Matters) }, func(string) {
+	ui.DynamicOn(func() string { x := of(); return workersKey(x.Sessions) + fmt.Sprint(x.Pass) + matterKey(x.Matters) }, func(string) {
 		web := ui.Untrack(of)
 		list, idle := workers(web)
 		if len(list) == 0 {
 			nothing(icons.SquareTerminal, t.NoWeb, t.NoWebSub, nil)
 			return
 		}
-		ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		area := ui.Column().Style(s.Grow(1), s.MinHeight(0))
+		size := area.Size()
+		area.Children(func() {
 			ui.Row().Style(s.Gap(10), s.Padding(0, 20, 8, 20), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				more := ""
 				if idle > 0 {
@@ -168,7 +210,7 @@ func (w *webbing) sessions() {
 			})
 			ui.DynamicOn(w.rows.Get, func(rows int) {
 				if rows == 1 {
-					scroll(func() { w.sessionRows(web, list) })
+					scroll(func() { w.sessionRows(web, list, func() bool { return size.Get().Width >= 760 }) })
 				} else {
 					w.sessionMap(web, list)
 				}
@@ -177,7 +219,9 @@ func (w *webbing) sessions() {
 	})
 }
 
-func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
+// sessionRows lists the sessions. Where there is no room, wide is false and the
+// names of their chats are left to the pictures.
+func (w *webbing) sessionRows(web desk.Web, list []desk.Worker, wide func() bool) {
 	project := "\x00"
 	const few = 4 // pictures in a row
 	for _, x := range list {
@@ -196,13 +240,14 @@ func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
 				n++
 			}
 		}
-		ui.ButtonBase().Label(x.Name).OnClick(func() { w.pick(x.ID) }).Style(s.Gap(12), s.Padding(9, 10), s.Radius(9), s.Align(s.Center), s.Justify(s.Start), s.NoShrink(true), s.Hover(s.Background(quiet)), s.Background(func() s.Color {
+		ui.ButtonBase().Label(x.Name).Tooltip(func() string { return w.aboutWorker(w.workerNow(x.ID)) }).OnClick(func() { w.pick(x.ID) }).Style(s.Gap(12), s.Padding(9, 10), s.Radius(9), s.Align(s.Center), s.Justify(s.Start), s.NoShrink(true), s.Hover(s.Background(quiet)), s.Background(func() s.Color {
 			if w.worker.Get() == x.ID {
 				return chosenRow
 			}
 			return s.Transparent
 		})).Children(func() {
 			ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.Basis(0), s.MinWidth(0), oneLine)
+			ui.Text(func() string { return w.doing(w.workerNow(x.ID)) }).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1.8), s.Basis(0), s.MinWidth(0), oneLine)
 			ui.Row().Style(s.MinWidth(64), s.NoShrink(true)).Children(func() { pill(w.standing(x)) })
 			ui.Text(itoa(n)).Style(small, digits)
 			ui.Row().Style(s.Gap(4), s.Width(few*24), s.NoShrink(true)).Children(func() {
@@ -210,7 +255,9 @@ func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
 					w.party(m, 20)
 				}
 			})
-			ui.Text(dotted(names...)).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1.6), s.Basis(0), s.MinWidth(0), oneLine)
+			ui.Show(wide, func() {
+				ui.Text(dotted(names...)).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.Basis(0), s.MinWidth(0), oneLine)
+			})
 		})
 	}
 }
@@ -239,7 +286,7 @@ func (w *webbing) sessionMap(web desk.Web, list []desk.Worker) {
 func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter, l loom, wide float32) {
 	t := w.T.Net
 	const left = 20
-	first := min(max(wide*.29, 140), 220)
+	first := min(max(wide*.34, 140), 320)
 	middle, second := wide*.4, min(max(wide*.29, 130), 240)
 	right := wide - 64
 	if middle < left+first+26 {
@@ -278,10 +325,18 @@ func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter,
 				edge, thick = accent, 2
 			}
 			text, ink := w.standing(x)
-			ui.ButtonBase().Label(x.Name).Tooltip(dotted(x.Name, text)).OnClick(func() { w.pick(x.ID) }).
+			ui.ButtonBase().Label(x.Name).Tooltip(func() string { return w.aboutWorker(w.workerNow(x.ID)) }).OnClick(func() { w.pick(x.ID) }).
 				Style(at(left, l.workers[x.ID], first, workHigh), s.Background(ground), s.BorderWidth(thick), s.BorderColor(edge), s.Padding(0, 10), s.Gap(8)).Children(func() {
-				ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), oneLine)
-				ui.Text(text).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(ink.ink), s.NoWrap(true))
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0), oneLine)
+						ui.Text(text).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(ink.ink), s.NoWrap(true), s.NoShrink(true))
+					})
+					doing := func() string { return w.doing(w.workerNow(x.ID)) }
+					ui.Show(func() bool { return doing() != "" }, func() {
+						ui.Text(doing).Style(s.FontSize(11.5), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine)
+					})
+				})
 			})
 		}
 		drawn := map[string]bool{}
@@ -355,6 +410,15 @@ func (w *webbing) workerCard(id string, shut bool) {
 				ui.Text(t.Project(x.Project)).Style(small, oneLine)
 			}
 		})
+		if x.Doing != "" {
+			ui.Text(func() string { return w.doing(x) }).Style(normal, s.Margin(12, 0, 0, 0)).Selectable()
+		}
+		ui.Text(func() string {
+			if x.Last.IsZero() {
+				return ""
+			}
+			return t.LastSaid(w.ago(x.Last)())
+		}).Style(small, s.Margin(6, 0, 0, 0))
 		web := ui.Untrack(w.web).Web
 		name := func(id string) string {
 			return find(web.Sessions, func(y desk.Worker) bool { return y.ID == id }).Name
