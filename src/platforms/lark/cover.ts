@@ -1,3 +1,4 @@
+import { withoutNotes } from "./memory.ts";
 import { Database } from "bun:sqlite";
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -112,7 +113,7 @@ export async function cover(
     if (session) throw Error("This chat was handed to " + session.owner + ". Not covered");
     return rows;
   }
-  const ocs = (...args: string[]) => invoke("ocs", args);
+  const ocs = (...args: string[]) => invoke("ocs", args, undefined, undefined, withoutNotes());
   let active = "";
   let stopped = false;
   const stop = () => {

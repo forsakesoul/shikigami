@@ -158,6 +158,28 @@ Home addresses are refused. Health, family, pay and opinions of people are not t
 
 The text of the chats goes to the model that writes the drafts. The notes stay on this Mac. The model is told to leave out private life, judgements of people and secrets. Entries have no effect on whom you trust. **Stop learning** keeps the notes, **Forget everything** (under the list) deletes them. WeChat is not read.
 
+## Answers from your own notes
+
+With [memory-use](https://github.com/leeguooooo/memory-use) set up on this Mac, on-call can answer from what you noted: "what was the domain of the test environment?" gets the one you wrote down last week. Your notes are private, so **none is used until you release it**.
+
+- **Release a note** by telling any session "colleagues may know the test environment note". It runs `oncall memory allow`, and you get a request that names the note and who may hear it. Only your plain yes (👍) releases it. The request does not quote the note.
+- **For whom**: one person in your direct chat, one group, or `colleagues`: chats that Lark counts as inside your company. If Lark does not say, it counts as outside. WeChat has its own list, released person by person. What you release in Lark is never used in WeChat, or the other way round.
+- **How much**: a whole note, or one section with `#heading`. There is no way to release a folder or everything.
+- **Never told**, also from a released note: sections with passwords, keys and other secrets, family and home, health, money, addresses or identity papers. The whole section is left out. This goes by words and patterns, so it leaves out too much rather than too little, but it cannot recognise everything: look at a note before you release it.
+- **Outdated notes** are not used: those that memory-use would warn about (deprecated, in conflict, or past their review date).
+- **Nothing found**: the draft is written as it was before.
+- **Checked before it goes out.** If a draft holds a host name, a number or wording from a note that is not released for that chat, and nobody said it there, it is not sent and the chat waits for you. memory-use is also switched off in the runs that write drafts. The check sees wording, not meaning: something put in other words passes it.
+- **Take it back** by telling a session to stop sharing the note. It holds from the next draft on. What was told stays told.
+
+```sh
+shikigami lark oncall memory                                   # what is released, for whom, and when it was last used
+shikigami lark oncall memory allow work/test.md#Domains colleagues      # or: person <name>, group <name>
+shikigami lark oncall memory try 'domain of the test environment?' colleagues   # what a draft would get, without sending
+shikigami lark oncall memory stop <id>
+```
+
+For WeChat use `shikigami wechat oncall memory`. The released sections that fit a question go to the model that writes the drafts. Notes are found by words in common, so a question in another language than the note may miss it. Without memory-use nothing changes.
+
 ## Tags
 
 **Tags** beside **Who does what** on the on-call tab says what people are to you. Press **Tag somebody**, pick a person and then a word such as Boss or Client. For any other word, tell a session: "tag Karl as supplier".
