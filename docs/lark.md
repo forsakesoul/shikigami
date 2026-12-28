@@ -83,12 +83,20 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
    names the closed session and how to open it again (`shikigami open <id>`). In a group that on-call covers, on-call
    answers if the group's own session is closed too. In a direct chat that nobody else watches, the wake is
    stored for the sender, as before.
-3. **The session that follows the chat**, for everything else. When another running session wrote there in the last 24 hours, the wake
+3. **The session that works on it**, in a direct chat, when the message answers something you typed there yourself. The message,
+   or else what it answers, has to name exactly one project: the folder of a running session, or another name of that project
+   in [who does what](oncall.md). Of several sessions there, the one you typed in last is woken. What comes in the next half
+   hour goes on with that matter, also without the name, until a session writes there. The wake says why this session was
+   picked and how to give the message back. The session that follows the chat keeps the message when it works in that folder
+   or in one above it.
+4. **The session that follows the chat**, for everything else. If it answers something you typed, the wake says so and names the sessions it could be for. When another running session wrote there in the last 24 hours, the wake
    adds one line with its address and says to check whose the message is before answering.
 
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.
 A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.
+
+For the third step only the times and session ids of Claude Code's `history.jsonl` are used, not what you typed. Groups do not have it yet.
 
 For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
 `lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
