@@ -24,7 +24,7 @@ export function fits(nick: string, name: string): boolean {
   if (n === "" || full === "") return false;
   if (!HAN.test(n)) return full.startsWith(n) || name.toLowerCase().split(/\s+/).some((w) => key(w).startsWith(n));
   const core = n.replace(/^[小老阿大]/u, "").replace(/(?:老师|经理|哥哥|姐姐|哥|姐|总|工|桑|董|さん|くん|ちゃん|君)$/u, "") || n;
-  return core.length === 1 ? full.startsWith(core) : full.includes(core);
+  return core.length === 1 ? full.startsWith(core) || full.endsWith(core) : full.includes(core);
 }
 
 export interface Behind { formal: string; /** What to write instead. */ call?: string; names: string[] }
@@ -66,8 +66,8 @@ export function namings(s: string, known: (words: string) => string | undefined)
   if (en) {
     const words = en[3]!.trim().split(/\s+/);
     for (let i = words.length - 1; i > 0; i--) {
-      const who = known(words.slice(0, i).join(" ")), nick = nickname(words.slice(i).join(" "));
-      if (who && nick) return { list: [{ who, nick, ...(en[2] ? { what: "not" as const } : en[1] ? { what: /face|direct|private/i.test(en[1]) ? "call" as const : "mention" as const } : {}) }] };
+      const who = words.slice(0, i).join(" "), nick = nickname(words.slice(i).join(" "));
+      if (known(who) && nick) return { list: [{ who, nick, ...(en[2] ? { what: "not" as const } : en[1] ? { what: /face|direct|private/i.test(en[1]) ? "call" as const : "mention" as const } : {}) }] };
     }
     return undefined;
   }

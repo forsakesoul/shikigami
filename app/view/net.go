@@ -50,6 +50,8 @@ type webbing struct {
 type told struct {
 	text string
 	undo string
+	// A nickname without its scene: the user is asked for it.
+	which desk.Which
 }
 
 func (m *Model) net() {
@@ -71,6 +73,7 @@ func (m *Model) net() {
 		body.Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				w.asks()
+				w.nicks()
 				ui.DynamicOn(m.peopleTab.Get, func(tab int) {
 					if tab == 3 {
 						w.sessions()
@@ -251,7 +254,14 @@ func (m *Model) note(a desk.Action) {
 				}
 			}
 			if m.page.Peek() == pagePeople && m.peopleTab.Peek() != 4 {
-				m.told.Set(told{title, got.Undo})
+				x := told{text: title, undo: got.Undo}
+				if got.Which != nil {
+					x.which = *got.Which
+					if len(got.Noted) == 0 {
+						x.text = ""
+					}
+				}
+				m.told.Set(x)
 				return
 			}
 			x := ui.Toast{Title: title}
@@ -286,6 +296,61 @@ func (w *webbing) asks() {
 	})
 }
 
+// nicks asks whom a name means that fits several people, one at a time.
+func (w *webbing) nicks() {
+	t := w.T.Net
+	ui.DynamicOn(func() string {
+		if l := w.web(); len(l.Nicks) > 0 && len(l.Asks) == 0 && w.peopleTab.Get() != 3 {
+			return l.Nicks[0].Text + "\n" + strings.Join(l.Nicks[0].Who, "\n")
+		}
+		return ""
+	}, func(all string) {
+		if all == "" {
+			return
+		}
+		x := strings.Split(all, "\n")
+		ui.Row().Style(s.Margin(0, 20, 10, 20), s.Padding(8, 10, 8, 14), s.Gap(10), s.Radius(10), s.Background(quiet), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Text(t.WhoIs(x[0])).Style(normal, s.Grow(1), s.MinWidth(0))
+			for _, k := range x[1:] {
+				button(ui.Untrack(func() string { return w.called(k) }), nil, plain, func() { w.note(desk.Action{Do: desk.NoteNick, ID: k, Text: x[0]}) }).Disabled(w.locked)
+			}
+			button(t.Nobody, nil, bare, func() { w.note(desk.Action{Do: desk.NoteNick, Text: x[0]}) }).Disabled(w.locked)
+		})
+	})
+}
+
+// which asks when a name is used that was given without saying so.
+func (w *webbing) which() {
+	t := w.T.Net
+	ui.DynamicOn(func() desk.Which { return w.told.Get().which }, func(x desk.Which) {
+		if x.Key == "" {
+			return
+		}
+		set := func(what string) func() {
+			return func() { w.note(desk.Action{Do: desk.NoteSet, ID: x.Key, Tag: what, Text: x.Text}) }
+		}
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(x.Name+" · "+t.WhichWay(x.Text)).Style(normal, s.Grow(1), s.MinWidth(0))
+			button(t.ToFace, nil, plain, set("call")).Disabled(w.locked)
+			button(t.ToOthers, nil, plain, set("mention")).Disabled(w.locked)
+		})
+	})
+}
+
+// sentenceKey is the key a sentence about "them" is for: that of work first.
+func (w *webbing) sentenceKey(id string) string {
+	l := w.person(id).Sides
+	for _, x := range l {
+		if x.App == "lark" {
+			return x.Key
+		}
+	}
+	if len(l) > 0 {
+		return l[0].Key
+	}
+	return ""
+}
+
 // state is the line above the field: what was just changed, or how far the
 // chats are read.
 func (w *webbing) state() string {
@@ -309,12 +374,13 @@ func (w *webbing) speak() {
 	text := ui.NewSignal("")
 	send := func() {
 		if v := strings.TrimSpace(text.Peek()); v != "" {
-			w.note(desk.Action{Do: desk.NoteSay, Text: v})
+			w.note(desk.Action{Do: desk.NoteSay, Text: v, Person: ui.Untrack(func() string { return w.sentenceKey(w.chosen.Get()) })})
 			text.Set("")
 		}
 	}
 	line()
 	ui.Column().Style(s.Padding(10, 20, 14, 20), s.Gap(8), s.NoShrink(true)).Children(func() {
+		w.which()
 		ui.Row().Style(s.Gap(8), s.MinHeight(22), s.Align(s.Center)).Children(func() {
 			ui.Text(w.state).Style(small, oneLine)
 			ui.DynamicOn(func() string { return w.told.Get().undo }, func(id string) {

@@ -1,0 +1,167 @@
+// Runs of Codex on text that other people wrote: drafts, and what is learned from chats. They get the text and give back text.
+// They have no shell, no network, no MCP servers, no hooks, no skills and none of the user's settings but the model and the
+// login, and start in an empty folder. A Codex that cannot be held to that is not started: there is no other way to run it.
+//
+// The user's own sessions, which are handed a chat on purpose, are not run from here.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
+
+/** Longest life of a run, also when the service that wanted it is gone. */
+const LIFE_S = 600, DAY = 864e5, ID = /^[\w-]{8,64}$/;
+/** What this Codex must know to be confined. */
+const NEEDS = ["--json", "--ephemeral", "--skip-git-repo-check", "--disable", "--no-subagents", "--web-search"];
+/** Features that give nothing to act with. All others are switched off, also those that a later Codex brings. */
+const PLUMBING = new Set(["enable_request_compression", "system_proxy_fallback", "fast_mode", "concurrent_reasoning_summaries", "content_item_kinds", "untrusted_as_tool_output", "unbounded_connection_retries", "api_key_model_discovery", "api_key_cyber_access_programs", "statsig_gates"]);
+/** What is taken from the user's settings: which model, and where it is. */
+const CHOSEN = ["model", "model_provider", "model_reasoning_effort", "model_verbosity", "service_tier", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "forced_login_method", "forced_chatgpt_workspace_id"];
+/** The only things a run may have done. With anything else it had a tool after all, or tried one, and its answer is not used.
+ * send_message_to_user_async is another way to say something, which nobody hears here. */
+const HARMLESS = new Set(["agent_message", "reasoning", "error", "todo_list"]), harmless = (i: { type?: string; tool?: unknown }) => HARMLESS.has(i.type ?? "") || (i.type === "tool_call" && i.tool === "send_message_to_user_async");
+
+export class NotStarted extends Error {
+  constructor(public trouble: RunTrouble) { super("Codex was not started: " + trouble); }
+}
+export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "start";
+
+export function codexPath(env: NodeJS.ProcessEnv): string | null {
+  for (const dir of [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"])
+    if (dir !== "" && existsSync(join(dir, "codex"))) return join(dir, "codex");
+  return null;
+}
+
+/** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. */
+export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string } = {}): string[] | null {
+  const known = features.split("\n").map((l) => l.trim().split(/\s{2,}/)).filter((x) => x.length === 3) as [string, string, string][];
+  if (NEEDS.some((f) => !help.includes(f)) || !known.some(([name]) => name === "shell_tool")) return null;
+  const off = known.filter(([name, stage, on]) => name === "shell_tool" || (stage !== "removed" && on === "true" && !PLUMBING.has(name))).map(([name]) => name);
+  return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled",
+    ...['sandbox_mode="read-only"', 'approval_policy="never"', "project_doc_max_bytes=0", "skills.include_instructions=false", "skills.bundled.enabled=false", 'history.persistence="none"'].flatMap((c) => ["-c", c]),
+    ...off.flatMap((f) => ["--disable", f]), ...(how.schema ? ["--output-schema", how.schema] : []), ...(how.session ? [how.session] : []), "-"];
+}
+
+const toml = (v: unknown): string => Array.isArray(v) ? "[" + v.map(toml).join(",") + "]"
+  : v !== null && typeof v === "object" ? "{" + Object.entries(v).map(([k, x]) => JSON.stringify(k) + "=" + toml(x)).join(",") + "}" : JSON.stringify(v);
+/** The user's choice of a model, out of their settings. */
+export function chosen(text: string): string {
+  const all = Bun.TOML.parse(text) as Record<string, any>, c = { ...all, ...(typeof all.profile === "string" ? all.profiles?.[all.profile] : undefined) } as Record<string, any>;
+  const provider = typeof c.model_provider === "string" ? c.model_providers?.[c.model_provider] : undefined;
+  return CHOSEN.filter((k) => c[k] !== undefined).map((k) => k + " = " + toml(c[k]) + "\n").join("") + (provider ? "model_providers = " + toml({ [c.model_provider]: provider }) + "\n" : "");
+}
+
+const placeOf = (env: NodeJS.ProcessEnv) => join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall");
+/** A folder of its own for Codex, since the user's holds more than settings: instructions, skills, hooks. The login stays
+ * one and the same file: Codex renews it from time to time, and a copy would sign the user out. */
+export function ownHome(env: NodeJS.ProcessEnv): string {
+  const home = join(placeOf(env), "codex"), theirs = env.CODEX_HOME || join(env.HOME || homedir(), ".codex"), login = join(home, "auth.json"), real = join(theirs, "auth.json");
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const at = lstatSync(login, { throwIfNoEntry: false });
+  if (!at?.isSymbolicLink() || readlinkSync(login) !== real) { rmSync(login, { force: true }); symlinkSync(real, login); }
+  const settings = join(theirs, "config.toml"), part = join(home, "config." + process.pid + ".part");
+  writeFileSync(part, existsSync(settings) ? chosen(readFileSync(settings, "utf8")) : "", { mode: 0o600 });
+  renameSync(part, join(home, "config.toml"));
+  return home;
+}
+/** Without what would lead Codex elsewhere, or tell it that it runs inside another session. */
+export function ownEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
+  const keep = new Set(["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "CODEX_CA_CERTIFICATE", "CODEX_REFRESH_TOKEN_URL_OVERRIDE"]);
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^(?:CODEX_|CLAUDE|AGENT_|OCS_|REX_)/.test(k) || keep.has(k))), CODEX_HOME: home };
+}
+
+const abilities = new Map<string, { help: string; features: string }>();
+/** What this Codex can do, asked once for each version of it. */
+export function abilitiesOf(bin: string, env: NodeJS.ProcessEnv): { help: string; features: string } {
+  const s = statSync(bin), key = [realpathSync(bin), s.size, s.mtimeMs].join(" "), had = abilities.get(key);
+  if (had) return had;
+  const says = (...args: string[]) => { const r = spawnSync(bin, args, { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "ignore"] }); return r.status === 0 ? r.stdout : ""; };
+  const got = { help: says("exec", "--help"), features: says("features", "list") };
+  if (got.help !== "" && got.features !== "") abilities.set(key, got);
+  return got;
+}
+
+export interface Told { session?: string; reply: string; done: boolean; acted: boolean; errors: string }
+/** What a run printed. */
+export function readRun(out: string): Told {
+  const t: Told = { reply: "", done: false, acted: false, errors: "" };
+  for (const line of out.split("\n")) {
+    let e: { type?: string; thread_id?: unknown; message?: unknown; error?: unknown; item?: { type?: string; tool?: unknown; text?: unknown } };
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e.type === "thread.started" && typeof e.thread_id === "string" && ID.test(e.thread_id)) t.session = e.thread_id;
+    if (e.item && !harmless(e.item)) t.acted = true;
+    if (e.type === "item.completed" && e.item?.type === "agent_message" && typeof e.item.text === "string") t.reply = e.item.text;
+    if (e.type === "turn.completed") t.done = true;
+    if (e.type === "error" || e.type === "turn.failed") t.errors += JSON.stringify(e.message ?? e.error ?? "").replaceAll("\\", "") + "\n";
+  }
+  return t;
+}
+export const whyNot = (t: Told, err: string): RunTrouble =>
+  /unexpected argument|unknown (?:feature|configuration)|unrecognized/i.test(err) ? "old" : kindOf(t.errors !== "" ? t.errors : err);
+
+const text = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
+/** The program goes on when the service is started anew, and leaves its exit code. The end takes everything with it that it started. */
+const SCRIPT = 'd=$1; shift; ( sleep ' + LIFE_S + '; rm -f "$d/prompt"; kill -9 0 ) & "$@" <"$d/prompt" >"$d/out" 2>"$d/err"; c=$?; rm -f "$d/prompt"; echo $c >"$d/part"; mv "$d/part" "$d/code"; kill -9 0';
+
+/** Takes the commands of `ocs` that a draft needs and answers as it does: spawn, resume, status, result and cancel. */
+export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
+  const dirOf = (id: string | undefined) => { if (id === undefined || !ID.test(id)) throw Error("No such run"); return join(placeOf(env()), "runs", id); };
+  const look = (id: string) => {
+    const dir = dirOf(id);
+    if (!existsSync(join(dir, "pid"))) throw Error("No such run");
+    const base = { id, host: "codex", residual: false }, code = text(join(dir, "code")).trim();
+    if (existsSync(join(dir, "cancelled"))) return { ...base, state: "cancelled", cancel: 1 };
+    const told = readRun(text(join(dir, "out"))), good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
+    let runs = code === "" && Date.now() - statSync(join(dir, "pid")).mtimeMs < (LIFE_S + 60) * 1000;
+    if (runs) try { process.kill(Number(text(join(dir, "pid"))), 0); } catch { runs = text(join(dir, "code")) !== ""; }
+    if (runs) return { ...more, state: "running", ...(good ? { reply: told.reply } : {}) };
+    if (good && code === "0") return { ...more, state: "ended", code: 0, reply: told.reply };
+    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : whyNot(told, text(join(dir, "err"))) };
+  };
+  const start = (id: string, prompt: string, how: { session?: string; keep?: boolean }) => {
+    const e = env(), bin = codexPath(e), dir = dirOf(id);
+    if (bin === null) throw new NotStarted("start");
+    if (existsSync(dir)) throw Error("There is such a run already");
+    let args: string[] | null, own: NodeJS.ProcessEnv;
+    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), how); } catch { throw new NotStarted("start"); }
+    if (args === null) throw new NotStarted("old");
+    tidy(e);
+    mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
+    // The text goes in by a file: arguments show in the list of processes.
+    writeFileSync(join(dir, "prompt"), prompt, { mode: 0o600 });
+    for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
+    const p = spawn("/bin/sh", ["-c", SCRIPT, "shikigami-run", dir, bin, ...args], { cwd: join(dir, "empty"), env: own, detached: true, stdio: "ignore" });
+    p.on("error", () => {});
+    if (p.pid === undefined) { rmSync(dir, { recursive: true, force: true }); throw new NotStarted("start"); }
+    writeFileSync(join(dir, "pid"), String(p.pid), { mode: 0o600 });
+    p.unref();
+    return { id };
+  };
+  return (...args: string[]): any => {
+    const [op, first] = args, end = args.indexOf("--"), flag = (f: string) => { const i = args.indexOf(f); return i >= 0 && i < end ? args[i + 1] : undefined; };
+    if (op === "status" || op === "result") return look(first!);
+    if (op === "cancel") {
+      const r = look(first!), dir = dirOf(first);
+      if (r.state !== "running") return r;
+      writeFileSync(join(dir, "cancelled"), "", { mode: 0o600 });
+      try { process.kill(-Number(text(join(dir, "pid"))), "SIGKILL"); } catch { /* over already */ }
+      rmSync(join(dir, "prompt"), { force: true });
+      return look(first!);
+    }
+    if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
+    const id = flag("--run-id"), prompt = args.slice(end + 1).join(" ");
+    if (id === undefined) throw Error("--run-id is missing");
+    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep") });
+    const before = look(first!);
+    if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
+    return start(id, prompt, { session: before.session as string });
+  };
+}
+/** Texts of others are kept no longer than they are needed. */
+function tidy(env: NodeJS.ProcessEnv): void {
+  const old = (path: string, ms: number) => { try { return Date.now() - statSync(path).mtimeMs > ms; } catch { return false; } };
+  const runs = join(placeOf(env), "runs"), sessions = join(placeOf(env), "codex", "sessions");
+  try { for (const f of readdirSync(runs)) if (old(join(runs, f), DAY)) rmSync(join(runs, f), { recursive: true, force: true }); } catch { /* none yet */ }
+  try { for (const f of readdirSync(sessions, { recursive: true }) as string[]) if (f.endsWith(".jsonl") && old(join(sessions, f), 2 * DAY)) rmSync(join(sessions, f), { force: true }); } catch { /* none yet */ }
+}
+export const confined = confinedRuns();

@@ -12,10 +12,10 @@ import (
 
 // notes are what is made up about the people.
 var notes = map[string]names{
-	"zh-Hans": {"backend": "后端负责人", "frontend": "前端工程师", "qa": "测试", "design": "设计师", "head": "技术总监", "pm": "产品经理", "ops": "运维", "t1": "账务组", "t2": "星图组", "c1": "杭州", "c2": "成都", "o1": "3 楼", "d1": "账务 · 对账接口", "d2": "星图 · 发布", "friend": "朋友", "sis": "表妹", "met": "大学同学", "about": "一起爬山", "old": "老粉，常问种菜"},
-	"en":      {"backend": "Backend lead", "frontend": "Frontend engineer", "qa": "Tester", "design": "Designer", "head": "Head of engineering", "pm": "Product manager", "ops": "Operations", "t1": "Ledger", "t2": "Starmap", "c1": "Bristol", "c2": "Leeds", "o1": "3rd floor", "d1": "Ledger · reconciliation API", "d2": "Starmap · releases", "friend": "Friend", "sis": "Cousin", "met": "At university", "about": "We go hiking", "old": "Long-time follower, asks about plants"},
-	"ja":      {"backend": "バックエンド責任者", "frontend": "フロントエンド担当", "qa": "テスト担当", "design": "デザイナー", "head": "技術部長", "pm": "プロダクト担当", "ops": "インフラ担当", "t1": "経理チーム", "t2": "スターマップ", "c1": "京都", "c2": "札幌", "o1": "3 階", "d1": "経理 · 照合 API", "d2": "スターマップ · リリース", "friend": "友だち", "sis": "いとこ", "met": "大学で", "about": "一緒に山登り", "old": "昔からのファン、野菜の質問が多い"},
-	"es":      {"backend": "Responsable de backend", "frontend": "Ingeniero de frontend", "qa": "Pruebas", "design": "Diseño", "head": "Directora técnica", "pm": "Producto", "ops": "Operaciones", "t1": "Contabilidad", "t2": "Starmap", "c1": "Valencia", "c2": "Bilbao", "o1": "3.ª planta", "d1": "Contabilidad · API de conciliación", "d2": "Starmap · versiones", "friend": "Amigo", "sis": "Prima", "met": "En la universidad", "about": "Vamos de excursión", "old": "Seguidor de siempre, pregunta por plantas"},
+	"zh-Hans": {"call": "知夏", "mention": "小林", "nick": "小江", "nick2": "林姐", "backend": "后端负责人", "frontend": "前端工程师", "qa": "测试", "design": "设计师", "head": "技术总监", "pm": "产品经理", "ops": "运维", "t1": "账务组", "t2": "星图组", "c1": "杭州", "c2": "成都", "o1": "3 楼", "d1": "账务 · 对账接口", "d2": "星图 · 发布", "friend": "朋友", "sis": "表妹", "met": "大学同学", "about": "一起爬山", "old": "老粉，常问种菜"},
+	"en":      {"call": "Lin", "mention": "Ledger Lin", "nick": "Jay", "nick2": "LZ", "backend": "Backend lead", "frontend": "Frontend engineer", "qa": "Tester", "design": "Designer", "head": "Head of engineering", "pm": "Product manager", "ops": "Operations", "t1": "Ledger", "t2": "Starmap", "c1": "Bristol", "c2": "Leeds", "o1": "3rd floor", "d1": "Ledger · reconciliation API", "d2": "Starmap · releases", "friend": "Friend", "sis": "Cousin", "met": "At university", "about": "We go hiking", "old": "Long-time follower, asks about plants"},
+	"ja":      {"call": "知夏さん", "mention": "りんちゃん", "nick": "なみさん", "nick2": "りんさん", "backend": "バックエンド責任者", "frontend": "フロントエンド担当", "qa": "テスト担当", "design": "デザイナー", "head": "技術部長", "pm": "プロダクト担当", "ops": "インフラ担当", "t1": "経理チーム", "t2": "スターマップ", "c1": "京都", "c2": "札幌", "o1": "3 階", "d1": "経理 · 照合 API", "d2": "スターマップ · リリース", "friend": "友だち", "sis": "いとこ", "met": "大学で", "about": "一緒に山登り", "old": "昔からのファン、野菜の質問が多い"},
+	"es":      {"call": "Lin", "mention": "Lin la de cuentas", "nick": "Jay", "nick2": "LZ", "backend": "Responsable de backend", "frontend": "Ingeniero de frontend", "qa": "Pruebas", "design": "Diseño", "head": "Directora técnica", "pm": "Producto", "ops": "Operaciones", "t1": "Contabilidad", "t2": "Starmap", "c1": "Valencia", "c2": "Bilbao", "o1": "3.ª planta", "d1": "Contabilidad · API de conciliación", "d2": "Starmap · versiones", "friend": "Amigo", "sis": "Prima", "met": "En la universidad", "about": "Vamos de excursión", "old": "Seguidor de siempre, pregunta por plantas"},
 }
 
 // net is the made-up people of the other pages, and some more.
@@ -56,7 +56,8 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		return k
 	}
 	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
-		duty(of(1, 1, at("lark", "p1", n["c1"], said("title", w["backend"]), said("team", w["t1"]), boss("p2", n["c4"]), said("city", w["c1"]), said("near", "yes"), read("tone", "direct")),
+		duty(of(1, 1, at("lark", "p1", n["c1"], said("title", w["backend"]), said("team", w["t1"]), boss("p2", n["c4"]), said("city", w["c1"]), said("near", "yes"), read("tone", "direct"),
+			said("call", w["call"]), desk.Part{What: "mention", Text: w["mention"], By: "read", Also: []string{w["nick2"]}}),
 			at("wechat", "wechat:p1w", n["c1"], said("relation", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
 		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("care", "ask"))),
 		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
@@ -91,6 +92,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		"o1": {{To: "p1", Why: "rule"}, {To: "p2", Why: "many", N: 2}, {To: "p7", Why: "many", N: 2}},
 		"o3": {{To: "p7", Why: "many", N: 2}, {To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}},
 	}}
+	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
@@ -216,6 +218,11 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			}
 		}
 		unasked(x, all)
+	case desk.NoteNick:
+		if _, side := at(a.ID); side != nil {
+			set(side, desk.Part{What: "mention", Text: a.Text, Sure: true, By: "said"})
+		}
+		x.Nicks = slices.DeleteFunc(slices.Clone(x.Nicks), func(n desk.Nick) bool { return n.Text == a.Text })
 	case desk.NoteLink:
 		k, _ := at(a.ID)
 		if k == nil {
@@ -272,6 +279,14 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		side.Circle = desk.Circle(a.Tag)
 	case desk.NoteSay:
 		// The real service reads the sentence; here it becomes a note.
+		if _, nick, ok := strings.Cut(a.Text, "叫他"); ok {
+			for _, k := range x.People {
+				if strings.Contains(a.Text, k.Name) {
+					got.Which = &desk.Which{Key: k.Sides[0].Key, Name: k.Name, Text: nick}
+					return got, nil
+				}
+			}
+		}
 		for i := range x.People {
 			k := &x.People[i]
 			if j := slices.IndexFunc(k.Sides, func(y desk.Side) bool { return y.App != "lark" }); j >= 0 && strings.Contains(a.Text, k.Name) {

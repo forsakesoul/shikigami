@@ -128,6 +128,7 @@ var zh = Text{
 	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
 	Reasons: map[desk.Reason]string{
+		desk.ReasonQuota: "Codex 额度用完了，没有写", desk.ReasonModel: "Codex 现在的模型用不了，没有写", desk.ReasonSignIn: "Codex 没有登录，没有写", desk.ReasonStart: "Codex 打不开，没有写", desk.ReasonOld: "Codex 版本太旧，不支持受限运行，请先升级",
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",

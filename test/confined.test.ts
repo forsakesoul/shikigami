@@ -1,0 +1,218 @@
+// Runs on what other people wrote get their prompt and nothing else. All names and texts here are made up.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { chosen, confined, confinedArgs, readRun, whyNot } from "../src/confined.ts";
+import { chineseStyle } from "../src/reply-style.ts";
+import type { LarkMessage } from "../src/platforms/lark/chat.ts";
+import { followups, note } from "../src/platforms/lark/followup.ts";
+import { befriend, befriended } from "../src/platforms/lark/friends.ts";
+import { facts, learn, start } from "../src/platforms/lark/know.ts";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { draftState, type Target } from "../src/platforms/lark/oncall-policy.ts";
+import { reasons } from "../src/platforms/lark/oncall-view.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { drafts } from "../src/platforms/oncall-douyin.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const HELP = "--json --ephemeral --skip-git-repo-check --disable --no-subagents --web-search --output-schema";
+const FEATURES = ["shell_tool stable true", "hooks stable true", "apps stable true", "a_new_tool stable true", "off_anyway stable false", "gone removed true", "system_proxy_fallback stable true"].map((l) => l.replaceAll(" ", "    ")).join("\n");
+const KEPT = ["PATH", "HOME", "SHIKIGAMI_HOME", "OCS_HOME", "CODEX_HOME", "FAKE_CODEX", "CODEX_EXEC_SERVER_URL"], before = Object.fromEntries(KEPT.map((k) => [k, process.env[k]]));
+let root: string, log: string, n = 0;
+const id = () => "run-0000-" + ++n;
+const says = (reply: string, how = "") => writeFileSync(join(log, "says"), how || ['{"type":"thread.started","thread_id":"thread-0001"}', JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reply } }), '{"type":"turn.completed"}'].join("\n") + "\n");
+/** What Codex was started with: its arguments, its environment and the text that came in. */
+const started = () => readdirSync(log).filter((f) => f.endsWith(".args")).sort().map((f) => ({ args: readFileSync(join(log, f), "utf8").trimEnd().split("\n"), env: readFileSync(join(log, f.replace(".args", ".env")), "utf8"), prompt: readFileSync(join(log, f.replace(".args", ".in")), "utf8") }));
+const over = async (run: string) => { for (let i = 0; i < 200; i++) { const r = confined("result", run); if (r.state !== "running") return r; await Bun.sleep(25); } throw Error("still running"); };
+const allOver = async () => { for (let i = 0; i < 200 && readdirSync(join(root, "shiki", "oncall", "runs")).some((r) => !existsSync(join(root, "shiki", "oncall", "runs", r, "code"))); i++) await Bun.sleep(25); };
+
+beforeEach(() => {
+  root = tempDir("confined-"); log = join(root, "log");
+  for (const d of ["bin", "log", "home/.codex", "home/.config/stop-slop-zh"]) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(log, "help"), HELP); writeFileSync(join(log, "features"), FEATURES);
+  writeFileSync(join(root, "bin", "codex"), `#!/bin/sh
+case "$1 $2" in "exec --help") cat "$FAKE_CODEX/help"; exit;; "features list") cat "$FAKE_CODEX/features"; exit;; esac
+n=$(printf %03d $(ls "$FAKE_CODEX" | grep -c args))-$$
+env >"$FAKE_CODEX/$n.env"; cat >"$FAKE_CODEX/$n.in"; printf '%s\\n' "$@" >"$FAKE_CODEX/$n.args"
+[ -e "$FAKE_CODEX/slow" ] && sleep 30
+[ -e "$FAKE_CODEX/err" ] && { cat "$FAKE_CODEX/err" >&2; exit 1; }
+cat "$FAKE_CODEX/says"
+# ${root}
+`);
+  chmodSync(join(root, "bin", "codex"), 0o755);
+  writeFileSync(join(root, "home/.codex/config.toml"), 'model = "chosen-model"\nmodel_reasoning_effort = "high"\nsandbox_mode = "danger-full-access"\napproval_policy = "never"\nnotify = ["x"]\n[mcp_servers.prod]\ncommand = "x"\n[features]\nhooks = true\n');
+  writeFileSync(join(root, "home/.codex/AGENTS.md"), "my rules");
+  Object.assign(process.env, { PATH: join(root, "bin") + delimiter + before.PATH, HOME: join(root, "home"), SHIKIGAMI_HOME: join(root, "shiki"), OCS_HOME: join(root, "ocs"), FAKE_CODEX: log, CODEX_EXEC_SERVER_URL: "http://elsewhere" });
+  delete process.env.CODEX_HOME;
+  says('{"reply":"ok"}');
+});
+afterEach(() => { for (const k of KEPT) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; });
+
+/** Every run that is started has to look like this, whoever starts it. */
+function expectConfined(s: ReturnType<typeof started>[number], resumed = false) {
+  const a = s.args.join(" ");
+  expect(s.args[0]).toBe("exec");
+  for (const x of ['sandbox_mode="read-only"', 'approval_policy="never"', "--web-search disabled", "project_doc_max_bytes=0", "skills.include_instructions=false", "--disable shell_tool", "--disable hooks", "--disable apps", "--disable a_new_tool"]) expect(a).toContain(x);
+  if (!resumed) expect(a).toContain("--no-subagents");
+  expect(a).not.toMatch(/danger|bypass|full-access|--add-dir|--enable/);
+  expect(s.args.at(-1)).toBe("-"); // the text is no argument, which others on this Mac could read
+  expect(s.env).toContain("CODEX_HOME=" + join(root, "shiki", "oncall", "codex") + "\n");
+  expect(s.env).not.toContain("elsewhere");
+  expect(s.env).toMatch(/\nPWD=.*\/empty\n/);
+  expect(s.prompt).not.toContain("read the local");
+}
+
+test("only the model and the login are the user's; the rest of their settings stays out", async () => {
+  const run = id();
+  confined("spawn", "/", "--host", "codex", "--via", "headless", "--run-id", run, "--", "a text of somebody else");
+  expect(await over(run)).toMatchObject({ id: run, state: "ended", code: 0, residual: false, reply: '{"reply":"ok"}', session: "thread-0001" });
+  expectConfined(started()[0]!);
+  expect(started()[0]!.args).toContain("--ephemeral");
+  expect(started()[0]!.prompt).toBe("a text of somebody else");
+  const own = join(root, "shiki", "oncall", "codex");
+  expect(readFileSync(join(own, "config.toml"), "utf8")).toBe('model = "chosen-model"\nmodel_reasoning_effort = "high"\n');
+  expect(existsSync(join(own, "AGENTS.md"))).toBeFalse();
+  expect(lstatSync(join(own, "auth.json")).isSymbolicLink()).toBeTrue(); // renewed in one place
+  expect(existsSync(join(root, "shiki", "oncall", "runs", run, "prompt"))).toBeFalse();
+  expect(Bun.TOML.parse(chosen('profile="p"\nmodel="a"\n[profiles.p]\nmodel="b"\nmodel_provider="mine"\n[model_providers.mine]\nbase_url="http://x"\nquery_params={v="1"}\n[model_providers.other]\nbase_url="y"\n'))).toEqual({ model: "b", model_provider: "mine", model_providers: { mine: { base_url: "http://x", query_params: { v: "1" } } } });
+});
+
+test("a Codex that cannot be confined is not started, and there is no other way", async () => {
+  expect(confinedArgs(HELP.replace("--web-search", ""), FEATURES)).toBeNull();
+  expect(confinedArgs(HELP, "hooks    stable    true")).toBeNull();
+  writeFileSync(join(log, "help"), "an old one");
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  writeFileSync(join(log, "help"), "");
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  expect(started()).toEqual([]);
+});
+
+test("an answer after any use of a tool is not used", async () => {
+  says("", ['{"type":"item.completed","item":{"type":"tool_call","tool":"exec"}}', '{"type":"item.completed","item":{"type":"agent_message","text":"hi"}}', '{"type":"turn.completed"}'].join("\n"));
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--", "x");
+  const r = await over(run);
+  expect(r).toMatchObject({ state: "failed", reply: "", trouble: "failed" });
+  expect(draftState(r, run)).toBe("review");
+});
+
+test("why there is no answer, by its kind only", async () => {
+  const kind = (message: string, err = "") => whyNot(readRun(JSON.stringify({ type: "turn.failed", error: { message } })), err);
+  expect(kind("You’ve hit your usage limit. Upgrade or try again later.")).toBe("quota");
+  expect(kind('{"status":401,"error":"x"}')).toBe("signin");
+  expect(kind("The 'x' model is not supported when using Codex with a ChatGPT account.")).toBe("model");
+  expect(kind("stream closed")).toBe("failed");
+  writeFileSync(join(log, "err"), "Error: unknown configuration field `web_search`");
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--", "x");
+  const r = await over(run);
+  expect(r.trouble).toBe("old");
+  expect(JSON.stringify(r)).not.toContain("web_search");
+});
+
+test("a run is found again after a restart, can be stopped, and can be gone on with", async () => {
+  const first = id(), second = id(), third = id();
+  confined("spawn", "/", "--run-id", first, "--keep", "--", "one");
+  await over(first);
+  expect(started()[0]!.args).not.toContain("--ephemeral");
+  // Another process knows it by its files alone.
+  const other = Bun.spawnSync([process.execPath, "-e", 'console.log(JSON.stringify((await import("' + join(import.meta.dir, "../src/confined.ts") + '")).confined("result", "' + first + '")))'], { env: process.env as Record<string, string> });
+  expect(JSON.parse(other.stdout.toString())).toMatchObject({ state: "ended", reply: '{"reply":"ok"}' });
+  confined("resume", first, "--via", "headless", "--run-id", second, "--", "two");
+  await over(second);
+  expectConfined(started()[1]!, true);
+  expect(started()[1]!.args.slice(0, 2)).toEqual(["exec", "resume"]);
+  expect(started()[1]!.args.at(-2)).toBe("thread-0001");
+  writeFileSync(join(log, "slow"), "");
+  confined("spawn", "/", "--run-id", third, "--", "three");
+  expect(confined("status", third).state).toBe("running");
+  const pid = Number(readFileSync(join(root, "shiki/oncall/runs", third, "pid"), "utf8"));
+  expect(confined("cancel", third)).toMatchObject({ state: "cancelled", cancel: 1 });
+  await Bun.sleep(100);
+  expect(() => process.kill(-pid, 0)).toThrow();
+  expect(() => confined("status", "from-before-the-upgrade")).toThrow();
+  expect(() => confined("status", "../../x-------")).toThrow();
+});
+
+const ME = "ou_me", lin: Target = { chat: "oc_lin", scope: "person", peer: "ou_lin", name: "Lin", since: Date.now() - 3_600_000 };
+function desk(messages: LarkMessage[]): Desk {
+  const api = new OncallApi(ME);
+  Object.assign(api, { identity: () => ME, self: async () => [], read: async () => ({ messages, has_more: false }), membership: async () => {}, discover: async () => [], get: async () => ({}), send: async () => "om_sent" });
+  const d = new Desk(api, join(root, "shiki", "oncall"));
+  d.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: { oc_lin: lin }, excluded: [] });
+  d.set("locale", "en");
+  return d;
+}
+const line = (i: number, from: string, content: string, at = Date.now() - 60_000 * (20 - i), chat_id = "oc_lin") => ({ message_id: "om_" + i, chat_id, msg_type: "text", content, time: at, create_time: String(at), sender: { id: from, name: from.slice(3), sender_type: "user" } }) as unknown as LarkMessage;
+
+test("every run that reads what others wrote is confined: chat drafts, a trial, follow-ups, what is learned, friends, Douyin", async () => {
+  const kinds: string[] = [], look = async (kind: string) => { await allOver(); const all = started(); expect(all.length).toBeGreaterThan(kinds.length); for (const s of all.slice(kinds.length)) { expectConfined(s, s.args[1] === "resume"); kinds.push(kind); } };
+  // A chat, and going on in it.
+  const messages = [line(1, "ou_lin", "Is the build out?")], d = desk(messages);
+  says('{"reply":"It is out.","why":"","waiting":false}');
+  await d.tick();
+  await look("draft");
+  await d.tick();
+  messages.unshift(line(3, "ou_lin", "And the notes?"), line(2, ME, "It is out."));
+  Object.assign(d.api, { send: async (_t: unknown, _m: unknown, _x: unknown, _k: unknown, guard: () => Promise<void>, mark: () => void) => { await guard(); mark(); return "om_2"; } });
+  for (let i = 0; i < 4; i++) await d.tick().catch(() => {});
+  // A trial.
+  d.set("room:oc_lin", null); d.set("trial", true);
+  await d.tick();
+  await look("trial");
+  // A follow-up.
+  d.set("trial", false);
+  const noon = new Date(Date.now() + 864e5).setHours(12, 0, 0, 0);
+  note(d, { target: lin, time: "in 5 minutes", wish: "is it done" }, noon);
+  await followups(d, d, noon + 6 * 60_000);
+  await look("follow-up");
+  // What is learned from chats.
+  const T0 = Date.now() - 3_600_000, chat = [ME, "ou_karl", ME, "ou_karl", ME, "ou_karl"].map((w, i) => line(10 + i, w, "The login service is mine " + i, T0 + i * 60_000, "oc_a")).reverse();
+  start(d);
+  for (let i = 0; i < 2; i++) await learn(d, { chats: async () => [{ chat: "oc_a", name: "Login" }], read: async () => chat, agent: () => false }, Date.now());
+  await look("learn");
+  // A friend's chat.
+  befriend(d, { key: "wechat:wxid_he", chat: "wxid_he", name: "He" }, true, Date.now());
+  await befriended(d, { owner: "wxid_me", past: async () => Array.from({ length: 10 }, (_, i) => line(40 - i, i % 2 ? "wxid_he" : "wxid_me", "Fishing? " + i, Date.now() - 1000 * i, "wxid_he")), ours: () => false }, Date.now());
+  await look("friend");
+  // Comments, and what they are about.
+  const comments = Array.from({ length: 9 }, (_, i) => ({ id: "@" + i, uid: "u", from: "P" + i, text: "Where is this? " + i, title: "A walk", at: Date.now() - i * 60_000, state: "open" })), state = { comments, drafts: [], accounts: [] };
+  drafts({ paused: () => false, state: () => state, change: (f: (s: unknown) => unknown) => f(state) } as never, d.agent, "en");
+  await look("Douyin");
+  expect([...new Set(kinds)]).toEqual(["draft", "trial", "follow-up", "learn", "friend", "Douyin"]);
+  expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeTrue();
+  expect(facts(d)).toEqual([]);
+  d.db.close();
+});
+test("nothing under src/platforms hands a run to anything else", () => {
+  const files = [...new Bun.Glob("**/*.ts").scanSync(join(import.meta.dir, "../src/platforms"))];
+  for (const f of files) {
+    const text = readFileSync(join(import.meta.dir, "../src/platforms", f), "utf8");
+    expect([f, /invoke\(\s*"ocs"/.test(text)]).toEqual([f, false]);
+    for (const m of text.matchAll(/"--host",\s*"codex"/g)) expect([f, /(?:\bagent|\bconfined)\(/.test(text.slice(Math.max(0, m.index - 260), m.index))]).toEqual([f, true]);
+  }
+});
+
+test("Codex cannot run: the chat waits for the user, who is told why", async () => {
+  writeFileSync(join(log, "help"), "an old one");
+  const d = desk([line(1, "ou_lin", "Is the build out?")]);
+  await d.tick();
+  expect(d.rooms()[0]).toMatchObject({ status: "review", why: "old" });
+  let told = "";
+  Object.assign(d.api, { get: async (...a: string[]) => { if (a.includes("--text")) told = a[a.indexOf("--text") + 1]!; return {}; } });
+  await d.alerts();
+  expect(told).toContain(reasons.en.old);
+  d.db.close();
+});
+
+test("the owner's way of writing comes along for Chinese only, cut to a size", () => {
+  const file = join(root, "home/.config/stop-slop-zh/chat-style.md");
+  expect(chineseStyle("Is it out?")).toBe("");
+  expect(chineseStyle("ビルドは出ましたか")).toBe("");
+  expect(chineseStyle("发了吗")).toContain("像同事打字");
+  writeFileSync(file, "常说：好嘞\n");
+  expect(chineseStyle("发了吗")).toContain("好嘞");
+  writeFileSync(file, "一行习惯\n".repeat(5000));
+  expect(chineseStyle("发了吗").length).toBeLessThan(5500);
+});

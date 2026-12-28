@@ -53,6 +53,11 @@ const (
 	ReasonOpen    Reason = "open"    // not answered, and they may wait
 	ReasonLook    Reason = "look"    // the user was said to be on it
 	ReasonTag     Reason = "tag"     // a tag says that the user looks first
+	ReasonQuota   Reason = "quota"   // Codex: the allowance is used up
+	ReasonModel   Reason = "model"   // Codex: this account may not use the model
+	ReasonSignIn  Reason = "signin"  // Codex is not signed in
+	ReasonStart   Reason = "start"   // Codex does not start
+	ReasonOld     Reason = "old"     // this Codex cannot run confined
 )
 
 // Session is the agent session behind a chat.
@@ -224,7 +229,7 @@ type Learning struct {
 	On          bool
 	Done, Total int // Total 0: not reading now
 	Last        time.Time
-	// Trouble is why the reading rests: quota, model, signin, start or failed.
+	// Trouble is why the reading rests: quota, model, signin, start, old or failed.
 	Trouble string
 }
 

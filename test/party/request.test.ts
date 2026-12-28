@@ -76,6 +76,17 @@ test("no call to somebody in the same office, no visit to somebody elsewhere, un
   expect(sent()).toBe(3);
 });
 
+test("a name the user only uses to others is not written to the person", async () => {
+  setTrait(desk, KARL, "karl", "call", "Kalle");
+  setTrait(desk, KARL, "karl", "mention", "老卡");
+  const r = await send("@karl 老卡，接口好了");
+  expect(r.code).toBe(4);
+  expect(r.out).toContain("Kalle");
+  expect((await send("@chen 老卡说接口好了")).code).toBe(0);
+  expect((await send("@karl Kalle，接口好了")).code).toBe(0);
+  expect(sent()).toBe(2);
+});
+
 test("a request goes out only with a reason; a fact goes out as before", async () => {
   const r = await send("像素 ID 定了发我下");
   expect(r.code).toBe(4);

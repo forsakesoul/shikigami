@@ -1,9 +1,8 @@
 // Who does what: read out of the user's chats as guesses, confirmed by the user, kept up with new messages.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { kindOf } from "../src/platforms/lark/run-trouble.ts";
+import { kindOf } from "../src/run-trouble.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -155,27 +154,32 @@ test("what the user says in a session is noted as confirmed and replaces the old
 });
 
 test("Codex cannot work: it rests, says why, and the chat is read later", async () => {
-  const codex = process.env.CODEX_HOME, now = T0 + HOUR, d = new Date(now), two = (n: number) => String(n).padStart(2, "0");
-  process.env.CODEX_HOME = tempDir("know-codex-");
-  try {
-    const dir = join(process.env.CODEX_HOME, "sessions", String(d.getFullYear()), two(d.getMonth() + 1), two(d.getDate()));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "rollout-x-aaaaaaaa-1111.jsonl"), [{ type: "event_msg", payload: { type: "user_message", message: "usage limit" } }, { type: "event_msg", payload: { type: "task_complete", error: { message: '{"error":{"code":"model_not_found"}}' } } }].map((x) => JSON.stringify(x)).join("\n"));
-    const well = desk.agent;
-    let broken = true;
-    desk.agent = (...a) => (broken && a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: null, session: "aaaaaaaa-1111" } : well(...a));
-    start(desk);
-    await round(now);
-    expect(knowStatus(desk).trouble).toBe("model");
-    expect(desk.get<number>("learned:oc_a")).toBeUndefined();
-    await round(now + 60_000);
-    expect(prompts).toHaveLength(1); // no trying again and again
-    broken = false;
-    again(desk); // the user does not wait
-    expect(knowStatus(desk).trouble).toBeUndefined();
-    await round(now + 120_000);
-    expect(only()).toMatchObject({ who: KARL });
-  } finally { if (codex === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = codex; }
+  const now = T0 + HOUR;
+  const well = desk.agent;
+  let broken = true;
+  desk.agent = (...a) => (broken && a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: "", trouble: "model" } : well(...a));
+  start(desk);
+  await round(now);
+  expect(knowStatus(desk).trouble).toBe("model");
+  expect(desk.get<number>("learned:oc_a")).toBeUndefined();
+  await round(now + 60_000);
+  expect(prompts).toHaveLength(1); // no trying again and again
+  broken = false;
+  again(desk); // the user does not wait
+  expect(knowStatus(desk).trouble).toBeUndefined();
+  await round(now + 120_000);
+  expect(only()).toMatchObject({ who: KARL });
+});
+test("the run says itself what is wrong", async () => {
+  const well = desk.agent;
+  desk.agent = (...a) => (a[0] === "result" ? { id: a[1], state: "failed", code: 1, reply: null, trouble: "quota" } : well(...a));
+  start(desk);
+  await round(T0 + HOUR);
+  expect(knowStatus(desk).trouble).toBe("quota");
+  desk.agent = () => { throw Object.assign(Error("too old"), { trouble: "old" }); };
+  again(desk);
+  await round(T0 + HOUR + 60_000);
+  expect(knowStatus(desk).trouble).toBe("old");
 });
 test("Codex does not start: said, and tried again after an hour", async () => {
   const well = desk.agent;
