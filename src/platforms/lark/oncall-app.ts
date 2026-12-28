@@ -32,6 +32,7 @@ import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { RULES, type Rule } from "./know.ts";
+import { befriend } from "./friends.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { keyOf } from "./people.ts";
 
@@ -53,7 +54,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -187,6 +188,19 @@ export class AppSession {
     return { sessions: [...ids].map((id) => { const l = live(id); return { id, name: this.sessionName(id), project: l?.project ?? "", open: l !== undefined, busy: l?.busy === true, canOpen: l !== undefined || tabs[id] !== undefined }; }),
       matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
   }
+  /** Whether the user's WeChat chat with somebody is read to learn about them. */
+  private async study(key: string, on: boolean): Promise<object> {
+    const wechat = this.desk.others.find((d) => d.app === "wechat");
+    if (!key.startsWith("wechat:") || (on && !wechat)) throw new Refused("gone");
+    const name = this.people.name(key), id = key.slice(7);
+    // Only the name is known: it has to be exactly one contact.
+    let chat = id;
+    if (on && id.startsWith("@")) try { chat = (await wechat!.api.resolve("person", name)).chat; } catch { throw new Refused("failed"); }
+    if (chat.endsWith("@chatroom")) throw new Refused("gone");
+    befriend(this.desk, { key, chat, name }, on, this.deps.now());
+    this.changed();
+    return {};
+  }
   /** Gives a chat to another session, after a yes: that one is woken for it from then on. */
   private hand(chat: string, to: string): Asked {
     const m = this.web().matters.find((x) => x.chat === chat && x.kind === "follows") ?? this.web().matters.find((x) => x.chat === chat), s = this.live.find((l) => l.id === to);
@@ -226,6 +240,7 @@ export class AppSession {
       if (verb === "retry") return this.retry();
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));

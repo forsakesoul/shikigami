@@ -64,6 +64,13 @@ type Side struct {
 	Parts     []Part
 	Duties    []Duty
 	Tags      []Tag
+	// Learn tells whether the chat there is read; nil where it cannot be.
+	Learn *Study
+}
+
+type Study struct {
+	On   bool
+	Last time.Time
 }
 
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,
@@ -97,6 +104,8 @@ const (
 	NoteSay    Verb = "pp-say"
 	// HandOver gives a chat to another session, the Person. It is asked first.
 	HandOver Verb = "pp-hand"
+	// NoteLearn has the WeChat chat with somebody read, or not: Text is on or off.
+	NoteLearn Verb = "pp-learn"
 )
 
 // Noted is what became of a change to the people.

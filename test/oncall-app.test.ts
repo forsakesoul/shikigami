@@ -466,3 +466,28 @@ test("sessions and their chats: who is at what, without a word from the messages
   may = false;
   expect(await act("pp-hand", { id: "oc_lin", person: "claude-b" })).toMatchObject({ error: "readonly" });
 });
+
+test("a person's WeChat is read only where the user switches it on, and never without WeChat", async () => {
+  await act("pp-say", { text: "微信里的林秋是我妈妈" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const mum = () => (s.state() as any).people.people.find((p: any) => p.name === "林秋").sides[0];
+  const key = mum().key;
+  expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
+  const found: string[] = [];
+  let hit = true;
+  const other = { app: "wechat", plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
+  desk.others.push(other as never);
+  try {
+    expect(mum().learn).toEqual({ on: false });
+    hit = false;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "failed" });
+    expect(mum().learn).toEqual({ on: false });
+    hit = true;
+    expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ ok: {} });
+    expect(found).toEqual(["林秋", "林秋"]);
+    expect(mum().learn).toEqual({ on: true });
+    await act("pp-learn", { id: key, text: "off" });
+    expect(mum().learn).toEqual({ on: false });
+    expect(await act("pp-learn", { id: "ou_lin", text: "on" })).toMatchObject({ error: "gone" });
+  } finally { desk.others.pop(); }
+});

@@ -33,7 +33,7 @@ import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 
 const withWechat = (desk: Desk) => {
   const wechat = wechatDesk();
-  if (wechat) desk.others.push(wechat);
+  if (wechat) { wechat.main = desk; desk.others.push(wechat); }
   return desk;
 };
 const label = serviceLabel;

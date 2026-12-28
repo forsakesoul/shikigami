@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { CARES, cardOf, ME, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
 import { clean, key, phrase } from "./duty.ts";
 import { facts, reach, setTag, usable } from "./know.ts";
+import { friend } from "./friends.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, through, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
@@ -11,11 +12,11 @@ import { localeOf, type Locale } from "../../i18n.ts";
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
 export interface Contact { key: string; app: AppName; name: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string }
-interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[] }
+interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string } }
 export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string }
 const MOST = 400;
 
-export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale"))) {
+export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale")), wechat = desk.others.some((d) => d.app === "wechat")) {
   const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now);
   const names = new Map<string, string>(), put = (k: string, n: string) => { if (k !== ME && n && !names.has(k)) names.set(k, n); };
   for (const c of contacts) put(c.key, c.name);
@@ -29,8 +30,9 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   const first = new Set([...names.keys()].filter((w) => appOf(w) !== "lark" || own.has(w) || met.some((m) => m.who === w && m.direct) || traits.some((t) => t.who === w && t.by === "said" && t.state === "on") || list.some((f) => f.who === w && f.kind === "tag" && f.state === "yes") || bosses.get(ME) === w || bosses.get(w) === ME));
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
-    return { circle: circleOf(desk, k), app: appOf(k), key: k, name,
-      parts: lark ? WHATS.flatMap((w) => (c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}) }] : [])) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: true, by: "said" })),
+    const f = friend(desk, k);
+    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(wechat && appOf(k) === "wechat" ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}),
+      parts: lark ? WHATS.flatMap((w) => (c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}) }] : [])) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" })),
       duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
       tags: list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => ({ id: f.id, text: f.text, sure: f.state === "yes" })) };
   };
@@ -81,7 +83,7 @@ export class People {
     this.desk.db.transaction(() => { for (const k of keys) { const v = before.get(k); if (v === undefined) this.desk.db.run("delete from local where k=?", [k]); else this.desk.db.run("insert into local(k,v) values(?,?) on conflict(k) do update set v=excluded.v", [k, v]); } })();
     return true;
   }
-  private name(k: string): string {
+  name(k: string): string {
     const all = [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
     const n = all.find((x) => x.key === k)?.name;
     if (n === undefined) throw Error("Nobody of that kind is noted");

@@ -80,6 +80,16 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		{Chat: "c1", Name: n["c1"], Session: "s3", Kind: "topic", Who: "p1"}, {Chat: "c3", Name: n["c3"], Group: true, Session: "s2", Kind: "follows"},
 		{Chat: "c4", Name: n["c4"], Session: "s2", Kind: "waits", Who: "p2"}, {Chat: "c9", Name: n["c9"], Session: "s2", Kind: "follows", Who: "p4"},
 	}, Pass: []struct{ From, To string }{{"s5", "s2"}}}
+	for i := range x.People {
+		for j := range x.People[i].Sides {
+			if y := &x.People[i].Sides[j]; y.App == "wechat" {
+				y.Learn = &desk.Study{}
+				if y.Key == "wechat:p6" {
+					y.Learn = &desk.Study{On: true, Last: now.Add(-5 * time.Hour)}
+				}
+			}
+		}
+	}
 	return x
 }
 
@@ -192,6 +202,12 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		k.Sides = slices.DeleteFunc(k.Sides, func(y desk.Side) bool { return y.Key == a.ID })
 		k.Accounts = slices.DeleteFunc(k.Accounts, func(y desk.Handle) bool { return y.Key == a.ID })
 		x.People = append(x.People, desk.Known{ID: one.Key, Name: one.Name, Degree: 1, Sides: []desk.Side{one}, Accounts: []desk.Handle{{Key: one.Key, App: one.App, Name: one.Name, By: "main"}}})
+	case desk.NoteLearn:
+		_, side := at(a.ID)
+		if side == nil || side.Learn == nil {
+			return got, errGone
+		}
+		side.Learn = &desk.Study{On: a.Text == "on"}
 	case desk.NoteMove:
 		_, side := at(a.ID)
 		if side == nil {

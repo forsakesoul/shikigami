@@ -36,10 +36,13 @@ type webbing struct {
 func (m *Model) net() {
 	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal("")}
 	t := m.T.Net
-	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, t.Sessions, m.T.RulesTab).Label(m.T.People) })
+	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, t.Sessions, t.Sources).Label(m.T.People) })
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
 		if rules {
-			m.rules()
+			sheet(func() {
+				w.sources()
+				m.tagRules()
+			})
 			return
 		}
 		ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
@@ -128,11 +131,16 @@ func (m *Model) note(a desk.Action) {
 		got, err := m.svc.Note(context.Background(), a)
 		m.post(func() {
 			if err != nil {
+				m.undone.Update(func(n int) int { return n + 1 })
 				m.fail(err)
 				return
 			}
 			title := t.Noted
 			switch {
+			case a.Do == desk.NoteLearn && a.Text == "on":
+				title = t.StudyOn
+			case a.Do == desk.NoteLearn:
+				title = t.StudyOff
 			case a.Do == desk.NoteUndo:
 				title = t.Undone
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
@@ -660,6 +668,13 @@ func (w *webbing) side(now func() desk.Side) {
 			})
 		})
 		w.trust(x)
+		ui.Show(func() bool { return now().Learn != nil }, func() {
+			ui.Row().Style(s.Gap(8), s.Padding(2, 0)).Children(func() {
+				ui.Text(t.Study).Style(small, s.Grow(1), s.MinWidth(0))
+				w.study(now)
+			})
+			ui.Text(t.StudySub).Style(small)
+		})
 		if x.App == "lark" {
 			ui.Text(t.Work2).Style(small, s.Margin(4, 0, 0, 0))
 		} else {
