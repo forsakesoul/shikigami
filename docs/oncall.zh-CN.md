@@ -164,11 +164,13 @@ shikigami lark oncall know wrong <id>
 
 ```sh
 shikigami lark oncall know card <名字|me>
-shikigami lark oncall know set <名字|me> [--title <职位>] [--team <团队>] [--reports-to <名字>] [--city <城市>] [--office <办公室或楼层>] [--same-office yes|no]   # '' 是去掉这一项
+shikigami lark oncall know set <名字|me> [--title <职位>] [--team <团队>] [--reports-to <名字>] [--city <城市>] [--office <办公室或楼层>] [--same-office yes|no] [--tone <怎么跟对方说话>] [--care ask|show]   # '' 是去掉这一项；care：ask 是有请求先给你看，show 是每条都先给你看
+shikigami lark oncall know link <名字> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<账号名>'   # 同一个人的另一个账号；拆开用 know unlink <名字> <平台>
+shikigami lark oncall know private <名字> [--app <wechat|douyin|…>] [--relation <妈妈、朋友…>] [--city <城市>] [--met <怎么认识的>] [--about <一句话>] [--tone <…>]   # 工作以外的人，单独存
 shikigami lark oncall know org        # 按团队和汇报关系列出来，带「?」的是推测
 ```
 
-住址会被拒绝，健康、家庭、收入和对人的评价也要求不记。这张资料不会让谁变成信任的人，也不改变值班能答应什么。
+住址会被拒绝，健康、家庭、收入和对人的评价也要求不记。工作以外的人（家人、朋友、粉丝）另外存：你说「微信里的林秋是我妈妈」，这条只在生活那边，不进工作的草稿，也不叫给会话看。同一个人在几个平台有账号时，对方自己在聊天里说「我的抖音是…」会自动连上，名字一样只会问你，拆开以后不会自己再连。「怎么跟对方说话」从你自己打的字里学，你说过的优先。这张资料不会让谁变成信任的人，也不改变值班能答应什么。
 
 聊天内容会交给写草稿的模型处理，整理结果只存在这台 Mac。模型被要求不记私事、对人的评价和密钥。这些记录不影响信任名单。「停止学习」会保留记录，「全部忘掉」（在列表下面）会删掉。微信不读。
 

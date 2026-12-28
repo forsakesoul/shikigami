@@ -8,14 +8,18 @@ import { redact } from "../../report.ts";
 import { areasIn, clean, key } from "./duty.ts";
 
 export const ME = "me";
-export const WHATS = ["title", "team", "boss", "city", "office", "near"] as const;
+export const WHATS = ["title", "team", "boss", "city", "office", "near", "tone", "care"] as const;
+/** How the user writes to somebody. One of these, or words of their own. */
+export const TONES = ["brief", "direct", "polite", "casual"] as const;
+/** What the user wants to see before it goes to somebody. ask: requests. show: everything. */
+export const CARES = ["ask", "show"] as const;
 export type What = (typeof WHATS)[number];
 export type Trait = {
   id: string;
   /** open_id, or "me" for the user. */
   who: string;
   name: string;
-  /** near: "yes" when they work in the user's office, "no" when not. */
+  /** near: "yes" when they work in the user's office, "no" when not. tone: one of TONES or free. care: one of CARES. */
   what: What;
   text: string;
   /** boss: the open_id behind the name. */
@@ -30,7 +34,7 @@ export type Trait = {
   seen: number;
   days?: string[];
 };
-export const LONG: Record<What, number> = { title: 24, team: 40, boss: 40, city: 20, office: 20, near: 3 };
+export const LONG: Record<What, number> = { title: 24, team: 40, boss: 40, city: 20, office: 20, near: 3, tone: 40, care: 4 };
 const DAY = 86_400_000, STALE_MS = 180 * DAY, TWICE = 2, FIRM = 3;
 type Store = { db: Database; set(key: string, value: unknown): void; get<T>(key: string): T | undefined };
 
@@ -61,7 +65,7 @@ function holds(all: readonly Trait[], who: string, what: What, now: number): Kno
 export function cardOf(all: readonly Trait[], who: string, now = Date.now()): Card {
   const mine = all.filter((t) => t.who === who), card: Card = { who, name: mine.sort((a, b) => b.last - a.last)[0]?.name ?? "" };
   for (const w of WHATS) { const k = holds(all, who, w, now); if (k) card[w] = k; }
-  if (who === ME) delete card.near;
+  if (who === ME) { delete card.near; delete card.tone; delete card.care; }
   else if (card.near === undefined) {
     const mac = (w: What) => holds(all, ME, w, now), city = mac("city"), office = mac("office");
     const from = (a: Known, b: Known, text: "yes" | "no"): Known => ({ text, by: "read", sure: a.sure && b.sure, firm: a.firm && b.firm });
@@ -82,12 +86,13 @@ export function loops(all: readonly Trait[], who: string, boss: string, now = Da
   return false;
 }
 const ADDRESS = /[路街巷弄道]\s*\d|\d+\s*[号弄室]|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)|小区|公寓|住址|家里/iu;
-const usual = (what: What, v: string) => key(v) !== "" && v.length <= LONG[what] && !/^(?:null|none|unknown|n\/a|未知|不详)$/i.test(v) && redact(v).text === v && !((what === "city" || what === "office") && ADDRESS.test(v)) && (what !== "near" || v === "yes" || v === "no");
+const usual = (what: What, v: string) => key(v) !== "" && v.length <= LONG[what] && !/^(?:null|none|unknown|n\/a|未知|不详)$/i.test(v) && redact(v).text === v && !((what === "city" || what === "office") && ADDRESS.test(v)) && (what !== "near" || v === "yes" || v === "no") && (what !== "care" || (CARES as readonly string[]).includes(v));
 
 /** The user's word. An empty text takes the part away, and no reading brings the same back. */
 export function setTrait(desk: Store, who: string, name: string, what: What, value: string, now = Date.now(), to?: string): Trait | undefined {
   const text = clean(value), all = traitsIn(desk.db), here = all.filter((t) => t.who === who && t.what === what);
   if (text !== "" && !usual(what, text)) throw Error(what === "city" || what === "office" ? "Only a city, and an office or floor. No addresses" : "At most " + LONG[what] + " characters for the " + what);
+  if ((what === "tone" || what === "care") && who === ME) throw Error("Tone and care are for other people");
   if (what === "near" && who === ME) throw Error("The user's own office is --city and --office");
   if (what === "boss" && text !== "") {
     if (to === undefined || to === who) throw Error("Nobody reports to themselves");
@@ -112,7 +117,7 @@ export function fetched(desk: Store, who: string, name: string, what: What, valu
 
 /** Being away for some days says nothing about where somebody works. */
 const AWAY = /出差|居家|在家|远程|休假|请假|旅游|旅行|回老家|机场|高铁|这几天|这两天|business trip|working from home|\bwfh\b|remote(?:ly)? today|vacation|holiday|travel|出張|在宅|旅行|休暇|de viaje|vacaciones|desde casa/iu;
-type Line = { at: number; text?: string };
+type Line = { at: number; text?: string; mine?: boolean; typed?: boolean };
 /** Takes in what one reading says about people. Only what its lines show. */
 export function applyAbout(desk: Store, people: Record<string, { who: string; name: string }>, entries: Record<string, unknown>[], proofOf: (x: unknown) => Line[], past: boolean, names: ReadonlyMap<string, string>): void {
   const done = new Set<string>();
@@ -120,6 +125,9 @@ export function applyAbout(desk: Store, people: Record<string, { who: string; na
     const what = x.what as What, person = typeof x.who === "string" && Object.hasOwn(people, x.who) ? people[x.who]! : undefined, lines = proofOf(x.proof);
     if (!person || lines.length === 0 || !WHATS.includes(what) || typeof x.value !== "string" || done.has(person.who + what)) continue;
     let text = clean(x.value), to: string | undefined;
+    if (what === "care") continue; // the user's word only
+    // How the user writes to them: seen in lines the user typed, and not in one or two.
+    if (what === "tone" && (person.who === ME || !(TONES as readonly string[]).includes(text) || lines.filter((l) => l.mine && l.typed).length < 3)) continue;
     if (what === "near") { text = text === "same" ? "yes" : text === "other" ? "no" : text; if (person.who === ME) continue; }
     if (what === "boss") {
       const boss = Object.hasOwn(people, text) ? people[text]! : [...names].filter(([, n]) => key(n) === key(text)).map(([who, name]) => ({ who, name }))[0];
@@ -179,6 +187,13 @@ const say = {
   es: { maybe: (s: string) => "probablemente " + s, is: (s: string) => s, title: (s: string) => s, team: (s: string) => "equipo " + s, boss: (s: string) => "depende de " + s, city: (s: string) => "en " + s, office: (s: string) => "oficina " + s, yes: "en la misma oficina que el usuario", no: "no trabaja donde el usuario", sep: ", ", colon: ": ",
     unknown: "No se sabe si trabaja donde el usuario: no propongas llamadas, visitas ni verse en persona.", me: "el usuario" },
 } satisfies Record<Locale, object>;
+const tones: Record<Locale, { to: (s: string) => string } & Record<(typeof TONES)[number], string>> = {
+  zh: { to: (s) => "用户跟对方说话" + s, brief: "先说结论，简短稳重", direct: "直接，不客套", polite: "礼貌，把话说完整", casual: "随口说，不客气" },
+  en: { to: (s) => "the user writes to them: " + s, brief: "the conclusion first, short and measured", direct: "straight, without pleasantries", polite: "politely and in full", casual: "casually, as to a friend" },
+  ja: { to: (s) => "ユーザーの話し方：" + s, brief: "結論から、短く落ち着いて", direct: "率直に、社交辞令なし", polite: "丁寧に、省略せず", casual: "気軽に" },
+  es: { to: (s) => "el usuario le escribe " + s, brief: "primero la conclusión, breve y con mesura", direct: "directo, sin cortesías", polite: "con cortesía y completo", casual: "con confianza" },
+};
+export const manner = (tone: string, lang: Locale): string => tones[lang].to((TONES as readonly string[]).includes(tone) ? tones[lang][tone as (typeof TONES)[number]] : tone);
 /** One line about somebody, for whoever writes to them. */
 export function cardLine(c: Card, tags: readonly string[], lang: Locale): string {
   const T = say[lang], parts = [...tags];
@@ -188,6 +203,7 @@ export function cardLine(c: Card, tags: readonly string[], lang: Locale): string
     const s = w === "near" ? T[k.text === "yes" ? "yes" : "no"] : T[w](k.text);
     parts.push(k.sure ? s : T.maybe(w === "title" ? T.is(s) : s));
   }
+  if (c.tone) parts.push(manner(c.tone.text, lang));
   return parts.length === 0 ? "" : (c.who === ME ? T.me : clean(c.name).slice(0, 30)) + T.colon + parts.join(T.sep);
 }
 export const unknownPlace = (lang: Locale): string => say[lang].unknown;

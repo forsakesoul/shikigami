@@ -142,11 +142,13 @@ Each person has a card: title, team, whom they report to, city, office, and whet
 
 ```sh
 shikigami lark oncall know card <name|me>
-shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no]   # '' takes one away
+shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
+shikigami lark oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
+shikigami lark oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
 shikigami lark oncall know org        # by team and by who reports to whom; "?" = guessed
 ```
 
-Home addresses are refused. Health, family, pay and opinions of people are not to be noted. A card gives nobody trust and does not change what on-call may agree to.
+Home addresses are refused. Health, family, pay and opinions of people are not to be noted. People outside work (family, friends, fans) are kept apart: "Lin on WeChat is my mother" is on the private side only, gets into no draft for work and is shown to no session. Where one person has several accounts, one they name as their own in a chat ("my Douyin is …") is linked by itself; the same name only makes a question for you, and what you took apart is not linked again. How you write to somebody is learned from what you typed yourself, and your word goes first. A card gives nobody trust and does not change what on-call may agree to.
 
 The text of the chats goes to the model that writes the drafts. The notes stay on this Mac. The model is told to leave out private life, judgements of people and secrets. Entries have no effect on whom you trust. **Stop learning** keeps the notes, **Forget everything** (under the list) deletes them. WeChat is not read.
 

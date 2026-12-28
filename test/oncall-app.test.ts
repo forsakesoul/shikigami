@@ -66,7 +66,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -425,4 +425,17 @@ test("the accounts of another site: shown when they are handed in, and covering 
   expect(await act("dy-send", { id: "c", text: "thanks" })).toEqual({ id: 1, ok: {} });
   expect(await act("dy-send", { id: "gone", text: "thanks" })).toMatchObject({ error: "gone" });
   expect(did).toEqual(["on a", "dy-send c thanks"]);
+});
+
+test("the page of people: a change answers with how to take it back, and a sentence with what was noted", async () => {
+  const people = () => (s.state() as any).people.people as { id: string; name: string; sides: { parts: { what: string; text: string }[] }[] }[];
+  expect(people().find((p) => p.id === "ou_lin")).toMatchObject({ name: "小林", degree: 1 });
+  const { undo } = (await act("pp-set", { id: "ou_lin", tag: "tone", text: "casual" })).ok;
+  expect(people().find((p) => p.id === "ou_lin")!.sides[0]!.parts).toMatchObject([{ what: "tone", text: "casual" }]);
+  expect((await act("pp-undo", { id: undo })).ok).toEqual({});
+  expect(people().find((p) => p.id === "ou_lin")!.sides[0]!.parts).toEqual([]);
+  expect(await act("pp-undo", { id: undo })).toMatchObject({ error: "expired" });
+  expect((await act("pp-say", { text: "小林坐我对面" })).ok).toMatchObject({ noted: [{ name: "小林", what: "near" }], unclear: [] });
+  expect(await act("pp-set", { id: "ou_nobody", tag: "city", text: "杭州" })).toMatchObject({ error: "failed" });
+  expect(ran).toEqual([]);
 });

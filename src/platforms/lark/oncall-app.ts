@@ -32,6 +32,8 @@ import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { RULES, type Rule } from "./know.ts";
+import { People, peopleView, type Contact } from "./people-view.ts";
+import { keyOf } from "./people.ts";
 
 export const PROTOCOL = 1;
 const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, LINE_MAX = 64 * 1024;
@@ -50,7 +52,8 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
-  "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install"] as const;
+  "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -99,7 +102,7 @@ export class AppSession {
   /** Set for the app's own window, which can pair phones. */
   phones?: Phones;
 
-  constructor(private desk: Desk, private deps: Deps) {}
+  constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now()); }
 
   /** The desks of chat apps that are set up. */
   private get desks(): Desk[] { return [this.desk, ...this.desk.others].filter((d) => d.plan()); }
@@ -155,7 +158,21 @@ export class AppSession {
     return next;
   }
 
-  private act(raw: unknown): Promise<Asked | { app: string; tty: string } | undefined> {
+  private people: People;
+  private known(): Contact[] { return this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })); }
+  /** What the page of people changes. Nothing here sends or gives trust; each answer says how to take it back. */
+  private person(verb: string, a: Record<string, unknown>): object {
+    const id = text(a.id), other = text(a.person), p = this.people;
+    try {
+      if (verb === "pp-say") return p.hear(text(a.text, 1_000));
+      if (verb === "pp-undo") { if (!p.undo(id)) throw new Refused("expired"); return {}; }
+      const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
+      if (ids.length === 0) throw new Refused("gone");
+      const done = verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? p.link(id, other) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      return { undo: done.undo };
+    } finally { this.done(); }
+  }
+  private act(raw: unknown): Promise<Asked | { app: string; tty: string } | object | undefined> {
     const a = (raw ?? {}) as Record<string, unknown>;
     const verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
     if (verb === undefined) return Promise.reject(new Refused("unknown"));
@@ -170,6 +187,7 @@ export class AppSession {
       if (verb === "retry") return this.retry();
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
@@ -539,7 +557,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), people: peopleView(this.desk, this.known(), this.deps.now(), this.locale), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),

@@ -1,0 +1,169 @@
+// The app's page of people: who there is and through whom, what is noted on each side, and what can be changed there.
+// Every change can be taken back. Work and the rest are only side by side here, on the user's own screen.
+import { randomUUID } from "node:crypto";
+import { CARES, cardOf, ME, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
+import { clean, key, phrase } from "./duty.ts";
+import { facts, reach, setTag, usable } from "./know.ts";
+import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, through, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
+import type { Desk } from "./oncall.ts";
+import { localeOf, type Locale } from "../../i18n.ts";
+
+/** Somebody the app knows of from elsewhere, such as a covered chat. */
+export interface Contact { key: string; app: AppName; name: string }
+interface Part { what: string; text: string; sure: boolean; by: string; to?: string }
+interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[] }
+export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string }
+const MOST = 400;
+
+export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale"))) {
+  const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now);
+  const names = new Map<string, string>(), put = (k: string, n: string) => { if (k !== ME && n && !names.has(k)) names.set(k, n); };
+  for (const c of contacts) put(c.key, c.name);
+  for (const m of [...met].sort((a, b) => b.last - a.last)) put(m.who, m.name);
+  for (const t of traits) if (t.state === "on") put(t.who, t.name);
+  for (const f of list) if (f.state === "yes" || (f.state === "guess" && use.some((u) => u.f.id === f.id))) put(f.who, f.name);
+  for (const n of notes) put(n.key, n.name);
+  for (const p of all) for (const a of p.accounts) put(a.key, a.name);
+  const bosses = new Map([...names.keys()].flatMap((w) => { const b = cardOf(traits, w, now).boss?.to; return b ? [[w, b] as const] : []; }));
+  const own = new Set(contacts.map((c) => c.key));
+  const first = new Set([...names.keys()].filter((w) => appOf(w) !== "lark" || own.has(w) || met.some((m) => m.who === w && m.direct) || traits.some((t) => t.who === w && t.by === "said" && t.state === "on") || list.some((f) => f.who === w && f.kind === "tag" && f.state === "yes") || bosses.get(ME) === w || bosses.get(w) === ME));
+  const side = (k: string, name: string): Side => {
+    const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
+    return { circle: circleOf(desk, k), app: appOf(k), key: k, name,
+      parts: lark ? WHATS.flatMap((w) => (c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}) }] : [])) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: true, by: "said" })),
+      duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
+      tags: list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => ({ id: f.id, text: f.text, sure: f.state === "yes" })) };
+  };
+  const done = new Set<string>(), people: Shown[] = [];
+  for (const [k, name] of names) {
+    if (done.has(k)) continue;
+    const p = personOf(all, k), accounts = p?.accounts ?? [{ key: k, app: appOf(k), name, by: "main" as const, at: 0 }];
+    for (const a of accounts) done.add(a.key);
+    const near = accounts.some((a) => first.has(a.key)), via = near ? undefined : through(met, k, first, bosses);
+    const at = Math.max(0, ...accounts.map((a) => met.find((m) => m.who === a.key)?.last ?? 0));
+    people.push({ id: p?.id ?? k, name: p?.name ?? name, degree: near ? 1 : 2, ...(via ? { via: via.who, why: via.why, ...(via.n ? { shared: via.n } : {}) } : {}), sides: accounts.map((a) => side(a.key, a.name)), accounts: accounts.map(({ key: x, app, name: n, by }) => ({ key: x, app, name: n, by })), ...(at ? { last: new Date(at).toISOString() } : {}) });
+  }
+  const id = (k: string) => people.find((p) => p.accounts.some((a) => a.key === k))?.id;
+  people.sort((a, b) => a.degree - b.degree || (b.last ?? "").localeCompare(a.last ?? "") || a.name.localeCompare(b.name));
+  const far = reach(desk);
+  return { me: side(ME, "me").parts, people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
+    asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
+}
+
+type Row = { k: string; v: string };
+type Change = { id: string; before: Row[]; after: Row[] };
+const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked')";
+const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
+export interface Heard { name: string; what: string; text: string }
+
+/** Changes from the page, and taking them back while the app is open. */
+export class People {
+  private changes: Change[] = [];
+  constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now) {}
+
+  /** Runs one change, all of it or nothing, and says how it can be taken back. */
+  private change<T>(work: () => T): { undo: string; got: T } {
+    const was = rows(this.desk);
+    const got = this.desk.db.transaction(work)();
+    const is = rows(this.desk), a = new Map(was.map((r) => [r.k, r.v])), b = new Map(is.map((r) => [r.k, r.v]));
+    const c: Change = { id: randomUUID(), before: was.filter((r) => b.get(r.k) !== r.v), after: is.filter((r) => a.get(r.k) !== r.v) };
+    this.changes = [...this.changes, c].slice(-50);
+    return { undo: c.id, got };
+  }
+  /** Only what this change wrote, and only where nothing else has written since. */
+  undo(id: string): boolean {
+    const c = this.changes.find((x) => x.id === id);
+    if (!c) return false;
+    this.changes = this.changes.filter((x) => x !== c);
+    const now = new Map(rows(this.desk).map((r) => [r.k, r.v])), before = new Map(c.before.map((r) => [r.k, r.v])), after = new Map(c.after.map((r) => [r.k, r.v]));
+    const keys = [...new Set([...before.keys(), ...after.keys()])];
+    if (keys.some((k) => now.get(k) !== after.get(k))) return false;
+    this.desk.db.transaction(() => { for (const k of keys) { const v = before.get(k); if (v === undefined) this.desk.db.run("delete from local where k=?", [k]); else this.desk.db.run("insert into local(k,v) values(?,?) on conflict(k) do update set v=excluded.v", [k, v]); } })();
+    return true;
+  }
+  private name(k: string): string {
+    const all = [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
+    const n = all.find((x) => x.key === k)?.name;
+    if (n === undefined) throw Error("Nobody of that kind is noted");
+    return n;
+  }
+  /** One part, for one or several people: all of them or none. */
+  set(keys: readonly string[], what: string, text: string, boss?: string) {
+    return this.change(() => { for (const k of keys) this.put(k, what, text, boss); });
+  }
+  private put(k: string, what: string, text: string, boss?: string): void {
+    const name = k === ME ? "me" : this.name(k), now = this.now();
+    if (appOf(k) !== "lark") {
+      if (!(APART as readonly string[]).includes(what)) throw Error("Not noted outside work: " + what);
+      return setApart(this.desk, k, name, what as ApartWhat, text, now);
+    }
+    if (what === "relation") return setTag(this.desk, k, name, text, true, now);
+    if (!(WHATS as readonly string[]).includes(what)) throw Error("Unknown: " + what);
+    if (what === "boss" && text !== "") { if (!boss) throw Error("Whom?"); setTrait(this.desk, k, name, "boss", boss === ME ? "me" : this.name(boss), now, boss); return; }
+    setTrait(this.desk, k, name, what as What, text, now);
+  }
+  link(a: string, b: string) {
+    return this.change(() => { if (!link(this.desk, { app: appOf(a), key: a, name: this.name(a) }, { app: appOf(b), key: b, name: this.name(b) }, "said", this.now())) throw Error("One account"); });
+  }
+  part(a: string, b: string) { this.name(a); this.name(b); return this.change(() => part(this.desk, a, b)); }
+  unlink(k: string) { return this.change(() => { if (!unlink(this.desk, k)) throw Error("Not linked"); }); }
+  move(k: string, to: string) {
+    if (!(CIRCLES as readonly string[]).includes(to) || appOf(k) === "lark" || to === "work") throw Error("Work is what comes from Lark");
+    this.name(k);
+    return this.change(() => move(this.desk, k, to as Circle));
+  }
+
+  /** A sentence of the user's, or several. What is not plain is left out and handed back. */
+  hear(text: string): { undo?: string; noted: Heard[]; unclear: string[] } {
+    const parts = text.split(/[。；;\n]|(?<=[^\d])\.(?=\s|$)|[，,](?=[^，,]{1,20}(?:是我|坐我|和我|跟我|的(?:抖音|小红书|微信)))/u).map((s) => s.trim()).filter(Boolean).slice(0, 20), noted: Heard[] = [], unclear: string[] = [];
+    const { undo } = this.change(() => { for (const s of parts) { const got = this.one(s); if (got) noted.push(got); else unclear.push(s); } });
+    return { ...(noted.length ? { undo } : {}), noted, unclear };
+  }
+  /** Those of that name, the ones from Lark first. */
+  private find(name: string, app?: AppName): { key: string; name: string } | "several" | undefined {
+    const want = key(name), seen = new Map<string, string>();
+    for (const x of [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)])
+      if (x.key !== ME && key(x.name) === want && (app === undefined || appOf(x.key) === app)) seen.set(x.key, x.name);
+    const work = [...seen].filter(([k]) => appOf(k) === "lark"), list = work.length ? work : [...seen];
+    return list.length === 0 ? undefined : list.length === 1 ? { key: list[0]![0], name: list[0]![1] } : "several";
+  }
+  private one(raw: string): Heard | undefined {
+    const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
+    let m = /^(.+?)\s*的\s*(抖音|小红书|微信|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
+    if (m) {
+      const who = where(m[1]!), a = this.find(who.name, who.app), app = appNamed(m[2]!)!, name = clean(m[3]!);
+      if (!a || a === "several" || name.length > 60) return undefined;
+      const b = this.find(name, app);
+      if (b === "several") return undefined;
+      link(this.desk, { app: appOf(a.key), key: a.key, name: a.name }, b ? { app, key: b.key, name: b.name } : { app, key: nameKey(app, name), name }, "said", this.now());
+      return { name: a.name, what: "account", text: m[2]! + " " + name };
+    }
+    m = /^(.+?)\s*(?:是|就是)\s*我(?:的)?\s*(\S{1,8})$/u.exec(s) ?? /^(.+?)\s+is\s+my\s+(.{2,16})$/iu.exec(s);
+    if (m) {
+      const who = where(m[1]!), rel = clean(m[2]!), home = /^(?:妈妈|妈|母亲|爸爸|爸|父亲|姐姐|妹妹|哥哥|弟弟|老公|老婆|妻子|丈夫|女朋友|男朋友|儿子|女儿|爷爷|奶奶|外公|外婆|舅舅|阿姨|叔叔|家人|亲戚|朋友|同学|邻居|房东|教练|mother|mom|father|dad|sister|brother|wife|husband|son|daughter|friend|classmate|neighbou?r|landlord|coach)$/iu.test(rel);
+      const work = /^(?:同事|老板|上级|领导|leader|下属|客户|供应商|boss|manager|colleague|client|customer|supplier)$/iu.test(rel);
+      if ((!home && !work) || !who.name || who.name.length > 30) return undefined;
+      const a = this.find(who.name, who.app ?? (work ? "lark" : undefined));
+      if (a === "several") return undefined;
+      if (work) { if (!a || appOf(a.key) !== "lark") return undefined; setTag(this.desk, a.key, a.name, rel, true, this.now()); return { name: a.name, what: "relation", text: rel }; }
+      // Private life: never onto the card for work, also when the name is known from there.
+      const k = a && appOf(a.key) !== "lark" ? a.key : nameKey(who.app && who.app !== "lark" ? who.app : "wechat", who.name);
+      setApart(this.desk, k, a?.name ?? who.name, "relation", rel, this.now());
+      if (circleOf(this.desk, k) === "fans") move(this.desk, k, "life");
+      return { name: a?.name ?? who.name, what: "relation", text: rel };
+    }
+    const near = /^(.+?)\s*(?:就)?坐(?:在)?我(?:的)?(?:对面|旁边|隔壁|后面|前面)$/u.exec(s) ?? /^(.+?)\s*(?:和|跟)我(?:在)?同?一(?:个|间)办公室$/u.exec(s) ?? /^(.+?)\s+(?:sits (?:opposite|next to) me|is in my office)$/iu.exec(s);
+    const far = /^(.+?)\s*(?:和|跟)我不在(?:同)?一(?:个|间|处|起)?(?:办公室|地方|城市)?$/u.exec(s) ?? /^(.+?)\s+is not in my office$/iu.exec(s);
+    const city = /^(.+?)\s*(?:调到|搬到|搬去|人在|常驻)\s*([\p{Script=Han}]{2,6}?)(?:了|工作|上班)?$/u.exec(s) ?? /^(.+?)\s+(?:moved to|works in|is based in)\s+([A-Z][\w ]{2,18})$/u.exec(s);
+    const title = /^(.+?)\s*(?:是|做)\s*(.{2,20}?(?:leader|负责人|工程师|设计师|经理|总监|主管|测试|前端|后端|运营))$/iu.exec(s);
+    const hit = near ?? far ?? city ?? title;
+    if (!hit) return undefined;
+    const who = where(hit[1]!), a = /^(?:我|me|I)$/i.test(who.name) ? { key: ME, name: "me" } : this.find(who.name, who.app);
+    if (!a || a === "several") return undefined;
+    const [what, value] = near ? ["near", "yes"] : far ? ["near", "no"] : city ? ["city", city[2]!] : ["title", title![2]!];
+    if (appOf(a.key) !== "lark" && what !== "city") return undefined;
+    try { this.put(a.key, what!, value!); } catch { return undefined; }
+    return { name: a.name, what: what!, text: value! };
+  }
+}
+export { CARES, TONES };
