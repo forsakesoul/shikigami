@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.4.1
+
+- A chat that gets no answers now looks that way: its switch is off and Resume is in the row. The line below says when on-call goes on, or how many messages wait in a paused chat.
+- "Trusted" now reads "May agree for you", since that is all it decides. Needs shikigami 0.57.0.
+
 ## 0.4.0
 
 - People has a graph of sessions: which session is at which chat, and with whom. Hand a chat to another session from there.
