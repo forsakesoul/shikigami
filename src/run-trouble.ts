@@ -1,5 +1,5 @@
 // Why a run of Codex came to nothing. Only the kind of reason leaves this file, never what Codex wrote.
-import type { Locale } from "../../i18n.ts";
+import type { Locale } from "./i18n.ts";
 
 /** quota: the user's allowance is used up. model: this account may not use the model. signin: not signed in. old: this Codex cannot be confined, so it was not started. start: Codex did not start at all. failed: something else. */
 const TROUBLES = ["quota", "model", "signin", "start", "old", "failed"] as const;

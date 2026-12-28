@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { kindOf } from "../src/platforms/lark/run-trouble.ts";
+import { kindOf } from "../src/run-trouble.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";

@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { kindOf, troubleIn, type RunTrouble } from "./platforms/lark/run-trouble.ts";
+import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
 const LIFE_S = 600, DAY = 864e5, ID = /^[\w-]{8,64}$/;

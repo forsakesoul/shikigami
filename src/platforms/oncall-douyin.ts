@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { passesChatCheck } from "../chat-check.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { troubleOf } from "../confined.ts";
-import { whyRun } from "./lark/run-trouble.ts";
+import { whyRun } from "../run-trouble.ts";
 import { chineseStyle, draftStyle } from "../reply-style.ts";
 import { Douyin, REPLY_MAX, type Browser } from "./douyin/desk.ts";
 import { REGULAR, reason, today, watch } from "./douyin/fans.ts";
