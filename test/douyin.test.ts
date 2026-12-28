@@ -55,7 +55,7 @@ function setup(site: Site = {}, over: Partial<DouyinDeps> = {}) {
     if (script.includes("mark(b[0], 'send')")) return json({ result: { ok: site.typed !== false } });
     throw Error("unexpected " + script);
   };
-  const deps: DouyinDeps = { now: () => clock.at, random: () => 0.5, wait: async () => {}, chrome: () => chrome, run: async (...c) => { ran.push(c); return true; }, ...over };
+  const deps: DouyinDeps = { now: () => clock.at, random: () => 0.5, wait: async () => {}, chrome: () => chrome, chromeThere: () => true, run: async (...c) => { ran.push(c); return true; }, ...over };
   const d = new Douyin(env, deps), count = (w: string) => calls.filter((c) => c.includes(w)).length;
   const sent = () => calls.filter((c) => c.includes("click") && c.at(-1)!.includes("send")).length;
   const add = async (dir = "Default", uid = ME) => { site.uid = uid; await d.signIn({ dir, name: dir, connected: true, extension: true }); await d.identify(); return d.state().accounts.find((a) => a.uid === uid)!; };
@@ -68,6 +68,14 @@ function setup(site: Site = {}, over: Partial<DouyinDeps> = {}) {
   };
   return { env, clock, calls, ran, typed, site, d, count, sent, add, pause, one: (id = "@c1") => d.state().comments.find((c) => c.id === id)!, account: (uid = ME) => d.state().accounts.find((a) => a.uid === uid)! };
 }
+
+test("douyin · nobody named although Chrome is there: macOS did not let chrome-use look, which is not the same as no users", async () => {
+  const none = async () => ({ code: 0, stdout: JSON.stringify({ success: true, data: { browsers: [] } }), stderr: "" });
+  const f = setup({}, { chrome: () => none });
+  expect(await f.d.browsers()).toBeNull();
+  expect(douyinView(f.d, null)).toMatchObject({ asked: true, unlisted: true, browsers: [] });
+  expect(await setup({}, { chrome: () => none, chromeThere: () => false }).d.browsers()).toEqual([]);
+});
 
 test("douyin · signing in happens in the chosen Chrome user; the account is recognised afterwards, and is not looked after yet", async () => {
   const f = setup();

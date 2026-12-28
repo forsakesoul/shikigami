@@ -10,7 +10,7 @@ type Site struct {
 	Name, See, Add                                                string
 	Covers                                                        func(on, open int) string
 	None, NoneSub, NoTool, GetTool, ServiceOff, Paused            string
-	Pick, PickSub, NoBrowsers, Refresh                            string
+	Pick, PickSub, NoBrowsers, NotAllowed, Refresh                string
 	Connected, NotConnected, NoExtension, Connect, GetExtension   string
 	SignIn, SigningInSub, SignedIn, Checking                      string
 	Used, SigningIn, Number, InChrome, Seen, Stopped, On, NotSent func(string) string
@@ -53,7 +53,7 @@ var douyinZh = Site{
 	NoTool: "要先装 chrome-use，式神靠它打开你的 Chrome。装好以后回到这里。", GetTool: "去安装",
 	ServiceOff: "值班没有在运行。现在打开接管也不会生效：不会自动看评论，也不会拟回复。", Paused: "已全部暂停，不看评论，也不发回复。",
 	Pick: "选一个 Chrome 用户", PickSub: "一个 Chrome 用户对应一个抖音号。有几个抖音号，就在几个 Chrome 用户里分别登录。",
-	NoBrowsers: "没有找到 Chrome 用户。先打开一次 Google Chrome，再点刷新。", Refresh: "刷新",
+	NoBrowsers: "没有找到 Chrome 用户。先打开一次 Google Chrome，再点刷新。", NotAllowed: "没读到 Chrome 的用户。如果弹出「想访问其他 App 的数据」，点「允许」，再点刷新。还不行，就到「系统设置 › 隐私与安全性」里允许 ChromeUse 和式神。", Refresh: "刷新",
 	Connected: "可以登录", NotConnected: "没连上。点「连接」会打开这个 Chrome 用户的窗口", NoExtension: "还没装 chrome-use 扩展。点「装扩展」，在打开的页面里添加，再回来刷新",
 	Connect: "连接", GetExtension: "装扩展", SignIn: "登录抖音",
 	SigningIn: named("在 Chrome 用户「%s」里登录抖音"), SigningInSub: "抖音创作者中心已经在 Chrome 里打开。用抖音 App 扫码，登录好了回来点下面的按钮。已经登录过就直接点。密码和验证码只在抖音的页面上填，式神不读。",
@@ -98,7 +98,7 @@ var douyinEn = Site{
 	NoTool: "Install chrome-use first. Shikigami opens your Chrome with it. Come back here afterwards.", GetTool: "How to install",
 	ServiceOff: "On-call is not running, so covering an account has no effect: nobody looks for comments and no replies are drafted.", Paused: "Everything is paused. No comments are read and no replies are sent.",
 	Pick: "Choose a Chrome user", PickSub: "One Chrome user holds one Douyin account. For several accounts, sign in with a different Chrome user each.",
-	NoBrowsers: "No Chrome user found. Open Google Chrome once, then refresh.", Refresh: "Refresh",
+	NoBrowsers: "No Chrome user found. Open Google Chrome once, then refresh.", NotAllowed: "Chrome's users could not be read. If macOS asks about access to data from other apps, allow it, then refresh. If that does not help, allow ChromeUse and Shikigami in System Settings › Privacy & Security.", Refresh: "Refresh",
 	Connected: "Ready to sign in", NotConnected: "Not connected. Connect opens a window of this Chrome user", NoExtension: "The chrome-use extension is missing. Add it on the page that opens, then refresh here",
 	Connect: "Connect", GetExtension: "Get extension", SignIn: "Sign in to Douyin",
 	SigningIn: named("Sign in to Douyin in the Chrome user “%s”"), SigningInSub: "Douyin's creator site is open in Chrome. Scan its code with the Douyin app, then come back and press the button below. If you are signed in already, just press it. Passwords and codes stay on Douyin's page; Shikigami does not read them.",
@@ -143,7 +143,7 @@ var douyinJa = Site{
 	NoTool: "先に chrome-use を入れてください。式神はこれを使って Chrome を開きます。入れたらここに戻ってください。", GetTool: "入れ方を見る",
 	ServiceOff: "当番が動いていないため、対応をオンにしても効きません。コメントの確認も返信の下書きも行われません。", Paused: "すべて一時停止中です。コメントの確認も返信の送信もしません。",
 	Pick: "Chrome ユーザーを選ぶ", PickSub: "1 つの Chrome ユーザーに 1 つの Douyin アカウントです。複数あるときは、別々の Chrome ユーザーでログインしてください。",
-	NoBrowsers: "Chrome ユーザーが見つかりません。Google Chrome を一度開いてから更新してください。", Refresh: "更新",
+	NoBrowsers: "Chrome ユーザーが見つかりません。Google Chrome を一度開いてから更新してください。", NotAllowed: "Chrome ユーザーを読み取れませんでした。ほかの App のデータへのアクセスを求められたら「許可」を押し、更新してください。それでも出ないときは「システム設定 › プライバシーとセキュリティ」で ChromeUse と式神を許可してください。", Refresh: "更新",
 	Connected: "ログインできます", NotConnected: "接続されていません。「接続」を押すとこの Chrome ユーザーのウインドウが開きます", NoExtension: "chrome-use の拡張機能がありません。開いたページで追加してから、ここで更新してください",
 	Connect: "接続", GetExtension: "拡張機能を入れる", SignIn: "Douyin にログイン",
 	SigningIn: named("Chrome ユーザー「%s」で Douyin にログイン"), SigningInSub: "Douyin のクリエイターページを Chrome で開きました。Douyin アプリでコードを読み取り、ログインしたら下のボタンを押してください。ログイン済みならそのまま押せます。パスワードや確認コードは Douyin のページだけで入力し、式神は読み取りません。",
@@ -188,7 +188,7 @@ var douyinEs = Site{
 	NoTool: "Instala antes chrome-use: Shikigami abre tu Chrome con él. Después vuelve aquí.", GetTool: "Cómo instalarlo",
 	ServiceOff: "La guardia no está en marcha, así que cubrir una cuenta no tiene efecto: nadie mira los comentarios ni prepara respuestas.", Paused: "Todo está en pausa. No se leen comentarios ni se envían respuestas.",
 	Pick: "Elige un usuario de Chrome", PickSub: "Cada usuario de Chrome tiene una cuenta de Douyin. Para varias cuentas, inicia sesión en usuarios de Chrome distintos.",
-	NoBrowsers: "No se encontró ningún usuario de Chrome. Abre Google Chrome una vez y actualiza.", Refresh: "Actualizar",
+	NoBrowsers: "No se encontró ningún usuario de Chrome. Abre Google Chrome una vez y actualiza.", NotAllowed: "No se pudieron leer los usuarios de Chrome. Si macOS pregunta por el acceso a datos de otras apps, permítelo y actualiza. Si no basta, permite ChromeUse y Shikigami en Ajustes del Sistema › Privacidad y seguridad.", Refresh: "Actualizar",
 	Connected: "Listo para iniciar sesión", NotConnected: "Sin conexión. Conectar abre una ventana de este usuario de Chrome", NoExtension: "Falta la extensión de chrome-use. Añádela en la página que se abre y actualiza aquí",
 	Connect: "Conectar", GetExtension: "Añadir extensión", SignIn: "Entrar en Douyin",
 	SigningIn: named("Entra en Douyin con el usuario de Chrome «%s»"), SigningInSub: "El sitio de creadores de Douyin está abierto en Chrome. Escanea el código con la app de Douyin, vuelve y pulsa el botón de abajo. Si ya habías entrado, púlsalo sin más. Las contraseñas y los códigos se quedan en la página de Douyin; Shikigami no los lee.",

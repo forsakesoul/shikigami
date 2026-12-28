@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { ownRunner } from "../own-process.ts";
 import { cliRunner } from "./run.ts";
 import type { CliResult, CliRun } from "./types.ts";
 
@@ -22,7 +23,12 @@ export function chromeUsePath(env: NodeJS.ProcessEnv, key: string): string | nul
 }
 
 /** Without this a closed Chrome would get a window from chrome-use, over whatever the user is doing. */
-export const chromeRunner = (bin: string, env: NodeJS.ProcessEnv): CliRun => cliRunner(bin, { ...env, AGENT_BROWSER_NO_AUTO_RECONNECT: "1" }, 150_000);
+const RUN_MS = 150_000, quietly = (env: NodeJS.ProcessEnv) => ({ ...env, AGENT_BROWSER_NO_AUTO_RECONNECT: "1" });
+export const chromeRunner = (bin: string, env: NodeJS.ProcessEnv): CliRun => cliRunner(bin, quietly(env), RUN_MS);
+/** The same, for what our Mac app may start: macOS then asks chrome-use, not the app, about Chrome's files. */
+export const ownChromeRunner = (bin: string, env: NodeJS.ProcessEnv): CliRun => ownRunner(bin, quietly(env), RUN_MS, chromeRunner(bin, env));
+/** Google Chrome was used on this Mac. Looks at the name only, which needs no permission. */
+export const chromeThere = (): boolean => existsSync(join(homedir(), "Library", "Application Support", "Google", "Chrome", "Local State"));
 
 /** chrome-use may print a note before its JSON. */
 export function answer(r: CliResult): Json {

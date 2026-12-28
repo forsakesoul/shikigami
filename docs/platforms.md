@@ -160,7 +160,7 @@ The maintainers ran both on a real account. An unread Xiaohongshu chat and comme
 
 The **Douyin** page of the [Mac app](oncall.md#the-mac-app) looks after the comments of one or more accounts. It needs on-call to be set up, and chrome-use with its extension in Chrome.
 
-- **Add an account.** Press **Add account**, choose a Chrome user and sign in on Douyin's own page, for example with its QR code. Then press **I have signed in**; the page shows the name and Douyin ID it found. One Chrome user holds one account. Shikigami does not read passwords, codes or cookies.
+- **Add an account.** Press **Add account**, choose a Chrome user and sign in on Douyin's own page, for example with its QR code. Then press **I have signed in**; the page shows the name and Douyin ID it found. One Chrome user holds one account. Shikigami does not read passwords, codes or cookies. If macOS asks whether ChromeUse may access data from other apps, allow it and press **Refresh**: the list of Chrome users comes from Chrome's files.
 - **Cover is off until you turn it on**, for each account. On-call then looks about every half hour, at uneven times and not from 23:00 to 8:00. The limit of one look at Douyin in 10 minutes also holds here, for all accounts together and with `douyin check`. The page says how long is left.
 - **It stops by itself** when Douyin asks for a verification, nobody is signed in or another account is, and says why. You turn it on again. When Chrome is closed it waits.
 - **What it reads:** new comments under the newest 20 works. Replies below a comment and private messages are not read.
