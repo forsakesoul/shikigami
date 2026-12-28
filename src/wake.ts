@@ -291,13 +291,24 @@ export interface NoteText {
   aside?: string;
 }
 
+const ORIGIN_BYTES = 420;
+/** What a reply quotes, on one line. */
+export function originOf(m: Message): string {
+  if (m.deleted === true) return "";
+  let text = (m.content ?? "").replace(/\s+/g, " ").trim();
+  if (Buffer.byteLength(text) > ORIGIN_BYTES) { while (Buffer.byteLength(text) > ORIGIN_BYTES - 4) text = text.slice(0, Math.floor(text.length * 0.9)); text += " …"; }
+  return text === "" ? "" : "[in reply to " + (m.sender?.name || m.sender?.id || "?").replace(/\s+/g, " ").slice(0, 40) + ": " + text + "]";
+}
+export const originLine = (m: Message): string[] => typeof m.origin === "string" && m.origin !== "" ? [m.origin] : [];
+
 export const matchText = (match: Readonly<Record<string, string>>): string => Object.entries(match).map(([k, v]) => k + ": " + v).join(", ");
 
 export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: NoteText, platform: ChatPlatform = defaultChatPlatform()): string {
   const name = (message.sender?.name || message.sender?.id || "?") + sentAt(messageTime(message));
   let content = message.content ?? "";
-  if (Buffer.byteLength(content) > NOTE_CONTENT_BYTES) {
-    while (Buffer.byteLength(content) > NOTE_CONTENT_BYTES - 4) content = content.slice(0, Math.floor(content.length * 0.9));
+  const origin = originLine(message), room = NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join(""));
+  if (Buffer.byteLength(content) > room) {
+    while (Buffer.byteLength(content) > room - 4) content = content.slice(0, Math.floor(content.length * 0.9));
     content += " …";
   }
   const reply = platform.replyCommand(message, inThread);
@@ -311,7 +322,7 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
     ...(T.replyStyle ? [T.replyStyle] : []),
     "",
     T.quoted,
-    ...content.split("\n").map((line) => "> " + line),
+    ...[...origin, ...content.split("\n")].map((line) => "> " + line),
   ].join("\n");
 }
 
@@ -467,7 +478,13 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     const context = deps.context?.(watch.owner) ?? null, told = remembered(readState(env, platform).told?.[watch.owner], context, now()).includes("style");
     const extra = [deps.text.late?.([messageTime(message)], now()), aside].filter((x) => x !== undefined).join("\n");
     const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };
-    const code = await deps.deliver(watch.owner, wakeNote(message, watch, inThread, text, platform), deps.patient?.(message, watch) === true);
+    // The id a reply quotes says nothing to a session with several matters in one chat.
+    let shown = message;
+    if (platform.quotes === true && typeof message.reply_to === "string") try {
+      const found = await source.lookup(watch.as, [message.reply_to]), from = found.ok ? found.value.find((m) => m.message_id === message.reply_to) : undefined;
+      if (from !== undefined) shown = { ...message, origin: originOf(from) };
+    } catch { /* the wake matters more */ }
+    const code = await deps.deliver(watch.owner, wakeNote(shown, watch, inThread, text, platform), deps.patient?.(message, watch) === true);
     const retry = code === null || code === 1;
     const gaveUp = updateState(env, platform, (state) => {
       state.inflight = state.inflight.filter((x) => x !== id);

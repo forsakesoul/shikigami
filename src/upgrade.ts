@@ -138,16 +138,18 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
 function cachePath(env: Env): string {
   return join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), NAME, "update-check.json");
 }
-function readCache(env: Env): { checked_at: number; latest: string | null } | null {
+type Cache = { checked_at: number; latest: string | null; /** The version the user was last told about, and when. */ told?: string; told_at?: number };
+function readCache(env: Env): Cache | null {
   try {
     const raw = JSON.parse(readFileSync(cachePath(env), "utf8"));
-    return typeof raw.checked_at === "number" ? { checked_at: raw.checked_at, latest: typeof raw.latest === "string" ? raw.latest : null } : null;
+    return typeof raw.checked_at === "number" ? { checked_at: raw.checked_at, latest: typeof raw.latest === "string" ? raw.latest : null,
+      ...(typeof raw.told === "string" && typeof raw.told_at === "number" ? { told: raw.told, told_at: raw.told_at } : {}) } : null;
   } catch { return null; }
 }
-function writeCache(env: Env, now: number, latest: string | null) {
+function writeCache(env: Env, cache: Cache) {
   const p = cachePath(env);
   mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, JSON.stringify({ checked_at: Math.floor(now / 1000), latest }) + "\n");
+  writeFileSync(p, JSON.stringify({ ...cache, checked_at: Math.floor(cache.checked_at) }) + "\n");
 }
 
 /** Commands that never check: upgrade itself, version/help, the hidden ones, and the long-running services. */
@@ -156,16 +158,19 @@ export function noticeDisabled(env: Env, cmd: string | undefined): boolean {
   return cmd === undefined || cmd.startsWith("_") || ["upgrade", "version", "--version", "help", "--help", "serve", "once"].includes(cmd);
 }
 
-/** One stderr line when the cached latest is newer; a stale cache sends a detached `_update-check`, never waited for. */
+/** One stderr line a day when the cached latest is newer, and one for each newer version; a stale cache sends a detached `_update-check`, never waited for. */
 export function maybeNotice(current: string, cmd: string | undefined, selfCommand: string[], env: Env = process.env, now = Date.now()) {
   if (noticeDisabled(env, cmd)) return;
-  const cache = readCache(env);
+  let cache = readCache(env);
   const cur = parseVersion(current), lat = cache?.latest ? parseVersion(cache.latest) : null;
-  if (cur && lat && compareVersions(cur, lat) < 0)
+  if (cur && lat && compareVersions(cur, lat) < 0 && (cache!.told !== cache!.latest || now - (cache!.told_at ?? 0) * 1000 >= DAY_MS)) {
     process.stderr.write(NAME + " " + words[detectLang()].available(cache!.latest!, current) + "\n");
+    cache = { ...cache!, told: cache!.latest!, told_at: Math.floor(now / 1000) };
+    try { writeCache(env, cache); } catch { /* told again next time */ }
+  }
   if (cache && now - cache.checked_at * 1000 < DAY_MS) return;
   try {
-    writeCache(env, now, cache?.latest ?? null); // claim the slot first: concurrent calls start one check
+    writeCache(env, { ...cache, checked_at: now / 1000, latest: cache?.latest ?? null }); // claim the slot first: concurrent calls start one check
     const [c, ...a] = selfCommand;
     spawn(c, [...a, UPDATE_CHECK_COMMAND], { stdio: "ignore", detached: true, env: env as NodeJS.ProcessEnv }).unref();
   } catch { /* silent by convention */ }
@@ -173,7 +178,8 @@ export function maybeNotice(current: string, cmd: string | undefined, selfComman
 
 export async function runUpdateCheck(env: Env = process.env) {
   const latest = await fetchLatest(env, 2000);
-  writeCache(env, Date.now(), "tag" in latest ? latest.tag.replace(/^v/, "") : readCache(env)?.latest ?? null);
+  const old = readCache(env);
+  writeCache(env, { ...old, checked_at: Date.now() / 1000, latest: "tag" in latest ? latest.tag.replace(/^v/, "") : old?.latest ?? null });
 }
 
 // ---- serve picks up an upgraded binary ------------------------------------------------------------------------

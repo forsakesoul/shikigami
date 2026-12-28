@@ -124,6 +124,7 @@ export const LARK_CHAT: ChatPlatform = {
   name: "Lark",
   ids: { message: MESSAGE_ID_RE, chat: CHAT_ID_RE, thread: THREAD_ID_RE },
   capabilities: LARK_CAPABILITIES,
+  quotes: true,
   replyCommand: (message, inThread) =>
     "shikigami lark reply -- --message-id " + String(message.message_id) + (inThread ? " --reply-in-thread" : "") + " --text '…'",
   source: larkChatSource,

@@ -1,4 +1,5 @@
 import { investigationHint } from "../investigation.ts";
+import { isAck } from "./acks.ts";
 export { selfNameHits } from "../self-name.ts";
 import {control, covered, enqueue, held, heldBy, isAnswer, markHuman, unspeak} from "../routing.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
@@ -23,7 +24,7 @@ import type { DeskNote } from "../desk.ts";
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
 import { lateLine, sentAt } from "../../../local-time.ts";
-import { canWait, isQuiet, each, readState, updateState, type Delivered } from "../../../wake.ts";
+import { canWait, isQuiet, each, originLine, originOf, readState, updateState, type Delivered } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
 
@@ -155,6 +156,8 @@ export interface PartyState {
   waits?: Record<string, Wait>;
   /** chat → the shape of our last longer messages there. */
   shapes?: Record<string, Shape[]>;
+  /** Chats where a mere "got it" wakes nobody (`party acks <chat> skip`): for the group's session and for watches there. */
+  quietAcks?: string[];
   /** The user's names, as Lark shows them. */
   names?: string[];
   /** chat → when our agent started each send in the last hour (--all groups: at most LOOP_LIMIT per rolling hour). */
@@ -213,6 +216,14 @@ type Mention = { id?: string; name?: string };
 const mentionsOf = (m: LarkMessage): Mention[] => ((m as LarkMessage & { mentions?: Mention[] }).mentions ?? []);
 const tenantOf = (m: LarkMessage): string | undefined => (m.sender as { tenant_key?: string } | undefined)?.tenant_key;
 
+/** @all: lark-cli leaves it out of the mentions and only has it in the text. */
+export const toAll = (m: LarkMessage): boolean => mentionsOf(m).some((x) => x.id === "all") || /(?<![\w@])@_all\b|<at [^>]*user_id=\\?"all\\?"/.test(m.content ?? "");
+/** Skip what only says "got it" in this chat. */
+export const skipsAck = (state: LarkState, chat: string, m: LarkMessage): boolean => party(state).quietAcks?.includes(chat) === true && isAck(m.content ?? "");
+export function setAcks(chat: string, skip: boolean, env: NodeJS.ProcessEnv): void {
+  updateState(env, (state) => { const p = party(state), rest = (p.quietAcks ?? []).filter((x) => x !== chat); p.quietAcks = skip ? [...rest, chat] : rest; });
+}
+
 export type WakeKind = "mention" | "reply" | "message";
 
 /** Written by an agent, as far as it can be told: a bot, a marked message, or one that reads like AI. */
@@ -247,7 +258,7 @@ export function wakesUs(message: LarkMessage, member: PartyMember, selfUser: str
   }
   const tenant = tenantOf(message);
   if (member.tenant !== null && tenant !== undefined && tenant !== member.tenant && message.sender.id!==member.allowPeer) return null;
-  if (mentionsOf(message).some((x) => x.id === selfUser)) return "mention";
+  if (mentionsOf(message).some((x) => x.id === selfUser) || toAll(message)) return "mention";
   const replyTo = message.reply_to ?? null;
   if (replyTo !== null && mine.has(replyTo)) return "reply";
   if (wordsIn(message, member).length > 0) return "message";
@@ -305,6 +316,8 @@ export interface PartyNoteText {
   worn?: (x: { many: boolean; open: string[]; close: string[] }) => string;
   /** The message came because of these words. */
   words?: (words: string) => string;
+  /** The message went to everybody (@all). */
+  toAll?: string;
   lang?: Locale;
   quoted: string;
   /** Header of the wake for a decided ask. */
@@ -340,7 +353,8 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
     const { message, kind } = items[i]!;
     const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
     const head = T.item !== undefined ? T.item(speaker, kind, String(message.message_id)) : speaker + " (" + kind + ", " + String(message.message_id) + "):";
-    const body = clip(plainText(message), Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head) - 20))).split("\n").map((line) => "> " + line);
+    const origin = originLine(message);
+    const body = [...origin, ...clip(plainText(message), Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20))).split("\n")].map((line) => "> " + line);
     const size = Buffer.byteLength([head, ...body].join("\n")) + 1;
     if (shown.length > 0 && used + size > room) break;
     shown.unshift([head, ...body]);
@@ -394,7 +408,8 @@ function dutyLine(text: string, deps: Pick<PartyPollDeps, "env" | "text">): stri
 export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeKind, T: PartyNoteText, brief = false, people: Trusted | null = null): string {
   const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
   const group = member.title !== undefined ? member.title + " (" + member.chat + ")" : member.chat;
-  const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])], room = NOTE_CONTENT_BYTES - Buffer.byteLength(trust.join("\n"));
+  const origin = originLine(message);
+  const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])], room = NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n"));
   let content = plainText(message);
   if (Buffer.byteLength(content) > room) {
     while (Buffer.byteLength(content) > room - 4) content = content.slice(0, Math.floor(content.length * 0.9));
@@ -406,7 +421,7 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
     ...trust,
     "",
     T.quoted,
-    ...content.split("\n").map((line) => "> " + line),
+    ...[...origin, ...content.split("\n")].map((line) => "> " + line),
   ].join("\n");
 }
 
@@ -535,7 +550,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
       } else {
         const state = party(readState(env));
         const current = state.members.find((x) => x.chat === chat);
-        const kind = current === undefined || predatesJoin(m.create_time) || isAnswer(readState(env), m) ? null : wakesUs(m, current, self, new Set([...state.mine, ...own]), deps.selfBot);
+        const kind = current === undefined || predatesJoin(m.create_time) || isAnswer(readState(env), m) || skipsAck(readState(env), chat, m) ? null : wakesUs(m, current, self, new Set([...state.mine, ...own]), deps.selfBot);
         if (current !== undefined) countTurn(m, chat, kind === "mention" || kind === "reply", env);
         if (current !== undefined && kind !== null) {
           if (batch.length === 0) beforeBatch = reached;
@@ -554,7 +569,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
       complete = false;
       report.settling++;
     } else if ((batch.length > 0 || due) && current !== undefined) {
-      if ((await deliverTo(deps, await stillOpen(deps, [...kept, ...batch], listed, self, chat), current, report, true, batch.length === 0)) !== "retry") dropKept(env, chat, later);
+      if ((await deliverTo(deps, await stillOpen(deps, [...kept, ...batch], listed, self, chat), current, report, true, batch.length === 0, listed)) !== "retry") dropKept(env, chat, later);
       else if (batch.length > 0) {
         reached = beforeBatch;
         complete = false;
@@ -663,15 +678,15 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
       const pos = num(m.thread_message_position)!;
       if (pos <= Math.max(known?.pos ?? -1, answered) || m.sender?.id === self) continue;
       if (known === undefined && (larkTime(m.create_time) ?? now()) < before.looked - 10 * 60_000) continue;
-      const kind = wakesUs(ours ? { ...m, reply_to: id } : m, member, self, new Set([...mine, ...own, ...(ours ? [id] : [])]), deps.selfBot);
+      const kind = skipsAck(readState(env), chat, m) ? null : wakesUs(ours ? { ...m, reply_to: id } : m, member, self, new Set([...mine, ...own, ...(ours ? [id] : [])]), deps.selfBot);
       countTurn(m, chat, kind === "mention" || kind === "reply", env);
-      if (kind !== null) { batch.push({ message: { ...m, content: (deps.text.topic?.(about) ?? "") + (m.content ?? "") }, kind }); all.push(...replies); }
+      if (kind !== null) { batch.push({ message: { ...m, content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind }); all.push(...replies); }
     }
   }
   if (canKeep(deps, chat, batch, self)) keep(deps, chat, batch.splice(0));
   if (batch.length > 0) {
     const later = party(readState(env)).later?.[chat];
-    if ((await deliverTo(deps, await stillOpen(deps, [...(later?.items ?? []), ...batch], all, self, chat), member, report, false)) === "retry") return;
+    if ((await deliverTo(deps, await stillOpen(deps, [...(later?.items ?? []), ...batch], all, self, chat), member, report, false, false, all)) === "retry") return;
     dropKept(env, chat, later);
   }
   updateState(env, (s) => {
@@ -798,11 +813,26 @@ export function noteRefused(chat: string, env: NodeJS.ProcessEnv): void {
   if (party(readState(env)).unanswered?.[chat] !== undefined) updateState(env, (state) => { const u = party(state).unanswered?.[chat]; if (u !== undefined) u.refused = true; });
 }
 
+/** Not put to the user in particular: nobody waits for a word from them. */
+const onlyToAll = (m: LarkMessage, self: string | undefined): boolean => toAll(m) && !mentionsOf(m).some((x) => x.id === self);
+
+/** With what each reply quotes: several matters at once in a group, and the id alone says nothing. Unknown: left out. */
+async function withOrigins<T extends { message: LarkMessage }>(run: LarkRun, items: readonly T[], listed: readonly LarkMessage[]): Promise<T[]> {
+  const wanted = [...new Set(items.flatMap(({ message: m }) => (typeof m.reply_to === "string" && m.origin === undefined ? [m.reply_to] : [])))];
+  if (wanted.length === 0) return [...items];
+  const known = new Map(listed.flatMap((m) => (wanted.includes(String(m.message_id)) ? [[String(m.message_id), m] as const] : []))), missing = wanted.filter((id) => !known.has(id)).slice(0, 50);
+  if (missing.length > 0) try {
+    const found = parseLarkJson(await run(["im", "+messages-mget", "--as", "user", "--message-ids", missing.join(","), "--format", "json"]));
+    if (found.ok) for (const m of (found.data.messages as LarkMessage[] | undefined) ?? []) known.set(String(m.message_id), m);
+  } catch { /* the wake matters more */ }
+  return items.map((x) => { const m = known.get(String(x.message.reply_to)); return m === undefined || x.message.origin !== undefined ? x : { ...x, message: { ...x.message, origin: originOf(m) } }; });
+}
+
 /** Same rules as watches: in flight before the dm, only exit 1 / no spawn retried, never resent. */
-async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: LarkMessage; kind: WakeKind }>, member: PartyMember, report: PartyReport, standIn = true, kept = false): Promise<"done" | "retry"> {
+async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: LarkMessage; kind: WakeKind }>, member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = []): Promise<"done" | "retry"> {
   const keyOf = (m: LarkMessage) => "p:" + String(m.message_id) + "@" + member.chat;
   // Already handed over, or in flight (a crashed poller's unknown outcome): never again.
-  const items = updateState(deps.env, (state) => {
+  const taken = updateState(deps.env, (state) => {
     if(party(state).members.find(m=>m.chat===member.chat)?.owner!==member.owner)return null;
     // Paused by the user: these are theirs. They only wrote something: keep them until the session goes on.
     const why=heldBy(state,member.chat,deps.selfUser!,deps.now());
@@ -820,8 +850,9 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
     state.inflight.push(...fresh.map((x) => keyOf(x.message)));
     return fresh;
   });
-  if(items===null)return "retry";
-  if (items.length === 0) return "done";
+  if(taken===null)return "retry";
+  if (taken.length === 0) return "done";
+  const items = await withOrigins(deps.run, taken, listed);
   const keys = items.map((x) => keyOf(x.message));
   const ids = items.map((x) => String(x.message.message_id)).join(", ");
   const context = deps.context?.(member.owner) ?? null;
@@ -832,7 +863,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps), hinted, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const code = await deps.deliver(member.owner, partyBatchNote(items, member, text, brief, people, kept), kept);
   const retry = code === null || code === 1;
@@ -848,7 +879,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
       const wait = party(state).waits?.[member.chat];
-      const last = items.filter((x) => x.kind !== "message" && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
+      const last = items.filter((x) => x.kind !== "message" && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
       if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
       // Only a wake that surely arrived has told the rules.
       if (code === 0) noteTold(state, member.owner, tells, context, deps.now());
@@ -867,6 +898,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
 
 function forgetChat(p: PartyState, chat: string): void {
   delete p.cursors[chat]; delete p.polled[chat]; delete p.heard?.[chat]; delete p.sends[chat]; delete p.pending[chat]; delete p.times[chat]; delete p.reacts[chat]; delete p.emojis?.[chat]; delete p.settle[chat]; delete p.turns?.[chat]; delete p.stopped?.[chat]; delete p.topics?.[chat]; delete p.unanswered?.[chat]; delete p.later?.[chat]; delete p.waits?.[chat]; delete p.shapes?.[chat];
+  if (p.quietAcks !== undefined) p.quietAcks = p.quietAcks.filter((x) => x !== chat);
 }
 
 export interface JoinInput { allowPeer?:string; takeover?:boolean; chat: string; owner: string; cursor: number; tenant: string | null; title?: string; keep?: boolean; mentionOnly?: boolean; all?: boolean; words?: string[]; bots?: "all" | string[] }

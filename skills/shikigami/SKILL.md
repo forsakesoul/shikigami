@@ -92,6 +92,7 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
 - Write about as much as the others do. `party send --check` tests a draft without sending it. `--long` is for text
   that needs its length.
 - Lost the rules of a group? `shikigami lark party rules <oc_chat>` prints them.
+- The user does not want to be woken for "收到" or "我查下" in a chat: `shikigami lark party acks <oc_chat> skip` (`wake` undoes it).
 - The user wants it visible that an agent writes: `shikigami lark party label <oc_chat> on`.
 - A refused send says why and shows the sentence. Fix that sentence and keep the facts. Do not go around the check with
   another tool.
