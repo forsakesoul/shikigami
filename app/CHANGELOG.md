@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.2.9
+
+- Times are shown on the clock of this Mac. They were in UTC, so "next look" on the Douyin page was hours off.
+
 ## 0.2.8
 
 - Douyin: when macOS has not allowed reading Chrome's users, the page says so and what to click. It used to say that there are none.
