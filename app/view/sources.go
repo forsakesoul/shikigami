@@ -63,7 +63,7 @@ func (w *webbing) sources() {
 				}
 				line()
 				ui.Row().Style(row, s.Padding(10, 16, 10, 32)).Children(func() {
-					face(ui.Untrack(now).Name, false, 26)
+					w.portrait(key, ui.Untrack(now).Name, false, 26)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 						ui.Text(func() string { return now().Name }).Style(strong, oneLine)
 						ui.Text(func() string {

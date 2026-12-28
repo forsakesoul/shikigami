@@ -246,7 +246,7 @@ var ja = Text{
 		desk.Appoint:       {Title: fixed("この人に決めてもらいますか？"), Body: body("誰が、何を決めるのかを確認してください。"), Yes: "同意する"},
 		desk.Grave:         {Title: fixed("高リスクのことも任せますか？"), Body: body("ふだんは必ずあなたに確認します。"), Yes: "任せる", Danger: true},
 		desk.TrustAll:      {Title: fixed("同僚全員を信頼しますか？"), Body: body("Lark の自社の同僚から頼まれたことを、AI が確認なしで引き受けて実行できます。社外の人は含みません。" + stillAsksJa), Yes: "同僚全員を信頼"},
-		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容は下書きを書くモデルに渡され、結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
+		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容はあなたの Codex に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
 		desk.Forget:        {Title: fixed("担当の記録をすべて忘れますか？"), Body: body("記録をすべて消し、学習を停止します。元に戻せません。"), Yes: "すべて忘れる", Danger: true},
 		desk.AccountOn:     {Title: named("「%s」の Douyin コメントに対応しますか？"), Body: body("自動で操作されるアカウントは Douyin に制限されることがあり、この危険はなくせません。オンにすると、式神がときどき新しいコメントを確認し、返信の下書きを見せます。勝手に送信することはありません。"), Yes: "対応する"},
 		desk.AccountRemove: {Title: named("「%s」を削除しますか？"), Body: body("ここにあるコメントと下書きも消えます。Chrome のログインと Douyin 上の内容は変わらず、後でもう一度追加できます。"), Yes: "削除"},

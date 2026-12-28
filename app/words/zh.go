@@ -244,7 +244,7 @@ var zh = Text{
 		desk.Appoint:       {Title: fixed("由 TA 替你决定？"), Body: body("看清下面写的是哪些人、管哪些事。"), Yes: "同意"},
 		desk.Grave:         {Title: fixed("高风险的也由 TA 定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给 TA", Danger: true},
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
-		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给写草稿的模型处理，结果只存在这台 Mac。"), Yes: "开始学习"},
+		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你自己的 Codex 处理，用的是你的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
 		desk.Forget:        {Title: fixed("忘掉所有分工？"), Body: body("记住的内容会删掉，学习也会停。这一步不能撤销。"), Yes: "全部忘掉", Danger: true},
 		desk.AccountOn:     {Title: named("接管「%s」的抖音评论？"), Body: body("抖音可能限制自动操作的账号，风险不能排除。打开后式神会不定时看新评论，拟好回复给你看，不会自己发送。"), Yes: "接管"},
 		desk.AccountRemove: {Title: named("移除「%s」？"), Body: body("这里的评论和草稿会一起删掉。Chrome 里的登录和抖音上的内容不动，以后可以再添加。"), Yes: "移除"},

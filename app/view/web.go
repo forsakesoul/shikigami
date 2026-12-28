@@ -12,82 +12,122 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-const (
-	lane   = 46 // the height of a place in the graph of sessions
-	block  = 38 // and of what stands on it
-	laneW  = 29 // the width of a column, in percent
-	middle = 35.5
-	right  = 71
-)
-
-// wire is a line between two places: from a session to a chat, or from a chat
-// to a person.
-type wire struct {
-	x0, x1  float32
-	y0, y1  int
-	session string
-}
-
-// loom is where everything stands: sessions by project, their chats beside
-// them, and the people of those chats.
-type loom struct {
-	projects map[string]int // the line of each heading
-	workers  map[string]int
-	chats    map[string]int
-	people   map[string]int
-	wires    []wire
-	rows     int
-	idle     int
-}
-
-func weave(web desk.Web) (l loom) {
-	l.projects, l.workers, l.chats, l.people = map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
-	has := func(id string) bool {
-		return slices.ContainsFunc(web.Matters, func(m desk.Matter) bool { return m.Session == id })
-	}
-	var list []desk.Worker
+// workers are the sessions with a chat in hand, by project.
+func workers(web desk.Web) (out []desk.Worker, idle int) {
 	for _, x := range web.Sessions {
-		if has(x.ID) {
-			list = append(list, x)
+		if slices.ContainsFunc(web.Matters, func(m desk.Matter) bool { return m.Session == x.ID }) {
+			out = append(out, x)
 		} else if x.Open {
-			l.idle++
+			idle++
 		}
 	}
-	slices.SortStableFunc(list, func(a, b desk.Worker) int {
+	slices.SortStableFunc(out, func(a, b desk.Worker) int {
 		return cmp.Or(cmp.Compare(a.Project, b.Project), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 	})
-	row, chat, who := 0, 0, 0
+	return out, idle
+}
+
+// busiest is the session that the graph of sessions starts with.
+func (m *Model) busiest() (id string) {
+	web, most := m.web().Web, 0
+	list, _ := workers(web)
 	for _, x := range list {
-		if _, ok := l.projects[x.Project]; !ok && x.Project != "" {
-			row = max(row, chat)
-			l.projects[x.Project] = row
-			row++
+		n := 0
+		for _, y := range web.Matters {
+			if y.Session == x.ID {
+				n++
+			}
 		}
-		l.workers[x.ID] = row
-		chat = max(chat, row)
-		row++
-		for _, m := range web.Matters {
-			if m.Session != x.ID {
-				continue
-			}
-			if _, ok := l.chats[m.Chat]; !ok {
-				l.chats[m.Chat] = chat
-				chat++
-			}
-			l.wires = append(l.wires, wire{laneW, middle, l.workers[x.ID], l.chats[m.Chat], x.ID})
-			if m.Who == "" {
-				continue
-			}
-			if _, ok := l.people[m.Who]; !ok {
-				who = max(who, l.chats[m.Chat])
-				l.people[m.Who] = who
-				who++
-			}
-			l.wires = append(l.wires, wire{middle + laneW, right, l.chats[m.Chat], l.people[m.Who], x.ID})
+		if n > most {
+			id, most = x.ID, n
 		}
 	}
-	l.rows = max(row, chat, who)
+	return id
+}
+
+func (w *webbing) standing(x desk.Worker) (string, tone) {
+	switch {
+	case !x.Open:
+		return w.T.Net.Closed, toneQuiet
+	case x.Busy:
+		return w.T.Sessions[desk.Working], circleInk[desk.Work]
+	}
+	return w.T.Sessions[desk.Idle], toneQuiet
+}
+
+func (w *webbing) matterName(m desk.Matter) string {
+	if m.Group {
+		return cmp.Or(m.Name, w.T.Net.SomeGroup)
+	}
+	return cmp.Or(m.Name, w.T.Net.Someone)
+}
+
+const (
+	workHigh, workStep     = 40, 50
+	matterHigh, matterStep = 54, 72
+	personR, personStep    = 23, 92
+)
+
+// loom is where everything in the graph of sessions stands: from the top, in
+// points, by ID.
+type loom struct {
+	projects, workers, chats, people map[string]float32
+	high                             float32
+}
+
+// weave lays out all sessions, and only the chats and people that belong to
+// what is chosen, in the middle of the height.
+func weave(list []desk.Worker, matters []desk.Matter, high float32) (l loom) {
+	l.projects, l.workers, l.chats, l.people = map[string]float32{}, map[string]float32{}, map[string]float32{}, map[string]float32{}
+	y := float32(18)
+	project := "\x00"
+	for _, x := range list {
+		if x.Project != project {
+			if project != "\x00" {
+				y += 8
+			}
+			project = x.Project
+			l.projects[project] = y
+			y += 24
+		}
+		l.workers[x.ID] = y
+		y += workStep
+	}
+	var chats, people []string
+	for _, m := range matters {
+		if !slices.Contains(chats, m.Chat) {
+			chats = append(chats, m.Chat)
+		}
+		if m.Who != "" && !slices.Contains(people, m.Who) {
+			people = append(people, m.Who)
+		}
+	}
+	l.high = max(y, high, float32(len(chats))*matterStep+36, float32(len(people))*personStep+36)
+	spread := func(ids []string, step, own float32, at map[string]float32) {
+		for i, id := range ids {
+			at[id] = l.high/2 + (float32(i)-float32(len(ids)-1)/2)*step - own/2
+		}
+	}
+	spread(chats, matterStep, matterHigh, l.chats)
+	spread(people, personStep, personR*2, l.people)
 	return l
+}
+
+// belong are the chats of the session chosen, or of the person.
+func (w *webbing) belong() []desk.Matter {
+	web, session := w.web(), w.worker.Get()
+	k := w.person(w.chosen.Get())
+	return slices.DeleteFunc(slices.Clone(web.Web.Matters), func(m desk.Matter) bool {
+		if session != "" {
+			return m.Session != session
+		}
+		return m.Who == "" || k.Side(m.Who).Key == ""
+	})
+}
+
+func (w *webbing) pick(session string) {
+	w.edit.Set("")
+	w.worker.Set(session)
 }
 
 func (w *webbing) sessions() {
@@ -95,126 +135,280 @@ func (w *webbing) sessions() {
 	of := func() desk.Web { return w.web().Web }
 	ui.DynamicOn(func() string { x := of(); return fmt.Sprint(x.Sessions, x.Pass) + matterKey(x.Matters) }, func(string) {
 		web := ui.Untrack(of)
-		l := weave(web)
-		if len(l.workers) == 0 {
+		list, idle := workers(web)
+		if len(list) == 0 {
 			nothing(icons.SquareTerminal, t.NoWeb, t.NoWebSub, nil)
 			return
 		}
-		// The session whose lines alone show; a new graph starts with all.
-		focus := ui.NewSignal("")
-		near := func(id string, is func(m desk.Matter) string) bool {
-			f := focus.Get()
-			return f == "" || slices.ContainsFunc(web.Matters, func(m desk.Matter) bool { return m.Session == f && is(m) == id })
-		}
-		dim := func(on func() bool) s.Attr {
-			return s.Opacity(func() float32 {
-				if on() {
-					return 1
+		ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Padding(0, 20, 8, 20), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				more := ""
+				if idle > 0 {
+					more = w.T.Space + t.Idle(idle)
 				}
-				return 0.3
+				ui.Text(t.PickOne+more).Style(small, s.Grow(1), s.MinWidth(0))
+				ui.Segmented(w.rows, t.AsMap, t.AsList).Label(t.Sessions)
 			})
-		}
-		at := func(x float32, row int) s.Attr {
-			return s.Of(s.Position(s.Absolute), s.Left(s.Percent(x)), s.Top(float32(row*lane)), s.Width(s.Percent(laneW)), s.Height(block), s.Radius(8), s.Padding(0, 10), s.Gap(8), s.Align(s.Center), s.Justify(s.Start))
-		}
-		two := func(name, sub string) {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.LineHeight(1.35), oneLine)
-				if sub != "" {
-					ui.Text(sub).Style(s.FontSize(11), s.LineHeight(1.3), s.TextColor(s.Palette.TextMuted), oneLine)
-				}
-			})
-		}
-		ui.Box().Style(card, s.Padding(14), s.NoShrink(true)).Children(func() {
-			ui.Box().Style(s.Position(s.Relative), s.Width(s.Fill), s.Height(float32(l.rows*lane)), s.NoShrink(true)).Children(func() {
-				lines := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill))
-				lines.Draw(func(p *ui.Painter, r ui.Rect) {
-					f := focus.Peek()
-					for _, bright := range []bool{false, true} {
-						for _, x := range l.wires {
-							if on := f == "" || x.session == f; on != bright {
-								continue
-							}
-							ink := s.Color(hairline)
-							if bright {
-								ink = accent
-							}
-							x0, x1 := r.X+r.W*x.x0/100, r.X+r.W*x.x1/100
-							y0, y1 := r.Y+float32(x.y0*lane)+block/2, r.Y+float32(x.y1*lane)+block/2
-							half := (x1 - x0) / 2
-							p.StrokePath((&ui.Path{}).MoveTo(x0, y0).CubeTo(x0+half, y0, x1-half, y1, x1, y1), 1.25, ink)
-						}
-					}
-				})
-				ui.Watch(focus.Get, func(string, string) { lines.Repaint() })
-				for name, row := range l.projects {
-					ui.Box().Style(at(0, row), s.Align(s.Start), s.Justify(s.End), s.Padding(0, 4, 4, 4)).Children(func() { caption(name).Style(oneLine) })
-				}
-				for _, x := range web.Sessions {
-					row, ok := l.workers[x.ID]
-					if !ok {
-						continue
-					}
-					sub := w.T.Sessions[desk.Idle]
-					if !x.Open {
-						sub = t.Closed
-					} else if x.Busy {
-						sub = w.T.Sessions[desk.Working]
-					}
-					for _, p := range web.Pass {
-						if p.To == x.ID {
-							sub = dotted(sub, "← "+find(web.Sessions, func(y desk.Worker) bool { return y.ID == p.From }).Name)
-						}
-					}
-					ui.ButtonBase().Label(x.Name).Tooltip(dotted(x.Name, sub)).OnClick(func() {
-						if focus.Peek() == x.ID {
-							focus.Set("")
-						} else {
-							focus.Set(x.ID)
-						}
-					}).Style(at(0, row), s.Background(accentTint), s.Hover(s.Background(chosenRow)), dim(func() bool { return focus.Get() == "" || focus.Get() == x.ID })).Children(func() { two(x.Name, sub) })
-				}
-				for _, m := range web.Matters {
-					row, ok := l.chats[m.Chat]
-					// A chat that two sessions are at stands there once.
-					if !ok || find(web.Matters, func(y desk.Matter) bool { return y.Chat == m.Chat }) != m {
-						continue
-					}
-					name := cmp.Or(m.Name, t.Someone)
-					if m.Group {
-						name = cmp.Or(m.Name, t.SomeGroup)
-					}
-					ui.ButtonBase().Label(name).Tooltip(dotted(name, t.Kinds[m.Kind])).
-						Style(at(middle, row), s.Background(cardColor), s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong), s.Hover(s.Background(s.Palette.SurfaceHover)), dim(func() bool { return near(m.Chat, func(y desk.Matter) string { return y.Chat }) })).
-						Menu(func(menu *ui.Menu) {
-							for _, x := range web.Sessions {
-								if x.Open && x.ID != m.Session {
-									menu.Item(t.HandTo(dotted(x.Name, x.Project))).Disabled(w.locked.Peek()).OnClick(func() { w.Do(desk.Action{Do: desk.HandOver, ID: m.Chat, App: desk.Lark, Name: name, Person: x.ID}) })
-								}
-							}
-							menu.Separator()
-							menu.Item(w.T.OpenChat[desk.Lark]).OnClick(func() { w.Do(desk.Action{Do: desk.OpenChat, ID: m.Chat, App: desk.Lark, Name: name}) })
-						}).Children(func() { two(name, t.Kinds[m.Kind]) })
-				}
-				for key, row := range l.people {
-					k := find(ui.Untrack(w.web).People, func(k desk.Known) bool { return k.Side(key).Key != "" })
-					name := cmp.Or(k.Name, find(web.Matters, func(m desk.Matter) bool { return m.Who == key }).Name, t.Someone)
-					ui.ButtonBase().Label(name+" "+t.Work).OnClick(func() {
-						if k.ID != "" {
-							w.choose(k.ID)
-						}
-					}).Style(at(right, row), s.Hover(s.Background(quiet)), dim(func() bool { return near(key, func(m desk.Matter) string { return m.Who }) })).Children(func() {
-						face(name, false, 26)
-						ui.Text(name).Style(s.FontSize(12.5), s.Grow(1), s.MinWidth(0), oneLine)
-					})
+			ui.DynamicOn(w.rows.Get, func(rows int) {
+				if rows == 1 {
+					scroll(func() { w.sessionRows(web, list) })
+				} else {
+					w.sessionMap(web, list)
 				}
 			})
 		})
-		more := ""
-		if l.idle > 0 {
-			more = t.Idle(l.idle)
+	})
+}
+
+func (w *webbing) sessionRows(web desk.Web, list []desk.Worker) {
+	project := "\x00"
+	for _, x := range list {
+		if x.Project != project {
+			project = x.Project
+			ui.Text(cmp.Or(project, w.T.Net.NoFree)).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Margin(8, 10, -8, 10))
 		}
-		ui.Text(t.WebLegend+w.T.Space+more).Style(small, s.Padding(0, 4))
+		var names []string
+		n := 0
+		for _, m := range web.Matters {
+			if m.Session == x.ID {
+				if name := w.matterName(m); !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+				n++
+			}
+		}
+		ui.ButtonBase().Label(x.Name).OnClick(func() { w.pick(x.ID) }).Style(s.Gap(12), s.Padding(9, 10), s.Radius(9), s.Align(s.Center), s.Justify(s.Start), s.NoShrink(true), s.Hover(s.Background(quiet)), s.Background(func() s.Color {
+			if w.worker.Get() == x.ID {
+				return chosenRow
+			}
+			return s.Transparent
+		})).Children(func() {
+			ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.Basis(0), s.MinWidth(0), oneLine)
+			pill(w.standing(x))
+			ui.Text(itoa(n)).Style(small, digits)
+			ui.Text(dotted(names...)).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1.6), s.Basis(0), s.MinWidth(0), oneLine)
+		})
+	}
+}
+
+func (w *webbing) sessionMap(web desk.Web, list []desk.Worker) {
+	view := ui.ScrollView().Style(s.Grow(1), s.MinHeight(0))
+	size := view.Size()
+	view.Children(func() {
+		ui.DynamicOn(func() string {
+			z := size.Get()
+			if z.Width < 1 {
+				return ""
+			}
+			return fmt.Sprint(int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.worker.Get(), matterKey(w.belong()))
+		}, func(key string) {
+			if key == "" {
+				return
+			}
+			z := ui.Untrack(size.Get)
+			matters := ui.Untrack(w.belong)
+			w.woven(web, list, matters, weave(list, matters, z.Height-2), z.Width)
+		})
+	})
+}
+
+func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter, l loom, wide float32) {
+	t := w.T.Net
+	const left = 20
+	first := min(max(wide*.29, 140), 220)
+	middle, second := wide*.4, min(max(wide*.29, 130), 240)
+	right := wide - 64
+	if middle < left+first+26 {
+		middle = left + first + 26
+	}
+	at := func(x, y, w, h float32) s.Attr {
+		return s.Of(s.Position(s.Absolute), s.Left(x), s.Top(y), s.Width(w), s.Height(h), s.Radius(10), s.Align(s.Center), s.Justify(s.Start))
+	}
+	session := ui.Untrack(w.worker.Get)
+	ui.Box().Style(s.Position(s.Relative), s.Width(s.Fill), s.Height(l.high), s.NoShrink(true)).Children(func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
+			curve := func(x0, y0, x1, y1 float32) {
+				half := (x1 - x0) / 2
+				p.StrokePath((&ui.Path{}).MoveTo(r.X+x0, r.Y+y0).CubeTo(r.X+x0+half, r.Y+y0, r.X+x1-half, r.Y+y1, r.X+x1, r.Y+y1), 2.5, accent)
+			}
+			for _, m := range matters {
+				y := l.chats[m.Chat] + matterHigh/2
+				if from, ok := l.workers[m.Session]; ok {
+					curve(left+first, from+workHigh/2, middle, y)
+				}
+				if m.Who != "" {
+					curve(middle+second, y, right-personR, l.people[m.Who]+personR)
+				}
+			}
+		})
+		for name, y := range l.projects {
+			ui.Text(name).Style(s.Position(s.Absolute), s.Left(left), s.Top(y), s.Width(first), small, oneLine)
+		}
+		for _, x := range list {
+			on := x.ID == session || slices.ContainsFunc(matters, func(m desk.Matter) bool { return m.Session == x.ID })
+			ground, edge, thick := pane, s.Color(orbitInk), float32(1)
+			if on {
+				ground = circleInk[desk.Work].tint
+			}
+			if x.ID == session {
+				edge, thick = accent, 2
+			}
+			text, ink := w.standing(x)
+			ui.ButtonBase().Label(x.Name).Tooltip(dotted(x.Name, text)).OnClick(func() { w.pick(x.ID) }).
+				Style(at(left, l.workers[x.ID], first, workHigh), s.Background(ground), s.BorderWidth(thick), s.BorderColor(edge), s.Padding(0, 10), s.Gap(8)).Children(func() {
+				ui.Text(x.Name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), oneLine)
+				ui.Text(text).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(ink.ink), s.NoWrap(true))
+			})
+		}
+		drawn := map[string]bool{}
+		for _, m := range matters {
+			if drawn[m.Chat] {
+				continue
+			}
+			drawn[m.Chat] = true
+			name, mark := w.matterName(m), "matter|"+m.Chat
+			ui.ButtonBase().Label(name+" "+t.Kinds[m.Kind]).Tooltip(dotted(name, t.Kinds[m.Kind])).OnClick(func() {
+				if w.edit.Peek() == mark {
+					w.edit.Set("")
+				} else {
+					w.edit.Set(mark)
+				}
+			}).Style(at(middle, l.chats[m.Chat], second, matterHigh), s.Background(paper), s.BorderWidth(1.5), s.BorderColor(func() s.Color {
+				if w.edit.Get() == mark {
+					return accent
+				}
+				return orbitInk
+			}), s.Padding(0, 12), s.Hover(s.Background(pane))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.4), oneLine)
+					ui.Text(t.Kinds[m.Kind]).Style(s.FontSize(11.5), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine)
+				})
+			})
+		}
+		for key, y := range l.people {
+			k := ui.Untrack(func() desk.Known { return w.owner(key) })
+			name := cmp.Or(k.Name, find(web.Matters, func(m desk.Matter) bool { return m.Who == key }).Name, t.Someone)
+			ui.ButtonBase().Label(name+" "+t.Work).OnClick(func() {
+				if k.ID != "" {
+					w.edit.Set("")
+					w.chosen.Set(k.ID)
+					w.worker.Set("")
+				}
+			}).Style(s.Position(s.Absolute), s.Left(right-44), s.Top(y-3), s.Width(88), s.Direction(s.Vertical), s.Align(s.Center), s.Gap(2)).Children(func() {
+				ui.Box().Style(s.Radius(personR+3), s.Padding(3), s.Background(func() s.Color {
+					if k.ID != "" && w.chosen.Get() == k.ID && w.worker.Get() == "" {
+						return accent
+					}
+					return paper
+				})).Children(func() { w.portrait(key, name, false, personR*2) })
+				ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.LineHeight(1.3), s.MaxWidth(s.Fill), oneLine)
+			})
+		}
+		if len(matters) == 0 {
+			ui.Text(t.NoMatter).Style(s.Position(s.Absolute), s.Left(middle), s.Top(l.high/2-10), normal, s.TextColor(s.Palette.TextMuted))
+		}
+	})
+}
+
+// workerCard is the card of a session: what it has in hand and with whom.
+func (w *webbing) workerCard(id string, shut bool) {
+	t := w.T.Net
+	of := func() desk.Worker { return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == id }) }
+	ui.DynamicOn(of, func(x desk.Worker) {
+		ui.Row().Style(s.Align(s.Center)).Children(func() {
+			ui.Text(x.Name).Style(s.FontSize(18), s.FontWeight(s.Semibold), s.LineHeight(1.3), s.Grow(1), s.MinWidth(0)).Selectable()
+			if shut {
+				iconButton(icons.X, t.Close, func() { w.edit.Set("") })
+			}
+		})
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Margin(6, 0, 0, 0)).Children(func() {
+			pill(w.standing(x))
+			if x.Project != "" {
+				ui.Text(t.Project(x.Project)).Style(small, oneLine)
+			}
+		})
+		web := ui.Untrack(w.web).Web
+		name := func(id string) string {
+			return find(web.Sessions, func(y desk.Worker) bool { return y.ID == id }).Name
+		}
+		for _, p := range web.Pass {
+			text := ""
+			if p.To == id && name(p.From) != "" {
+				text = t.SentBy(name(p.From))
+			} else if p.From == id && name(p.To) != "" {
+				text = t.Sent(name(p.To))
+			}
+			if text != "" {
+				ui.Box().Style(s.Margin(12, 0, 0, 0), s.Padding(9, 12), s.Radius(10), s.Background(quiet)).Children(func() { ui.Text(text).Style(normal) })
+			}
+		}
+	})
+	w.hands(func(m desk.Matter) bool { return m.Session == id }, func(m desk.Matter) string { return t.Kinds[m.Kind] })
+	type partner struct{ key, name string }
+	with := func() (out []partner) {
+		for _, m := range w.web().Web.Matters {
+			if k := w.owner(m.Who); m.Session == id && k.ID != "" && !slices.Contains(out, partner{k.ID, k.Name}) {
+				out = append(out, partner{k.ID, k.Name})
+			}
+		}
+		return out
+	}
+	ui.Show(func() bool { return len(with()) > 0 }, func() {
+		head(t.TalksTo)
+		ui.For(with, func(x partner) partner { return x }, func(x partner) {
+			ui.ButtonBase().Label(x.name+" "+t.TalksTo).OnClick(func() { w.chosen.Set(x.key); w.worker.Set("") }).
+				Style(s.Margin(0, -8), s.Padding(6, 8), s.Gap(10), s.Radius(9), s.Align(s.Center), s.Justify(s.Start), s.Hover(s.Background(quiet))).Children(func() {
+				w.portrait(x.key, x.name, false, 28)
+				ui.Text(x.name).Style(strong, s.NoWrap(true))
+				ui.Text(func() string { return w.role(w.person(x.key), desk.Work) }).Style(small, s.Grow(1), s.MinWidth(0), oneLine)
+			})
+		})
+	})
+}
+
+// hands lists chats that sessions look after. A click offers the other
+// sessions to hand one to.
+func (w *webbing) hands(mine func(desk.Matter) bool, about func(desk.Matter) string) {
+	t := w.T.Net
+	of := func() []desk.Matter {
+		return slices.DeleteFunc(slices.Clone(w.web().Web.Matters), func(m desk.Matter) bool { return !mine(m) })
+	}
+	ui.Show(func() bool { return len(of()) > 0 }, func() {
+		head(t.Matters)
+		ui.For(of, func(m desk.Matter) string { return fmt.Sprint(m.Chat, m.Session, m.Name, m.Kind) }, func(m desk.Matter) {
+			name, mark := w.matterName(m), "matter|"+m.Chat
+			open := func() bool { return w.edit.Get() == mark }
+			ui.Column().Style(s.Margin(0, -8), s.Radius(9), s.NoShrink(true), s.Background(func() s.Color {
+				if open() {
+					return quiet
+				}
+				return s.Transparent
+			})).Children(func() {
+				ui.ButtonBase().Label(name+" "+t.Matters).Expanded(open).OnClick(func() {
+					if w.edit.Peek() == mark {
+						w.edit.Set("")
+					} else {
+						w.edit.Set(mark)
+					}
+				}).Style(s.Direction(s.Vertical), s.Align(s.Start), s.Padding(6, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
+					ui.Text(name).Style(strong, s.MaxWidth(s.Fill), oneLine)
+					ui.Text(func() string { return about(m) }).Style(small, s.MaxWidth(s.Fill), oneLine)
+				})
+				ui.Show(open, func() {
+					ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 8, 10, 8)).Children(func() {
+						for _, x := range ui.Untrack(w.web).Web.Sessions {
+							if x.Open && x.ID != m.Session {
+								label := t.HandTo(dotted(x.Name, x.Project))
+								option(t.HandTo(x.Name), label, false, func() {
+									w.Do(desk.Action{Do: desk.HandOver, ID: m.Chat, App: desk.Lark, Name: name, Person: x.ID})
+								}).Disabled(w.locked)
+							}
+						}
+						option(w.T.OpenChat[desk.Lark], w.T.OpenChat[desk.Lark], false, func() { w.Do(desk.Action{Do: desk.OpenChat, ID: m.Chat, App: desk.Lark, Name: name}) })
+					})
+				})
+			})
+		})
 	})
 }
 

@@ -83,6 +83,8 @@ type Chat struct {
 	Until time.Time
 	// Waiting counts the messages in a Held chat that nobody answered.
 	Waiting int
+	// Who is the key of the other person, as in Net.
+	Who string
 }
 
 // Ask is a session's request that only the user can answer.
@@ -221,6 +223,8 @@ type Learning struct {
 	On          bool
 	Done, Total int // Total 0: not reading now
 	Last        time.Time
+	// Trouble is why the reading rests: quota, model, signin, start or failed.
+	Trouble string
 }
 
 // Fault is what keeps the service from working.
@@ -337,7 +341,9 @@ const (
 	Wrong    Verb = "wrong"
 	Learn    Verb = "learn"
 	StopRead Verb = "stoplearn"
-	Forget   Verb = "forget"
+	// ReadNow reads what is new at once, or tries again after trouble.
+	ReadNow Verb = "readnow"
+	Forget  Verb = "forget"
 
 	Open  Verb = "open"  // goes back to a session: its tab, or a new one
 	Close Verb = "close" // ends a session; it can be opened again

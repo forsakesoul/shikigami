@@ -13,12 +13,13 @@ import (
 func TestSessionGraph(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.click("会话图")
-	b.has("ledger", "starmap", "对账脚本", "对账联调", "星图上线群", "在跟进", "在等回复", "另有 1 个会话没有跟进对话")
-	b.click("对账联调")
-	if err := b.tt.ChooseMenuItem("交给「星图发布 · starmap」"); err != nil {
-		t.Fatal(err)
+	b.has("ledger", "starmap", "对账脚本", "星图上线群", "在跟进", "在等回复", "另有 1 个会话没有跟进对话")
+	if b.tt.HasText("对账联调") {
+		t.Error("shows what another session has in hand")
 	}
-	b.settle()
+	b.click("对账脚本")
+	b.click("对账联调 在跟进")
+	b.click("交给「星图发布 · starmap」")
 	b.has("把「对账联调」交给另一个会话？", "星图发布 · starmap")
 	at := func() string {
 		return find(b.m.web().Web.Matters, func(m desk.Matter) bool { return m.Chat == "c2" }).Session
@@ -32,36 +33,33 @@ func TestSessionGraph(t *testing.T) {
 	}
 }
 
-// Nothing stands on anything else, and every line ends at something.
+// Nothing stands on anything else, however much a session has in hand.
 func TestWeave(t *testing.T) {
-	var web desk.Web
+	var list []desk.Worker
+	var matters []desk.Matter
 	for i := range 12 {
-		id := itoa(i)
-		web.Sessions = append(web.Sessions, desk.Worker{ID: id, Name: id, Project: itoa(i % 3), Open: true})
-		for j := range i % 4 {
-			web.Matters = append(web.Matters, desk.Matter{Chat: itoa(i*10 + j%3), Session: id, Who: itoa(j)})
-		}
+		list = append(list, desk.Worker{ID: itoa(i), Project: itoa(i / 4), Open: true})
 	}
-	l := weave(web)
-	if l.idle != 3 {
-		t.Error(l.idle)
+	for i := range 15 {
+		matters = append(matters, desk.Matter{Chat: itoa(i % 13), Session: "3", Who: itoa(i % 9)})
 	}
-	for _, column := range []map[string]int{l.chats, l.people} {
-		seen := map[int]bool{}
-		for _, row := range column {
-			if seen[row] || row >= l.rows {
-				t.Error("two in one place", column)
+	l := weave(list, matters, 500)
+	if len(l.workers) != 12 || len(l.chats) != 13 || len(l.people) != 9 || len(l.projects) != 3 {
+		t.Fatalf("%+v", l)
+	}
+	for _, x := range []struct {
+		at   map[string]float32
+		high float32
+	}{{l.workers, workHigh}, {l.chats, matterHigh}, {l.people, personR*2 + 20}} {
+		for a, y := range x.at {
+			if y < 0 || y+x.high > l.high {
+				t.Error(a, y, l.high)
 			}
-			seen[row] = true
-		}
-	}
-	seen := map[int]bool{}
-	for _, column := range []map[string]int{l.projects, l.workers} {
-		for _, row := range column {
-			if seen[row] || row >= l.rows {
-				t.Error("two in one place")
+			for b, z := range x.at {
+				if a != b && y < z+x.high && z < y+x.high {
+					t.Error(a, "on", b)
+				}
 			}
-			seen[row] = true
 		}
 	}
 }

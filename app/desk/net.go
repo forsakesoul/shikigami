@@ -12,6 +12,11 @@ type Net struct {
 	Back  time.Time
 	Whole bool
 	Web   Web
+	// Faces are the files with people's pictures, by the key of an account,
+	// "me", or "chat:" and the ID of a group.
+	Faces map[string]string
+	// Pictures is where these files are on this Mac.
+	Pictures string
 }
 
 // Web is which session is at which chat.

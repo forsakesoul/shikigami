@@ -8,7 +8,7 @@ import { dropWish, endDelegates, setDelegates, setGrave } from "./oncall-delegat
 import { end } from "./oncall-mandate.ts";
 import { EVERYBODY } from "./trust.ts";
 import { cancel, followList, move, otherTimes } from "./followup.ts";
-import { amend, facts, forget, judge, noted, projectNames, projects, sameProject, setReview, setRule, setTag, start, stop, type Fact, type Rule } from "./know.ts";
+import { amend, facts, again, forget, judge, noted, projectNames, projects, sameProject, setReview, setRule, setTag, start, stop, type Fact, type Rule } from "./know.ts";
 import { areaName, key, projectKey, type Part } from "./duty.ts";
 
 const PANEL_MS = 2 * 60_000;
@@ -43,7 +43,7 @@ export type Act =
   | { do: "follow"; what: "cancel" | "times"; id: string }
   | { do: "follow"; what: "move"; id: string; when: string }
   /** Learning who does what from the chats, and the user's word on what was learned. */
-  | { do: "know"; what: "start" | "stop" | "forget" }
+  | { do: "know"; what: "start" | "stop" | "forget" | "again" }
   | { do: "know"; what: "list"; by?: By }
   /** One duty, with what each part can be changed to. */
   | { do: "edit"; id: string }
@@ -131,6 +131,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "know":
       if (act.what === "list") return list(act.by === undefined || act.by === place.by ? place : { by: act.by, from: 0 });
       if (act.what === "stop") { stop(desk); return undefined; }
+      if (act.what === "again") { again(desk); return undefined; }
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined) throw Error("Expired");
       if (act.what === "start") start(desk); else forget(desk);
       return undefined;

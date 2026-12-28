@@ -151,7 +151,7 @@ export function douyinAccounts(d = new Douyin()): Accounts {
   return {
     view() { try { return douyinView(d, browsers); } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; } },
     fans() {
-      try { return (d.state().fans ?? []).filter((f) => f.n >= REGULAR).sort((a, b) => b.n - a.n).slice(0, 60).map((f) => ({ key: nameKey("douyin", f.name), app: "douyin" as const, name: f.name })); } catch { return []; }
+      try { return (d.state().fans ?? []).filter((f) => f.n >= REGULAR).sort((a, b) => b.n - a.n).slice(0, 60).map((f) => ({ key: nameKey("douyin", f.name), app: "douyin" as const, name: f.name, ...(f.face ? { face: f.face } : {}) })); } catch { return []; }
     },
     async act(verb, id, text, changed) {
       switch (verb) {
