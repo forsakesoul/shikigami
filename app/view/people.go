@@ -12,6 +12,17 @@ import (
 )
 
 func (m *Model) people() {
+	ui.DynamicOn(func() bool { return m.snap.Get().Net != nil }, func(known bool) {
+		if known {
+			m.net()
+		} else {
+			m.plainPeople()
+		}
+	})
+}
+
+// plainPeople is the page with a service from before there was more to show.
+func (m *Model) plainPeople() {
 	t := m.T
 	column(t.People, func() { ui.Segmented(m.peopleTab, t.PeopleTab, t.RulesTab).Label(t.People) })
 	ui.DynamicOn(m.peopleTab.Get, func(tab int) {

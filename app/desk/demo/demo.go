@@ -48,6 +48,7 @@ type Service struct {
 	past      []desk.Thread
 	watchers  map[int]func()
 	questions map[string]asked
+	before    map[string]*desk.Net // by what takes a change back
 	n         int
 }
 
@@ -58,7 +59,7 @@ type asked struct {
 
 // New makes one up in a language of words.Tags.
 func New(scene Scene, lang string) *Service {
-	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}}
+	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}}
 	d.scene, d.lang = scene, lang
 	return d
 }
@@ -153,6 +154,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items)}
 	}
 	c.Douyin = cloneSite(c.Douyin)
+	c.Net = cloneNet(c.Net)
 	for i := range c.Contacts {
 		c.Contacts[i].Tags = slices.Clone(c.Contacts[i].Tags)
 	}

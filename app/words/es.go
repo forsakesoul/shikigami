@@ -59,6 +59,7 @@ var es = Text{
 	},
 	Open: "Abrir", OpenAgain: "Reabrir", Follows: named("sigue «%s»"),
 	Douyin: douyinEs,
+	Net:    netEs,
 	Mail:   "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
 	NoMail: "No se espera ningún correo", NoMailSub: "Dile a una sesión «pregúntale por correo y sigue cuando responda»,\no «avísame cuando escriba», y aparecerá aquí",
 	NoSubject: "Un correo", MailStopped: "Ahora nadie busca correo nuevo, así que una respuesta no reactivaría ninguna sesión.", MailStart: "Empezar",
@@ -88,7 +89,7 @@ var es = Text{
 		}
 		return "menos de una hora más"
 	},
-	Home: "Resumen", Chats: "Chats", People: "Personas y etiquetas", Settings: "Ajustes",
+	Home: "Resumen", Chats: "Chats", People: "Personas", Settings: "Ajustes",
 
 	OnDuty: "De guardia", PausedAll: "Todo en pausa", Standby: "En espera", FaultTitle: "La guardia se ha parado", Trying: "Prueba",
 	LookingAfter:    func(n int) string { return "Cubriendo " + count(n, "chat", "chats") },

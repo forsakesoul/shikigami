@@ -39,6 +39,7 @@ type Text struct {
 	MailLeft                                                           func(d time.Duration) string
 
 	Douyin Site
+	Net    Net
 
 	// Pages.
 	Home, Chats, People, Settings string

@@ -67,6 +67,7 @@ var en = Text{
 	},
 	Open: "Open", OpenAgain: "Open again", Follows: named("follows “%s”"),
 	Douyin: douyinEn,
+	Net:    netEn,
 	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",
@@ -96,7 +97,7 @@ var en = Text{
 		}
 		return "for less than an hour"
 	},
-	Home: "Overview", Chats: "Chats", People: "People and tags", Settings: "Settings",
+	Home: "Overview", Chats: "Chats", People: "People", Settings: "Settings",
 
 	OnDuty: "On call", PausedAll: "Everything is paused", Standby: "Standby", FaultTitle: "On-call has stopped", Trying: "Trial",
 	LookingAfter:    func(n int) string { return "Covering " + count(n, "chat", "chats") },
