@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.9.0
+
+- "Dates" on the Overview: meetings and deadlines that come up in your Lark messages and mails go into your own Calendar and Reminders. Off until you turn it on. What is not clear is asked first, and each entry can be undone.
+- The app writes them, so macOS asks once for access to Calendar and Reminders. It changes only what it wrote itself. Needs shikigami 0.62.0.
+
 ## 0.8.0
 
 - What you call somebody: to their face, and when speaking of them to others. Both are on their card and can be changed there, or said in one sentence at the bottom of the People page.

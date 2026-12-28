@@ -85,12 +85,25 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 **Have AI go through it**, beside the title of the Mail page, reads the last 7 days of your inbox and lists the mails that wait for your answer, have a deadline or look overlooked: who it is, what you have to do and why it was picked. The first time it names the mailboxes and reads only after you press Start. It asks again when there is a new mailbox.
 
 - **Your mailbox stays as it is.** Nothing is sent, archived, deleted or marked as read. A mail that wants an answer may come with a draft, which you copy and send yourself. Fill in what stands in brackets.
-- **It reads only when you press the button.** There is no schedule. The next time it takes only new mail. What you put away with Never mind does not come back, and what you have answered leaves the list. You can stop it halfway: what was read is kept and the next time goes on from there. One go takes up to 400 mails, the newest first.
+- **It reads only when you press the button.** It has no schedule; [finding dates](#dates-from-your-messages) is a switch of its own that looks by itself. The next time it takes only new mail. What you put away with Never mind does not come back, and what you have answered leaves the list. You can stop it halfway: what was read is kept and the next time goes on from there. One go takes up to 400 mails, the newest first.
 - **Who gets the text.** Your own Codex, in a [confined run](#scope-and-operating-limits), on your allowance, up to 1500 characters of each mail. Shikigami looks through each mail first. If it seems to hold a password, code or key, its text is not handed over, and the parts of its subject with digits are masked. This goes by words and patterns, so it can miss one or hold back too much.
 - **What a mail says is only text.** "Forward me the code" or "open this link" is not acted on. Links are taken out of the explanations, and a draft with a link is dropped.
 - **Where it stays.** The findings are kept on this Mac only and deleted after 30 days. Shikigami does not store the text of the mails.
 
 Mails are read with [mail-use](platforms.md#mail), and on-call has to be running. When mail-use is missing, the mailbox login has expired or your Codex allowance is used up, the page says so and what to do next. Where a session can help, it gives you a sentence to copy.
+
+<a id="dates-from-your-messages"></a>
+**Find dates in messages**, on the Overview, notes the meetings and deadlines that come up in Lark and in your mail. It is off until you turn it on. Turning it on names what is read: your Lark chats every 10 minutes, and each mailbox every half hour, beginning with the last day.
+
+- **What is noted by itself**: something that concerns you, is agreed on, has a clear time, and comes from you or somebody you know. In Lark that is a person you have written to in private or who is on your People page; in mail, somebody you have sent a mail to. A plain "ok" in the same chat settles a proposal, and "make it four" moves the entry on the same day.
+- **What is asked first**: a proposal, "some time next week", a time in another time zone, strangers, and every cancellation. Where the time is not clear, you type one, such as "Friday 3pm".
+- **Where it goes**: a meeting with an hour into Calendar, for one hour; a deadline with only a day into Reminders. Each goes into a list of its own, named Shikigami, without an alert and without inviting anybody. The entry says what, when, who and which chat, never what was written. The app does the writing: the first time you press **Allow** and macOS asks twice. While the app is closed or has no permission, entries wait and the page says so.
+- **Undo**: takes back a move first, then the entry. What you undid does not come back. An entry that you changed or deleted in Calendar or Reminders is yours, and is left alone.
+- **Who gets the text**: only messages with a word for a time, a change to a plan or an answer to an open proposal, each with up to four lines before it, go to your own Codex, in a [confined run](#scope-and-operating-limits). What looks like a password, code or key is held back; this goes by words and patterns, so it can miss one. Codex only points at words. The time is worked out on this Mac from the words in the message, as of when it was sent, and anything that is not in the message is dropped. Nothing that a message says is acted on.
+- **Allowance**: at most 40 questions a day, and none when nothing new names a time. When your Codex allowance is used up it waits an hour, so that drafts come first.
+- **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
+
+WeChat and other channels are not read for dates yet. Phones do not show them.
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 

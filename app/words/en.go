@@ -69,6 +69,7 @@ var en = Text{
 	Douyin: douyinEn,
 	Net:    netEn,
 	Round:  roundEn,
+	Dates:  datesEn,
 	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",
@@ -240,6 +241,7 @@ var en = Text{
 
 	Cancel: "Cancel", Undo: "Undo",
 	Ask: map[desk.Verb]Question{
+		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: Lark every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to your own Codex; those about passwords or codes do not. What is agreed on is noted, what is not clear is asked first. Once you allow it, what is noted goes into Calendar and Reminders: what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
 		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to your own Codex, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
 		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {
 			return "New messages there will wake the session below, and no longer the one that has it now. Trust that the old session was given in a group does not go with it."

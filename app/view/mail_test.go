@@ -36,7 +36,7 @@ func TestNoMailPage(t *testing.T) {
 		t.Error("no page for the mails")
 	}
 	x := b.m.snap.Peek()
-	x.Mail = nil
+	x.Mail, x.Dates = nil, nil // the dates name the mails too
 	b.m.snap.Set(x)
 	if b.tt.HasText("邮件") {
 		t.Error("a page with nothing behind it")

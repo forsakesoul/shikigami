@@ -60,6 +60,7 @@ var zh = Text{
 	Douyin: douyinZh,
 	Net:    netZh,
 	Round:  roundZh,
+	Dates:  datesZh,
 	Mail:   "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
 	NoMail: "没有在等的邮件", NoMailSub: "跟会话说「发邮件问一下某某，等回信了接着做」，\n或者「某某来邮件就告诉我」，就会列在这里",
 	NoSubject: "一封邮件", MailStopped: "现在没有在查新邮件，回信来了也不会叫醒会话。", MailStart: "开始查",
@@ -226,6 +227,7 @@ var zh = Text{
 
 	Cancel: "取消", Undo: "撤销",
 	Ask: map[desk.Verb]Question{
+		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：飞书每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你自己的 Codex，涉及密码和验证码的不交。说定了的直接记下，拿不准的先问你。你允许以后，记下的会写进日历和提醒事项，只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
 		desk.MailRound: {Title: fixed("让 AI 过一遍邮件？"), Body: body("会读下面这些邮箱最近 7 天的收件，内容交给你自己的 Codex 处理，结果只留在这台 Mac。涉及密码和验证码的信，正文不交出去。不发送，也不改邮箱里的任何东西。以后再点就不问了，除非多了邮箱。"), Yes: "开始"},
 		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
 			return "以后这里的新消息会叫醒下面这个会话，原来的会话不再收到。原来会话在这个群里得到的信任不会带过去。"

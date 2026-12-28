@@ -83,6 +83,11 @@ type Model struct {
 
 	// Look chosen in the settings: 0 the system's, 1 light, 2 dark.
 	Appearance *ui.Signal[int]
+	// Calendar is whether the app may write the dates into the user's calendar:
+	// granted, unasked or denied, and empty where it does not write them.
+	Calendar *ui.Signal[string]
+	// AskCalendar has macOS ask the user, or shows where to change it.
+	AskCalendar func()
 	// say shows a message in the main window.
 	say func(ui.Toast)
 	// Demo: the data is made up.
@@ -112,6 +117,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		question: ui.NewSignal[*desk.Question](nil), sending: ui.NewSignal(false), finding: command.NewState(),
+		Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 	}
