@@ -7,7 +7,7 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, sep } from "node:path";
-import type { Topic } from "../../wake.ts";
+import type { Maybe, Topic } from "../../wake.ts";
 import { key, mentions } from "./duty.ts";
 
 export interface Room { owner: string; cwd: string }
@@ -49,6 +49,25 @@ export function pickTopic(texts: readonly string[], follower: string, rooms: rea
     return found.length === 1 ? { ...found[0]!, others: [] } : { others: found.slice(0, 3) };
   }
   return { others: [] };
+}
+
+/** Reading the chat this long before the user typed there still belongs to it. */
+const READ_MS = 2 * 3_600_000, LATELY_MS = 86_400_000;
+/** For a message that names no project: the one session that read the chat around the time the user typed there, and whom to
+ * ask otherwise. Not when the session that follows the chat has read it since, too: then either may be meant. */
+export function withReaders(t: Topic, at: number, follower: string, rooms: readonly Room[], readers: Readonly<Record<string, number>>, typed: (owner: string) => number, now: number): Topic {
+  if (t.owner !== undefined || t.stays === true || t.others.length > 0) return t;
+  const me = follower.toLowerCase(), read = (o: string) => readers[o.toLowerCase()] ?? 0, as = (r: Room): Maybe => ({ owner: r.owner, project: basename(r.cwd) });
+  const others = rooms.filter((r) => r.owner.toLowerCase() !== me), near = others.filter((r) => read(r.owner) >= at - READ_MS).sort((a, b) => read(b.owner) - read(a.owner));
+  if (near.length === 1 && read(follower) < at) return { ...t, reader: as(near[0]!) };
+  const lately = others.filter((r) => !near.includes(r) && now - typed(r.owner) < LATELY_MS).sort((a, b) => typed(b.owner) - typed(a.owner));
+  return { ...t, likely: [...near, ...lately].slice(0, 3).map(as) };
+}
+
+/** Says of each session that a message could be for what it works on; without it when that cannot be told. */
+export function withDoing(t: Topic, doing: (owner: string) => string | undefined): Topic {
+  const say = (x: Maybe): Maybe => { let d: string | undefined; try { d = doing(x.owner); } catch { /* by its project then */ } return d ? { ...x, doing: d } : x; };
+  return { ...t, others: t.others.map(say), ...(t.likely ? { likely: t.likely.map(say) } : {}) };
 }
 
 const TAIL = 2_000_000;

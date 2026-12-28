@@ -88,15 +88,22 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
    in [who does what](oncall.md). Of several sessions there, the one you typed in last is woken. What comes in the next half
    hour goes on with that matter, also without the name, until a session writes there. The wake says why this session was
    picked and how to give the message back. The session that follows the chat keeps the message when it works in that folder
-   or in one above it.
-4. **The session that follows the chat**, for everything else. If it answers something you typed, the wake says so and names the sessions it could be for. When another running session wrote there in the last 24 hours, the wake
+   or in one above it. When no project is named and nothing goes on, the message is for the one other session that read the
+   chat with `party read` since two hours before you typed, unless the session that follows the chat has read it since you
+   typed.
+4. **The session that follows the chat**, for everything else. If it answers something you typed, the wake says so and names up to three sessions it could be for, each with what it works on, and the `lark pass` command for the first. When another running session wrote there in the last 24 hours, the wake
    adds one line with its address and says to check whose the message is before answering.
 
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.
 A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.
 
-For the third step only the times and session ids of Claude Code's `history.jsonl` are used, not what you typed. Groups do not have it yet.
+A message in a direct chat that quotes nothing is not called an answer: the wake says that something new was written there.
+Once a message of a direct chat was given to another session with `lark pass`, what comes next without a quote goes there too,
+until another session writes there or nothing came for half an hour.
+
+For the third step `state.json` keeps for a day which session read a chat that is followed, and when. What a session works on is
+read on this Mac from the end of its transcript, with secrets cut out. Of Claude Code's history only the times and session ids in `history.jsonl` are used, not what you typed. Groups do not have it yet.
 
 For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
 `lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
