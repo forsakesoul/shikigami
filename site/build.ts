@@ -1,0 +1,44 @@
+// bun site/build.ts → site/dist: two plain pages, nothing to run on a server.
+import { cp, mkdir, rm } from "node:fs/promises";
+import { zh, en } from "./words.ts";
+
+const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
+const read = (name: string) => Bun.file(`${here}/${name}`).text();
+const [page, css, scene, script] = await Promise.all(["page.html", "style.css", "scene.js", "page.js"].map(read));
+const v = Bun.hash(css + scene + script).toString(36);
+
+// The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
+const heads = (w: typeof zh) => [w.brand, w.h1, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
+const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
+const glyphs = [...new Set(ascii + heads(zh) + heads(en))].sort().join("");
+if (process.argv.includes("--glyphs")) { process.stdout.write(glyphs); process.exit(0); }
+if ((await read("assets/display.txt")) !== glyphs) throw new Error("headings changed: run sh site/font.sh <WDXLLubrifontSC-Regular.ttf>");
+
+await rm(dist, { recursive: true, force: true });
+await mkdir(dist + "/en", { recursive: true });
+await cp(here + "/assets", dist + "/assets", { recursive: true });
+await rm(dist + "/assets/display.txt");
+const js = await Bun.build({ entrypoints: [here + "/page.js"], minify: true, target: "browser" });
+if (!js.success) throw new AggregateError(js.logs);
+await Bun.write(dist + "/page.js", js.outputs[0]!);
+await Bun.write(dist + "/style.css", css);
+
+for (const w of [zh, en]) {
+  const lists: Record<string, string> = {
+    hold: w.hold.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""),
+    steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
+    where: `<thead><tr>${w.whereHead.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${w.where.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`,
+    foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
+  };
+  const values: Record<string, unknown> = {
+    ...w, v, base: BASE, ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
+    json: JSON.stringify({ js: w.js, copy: w.copy, copied: w.copied, you: w.you, on: w.on }).replaceAll("<", "\\u003c"),
+  };
+  const html = page.replace(/\{\{(#?)(\w+)\}\}/g, (all, list, key) => {
+    const x = list ? lists[key] : values[key];
+    if (typeof x !== "string") throw new Error("no words for " + all);
+    return x;
+  });
+  await Bun.write(`${dist}/${w.path}index.html`, html);
+}
+console.log("site/dist", v);
