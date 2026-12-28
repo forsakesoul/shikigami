@@ -32,6 +32,11 @@ for (const w of [zh, en]) {
   };
   const values: Record<string, unknown> = {
     ...w, v, base: BASE, ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
+    ld: JSON.stringify({
+      "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Shikigami", alternateName: "式神", description: w.description, inLanguage: w.lang,
+      url: BASE + w.path, image: BASE + "assets/icon.png", applicationCategory: "BusinessApplication", operatingSystem: "macOS, Linux, Windows",
+      license: "https://opensource.org/license/mit", sameAs: "https://github.com/leeguooooo/shikigami", offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+    }).replaceAll("<", "\\u003c"),
     json: JSON.stringify({ js: w.js, copy: w.copy, copied: w.copied, you: w.you, on: w.on }).replaceAll("<", "\\u003c"),
   };
   const html = page.replace(/\{\{(#?)(\w+)\}\}/g, (all, list, key) => {
@@ -41,4 +46,22 @@ for (const w of [zh, en]) {
   });
   await Bun.write(`${dist}/${w.path}index.html`, html);
 }
+const both = [zh, en].map((w) => `<xhtml:link rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}"/>`).join("");
+await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${[zh, en].map((w) => `<url><loc>${BASE}${w.path}</loc>${both}</url>`).join("\n")}
+</urlset>
+`);
+await Bun.write(dist + "/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${BASE}sitemap.xml\n`);
+// Script and styles are asked for by the hash of what is in them.
+await Bun.write(dist + "/_headers", `/page.js
+  Cache-Control: public, max-age=31536000, immutable
+/style.css
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=86400
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+`);
 console.log("site/dist", v);
