@@ -404,6 +404,14 @@ func dotted(parts ...string) string {
 	return strings.Join(slices.DeleteFunc(parts, func(x string) bool { return x == "" }), " · ")
 }
 
+// options is a row of labels, one of them what the service says now.
+func (m *Model) options(label string, now func() int, pick func(int), labels ...string) ui.Element {
+	type seen struct{ now, undone int }
+	v := ui.NewSignal(ui.Untrack(now))
+	ui.Watch(func() seen { return seen{now(), m.undone.Get()} }, func(x, _ seen) { v.Set(x.now) })
+	return ui.Segmented(v, labels...).Label(label).Disabled(m.locked).OnChange(func() { pick(v.Peek()) })
+}
+
 // toggle is a switch showing what the service says. It moves at once as the
 // user flips it, and back if the service did not follow.
 func (m *Model) toggle(label string, on func() bool, flip func(on bool)) ui.Element {

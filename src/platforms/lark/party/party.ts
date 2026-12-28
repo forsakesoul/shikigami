@@ -9,7 +9,7 @@ import { noteTold, remembered, type Context } from "../../../told.ts";
 import { asks, pressing, TROUBLE, WAIT_MS, type Wait } from "./pressing.ts";
 import type { Locale } from "../oncall-view.ts";
 import { readsAsAi } from "../style.ts";
-import { unmark } from "../mark.ts";
+import { isMarked, unmark } from "../mark.ts";
 import { shapeOf, withShape, worn, type Shape } from "./shape.ts";
 import type { DeskNote } from "../desk.ts";
 // shikigami lark party: a Lark group to work through one issue together (docs/lark.md, "Lark party").
@@ -74,7 +74,7 @@ export interface PartyMember {
   /** Messages from bots and apps that still wake (`--bots`: any; `--from-app`: these app ids). Unset: people only. */
   bots?: "all" | string[];
   allowPeer?: string;
-  /** The user wants agent-written messages marked as such in this group (`party label`). */
+  /** Set by an earlier version for a marked group; read by ../mark.ts, where the setting is now. */
   label?: boolean;
   /** Sends an hour the user allows in this group (`party limit`). Unset: no limit where sends are counted by the hour. */
   limit?: number;
@@ -107,17 +107,6 @@ export function setLimit(chat: string, limit: number | null, env: NodeJS.Process
     if (m === undefined) return null;
     if (limit === null) delete m.limit;
     else m.limit = limit;
-    return m;
-  });
-}
-
-/** Set or clear the mark on agent-written messages. Null when this machine has not joined the group. */
-export function setLabel(chat: string, on: boolean, env: NodeJS.ProcessEnv): PartyMember | null {
-  return updateState(env, (state) => {
-    const m = party(state).members.find((x) => x.chat === chat);
-    if (m === undefined) return null;
-    if (on) m.label = true;
-    else delete m.label;
     return m;
   });
 }
@@ -911,8 +900,9 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const ids = items.map((x) => String(x.message.message_id)).join(", ");
   const context = deps.context?.(member.owner) ?? null;
   const said = remembered(readState(deps.env).told?.[member.owner], context, deps.now()), people = readTrusted(deps.env, deps.selfUser);
+  const label = isMarked({ chat: member.chat }, deps.env);
   // What differs between groups is told again; the rest holds for every group of this session.
-  const rules = "rules" + (member.trusted !== undefined ? "+trusted" : "") + (member.label === true ? "+label" : ""), hint = "hint:" + member.chat;
+  const rules = "rules" + (member.trusted !== undefined ? "+trusted" : "") + (label ? "+label" : ""), hint = "hint:" + member.chat;
   const brief = deps.text.brief !== undefined && said.includes(rules), hinted = said.includes(hint) ? undefined : investigationHint(member.chat, deps.env);
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const about = whoLines(deps.env, items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])), said, deps.text.lang ?? "en", deps.now());
@@ -926,7 +916,7 @@ async function deliverTo(deps: PartyPollDeps, all: ReadonlyArray<{ message: Lark
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
   const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
-  const code = await deps.deliver(member.owner, partyBatchNote(items, member, text, brief, people, kept), kept);
+  const code = await deps.deliver(member.owner, partyBatchNote(items, { ...member, label }, text, brief, people, kept), kept);
   const retry = code === null || code === 1;
   const gaveUp = updateState(deps.env, (state) => {
     state.inflight = state.inflight.filter((x) => !keys.includes(x));

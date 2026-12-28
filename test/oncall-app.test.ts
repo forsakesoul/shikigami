@@ -27,6 +27,7 @@ let desk: Desk, wechat: Desk, s: AppSession, deps: Deps, now: number, may: boole
 const deskOf = (owner: string) => {
   const api = new OncallApi(owner);
   api.identity = () => owner;
+  api.get = async () => { throw Error("offline"); }; // never the real account
   return new Desk(api, tempDir("oncall-app-"));
 };
 beforeEach(() => {
@@ -66,7 +67,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -88,6 +89,31 @@ test("whatever perform() wants confirmed comes back as a question, and only its 
   const epoch = desk.plan().epoch;
   expect(await confirm(q!.question)).toMatchObject({ error: "expired" });
   expect(desk.plan().epoch).toBe(epoch);
+});
+
+test("anybody in Lark is found, also by a name that does not show here", async () => {
+  const calls: string[][] = [];
+  desk.candidates = async (scope) => ({ items: scope === "person" ? [{ chat: "oc_recent", scope, name: "Nora Wu", peer: "ou_wu", since: 0 }] : [] });
+  desk.api.get = async (...args: string[]) => {
+    calls.push(args);
+    if (args.includes("x")) throw Error("offline");
+    return args[1] === "+search-user" ? { users: [
+      { open_id: "ou_old", localized_name: "陈安", p2p_chat_id: "oc_old", match_segments: ["Nora"] },
+      { open_id: "ou_lin", localized_name: "小林", p2p_chat_id: "oc_lin", match_segments: ["Nora"] },
+      { open_id: "ou_never", localized_name: "Nora Zhu", p2p_chat_id: "" }, { open_id: "ou_me", localized_name: "Nora Me", p2p_chat_id: "oc_me" },
+    ] } : { chats: [{ chat_id: "oc_norag", name: "Nora 项目", chat_status: "normal" }, { chat_id: "oc_other", name: "别的群", chat_status: "normal" }] };
+  };
+  const find = async (query: string, scope = "person") => (await send({ id: 1, do: "find", scope, query })).ok.items as { id: string; match?: string; query?: string }[];
+  // The covered one comes too, for the app to show its own row; without a chat there is nothing to cover.
+  expect(await find("Nora")).toMatchObject([{ id: "oc_old", name: "陈安", match: "Nora", query: "nora" }, { id: "oc_lin", match: "Nora" }, { id: "oc_recent" }]);
+  expect((await find("nora", "group")).map((x) => x.id)).toEqual(["oc_norag"]);
+  const n = calls.length;
+  await find("nora");
+  expect(calls).toHaveLength(n);
+  // What was found can be covered.
+  expect((await act("cover", { id: "oc_old" })).ask).toBeDefined();
+  // Without Lark the recent ones are still looked through.
+  expect(await find("x")).toEqual([]);
 });
 
 test("no wish that needs a yes gets by without one", async () => {
@@ -553,4 +579,21 @@ test("dates: only for the app on this Mac, only from the signed one, and turning
   await confirm((await act("dt-on")).ask!.question);
   await act("dt-yes", { id: "a", text: "Friday 3pm" });
   expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
+});
+
+test("the mark on what an AI sends: for all, a person and a group, each taken back by its ID", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const state = () => s.state() as any, group = () => state().chats.find((c: any) => c.id === "oc_g");
+  expect(state().marks).toEqual({ on: false });
+  const all = await act("pp-mark", { tag: "all", text: "on" });
+  expect(state().marks).toEqual({ on: true });
+  const one = await act("pp-mark", { tag: "chats", id: "oc_g", text: "off" });
+  expect(group().mark).toBe("off");
+  await act("pp-mark", { tag: "chats", id: "oc_g", text: "" });
+  expect(group().mark).toBeUndefined();
+  // Changed since: the older undo has nothing to take back.
+  expect(await act("pp-undo", { id: one.ok.undo })).toMatchObject({ error: "expired" });
+  await act("pp-undo", { id: all.ok.undo });
+  expect(state().marks).toEqual({ on: false });
+  for (const bad of [{ tag: "x", text: "on" }, { tag: "all", text: "" }, { tag: "all", text: "maybe" }, { tag: "chats", id: "oc_unknown", text: "on" }]) expect(await act("pp-mark", bad)).toHaveProperty("error");
 });

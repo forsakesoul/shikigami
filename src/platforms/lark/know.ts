@@ -12,6 +12,7 @@ import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { appNamed, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, undoes, type Duty, type Part } from "./duty.ts";
+import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
 import { readSent } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
 import { isSuperior } from "./request.ts";
@@ -192,7 +193,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','talk','talk-wechat','know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk','talk-wechat','know','projects','tidy','book','cards','past','friends')");
   forgetFaces(desk);
 }
 /** The user's word on a fact. */
@@ -275,7 +276,7 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
     },
     agent(m) {
       if (Date.now() - at > 60_000) { log = readSent(env); at = Date.now(); }
-      return log.has(String(m.message_id), m.content ?? "", messageTime(m));
+      return m.marked === true || log.has(String(m.message_id), m.content ?? "", messageTime(m));
     },
     // Only plain text: anything else reads back differently from how it was sent.
     changed: (m) => (m as { updated?: unknown }).updated === true && m.msg_type === "text" && log.changed(String(m.message_id), m.content ?? ""),
@@ -626,13 +627,15 @@ export function behindOf(list: readonly Fact[], traits: readonly Trait[], who: s
   const call = called(cardOf(traits, who, now), list, traits, now).call?.text;
   return behindIn(traits, who, call === PLAIN ? undefined : call);
 }
+/** Nobody reports to somebody who left. */
+const without = (c: Card, gone: ReadonlyMap<string, Gone>): Card => { if (c.boss?.to === undefined || !gone.has(c.boss.to)) return c; const { boss: _gone, ...rest } = c; return rest; };
 /** Background for a draft: who the other side is, then who does what. What the messages are about comes first, then the user and the writers. */
 export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.now(), about = ""): string {
   const { also } = projects(desk), rank = (f: Fact) => (f.who === ME ? 0 : writers.has(f.who) ? 1 : 2) - (f.kind === "role" ? 10 * fit(f, about, also) : 0);
-  const out: string[] = [], maybe: string[] = [], list = facts(desk), traits = traitsIn(desk.db), order = new Map(sure(desk).map((f, i) => [f.id, i]));
-  const people = [ME, ...writers].flatMap((who) => { const { mention: _behind, ...c } = called(cardOf(traits, who, now), list, traits, now), line = isEmpty(c) ? "" : cardLine(c, who === ME ? [] : tagsOf(list, who, now), "en"); return line === "" ? [] : [line]; }).slice(0, 8);
+  const out: string[] = [], maybe: string[] = [], list = facts(desk), traits = traitsIn(desk.db), order = new Map(sure(desk).map((f, i) => [f.id, i])), gone = leftIn(desk.db), away = absent(desk.db);
+  const people = [ME, ...writers].flatMap((who) => { const { mention: _behind, ...c } = called(without(cardOf(traits, who, now), gone), list, traits, now), line = isEmpty(c) ? "" : cardLine(c, who === ME ? [] : tagsOf(list, who, now), "en"); return line === "" ? [] : [line]; }).slice(0, 8);
   let used = 0, more = 0;
-  for (const { f, sure: yes } of usable(list, traits, now).sort((a, b) => rank(a.f) - rank(b.f) || (order.get(a.f.id) ?? 1e6) - (order.get(b.f.id) ?? 1e6))) {
+  for (const { f, sure: yes } of usable(list, traits, now).filter(({ f }) => !gone.has(f.who) || (f.kind !== "role" && writers.has(f.who))).sort((a, b) => rank(a.f) - rank(b.f) || (order.get(a.f.id) ?? 1e6) - (order.get(b.f.id) ?? 1e6))) {
     const line = (f.who === ME ? "owner" : f.name) + (f.kind === "style" ? " (style)" : f.kind === "tag" ? " (what they are to the owner)" : "") + ": " + phrase(f, "en");
     if (yes) { if ((used += line.length) <= 1500) out.push(line); } else if ((more += line.length) <= 800) maybe.push(line);
   }
@@ -645,7 +648,10 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
     if (!writers.has(who) && c.mention && c.mention.text !== PLAIN && (says(talk, c.name) || nicks.length > 0) && Object.keys(speak).length < 12) speak[c.name] = c.mention.text;
   }
   const calls = people.length > 0 && [...writers].some((w) => called(cardOf(traits, w, now), list, traits, now).call);
-  return (calls ? "Use a name in the reply only where the owner usually does: most replies need none. " : "") +
+  const spoken = away.filter((a) => !writers.has(a.who) && comesUp(about, a)).map((a) => a.name), here = away.filter((a) => writers.has(a.who)).map((a) => a.name);
+  return (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
+    (here.length === 0 ? "" : "Writing here, and no longer with the company: " + JSON.stringify(here) + ". Answer as the owner would; do not bring it up. ") +
+    (calls ? "Use a name in the reply only where the owner usually does: most replies need none. " : "") +
     (Object.keys(means).length === 0 ? "" : "Whom nicknames in these messages mean: " + JSON.stringify(means) + ". ") +
     (Object.keys(speak).length === 0 ? "" : "What the owner calls these people when speaking about them to others; never write it to them: " + JSON.stringify(speak) + ". ") +
     (people.length === 0 ? "" : "The people here: " + JSON.stringify(people) + '. "probably" marks what was only read out of chats. In one office people talk in person: propose no call. Where they are not in one place, or it does not say, propose no visit and no meeting in person. Do not recite this. ') +
@@ -742,12 +748,16 @@ const changed = (line: string | undefined, name: string, lang: Locale): string =
 })[lang];
 /** For a wake: a line about each writer that this session has not been told yet or that changed since, and what to note as told. */
 export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now()): { lines: string[]; tells: string[] } {
-  return outside(env, (list, traits) => {
-    const lines: string[] = [], tells: string[] = [];
+  return outside(env, (list, traits, db) => {
+    const lines: string[] = [], tells: string[] = [], gone = leftIn(db);
     let unknown = false;
+    for (const who of new Set(writers)) {
+      const g = gone.get(who), k = "left:" + who;
+      if (g && !told.includes(k)) { lines.push(g.name.slice(0, 30) + " · " + goneWord[lang]); tells.push(k); }
+    }
     if (!traits.some((t) => t.who !== ME)) return { lines, tells }; // nobody asked for any of this
     for (const who of [...new Set(writers)].slice(0, 3)) {
-      const c = called(cardOf(traits, who, now), list, traits, now), tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);
+      const c = called(without(cardOf(traits, who, now), gone), list, traits, now), tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);
       // That a guess became certain is no news.
       const plain = cardLine({ ...c, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w, { ...c[w], sure: true }]] : []))) }, tags, lang), slot = "who:" + who + ":", k = slot + Bun.hash(plain).toString(36);
       if (c.near === undefined) unknown = true;
@@ -767,6 +777,8 @@ export const nearOf = (env: NodeJS.ProcessEnv, now = Date.now()): ReadonlyMap<st
 /** For whatever is sent from outside the service: what must not be written to whom. */
 export const behindAll = (env: NodeJS.ProcessEnv, now = Date.now()): ReadonlyMap<string, Behind> =>
   outside(env, (list, traits) => new Map([...new Set(traits.filter((t) => t.what === "mention").map((t) => t.who))].flatMap((who) => { const b = behindOf(list, traits, who, now); return b && b.names.length > 0 ? [[who, b] as const] : []; }))) ?? new Map();
+/** Those who left the company, for whatever is sent from outside the service. */
+export const absentAll = (env: NodeJS.ProcessEnv): Absent[] => outside(env, (_list, _traits, db) => absent(db)) ?? [];
 /** The same for a draft of the service. */
 export const nearHere = (desk: Desk, who: string, now = Date.now()): boolean | undefined => { const n = cardOf(traitsIn(desk.db), who, now).near; return n?.firm ? n.text === "yes" : undefined; };
 
@@ -788,9 +800,10 @@ export function knows(env: NodeJS.ProcessEnv): boolean {
 export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, now = Date.now()): string[] {
   return outside(env, (list, traits, db) => {
       const row = db.query("select v from local where k='projects'").get() as { v: string } | null, also = (row && (JSON.parse(row.v) as Projects | null)?.also) ?? {};
-      const fits = usable(list, traits, now).filter(({ f }) => f.kind === "role").map((x) => ({ ...x, n: fit(x.f, text, also) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.sure) - Number(a.sure) || b.f.last - a.f.last);
+      const gone = leftIn(db), away = absent(db).filter((a) => comesUp(text, a)).slice(0, 2).map((a) => a.name.slice(0, 20) + ": " + goneWord[lang]);
+      const fits = usable(list, traits, now).filter(({ f }) => f.kind === "role" && !gone.has(f.who)).map((x) => ({ ...x, n: fit(x.f, text, also) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.sure) - Number(a.sure) || b.f.last - a.f.last);
       const own = { zh: "用户本人", en: "the user", ja: "ユーザー本人", es: "el usuario" }[lang];
-      return fits.slice(0, 3).map(({ f, sure: yes }) => (f.who === ME ? own : clean(f.name).slice(0, 20)) + ": " + phrase({ ...f, text: f.text.slice(0, 30) }, lang) + (yes ? "" : "?"));
+      return away.concat(fits.slice(0, 3).map(({ f, sure: yes }) => (f.who === ME ? own : clean(f.name).slice(0, 20)) + ": " + phrase({ ...f, text: f.text.slice(0, 30) }, lang) + (yes ? "" : "?")));
   }) ?? [];
 }
 
@@ -799,6 +812,7 @@ const usage = "know [<name, project, area, module or word> …] | know add <name
 async function person(desk: Desk, name: string): Promise<[who: string, name: string]> {
   if (/^(?:me|我)$/i.test(name.trim())) return [ME, name.trim()];
   const names = new Map([...facts(desk), ...traitsIn(desk.db)].filter((f) => f.who !== ME && f.name.toLowerCase() === name.trim().toLowerCase()).map((f) => [f.who, f.name]));
+  if (names.size > 1) { const gone = leftIn(desk.db), here = [...names].filter(([who]) => !gone.has(who)); if (here.length === 1) return here[0]!; }
   if (names.size === 1) return [...names][0]!;
   // What the user, or others, call them.
   const nick = names.size === 0 ? meant(traitsIn(desk.db), name) : [];
@@ -828,6 +842,12 @@ function flags(args: string[], allowed: readonly string[]): { parts: Partial<Rec
     parts[m[1] as Part] = value;
   }
   return { parts, rest };
+}
+/** The user says who has now what somebody had who left. */
+export function heir(desk: Desk, id: string, who: string, name: string, now = Date.now()): void {
+  const f = desk.get<Fact | null>("fact:" + id);
+  if (!f || f.kind !== "role") throw Error("No such duty: " + id);
+  add(desk, who, name, partsOf(f), now);
 }
 /** Note what the user said. An entry that says the same, or a guess about the same place, becomes this one. */
 function add(desk: Desk, who: string, name: string, said: Duty, now: number): Fact {
@@ -901,7 +921,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     if (args.length !== 2 || !args[1]!.trim()) throw Error(usage);
     const [who, shown] = await person(desk, args[1]!), all = traitsIn(desk.db), c = cardOf(all, who, now), list = facts(desk).filter((f) => f.who === who);
     const from = { said: "the user", book: "Lark contacts", mac: "time zone of this Mac", read: "chats" };
-    return console.log(JSON.stringify({ name: c.name || shown, line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
+    return console.log(JSON.stringify({ name: c.name || shown, ...(leftIn(desk.db).has(who) ? { left: "has left the company, found out on " + dayFound(leftIn(desk.db).get(who)!) } : {}), line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
       duties: usable(list, all, now).filter(({ f }) => f.kind === "role").map(({ f, sure: yes }) => phrase(f, lang) + (yes ? "" : "?")), unknown: WHATS.filter((w) => c[w] === undefined && !(w === "near" && who === ME)).map((w) => (w === "boss" ? "reports-to" : w === "near" ? "same-office" : w)) }));
   }
   if (args[0] === "link" || args[0] === "unlink") {
@@ -925,7 +945,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
   if (args[0] === "org") {
     if (args.length !== 1) throw Error(usage);
     const all = traitsIn(desk.db);
-    return console.log(orgText(everybody(all).map((who) => cardOf(all, who, now)).filter((c) => !isEmpty(c)), lang) || "Nobody is noted yet");
+    return console.log(orgText(everybody(all).filter((who) => !leftIn(desk.db).has(who)).map((who) => without(cardOf(all, who, now), leftIn(desk.db))).filter((c) => !isEmpty(c)), lang) || "Nobody is noted yet");
   }
   if (args[0] === "wrong") {
     if (args.length !== 2 || !judge(desk, args[1]!, false)) throw Error("No such fact");
@@ -944,10 +964,10 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     const all = [f.name, f.text, f.project ?? "", ...(f.project ? also[f.project] ?? [] : []), f.area ? areaName(f.area, lang) : "", f.module ?? ""].join(" ").toLowerCase();
     return words.every((w) => (w === "me" || w === "我" ? f.who === ME : all.includes(w)) || (f.kind === "role" && inArea(f, w)));
   };
-  const list = noted(desk).filter(fits), used = new Set(usable(facts(desk), traitsIn(desk.db), now).map((x) => x.f.id));
+  const list = noted(desk).filter(fits), used = new Set(usable(facts(desk), traitsIn(desk.db), now).map((x) => x.f.id)), gone = leftIn(desk.db);
   const from = facts(desk).filter((f) => f.kind === "role" && f.state === "guess" && stale(f, now) && fits(f)).sort((a, b) => b.last - a.last).slice(0, 20), far = reach(desk);
   const show = (state: Fact["state"] | "earlier") => (state === "earlier" ? from : list.filter((f) => f.state === state))
-    .map((f) => ({ id: f.id, who: f.who === ME ? "me" : f.name, ...(f.kind === "style" ? { style: true } : f.kind === "tag" ? { tag: true } : {}), ...partsOf(f), ...(f.area ? { area: areaName(f.area, lang) } : {}), text: f.text || undefined, last: new Date(f.last).toISOString().slice(0, 10), ...(f.doubt || stale(f, now) ? { outdated: "maybe" } : {}), ...(f.state === "guess" && used.has(f.id) ? { probably: true } : {}) }));
+    .map((f) => ({ id: f.id, who: f.who === ME ? "me" : f.name, ...(gone.has(f.who) ? { left: "has left the company" } : {}), ...(f.kind === "style" ? { style: true } : f.kind === "tag" ? { tag: true } : {}), ...partsOf(f), ...(f.area ? { area: areaName(f.area, lang) } : {}), text: f.text || undefined, last: new Date(f.last).toISOString().slice(0, 10), ...(f.doubt || stale(f, now) ? { outdated: "maybe" } : {}), ...(f.state === "guess" && used.has(f.id) ? { probably: true } : {}) }));
   // Nothing found: the names in use, to look again.
   console.log(JSON.stringify({ confirmed: show("yes"), guesses: show("guess"), ...(words.length > 0 && from.length > 0 ? { earlier: show("earlier") } : {}), ...(words.length > 0 && list.length === 0 ? { projects: projectNames(desk) } : {}), learning: learning(desk).on, ...(far ? { "read back to": new Date(far.back).toISOString().slice(0, 10), ...(far.whole ? {} : { "still reading back": true }) } : {}) }));
 }

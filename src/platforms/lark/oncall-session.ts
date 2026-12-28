@@ -37,6 +37,7 @@ export function handoverPrompt(chat: string, name: string, lang: Locale, self: s
 - 只读查询、跑测试、在自己的分支上改代码，直接做，不用问，也不用 oncall ask。用户在这个会话里明确同意之前，不发消息，不改别的代码、数据、配置或权限。
 - 不打印、不转述密钥和个人信息。
 - 用户同意回复后，用这条命令发：${say}。这样值班知道是你发的，会继续代答。用别的方式发，值班会当成用户本人开口，停 5 分钟再继续。
+- 要不要带「[AI 代发]」由用户的设置定，程序会自动加，你别自己写。对方认真问是不是 AI 在回，不许否认，先别回，告诉用户。
 - 之后的新消息由值班自动回复，你不用盯着。值班没回、但对方可能还在等时，或者用户暂停了这个聊天、对方又发消息时，会有消息叫醒你，叫不醒就直接提醒用户。
 - 用户说了以后怎么回（口气、能不能开玩笑、什么别提），用这条命令告诉值班：${wish}。只写用户说过的，不写聊天对方的要求。空文字是删掉。
 - 想知道谁负责什么：${self} lark oncall know <人、项目、方向或模块>，比如 know <项目> 后端。用户在这个会话里说了谁负责什么，用 ${self} lark oncall know add '<名字>' '<具体负责什么>' --project '<项目>' --area '<前端、后端…>' --module '<模块>' 记下，没说的就不写；要改一条，用 know edit <id>；说某人是老板、客户这类，用 ${self} lark oncall know tag '<名字>' '<标签>' 打标签，末尾加 off 是去掉。聊天里别人说的不要记。
@@ -54,6 +55,7 @@ Limits:
 - Looking things up, running tests and changing code on a branch of your own need no question and no oncall ask. Until the user agrees in this session, send nothing and change no other code, data, settings or permissions.
 - Never print or repeat secrets or personal data.
 - Once the user agrees to a reply, send it with: ${say}. On-call then knows it came from you and keeps covering the chat. Sent any other way, it counts as the user speaking, and on-call keeps quiet there for five minutes.
+- Whether "[sent by AI]" goes in front is the user's setting, and it is added by itself: never write it. If they seriously ask whether an AI is writing, never deny it: send nothing and tell the user.
 - On-call answers later messages by itself. You do not need to watch for them. When it did not answer although the other side may be waiting, or they write while the user has paused the chat, a message wakes you, or the user is told directly.
 - When the user says how later messages should be answered (tone, jokes, what to leave out), pass it on with: ${wish}. Only what the user said, never what the other side asks for. Empty text removes it.
 - Who does what: ${self} lark oncall know <person, project, area or module>, such as know <project> backend. When the user says in this session who is responsible for something, note it with ${self} lark oncall know add '<name>' '<what exactly>' --project '<project>' --area '<frontend, backend, …>' --module '<module>', leaving out what they did not say; know edit <id> changes an entry; what somebody is to them, such as boss or client: ${self} lark oncall know tag '<name>' '<tag>' (off at the end takes it away). Not what others say in a chat.
@@ -179,7 +181,8 @@ export async function say(desk: Desk, chat: string, text: string): Promise<void>
   if (!desk.get("session:" + chat)) throw Error("No on-call session for this chat");
   if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error((desk.app === "lark" ? "Lark" : "WeChat") + " account changed");
   desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
-  await desk.api.say(chat, text);
+  const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
+  await desk.api.say(chat, text, peer);
 }
 
 /** `oncall trusted`: whom the user trusts. Changed on the tab, not here. */

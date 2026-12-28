@@ -4,9 +4,11 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 // Agent party is an add-on to ocs, kept in src/platforms/lark/party/. It builds on the core library (src/wake.ts and ../chat.ts for
 // lark-cli, state and polling primitives, ../lan-autostart.ts for the login item) and never imports the
 // core command layer (../cli.ts); what it needs from there comes in as PartyCore.
-import { mark } from "../mark.ts";
+import { deniesAi } from "../../../mark.ts";
+import { isMarked, larkOut, setChatMark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
-import { behindAll, caution, nearOf } from "../know.ts";
+import { absentAll, behindAll, caution, nearOf } from "../know.ts";
+import { strands, strandText } from "../left.ts";
 import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
@@ -21,7 +23,7 @@ import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiType
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
   noteRefused, looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
-  guidance, meantBy, noteReaction, setAcks, setLabel,
+  guidance, meantBy, noteReaction, setAcks,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
 
@@ -149,11 +151,11 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     }
     if (action === "rules" || action === "label") {
       const m = party(readState(env)).members.find((x) => x.chat === chat);
-      if (action === "rules" ? rest.length !== 2 : rest.length !== 3 || !["on", "off"].includes(rest[2]!)) throw new Error(L.usage);
+      if (action === "rules" ? rest.length !== 2 : rest.length !== 3 || !["on", "off", "default"].includes(rest[2]!)) throw new Error(L.usage);
       if (m === undefined) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
-      if (action === "label") { setLabel(chat, rest[2] === "on", env); console.log(L.partyLabelSet(chat, rest[2] === "on")); return; }
+      if (action === "label") { setChatMark(chat, rest[2] === "default" ? null : rest[2] === "on", env); console.log(L.partyLabelSet(chat, isMarked({ chat }, env))); return; }
       const T = partyNoteText(lang);
-      console.log([...guidance(m, T, "<om_id>", "<om_id>", true), ...(m.all === true && T.quiet !== undefined ? [T.quiet] : [])].join("\n"));
+      console.log([...guidance({ ...m, label: isMarked({ chat }, env) }, T, "<om_id>", "<om_id>", true), ...(m.all === true && T.quiet !== undefined ? [T.quiet] : [])].join("\n"));
       return;
     }
     if (action === "limit") {
@@ -390,6 +392,9 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const hits = who === me ? [] : slips(body, b);
     if (hits.length > 0 && (await to(new Set([who])))) refusals.push(slipText(lang, b, hits));
   }
+  // Nobody is sent to somebody who left, unless the user has seen exactly this text.
+  const gone = approvedReply ? [] : strands(body, absentAll(env));
+  if (gone.length > 0) refusals.push(strandText(lang, gone));
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
   const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
@@ -402,10 +407,12 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     return;
   }
   if (refusals.length > 0) { noteRefused(chat, env); console.error(refusals.join("\n")); process.exitCode = 4; return; }
+  let agreedTo = approvedReply;
   if (care.review || upward || shown) {
     if (core.hold === undefined) throw new Error(L.partyHoldOff);
     const held = await core.hold({ chat, title: party(readState(env)).members.find((m) => m.chat === chat)?.title ?? chat, text: body });
     if (!held.go) { console.error(L.partyHeld(held.id, upward ? "up" : shown ? "tag" : "chat")); process.exitCode = 4; return; }
+    agreedTo = true;
   }
   const snap = readState(env), late = away(snap, chat, me, L, soon);
   if (late !== undefined) throw new Error(late); // the user wrote or paused meanwhile
@@ -421,11 +428,10 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (!budget.ok) { if(replyTo)settleReply(env,replyTo,true); console.error(budget.loop ? L.partyLooping(chat) : L.partyPaused(budget.count, sendLimit(member), chat, budget.hourly, budget.resumes)); process.exitCode = 1;
     if (firstStop(chat, env)) await core.stopped?.({ chat, title: member?.title ?? chat, why: budget.loop ? "loop" : budget.hourly ? "limit" : "row" }).catch(() => {});
     return; }
-  if (member?.label === true) {
-    // `ask`: still the agent's question. Only what carries out an approved ask was confirmed by the user.
-    converted.text = mark(converted.text, approvedReply);
-    converted.plain = mark(converted.plain, approvedReply);
-  }
+  // `ask`: still the agent's question. Only what the user said yes to was confirmed by them.
+  const goes = { chat, ...(others.length === 1 ? { person: others[0]!.id } : {}), approved: agreedTo };
+  converted.text = larkOut(converted.text, goes, env);
+  converted.plain = larkOut(converted.plain, goes, env);
   // Asked in a topic, answered in that topic. --topic opens one under a message of the group.
   const under = replyTo ?? fix;
   const inTopic = replyTo !== undefined && (parsed.flags.has("topic") || (await topicOf(run, chat, replyTo)));
@@ -562,7 +568,7 @@ async function writeGuide(run: LarkRun, chat: string, title: string, L: Text, en
     const top = parseLarkJson(await run(["api", "POST", "/open-apis/im/v1/chats/" + chat + "/top_notice/put_top_notice", "--as", "user",
       "--data", JSON.stringify({ chat_top_notice: [{ action_type: "2" }] })]));
     const notice = parseLarkJson(await run(["im", "+messages-send", "--as", "user", "--chat-id", chat, "--msg-type", "text",
-      "--content", JSON.stringify({ text: partyMessages(said).partyNotice }), "--format", "json"]));
+      "--content", JSON.stringify({ text: larkOut(partyMessages(said).partyNotice, { chat }, env) }), "--format", "json"]));
     if (notice.ok && MESSAGE_ID_RE.test(String(notice.data.message_id ?? ""))) {
       const id = String(notice.data.message_id);
       endSendRecordMine(id, chat, env);
@@ -573,7 +579,7 @@ async function writeGuide(run: LarkRun, chat: string, title: string, L: Text, en
     }
   } else {
     console.error(L.partyAnnounceFailed(announced.error.message || announced.error.type));
-    const guide = parseLarkJson(await run(["im", "+messages-send", "--as", "user", "--chat-id", chat, "--msg-type", "text", "--content", JSON.stringify({ text: guideText }), "--format", "json"]));
+    const guide = parseLarkJson(await run(["im", "+messages-send", "--as", "user", "--chat-id", chat, "--msg-type", "text", "--content", JSON.stringify({ text: larkOut(guideText, { chat }, env) }), "--format", "json"]));
     if (guide.ok && MESSAGE_ID_RE.test(String(guide.data.message_id ?? ""))) {
       const id = String(guide.data.message_id);
       endSendRecordMine(id, chat, env);
@@ -589,6 +595,7 @@ async function writeGuide(run: LarkRun, chat: string, title: string, L: Text, en
 export function sendRefusals(body: string, o: { ask: boolean; approved: boolean; slop: string[] | null; names: ReadonlyArray<string> }, L: PartyMessages): string[] {
   const refusals: string[] = [];
   if (o.slop !== null && o.slop.length > 0) refusals.push(L.partySlop(o.slop.join("\n")));
+  if (deniesAi(body)) refusals.push(L.partyDenies);
   const named = selfNameHits(body, o.names);
   if (named.length > 0) refusals.push(L.partyThirdPerson(named.join(", ")));
   if (!o.ask && !o.approved) {

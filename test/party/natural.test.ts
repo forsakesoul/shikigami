@@ -1,4 +1,5 @@
 // #41-#44, #46, #47: fewer and shorter wakes, checks without sending, marked messages, messages of a usual length.
+import { isMarked } from "../../src/mark.ts";
 import { expect, test } from "bun:test";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -183,7 +184,7 @@ test("#46, #47: a long message needs --long, a marked group marks it, and the sh
   expect(rules).toContain("[sent by AI]");
   expect(rules).not.toContain("no AI marker");
   joinParty({ chat: CHAT, owner: "claude-bbbb0002", cursor: 0, tenant: null, takeover: true }, s.env);
-  expect(party(readState(s.env)).members[0]!.label).toBeTrue();
+  expect(isMarked({ chat: CHAT }, s.env)).toBeTrue();
   await s.cmd(["label", CHAT, "off"]);
   expect((await s.cmd(["rules", CHAT])).out).toContain("no AI marker");
 });

@@ -1,6 +1,7 @@
 // `shikigami wechat …`: message wake for WeChat on the shared command layer (src/wake-cli.ts).
 import { APPS, detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
+import { marksOf, noMark, outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { cliRunner } from "../run.ts";
@@ -8,17 +9,18 @@ import type { CliRun } from "../types.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, history, isObject, json, wechatCliPath } from "./chat.ts";
 
 /** `send` arguments as wechat-use takes them: --text/--recipient or positional TEXT RECIPIENT. */
-function target(args: string[]): { text: string; recipient: string } | null {
+function target(args: string[]): { text: string; recipient: string; at: number } | null {
   const value = (flag: string) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : undefined; };
-  const positional: string[] = [];
+  const positional: string[] = [], places: number[] = [];
   const takesValue = new Set(["--text", "--recipient", "--pid", "--wxid", "--bootstrap-timeout", "--bundle-id", "--account", "--mention", "--image", "--file", "--request-id"]);
   for (let i = 0; i < args.length; i++) {
     if (takesValue.has(args[i]!)) { i++; continue; }
-    if (!args[i]!.startsWith("--")) positional.push(args[i]!);
+    if (!args[i]!.startsWith("--")) { positional.push(args[i]!); places.push(i); }
   }
-  const text = value("--text") ?? positional[0];
+  const joined = args.findIndex((a) => a.startsWith("--text=")), flag = args.indexOf("--text"), at = flag >= 0 ? flag + 1 : joined >= 0 ? joined : places[0] ?? -1;
+  const text = value("--text") ?? (joined >= 0 ? args[joined]!.slice(7) : positional[0]);
   const recipient = value("--recipient") ?? value("--wxid") ?? positional[1];
-  return text !== undefined && recipient !== undefined ? { text, recipient } : null;
+  return text !== undefined && recipient !== undefined ? { text, recipient, at } : null;
 }
 
 /**
@@ -28,7 +30,15 @@ function target(args: string[]): { text: string; recipient: string } | null {
 export async function send(run: CliRun, kind: "send" | "reply", args: string[], lang: Locale = detectLang()): Promise<Sent | null> {
   const T = sendMessages(lang);
   if (kind === "reply") { console.error(T.wechatReply); return null; }
-  const t = target(args);
+  const given = target(args);
+  let t = given;
+  if (given !== null) {
+    // A name is looked up only when there is an exception that it could be.
+    const m = marksOf(), special = Object.keys(m.chats).some((k) => WECHAT_CHAT_RE.test(k)) || Object.keys(m.people).some((k) => k.startsWith("wechat:"));
+    const id = args.includes("--wxid") ? args[args.indexOf("--wxid") + 1] : special ? await chatOf(run, given.recipient, "") ?? undefined : undefined;
+    t = { ...given, text: outgoing(given.text, { chat: id, person: id === undefined || id.endsWith("@chatroom") ? undefined : "wechat:" + id }) };
+    args = args.map((a, i) => (i !== given.at ? a : a.startsWith("--text=") ? "--text=" + t!.text : t!.text));
+  } else if (marksOf().on) console.error("shikigami wechat: " + noMark[lang]);
   const started = Math.floor(Date.now() / 1000) - 5;
   const result = await run(["send", ...args, "--json"]);
   process.stdout.write(result.stdout);

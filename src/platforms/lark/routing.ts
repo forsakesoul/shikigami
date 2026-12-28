@@ -2,6 +2,7 @@
 // incoming message IDs, never the group's permanent session binding.
 import { createHash } from "node:crypto";
 import { updateState, type WakeState } from "../../wake.ts";
+import { unmark } from "../../mark.ts";
 import type { Plan, Drill } from "./oncall-policy.ts";
 export type Assignment = {
   chat: string;
@@ -182,7 +183,7 @@ export function giveUp(s: WakeState, chat: string): void {
   delete c.jobs[chat];
 }
 export const digest = (text: string) =>
-  createHash("sha256").update(text).digest("hex");
+  createHash("sha256").update(unmark(text)).digest("hex");
 export function markHuman(
   s: WakeState,
   chat: string,

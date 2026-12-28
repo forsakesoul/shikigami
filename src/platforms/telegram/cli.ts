@@ -1,6 +1,7 @@
 // `shikigami telegram …`: message wake for Telegram on the shared command layer (src/wake-cli.ts), as yourself (MTProto).
 import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
+import { outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
 import type { CliRun } from "../types.ts";
@@ -46,8 +47,8 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   const fail = (message: string, code = 2) => { console.error("shikigami telegram: " + message); process.exitCode = code; return null; };
   if (!parsed.ok) return fail(parsed.error);
   const { flags, dryRun } = parsed;
-  const text = flags.get("text");
-  if (text === undefined || text.trim() === "") return fail(T.required("--text"));
+  const said = flags.get("text");
+  if (said === undefined || said.trim() === "") return fail(T.required("--text"));
   let chat: string;
   let replyTo: number | null = null;
   if (kind === "reply") {
@@ -62,6 +63,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
     chat = given;
     if (flags.has("reply-to")) return fail(T.useReply);
   }
+  const text = outgoing(said, { chat });
   if (dryRun) { console.log(JSON.stringify({ dry_run: true, chat, reply_to: replyTo, text })); return null; }
   const result = await run(["send", chat, text, ...(replyTo !== null ? [String(replyTo)] : [])]);
   const r = telegramJson(result);

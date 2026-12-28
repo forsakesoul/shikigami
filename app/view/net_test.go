@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"image/png"
 	"os"
 	"slices"
@@ -289,6 +290,102 @@ func TestNicknameOfNobody(t *testing.T) {
 	}
 }
 
+// departed is the company after two have left: the leader of a team, with
+// duties that nobody has now, and somebody of another team.
+func departed(x *desk.Snapshot) {
+	staffed(x)
+	n := *x.Net
+	day := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	n.Gone = map[string]string{"z1": day, "z8": day}
+	n.Me = slices.Clone(n.Me[:1])
+	var under []string
+	for i := range n.People {
+		k := &n.People[i]
+		k.Left = n.Gone[k.ID]
+		if k.Sides[0].Of("boss").To == "z1" && k.Left == "" {
+			under = append(under, k.ID)
+		}
+		if k.ID == "z1" {
+			k.Lead = 0
+			k.Sides[0].Duties = []desk.Duty{{Text: "账务 · 对账接口", Sure: true}, {Text: "账务 · 发票", Sure: true}}
+			k.Loose = &desk.Loose{IDs: []string{"f1", "f2"}, To: []string{"z4", "z6"}}
+		}
+	}
+	n.Org.Asks = n.Org.Asks[1:]
+	n.Org.Orphans = []desk.Orphans{{Boss: "z1", Keys: under, To: []string{"z0", "z3", "z2"}}}
+	n.Web.Matters = []desk.Matter{{Chat: "c1", Name: "薛灵犀", Session: "s2", Kind: "waits", Who: "z1"}, {Chat: "c4", Name: "叶知秋", Session: "s2", Kind: "follows", Who: "z2"}}
+	x.Net = &n
+	x.Chats = slices.Clone(x.Chats)
+	for i := range x.Chats {
+		if x.Chats[i].Scope == desk.Person {
+			x.Chats[i].Name, x.Chats[i].Who = "薛灵犀", "z1"
+			break
+		}
+	}
+}
+
+// noting keeps the changes instead of making them.
+type noting struct {
+	desk.Service
+	got *[]desk.Action
+}
+
+func (n noting) Note(_ context.Context, a desk.Action) (desk.Noted, error) {
+	*n.got = append(*n.got, a)
+	return desk.Noted{}, nil
+}
+
+// Who left is gray and says so, stands in no graph and no organisation, comes
+// last in the list, and leaves one question behind.
+func TestLeft(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	var got []desk.Action
+	b.m.svc = noting{b.m.svc, &got}
+	b.alter(departed)
+	b.settle()
+	w := b.m.T.Net
+	if b.tt.HasText("薛灵犀") {
+		t.Error("in the graph")
+	}
+	b.click(w.LeftN(2))
+	b.has(w.Left, "薛灵犀")
+	b.click("薛灵犀")
+	b.has(w.LeftSeen(w.Day(1)), w.WhoNow(2), "账务 · 对账接口", "方砚秋")
+	b.click(w.WhoNow(2) + " 方砚秋")
+	if a := got[len(got)-1]; a.Do != desk.NoteHeir || a.ID != "f1,f2" || a.Person != "z4" {
+		t.Errorf("%+v", a)
+	}
+	people := b.m.web().People
+	for _, x := range tree(people, b.m.web().Me, "?") {
+		if x.id == "z1" || x.id == "z8" {
+			t.Errorf("%s has a place", x.id)
+		}
+		if x.id == "z6" && !x.lost {
+			t.Errorf("not without a boss: %+v", x)
+		}
+	}
+	b.click(w.Org)
+	keys := b.m.web().Org.Orphans[0].Keys
+	n := len(keys)
+	b.has(w.OrphanAsk("薛灵犀", n), w.BossLeft, w.DontKnow)
+	b.click("陶子衿")
+	if a := got[len(got)-1]; a.Do != desk.NoteSettle || a.ID != strings.Join(keys, ",") || a.Person != "z0" {
+		t.Errorf("%+v", a)
+	}
+	b.m.Go(pageChats)
+	b.settle()
+	b.has("薛灵犀", w.Left)
+}
+
+// A friend who left the company stays a friend.
+func TestLeftFriend(t *testing.T) {
+	k := desk.Known{ID: "a", Left: "2026-12-28", Sides: []desk.Side{{Circle: desk.Work, App: "lark", Key: "a"}, {Circle: desk.Life, App: "wechat", Key: "wechat:a"}}}
+	got := staying([]desk.Known{k, {ID: "b", Left: "2026-12-28", Sides: k.Sides[:1]}})
+	if len(got) != 1 || got[0].In(desk.Work) || !got[0].In(desk.Life) {
+		t.Errorf("%+v", got)
+	}
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
@@ -313,13 +410,16 @@ func TestShots(t *testing.T) {
 		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
 		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
 		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
-		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"names", "zh-Hans", 0, 1320, 1060, "p1", 0, false}, {"names-dark", "zh-Hans", 0, 1320, 1060, "p1", 0, true}, {"names-ask", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-which", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-es", "es", 0, 1120, 1060, "p1", 0, false}, {"people40", "zh-Hans", 0, 1320, 860, "", 28, false}, {"people40-dark", "zh-Hans", 0, 1320, 860, "", 28, true}, {"people40-chain", "zh-Hans", 0, 1320, 860, "m12", 28, false}, {"people150", "zh-Hans", 0, 1728, 1080, "", 138, false}, {"people150-dark", "zh-Hans", 0, 1728, 1080, "", 138, true}, {"people150-small", "zh-Hans", 0, 1320, 860, "", 138, false}, {"staff-graph", "zh-Hans", 0, 1320, 860, "z9", 0, false}, {"staff-graph-dark", "zh-Hans", 0, 1320, 860, "z9", 0, true}, {"never", "zh-Hans", 0, 1320, 860, "o3", 0, false}, {"counting", "zh-Hans", 0, 1320, 860, "", 0, false}, {"count-off", "zh-Hans", 0, 1320, 860, "", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"names", "zh-Hans", 0, 1320, 1060, "p1", 0, false}, {"names-dark", "zh-Hans", 0, 1320, 1060, "p1", 0, true}, {"names-ask", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-which", "zh-Hans", 0, 1320, 860, "", 0, false}, {"names-es", "es", 0, 1120, 1060, "p1", 0, false}, {"people40", "zh-Hans", 0, 1320, 860, "", 28, false}, {"people40-dark", "zh-Hans", 0, 1320, 860, "", 28, true}, {"people40-chain", "zh-Hans", 0, 1320, 860, "m12", 28, false}, {"people150", "zh-Hans", 0, 1728, 1080, "", 138, false}, {"people150-dark", "zh-Hans", 0, 1728, 1080, "", 138, true}, {"people150-small", "zh-Hans", 0, 1320, 860, "", 138, false}, {"staff-graph", "zh-Hans", 0, 1320, 860, "z9", 0, false}, {"staff-graph-dark", "zh-Hans", 0, 1320, 860, "z9", 0, true}, {"never", "zh-Hans", 0, 1320, 860, "o3", 0, false}, {"counting", "zh-Hans", 0, 1320, 860, "", 0, false}, {"count-off", "zh-Hans", 0, 1320, 860, "", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"left-graph", "zh-Hans", 0, 1320, 860, "", 0, false}, {"left-graph-dark", "zh-Hans", 0, 1320, 860, "", 0, true}, {"left-list", "zh-Hans", 0, 1320, 860, "", 0, false}, {"left-card", "zh-Hans", 0, 1320, 860, "", 0, false}, {"left-org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"left-org-dark", "zh-Hans", 2, 1320, 860, "", 0, true}, {"left-org-es", "es", 2, 1120, 860, "", 0, false}, {"left-sessions", "zh-Hans", 3, 1320, 700, "", 0, false}, {"left-chats", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
 	} {
 		at := pagePeople
 		if x.name == "home" || x.name == "home-dark" {
 			at = pageHome
-		} else if x.name == "chats" {
+		} else if x.name == "chats" || x.name == "left-chats" {
 			at = pageChats
+		}
+		if only := os.Getenv("ONLY"); only != "" && !strings.HasPrefix(x.name, only) {
+			continue
 		}
 		b := open(t, demo.Normal, at)
 		b.d.Speak(x.lang)
@@ -355,6 +455,17 @@ func TestShots(t *testing.T) {
 			if x.name == "staff-some" {
 				b.click(b.m.T.Net.NotAll)
 				b.settle()
+			}
+		}
+		if strings.HasPrefix(x.name, "left") {
+			b.alter(departed)
+			b.settle()
+			if x.name == "left-list" || x.name == "left-card" {
+				b.click(b.m.T.Net.LeftN(2))
+				b.settle()
+			}
+			if x.name == "left-card" {
+				b.click("薛灵犀")
 			}
 		}
 		if x.name == "names-ask" {

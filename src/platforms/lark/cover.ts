@@ -9,6 +9,8 @@ import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { confined } from "../../confined.ts";
 import { commitmentHits } from "./commitment.ts";
+import { larkOut, unmark, unmarked } from "./mark.ts";
+import { deniesAi } from "../../mark.ts";
 import { holder, readState } from "../../wake.ts";
 import {
   isExternalChatError,
@@ -104,7 +106,7 @@ export async function cover(
     );
     if (!response.ok || !Array.isArray(response.data.messages))
       throw Error("Unable to read chat");
-    const rows = response.data.messages as LarkMessage[];
+    const rows = unmarked(response.data.messages as LarkMessage[], owner);
     chat ||= rows[0]?.chat_id || "";
     if (!chat || !rows[0]?.message_id || rows.some((m) => m.chat_id !== chat))
       throw Error("No stable direct chat");
@@ -191,7 +193,8 @@ export async function cover(
       )
         throw Error("Review the draft run" + (result?.trouble ? ": " + result.trouble : ""));
       active = "";
-      const { reply } = JSON.parse(result.reply);
+      let { reply } = JSON.parse(result.reply);
+      if (typeof reply === "string") reply = unmark(reply);
       const latest = await read();
       const state = nextTurn(latest, cursor, owner, peer);
       if (state !== "draft") return console.log(state);
@@ -228,6 +231,7 @@ export async function cover(
         reply.length > 500 ||
         history.includes(reply) ||
         commitmentHits(reply).length ||
+        deniesAi(reply) ||
         !passesChatCheck(reply, history)
       )
         throw Error("Review draft");
@@ -240,6 +244,7 @@ export async function cover(
           JSON.stringify(latest.slice(0, fresh.length))
       )
         return console.log("review");
+      const body = larkOut(reply, { chat, person: peer });
       const sent = parseLarkJson(
         await run([
           "im",
@@ -249,7 +254,7 @@ export async function cover(
           "--user-id",
           peer,
           "--text",
-          reply,
+          body,
           "--idempotency-key",
           id,
           "--format",
@@ -290,7 +295,7 @@ export async function cover(
         )
           return console.log("review");
         const delivery = parseLarkJson(
-          await ext(["send-person", "--name", external!, "--text", reply]),
+          await ext(["send-person", "--name", external!, "--text", body]),
         );
         if (!delivery.ok) throw Error("Verify external delivery. No retry.");
         // The external client reports a numeric ID and Lark returns an om_ ID.

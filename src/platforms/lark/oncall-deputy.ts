@@ -9,11 +9,12 @@ import { redact } from "../../report.ts";
 import { canWait, messageTime, readState } from "../../wake.ts";
 import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tellLate, type About, type Ask } from "./oncall-ask.ts";
 import { delegateWords, isGrave, lookUp, members, settingFor, still, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
+import { leftIn } from "./left.ts";
 import { careOf, reviewed } from "./know.ts";
-import { mark } from "./mark.ts";
+import { larkOut } from "./mark.ts";
 import { selfNameHits } from "./self-name.ts";
 import { routes } from "./oncall-view.ts";
-import { agentSent, asking, binding, held, ownNames } from "./routing.ts";
+import { agentSent, asking, held, ownNames } from "./routing.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { verdict } from "./verdict.ts";
 
@@ -87,7 +88,9 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   const go = goesTo(desk, place, body, about), w = cli(l);
   if ("why" in go) return user(go.why);
   if (body === "" || body.length > MAX_ASK) throw Error(w.head + "\n· " + w.long);
-  const { to: set, grave } = go, me = desk.plan().owner;
+  // Nobody who left the company decides anything.
+  const { to: whole, grave } = go, me = desk.plan().owner, gone = leftIn(desk.db), set = { ...whole, people: whole.people.filter((p) => !gone.has(p.id)) };
+  if (set.people.length === 0) return user("gone");
   const open = all(desk).filter((a) => a.state === "open" && a.to?.key === set.key), same = open.find((a) => a.owner === owner && a.text === body);
   if (same) return { ask: same };
   if (open.length >= AT_ONCE) throw Error(w.many(set.people.map((p) => p.name).join(", ")));
@@ -135,7 +138,7 @@ const last = (desk: Desk, id: string, more: Partial<Post>): void => edit(desk, i
 async function say(desk: Desk, to: Asked, p: Post, words: string, key: string, under?: string): Promise<{ id: string; chat?: string }> {
   if (desk.api.identity() !== desk.plan().owner) throw Error("Lark login changed");
   const at = to.chat ? to.people.filter((x) => p.to.includes(x.id)).map((x) => '<at user_id="' + x.id + '">' + x.name.replace(/[<>&]/g, "") + "</at> ").join("") : "";
-  const body = at + words.replace(/<\/?at\b[^>]*>/gi, ""), text = to.chat && (binding(desk.wake(), to.chat) as { label?: boolean } | undefined)?.label === true ? mark(body) : body;
+  const text = larkOut(at + words.replace(/<\/?at\b[^>]*>/gi, ""), to.chat ? { chat: to.chat } : { chat: p.chat, person: p.to[0] });
   const note = (chat: string) => desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, 20));
   if (p.chat) note(p.chat);
   asking(process.env, to.chat, p.to);
@@ -155,7 +158,7 @@ async function post(desk: Desk, id: string, at: number): Promise<void> {
   last(desk, id, { message, at, ...(chat ? { chat } : {}) });
 }
 /** Those of a direct round that were not asked yet and may still decide. */
-const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !to.posts.some((x) => x.to.includes(p.id))));
+const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !leftIn(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
 async function askNext(desk: Desk, id: string, p: Person, at: number): Promise<void> {
   const chat = (await lookUp(desk, [p.id]).catch(() => []))[0]?.chat;
   edit(desk, id, (to) => ({ posts: [...to.posts, { to: [p.id], ...(chat ? { chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 }] }));

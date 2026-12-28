@@ -121,6 +121,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 
 // unasked takes those who are settled out of the questions.
 func unasked(x *desk.Net, keys []string) {
+	x.Org.Orphans = slices.DeleteFunc(slices.Clone(x.Org.Orphans), func(q desk.Orphans) bool { return slices.Contains(keys, q.Keys[0]) })
 	var left []desk.Settle
 	for _, q := range x.Org.Asks {
 		q.Keys = slices.DeleteFunc(slices.Clone(q.Keys), func(k string) bool { return slices.Contains(keys, k) })
@@ -147,13 +148,19 @@ func cloneNet(x *desk.Net) *desk.Net {
 	return &c
 }
 
+// marked is what the marks were, but for those of people.
+type marked struct {
+	all   *desk.Marks
+	chats []desk.Chat
+}
+
 // Note changes the made-up people. Every change is kept, to take it back.
 func (d *Service) Note(ctx context.Context, a desk.Action) (desk.Noted, error) {
 	if err := d.wait(ctx); err != nil {
 		return desk.Noted{}, err
 	}
 	d.mu.Lock()
-	was := cloneNet(d.s.Net)
+	was, marks := cloneNet(d.s.Net), marked{d.s.Marks, d.s.Chats}
 	got, err := d.note(a)
 	if err != nil {
 		d.s.Net = was
@@ -161,6 +168,9 @@ func (d *Service) Note(ctx context.Context, a desk.Action) (desk.Noted, error) {
 		d.n++
 		got.Undo = fmt.Sprint("u", d.n)
 		d.before[got.Undo] = was
+		if a.Do == desk.NoteMark {
+			d.marked[got.Undo] = marks
+		}
 	}
 	d.mu.Unlock()
 	if err == nil {
@@ -195,6 +205,30 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		}
 		delete(d.before, a.ID)
 		d.s.Net = old
+		if x, ok := d.marked[a.ID]; ok {
+			d.s.Marks, d.s.Chats = x.all, x.chats
+			delete(d.marked, a.ID)
+		}
+	case desk.NoteMark:
+		switch a.Tag {
+		case "all":
+			d.s.Marks = &desk.Marks{On: a.Text == "on"}
+		case "chats":
+			i := slices.IndexFunc(d.s.Chats, func(c desk.Chat) bool { return c.ID == a.ID })
+			if i < 0 {
+				return got, errGone
+			}
+			d.s.Chats = slices.Clone(d.s.Chats)
+			d.s.Chats[i].Mark = a.Text
+		default:
+			k, _ := at(a.ID)
+			if k == nil {
+				return got, errGone
+			}
+			for i := range k.Sides {
+				k.Sides[i].Mark = a.Text
+			}
+		}
 	case desk.NoteSet:
 		for _, key := range strings.Split(a.ID, ",") {
 			_, side := at(key)
@@ -227,6 +261,12 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			set(side, desk.Part{What: "mention", Text: a.Text, Sure: true, By: "said"})
 		}
 		x.Nicks = slices.DeleteFunc(slices.Clone(x.Nicks), func(n desk.Nick) bool { return n.Text == a.Text })
+	case desk.NoteHeir:
+		for i := range x.People {
+			if l := x.People[i].Loose; l != nil && strings.Join(l.IDs, ",") == a.ID {
+				x.People[i].Loose = nil
+			}
+		}
 	case desk.NoteLink:
 		k, _ := at(a.ID)
 		if k == nil {

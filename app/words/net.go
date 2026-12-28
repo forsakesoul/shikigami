@@ -10,16 +10,21 @@ import (
 // Net is what the page of the people says.
 type Net struct {
 	Calm, Hint, Counting, CountOff, NotCounted, NeverTalked, NoteIt, Other, Unknown, Perhaps, WillDo, Matters, NoMatter, TalksTo, PickOne, AsMap, AsList, NoFree string
-	Followers, MoreAsks                                                                                                                                          func(int) string
-	Count                                                                                                                                                        func(work, life int) string
-	Talked                                                                                                                                                       func(days int, last string) string
-	OftenIs, Together, NeverBut, Day                                                                                                                             func(int) string
-	Rings                                                                                                                                                        map[int]string
-	LastTalk, InGroups, Example, Sent, SentBy, Project                                                                                                           func(string) string
-	By, Egs, Rules                                                                                                                                               map[string]string
-	Relations                                                                                                                                                    []string
-	Place                                                                                                                                                        map[string]string
-	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard                                                                                                          string
+	// Left and the others are about who left the company.
+	Left, BossLeft, NoHeir, DontKnow                    string
+	LeftN, WhoNow                                       func(int) string
+	LeftSeen                                            func(string) string
+	OrphanAsk                                           func(boss string, n int) string
+	Followers, MoreAsks                                 func(int) string
+	Count                                               func(work, life int) string
+	Talked                                              func(days int, last string) string
+	OftenIs, Together, NeverBut, Day                    func(int) string
+	Rings                                               map[int]string
+	LastTalk, InGroups, Example, Sent, SentBy, Project  func(string) string
+	By, Egs, Rules                                      map[string]string
+	Relations                                           []string
+	Place                                               map[string]string
+	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard string
 	// WhoIs asks whom a nickname means, WhichWay when it is used.
 	WhoIs, WhichWay                  func(string) string
 	Nobody, NoNick, ToFace, ToOthers string
@@ -48,11 +53,17 @@ type Net struct {
 	Chosen                                                                                                                                                                                                                                             func(n int) string
 	Reports                                                                                                                                                                                                                                            func(n int) string
 	Back                                                                                                                                                                                                                                               func(time.Time) string
+	// MarkTitle is whether what an AI sends says so. MarkWord is the mark itself, as in src/mark.ts.
+	MarkTitle, Mark, MarkSub, MarkOff, MarkOn, MarkFollow, MarkSeen, MarkWord, MarkEg, MarkYes, MarkNone, MarkSet string
 	// Parts, Tones, Cares and Near name what the service writes in one word.
 	Parts, Tones, Cares, Near, Apps map[string]string
 }
 
 var netZh = Net{
+	Left: "已离职", BossLeft: "上级已离职", NoHeir: "不用接了", DontKnow: "还不知道", LeftN: func(n int) string { return fmt.Sprintf("已离职 %d 人", n) }, WhoNow: func(n int) string { return fmt.Sprintf("这 %d 块没人接了，现在谁负责？", n) }, LeftSeen: named("%s发现 TA 已离职，资料都还在"),
+	OrphanAsk: func(boss string, n int) string {
+		return fmt.Sprintf("%s已离职，原来向 TA 汇报的 %d 个人，现在归谁？", boss, n)
+	},
 	WhoIs: named("你跟别人说的「%s」是谁？"), WhichWay: named("「%s」是当面叫，还是跟别人提起时叫？"), Nobody: "都不是", NoNick: "不用昵称", ToFace: "当面叫", ToOthers: "跟别人提起",
 	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "打开学习后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
 	OftenIs: func(n int) string { return fmt.Sprintf("常聊 · 近 30 天 %d 天以上", n) }, Together: func(n int) string { return fmt.Sprintf("同在 %d 个群", n) }, NeverBut: func(n int) string { return fmt.Sprintf("没单独聊过，同在 %d 个群", n) },
@@ -78,7 +89,7 @@ var netZh = Net{
 	Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
 	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
-	Rules:     map[string]string{"yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
+	Rules:     map[string]string{"left": "不推荐 TA 负责事情，也不让别人去找 TA。你自己照常能找 TA", "yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
 	Relations: []string{"家人", "朋友", "同学", "邻居"},
 	Place:     map[string]string{"yes": "和你同一间", "no": "和你不在一处"},
 	WrittenBy: "按：", WrittenNone: "还没有记 TA 的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
@@ -146,10 +157,12 @@ var netZh = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s 的「%s」和 %s 的「%s」是同一个人吗？", a, b, c, d)
 	},
-	Yes:    "是",
-	No:     "不是",
-	Duties: "负责",
-	HowTo:  "怎么说话",
+	Yes:       "是",
+	No:        "不是",
+	Duties:    "负责",
+	HowTo:     "怎么说话",
+	MarkTitle: "AI 替我发的消息", Mark: "AI 标记", MarkSub: "选了马上生效。你自己打的字不会标。单个人在人物卡片里改，单个群在对话页的菜单里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
+	MarkSeen: "对方会看到", MarkWord: "[AI 代发] ", MarkEg: "可以，明天上午发你", MarkYes: "你点过同意再发的，写「[AI 代发，本人已确认]」。", MarkNone: "只是不加字。对方认真问是不是 AI，不会否认，会转给你来答。", MarkSet: "改好了",
 
 	ToLife:   "归到生活",
 	ToFans:   "归到粉丝",
@@ -176,6 +189,18 @@ var netZh = Net{
 }
 
 var netEn = Net{
+	Left: "Left", BossLeft: "Boss has left", NoHeir: "Nobody needs to", DontKnow: "Not known yet", LeftN: func(n int) string { return fmt.Sprintf("%d left the company", n) }, WhoNow: func(n int) string {
+		if n == 1 {
+			return "Nobody has this any more. Who does now?"
+		}
+		return fmt.Sprintf("Nobody has these %d any more. Who does now?", n)
+	}, LeftSeen: named("Found out %s that they left the company. All notes are kept"),
+	OrphanAsk: func(boss string, n int) string {
+		if n == 1 {
+			return fmt.Sprintf("%s has left. Who leads the one who reported to them?", boss)
+		}
+		return fmt.Sprintf("%s has left. Who leads the %d who reported to them?", boss, n)
+	},
 	WhoIs: named("Who is “%s”, as you call them to others?"), WhichWay: named("Do you say “%s” to their face, or to others?"), Nobody: "None of them", NoNick: "No nickname", ToFace: "To their face", ToOthers: "To others",
 	Rings: map[int]string{1: "Often", 2: "At times", 3: "Never talked"}, Counting: "Counting your chats", CountOff: "Turn on learning to see whom you talk to often", NotCounted: "Not counted yet", NeverTalked: "Never talked directly",
 	OftenIs: func(n int) string { return fmt.Sprintf("Often · %d+ of the last 30 days", n) }, Together: func(n int) string { return fmt.Sprintf("Groups with both of you: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Never talked directly, groups with both of you: %d", n) },
@@ -199,7 +224,7 @@ var netEn = Net{
 	Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
 	By:        map[string]string{"said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title"},
 	Egs:       map[string]string{"brief": "Login does not ship today: the payment callback is not verified. You have the result by noon tomorrow.", "direct": "Not today, callback still unverified. Tomorrow noon.", "polite": "Login cannot go live today, as we are still verifying the payment callback. I will send you the result by noon tomorrow.", "casual": "won't make it today, tomorrow then"},
-	Rules:     map[string]string{"yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
+	Rules:     map[string]string{"left": "Not named as responsible, and nobody is sent to them. You can still write to them", "yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
 	Relations: []string{"Family", "Friend", "Schoolmate", "Neighbour"},
 	Place:     map[string]string{"yes": "in your office", "no": "not where you work"},
 	WrittenBy: "Written for: ", WrittenNone: "nothing noted about them yet", Rewrite: "Rewrite by this", Rewriting: "The session writes it anew by these notes and shows it to you again", SeeCard: "Open the card",
@@ -267,10 +292,12 @@ var netEn = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s “%s” and %s “%s”: the same person?", a, b, c, d)
 	},
-	Yes:    "Yes",
-	No:     "No",
-	Duties: "Takes care of",
-	HowTo:  "How you talk",
+	Yes:       "Yes",
+	No:        "No",
+	Duties:    "Takes care of",
+	HowTo:     "How you talk",
+	MarkTitle: "Messages an AI sends for me", Mark: "AI mark", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
+	MarkSeen: "They will see", MarkWord: "[sent by AI] ", MarkEg: "Sure, I'll send it tomorrow morning", MarkYes: "With your yes to the text it reads “[sent by AI, approved by me]”.", MarkNone: "It only leaves the words out. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkSet: "Changed",
 
 	ToLife:   "Move to private",
 	ToFans:   "Move to audience",
@@ -297,6 +324,12 @@ var netEn = Net{
 }
 
 var netJa = Net{
+	Left: "退職済み", BossLeft: "上司が退職", NoHeir: "引き継ぎ不要", DontKnow: "まだ不明", LeftN: func(n int) string { return fmt.Sprintf("退職済み %d 人", n) }, WhoNow: func(n int) string {
+		return fmt.Sprintf("担当のいない仕事が %d 件あります。今は誰が担当ですか？", n)
+	}, LeftSeen: named("退職を確認: %s。記録は残っています"),
+	OrphanAsk: func(boss string, n int) string {
+		return fmt.Sprintf("%sさんは退職しました。部下だった %d 人の今の上司は誰ですか？", boss, n)
+	},
 	WhoIs: named("他の人に話した「%s」は誰ですか？"), WhichWay: named("「%s」は本人への呼び方ですか、他の人に話すときですか？"), Nobody: "どれも違う", NoNick: "あだ名なし", ToFace: "本人への呼び方", ToOthers: "他の人に話すとき",
 	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "学習をオンにすると、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
 	OftenIs: func(n int) string { return fmt.Sprintf("よく話す · 直近 30 日で %d 日以上", n) }, Together: func(n int) string { return fmt.Sprintf("同じグループ：%d", n) }, NeverBut: func(n int) string {
@@ -324,7 +357,7 @@ var netJa = Net{
 	Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
 	By:        map[string]string{"said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
 	Egs:       map[string]string{"brief": "ログインは本日出せません。決済コールバックの検証が残っています。明日の正午までに結果をお伝えします。", "direct": "今日は無理です。コールバック未検証、明日の昼までに", "polite": "ログイン機能は本日の公開が難しい状況です。決済コールバックを検証中で、明日の正午までに結果をご報告いたします。", "casual": "今日は終わらない、明日やる"},
-	Rules:     map[string]string{"yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
+	Rules:     map[string]string{"left": "担当者として挙げず、この人に聞くよう案内もしません。あなたからは普段どおり連絡できます", "yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
 	Relations: []string{"家族", "友人", "同級生", "近所の人"},
 	Place:     map[string]string{"yes": "同じオフィス", "no": "別の場所"},
 	WrittenBy: "宛先の情報：", WrittenNone: "まだ記録がありません", Rewrite: "これで書き直す", Rewriting: "今の情報で書き直すよう伝えました。もう一度確認できます", SeeCard: "カードを開く",
@@ -392,10 +425,12 @@ var netJa = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s の「%s」と %s の「%s」は同じ人ですか？", a, b, c, d)
 	},
-	Yes:    "はい",
-	No:     "いいえ",
-	Duties: "担当",
-	HowTo:  "話し方",
+	Yes:       "はい",
+	No:        "いいえ",
+	Duties:    "担当",
+	HowTo:     "話し方",
+	MarkTitle: "AI が代わりに送るメッセージ", Mark: "AI の印", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
+	MarkSeen: "相手に見える文", MarkWord: "[AI 代理送信] ", MarkEg: "大丈夫です。明日の午前に送ります", MarkYes: "あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。", MarkNone: "印を付けないだけです。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkSet: "変更しました",
 
 	ToLife:   "プライベートに移す",
 	ToFans:   "ファンに移す",
@@ -422,6 +457,18 @@ var netJa = Net{
 }
 
 var netEs = Net{
+	Left: "Ya no está", BossLeft: "Su jefe ya no está", NoHeir: "No hace falta", DontKnow: "Aún no se sabe", LeftN: func(n int) string { return fmt.Sprintf("%d ya no están", n) }, WhoNow: func(n int) string {
+		if n == 1 {
+			return "Esto se ha quedado sin nadie. ¿Quién lo lleva ahora?"
+		}
+		return fmt.Sprintf("Estas %d cosas se han quedado sin nadie. ¿Quién las lleva ahora?", n)
+	}, LeftSeen: named("Ya no está en la empresa (visto %s). Las notas se conservan"),
+	OrphanAsk: func(boss string, n int) string {
+		if n == 1 {
+			return fmt.Sprintf("%s ya no está. ¿Quién dirige ahora a quien dependía de esa persona?", boss)
+		}
+		return fmt.Sprintf("%s ya no está. ¿Quién dirige ahora a las %d personas que dependían de esa persona?", boss, n)
+	},
 	WhoIs: named("¿Quién es «%s», como le llamas ante otros?"), WhichWay: named("¿Dices «%s» a la cara o al hablar con otros?"), Nobody: "Nadie de estos", NoNick: "Sin apodo", ToFace: "A la cara", ToOthers: "Con otros",
 	Rings: map[int]string{1: "A menudo", 2: "Alguna vez", 3: "Sin hablar"}, Counting: "Contando tus chats", CountOff: "Activa el aprendizaje para ver con quién hablas a menudo", NotCounted: "Aún sin contar", NeverTalked: "Nunca habéis hablado en privado",
 	OftenIs: func(n int) string { return fmt.Sprintf("A menudo · %d+ de los últimos 30 días", n) }, Together: func(n int) string { return fmt.Sprintf("Grupos en común: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Nunca habéis hablado en privado, grupos en común: %d", n) },
@@ -447,7 +494,7 @@ var netEs = Net{
 	Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
 	By:        map[string]string{"said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
 	Egs:       map[string]string{"brief": "El acceso no sale hoy: falta comprobar el aviso de pago. Tendrás el resultado mañana antes del mediodía.", "direct": "Hoy no sale, falta comprobar el aviso de pago. Mañana a mediodía", "polite": "El acceso no puede publicarse hoy, pues seguimos comprobando el aviso de pago. Le informaré del resultado mañana antes del mediodía.", "casual": "hoy no llego, mañana lo hago"},
-	Rules:     map[string]string{"yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
+	Rules:     map[string]string{"left": "No se le nombra como responsable ni se manda a nadie a hablar con esa persona. Tú puedes escribirle igual", "yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
 	Relations: []string{"Familia", "Amigo", "Compañero de clase", "Vecino"},
 	Place:     map[string]string{"yes": "en tu oficina", "no": "no trabaja donde tú"},
 	WrittenBy: "Escrito para: ", WrittenNone: "aún no hay nada anotado", Rewrite: "Reescribir con esto", Rewriting: "La sesión lo reescribe con estas notas y te lo enseña otra vez", SeeCard: "Abrir la ficha",
@@ -515,10 +562,12 @@ var netEs = Net{
 	Same: func(a, b, c, d string) string {
 		return fmt.Sprintf("%s «%s» y %s «%s»: ¿son la misma persona?", a, b, c, d)
 	},
-	Yes:    "Sí",
-	No:     "No",
-	Duties: "Se encarga de",
-	HowTo:  "Cómo le hablas",
+	Yes:       "Sí",
+	No:        "No",
+	Duties:    "Se encarga de",
+	HowTo:     "Cómo le hablas",
+	MarkTitle: "Mensajes que la IA envía por mí", Mark: "Marca de IA", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
+	MarkSeen: "Lo que verán", MarkWord: "[enviado por IA] ", MarkEg: "Claro, te lo envío mañana por la mañana", MarkYes: "Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]».", MarkNone: "Solo se omite el texto. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkSet: "Cambiado",
 
 	ToLife:   "Pasar a vida privada",
 	ToFans:   "Pasar a público",

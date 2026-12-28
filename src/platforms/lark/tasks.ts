@@ -6,6 +6,7 @@ import { invoke } from "../../invoke.ts";
 import { TaskNotFound, type Capabilities, type Comment, type Message, type SendTarget, type Task, type TaskPlatform, type BrowserSettings } from "../types.ts";
 import { reference, sourceText, images, transfer } from "./source.ts";
 import { recordSent } from "./sent-log.ts";
+import { larkOut } from "./mark.ts";
 import { exportComment, hasImage } from "./comment-images.ts";
 
 /** Lark's "task not found or no permission" code. */
@@ -161,7 +162,9 @@ export class User implements TaskPlatform {
   addFollowers(task: string, users: string[], key: string) {
     this.call("task", "+followers", "--add", users.join(","), "--task-id", task, "--idempotency-key", key);
   }
-  sendText(to: SendTarget, text: string, key: string) {
+  sendText(to: SendTarget, body: string, key: string) {
+    // What goes to one person is a notice to the user themselves.
+    const text = "chat" in to ? larkOut(body, { chat: to.chat }) : body;
     const sent = this.call(
       "im",
       "+messages-send",

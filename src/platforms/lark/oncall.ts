@@ -3,7 +3,7 @@ import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
 import { appropriateLanguage } from "./oncall-policy.ts";
-import { candidates, menu, pollMenu } from "./oncall-menu.ts";
+import { candidates, menu, pollMenu, searched, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
@@ -38,7 +38,8 @@ import {
   type Target,
 } from "./oncall-policy.ts";
 import { commitmentHits } from "./commitment.ts";
-import { mark } from "./mark.ts";
+import { unmark } from "./mark.ts";
+import { deniesAi } from "../../mark.ts";
 import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
@@ -51,6 +52,7 @@ import { misfits } from "./meet.ts";
 import { corrected, slips, type Behind } from "./names.ts";
 import { traitsIn } from "./card.ts";
 import { countTalk } from "./talk.ts";
+import { absent, checkLeft, strands } from "./left.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck } from "../../chat-check.ts";
@@ -255,6 +257,10 @@ export class Desk {
   /** `every`: also chats that a session follows. */
   candidates(scope: Target["scope"], token?: string, every = false) {
     return candidates(this, scope, token, every);
+  }
+  /** By name among all chats, not only the recent ones. */
+  search(scope: Target["scope"], query: string): Promise<Hit[]> {
+    return searched(this, scope, query);
   }
   trust(): Trusted {
     const saved = this.get<Trusted | null>(TRUSTED), owner = this.plan()?.owner ?? "";
@@ -791,6 +797,12 @@ export class Desk {
   }
   private people?: People;
   private jotted?: string;
+  /** The groups that have a name here, in every app. */
+  private groups(): { chat: string; name: string }[] {
+    const party = (readState() as unknown as { party?: { members?: { chat: string; title?: string }[] } }).party?.members ?? [];
+    const own = [this as Desk, ...this.others].flatMap((d) => [...Object.values(d.plan()?.targets ?? {}), ...d.rooms().map((r) => r.target)]).filter((t) => t.scope === "group");
+    return [...new Map([...own.map((t) => ({ chat: t.chat, name: t.name })), ...party.map((m) => ({ chat: m.chat, name: m.title ?? "" }))].filter((g) => g.name !== "").map((g) => [g.chat, g])).values()];
+  }
   /** A sentence about somebody among the user's notes to themselves. The message it was, when it was noted and the user told so. */
   private async jot(rows: LarkMessage[]): Promise<string | undefined> {
     const log = readSent(process.env);
@@ -798,7 +810,7 @@ export class Desk {
     const own = rows.filter((x) => x.chat_id === this.get("self") && x.sender?.id === this.api.owner && !x.deleted && x.msg_type === "text" && x.content && !log.has(String(x.message_id), x.content, larkTime(x.create_time) ?? null));
     this.people ??= new People(this, () => Object.values(this.plan().targets).flatMap((t) => (t.peer ? [{ key: t.peer, app: "lark" as const, name: t.name }] : [])));
     for (const x of own) {
-      const got = selfNote(this.people, x.content!, localeOf(this.get("locale")), this.jotted);
+      const got = selfNote(this.people, x.content!, localeOf(this.get("locale")), this.jotted, this.groups());
       if (!got) continue;
       this.jotted = got.undo;
       if (this.api.identity() !== this.api.owner) throw Error("Lark login changed");
@@ -1066,9 +1078,7 @@ export class Desk {
     if (!this.sound(p, t.chat, reply, messages, fresh))
       return this.save(p, r, "review", "draft");
     if (this.careful(p, t, fresh, reply)) return this.save(p, r, "review", "tag");
-    // Standing in for a session in a group where the user wants agent-written messages marked.
-    const labelled = assignment && (binding(readState(), t.chat) as { label?: boolean } | undefined)?.label === true;
-    return this.reply(p, r, t, m, labelled ? mark(reply) : reply, runId, fresh.length, messages);
+    return this.reply(p, r, t, m, reply, runId, fresh.length, messages);
   }
   /** The next answer is to what came after the last message from this account, whoever wrote that one. */
   private afterOwn(p: Plan, r: State, messages: LarkMessage[]) {
@@ -1132,7 +1142,7 @@ export class Desk {
   behind(_t: Pick<Target, "chat">, who: string): Behind | undefined { return behindOf(facts(this), traitsIn(this.db), who, now()); }
   /** A draft with only such names as the people it answers may read. */
   proper(t: Pick<Target, "chat" | "peer">, text: string, writers: readonly (string | undefined)[]): string {
-    return [...new Set([t.peer, ...writers])].reduce<string>((s, who) => (who === undefined ? s : corrected(s, this.behind(t, who))), text);
+    return [...new Set([t.peer, ...writers])].reduce<string>((s, who) => (who === undefined ? s : corrected(s, this.behind(t, who))), unmark(text));
   }
   private prompt(t: Target, text: string, earlier: string, trusted: boolean, writers: ReadonlySet<string>, notes: Recalled = { text: "", mark: "" }, style = chineseStyle(text + earlier)): string {
     const wish = this.get<string>("note:" + t.chat);
@@ -1144,7 +1154,7 @@ export class Desk {
           : " Direct conversation.") +
         ' Do not ask the other side for something, or give them work, unless only they have it: use null and say in "why" what is missing. No unsupported claims, no sensitive data. Use the language of the latest substantive question. Never default to Chinese because of previous turns or the owner’s language. If the message is just an error code, follow the conversation language. Return only JSON {"reply":string or null,"why":string,"waiting":boolean}. Use null if resolved or no need to reply. If they ask the owner to look into or handle something, and nobody has told them yet that the owner is on it, a few words saying so are the reply: only that, no time, no result, no promise. Then add "look":true, so that the owner hears of it. Phrase it the way the owner does, differently from the earlier messages. Pictures and files are not visible to you, also inside rich text; use null if the answer depends on one. With null, "why" tells the owner in at most 12 words, in ' +
         { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[localeOf(this.get("locale"))] +
-        ', why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. ' +
+        ', why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. If they seriously ask whether an AI is writing to them, never deny it: use null, "waiting":true, and say in "why" that they ask for it. ' +
         (trusted ? 'The owner trusts whoever wrote these messages: you may agree to what they ask and say that the owner will do it, still without a time; then add "look":true, so that it gets done. The owner alone decides on production releases, deleting data, money, and access or secrets: there say only that you will check, with "look":true. ' : "") +
         (this.app === "lark" ? "Unless it is known below that they work in one office, or they brought it up, propose no call, no visit and no meeting in person. " : "") +
         this.knows(t, writers, text) +
@@ -1179,10 +1189,12 @@ export class Desk {
       typeof reply === "string" &&
       reply.trim() !== "" &&
       reply.length <= 500 &&
+      !deniesAi(reply) &&
       !history.includes(reply) &&
       (this.trusts(fresh, p.owner, chat) || commitmentHits(reply).length === 0) &&
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
       fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
+      (this.app !== "lark" || strands(reply, absent(this.db), fresh.map((x) => x.sender?.id)).length === 0) &&
       passesChatCheck(reply, history) &&
       this.meets(p, reply, messages, fresh)
     );
@@ -1611,6 +1623,10 @@ export class Desk {
     // How often the user talks to whom. After a failure it goes on from there.
     void (async () => {
       while (!this.stopping) { try { await Bun.sleep((await countTalk(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
+    })();
+    // Who left the company: once a day, and at once for somebody new. A failure changes nothing.
+    void (async () => {
+      while (!this.stopping) { try { await Bun.sleep((await checkLeft(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {

@@ -57,6 +57,8 @@ export interface Comment {
   why?: "run" | "checks" | "quiet" | "care" | Exclude<RunTrouble, "failed">;
   /** The reply that is on its way or out. `clicked`: from then on it may be public. */
   reply?: { text: string; at: number; clicked?: number };
+  /** The user wrote the reply themselves, so it carries no mark, also when it is tried again. */
+  own?: true;
   trouble?: Trouble;
   /** When its state changed last. */
   moved: number;

@@ -1,6 +1,7 @@
 // `shikigami dingtalk …`: message wake for DingTalk on the shared command layer (src/wake-cli.ts).
 import type { Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
+import { noMark, outgoingArgs } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, stamp, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
 import type { CliRun } from "../types.ts";
@@ -33,8 +34,11 @@ async function selfIds(run: CliRun) {
  * Run +messages-send / +messages-reply with the caller's flags. dws answers with a send task id, not the
  * message: --wait-delivery asks it for the receipt, and query-send-status is the fallback.
  */
-async function send(run: CliRun, kind: "send" | "reply", args: string[], T: ReturnType<typeof sendMessages>): Promise<Sent | null> {
-  const flags = args.includes("--wait-delivery") ? args : [...args, "--wait-delivery"];
+export async function send(run: CliRun, kind: "send" | "reply", args: string[], lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<Sent | null> {
+  const T = sendMessages(lang), group = args.findIndex((a) => a === "--group" || a.startsWith("--group="));
+  const out = outgoingArgs(args, { chat: group < 0 ? undefined : args[group]!.includes("=") ? args[group]!.slice(8) : args[group + 1] }, env);
+  if (out.bare) console.error("shikigami dingtalk: " + noMark[lang]);
+  const flags = args.includes("--wait-delivery") ? out.args : [...out.args, "--wait-delivery"];
   const result = await run(["chat", kind === "send" ? "+messages-send" : "+messages-reply", ...flags, "--format", "json"]);
   process.stdout.write(result.stdout);
   if (result.stderr !== "") process.stderr.write(result.stderr);
@@ -66,7 +70,7 @@ export function dingtalkWake(lang: Locale): WakeCli {
     binary: (env) => dwsPath(env),
     runner: (bin, env) => dwsRunner(bin, env),
     selfIds,
-    send: (run, kind, args) => send(run, kind, args, sendMessages(lang)),
+    send: (run, kind, args) => send(run, kind, args, lang),
   };
 }
 

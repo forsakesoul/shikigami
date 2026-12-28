@@ -50,7 +50,7 @@ func (w *webbing) mine() {
 	head(w.T.People)
 	ui.Text(func() string {
 		work, life := 0, 0
-		for _, k := range w.web().People {
+		for _, k := range staying(w.web().People) {
 			if k.In(desk.Work) {
 				work++
 			}
@@ -62,7 +62,7 @@ func (w *webbing) mine() {
 	}).Style(normal)
 	perRing := func() string {
 		in, out := [4]int{}, []string(nil)
-		for _, k := range w.web().People {
+		for _, k := range staying(w.web().People) {
 			if k.In(desk.Work) || k.In(desk.Life) {
 				in[ringOf(k)]++
 			}
@@ -94,6 +94,7 @@ func (w *webbing) card(id string) {
 			ui.For(func() []desk.Circle {
 				return slices.DeleteFunc(slices.Clone(circles[1:]), func(c desk.Circle) bool { return !now().In(c) })
 			}, func(c desk.Circle) desk.Circle { return c }, func(c desk.Circle) { pill(w.circleName(c), circleInk[c]) })
+			ui.Show(func() bool { return now().Left != "" }, func() { pill(t.Left, goneTone) })
 			ui.Text(func() string {
 				var out []string
 				for _, h := range now().Accounts {
@@ -105,6 +106,10 @@ func (w *webbing) card(id string) {
 			}).Style(small, oneLine)
 		})
 	})
+	ui.Show(func() bool { return now().Left != "" }, func() {
+		ui.Text(func() string { return t.LeftSeen(w.since(now().Left)) }).Style(small, s.Margin(10, 0, 0, 0))
+	})
+	w.loose(now)
 	// How much they talk, and whom they report to.
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
 		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
@@ -166,6 +171,37 @@ func (w *webbing) card(id string) {
 	})
 }
 
+// loose asks who has now what somebody had who left, all of it at once.
+func (w *webbing) loose(now func() desk.Known) {
+	t := w.T.Net
+	ui.DynamicOn(func() string {
+		if l := now().Loose; l != nil {
+			return strings.Join(l.IDs, ",") + "|" + strings.Join(l.To, ",")
+		}
+		return ""
+	}, func(all string) {
+		ids, to, _ := strings.Cut(all, "|")
+		if ids == "" {
+			return
+		}
+		set := func(who string) func() {
+			return func() { w.note(desk.Action{Do: desk.NoteHeir, ID: ids, Person: who}) }
+		}
+		var likely []desk.Likely
+		for _, k := range strings.Split(to, ",") {
+			if k != "" {
+				likely = append(likely, desk.Likely{To: k})
+			}
+		}
+		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(10, 12), s.Gap(8), s.Radius(10), s.Background(quiet)).Children(func() {
+			ask := t.WhoNow(strings.Count(ids, ",") + 1)
+			ui.Text(ask).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.5))
+			w.offered(ask, ui.Untrack(now).ID, "", likely, func(_, who string) { set(who)() })
+			button(t.NoHeir, nil, bare, set("")).Disabled(w.locked)
+		})
+	})
+}
+
 // nicks are the names the user uses for somebody.
 func nicks(k desk.Known) string {
 	var out []string
@@ -182,7 +218,9 @@ func nicks(k desk.Known) string {
 // manners is what follows from the card.
 func (w *webbing) manners(k desk.Known) (out []string) {
 	r := w.T.Net.Rules
-	if ringOf(k) == 3 {
+	if k.Left != "" {
+		out = append(out, r["left"])
+	} else if ringOf(k) == 3 {
 		out = append(out, r["second"])
 	} else if k.In(desk.Work) {
 		out = append(out, r[find(k.Sides, func(x desk.Side) bool { return x.App == "lark" }).Of("near").Text])
@@ -252,6 +290,14 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				ui.Text(func() string { return t.Example(w.person(id).Name) }).Style(small)
 			})
 		})
+		ui.Show(func() bool { return w.snap.Get().Marks != nil }, func() {
+			ui.Column().Style(s.Gap(6), s.Padding(8, 0, 2, 0)).Children(func() {
+				ui.Text(t.MarkTitle).Style(normal)
+				w.options(t.MarkTitle, func() int { return max(0, slices.Index(marks, now().Mark)) }, func(i int) {
+					w.note(desk.Action{Do: desk.NoteMark, Tag: "people", ID: x.Key, Text: marks[i]})
+				}, w.follow(), t.MarkOn, t.MarkOff).Style(s.AlignSelf(s.Start))
+			})
+		})
 		w.trust(x)
 		ui.Show(func() bool { return now().Learn != nil }, func() {
 			ui.Row().Style(s.Gap(8), s.Padding(8, 0, 2, 0)).Children(func() {
@@ -262,6 +308,12 @@ func (w *webbing) side(id string, now func() desk.Side) {
 		})
 	})
 }
+
+// marks are the choices for one person or chat; the first is as set for all.
+var marks = []string{"", "on", "off"}
+
+// follow names that first choice.
+func (m *Model) follow() string { return m.T.Net.MarkFollow }
 
 const partWide = 84
 
@@ -281,6 +333,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 		}
 		if p.Text == "-" {
 			return t.NoNick
+		}
+		if what == "boss" && p.To != "" && ui.Untrack(func() bool { return w.gone(p.To) }) {
+			return dotted(p.Text, t.Left)
 		}
 		return cmp.Or(names[p.Text], p.Text)
 	}
@@ -430,7 +485,13 @@ func (w *webbing) account(key string) desk.Side {
 // bosses offers whom somebody may report to: the three likeliest with the
 // reason, and the others behind a search.
 func (w *webbing) bosses(label, key string, p desk.Part, set func(text, boss string)) {
-	t, likely := w.T.Net, ui.Untrack(w.web).Org.Likely[key]
+	w.offered(label, key, p.To, ui.Untrack(w.web).Org.Likely[key], set)
+}
+
+// offered are people to pick one of: the likely ones, and the others behind a
+// search.
+func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set func(name, key string)) {
+	t := w.T.Net
 	row := func(to, name, why string) {
 		ui.ButtonBase().Label(label+" "+name).OnClick(func() { set(name, to) }).Style(s.Width(s.Fill), s.Justify(s.Start), s.Align(s.Center), s.Gap(9), s.Padding(5, 10, 5, 6), s.Radius(10), s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong), s.Background(paper), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 			w.portrait(to, name, false, 28)
@@ -440,14 +501,18 @@ func (w *webbing) bosses(label, key string, p desk.Part, set func(text, boss str
 					ui.Text(why).Style(s.FontSize(11.5), s.LineHeight(1.35), s.TextColor(s.Palette.TextMuted), oneLine)
 				}
 			})
-			if p.To == to {
+			if chosen == to {
 				ui.Icon(icons.Check).Style(s.Width(14), s.Height(14), s.TextColor(accent), s.NoShrink(true))
 			}
 		})
 	}
 	reason := func(l desk.Likely) string {
-		if title := ui.Untrack(func() desk.Side { return w.account(l.To) }).Of("title").Text; l.Why == "title" && title != "" {
+		x := ui.Untrack(func() desk.Side { return w.account(l.To) })
+		if title := x.Of("title").Text; l.Why == "title" && title != "" {
 			return title
+		}
+		if l.Why == "" {
+			return dotted(x.Of("title").Text, x.Of("team").Text)
 		}
 		if why := t.Whys[l.Why]; why != nil {
 			return why(l.N)
@@ -485,7 +550,7 @@ func (w *webbing) colleagues(key string) (out []desk.Side) {
 	up := map[string]string{"me": all[0].Of("boss").To}
 	for _, k := range w.web().People {
 		for _, x := range k.Sides {
-			if x.App == "lark" {
+			if x.App == "lark" && k.Left == "" {
 				all, up[x.Key] = append(all, x), x.Of("boss").To
 			}
 		}

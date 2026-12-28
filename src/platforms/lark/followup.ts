@@ -14,10 +14,11 @@ import { graveHits, requestHits } from "./request.ts";
 import { strays } from "./memory.ts";
 import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
+import { absent, comesUp, goneWord, leftIn } from "./left.ts";
 import { addressOf } from "./reopen.ts";
-import { mark } from "./mark.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
+import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
@@ -26,7 +27,7 @@ import { selfCommand } from "../../idle.ts";
 import { dmWake, messageTime, updateState } from "../../wake.ts";
 
 /** How it ended, or why one time was left out. */
-export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front";
+export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front" | "left";
 export type Followup = {
   id: string;
   /** The account it goes out from. */
@@ -44,6 +45,8 @@ export type Followup = {
   /** The user named the clock time, which may then be at night. */
   exact: boolean;
   repeat?: Repeat;
+  /** Noted when they were known to have left: then the user means it. */
+  knew?: boolean;
   /** The user wants it asked again without an answer: how many more times, a day apart. */
   chase?: number;
   /** set: waits for its time. ask: waits for the user. ready: written, about to go out. waiting: asked, no answer yet. */
@@ -103,6 +106,11 @@ function put(desk: Desk, f: Followup): void {
     desk.set("follow:" + f.id, f);
   }).immediate();
 }
+/** Whom it is for, when they have left the company. In a group: somebody the wish names. */
+export function whoLeft(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">): string | undefined {
+  if (desk.app !== "lark") return undefined;
+  return f.scope === "person" ? leftIn(desk.db).get(f.peer ?? "")?.name : absent(desk.db).find((a) => comesUp(f.wish, a))?.name;
+}
 /** What belongs to one time only. */
 const fresh = (f: Followup): Followup => ({ ...f, run: undefined, until: undefined, tries: undefined, seen: undefined, text: undefined, key: undefined, askId: undefined, about: undefined, approved: undefined, show: undefined,
   go: undefined, now: undefined, words: undefined, refused: undefined, tried: undefined, sending: undefined, looked: undefined, reminded: undefined, then: undefined });
@@ -140,7 +148,7 @@ export function note(desk: Desk, o: { target: Target; time: string; wish: string
   const n = (desk.get<number>("followSeq") ?? 0) + 1;
   const f: Followup = {
     id: String(n), account: p.owner, chat: t.chat, name: t.name, scope: t.scope, ...(t.peer ? { peer: t.peer } : {}), wish, ...(o.owner ? { owner: o.owner } : {}),
-    noted: now, due: w.at, exact: w.exact, ...(w.repeat ? { repeat: w.repeat } : CHASE.test(wish) ? { chase: CHASES } : {}), state: "set", rev: 0,
+    noted: now, due: w.at, exact: w.exact, ...(w.repeat ? { repeat: w.repeat } : CHASE.test(wish) ? { chase: CHASES } : {}), ...(whoLeft(desk, { ...t, wish }) ? { knew: true } : {}), state: "set", rev: 0,
   };
   desk.db.transaction(() => { desk.set("followSeq", n); desk.set("follow:" + f.id, f); })();
   return f;
@@ -212,7 +220,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "已取消对「" + n + "」的跟进", moved: (n, time) => "对「" + n + "」的跟进改到 " + time,
     late: (n, time, wish) => "本来 " + time + " 要问「" + n + "」：" + wish + "\n当时没问成（Mac 没醒着，或者值班停着）。现在还问吗？", show: (n) => "跟进，要发给「" + n + "」：", because: "先给你看：",
     skip: (n) => "没问「" + n + "」：", fail: (n) => "跟进「" + n + "」没发，要你自己来：",
-    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去" },
+    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去", left: "TA 已离职，不再问了" },
     quiet: (n, text) => "「" + n + "」还没回你问的：" + text + "\n不会自动再问。", came: (n) => "「" + n + "」回了：", opened: "原来的会话不在了，已经另开一个来处理。", over: (n) => "对「" + n + "」的重复跟进到期了，不再问。", halted: "已暂停，恢复后再问",
   },
   en: {
@@ -224,7 +232,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "Follow-up with " + n + " cancelled", moved: (n, time) => "Follow-up with " + n + " moved to " + time,
     late: (n, time, wish) => "At " + time + " " + n + " was to be asked: " + wish + "\nThat was missed (the Mac was asleep, or on-call stopped). Ask now?", show: (n) => "Follow-up, to send to " + n + ":", because: "You see it first: ",
     skip: (n) => "Did not ask " + n + ": ", fail: (n) => "The follow-up with " + n + " was not sent and needs you: ",
-    result: { ...troubleText.en, answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front" },
+    result: { ...troubleText.en, answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front", left: "they left the company, it is not asked any more" },
     quiet: (n, text) => n + " has not answered yet: " + text + "\nIt is not asked again by itself.", came: (n) => n + " answered:", opened: "The session that asked is gone. Another one was opened for it.", over: (n) => "The repeated follow-up with " + n + " has run out.", halted: "Paused. Goes on when you resume",
   },
   ja: {
@@ -236,7 +244,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "「" + n + "」へのフォローを取り消しました", moved: (n, time) => "「" + n + "」へのフォローを " + time + " に変更しました",
     late: (n, time, wish) => time + " に「" + n + "」へ聞く予定でした: " + wish + "\nMac のスリープか当番の停止で聞けませんでした。今から聞きますか？", show: (n) => "フォロー。「" + n + "」に送る内容:", because: "先に見せる理由: ",
     skip: (n) => "「" + n + "」には聞きませんでした: ", fail: (n) => "「" + n + "」へのフォローは送信していません。ご自身で対応してください: ",
-    result: { ...troubleText.ja, answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした" },
+    result: { ...troubleText.ja, answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした", left: "退職しているため、もう聞きません" },
     quiet: (n, text) => "「" + n + "」からまだ返事がありません: " + text + "\n自動では聞き直しません。", came: (n) => "「" + n + "」から返事:", opened: "元のセッションがないため、別のセッションを開きました。", over: (n) => "「" + n + "」への定期フォローは期限になりました。", halted: "一時停止中。再開後に聞きます",
   },
   es: {
@@ -248,7 +256,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "Seguimiento con " + n + " cancelado", moved: (n, time) => "Seguimiento con " + n + " cambiado a " + time,
     late: (n, time, wish) => time + ": había que preguntar a " + n + ": " + wish + "\nNo se hizo (el Mac dormía o la guardia estaba parada). ¿Pregunto ahora?", show: (n) => "Seguimiento, para enviar a " + n + ":", because: "Lo ves antes: ",
     skip: (n) => "No se preguntó a " + n + ": ", fail: (n) => "El seguimiento con " + n + " no se envió y te toca a ti: ",
-    result: { ...troubleText.es, answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano" },
+    result: { ...troubleText.es, answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano", left: "ya no está en la empresa, no se pregunta más" },
     quiet: (n, text) => n + " aún no ha respondido: " + text + "\nNo se vuelve a preguntar solo.", came: (n) => n + " respondió:", opened: "La sesión que preguntó ya no está. Se abrió otra.", over: (n) => "El seguimiento repetido con " + n + " ha terminado.", halted: "En pausa. Sigue al reanudar",
   },
 };
@@ -260,7 +268,7 @@ export function timeText(f: { due: number; repeat?: Repeat | null }, l: Locale):
   const days = r.days.length === 7 ? w.every : r.days.join() === "1,2,3,4,5" ? w.workdays : r.days.map((d) => new Date(2026, 1, 1 + d).toLocaleDateString(l, { weekday: "short" })).join(l === "zh" || l === "ja" ? "、" : ", ");
   return days + " " + String(r.hour).padStart(2, "0") + ":" + String(r.minute).padStart(2, "0") + " (" + w.until + " " + new Date(r.until).toLocaleDateString(l, { month: "numeric", day: "numeric" }) + ")";
 }
-const notedText = (f: Followup, l: Locale) => words[l].noted(f.name, timeText(f, l), f.wish, f.id) + (f.chase ? "\n" + words[l].chased : "");
+const notedText = (f: Followup, l: Locale) => words[l].noted(f.name + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, f.id) + (f.chase ? "\n" + words[l].chased : "");
 
 // ---- noted in Lark, or by a session ----
 
@@ -344,7 +352,7 @@ export async function followup(desk: Desk, args: string[], running: () => boolea
   const setup = "Follow-ups are sent by the on-call service on this Mac";
   if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "wechat" ? " for WeChat" : "") + ". Nothing was noted. Tell the user; once they agree, run: shikigami lark oncall install");
   if (op === "list" && rest.length === 0) return console.log(JSON.stringify(followList(desk, now)));
-  const l = lang(desk), said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : ""));
+  const l = lang(desk), said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : "") + (f.knew ? " [" + goneWord[l] + ": tell the user]" : ""));
   if (op === "cancel" && rest.length === 1) { cancel(desk, rest[0]!, now); return console.log("Cancelled"); }
   if (op === "move" && rest.length === 2) return said(move(desk, rest[0]!, rest[1]!, now));
   if (op === "chase" && (rest.length === 1 || (rest.length === 2 && rest[1] === "off"))) return said(chase(desk, rest[0]!, rest[1] === undefined));
@@ -376,7 +384,9 @@ export async function followups(main: Desk, desk: Desk = main, at = Date.now()):
   for (const f of list) {
     if (!open(f) || main.stopping) continue;
     try {
+      const gone = f.knew || f.state === "sending" ? undefined : whoLeft(desk, f);
       if (f.account !== desk.plan().owner) await fail(main, desk, f, "account", at);
+      else if (gone !== undefined) { if (f.run) desk.set("cancel:" + f.run, true); await fail(main, desk, f, "left", at); }
       else await step(main, desk, f, at);
     } catch (error) {
       // Changed by the user, or the chat could not be read: the next look sees. A chat that stays out of reach does not hold it up for good.
@@ -406,7 +416,7 @@ function settle(main: Desk, desk: Desk, f: Followup, result: Result, at: number,
 }
 const reason = (main: Desk, result: Result, why: string) => words[lang(main)].result[result] + (why ? " · " + why : "");
 async function fail(main: Desk, desk: Desk, f: Followup, result: Result, at: number, why = ""): Promise<void> {
-  settle(main, desk, f, result, at, why, result === "account");
+  settle(main, desk, f, result, at, why, result === "account" || result === "left");
   await tell(main, words[lang(main)].fail(f.name) + reason(main, result, why) + "\n" + f.wish);
 }
 /** Put it to the user: whether to ask now, or this text. */
@@ -478,6 +488,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   }
   if ((out.decision !== "ask" && out.decision !== "unsure") || text === "") return again(main, desk, f, "run", at);
   if (graveHits(text).length > 0) return fail(main, desk, f, "grave", at);
+  if (deniesAi(text)) return again(main, desk, f, "check", at);
   const { messages } = await desk.api.read(target(f, at - BACK), true), me = desk.plan().owner;
   const history = messages.filter((m) => m.sender?.id === me && readable(m)).slice(0, 10).reverse().map((m) => m.content!);
   const agreed = f.approved === textHash(text);
@@ -527,8 +538,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
   if (!mayGo(f, at)) return agreed ? undefined : put(desk, { ...f, state: "set" });
   if (!agreed && late(f, at)) return put(desk, { ...f, state: "set" });
   if (f.tried && at - f.tried < AGAIN) return;
-  const label = f.scope === "group" && (binding(desk.wake(), f.chat) as { label?: boolean } | undefined)?.label === true;
-  const text = label ? mark(f.text!, agreed) : f.text!, to = target(f, at - BACK);
+  const text = f.text!, to = target(f, at - BACK);
   let next = f, out: string | null;
   const guard = async () => {
     const latest = await desk.api.read(to);
@@ -543,7 +553,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
       // Neither on-call nor the group's session takes it for the user speaking.
       desk.set("said:" + f.chat, [textHash(text), ...(desk.get<string[]>("said:" + f.chat) ?? [])].slice(0, 20));
       if (desk.app === "lark" && control(desk.wake())) updateState(process.env, (s) => { const c = control(s); if (c) c.out[f.chat] = { hash: digest(text), at: Date.now() }; });
-    });
+    }, agreed);
   } catch (error) {
     if (error instanceof Moved) return put(desk, { ...f, state: "set", go: at }); // somebody wrote: look again
     if (error instanceof NotSent) {
