@@ -82,11 +82,11 @@ export function ownAccounts(text: string): { app: AppName; key: string; name: st
 }
 
 /** What the user says about somebody outside work. */
-export const APART = ["relation", "city", "met", "about", "tone", "care"] as const;
+export const APART = ["relation", "city", "met", "about", "tone", "call", "mention", "care"] as const;
 export type ApartWhat = (typeof APART)[number];
 /** read: found in a chat the user named for it. Without it, the user said it. */
 export interface ApartNote { key: string; name: string; what: ApartWhat; text: string; at: number; by?: "read" }
-const SIZE: Record<ApartWhat, number> = { relation: 16, city: 20, met: 40, about: 60, tone: 40, care: 8 };
+const SIZE: Record<ApartWhat, number> = { relation: 16, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
 export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k like 'apart:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");

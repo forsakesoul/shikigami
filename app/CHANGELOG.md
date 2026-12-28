@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.8.0
+
+- What you call somebody: to their face, and when speaking of them to others. Both are on their card and can be changed there, or said in one sentence at the bottom of the People page.
+- When a nickname could mean several people, the page asks who it is.
+- WeChat pictures show once wechat-use hands them out. Needs shikigami 0.61.0.
+
 ## 0.7.0
 
 - "Have AI go through it" on the Mail page reads the last 7 days of your inbox and lists what waits for your answer, has a deadline or looks overlooked, with the reason and sometimes a draft to copy. It asks first which mailboxes it may read. It sends nothing and changes nothing in your mailbox. Needs shikigami 0.60.0.

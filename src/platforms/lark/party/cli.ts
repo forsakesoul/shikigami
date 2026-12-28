@@ -6,7 +6,8 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 // core command layer (../cli.ts); what it needs from there comes in as PartyCore.
 import { mark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
-import { caution, nearOf } from "../know.ts";
+import { behindAll, caution, nearOf } from "../know.ts";
+import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
 import { checkProfile, outOfScale, recentTexts, sameWords, slopHits } from "./check.ts";
@@ -383,6 +384,11 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       const hits = misfits(body, here, theirs), people = new Set([...near].flatMap(([id, x]) => (x === here && id !== me ? [id] : [])));
       if (hits.length > 0 && (await to(people))) refusals.push(misfitText(lang, others.filter((u) => people.has(u.id) && (others.length === 1 || converted.mentioned.some((m) => m.id === u.id))).map((u) => u.name).join(", ") || (lang === "zh" ? "对方" : lang === "ja" ? "相手" : lang === "es" ? "La otra persona" : "The other person"), here, hits));
     }
+  }
+  // What the user calls them only when speaking to others.
+  for (const [who, b] of behindAll(env)) {
+    const hits = who === me ? [] : slips(body, b);
+    if (hits.length > 0 && (await to(new Set([who])))) refusals.push(slipText(lang, b, hits));
   }
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));

@@ -129,7 +129,7 @@ shikigami lark oncall know edit <id> --area backend                # change one 
 shikigami lark oncall know same '<project>' '<other name of it>'     # the user says that two names mean one project
 shikigami lark oncall know tag <name> '<boss, client, …>' [off]     # what somebody is to the user
 shikigami lark oncall know card <name|me>      # title, team, whom they report to, city, office, and whether that is the user's office
-shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--care ask|show]   # '' takes one away; care: ask = requests wait for the user, show = every message does
+shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <name to their face>] [--mention <name when speaking to others>] [--care ask|show]   # '' takes one away; care: ask = requests wait for the user, show = every message does
 shikigami lark oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # the user said it is the same person; know unlink <name> <app>
 shikigami lark oncall know private <name> [--app <wechat|douyin|…>] [--relation <…>] [--city <…>] [--met <…>] [--about <…>] [--tone <…>]   # family, friends, fans
 shikigami lark oncall know org                 # the organisation as far as it is known; "?" = guessed
@@ -144,6 +144,8 @@ shikigami lark oncall know back                # only when the user asks to lear
 - The user says who somebody is or where they sit ("Ken leads the frontend", "she sits opposite me", "Mia moved to Osaka"), also in
   passing or to correct a message: note it at once with `know set`, one call per person, and say in a few words what you noted. Do not ask
   for it. Never home addresses, health, pay or opinions of people.
+- What the user calls somebody ("I call Ken K", "never call her Mimi"): `know set --call` for the name to their face, `--mention` for the name
+  they use to others; ask which one if they did not say. Never write a `mention` name to the person.
 - Family, friends and fans ("Lin on WeChat is my mother"): `know private`, never `know set` or `know tag`. "Gu's Douyin is …": `know link`. What is
   private never goes into a message, a draft or a note for work, and neither does an account that is linked to a colleague.
 - Before you propose a call, a visit or a meeting in person: `know card`. In one office people talk in person; elsewhere nobody can
