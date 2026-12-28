@@ -522,7 +522,7 @@ export class AppSession {
         const x = wishes(lark, this.deps.now()).find((x) => x.key === w.id), l = this.locale ?? localeOf(lark.get("locale"));
         if (!x) throw new Refused("gone");
         return w.do === "nodelegate" ? { parts: [{ desk: lark, act: { do: "nodelegate", key: x.key } }] }
-          : { parts: [{ desk: lark, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: delegateWords[l].confirm(x.scope, x.people) };
+          : { parts: [{ desk: lark, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: delegateWords[l].confirm(x.scope, x.people, x.grave) };
       }
       case "undelegate": case "grave": case "ungrave": {
         const x = settingOf(lark, w.id), l = this.locale ?? localeOf(lark.get("locale")), who = x?.people.find((p) => p.id === w.person);
@@ -735,7 +735,7 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
-  private scope(s: Scope) { return { scope: s.kind, name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
+  private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
     const lark = this.desk, fault = this.fault();
     if (fault === "setup") return { version, fault };

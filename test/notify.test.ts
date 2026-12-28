@@ -127,7 +127,7 @@ test("a yes on the notification counts once, and only where there was such a but
 test("no yes on a notification for what is risky, cannot be undone, or does not all show", () => {
   const a: Ask = { id: "x", owner: A, text: SMALL, at: 0, state: "open" };
   expect(yesAtOnce(a)).toBeTrue();
-  for (const more of [{ text: "删掉旧的测试表" }, { text: "给他开通权限" }, { short: "发布到生产" }, { final: "数据找不回来" }, { blocked: true }, { text: SMALL + "。\n影响：约 1 分钟连不上" }, { mandate: { hours: 5, with: [] } }, { state: "yes" }, { left: true }])
+  for (const more of [{ text: "删掉旧的测试表" }, { text: "给他开通权限" }, { short: "发布到生产" }, { final: "数据找不回来" }, { blocked: true }, { text: SMALL + "。\n影响：约 1 分钟连不上" }, { mandate: { hours: 5, with: [] } }, { state: "yes" }, { left: true }, { widen: { chat: "oc_dm", person: { id: "ou_kit", name: "Kit" }, group: "Layout team", grave: false } }])
     expect(yesAtOnce({ ...a, ...more } as Ask)).toBeFalse();
   expect(yesAtOnce({ ...a, text: SMALL + "。\n影响：约 1 分钟连不上", short: SMALL })).toBeTrue();
   // A message to somebody: only if all of it can be read.

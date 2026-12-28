@@ -730,7 +730,7 @@ export function setReview(desk: Desk, chat: string, on: boolean): void {
 
 const deskPath = (env: NodeJS.ProcessEnv) => join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall", "desk.sqlite");
 /** For whatever runs outside the on-call service. Null when nothing can be read. */
-function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: Trait[], db: Database) => T): T | null {
+export function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: Trait[], db: Database) => T): T | null {
   if (!existsSync(deskPath(env))) return null;
   try {
     const db = new Database(deskPath(env), { readonly: true });

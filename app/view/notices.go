@@ -71,6 +71,10 @@ func (m *Model) noticeSection() {
 				})
 			})
 			line()
+			setting(t.Stay, t.StaySub, func() {
+				button(t.OpenIt, nil, plain, func() { m.AllowNotices() })
+			})
+			line()
 			setting(t.Try, t.TrySub, func() {
 				button(t.TryIt, nil, plain, func() { m.Do(desk.Action{Do: desk.NoticeTest}) }).Disabled(m.locked)
 			})

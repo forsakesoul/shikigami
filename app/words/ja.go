@@ -180,7 +180,9 @@ var ja = Text{
 	ScopeName: func(scope, name string) string {
 		switch scope {
 		case "group":
-			return fmt.Sprintf("グループ「%s」", name)
+			return fmt.Sprintf("グループ「%s」（個人チャットは除く）", name)
+		case "direct":
+			return fmt.Sprintf("%s さんとの個人チャット", name)
 		case "project":
 			return fmt.Sprintf("プロジェクト「%s」", name)
 		}

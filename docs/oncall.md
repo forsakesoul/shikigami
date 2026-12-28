@@ -269,6 +269,7 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 
 - **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
+- macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
 - Three or more that wait make one notification. On a locked screen it only says how many wait.
 - If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it.
 - Between 23:00 and 8:00 what can wait makes no sound. A Focus mode of the Mac is respected.

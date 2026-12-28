@@ -11,13 +11,14 @@ type Notify struct {
 	Lark, LarkSub, Quiet, QuietSub, NeverQuiet      string
 	From, To, Try, TrySub, TryIt, Tried             string
 	Denied, DeniedSub, Allow                        string
+	Stay, StaySub, OpenIt                           string
 	// Yes and No are the buttons on a notification.
 	Yes, No string
 }
 
 var notifyZh = Notify{
 	Title:  "通知",
-	Decide: "要你定", DecideSub: "会话在等你点头。答了才撤，不会自己消失",
+	Decide: "要你定", DecideSub: "会话在等你点头。答了就撤，没答的留在通知中心",
 	Fault: "出事了", FaultSub: "值班停了、登录过期、消息没发出去。同一件只报一次，好了自动撤",
 	FYI: "告诉一声", FYISub: "对方回了、跟进结束了。不用你做什么",
 	How:  map[desk.How]string{desk.Banner: "弹出来", desk.List: "只进通知中心", desk.Never: "不要"},
@@ -25,6 +26,7 @@ var notifyZh = Notify{
 	Quiet: "安静时间", QuietSub: "这段时间能等的不响，早上再说", NeverQuiet: "没有安静时间，随时会响", From: "从几点", To: "到几点",
 	Try: "试一下", TrySub: "看看通知能不能弹出来", TryIt: "发一条试试", Tried: "发出去了，看屏幕右上角",
 	Denied: "macOS 没让式神弹通知", DeniedSub: "要你定的事只能发到飞书。去系统设置里允许，马上就好", Allow: "去允许",
+	Stay: "一直留在屏幕上", StaySub: "macOS 默认几秒后把通知收进通知中心。把提醒样式改成「持续」，就会留到你处理", OpenIt: "打开系统设置",
 	Yes: "同意", No: "不同意",
 }
 
@@ -38,6 +40,7 @@ var notifyEn = Notify{
 	Quiet: "Quiet hours", QuietSub: "What can wait makes no sound then and comes in the morning", NeverQuiet: "Never quiet: it may ring at any hour", From: "From", To: "To",
 	Try: "Try it", TrySub: "See whether notifications come up", TryIt: "Send one", Tried: "Sent. Look at the top right of the screen",
 	Denied: "macOS does not show Shikigami’s notifications", DeniedSub: "Decisions can only reach you in Lark. Allow notifications in System Settings", Allow: "Allow…",
+	Stay: "Keep them on the screen", StaySub: "macOS moves them to Notification Center after a few seconds. With the alert style Persistent they stay until you act", OpenIt: "Open System Settings",
 	Yes: "Agree", No: "Refuse",
 }
 
@@ -51,6 +54,7 @@ var notifyJa = Notify{
 	Quiet: "静かな時間", QuietSub: "急がないものは音を出さず、朝に知らせます", NeverQuiet: "静かな時間はありません。いつでも鳴ります", From: "開始", To: "終了",
 	Try: "試す", TrySub: "通知が表示されるか確かめます", TryIt: "1 件送る", Tried: "送りました。画面の右上を見てください",
 	Denied: "macOS が式神の通知を許可していません", DeniedSub: "判断してほしいことは Lark にしか届きません。システム設定で許可してください", Allow: "許可する…",
+	Stay: "画面に残す", StaySub: "macOS は数秒後に通知を通知センターへ移します。通知スタイルを「持続的」にすると、対応するまで残ります", OpenIt: "システム設定を開く",
 	Yes: "承認", No: "却下",
 }
 
@@ -64,5 +68,6 @@ var notifyEs = Notify{
 	Quiet: "Horas de silencio", QuietSub: "Lo que puede esperar no suena y llega por la mañana", NeverQuiet: "Sin silencio: puede sonar a cualquier hora", From: "Desde", To: "Hasta",
 	Try: "Probar", TrySub: "Comprueba si aparecen las notificaciones", TryIt: "Enviar una", Tried: "Enviada. Mira arriba a la derecha de la pantalla",
 	Denied: "macOS no muestra las notificaciones de Shikigami", DeniedSub: "Las decisiones solo te llegan por Lark. Permítelas en Ajustes del Sistema", Allow: "Permitir…",
+	Stay: "Dejarlas en pantalla", StaySub: "macOS las pasa al centro de notificaciones a los pocos segundos. Con el estilo Permanente se quedan hasta que actúes", OpenIt: "Abrir Ajustes",
 	Yes: "Aceptar", No: "Rechazar",
 }

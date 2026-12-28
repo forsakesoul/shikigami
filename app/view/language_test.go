@@ -5,6 +5,7 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/egoist/mygo/ui"
 	"golang.org/x/text/encoding/japanese"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -92,6 +93,7 @@ func TestNoChinese(t *testing.T) {
 // The language is chosen in the settings and holds at once.
 func TestChooseLanguage(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // it is at the end of a long page
 	chosen := "none"
 	b.m.Choose = func(tag string) { chosen = tag; b.speak(tag) }
 	b.click(b.m.T.Language)

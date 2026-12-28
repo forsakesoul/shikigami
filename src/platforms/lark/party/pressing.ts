@@ -9,7 +9,7 @@ const OWN_WORK = /我们?(?:这边)?(?:来|去|先|再)?[看查问]一?[下看]/
 export const asks = (text: string): boolean => ASKS.test(text.replace(OWN_WORK, ""));
 
 /** Our own question in the group, and whom it was put to (nobody in particular: anyone may answer). */
-export interface Wait { at: number; of: string[] }
+export interface Wait { at: number; of: string[]; /** false: we asked for something to be done, and wanted to know nothing. */ q?: false }
 export const WAIT_MS = 60 * 60_000;
 
 export function pressing(m: { text: string; from?: string; /** @-mentions somebody else or replies to them. */ toOthers: boolean }, names: readonly string[], wait: Wait | undefined, now: number): boolean {
