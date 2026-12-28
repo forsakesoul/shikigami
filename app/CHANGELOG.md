@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.11.0
+
+- The rings of the People graph mean something: often, at times, never talked. They are counted from your own messages, and nothing you fill in moves anybody.
+- Choose somebody to see whom they report to, all the way up. Teams sit together, and pictures are larger.
+- A card says how much you talk and names the chain of bosses, each one to click. Needs shikigami 0.64.0.
+
 ## 0.10.0
 
 - Something can be done with the mails on the Mail page. AI sorts them by what belongs together, and one button opens a session for a whole group. Tick mails to choose your own, or open one by itself. The session drafts and looks things up, and is told to send nothing until you agree there.
