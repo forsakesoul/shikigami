@@ -19,6 +19,7 @@ import { learning } from "./lark/know.ts";
 import { memory } from "./lark/memory.ts";
 import { countPrivate, privateDue } from "./lark/talk.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
+import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
@@ -125,6 +126,15 @@ export class WechatApi implements DeskApi {
     const work = async () => { for (let i = check.shift(); i !== undefined; i = check.shift()) if (!(await this.talked(all[i]!).catch(() => false))) out[i] = null; };
     await Promise.all([work(), work(), work(), work()]);
     return out.filter((t) => t !== null);
+  }
+  /** By name in the whole address book: display name, remark, nickname or ID. */
+  async search(scope: Target["scope"], query: string): Promise<Hit[]> {
+    // So that a query is never read as an option.
+    const rows = await this.rows("contacts", "--query=" + query, "-n", "50"), q = query.trim().toLowerCase();
+    return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => {
+      const by = [x.remark, x.nick_name, x.alias].find((n): n is string => typeof n === "string" && n.toLowerCase().includes(q));
+      return { ...t, ...(t.name.toLowerCase().includes(q) || by === undefined ? {} : { match: by.slice(0, 40) }) };
+    }));
   }
   /** Chats in which the user wrote, and those they did not as of the last message there. */
   private known = new Map<string, true | number>();
@@ -275,6 +285,7 @@ export class WechatDesk extends Desk {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
   }
+  override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
   /** Start on standby; another account signed in starts over, so nobody is answered from the wrong one. */
   ready(): void {
     const owner = this.api.identity(), p = this.plan();

@@ -42,7 +42,8 @@ import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
-import { behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
+import { absentAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
+import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
 import { lastTyped, pickTopic, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
@@ -476,18 +477,22 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
 }
 
-/** Does a direct message propose a way to meet that does not fit where the other side works, or call them what the user only calls them to others? Looks something up only when it might. */
+/** Does a direct message propose a way to meet that does not fit where the other side works, call them what the user only calls them to others, or send them to somebody who left? Looks something up only when it might. */
 export async function unfit(args: readonly string[], known: string | undefined, run: LarkRun, env: NodeJS.ProcessEnv, lang: Locale, meets = false): Promise<string | null> {
   const value = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
   const text = [value("--text"), value("--markdown"), value("--content")].filter((x) => x !== undefined).join("\n");
   const near: ReadonlyMap<string, boolean> = meets || meetHits(text).length === 0 ? new Map() : nearOf(env), names = new Map([...behindAll(env)].filter(([, b]) => slips(text, b).length > 0));
-  if (near.size === 0 && names.size === 0) return null;
+  const gone = strands(text, absentAll(env), [value("--user-id")]);
+  if (gone.length > 0 && value("--user-id") !== undefined) return strandText(lang, gone);
+  if (near.size === 0 && names.size === 0 && gone.length === 0) return null;
   const ask = async (...call: string[]) => { const got = parseLarkJson(await run(["im", ...call, "--as", "user", "--format", "json"])); return got.ok ? (got.data.messages as LarkMessage[] | undefined) ?? [] : []; };
   const user = value("--user-id"), under = value("--message-id");
   const chat = known ?? value("--chat-id") ?? (under === undefined ? undefined : (await ask("+messages-mget", "--message-ids", under))[0]?.chat_id);
-  if (user === undefined && chat === undefined) return null;
+  if (user === undefined && chat === undefined) return gone.length > 0 ? strandText(lang, gone) : null;
   const me = (await selfIds(run)).user, recent = (await ask("+chat-messages-list", ...(user !== undefined ? ["--user-id", user] : ["--chat-id", chat!]), "--order", "desc", "--page-size", "20", "--no-reactions")).filter((m) => m.sender?.id !== undefined && m.sender.id !== me && m.sender.sender_type !== "app");
   const people = new Set(user !== undefined ? [user] : recent.map((m) => m.sender!.id!));
+  const others = gone.filter((a) => people.size !== 1 || !people.has(a.who));
+  if (others.length > 0) return strandText(lang, others);
   if (people.size !== 1) return null;
   const called = names.get([...people][0]!);
   if (called) return slipText(lang, called, slips(text, called));

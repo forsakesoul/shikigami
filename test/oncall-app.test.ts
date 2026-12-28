@@ -27,6 +27,7 @@ let desk: Desk, wechat: Desk, s: AppSession, deps: Deps, now: number, may: boole
 const deskOf = (owner: string) => {
   const api = new OncallApi(owner);
   api.identity = () => owner;
+  api.get = async () => { throw Error("offline"); }; // never the real account
   return new Desk(api, tempDir("oncall-app-"));
 };
 beforeEach(() => {
@@ -88,6 +89,31 @@ test("whatever perform() wants confirmed comes back as a question, and only its 
   const epoch = desk.plan().epoch;
   expect(await confirm(q!.question)).toMatchObject({ error: "expired" });
   expect(desk.plan().epoch).toBe(epoch);
+});
+
+test("anybody in Lark is found, also by a name that does not show here", async () => {
+  const calls: string[][] = [];
+  desk.candidates = async (scope) => ({ items: scope === "person" ? [{ chat: "oc_recent", scope, name: "Nora Wu", peer: "ou_wu", since: 0 }] : [] });
+  desk.api.get = async (...args: string[]) => {
+    calls.push(args);
+    if (args.includes("x")) throw Error("offline");
+    return args[1] === "+search-user" ? { users: [
+      { open_id: "ou_old", localized_name: "陈安", p2p_chat_id: "oc_old", match_segments: ["Nora"] },
+      { open_id: "ou_lin", localized_name: "小林", p2p_chat_id: "oc_lin", match_segments: ["Nora"] },
+      { open_id: "ou_never", localized_name: "Nora Zhu", p2p_chat_id: "" }, { open_id: "ou_me", localized_name: "Nora Me", p2p_chat_id: "oc_me" },
+    ] } : { chats: [{ chat_id: "oc_norag", name: "Nora 项目", chat_status: "normal" }, { chat_id: "oc_other", name: "别的群", chat_status: "normal" }] };
+  };
+  const find = async (query: string, scope = "person") => (await send({ id: 1, do: "find", scope, query })).ok.items as { id: string; match?: string; query?: string }[];
+  // The covered one comes too, for the app to show its own row; without a chat there is nothing to cover.
+  expect(await find("Nora")).toMatchObject([{ id: "oc_old", name: "陈安", match: "Nora", query: "nora" }, { id: "oc_lin", match: "Nora" }, { id: "oc_recent" }]);
+  expect((await find("nora", "group")).map((x) => x.id)).toEqual(["oc_norag"]);
+  const n = calls.length;
+  await find("nora");
+  expect(calls).toHaveLength(n);
+  // What was found can be covered.
+  expect((await act("cover", { id: "oc_old" })).ask).toBeDefined();
+  // Without Lark the recent ones are still looked through.
+  expect(await find("x")).toEqual([]);
 });
 
 test("no wish that needs a yes gets by without one", async () => {

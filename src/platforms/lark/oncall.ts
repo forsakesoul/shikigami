@@ -3,7 +3,7 @@ import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
 import { appropriateLanguage } from "./oncall-policy.ts";
-import { candidates, menu, pollMenu } from "./oncall-menu.ts";
+import { candidates, menu, pollMenu, searched, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
@@ -52,6 +52,7 @@ import { misfits } from "./meet.ts";
 import { corrected, slips, type Behind } from "./names.ts";
 import { traitsIn } from "./card.ts";
 import { countTalk } from "./talk.ts";
+import { absent, checkLeft, strands } from "./left.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck } from "../../chat-check.ts";
@@ -256,6 +257,10 @@ export class Desk {
   /** `every`: also chats that a session follows. */
   candidates(scope: Target["scope"], token?: string, every = false) {
     return candidates(this, scope, token, every);
+  }
+  /** By name among all chats, not only the recent ones. */
+  search(scope: Target["scope"], query: string): Promise<Hit[]> {
+    return searched(this, scope, query);
   }
   trust(): Trusted {
     const saved = this.get<Trusted | null>(TRUSTED), owner = this.plan()?.owner ?? "";
@@ -1189,6 +1194,7 @@ export class Desk {
       (this.trusts(fresh, p.owner, chat) || commitmentHits(reply).length === 0) &&
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
       fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
+      (this.app !== "lark" || strands(reply, absent(this.db), fresh.map((x) => x.sender?.id)).length === 0) &&
       passesChatCheck(reply, history) &&
       this.meets(p, reply, messages, fresh)
     );
@@ -1617,6 +1623,10 @@ export class Desk {
     // How often the user talks to whom. After a failure it goes on from there.
     void (async () => {
       while (!this.stopping) { try { await Bun.sleep((await countTalk(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
+    })();
+    // Who left the company: once a day, and at once for somebody new. A failure changes nothing.
+    void (async () => {
+      while (!this.stopping) { try { await Bun.sleep((await checkLeft(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {

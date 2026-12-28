@@ -3,8 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { CARES, cardOf, denyBoss, denyNick, ME, nickAnswered, nickAsks, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
 import { meant, namings, PLAIN } from "./names.ts";
-import { clean, key, phrase } from "./duty.ts";
-import { facts, reach, setTag, usable } from "./know.ts";
+import { clean, key, phrase, projectKey } from "./duty.ts";
+import { facts, heir, reach, setTag, usable, type Fact } from "./know.ts";
+import { dayFound, leftIn, loose, type Gone } from "./left.ts";
 import { friend } from "./friends.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
@@ -18,14 +19,15 @@ import { localeOf, type Locale } from "../../i18n.ts";
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
-export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number }
+export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number; /** The day it was found out that they left the company; not the day they left. */ left?: string; /** What they were responsible for and nobody is now, and who may have it. */ loose?: { ids: string[]; to: string[] } }
 const MOST = 400;
 
 /** What is known of the organisation, in the order of the list. */
-function nodesOf(traits: ReturnType<typeof traitsIn>, list: ReturnType<typeof facts>, keys: readonly string[], names: ReadonlyMap<string, string>, now: number): Node[] {
-  return [ME, ...keys.filter((k) => appOf(k) === "lark")].map((k) => {
+function nodesOf(traits: ReturnType<typeof traitsIn>, list: ReturnType<typeof facts>, keys: readonly string[], names: ReadonlyMap<string, string>, now: number, gone: ReadonlyMap<string, Gone>): Node[] {
+  // Who left has no place in it, and nothing follows from them.
+  return [ME, ...keys.filter((k) => appOf(k) === "lark" && !gone.has(k))].map((k) => {
     const c = cardOf(traits, k, now), not = traits.flatMap((t) => (t.who === k && t.what === "boss" && t.state === "no" && t.to ? [t.to] : [])), tags = list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => f.text);
-    return { key: k, name: names.get(k) ?? "", ...(c.team ? { team: c.team.text } : {}), ...(c.title ? { title: c.title.text } : {}), ...(c.boss?.to ? { boss: { to: c.boss.to, sure: c.boss.sure } } : {}), ...(not.length ? { not } : {}), ...(tags.length ? { tags } : {}) };
+    return { key: k, name: names.get(k) ?? "", ...(c.team ? { team: c.team.text } : {}), ...(c.title ? { title: c.title.text } : {}), ...(c.boss?.to && !gone.has(c.boss.to) ? { boss: { to: c.boss.to, sure: c.boss.sure } } : {}), ...(not.length ? { not } : {}), ...(tags.length ? { tags } : {}) };
   });
 }
 /** The page is asked for every few seconds, and mostly nothing has changed. */
@@ -36,8 +38,22 @@ function orgOf(nodes: readonly Node[]): Org {
   return last.is;
 }
 
+/** Those whose boss left, by that boss: one question for all of them, with whom to offer. */
+interface Orphans { boss: string; keys: string[]; to: string[] }
+function orphansOf(traits: ReturnType<typeof traitsIn>, nodes: readonly Node[], o: Org, gone: ReadonlyMap<string, Gone>, now: number): Orphans[] {
+  const by = new Map<string, string[]>(), here = new Set(nodes.map((n) => n.key));
+  for (const n of nodes) { const b = cardOf(traits, n.key, now).boss?.to; if (b && gone.has(b)) by.set(b, [...(by.get(b) ?? []), n.key]); }
+  return [...by].map(([boss, keys]) => {
+    const points = new Map<string, number>(), up = cardOf(traits, boss, now).boss?.to;
+    // The boss of the one who left first, then who is likely for most of them.
+    if (up && here.has(up)) points.set(up, 100);
+    for (const k of keys) (o.likely.get(k) ?? []).forEach((l, i) => points.set(l.to, (points.get(l.to) ?? 0) + (l.why === "lately" ? 0.1 : l.why === "mate" ? 1 : 4) * (3 - i)));
+    const one = keys.length === 1;
+    return { boss, keys, to: [...points].filter(([k]) => !(one && k === keys[0])).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k) };
+  }).sort((a, b) => b.keys.length - a.keys.length);
+}
 export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale")), wechat = desk.others.some((d) => d.app === "wechat")) {
-  const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now);
+  const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now), gone = leftIn(desk.db);
   const names = new Map<string, string>(), put = (k: string, n: string) => { if (k !== ME && n && !names.has(k)) names.set(k, n); };
   for (const c of contacts) put(c.key, c.name);
   for (const m of [...met].sort((a, b) => b.last - a.last)) put(m.who, m.name);
@@ -71,21 +87,33 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   }
   // Whoever the user talks to more comes first.
   people.sort((a, b) => (a.talk?.ring ?? 0) - (b.talk?.ring ?? 0) || (b.talk?.days ?? 0) - (a.talk?.days ?? 0) || (b.talk?.last ?? "").localeCompare(a.talk?.last ?? "") || a.name.localeCompare(b.name));
-  const far = reach(desk), nodes = nodesOf(traits, list, people.flatMap((p) => p.accounts.map((a) => a.key)), names, now), o = orgOf(nodes), high = rank(o, nodes);
-  const guessed = (k: string, parts: Part[]): Part[] => { const g = o.guess.get(k); return g ? [...parts, { what: "boss", text: g.to === ME ? "me" : names.get(g.to) ?? "", sure: false, by: g.by, to: g.to }] : parts; };
+  const far = reach(desk), nodes = nodesOf(traits, list, people.flatMap((p) => p.accounts.map((a) => a.key)), names, now, gone), o = orgOf(nodes), high = rank(o, nodes), orphans = orphansOf(traits, nodes, o, gone, now), alone = new Set(orphans.flatMap((x) => x.keys));
+  const guessed = (k: string, parts: Part[]): Part[] => { const g = alone.has(k) ? undefined : o.guess.get(k); return g ? [...parts, { what: "boss", text: g.to === ME ? "me" : names.get(g.to) ?? "", sure: false, by: g.by, to: g.to }] : parts; };
+  const roles = use.filter(({ f }) => f.kind === "role").map(({ f }) => f), free = loose(roles, gone, desk.get<string[] | null>("heirless") ?? []);
+  /** Who works on the same projects, then in the same team, then whom the user talks to most. */
+  const heirs = (open: readonly Fact[], who: string): string[] => {
+    const team = key(cardOf(traits, who, now).team?.text ?? ""), on = new Set(open.map((f) => projectKey(f.project)).filter(Boolean));
+    const points = (k: string) => (roles.some((f) => f.who === k && on.has(projectKey(f.project))) ? 4 : 0) + (team !== "" && key(cardOf(traits, k, now).team?.text ?? "") === team ? 2 : 0);
+    return people.flatMap((p) => p.accounts.map((a) => a.key)).filter((k) => appOf(k) === "lark" && !gone.has(k)).map((k) => ({ k, n: points(k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.k);
+  };
   for (const p of people) {
     for (const x of p.sides) x.parts = guessed(x.key, x.parts);
     const lead = Math.max(0, ...p.accounts.map((a) => high.get(a.key) ?? 0));
     if (lead > 0) p.lead = lead;
+    const out = p.accounts.find((a) => gone.has(a.key));
+    if (!out) continue;
+    p.left = dayFound(gone.get(out.key)!);
+    const open = free.filter((f) => f.who === out.key).slice(0, 9);
+    if (open.length > 0) p.loose = { ids: open.map((f) => f.id), to: heirs(open, out.key) };
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
+  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked','nickasks')";
+const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked','nickasks','heirless')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
@@ -153,6 +181,14 @@ export class People {
   settle(yes: readonly string[], no: readonly string[], boss: string) {
     return this.change(() => { for (const k of yes) this.put(k, "boss", "-", boss); for (const k of no) this.deny(k, boss); });
   }
+  /** Who has now what somebody had who left; without a key nobody needs to. */
+  inherit(ids: readonly string[], who: string) {
+    return this.change(() => {
+      if (who === "") return this.desk.set("heirless", [...new Set([...(this.desk.get<string[] | null>("heirless") ?? []), ...ids])].slice(-300));
+      const name = who === ME ? "me" : this.name(who);
+      for (const id of ids) heir(this.desk, id, who, name, this.now());
+    });
+  }
   /** Whom a nickname means that fits several people; without a key none of them. */
   nick(k: string, text: string) {
     return this.change(() => { if (k !== "") this.put(k, "mention", text); nickAnswered(this.desk, text, k === ""); });
@@ -160,7 +196,7 @@ export class People {
   private deny(k: string, to: string): void { denyBoss(this.desk, k, k === ME ? "me" : this.name(k), to, to === ME ? "me" : this.name(to), this.now()); }
   private guesses() {
     const traits = traitsIn(this.desk.db), all = [...new Set([...this.contacts().map((c) => c.key), ...metIn(this.desk.db).map((m) => m.who), ...traits.filter((t) => t.state === "on").map((t) => t.who)])].filter((k) => k !== ME);
-    return org(nodesOf(traits, facts(this.desk), all, new Map(), this.now()), ME).guess;
+    return org(nodesOf(traits, facts(this.desk), all, new Map(), this.now(), leftIn(this.desk.db)), ME).guess;
   }
   private put(k: string, what: string, text: string, boss?: string): void {
     const name = k === ME ? "me" : this.name(k), now = this.now();
@@ -243,7 +279,7 @@ export class People {
     const want = key(name), seen = new Map<string, string>();
     for (const x of [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)])
       if (x.key !== ME && key(x.name) === want && (app === undefined || appOf(x.key) === app)) seen.set(x.key, x.name);
-    const work = [...seen].filter(([k]) => appOf(k) === "lark"), list = work.length ? work : [...seen];
+    const gone = leftIn(this.desk.db), work = [...seen].filter(([k]) => appOf(k) === "lark"), here = work.filter(([k]) => !gone.has(k)), list = here.length ? here : work.length ? work : [...seen];
     if (list.length === 0 && (app === undefined || app === "lark")) { // by what the user or others call them
       const who = meant(traitsIn(this.desk.db), name);
       if (who.length === 1) return { key: who[0]!, name: this.name(who[0]!) };

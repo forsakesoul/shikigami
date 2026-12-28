@@ -23,6 +23,7 @@ import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
+import type { Hit } from "./oncall-menu.ts";
 import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
@@ -34,6 +35,7 @@ import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, RULES, type Rule } from "./know.ts";
 import { befriend } from "./friends.ts";
+import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { shownMarks } from "./mark.ts";
@@ -63,7 +65,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -121,7 +123,7 @@ export class AppSession {
   private turn: Promise<unknown> = Promise.resolve();
   private live: Live[] = [];
   private names = new Map<string, string>();
-  private found = new Map<string, { at: number; items: Target[]; token?: string }>();
+  private found = new Map<string, { at: number; items: Hit[]; token?: string }>();
   private finding = new Map<string, Promise<void>>();
   private files = new Map<string, string | null>();
   /** Every wish that may have changed something ends here. */
@@ -282,7 +284,7 @@ export class AppSession {
       const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
       const not = verb === "pp-settle" ? text(a.text, 20_000).split(",").filter(Boolean).slice(0, 200) : [];
       if (ids.length + not.length === 0) throw new Refused("gone");
-      const done = verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
       return { undo: done.undo };
     } finally { this.done(); }
   }
@@ -587,7 +589,7 @@ export class AppSession {
     return undefined;
   }
 
-  /** Recent chats by name, for covering one. */
+  /** Chats by name, for covering one: the recent ones, and whatever the app itself finds. A covered one is only named when it goes by another name there. */
   async find(app: Desk["app"], scope: Target["scope"], query: string) {
     const d = this.desks.find((x) => x.app === app);
     if (!d) return [];
@@ -598,15 +600,37 @@ export class AppSession {
       this.finding.set(key, work);
       await work;
     }
-    let f = this.found.get(key);
+    let f = this.found.get(key), wide: Hit[] | undefined;
+    if (wanted !== "") {
+      // Kept like the recent ones: a wish about one of them is looked up there.
+      const k = key + " " + wanted, had = this.found.get(k);
+      if (had && now - had.at <= FOUND_MS) wide = had.items;
+      else {
+        const work = this.finding.get(k) ?? d.search(scope, query.trim()).then((items) => { this.found.set(k, { at: now, items }); }).catch(() => {}).finally(() => this.finding.delete(k));
+        this.finding.set(k, work);
+        await work;
+        wide = this.found.get(k)?.items;
+        for (const [x, y] of this.found) if (x.split(" ").length > 2 && now - y.at > 10 * FOUND_MS) this.found.delete(x);
+      }
+    }
     const p = d.plan(), wake = d.wake(), all = p.allSince > 0 && (app === "lark" || scope === "person");
-    const hits = () => (f?.items ?? []).filter((t) => t.name.toLowerCase().includes(wanted) && binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat));
-    for (let i = 1; i < PAGES && wanted !== "" && hits().length === 0 && f?.token !== undefined; i++) {
+    const free = (t: Target) => binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat);
+    const listed = new Set(wide?.some((t) => t.match) ? (this.chats(d, this.deps.tabs()) as { id: string }[]).map((c) => c.id) : []);
+    const hits = (): Hit[] => {
+      const out = new Map<string, Hit>();
+      for (const t of wide ?? []) if (free(t) || (t.match && listed.has(t.chat))) out.set(t.chat, t);
+      for (const t of f?.items ?? []) if (!out.has(t.chat) && t.name.toLowerCase().includes(wanted) && free(t)) out.set(t.chat, t);
+      return [...out.values()];
+    };
+    // Only when it could not be searched.
+    for (let i = 1; i < PAGES && wanted !== "" && wide === undefined && hits().length === 0 && f?.token !== undefined; i++) {
       const more = await d.candidates(scope, f.token);
       f = { at: f.at, items: [...f.items, ...more.items], token: more.token };
       this.found.set(key, f);
     }
-    return hits().slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, app, scope, state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
+    // Who left the company comes last.
+    const gone = app === "lark" ? leftIn(d.db) : new Map(), last = (t: Target) => Number(gone.has(t.peer ?? ""));
+    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
   }
 
   // ---- what the app shows ----
@@ -674,7 +698,9 @@ export class AppSession {
       if (d === this.desk) for (const x of d.status().know?.tags.people ?? []) put(x.who, x.name, { tags: x.tags });
       for (const [id, x] of [...Object.entries(t.people), ...Object.entries(t.except ?? {})]) if (!this.target(d, id) && !this.member(d, id) && !out.has(id)) put(id, x.name);
     }
-    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+    // Who left the company comes last.
+    const gone = leftIn(this.desk.db), last = (c: Contact) => Number(c.app === "lark" && gone.has(c.id));
+    return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
   private scope(s: Scope) { return { scope: s.kind, name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }

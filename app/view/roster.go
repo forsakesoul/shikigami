@@ -13,6 +13,9 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
+// ringLeft is the last group of the list: who left the company.
+const ringLeft = 4
+
 // tier is a group of the list: a circle, and how the user knows them.
 type tier struct {
 	circle desk.Circle
@@ -31,6 +34,9 @@ func (w *webbing) ranks() (out []tier) {
 			}
 		}
 	}
+	if last := (tier{desk.Work, ringLeft}); slices.Contains(list, desk.Work) && len(w.within(last)) > 0 {
+		out = append(out, last)
+	}
 	return out
 }
 
@@ -47,7 +53,11 @@ func (w *webbing) within(r tier) (ids []string) {
 		people = leadersFirst(people)
 	}
 	for _, k := range people {
-		if k.In(r.circle) && ringOf(k) == r.ring {
+		ring := ringOf(k)
+		if k.Left != "" && r.circle == desk.Work {
+			ring = ringLeft
+		}
+		if k.In(r.circle) && ring == r.ring {
 			ids = append(ids, k.ID)
 		}
 	}
@@ -64,7 +74,12 @@ func (w *webbing) list() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		scroll(func() {
 			ui.For(w.ranks, func(r tier) tier { return r }, func(r tier) {
-				ui.Column().Style(s.NoShrink(true)).Children(func() {
+				group := ui.Column().Style(s.NoShrink(true))
+				if r.ring == ringLeft && w.toLeft {
+					w.toLeft = false
+					w.post(func() { group.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start}) })
+				}
+				group.Children(func() {
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(6, 10, 4, 10)).Children(func() {
 						pill(w.circleName(r.circle), circleInk[r.circle])
 						ui.Text(func() string { return w.ringName(r.ring, w.web()) }).Style(s.FontSize(13), s.FontWeight(s.Semibold))
@@ -127,7 +142,14 @@ func (w *webbing) entry(id string, r tier) {
 			cell := func(grow float32, text func() string, more ...s.Attr) {
 				ui.Text(text).Style(append([]s.Attr{s.FontSize(13), s.Grow(grow), s.Basis(0), s.MinWidth(0), oneLine}, more...)...)
 			}
-			cell(1, func() string { return now().Name }, s.FontWeight(s.Semibold))
+			if r.ring == ringLeft {
+				ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(func() string { return now().Name }).Style(s.FontSize(13), s.FontWeight(s.Semibold), oneLine)
+					pill(w.T.Net.Left, goneTone)
+				})
+			} else {
+				cell(1, func() string { return now().Name }, s.FontWeight(s.Semibold))
+			}
 			cell(1.2, text("relation", "title"))
 			cell(1.2, text("team", "city", "about"), s.TextColor(s.Palette.TextMuted))
 		})
@@ -191,6 +213,7 @@ type branch struct {
 	reports   int
 	guess     bool // that they report to the one above
 	free      bool // it is not known whom they report to
+	lost      bool // the one they reported to left the company
 	// last: nobody follows at this depth, so its line ends here. open are the
 	// depths above whose lines go on.
 	last bool
@@ -207,6 +230,14 @@ func tree(people []desk.Known, me []desk.Part, unsorted string) []branch {
 		}
 		return find(k.Sides, func(x desk.Side) bool { return x.App == "lark" })
 	}
+	// Who left has no place in it.
+	left := map[string]bool{}
+	for _, k := range people {
+		if k.Left != "" {
+			left[side(k).Key] = true
+		}
+	}
+	people = slices.DeleteFunc(slices.Clone(people), func(k desk.Known) bool { return k.Left != "" })
 	led := slices.ContainsFunc(people, func(k desk.Known) bool { return side(k).Of("boss").To == "me" })
 	if led || (desk.Side{Parts: me}).Of("boss").To != "" {
 		people = append([]desk.Known{{ID: "me"}}, people...)
@@ -239,7 +270,7 @@ func tree(people []desk.Known, me []desk.Part, unsorted string) []branch {
 		done[k.ID] = true
 		list := under[side(k).Key]
 		up := side(k).Of("boss")
-		out = append(out, branch{id: k.ID, depth: depth, reports: len(list), last: last, open: open, guess: up.To != "" && !up.Sure, free: up.To == "" && k.Lead < 3})
+		out = append(out, branch{id: k.ID, depth: depth, reports: len(list), last: last, open: open, guess: up.To != "" && !up.Sure && !left[up.To], lost: left[up.To], free: left[up.To] || up.To == "" && k.Lead < 3})
 		if !last && depth > 0 {
 			open |= 1 << depth
 		}
@@ -247,6 +278,15 @@ func tree(people []desk.Known, me []desk.Part, unsorted string) []branch {
 			walk(x, depth+1, i == len(list)-1, open)
 		}
 	}
+	// First those whose boss left: they wait for an answer.
+	lost := slices.DeleteFunc(slices.Clone(tops), func(k desk.Known) bool { return !left[side(k).Of("boss").To] })
+	if len(lost) > 0 {
+		out = append(out, branch{lost: true})
+	}
+	for i, k := range lost {
+		walk(k, 1, i == len(lost)-1, 0)
+	}
+	tops = slices.DeleteFunc(tops, func(k desk.Known) bool { return left[side(k).Of("boss").To] })
 	teams, alone := []string{}, map[string][]desk.Known{}
 	for _, k := range tops {
 		if len(under[side(k).Key]) > 0 {
@@ -299,6 +339,9 @@ func (w *webbing) org() {
 // limb is a line of the organisation, tied to the one above it.
 func (w *webbing) limb(b branch) {
 	if b.id == "" {
+		if b.lost {
+			b.title = w.T.Net.BossLeft
+		}
 		ui.Box().Style(s.Padding(16, 10, 6, 10), s.NoShrink(true)).Children(func() {
 			ui.Text(b.title).Style(s.FontSize(13), s.FontWeight(s.Semibold))
 		})
@@ -368,11 +411,11 @@ func (w *webbing) offer(b branch, name string, now func() desk.Known) {
 	type choice struct{ key, to, name, why string }
 	ui.DynamicOn(func() choice {
 		x := find(now().Sides, func(x desk.Side) bool { return x.App == "lark" })
-		if p := x.Of("boss"); p.To != "" {
+		if p := x.Of("boss"); p.To != "" && !w.gone(p.To) {
 			return choice{x.Key, p.To, w.called(p.To), t.By[p.By]}
 		}
 		l := w.web().Org.Likely[x.Key]
-		if len(l) == 0 || l[0].Why == "lately" || l[0].Why == "mate" {
+		if len(l) == 0 || w.gone(l[0].To) || l[0].Why == "lately" || l[0].Why == "mate" {
 			return choice{}
 		}
 		return choice{x.Key, l[0].To, w.called(l[0].To), t.Whys[l[0].Why](l[0].N)}
@@ -397,16 +440,60 @@ func (w *webbing) called(key string) string {
 	return w.owner(key).Name
 }
 
+// orphans asks who leads those now whose boss left, one question for all of
+// them.
+func (w *webbing) orphans() {
+	t, l := w.T.Net, ui.Untrack(w.web).Org.Orphans
+	if len(l) == 0 {
+		return
+	}
+	q := l[0]
+	name := func(key string) string { return ui.Untrack(func() string { return w.called(key) }) }
+	set := func(to string) {
+		// The new one may be among them.
+		keys := slices.DeleteFunc(slices.Clone(q.Keys), func(k string) bool { return k == to })
+		w.note(desk.Action{Do: desk.NoteSettle, ID: strings.Join(keys, ","), Person: to})
+	}
+	ui.Column().Style(s.Margin(0, 20, 6, 20), s.Padding(10, 10, 10, 14), s.Gap(8), s.Radius(10), s.Background(quiet), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			w.portrait(q.Boss, name(q.Boss), false, 28)
+			ui.Text(t.OrphanAsk(name(q.Boss), len(q.Keys))).Style(normal, s.Grow(1), s.MinWidth(0))
+			if len(l) > 1 {
+				ui.Text(t.MoreAsks(len(l)-1)).Style(small, s.NoWrap(true))
+			}
+		})
+		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center), s.Padding(0, 0, 0, 38)).Children(func() {
+			for _, to := range q.To {
+				if to := to; name(to) != "" {
+					w.candidate(to, name(to), func() { set(to) })
+				}
+			}
+			button(t.DontKnow, nil, bare, func() {
+				w.note(desk.Action{Do: desk.NoteSet, ID: strings.Join(q.Keys, ","), Tag: "boss"})
+			}).Disabled(w.locked)
+		})
+	})
+}
+
+// candidate is a person to pick, with the picture.
+func (w *webbing) candidate(key, name string, do func()) {
+	ui.ButtonBase().Label(name).Disabled(w.locked).OnClick(do).Style(s.Height(34), s.Padding(0, 12, 0, 4), s.Gap(7), s.Align(s.Center), s.Radius(17), s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong), s.Background(paper), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+		w.portrait(key, name, false, 26)
+		ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true))
+	})
+}
+
 // settle asks one question about several at once: the one about most first.
 func (w *webbing) settle() {
 	t := w.T.Net
+	ui.DynamicOn(func() string { return fmt.Sprint(w.web().Org.Orphans) }, func(string) { w.orphans() })
 	type question struct {
 		boss, team, keys string
 		more             int
 	}
 	ui.DynamicOn(func() question {
 		l := w.web().Org.Asks
-		if len(l) == 0 {
+		if len(l) == 0 || len(w.web().Org.Orphans) > 0 {
 			return question{}
 		}
 		return question{l[0].Boss, l[0].Team, strings.Join(l[0].Keys, ","), len(l) - 1}

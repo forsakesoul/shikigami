@@ -92,6 +92,9 @@ type Chat struct {
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
+	// Match is the other name that a search found the chat by, and Query what
+	// was looked for, in lower case.
+	Match, Query string
 }
 
 // Marks tells whether what an AI sends for the user says so in front.

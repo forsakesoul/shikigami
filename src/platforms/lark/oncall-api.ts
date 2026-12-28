@@ -50,9 +50,17 @@ export class OncallApi {
         ? ["im", "+chat-search", "--query", name]
         : ["contact", "+search-user", "--query", name]),
     );
-    const hits = (group ? data.chats : data.users).filter(
+    let hits = (group ? data.chats : data.users).filter(
       (x: any) => (group ? x.name : x.localized_name) === name,
     );
+    // Of several, the one who is still in the company. When that cannot be told, they stay several.
+    if (!group && hits.length > 1 && !data.has_more) {
+      const ids = hits.map((x: any) => x.open_id);
+      const r = await this.get("contact", "+search-user", "--user-ids", ids.join(","), "--left-organization").catch(() => null);
+      const left = Array.isArray(r?.users) ? r.users.map((x: any) => x.open_id) : [];
+      const here = hits.filter((x: any) => !left.includes(x.open_id));
+      if (here.length === 1 && left.every((x: string) => ids.includes(x))) hits = here;
+    }
     if (data.has_more || hits.length !== 1)
       throw new (hits.length > 0 ? Several : Error)(setup[detectLang()].exact);
     const x = hits[0],

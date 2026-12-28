@@ -7,7 +7,8 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 import { deniesAi } from "../../../mark.ts";
 import { isMarked, larkOut, setChatMark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
-import { behindAll, caution, nearOf } from "../know.ts";
+import { absentAll, behindAll, caution, nearOf } from "../know.ts";
+import { strands, strandText } from "../left.ts";
 import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
@@ -391,6 +392,9 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const hits = who === me ? [] : slips(body, b);
     if (hits.length > 0 && (await to(new Set([who])))) refusals.push(slipText(lang, b, hits));
   }
+  // Nobody is sent to somebody who left, unless the user has seen exactly this text.
+  const gone = approvedReply ? [] : strands(body, absentAll(env));
+  if (gone.length > 0) refusals.push(strandText(lang, gone));
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
   const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
