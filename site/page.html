@@ -43,6 +43,42 @@
   <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
 </section>
 
+<section id="voice" class="act" data-shape="bubble" data-day="0" data-time="17:20" data-x="0.48" data-y="0.08" data-size="0.95">
+  <div class="col">
+    <h2>{{voiceH}}</h2>
+    <p class="lead">{{voiceP}}</p>
+    <div class="says">{{#voice}}</div>
+    <div class="chat" id="voice-card" aria-live="polite">
+      <p class="bar"><b data-who>{{voiceWho}}</b><span>{{note}}</span></p>
+      <div class="log pair"><p><span data-ask>{{voiceAsk}}</span></p><p class="me"><span data-reply>{{voiceSay}}</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="people" class="act" data-shape="dolls" data-day="0" data-time="17:50" data-x="0.48" data-y="0.06" data-size="0.95">
+  <div class="col">
+    <h2>{{peopleH}}</h2>
+    <p class="lead">{{peopleP}}</p>
+    <div class="says">{{#people}}</div>
+    <div class="chat" id="people-card" aria-live="polite">
+      <p class="bar"><b data-who>{{who}}</b><span>{{note}}</span></p>
+      <div class="log pair"><p><span data-ask>{{ask1}}</span></p><p class="me"><span data-reply>{{say1st}}</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="memory" class="act" data-shape="book" data-day="0" data-time="18:10" data-x="0.48" data-y="0.06" data-size="0.95">
+  <div class="col">
+    <h2>{{memoryH}}</h2>
+    <p class="lead">{{memoryP}}</p>
+    <div class="chat">
+      <p class="bar"><b>{{chatName}}</b><span class="soon">{{memorySoon}}</span></p>
+      <div class="log pair"><p><span>{{memoryAsk}}</span></p><p class="from">memory-use · {{memoryFrom}}</p><p class="me"><span>{{memorySay}}</span></p></div>
+    </div>
+    <div class="says">{{#kin}}</div>
+  </div>
+</section>
+
 <section id="cover" class="act" data-shape="plane" data-day="0" data-time="18:42" data-x="0.48" data-y="0.12" data-size="0.92">
   <div class="col">
     <h2>{{coverH}}</h2>

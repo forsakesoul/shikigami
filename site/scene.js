@@ -77,6 +77,31 @@ const pause = () => turn([
   ...slab([[0.27, -1.12], [0.95, -1.12], [0.95, 1.12], [0.27, 1.12]], 0.55, R, D),
 ], -0.2, -0.5, 0);
 
+const bubble = () => turn([
+  ...slab([[-1.35, -0.45], [-1.1, -0.72], [1.1, -0.72], [1.35, -0.45], [1.35, 0.72], [1.1, 1], [-1.1, 1], [-1.35, 0.72]], 0.4, W, S),
+  ...slab([[-0.85, -1.32], [-0.1, -0.72], [-0.85, -0.72]], 0.4, W, S),
+  ...[-0.62, 0, 0.62].flatMap((x) => slab([[x - 0.17, 0.14], [x, -0.03], [x + 0.17, 0.14], [x, 0.31]], 0.62, R, D)),
+], -0.16, -0.42, 0);
+
+/** An open notebook with a red ribbon. */
+const book = () => {
+  const page = (s) => [
+    ...slab([[0, -0.95], [1.4, -0.95], [1.4, 0.95], [0, 0.95]], 0.26, W, S),
+    ...[0.5, 0.12, -0.26].flatMap((y, i) => slab([[0.28, y], [[1.1, 0.95, 0.75][i], y], [[1.1, 0.95, 0.75][i], y + 0.11], [0.28, y + 0.11]], 0.34, K, K)),
+  ].map(([a, b, c, k]) => [...[a, b, c].map(([x, y, z]) => [s * x * 0.94, y, z + x * 0.38]), k]);
+  return turn([...page(1), ...page(-1), ...slab([[0.02, -1.35], [0.16, -1.22], [0.3, -1.35], [0.3, 0.95], [0.02, 0.95]], 0.5, R, D)], -0.35, -0.3, 0.06);
+};
+
+/** Three paper dolls, what a shikigami was first cut as. */
+const dolls = () => turn([[-0.98, -0.12, 0.8, W, S, -0.35], [0.98, -0.12, 0.8, W, S, -0.35], [0, 0, 1.08, R, D, 0.25]].flatMap(([x, y, s, front, side, z]) => {
+  const at = (pts) => slab(pts.map(([a, b]) => [x + a * s, y + b * s]), 0.2, front, side).map(([a, b, c, k]) => [...[a, b, c].map(([p, q, r]) => [p, q, r + z]), k]);
+  return [
+    ...at([[-0.26, 0.86], [0, 0.6], [0.26, 0.86], [0.2, 1.14], [-0.2, 1.14]]),
+    ...at([[-0.72, 0.28], [-0.62, 0.02], [0.62, 0.02], [0.72, 0.28], [0.16, 0.62], [-0.16, 0.62]]),
+    ...at([[-0.5, -1.15], [0.5, -1.15], [0.24, 0.02], [-0.24, 0.02]]),
+  ];
+}), -0.12, -0.36, 0);
+
 function turn(tris, rx, ry, rz) {
   const c = Math.cos, s = Math.sin;
   const f = ([x, y, z]) => {
@@ -113,7 +138,7 @@ function facets(tris) {
 const key = ([a, b, c]) => a[0] + b[0] + c[0] + (a[1] + b[1] + c[1]) * 0.35;
 
 /** Where the thread is tied, in the units of the shape. */
-const TIE = { plane: [-0.55, -0.42], fox: [0.1, -0.86], prompt: [-0.95, -0.95], pause: [-0.6, -1.12] };
+const TIE = { plane: [-0.55, -0.42], fox: [0.1, -0.86], prompt: [-0.95, -0.95], pause: [-0.6, -1.12], bubble: [-0.8, -1.2], dolls: [-0.9, -0.98], book: [0.1, -1.2] };
 
 /* ---------- shaders ---------- */
 
@@ -255,7 +280,7 @@ export function scene(canvas, { still = false } = {}) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const meshV = vao(mesh, [["aPos", 3], ["aNor", 3], ["aCol", 3]], 9), lineV = vao(line, [["p", 2]], 2);
 
-  const shapes = Object.fromEntries(Object.entries({ fox, plane, prompt, pause }).map(([k, f]) => [k, facets(f())]));
+  const shapes = Object.fromEntries(Object.entries({ fox, plane, prompt, pause, bubble, dolls, book }).map(([k, f]) => [k, facets(f())]));
   const cur = shapes.plane.pos.slice(), col = shapes.plane.col.slice(), from = cur.slice(), fromCol = col.slice();
   const way = Array.from({ length: N }, () => {
     const a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), b = Math.random() * 6.283, y = Math.random() * 2 - 1, q = Math.sqrt(1 - y * y);

@@ -3,4 +3,4 @@
 set -e
 cd "$(dirname "$0")"
 bun build.ts
-wrangler-accounts --profile leeguooooo deploy "$@"
+wrangler-accounts --profile leeguooooo-oauth deploy "$@"

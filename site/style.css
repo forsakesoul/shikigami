@@ -101,6 +101,17 @@ dl div { padding: 15px 0; border-top: 1px solid rgb(255 246 227 / .35); }
 dt { font: 25px/1.25 var(--display); color: #ffc55c; }
 dd { margin: 3px 0 0; }
 
+.pair { gap: 12px; }
+.pair .me span { text-align: left; }
+.says + .chat { margin-top: 18px; transform-origin: top; }
+#voice .pair { min-height: 206px; }
+#people .pair { min-height: 150px; }
+.from { font-size: 14px; color: #4a5682; text-align: right; }
+.bar .soon { background: var(--gold); color: var(--deep); padding: 0 8px; }
+.says a { color: var(--cream); background: #0a1c55b0; padding: 7px 12px; font: 20px/1.3 var(--display); text-decoration: none; }
+.says a:hover { background: var(--red); }
+.says button[aria-pressed="true"] { background: var(--cream); color: var(--navy); }
+
 /* the sheet at the end */
 #dawn { margin-bottom: 12vh; }
 #dawn h2 { font-size: clamp(64px, min(10vw, 19vh), 170px); line-height: .98; }

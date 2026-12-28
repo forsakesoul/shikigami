@@ -24,7 +24,7 @@ function stage(jump) {
   paper?.[jump ? "jump" : "aim"]({ day, ...place });
   body.classList.toggle("night", day < 1.5);
   $("#clock").textContent = opening ? "18:42" : own ? (covered ? "18:43" : "08:30") : d.time;
-  $("#who").textContent = shape === "plane" ? words.you : words.on;
+  $("#who").textContent = day === 1 ? words.on : words.you;
 }
 
 function scrolled() {
@@ -70,6 +70,17 @@ for (const b of $$("[data-copy]")) b.addEventListener("click", async () => {
   catch { getSelection().selectAllChildren(code); return; }
   b.textContent = words.copied;
   setTimeout(() => { b.textContent = words.copy; }, 1600);
+});
+
+/* ---------- one message, several answers ---------- */
+
+for (const b of $$("[data-pick]")) b.addEventListener("click", () => {
+  const p = words[b.dataset.pick][+b.dataset.at], card = $("#" + b.dataset.pick + "-card");
+  for (const x of $$("button", b.parentElement)) x.setAttribute("aria-pressed", String(x === b));
+  $("[data-who]", card).textContent = p.who; $("[data-reply]", card).textContent = p.say;
+  if (p.ask) $("[data-ask]", card).textContent = p.ask;
+  if (!still) card.animate([{ transform: "perspective(900px) rotateX(-70deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
+  paper?.burst();
 });
 
 /* ---------- a chat with yourself ---------- */

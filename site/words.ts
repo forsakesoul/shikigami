@@ -4,13 +4,30 @@ const doc = (name: string) => `${GH}/blob/main/docs/${name}`;
 
 export const zh = {
   lang: "zh-CN", other: "en/", otherLang: "en", otherName: "English", root: "./", path: "",
-  title: "式神 Shikigami · 随时有事，帮你顶一下",
-  description: "用你自己的飞书和微信账号代答，接着你手上的事做。你一开口，就还给你。跑在你自己的电脑上，MIT 开源。",
+  title: "式神 Shikigami · 替你回话，像你说话",
+  description: "学你亲手打的消息，知道对面是领导、同事还是下属，用你自己的飞书和微信账号代答。你一开口，就还给你。跑在你自己的电脑上，MIT 开源。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
-  h1: "随时有事<br>帮你顶一下", lead: "用你自己的账号，接着你手上的事做。你一开口，就还给你。",
+  h1: "替你回话<br>像你说话", lead: "学你平时怎么打字，知道对面是领导、同事还是下属。你一开口，就还给你。",
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。值班代答需要一台不休眠的 Mac。",
+
+  voiceH: "读起来<br>就是你写的", voiceP: "没人想收到一段一看就是 AI 写的回复。",
+  voiceAsk: "导出是不是又挂了", note: "示意",
+  voice: [
+    { who: "别的 AI", say: "您好！感谢您的反馈。关于您提到的导出异常，我已了解相关情况，将尽快为您跟进处理，请您耐心等待～" },
+    { who: "式神", say: "没挂 是分页那块，还在修" },
+  ],
+
+  peopleH: "对领导和对同事<br>不是一种说法", peopleP: "你跟谁是什么关系，它记着。",
+  people: [
+    { who: "领导", ask: "导出那个现在什么情况？", say: "接口做好了，分页还有个问题在修，修好之前先不上线" },
+    { who: "同事", ask: "导出那个现在什么情况", say: "接口好了 分页还没修完，你先别接" },
+    { who: "下属", ask: "导出那个我现在能接着做吗？", say: "分页还没修完，先别往下做，免得返工" },
+  ],
+
+  memoryH: "你记过的事<br>它也记得", memoryP: "和 use 家族连着：记忆、微信、邮件、浏览器。",
+  memorySoon: "开发中", memoryAsk: "测试环境的域名是啥来着", memoryFrom: "上周记的", memorySay: "test.example.com 上周换过，旧的别用了",
 
   coverH: "一句话交出去<br>一句话拿回来", coverP: "在飞书里发给自己就行。点下面几句试试，天色会跟着变。",
   selfChat: "发给自己", demo: "网页演示，不会发出真消息",
@@ -68,13 +85,30 @@ export const zh = {
 
 export const en: typeof zh = {
   lang: "en", other: "../", otherLang: "zh-CN", otherName: "中文", root: "../", path: "en/",
-  title: "Shikigami · Covers for you whenever something comes up",
-  description: "It answers Lark and WeChat from your own accounts and picks up what you were doing. Say a word, and it is yours again. Runs on your own computer, MIT licensed.",
+  title: "Shikigami · Answers for you, sounds like you",
+  description: "It learns from messages you typed, knows your boss from your teammate, and answers Lark and WeChat from your own accounts. Say a word, and it is yours again. Runs on your own computer, MIT licensed.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
-  h1: "Step away<br>It covers for you", lead: "It works from your own accounts and picks up what you were doing. Say a word, and it is yours again.",
+  h1: "Answers for you<br>Sounds like you", lead: "It learns how you type and knows your boss from your teammate. Say a word, and the chat is yours again.",
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a Mac that stays awake.",
+
+  voiceH: "It reads<br>as if you wrote it", voiceP: "Nobody wants a reply that is obviously AI.",
+  voiceAsk: "is the export down again", note: "Illustration",
+  voice: [
+    { who: "Any AI", say: "Hello! Thank you for reaching out. I understand your concern regarding the export and will look into it as soon as possible. I appreciate your patience!" },
+    { who: "Shikigami", say: "not down, it's the paging. still on it" },
+  ],
+
+  peopleH: "Your boss and your peer<br>get different words", peopleP: "It remembers what people are to you.",
+  people: [
+    { who: "Boss", ask: "Where are we with the export?", say: "The API is done. One paging bug is still being fixed, and we hold the release until then." },
+    { who: "Colleague", ask: "where are we with the export", say: "api's done, paging isn't. don't hook it up yet" },
+    { who: "Report", ask: "Can I carry on with the export?", say: "Paging isn't fixed yet. Hold off for now so you don't do it twice" },
+  ],
+
+  memoryH: "What you noted<br>it remembers", memoryP: "Tied into the use family: memory, WeChat, mail, browser.",
+  memorySoon: "In the works", memoryAsk: "what was the domain of the test environment", memoryFrom: "noted last week", memorySay: "test.example.com, it changed last week. don't use the old one",
 
   coverH: "One line hands over<br>One line takes back", coverP: "Send it to yourself in Lark. Try the lines below and watch the sky.",
   selfChat: "Message to yourself", demo: "A demo on this page. Nothing is sent",
