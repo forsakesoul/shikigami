@@ -43,6 +43,7 @@ import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
 import { openAsks, pollAsks, standing } from "./oncall-ask.ts";
+import { carry, clear, notices, tell, toSelf } from "./notify.ts";
 import { settings, wishes } from "./oncall-delegate.ts";
 import { pollDelegates } from "./oncall-deputy.ts";
 import { freeHand, given } from "./oncall-mandate.ts";
@@ -173,6 +174,11 @@ export function receiverRunning(dir = home()): boolean {
     lock.close();
   }
 }
+
+/** On-call cannot go on in this chat without the user. */
+const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || (status === "unread" && scope === "person");
+/** So many looks without Lark, some two minutes, before the user hears of it. */
+const CUT_OFF = 27;
 
 export class Desk {
   db: Database;
@@ -642,7 +648,7 @@ export class Desk {
           this.event(r.target.chat, status, r.run || r.previous);
         r.why = why;
         if (this.trial()) { /* the user answers anyway */ }
-        else if (status === "review" || why === "open" || why === "look" || (status === "unread" && r.target.scope === "person"))
+        else if (needsUser(status, why, r.target.scope))
           this.set("alert:" + r.target.chat, {
             name: r.target.name,
             why,
@@ -664,26 +670,32 @@ export class Desk {
     if (!row) return;
     const a = JSON.parse(row.v);
     const lang = localeOf(this.get("locale"));
-    if (a.owner !== this.api.identity()) return;
+    if (a.owner !== this.plan()?.owner) return;
     if (await this.settled(row.k.slice(6), a)) {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
     }
-    await this.api.get(
-      "im",
-      "+messages-send",
-      "--user-id",
-      a.owner,
-      "--text",
-      typeof a.text === "string" ? a.text
-        : a.why === "unread" || a.why === "open" || a.why === "look" || a.why === "paused"
-        ? reasons[lang][a.why as Reason] + " · " + a.name
-        : copy[lang].alert + " · " + a.name + (a.why ? "\n" + reasons[lang][a.why as Reason] : ""),
-      "--idempotency-key",
-      a.id,
-    );
+    const chat = row.k.slice(6), why = reasons[lang][a.why as Reason], look = a.why === "unread" || a.why === "open" || a.why === "look" || a.why === "paused";
+    const { desk, id } = this.whose(chat);
+    await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : ""), {
+      ...(a.why === "paused" ? { tier: "fyi" } : { id: "chat:" + chat, tier: "fault" }), title: a.name, body: typeof a.text === "string" ? a.text : why || copy[lang].alert,
+      group: "chat:" + chat, open: chat === "wechat:login" ? { page: "home" } : { chat: id, app: desk.app },
+    });
     this.toldUser(row.k.slice(6), a.why);
     this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
+  }
+  /** The chat an alert is about: one of WeChat has that in front. */
+  private whose(chat: string): { desk: Desk; id: string } {
+    const other = chat.startsWith("wechat:") ? this.others.find((d) => d.app === "wechat") : undefined;
+    return other ? { desk: other, id: chat.slice(7) } : { desk: this, id: chat };
+  }
+  /** Takes back what was told about chats that go on, and about WeChat once somebody is signed in. */
+  private settleNotices() {
+    for (const n of notices(this)) {
+      if (n.tier !== "fault" || !n.id.startsWith("chat:") || n.over) continue;
+      const { desk, id } = this.whose(n.id.slice(5)), r = desk.get<State | null>("room:" + id);
+      if (id === "login" ? !desk.get("asked-login") : !r || !needsUser(r.status, r.why, r.target.scope)) clear(this, n.id);
+    }
   }
   /** Nothing to tell the user any more: the chat's session deals with it, or they know. */
   protected async settled(chat: string, a: { name: string; why?: string }): Promise<boolean> {
@@ -778,17 +790,7 @@ export class Desk {
       text = c.invalid + "\n" + c.help;
     }
     if (showMenu) return menu(this, lang, text);
-    if (this.api.identity() !== this.api.owner) throw Error("Lark login changed");
-    await this.api.get(
-      "im",
-      "+messages-send",
-      "--user-id",
-      this.api.owner,
-      "--text",
-      text,
-      "--idempotency-key",
-      hash(m.message_id!).slice(0, 32),
-    );
+    await toSelf(this, text, hash(m.message_id!).slice(0, 32));
   }
   private people?: People;
   private jotted?: string;
@@ -802,8 +804,7 @@ export class Desk {
       const got = selfNote(this.people, x.content!, localeOf(this.get("locale")), this.jotted);
       if (!got) continue;
       this.jotted = got.undo;
-      if (this.api.identity() !== this.api.owner) throw Error("Lark login changed");
-      await this.api.get("im", "+messages-send", "--user-id", this.api.owner, "--text", got.say, "--idempotency-key", hash("jot" + x.message_id!).slice(0, 32));
+      await toSelf(this, got.say, hash("jot" + x.message_id!).slice(0, 32));
       return x.message_id;
     }
     return undefined;
@@ -1550,6 +1551,7 @@ export class Desk {
     this.api.owner = this.plan().owner;
     await this.control();
     await this.alerts();
+    this.settleNotices();
     await pollDelegates(this);
     await pollAsks(this);
     for (const desk of [this, ...this.others]) settleReleases(this, desk);
@@ -1582,6 +1584,7 @@ export class Desk {
     this.set("started", now());
     this.event("", "online");
     const bar = watchBar(this);
+    let cut = 0;
     const monitor = async () => {
       while (!this.stopping) {
         this.set("heartbeat", now());
@@ -1594,12 +1597,18 @@ export class Desk {
         }
         this.listenToPoller();
         bar();
-        this.observe(
-          !this.isDeaf() &&
+        const good = !this.isDeaf() &&
           !this.get("commandError") &&
           !this.get("error") &&
-          now() - (this.get<number>("lastPoll") || 0) < 90000,
-        );
+          now() - (this.get<number>("lastPoll") || 0) < 90000;
+        this.observe(good);
+        cut = good ? 0 : cut + 1;
+        const w = copy[localeOf(this.get("locale"))];
+        try {
+          if (good) clear(this, "lark");
+          else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
+          await carry(this);
+        } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);
         await Bun.sleep(4500);
       }

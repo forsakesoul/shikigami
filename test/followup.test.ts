@@ -14,6 +14,7 @@ import { Desk } from "../src/platforms/lark/oncall.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { control } from "../src/platforms/lark/routing.ts";
 import { readState, updateState } from "../src/wake.ts";
+import { notices } from "../src/platforms/lark/notify.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -22,6 +23,7 @@ const lin: Target = { chat: "oc_lin", scope: "person", peer: "ou_lin", name: "Li
 const t = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m).getTime();
 const NOON = t(23, 12); // a Wednesday
 const before = process.env.OCS_HOME;
+const mentioned = () => notices(desk).filter((n) => n.tier === "fyi").map((n) => n.text);
 let desk: Desk, chat: LarkMessage[], sent: { chat: string; text: string; key: string }[], told: string[], woken: { to: string; text: string }[], wake: string | null, prompts: string[], reply: object | string, state: string, mails: number, onSend: () => void;
 const write = (id: string, from: string, content: string, at: number, over: object = {}) => chat.unshift({ message_id: id, chat_id: lin.chat, msg_type: "text", content, time: at, sender: { id: from, name: from.slice(3), sender_type: "user" }, ...over } as LarkMessage);
 const get = (id = "1") => desk.get<Followup>("follow:" + id)!;
@@ -93,7 +95,8 @@ test("nothing is asked that is settled already; the user hears why", async () =>
   reply = { decision: "answered", why: "Lin wrote yesterday that it is merged", text: null, beyond: false, over: true };
   await round(t(24, 9));
   expect(sent).toEqual([]);
-  expect(told).toEqual(["Did not ask Lin: they answered already · Lin wrote yesterday that it is merged"]);
+  expect(told).toEqual([]); // nothing to do about it: only on the Mac
+  expect(mentioned()).toEqual(["Did not ask Lin: they answered already · Lin wrote yesterday that it is merged"]);
   expect(woken[0]!.text).toContain("was not asked");
   expect(get().state).toBe("done");
 });
@@ -174,8 +177,8 @@ test("no answer: the user is reminded once, nobody is asked again, and it ends",
   await run(t(24, 12));
   expect(told).toEqual([]);
   await run(t(24, 13, 10)); await run(t(24, 15)); await run(t(25, 10)); await run(t(26, 10));
-  expect(told).toHaveLength(1);
-  expect(told[0]).toContain("Lin has not answered yet");
+  expect(mentioned()).toHaveLength(1);
+  expect(mentioned()[0]).toContain("Lin has not answered yet");
   await run(t(27, 10));
   expect(get()).toMatchObject({ state: "done", result: "quiet" });
   expect(sent).toHaveLength(1);
@@ -192,7 +195,7 @@ test("asked again only when the user wants that, a day apart, with an end", asyn
   }
   expect(sent).toHaveLength(4);
   expect(prompts[1]).toContain("owner, sent by this follow-up");
-  expect(told).toHaveLength(1); // after the last one
+  expect(mentioned()).toHaveLength(1); // after the last one
   expect(note(desk, { target: lin, time: "明早九点", wish: "好了没，没回就再问" }, NOON).chase).toBe(3);
 });
 
@@ -326,7 +329,7 @@ test("the session is gone: the chat's own session, else the user, with a new ses
   desk.set("session:oc_lin", { block: "b", id: "bbbb0002-0000-4000-8000-000000000000" });
   await run(t(24, 9, 4));
   expect(woken.map((w) => w.to)).toEqual([S, "claude-bbbb0002"]);
-  expect(told[0]).toContain("Lin answered:\nYes");
+  expect(mentioned()[0]).toContain("Lin answered:\nYes");
   expect(desk.get("open:oc_lin")).toMatchObject({ name: "Lin" });
 });
 

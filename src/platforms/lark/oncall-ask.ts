@@ -10,14 +10,18 @@ import { canWait, dmWake } from "../../wake.ts";
 import { verdict } from "./verdict.ts";
 import { textHash } from "./sent-log.ts";
 import { postponed } from "./oncall-later.ts";
-import { delegateWords, still, type Asked, type By } from "./oncall-delegate.ts";
+import { alive, asleep, choice, gist, noticeOf, plain, raise, reached, startApp, tell, toSelf } from "./notify.ts";
+import { delegateWords, isGrave, still, type Asked, type By } from "./oncall-delegate.ts";
 import { active, digest, end, freeWords, grant, isFree, isStop, mandateWords, setFree } from "./oncall-mandate.ts";
 
+export { asleep, tell };
 export type Ask = {
   id: string;
   /** The session that waits. */
   owner: string;
   text: string;
+  /** The same in one sentence, by the session: for a notification. */
+  short?: string;
   at: number;
   /** The message in Lark; absent when it could not be sent and only the tab shows the request. */
   message?: string;
@@ -76,7 +80,7 @@ export type Ask = {
   tried?: number;
 };
 const OPEN_MS = 3 * 86_400_000, KEEP_MS = 14 * 86_400_000, AGAIN_MS = 60_000, TRIES = 10;
-export const MAX_ASK = 1000;
+export const MAX_ASK = 1000, MAX_SHORT = 80;
 /** The user is at the Mac: how long the notification there has before Lark. */
 const MAC_MS = 5 * 60_000, LARK_TRIES = 5;
 /** One message for single requests in this time; what comes meanwhile is listed in the next one. Longer while the last one is unanswered. */
@@ -141,7 +145,7 @@ export const toChat = (title: string, l: Locale): string => words[l].message(tit
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; phone?: Ask["phone"]; mandate?: Ask["mandate"] };
+export type About = { short?: string; readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; phone?: Ask["phone"]; mandate?: Ask["mandate"] };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
@@ -151,7 +155,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   if (!desk.plan()) throw Error("On-call is not set up: ask the user in this session");
   const same = openAsks(desk).find((a) => a.owner === owner && a.text === body && a.follow === about.follow);
   if (same) return same;
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}) };
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}) };
   // A yes from here does not lift a check of the host, so what the host stopped always goes to the user.
   const own = about.readOnly === true && !about.blocked && !about.relayed && to === undefined;
   if (to === undefined && stands(desk, owner, about, at)) {
@@ -162,51 +166,61 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   if (about.final && !about.blocked && to === undefined && isFree(desk, at)) { save(desk, { ...a, left: true }); return { ...a, left: true }; }
   if (own) a.offer = true;
   const single = !p && !to && !about.follow && !about.mandate && !about.blocked && !own;
-  if (single && (!due(desk, at) || asleep(at))) { save(desk, { ...a, pooled: true }); return { ...a, pooled: true }; }
+  if (single && (!due(desk, at) || asleep(at, desk))) { save(desk, { ...a, pooled: true }); return { ...a, pooled: true }; }
   save(desk, a); // on the tab from here on, also when Lark is out of reach
-  if (!p && (await desk.present().catch(() => false))) {
-    // Before the notification: whatever happens to this process, the service has it.
-    const kept = desk.db.transaction(() => {
-      const now = desk.get<Ask>("ask:" + a.id)!;
-      if (now.state !== "open") return false;
-      save(desk, { ...now, lark: { at: at + MAC_MS, key: randomUUID() } });
-      if (single) desk.set("asked-at", at); // what comes next is listed, as after a message
-      return true;
-    }).immediate();
-    if (kept && !(await ring(desk, a))) desk.db.transaction(() => { const now = desk.get<Ask>("ask:" + a.id)!; if (now.lark) save(desk, { ...now, lark: { ...now.lark, at } }); }).immediate();
-    return desk.get<Ask>("ask:" + a.id)!;
-  }
+  if (!p && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
   try {
-    const me = desk.plan().owner;
-    if (desk.api.identity() !== me) throw Error("Lark login changed");
-    const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", alone(a, lang(desk)), "--idempotency-key", randomUUID());
-    if (typeof sent?.message_id === "string") {
-      a.message = sent.message_id;
+    const message = await toSelf(desk, alone(a, lang(desk)));
+    if (message !== undefined) {
+      a.message = message;
       const now = desk.get<Ask>("ask:" + a.id);
-      save(desk, { ...now!, message: a.message, shown: [{ id: sent.message_id }] }); // may have been answered on the tab meanwhile
+      save(desk, { ...now!, message, shown: [{ id: message }] }); // may have been answered on the tab meanwhile
       if (single) desk.set("asked-at", at);
     }
-  } catch { /* the tab shows it */ }
-  void ring(desk, a);
+  } catch { if (choice(desk).decide !== "off") raise(desk, notice(a.id, at)); /* the Mac has it, and the tab */ }
   return a;
+}
+/** Requests come up on the Mac first: the user is there, or wants nothing in Lark. */
+const atTheMac = async (desk: Desk): Promise<boolean> => !choice(desk).lark || (await desk.present().catch(() => false));
+const notice = (id: string, at: number) => ({ id: "ask:" + id, tier: "decide" as const, title: "", text: "", at, open: { page: "home" as const, ask: id } });
+/** Shows them there. The service has the time for Lark before that, whatever happens to this process. */
+async function showFirst(desk: Desk, ids: string[], at: number, again = false): Promise<void> {
+  const { lark, decide } = choice(desk);
+  desk.db.transaction(() => {
+    for (const id of ids) {
+      const now = desk.get<Ask>("ask:" + id)!;
+      if (now.state !== "open") continue;
+      save(desk, { ...now, ...(again ? { later: undefined, again: at } : {}), pooled: false, lark: lark ? { at: at + MAC_MS, key: randomUUID() } : undefined });
+      if (decide !== "off") raise(desk, notice(id, at));
+      if (listed(now)) desk.set("asked-at", at); // what comes next is listed, as after a message
+    }
+  }).immediate();
+  if (decide !== "off" && !alive(desk)) await startApp(desk, at).catch(() => {});
 }
 /** Sends to Lark what nobody answered at the Mac. No second notification. */
 async function sendLate(desk: Desk, at: number): Promise<void> {
-  const me = desk.plan().owner;
-  for (const a of openAsks(desk).filter((x) => x.lark !== undefined && x.lark.at <= at)) {
-    const { lark } = a;
-    // By now it is night: it comes with the list in the morning, like all that can wait.
-    if (listed(a) && asleep(at)) { change(desk, a.id, (now) => ({ ...now, lark: undefined, pooled: true })); continue; }
-    if (desk.api.identity() !== me) return;
-    const tries = (lark!.tries ?? 0) + 1;
-    if (!change(desk, a.id, (now) => ({ ...now, lark: { ...lark!, at: at + AGAIN_MS, tries } }))) continue; // answered a moment ago
-    // The same key again after a failure or a restart: Lark does not show it twice.
-    const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", alone(a, lang(desk)), "--idempotency-key", lark!.key).catch(() => undefined), id = sent?.message_id;
-    if (typeof id === "string") {
+  const missed = (a: Ask) => a.lark!.tries === undefined && noticeOf(desk, "ask:" + a.id) !== undefined && reached(desk, "ask:" + a.id, at) === "failed";
+  const me = desk.plan().owner, late = openAsks(desk).filter((x) => x.lark !== undefined && (x.lark.at <= at || missed(x)));
+  // By now it is night: it comes with the list in the morning, like all that can wait.
+  const wait = asleep(at, desk) ? late.filter(listed) : [], go = late.filter((a) => !wait.includes(a)), some = go.filter(listed).slice(0, LISTED);
+  for (const a of wait) change(desk, a.id, (now) => ({ ...now, lark: undefined, pooled: true }));
+  if (go.length === 0 || desk.api.identity() !== me) return;
+  const tried = (a: Ask) => { const lark = a.lark!, tries = (lark.tries ?? 0) + 1; return change(desk, a.id, (now) => ({ ...now, lark: { ...lark, at: at + AGAIN_MS, tries } })) ? tries : undefined; };
+  const stop = (a: Ask, tries: number) => { if (tries >= LARK_TRIES) change(desk, a.id, (now) => ({ ...now, lark: undefined })); }; // the tab shows it
+  // The same key again after a failure or a restart: Lark does not show it twice.
+  if (some.length > 1) {
+    const counts = some.map((a) => ({ a, tries: tried(a) })).filter((x) => x.tries !== undefined);
+    if (counts.length > 0 && !(await sendList(desk, counts.map((x) => desk.get<Ask>("ask:" + x.a.id)!), at, false, some[0]!.lark!.key).catch(() => false))) for (const x of counts) stop(x.a, x.tries!);
+  }
+  for (const a of some.length > 1 ? go.filter((x) => !listed(x)) : go) {
+    const tries = tried(a);
+    if (tries === undefined) continue; // answered a moment ago
+    const id = await toSelf(desk, alone(a, lang(desk)), a.lark!.key).catch(() => undefined);
+    if (id !== undefined) {
       const now = desk.get<Ask>("ask:" + a.id)!;
       save(desk, { ...now, lark: undefined, message: id, shown: [{ id }] });
       if (listed(a)) desk.set("asked-at", at);
-    } else if (tries >= LARK_TRIES) change(desk, a.id, (now) => ({ ...now, lark: undefined })); // the tab shows it
+    } else stop(a, tries);
   }
 }
 /** Changes a request that is still open. */
@@ -216,10 +230,16 @@ const change = (desk: Desk, id: string, to: (now: Ask) => Ask): boolean => desk.
   save(desk, to(now));
   return true;
 }).immediate();
-/** A message to oneself makes no sound. False when the notification could not be shown. */
-async function ring(desk: Desk, a: Ask): Promise<boolean> {
-  const l = lang(desk);
-  return process.platform === "darwin" && null !== await desk.exec("osascript", "-e", "on run a", "-e", "display notification (item 1 of a) with title (item 2 of a)", "-e", "end run", a.text.replace(/\s+/g, " ").slice(0, 180), (a.phone ? phoneWords[l] : a.mandate ? mandateWords[l] : words[l]).told);
+const yours: Record<Locale, string> = { zh: "要你定", en: "your decision", ja: "判断待ち", es: "decides tú" };
+/** Title and text of the notification for a request. */
+export function noticeText(a: Ask, name: string, l: Locale): { title: string; text: string } {
+  if (a.phone) return { title: phoneWords[l].told, text: a.phone.name };
+  return { title: name + " · " + yours[l], text: a.message_for || a.follow ? plain(a.text) : a.short ? plain(a.short) : gist(a.text) };
+}
+/** May the notification itself take a yes? Only if it says all there is, and nothing about it is risky or hard to undo. */
+export function yesAtOnce(a: Ask): boolean {
+  if (a.state !== "open" || a.phone || a.mandate || a.final || a.blocked || a.to || a.left || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
+  return (a.short !== undefined && !a.message_for && !a.follow) || a.text.replace(/\s+/g, " ").trim().replace(/[。；;.]$/, "") === noticeText(a, "", "en").text.replace(/[。；;.]$/, "");
 }
 /** The message for one request. */
 function alone(a: Ask, l: Locale): string {
@@ -229,8 +249,6 @@ function alone(a: Ask, l: Locale): string {
 
 /** Requests that are listed together: not those with an answer of their own kind. */
 const listed = (a: Ask) => !a.to && !a.phone && !a.message_for && !a.follow && !a.mandate && !a.blocked && !a.offer && !a.left;
-/** What can wait does not ring at night. A request for a mandate does: with it the work goes on. */
-export const asleep = (at: number): boolean => { const h = new Date(at).getHours(); return h >= 23 || h < 8; };
 const due = (desk: Desk, at: number): boolean => at - (desk.get<number>("asked-at") ?? 0) >= (openAsks(desk).some((a) => listed(a) && a.message && !a.later) ? UNANSWERED_MS : POOL_MS);
 const pool: Record<Locale, { title: (n: number) => string; how: string; part: (n: number) => string }> = {
   zh: { title: (n) => "🙋 有 " + n + " 件事等你决定", how: "👍 全部同意，👎 全部不同意。只同意几件，就回复编号，比如「1 3」，没写到的算不同意。都不急就回「明早再说」。", part: (n) => "（用户回复的是一条汇总，你的是第 " + n + " 件）" },
@@ -241,23 +259,24 @@ const pool: Record<Locale, { title: (n: number) => string; how: string; part: (n
 /** Lists what waits in one message, with what an earlier one showed and nobody answered. */
 async function sendPool(desk: Desk, at: number): Promise<void> {
   const waits = openAsks(desk).filter((a) => listed(a) && !a.later), me = desk.plan().owner;
-  if (!waits.some((a) => a.pooled) || !due(desk, at) || asleep(at) || at - (desk.get<number>("pool-tried") ?? 0) < 5 * 60_000 || desk.api.identity() !== me) return;
+  if (!waits.some((a) => a.pooled) || !due(desk, at) || asleep(at, desk) || at - (desk.get<number>("pool-tried") ?? 0) < 5 * 60_000 || desk.api.identity() !== me) return;
   desk.set("pool-tried", at); // a send that failed may have arrived
   // Those that nobody has seen come first, should there be too many.
+  if (await atTheMac(desk)) return showFirst(desk, waits.filter((a) => a.pooled).slice(0, LISTED).map((a) => a.id), at);
   await sendList(desk, [...waits.filter((a) => a.pooled), ...waits.filter((a) => !a.pooled)].slice(0, LISTED).sort((a, b) => a.at - b.at), at);
 }
 /** One message for these; true when it went out. */
-async function sendList(desk: Desk, now: Ask[], at: number, again = false): Promise<boolean> {
-  const l = lang(desk), me = desk.plan().owner, one = now.length === 1;
+async function sendList(desk: Desk, now: Ask[], at: number, again = false, key?: string): Promise<boolean> {
+  const l = lang(desk), one = now.length === 1;
   const text = one ? [alone(now[0]!, l)]
     : [pool[l].title(now.length), ...now.flatMap((a, i) => ["", "【" + (i + 1) + "】" + a.owner, a.text, ...marks(a, l)]), "", pool[l].how];
-  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", text.join("\n"), "--idempotency-key", randomUUID());
-  if (typeof sent?.message_id !== "string") return false;
+  const message = await toSelf(desk, text.join("\n"), key);
+  if (message === undefined) return false;
   if (now.some(listed)) desk.set("asked-at", at);
   desk.db.transaction(() => {
     for (const [i, { id }] of now.entries()) {
       const a = desk.get<Ask>("ask:" + id)!; // may have been answered on the tab meanwhile
-      save(desk, { ...a, ...(again ? { later: undefined, again: at } : {}), pooled: false, lark: undefined, message: sent.message_id, shown: [...(a.shown ?? (a.message ? [{ id: a.message }] : [])), { id: sent.message_id, ...(one ? {} : { n: i + 1 }) }] });
+      save(desk, { ...a, ...(again ? { later: undefined, again: at } : {}), pooled: false, lark: undefined, message, shown: [...(a.shown ?? (a.message ? [{ id: a.message }] : [])), { id: message, ...(one ? {} : { n: i + 1 }) }] });
     }
   }).immediate();
   return true;
@@ -277,8 +296,9 @@ async function askAgain(desk: Desk, at: number): Promise<void> {
   const due = openAsks(desk).filter((a) => a.later !== undefined && a.later <= at);
   if (due.length === 0 || at - (desk.get<number>("again-tried") ?? 0) < 5 * 60_000 || desk.api.identity() !== desk.plan().owner) return;
   desk.set("again-tried", at); // a send that failed may have arrived
+  if (await atTheMac(desk)) { await showFirst(desk, due.map((a) => a.id), at, true); return desk.set("again-tried", 0); }
   const lists = due.filter(listed).slice(0, LISTED);
-  for (const some of [...(lists.length > 0 ? [lists] : []), ...due.filter((a) => !listed(a)).map((a) => [a])]) if (await sendList(desk, some, at, true)) void ring(desk, some[0]!);
+  for (const some of [...(lists.length > 0 ? [lists] : []), ...due.filter((a) => !listed(a)).map((a) => [a])]) await sendList(desk, some, at, true);
   if (!openAsks(desk).some((a) => a.later !== undefined && a.later <= at)) desk.set("again-tried", 0);
 }
 /** The numbers in a reply that is nothing but numbers and a yes. */
@@ -287,12 +307,6 @@ function numbers(said: string): number[] | undefined {
   return /^\d{1,2}(?: +\d{1,2})*$/.test(rest) ? rest.split(/ +/).map(Number) : undefined;
 }
 
-/** One line for the user, in Lark and as a notification. Nothing to answer. */
-export async function tell(desk: Desk, text: string): Promise<void> {
-  const me = desk.plan()?.owner;
-  if (me && desk.api.identity() === me) await desk.api.get("im", "+messages-send", "--user-id", me, "--text", text, "--idempotency-key", randomUUID()).catch(() => {});
-  if (process.platform === "darwin") await desk.exec("osascript", "-e", "on run a", "-e", "display notification (item 1 of a) with title (item 2 of a)", "-e", "end run", text.slice(0, 180), "Shikigami");
-}
 export type Stop = "loop" | "limit" | "row" | "idle";
 const stops: Record<Locale, Record<Stop, (t: string) => string>> = {
   zh: { loop: (t) => "「" + t + "」里只有 AI 在互相回，已经 10 个来回，先停了。群里有人说句话就恢复。", limit: (t) => "「" + t + "」一小时内发满了你设的条数，先停了，过一会儿自动恢复。不想限制，跟会话说一声「不限条数」。", row: (t) => "「" + t + "」里连着发了 10 条，先停了。你在群里说句话就恢复。", idle: (t) => "「" + t + "」7 天没动静，会话不再跟进。要继续，跟会话说一声重新跟进。" },
@@ -300,7 +314,7 @@ const stops: Record<Locale, Record<Stop, (t: string) => string>> = {
   ja: { loop: (t) => "「" + t + "」で AI 同士の応答が 10 往復続いたため、送信を止めました。誰かが発言すると再開します。", limit: (t) => "「" + t + "」は設定した 1 時間の上限に達しました。しばらくすると自動で再開します。", row: (t) => "「" + t + "」に 10 件続けて送ったため止めました。グループで発言すると再開します。", idle: (t) => "「" + t + "」は 7 日間動きがなく、フォローを終了しました。続ける場合はセッションに伝えてください。" },
   es: { loop: (t) => "En " + t + " solo se respondían IA entre sí (10 turnos): el envío se ha parado. Sigue cuando escriba una persona.", limit: (t) => "Se agotó el límite por hora que pusiste en " + t + ". El envío sigue solo dentro de un rato.", row: (t) => "Se enviaron 10 mensajes seguidos a " + t + ": el envío se ha parado. Escribe algo allí y sigue.", idle: (t) => "Sin actividad en " + t + " durante 7 días: la sesión ya no lo sigue. Dile a la sesión si debe continuar." },
 };
-export const tellStop = (desk: Desk, title: string, why: Stop): Promise<void> => tell(desk, "⚠️ " + stops[lang(desk)][why](title));
+export const tellStop = (desk: Desk, title: string, why: Stop): Promise<void> => tell(desk, "⚠️ " + stops[lang(desk)][why](title), { tier: why === "loop" || why === "row" ? "fault" : "fyi", title, open: { page: "chats" } });
 
 const HOLD_MS = 86_400_000;
 /** May this message go out? "go" once after the user's yes to exactly this text; otherwise it is put to the user. */
@@ -363,7 +377,7 @@ export async function object(desk: Desk, id: string, by: By, said?: string, at =
   await dm(desk, a.owner, a.begun
     ? { zh: "式神：" + a.by?.name + " 同意过的事（" + a.id + "），" + by.name + " 现在反对" + why.zh + "你已经动手了，马上停在安全的地方，不要再往下做，在自己的会话里告诉用户做到哪一步、怎么撤回。用户也收到了通知，等用户定。事情是：\n" + about, en: "Shikigami: " + by.name + " now objects to your request " + a.id + ", which " + a.by?.name + " had agreed to" + why.en + "You have begun: stop where it is safe, go no further, and tell the user in your session how far it is and how to undo it. The user was told too and decides. It is about:\n" + about }
     : { zh: "式神：" + a.by?.name + " 同意过的事（" + a.id + "），" + by.name + " 反对" + why.zh + "先不要做，之前那次同意作废，已经转去问用户本人，用户答了会再叫醒你。如果其实已经动手，马上停下，在自己的会话里告诉用户。事情是：\n" + about, en: "Shikigami: " + by.name + " objects to your request " + a.id + ", which " + a.by?.name + " had agreed to" + why.en + "Do not do it: that yes no longer counts. The user is asked now, and their answer wakes you. If you have begun after all, stop at once and tell the user in your session. It is about:\n" + about });
-  if (a.begun) await tell(desk, delegateWords[lang(desk)].late(by.name ?? "", a.text.slice(0, 200), said?.slice(0, 200)));
+  if (a.begun) await tell(desk, delegateWords[lang(desk)].late(by.name ?? "", a.text.slice(0, 200), said?.slice(0, 200)), { tier: "fault", title: by.name ?? a.owner, open: { session: a.owner } });
 }
 /** What somebody added after the answer. It changes nothing that is recorded; the session has to read it. */
 export const tellLate = (desk: Desk, a: Ask, name: string, said: string): Promise<boolean> => dm(desk, a.owner, {
@@ -454,7 +468,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
         if (v !== null) decide(desk, a.id, v, "lark", undefined, at, always && v === "yes");
       } catch { /* next look */ }
     }
-    for (const x of put.values()) await tell(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n));
+    for (const x of put.values()) await toSelf(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n)).catch(() => {}); // they wrote there
   }
   for (const a of all(desk)) {
     if (a.state === "open") continue;

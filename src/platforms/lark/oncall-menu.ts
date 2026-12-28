@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import { copy, render, type Locale } from "./oncall-view.ts";
 import type { Target } from "./oncall-policy.ts";
 import { absentTap, type AbsentAction } from "./oncall-absent.ts";
 import { canWait } from "../../wake.ts";
 import { goneWord, leftIn } from "./left.ts";
+import { toSelf } from "./notify.ts";
 
 const labels = {
   zh: {
@@ -167,17 +167,7 @@ export async function menu(
   ].join("\n");
   if (desk.api.identity() !== p.owner) return;
   desk.set("menu", null);
-  const msg = await desk.api.get(
-    "im",
-    "+messages-send",
-    "--user-id",
-    p.owner,
-    "--text",
-    text,
-    "--idempotency-key",
-    randomUUID(),
-  );
-  const id = msg?.message_id;
+  const id = await toSelf(desk, text);
   if (!id) return;
   for (const [emoji_type] of buttons) {
     const added = await desk.api.get(

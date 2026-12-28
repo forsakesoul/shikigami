@@ -269,7 +269,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       live: pidsLive, start: startOf, blockOf: rexBlockOf, tab: member === undefined ? undefined : readTabs(env)[member.owner]?.name, exec,
       move: (a, b) => moveGroup(chat, a, b, env),
       held: { list: () => (receiverRunning() ? heldDrafts(new Desk(), chat) : []), drop: () => { if (receiverRunning()) dropDrafts(new Desk(), chat); } },
-      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text), say: (line) => console.log(line),
+      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), tell: (text) => tell(new Desk(), text, { tier: "fault", title: member?.title ?? chat, open: { page: "chats" } }), say: (line) => console.log(line),
     };
   };
   if (sub === "party" && rest[0] === "fresh") {

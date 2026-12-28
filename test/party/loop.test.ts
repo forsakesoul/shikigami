@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { tellStop } from "../../src/platforms/lark/oncall-ask.ts";
 import { OncallApi } from "../../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../../src/platforms/lark/oncall.ts";
+import { notices } from "../../src/platforms/lark/notify.ts";
 import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
 import { mark } from "../../src/platforms/lark/mark.ts";
 import { partyCommand, partyNoteText } from "../../src/platforms/lark/party/cli.ts";
@@ -102,7 +103,7 @@ test("#63: alerts from a bot are news, not a conversation", async () => {
   expect(party(readState(g.env)).turns?.[CHAT]).toBeUndefined();
 });
 
-test("#63: the user is told in Lark when it stops, also when a membership ran out", async () => {
+test("#63: the user is told when it stops, also when a membership ran out", async () => {
   const g = group({ keep: false });
   g.tick(PARTY_IDLE_MS + 1);
   await g.poll();
@@ -114,8 +115,10 @@ test("#63: the user is told in Lark when it stops, also when a membership ran ou
   desk.exec = async () => "";
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
   desk.set("locale", "zh");
+  desk.set("notify", { from: 0, to: 0 }); // at any hour
   for (const why of ["loop", "limit", "row", "idle"] as const) await tellStop(desk, "联调群", why);
-  expect(out).toHaveLength(4);
+  expect(out).toHaveLength(2); // the two that something is wrong with
+  expect(notices(desk).filter((n) => n.tier === "fyi")).toHaveLength(2);
   expect(out.every((a) => a[a.indexOf("--user-id") + 1] === ME && a[a.indexOf("--text") + 1]!.includes("「联调群」"))).toBeTrue();
   desk.db.close();
 });
