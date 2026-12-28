@@ -120,6 +120,10 @@ test("through wechat-use: only the named chat is asked for, and what on-call sen
   wechat.ready();
   await api.say(CHAT, "好的，明天见 0");
   befriend(desk, he, true);
+  desk.set("paused", Date.now());
+  await wechat.study(desk);
+  expect(ran.filter((a) => a[0] === "history")).toEqual([]);
+  desk.set("paused", null);
   await wechat.study(desk);
   expect(ran.filter((a) => a[0] !== "send").map((a) => a.slice(0, 2))).toEqual([["history", CHAT]]);
   expect(prompts[0]!.match(/"agent":true,"text"/g)).toHaveLength(1);

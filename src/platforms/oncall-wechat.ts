@@ -244,7 +244,8 @@ export class WechatDesk extends Desk {
   override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
   /** Reads the chats of those the user named for it, beside the answers. */
   async study(main: Desk): Promise<void> {
-    if (friends(main).length === 0) return;
+    // "Pause everything" holds for reading too.
+    if (friends(main).length === 0 || (main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null) return;
     if (!this.api.owner) this.ready();
     const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
     await befriended(main, reader);
