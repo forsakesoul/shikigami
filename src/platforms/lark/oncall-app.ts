@@ -95,6 +95,8 @@ export interface Deps {
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
+/** A time shown as hours and minutes: the minute by which it has come. */
+const clockMinute = (at?: number): string | undefined => (at === undefined ? undefined : iso(Math.ceil(at / 60_000) * 60_000));
 const iso = (at: unknown): string | undefined => (typeof at === "number" && at > 0 ? new Date(at).toISOString() : undefined);
 
 export class AppSession {
@@ -573,13 +575,16 @@ export class AppSession {
       const owner = x.owner ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
       const closed = tab?.gone === true && live === undefined;
       const state = x.priority === "manual" && !stopped.has(x.chat) ? (p.excluded.includes(x.chat) ? "held" : "yours") : closed ? "stuck" : "covered";
-      put(x.chat, x.name, x.scope, state, { followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
+      put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
     }
     for (const x of [...v.people, ...v.groups]) put(x.chat, x.name, x.scope, rooms.get(x.chat)?.status === "unread" ? "stuck" : "covered");
     for (const x of v.review) put(x.chat, x.name, x.scope, "stuck");
     // "Pause everything" remembers them; they go on together.
     for (const t of Object.values(paused?.targets ?? {})) if (!p.excluded.includes(t.chat)) put(t.chat, t.name, t.scope, "covered");
-    for (const x of v.manual) put(x.chat, x.name, x.scope, rooms.get(x.chat)?.status === "handoff" ? "yours" : held.has(x.chat) ? "held" : "off");
+    for (const x of v.manual) {
+      const state = rooms.get(x.chat)?.status === "handoff" ? "yours" : held.has(x.chat) ? "held" : "off";
+      put(x.chat, x.name, x.scope, state, state === "yours" ? { until: clockMinute(d.restsUntil(x.chat)) } : state === "held" ? { waiting: d.unanswered(x.chat) } : {});
+    }
     return [...out.values()];
   }
   /** The session the service opened for a covered chat. */

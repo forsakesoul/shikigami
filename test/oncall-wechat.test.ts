@@ -565,3 +565,35 @@ test.skipIf(process.platform !== "darwin")("shikigami wechat oncall status works
   expect(JSON.parse(r.stdout.toString())).toMatchObject({ error: setup.es.wechat, online: false, coverage: { mode: "standby" }, followups: { list: [] } });
   expect(JSON.parse(run(fake("", "错误：需要先激活订阅", 2)).stdout.toString()).error).toBe(setup.es.wechatTool("需要先激活订阅"));
 }, 60_000);
+
+test("in WeChat too: five minutes after the user's own message it goes on, and a message during a pause is told through Lark once", async () => {
+  await wechat.command("cover 小林");
+  const at = Date.now();
+  history = [row(301, "Looking", true)];
+  drafts(() => ({ reply: "Yes, it works again" }));
+  await scan();
+  expect(wechat.rooms()[0]!.status).toBe("handoff");
+  history = [row(302, "Is login back?"), ...history];
+  const reads = calls.length;
+  await scan();
+  expect(calls).toHaveLength(reads); // reading takes WeChat seconds
+  try {
+    setSystemTime(at + 6 * 60_000);
+    await scan(); await scan(); await scan();
+    expect(calls.filter((c) => c[0] === "send").map((c) => c[1])).toEqual(["--text=Yes, it works again"]);
+
+    const target = wechat.plan().targets[LIN]!, alert = () => desk.get<{ why: string; name: string } | null>("alert:wechat:" + LIN);
+    await perform(wechat, { do: "hold", target }, undefined);
+    const paused = Date.now();
+    history = [row(303, "Not for me"), row(304, "Yes, it works again", true)];
+    for (let i = 1; i < 6; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); }
+    expect(alert()).toMatchObject({ why: "paused", name: "微信 小林" });
+    const told: string[] = [];
+    desk.api.get = async (...args: string[]) => { told.push(args[args.indexOf("--text") + 1]!); return {} as never; };
+    await desk.alerts();
+    history = [row(305, "Hello?"), ...history];
+    for (let i = 6; i < 12; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); await desk.alerts(); }
+    expect(told).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 微信 小林"]);
+    expect(calls.filter((c) => c[0] === "send")).toHaveLength(1);
+  } finally { setSystemTime(); }
+});

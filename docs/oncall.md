@@ -44,9 +44,13 @@ Each chat has its own state:
 | 🟢 | Covered, or followed by its session. | |
 | 🟡 Paused | Stopped for now and remembered. | **Resume** |
 | ⚪ Turned off | Not covered any more, also when you cover all chats. | **Cover** |
-| Back with you | You wrote in the chat yourself. | **Resume** |
+| Back with you | You wrote in the chat yourself. | By itself five minutes after your last message, or **Resume** |
 
-Messages that arrive while a chat is paused, off or back with you are not answered later. **Pause everything** also pauses the groups that sessions follow. Resuming brings back the same chats. Stopping "cover all" goes back to the chats you had chosen before it. Turning off a group stops following it: you stay in the group and the session stays open.
+**When you write in a chat yourself**, on-call keeps quiet there for five minutes, counted from your last message, and then goes on. It answers what came in after your last message, and says nothing when there is nothing new. The tab and the app say when it goes on. To keep the chat to yourself for longer, use **Pause**.
+
+**A paused chat stays paused until you resume it.** When the other side of a direct chat writes meanwhile, on-call wakes the chat's session, which shows you a reply and sends nothing without your yes, also for people you trust. With no session running you get one message in Lark, and no more until you have answered. The tab and the app show how many messages have no answer. **Resume** goes on with what came in after the last message from your account.
+
+Messages that arrive during **Pause everything**, in a paused group or while a chat is off are not answered later, and nobody is told of them. **Pause everything** also pauses the groups that sessions follow. Resuming brings back the same chats. Stopping "cover all" goes back to the chats you had chosen before it. Turning off a group stops following it: you stay in the group and the session stays open.
 
 You can say how a chat should be answered, for example "only banter, joke back". Tell the chat's session, which passes it on with `shikigami lark oncall note <chat> '<text>'` (`wechat` for WeChat). The tab shows it as 📝 beside the name. It stays through a pause and when you write in the chat yourself. It goes when you turn coverage of the chat off. When on-call leaves a message without an answer, the tab says why. If the other side of a direct chat may still be waiting, it wakes the chat's session. With no session running, you get a message in Lark.
 
@@ -66,7 +70,7 @@ On a group that a session follows, **Show me first** makes every message of that
 Two more buttons beside a chat take you there:
 
 - **Session** opens the agent: the tab of the session that follows a group, or the [session for a covered chat](#a-session-for-each-chat-you-hand-over). If that one is closed, it opens again with its conversation.
-- **Lark** opens the chat in the Lark app. Send a message there to take the chat back.
+- **Lark** opens the chat in the Lark app. When you write there, on-call keeps quiet for five minutes.
 
 Switching to a tab in another Rex session needs Remote Control, in Rex Settings > General > Client Info.
 
@@ -281,7 +285,7 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - Before each reply Shikigami checks that the account and the recipient are still the same. With another account signed in, WeChat starts over on standby.
 - WeChat refuses to send while its window is in front. The reply waits, goes out once you switch to another window, and is given up after 30 minutes.
 - Pictures, voice messages, transfers and other messages that are not text wait for you. You are told in Lark, like about every chat that needs you.
-- Writing in the chat yourself hands it back to you. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
+- When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
 

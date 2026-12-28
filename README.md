@@ -30,7 +30,7 @@ You go into a meeting, to bed or on to something else, and Shikigami steps in. W
 
 - **Your own accounts.** It answers Lark and WeChat from the account you are signed in to. There is no bot to add to a group, and colleagues keep writing to you where they always do.
 - **You keep working the way you do.** Chats stay in Lark, code stays in Claude Code or Codex. When a colleague answers in the group, the coding session that asked wakes up and carries on with its context.
-- **Handing over and taking back are quick.** Send yourself `Shikigami cover Alex` in Lark, confirm, and it answers. Say something in that chat, and it is yours again.
+- **Handing over and taking back are quick.** Send yourself `Shikigami cover Alex` in Lark, confirm, and it answers. Say something in that chat, and it steps aside for five minutes. Pause the chat to keep it to yourself.
 - **You can see it work.** With [Rex](docs/oncall.md), a chat you hand over is a tab. Open it to see what is going on, or type into it. On-call also runs without Rex.
 - **It learns how you write and who does what.** Drafts follow [your chat style](docs/configuration.md#chat-style). It learns [duties](docs/oncall.md#who-does-what) from chats only if you turn that on, and uses only what you confirmed.
 - **Light to run.** One program on your own computer. It brings no model: replies and code are written by the AI tools you already have.
@@ -53,7 +53,7 @@ Send yourself `Shikigami` in Lark and tap a reaction below the menu: ☕ for a p
 | `Shikigami take back` | Stops everywhere and sends a handoff report |
 
 - **It looks at what was waiting.** Handing over one person or group opens a session in Rex. It checks the messages you had not answered and drafts replies for you to approve.
-- **Step in at any time.** Speak in a chat and it is yours again. A draft that has not been sent is cancelled.
+- **Step in at any time.** Speak in a chat and on-call keeps quiet there for five minutes after your last message, then goes on. A draft that has not been sent is cancelled. To keep the chat to yourself, pause it.
 - **It stops when unsure.** It can leave a message unanswered. If it cannot handle a message or confirm delivery, it pauses that chat until you look.
 - **Groups keep their agent.** A group followed by a coding session is still answered by that session. With all chats covered, on-call steps in if the session goes offline. Once it has been closed for about half an hour, Shikigami asks whether to choose another.
 - **The state is visible.** In Rex, the tab of a session that follows a group shows 🟢 following, 🔴 cut off or ⚪ no longer following. The on-call tab shows the service state and recent replies.
