@@ -50,7 +50,8 @@ import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
 import { orphaned, tellOrphans } from "./orphans.ts";
 import { lastWord, unpause } from "./unpause.ts";
-import { lastTyped, pickTopic, withReaders, type Room } from "./topic.ts";
+import { History } from "../../sessions/history.ts";
+import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
 import { noMark } from "../../mark.ts";
 import { larkArgs, recipientOf, unmark } from "./mark.ts";
@@ -58,6 +59,9 @@ import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { partyMessages } from "./party/i18n.ts";
+
+/** Kept: it reads of each transcript only what is new. */
+let past: History | undefined;
 
 export { codeStamp, legacyContent };
 /** Two misses in a row hand a group to on call; a health record counts for 90 s (routing.ts). */
@@ -123,7 +127,7 @@ export function larkWake(lang: Locale): WakeCli {
     },
     roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
     spawner: spawnerOf,
-    topic: async (env, m, typed, follower) => {
+    topic: async (env, m, typed, follower, chat) => {
       if (unmark(typed.content ?? "") !== (typed.content ?? "") || readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
       const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [follower], sure: true });
       if (live === null) return null;
@@ -131,7 +135,7 @@ export function larkWake(lang: Locale): WakeCli {
       for (const [address, owner] of live) { const cwd = places.get(address); if (cwd !== undefined && owner !== "") rooms.set(owner, { owner, cwd }); }
       const at = lastTyped(env);
       const own = live.get(follower.toLowerCase()) ?? follower, last = (owner: string) => at.get(owner.toLowerCase()) ?? 0, list = [...rooms.values()];
-      return withReaders(pickTopic([m.content ?? "", typed.content ?? ""], own, list, last, projectAliases(env)), messageTime(typed) ?? Date.now(), own, list, readState(env).readers?.[String(m.chat_id ?? typed.chat_id ?? "")] ?? {}, last, Date.now());
+      return withDoing(withReaders(pickTopic([m.content ?? "", typed.content ?? ""], own, list, last, projectAliases(env)), messageTime(typed) ?? Date.now(), own, list, readState(env).readers?.[chat] ?? {}, last, Date.now()), (owner) => { const d = (past ??= new History()).doing(owner); return d === undefined || d.stale ? undefined : d.text || d.title; });
     },
     about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.

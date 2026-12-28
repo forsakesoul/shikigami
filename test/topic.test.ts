@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { refused, handoffMessages } from "../src/platforms/lark/handoff.ts";
 import type { LarkMessage, LarkRun } from "../src/platforms/lark/chat.ts";
-import { lastTyped, pickTopic, projectName, type Room } from "../src/platforms/lark/topic.ts";
-import { pollOnce, readState, registerWatch, type Delivered, type PollDeps } from "../src/wake.ts";
+import { pass, passMessages } from "../src/platforms/lark/pass.ts";
+import { lastTyped, pickTopic, projectName, withDoing, withReaders, type Room } from "../src/platforms/lark/topic.ts";
+import { noteReader, pollOnce, readState, registerWatch, updateState, type Delivered, type PollDeps } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -24,12 +25,16 @@ function world(rooms = ROOMS, topics = true) {
     return { code: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "" };
   };
   let seen = 0;
-  const pick: PollDeps["topic"] = async (m, typed, follower) => pickTopic([m.content ?? "", typed.content ?? ""], follower, rooms, (o) => typedAt[o] ?? 0, {}, "/h");
+  const pick: PollDeps["topic"] = async (m, typed, follower, chatId) => withDoing(withReaders(pickTopic([m.content ?? "", typed.content ?? ""], follower, rooms, (o) => typedAt[o] ?? 0, {}, "/h"),
+    typed.time as number, follower, rooms, readState(env).readers?.[chatId] ?? {}, (o) => (typedAt[o] ? T0 - 60_000 + typedAt[o]! : 0), clock), (o) => (o === OTTER ? "mending the login page" : undefined));
   const put = (from: string, id: string, content: string, reply_to?: string) => { chat.push({ message_id: id, chat_id: CHAT, content, message_position: String(chat.length + 1), msg_type: "text", time: clock, sender: { id: from, name: from === ME ? "leo" : "mia", sender_type: "user" }, ...(reply_to ? { reply_to } : {}) } as unknown as LarkMessage); };
   return {
     env, woken, codes: (l: Delivered[]) => { codes = l; },
     /** The listing leaves out what came before now. */
     forget: () => { seen = chat.length; },
+    reads: (owner: string) => updateState(env, (s) => noteReader(s, CHAT, owner, clock)),
+    pass: (id: string, from: string, to: string) => pass(id, to, undefined, { env, run, self: ME, me: [from], live: async () => new Map(rooms.map((r) => [r.owner, r.owner])), deliver: async (owner, text) => { woken.push({ owner, text }); return 0; },
+      follows: () => undefined, forget: () => () => {}, stopped: () => false, say: () => {}, T: passMessages("en") }),
     types: (id: string, content: string) => put(ME, id, content), says: (id: string, content: string, to?: string) => put(MIA, id, content, to),
     sends: (owner: string, id: string, content: string, to?: string) => { put(ME, id, content, to); registerWatch({ id, chat: CHAT, as: "user", owner, ttlMs: 24 * HOUR, chatWide: false, sent: true, position: chat.length }, env, clock); },
     round: async (ms = 5_000) => {
@@ -190,4 +195,82 @@ test("the last time the user typed in a session, without what they typed", () =>
   writeFileSync(join(dir, ".claude", "history.jsonl"), [{ display: "a", timestamp: 5, sessionId: "BBBB0002-1" }, { display: "b", timestamp: 9, sessionId: "bbbb0002-1" }, { display: "c", timestamp: 7, sessionId: "bbbb0003-1" }].map((x) => JSON.stringify(x)).join("\n") + "\n{torn");
   expect([...lastTyped({ HOME: dir })]).toEqual([[BIRD, 9], [BIRD2, 7]]);
   expect(lastTyped({ HOME: join(dir, "none") }).size).toBe(0);
+});
+
+test("#201: nothing is named, but one other session read the chat: it gets what answers the user's own words", async () => {
+  const w = world();
+  w.sends(SHOP, "om_shop1", "please link your account again");
+  await w.round();
+  w.types("om_hand1", "does the login page load now?");
+  await w.round();
+  w.reads(OTTER);
+  w.says("om_m1", "it does");
+  w.says("om_m2", "a bit slow though");
+  expect(await w.round()).toEqual([OTTER, OTTER]);
+  expect(w.woken[0]!.text).toContain("wrote something new");
+  expect(w.woken[0]!.text).toContain("quoting nothing");
+  expect(w.woken[0]!.text).not.toContain("answered your Lark message");
+  expect(w.woken[0]!.text).toContain("the only session that read this chat");
+});
+
+test("#201: two sessions read it, or the one that follows it did too: that one is told whom to ask and what they do", async () => {
+  for (const both of [[OTTER, BIRD], [OTTER, SHOP]]) {
+    const w = world();
+    w.sends(SHOP, "om_shop1", "please link your account again");
+    await w.round();
+    w.types("om_hand1", "does it load now?");
+    await w.round();
+    for (const o of both) w.reads(o);
+    w.says("om_m1", "it does");
+    expect(await w.round()).toEqual([SHOP]);
+    expect(w.woken[0]!.text).toContain("quoting nothing");
+    expect(w.woken[0]!.text).toContain(OTTER + " (riverotter: mending the login page)");
+    expect(w.woken[0]!.text).toContain("shikigami lark pass om_m1 --to ");
+  }
+});
+
+test("#201: after one pass the talk goes along, also once the other session has answered, until the first one writes", async () => {
+  const w = world();
+  w.sends(SHOP, "om_shop1", "please link your account again");
+  await w.round();
+  w.types("om_hand1", "does it load now?");
+  w.says("om_m1", "it does");
+  await w.round();
+  await w.pass("om_m1", SHOP, OTTER);
+  w.says("om_m2", "but slowly");
+  await w.round();
+  await w.round(1_000);
+  w.sends(OTTER, "om_otter1", "how slowly?", "om_m1");
+  w.says("om_m3", "ten seconds");
+  await w.round();
+  expect(w.woken.map((x) => x.owner)).toEqual([SHOP, OTTER, OTTER, OTTER]);
+  expect(w.woken[2]!.text).toContain("passed to you");
+  await w.round(1_000);
+  w.sends(SHOP, "om_shop2", "and the account?");
+  w.says("om_m4", "linked");
+  await w.round();
+  expect(w.woken.at(-1)!.owner).toBe(SHOP);
+  expect(w.woken).toHaveLength(5);
+});
+
+test("#201: a quote still goes to the session that is quoted, after a pass too", async () => {
+  const w = world();
+  w.sends(SHOP, "om_shop1", "please link your account again");
+  w.types("om_hand1", "does it load now?");
+  w.says("om_m1", "it does");
+  await w.round();
+  await w.pass("om_m1", SHOP, OTTER);
+  w.says("om_m2", "linked", "om_shop1");
+  await w.round();
+  expect(w.woken.at(-1)!.owner).toBe(SHOP);
+  expect(w.woken.at(-1)!.text).toContain("answered your Lark message om_shop1");
+});
+
+test("#201: who read a chat is kept for a day, and only for chats that somebody follows", () => {
+  const w = world();
+  w.reads(OTTER);
+  expect(readState(w.env).readers ?? {}).toEqual({});
+  w.sends(SHOP, "om_shop1", "hello");
+  updateState(w.env, (s) => { noteReader(s, CHAT, BIRD, T0 - 25 * HOUR); noteReader(s, CHAT, OTTER, T0); });
+  expect(readState(w.env).readers).toEqual({ [CHAT]: { [OTTER]: T0 } });
 });

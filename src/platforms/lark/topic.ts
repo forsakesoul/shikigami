@@ -64,6 +64,12 @@ export function withReaders(t: Topic, at: number, follower: string, rooms: reado
   return { ...t, likely: [...near, ...lately].slice(0, 3).map(as) };
 }
 
+/** Says of each session that a message could be for what it works on; without it when that cannot be told. */
+export function withDoing(t: Topic, doing: (owner: string) => string | undefined): Topic {
+  const say = (x: Maybe): Maybe => { let d: string | undefined; try { d = doing(x.owner); } catch { /* by its project then */ } return d ? { ...x, doing: d } : x; };
+  return { ...t, others: t.others.map(say), ...(t.likely ? { likely: t.likely.map(say) } : {}) };
+}
+
 const TAIL = 2_000_000;
 /** When the user last typed in each Claude Code session, by address. Only times and session ids are taken from the history. */
 export function lastTyped(env: NodeJS.ProcessEnv): Map<string, number> {

@@ -210,7 +210,10 @@ export function follow(state: WakeState, chat: string, owner: string, now: numbe
 /** Whose the talk is that goes on, unless a session wrote there since. */
 const goesOn = (state: WakeState, chat: string, now: number) => {
   const t = state.topics?.[chat];
-  return t !== undefined && now - t.at < TOPIC_MS && !Object.values(state.senders ?? {}).some((s) => s.chat === chat && s.got !== true && s.at > t.at) ? t : undefined;
+  if (t === undefined) return undefined;
+  // What that session answered itself keeps the talk going.
+  const since = Object.values(state.senders ?? {}).filter((s) => s.chat === chat && s.got !== true && s.at > t.at), theirs = (o: string) => o.toLowerCase() === t.owner.toLowerCase();
+  return since.every((s) => theirs(s.owner)) && now - Math.max(t.at, ...since.map((s) => s.at)) < TOPIC_MS ? t : undefined;
 };
 /** Another session goes on for `from`, in one chat or (undefined) in all of them. The messages that changed hands. */
 export function moveSenders(state: WakeState, chat: string | undefined, from: string, to: string): string[] {
@@ -540,7 +543,7 @@ export interface PollDeps {
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   /** Whose a message of a direct chat is that answers `typed`, a message sent from the user's account without a session on
    * record. null: an agent sent that after all, or nobody can tell. */
-  topic?: (message: Message, typed: Message, follower: string) => Promise<Topic | null>;
+  topic?: (message: Message, typed: Message, follower: string, chat: string) => Promise<Topic | null>;
   /** Need not interrupt a session that is at work. */
   patient?: (message: Message, watch: Watch) => boolean;
   /** A line to add to the wake of a direct chat, once per session and chat; `turns`: messages in this talk so far. */
@@ -784,7 +787,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   };
   /** A direct chat holds several matters: what the user began there by hand is for the session that works on it. */
   const byTopic = async (state: WakeState, m: Message, w: Watch, typed: Message): Promise<"done" | "retry"> => {
-    const t = await deps.topic!(m, typed, w.owner).catch(() => null), chat = w.chat, id = String(m.message_id);
+    const t = await deps.topic!(m, typed, w.owner, w.chat).catch(() => null), chat = w.chat, id = String(m.message_id);
     if (t === null) return wake(m, w, false);
     // Named nothing: it goes on with the matter before, unless a session wrote there since.
     const before = t.owner === undefined && t.stays !== true && t.others.length === 0 ? goesOn(state, chat, now()) : undefined;

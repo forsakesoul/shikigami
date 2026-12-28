@@ -111,7 +111,7 @@ export interface WakeCli {
   patient?: import("./wake.ts").PollDeps["patient"];
   aside?: import("./wake.ts").PollDeps["aside"];
   /** Whose a message is that answers something typed by hand. */
-  topic?: (env: NodeJS.ProcessEnv, message: Message, typed: Message, follower: string) => Promise<import("./wake.ts").Topic | null>;
+  topic?: (env: NodeJS.ProcessEnv, message: Message, typed: Message, follower: string, chat: string) => Promise<import("./wake.ts").Topic | null>;
   /** What is known about who wrote. */
   about?: (env: NodeJS.ProcessEnv, message: Message, told: readonly string[], watch: Watch) => { lines: string[]; tells: string[] };
   grouped?: import("./wake.ts").PollDeps["grouped"];
@@ -644,7 +644,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         try {
           const report = await pollOnce({
             env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
-            topic: cli.topic && ((m, typed, follower) => cli.topic!(env, m, typed, follower)),
+            topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
             text,
             deliver,
             context: (owner) => claudeMemory(owner, env), about: cli.about && ((m, told, w) => cli.about!(env, m, told, w)),
