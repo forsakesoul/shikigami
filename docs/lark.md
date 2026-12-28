@@ -87,11 +87,28 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
    adds one line with its address and says to check whose the message is before answering.
 
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
-A chat that no watch and no group follows any more is not read, so an answer there wakes nobody.
+A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.
 A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.
 
 For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
 `lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
+
+### Late answers in a direct chat
+
+The watch ends a day after the last answer. For seven days after a session sent something in a direct chat, the poller still
+looks for an answer there. Every ten minutes it asks for one list of the chats, sorted by activity, and reads only those that
+moved up, at most six. A chat is also read when the list has said nothing new about it for six hours.
+
+- **What counts.** A quote of the session's message, or the first thing the other side says after the newest message sent there.
+  Several messages in a row make one wake.
+- **What does not.** Anything after that first answer, unless it quotes. Anything at all once you or a session wrote there after it,
+  after `--once` was used up, or after `unwatch`.
+- **Left alone:** chats that on-call answers, that you paused, or that were handed over.
+- **The sender is closed.** Another running session that wrote in this chat within the seven days gets it, with a line that says so. If there
+  is none, nobody is woken and no session is opened; `shikigami lark status` shows it.
+
+An answer usually arrives within ten minutes. The list cannot show it when every chat above that one got a message too; it then
+takes up to six hours. Only chats whose watch ended with 0.50 or later are looked at.
 
 ## Pass on one message
 
