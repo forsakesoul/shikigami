@@ -48,7 +48,7 @@ Each chat has its own state:
 
 **When you write in a chat yourself**, on-call keeps quiet there for five minutes, counted from your last message, and then goes on. It answers what came in after your last message, and says nothing when there is nothing new. The tab and the app say when it goes on. To keep the chat to yourself for longer, use **Pause**.
 
-**A paused chat stays paused until you resume it.** When the other side of a direct chat writes meanwhile, on-call wakes the chat's session, which shows you a reply and sends nothing without your yes, also for people you trust. With no session running you get one message in Lark, and no more until you have answered. The tab and the app show how many messages have no answer. **Resume** goes on with what came in after the last message from your account.
+**A paused chat stays paused until you resume it.** When the other side of a direct chat writes meanwhile, on-call wakes the chat's session, which shows you a reply and sends nothing without your yes, also for people you trust. With no session running you get one message in Lark, and no more until you have answered. For a group that a session follows you can also type in that session that it goes on. The tab and the app show how many messages have no answer. **Resume** goes on with what came in after the last message from your account.
 
 Messages that arrive during **Pause everything**, in a paused group or while a chat is off are not answered later, and nobody is told of them. **Pause everything** also pauses the groups that sessions follow. Resuming brings back the same chats. Stopping "cover all" goes back to the chats you had chosen before it. Turning off a group stops following it: you stay in the group and the session stays open.
 
@@ -264,8 +264,8 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 | | On the Mac | When you are away |
 | --- | --- | --- |
 | **Your decision**: a session waits for a yes | comes up with a sound, and is taken away once you answered | Lark |
-| **Something broke**: on-call stopped, a sign-in expired, a message did not go out, a Douyin account has to sign in again | comes up with a sound, once, and is taken away when it works again | Lark |
-| **For your information**: somebody answered, a follow-up ended | only in Notification Center, without a sound | nothing |
+| **Something broke**: on-call stopped, a sign-in expired, a message did not go out, a Douyin account has to sign in again, a reply came for a session that is closed | comes up with a sound, once, and is taken away when it works again | Lark |
+| **For your information**: somebody answered, a follow-up ended, a session went on with a group you had paused | only in Notification Center, without a sound | nothing |
 
 - **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
@@ -419,7 +419,7 @@ No mark only leaves the words out. When somebody seriously asks whether an AI is
 
 Forgot the commands? Send just `Shikigami` or `式神` to yourself for the current scope and a short menu. You can also ask `Shikigami who are you covering?` or `式神现在接管了哪些群？`. Questions only display information.
 
-Send a status request to yourself in Lark, or run `shikigami lark oncall status` for JSON. The `coverage` object separates direct chats, groups, chats back with you, items awaiting review and independent Party or reply listeners. A conversation with both listeners appears once. A listener keeps its own routing even when on-call coverage is off. During global coverage, speaking yourself pauses the Party route in that group. Use `shikigami lark party resume oc_example` to restore it. An explicit per-chat exclusion takes precedence until you re-enable that chat. Under global coverage the names are conversations discovered since activation. New chats can still arrive. For long lists ask for the next page with `Shikigami status 2`.
+Send a status request to yourself in Lark, or run `shikigami lark oncall status` for JSON. The `coverage` object separates direct chats, groups, chats back with you, items awaiting review and independent Party or reply listeners. A conversation with both listeners appears once. A listener keeps its own routing even when on-call coverage is off. During global coverage, speaking yourself pauses the Party route in that group. Use `shikigami lark party resume oc_example` to restore it. An explicit per-chat exclusion takes precedence until you re-enable that chat, or tell the session that follows the group to go on. Under global coverage the names are conversations discovered since activation. New chats can still arrive. For long lists ask for the next page with `Shikigami status 2`.
 
 | Language | Help | Status | Cover a group | Cover all | Take back |
 | --- | --- | --- | --- | --- | --- |

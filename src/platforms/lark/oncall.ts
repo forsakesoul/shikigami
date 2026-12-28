@@ -62,7 +62,7 @@ import { confined, troubleOf } from "../../confined.ts";
 import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./routing.ts";
 import { handed, UNREAD_MS } from "./absent-holder.ts";
-import { canWait, deaf, handedTo, updateState, readState, type WakeState } from "../../wake.ts";
+import { canWait, deaf, handedTo, hangs, updateState, readState, type WakeState } from "../../wake.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { People } from "./people-view.ts";
 import { selfNote } from "./self-note.ts";
@@ -134,7 +134,7 @@ const EARLIER = 10, EARLIER_MS = 7 * 86_400_000;
 /** How long the rounds go by the last look at who is logged in. */
 const ACCOUNT_MS = 60_000;
 /** The poller has read nothing for this long: said as a fault. */
-const DEAF_MS = 3 * 60_000;
+const DEAF_MS = 3 * 60_000, KICK_MS = 10 * 60_000;
 /** Names of followed chats cost a request or two each. One that was not found is looked for again soon. */
 const NAME_MS = 6 * 3_600_000, NO_NAME_MS = 5 * 60_000;
 type Named = { name: string; at: number; by: string | undefined; session: string };
@@ -636,7 +636,7 @@ export class Desk {
     if (this.activeService) this.announce(next);
     updateState(process.env, (s) => {
       const c = control(s);
-      if (c) c.held = c.held.filter((x) => x !== chat);
+      if (c) { c.held = c.held.filter((x) => x !== chat); c.excluded = c.excluded.filter((x) => x !== chat); }
     });
   }
   rooms() {
@@ -1536,17 +1536,25 @@ export class Desk {
     this.set("lastPoll", now());
     this.set("error", null);
   }
-  /** Note for this minute whether on-call worked. */
   /** The groups that sessions follow are read by the poller, not here. Notes since when it reads nothing. */
   listenToPoller() {
     const quiet = this.app === "lark" && deaf(process.env, now()) && routes(this.wake()).some((x) => x.party);
     if (!quiet) { if (this.get("deaf")) this.set("deaf", null); } else if (!this.get("deaf")) this.set("deaf", now());
+    if (quiet && hangs(process.env, now()) && now() - (this.get<number>("poller-kick") ?? 0) > KICK_MS) void this.restartPoller();
+  }
+  /** launchd leaves a process alone that hangs. Null when it could not be started again. */
+  async restartPoller(): Promise<string | null> {
+    if (process.env.OCS_HOME) return null; // a home of its own has no service
+    this.set("poller-kick", now());
+    this.event("", "poller-restarted");
+    return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");
   }
   /** Reads nothing for minutes, which a restart or a short loss of the network does not explain. */
   isDeaf(): boolean {
     const since = this.get<number | null>("deaf");
     return !!since && now() - since > DEAF_MS;
   }
+  /** Note for this minute whether on-call worked. */
   observe(good: boolean) {
     const minute = Math.floor(now() / 60000);
     this.db.run(

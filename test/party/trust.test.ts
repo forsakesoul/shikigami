@@ -1,7 +1,7 @@
 // #5: a standing group counts sends per hour. #6: a trusted group has no loop guard and no commitment check,
 // and only the user at their own terminal can trust one.
 import { expect, test } from "bun:test";
-import { readState } from "../../src/wake.ts";
+import { clip, readState } from "../../src/wake.ts";
 import { ALL_WINDOW_MS, LOOP_LIMIT, beginSend, endSend, joinParty, party, partyNote, recordPromise, setLimit, setTrusted, type PartyMember } from "../../src/platforms/lark/party/party.ts";
 import { memberLine, partyCommand, partyNoteText, sendRefusals, type PartyCore } from "../../src/platforms/lark/party/cli.ts";
 import { partyMessages } from "../../src/platforms/lark/party/i18n.ts";
@@ -81,6 +81,15 @@ test("#6: the wake of a trusted group drops --ask; others keep it", () => {
   const trusted = partyNote(msg, { ...base, trusted: 1 }, "mention", T);
   expect(trusted).not.toContain("--ask and wait");
   expect(trusted).toContain("no --ask needed");
+});
+
+test("a wake keeps the message, however long the lines around it are: with no room left it once never ended", () => {
+  const T = partyNoteText("en"), long = "说明".repeat(600), base: PartyMember = { chat: CHAT, owner: OWNER, joined: 0, active: 0, tenant: T1 };
+  const msg = { message_id: "om_q00002", content: "修好了没 " + "很长的一条 ".repeat(200), origin: "[in reply to Ann: " + long + "]", sender: { id: "ou_x", name: "Ann" } } as never;
+  const note = partyNote(msg, base, "mention", { ...T, duties: long });
+  expect(note).toContain("修好了没");
+  expect(note).toEndWith(" …");
+  expect([clip("abc", 0), clip("abc", -50), clip("abc", 3)]).toEqual([" …", " …", "abc"]);
 });
 
 test("#6: party trust on needs the user's own terminal and the group name; off and log need neither", async () => {

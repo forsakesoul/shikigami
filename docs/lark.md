@@ -81,8 +81,8 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
    `shikigami lark unwatch` ended it. The session that follows the group does not get that message.
 2. **The session that has the chat**, when the sender is closed: two looks at least 20 seconds apart that miss it. The wake
    names the closed session and how to open it again (`shikigami open <id>`). In a group that on-call covers, on-call
-   answers if the group's own session is closed too. In a direct chat that nobody else watches, the wake is
-   stored for the sender, as before.
+   answers if the group's own session is closed too. When nobody else watches the chat, see
+   [below](#the-session-that-waits-is-closed).
 3. **The session that works on it**, in a direct chat, when the message answers something you typed there yourself. The message,
    or else what it answers, has to name exactly one project: the folder of a running session, or another name of that project
    in [who does what](oncall.md). Of several sessions there, the one you typed in last is woken. What comes in the next half
@@ -101,6 +101,20 @@ For the third step only the times and session ids of Claude Code's `history.json
 For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
 `lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
 
+### The session that waits is closed
+
+When an answer comes for a session that is not running any more (two looks at least 20 seconds apart):
+
+- **The session that opened it** with `ocs spawn` is woken instead. If that one is closed too, the one that opened that. From then
+  on it has the watches of this chat, and the wake says so and how to take over the rest.
+- **Nobody is left:** you are [told](oncall.md#notifications) as of a fault, on the Mac or in Lark: who wrote, how many messages, and
+  since when they wait. Messages of one minute are told together, and you are told once per chat. It is taken back when you
+  answer there or the session is open again. The messages also stay in the inbox of the closed session. This needs on-call set up.
+- `shikigami lark status` lists the watches of closed sessions apart from the others, and messages nobody has answered.
+- `shikigami lark watch --from <closed session> [--to <address>]` moves everything it waited for in one go, also direct chats that
+  were handed to it. The groups it follows stay: `party join --takeover`. A session that is still running can only give its
+  watches away itself.
+
 ### Late answers in a direct chat
 
 The watch ends a day after the last answer. For seven days after a session sent something in a direct chat, the poller still
@@ -113,7 +127,7 @@ moved up, at most six. A chat is also read when the list has said nothing new ab
   after `--once` was used up, or after `unwatch`.
 - **Left alone:** chats that on-call answers, that you paused, or that were handed over.
 - **The sender is closed.** Another running session that wrote in this chat within the seven days gets it, with a line that says so. If there
-  is none, nobody is woken and no session is opened; `shikigami lark status` shows it.
+  is none, the session that opened the closed one gets it, or else you are told, as [above](#the-session-that-waits-is-closed).
 
 An answer usually arrives within ten minutes. The list cannot show it when every chat above that one got a message too; it then
 takes up to six hours. Only chats whose watch ended with 0.50 or later are looked at.

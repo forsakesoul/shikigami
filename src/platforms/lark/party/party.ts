@@ -25,7 +25,7 @@ import type { DeskNote } from "../desk.ts";
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
 import { lateLine, sentAt } from "../../../local-time.ts";
-import { alsoHere, canWait, claimOf, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
 
@@ -341,12 +341,6 @@ export interface PartyNoteText {
 const BATCH_BYTES = 1350;
 const BATCH_ITEM_BYTES = 1200;
 
-function clip(text: string, bytes: number): string {
-  if (Buffer.byteLength(text) <= bytes) return text;
-  let s = text;
-  while (Buffer.byteLength(s) > bytes - 4) s = s.slice(0, Math.floor(s.length * 0.9));
-  return s + " …";
-}
 
 /** Several messages for us from one round in one group: one wake. Newest kept whole first; older ones beyond the
  * budget are counted, never silently left out. A single message keeps the one-message note. */
@@ -418,12 +412,8 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
   const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
   const group = member.title !== undefined ? member.title + " (" + member.chat + ")" : member.chat;
   const origin = originLine(message);
-  const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])], room = NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n"));
-  let content = plainText(message);
-  if (Buffer.byteLength(content) > room) {
-    while (Buffer.byteLength(content) > room - 4) content = content.slice(0, Math.floor(content.length * 0.9));
-    content += " …";
-  }
+  const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])];
+  const content = clip(plainText(message), Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n"))));
   return [
     (kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
     ...guidance(member, T, String(message.message_id), String(message.message_id), kind !== "message", brief),

@@ -1,6 +1,9 @@
 // Who sent it answers it (#151): a quote wakes the session that wrote the message, whoever follows the chat.
 import { expect, test } from "bun:test";
-import { larkWake, senderWaker } from "../src/platforms/lark/cli.ts";
+import { larkWake, senderWaker, takeWatches } from "../src/platforms/lark/cli.ts";
+import type { Say } from "../src/platforms/lark/notify.ts";
+import { orphaned, tellOrphans } from "../src/platforms/lark/orphans.ts";
+import { readSpawned } from "../src/wake-cli.ts";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { moveChat, refused, release, handoffMessages, targetOf } from "../src/platforms/lark/handoff.ts";
 import { pass, passMessages, type PassDeps } from "../src/platforms/lark/pass.ts";
@@ -24,7 +27,7 @@ const PARTY: Pick<PassDeps, "follows" | "forget"> = { follows: (s, chat) => part
 /** One chat and the rounds of the poller over it: the watches first, then the group, as in `serve`. */
 function world(mode: "group" | "p2p" = "group") {
   const env = { OCS_HOME: tempDir("owner-") }, chat: LarkMessage[] = [], topics = new Map<string, LarkMessage[]>(), woken: { owner: string; text: string }[] = [];
-  let clock = T0, live: string[] | null = [GROUP, SENDER, THIRD], codes: Delivered[] = [];
+  let spawners: Record<string, string> = {}, clock = T0, live: string[] | null = [GROUP, SENDER, THIRD], codes: Delivered[] = [];
   const all = () => [...chat, ...[...topics.values()].flat()];
   const run: LarkRun = async (args) => {
     const after = (name: string) => args[args.indexOf(name) + 1]!;
@@ -44,6 +47,8 @@ function world(mode: "group" | "p2p" = "group") {
   };
   return {
     env, chat, topics, woken, run, said, roster, now,
+    opened: (by: Record<string, string>) => { spawners = by; },
+    at: () => { const d = new Date(clock), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); },
     live: (list: string[] | null) => { live = list; }, codes: (list: Delivered[]) => { codes = list; },
     who: () => woken.map((w) => w.owner),
     join: (over: object = {}) => joinParty({ chat: CHAT, owner: GROUP, cursor: 0, tenant: null, keep: true, ...over }, env, clock),
@@ -53,7 +58,7 @@ function world(mode: "group" | "p2p" = "group") {
     partySend: (owner: string, id: string) => { said(id, "text of " + id, { sender: { id: ME, name: "leo", sender_type: "user" } }); endSend(CHAT, { id }, env, clock, owner); },
     round: async (ms = 1_000) => {
       clock += ms;
-      await pollOnce({ env, run, now, log, text, selfIds: ids, deliver, roster, allowWatch: cli.allowWatch, grouped: cli.grouped });
+      await pollOnce({ env, run, now, log, text, selfIds: ids, deliver, roster, spawner: async (o) => spawners[o], allowWatch: cli.allowWatch, grouped: cli.grouped });
       await pollParty({ env, run, now, log, text: partyNoteText("en"), selfUser: ME, selfBot: ids.bot, settleMs: 8_000, digestMs: 180_000, deliver, roster,
         toSender: senderWaker({ env, run, now, log, deliver, ids, text }, "en") });
     },
@@ -189,7 +194,125 @@ test("direct chat: the sender is closed, so the session there now gets it; with 
   alone.said("om_answer1", "yes", { reply_to: "om_sent1" });
   alone.live([]);
   await alone.round();
+  expect(alone.who()).toEqual([]); // missed once: look again first
+  await alone.round(20_000);
   expect(alone.who()).toEqual([SENDER]);
+});
+
+test("#200: the session that waits is closed: the one that opened it is woken and has the watches of this chat, also through a closed one in between", async () => {
+  const w = world("p2p");
+  w.opened({ [SENDER]: THIRD, [THIRD]: GROUP });
+  w.send(SENDER, "om_sent1");
+  updateState(w.env, (s) => { s.watches.push({ ...s.watches[0]!, id: "om_elsewhere", chat: "oc_other00001" }); });
+  w.said("om_answer1", "yes, it is on");
+  w.live([GROUP]);
+  await w.round();
+  expect(w.who()).toEqual([]);
+  await w.round(20_000);
+  expect(w.who()).toEqual([GROUP]);
+  expect(w.woken[0]!.text).toContain(SENDER + " waited for this and is closed");
+  expect(w.woken[0]!.text).toContain("lark watch --from " + SENDER + " --to " + GROUP);
+  expect(readState(w.env).watches.map((x) => [x.chat, x.owner])).toEqual([[CHAT, GROUP], ["oc_other00001", SENDER]]);
+  expect(w.refused(GROUP, "om_answer1")).toBeUndefined();
+  w.said("om_answer2", "one more thing", { reply_to: "om_sent1" });
+  await w.round();
+  expect(w.who()).toEqual([GROUP, GROUP]);
+  expect(w.woken[1]!.text).not.toContain("is closed");
+  expect(orphaned(readState(w.env))).toEqual([]);
+});
+
+test("#200: nobody is left: the user is told once for several messages, whose they are and since when they wait", async () => {
+  const w = world("p2p"), said: string[] = [], about: Say[] = [], cleared: string[] = [];
+  const tell = () => tellOrphans(w.env, "zh", w.now(), { tell: async (t, a) => { said.push(t); about.push(a); }, clear: (id) => { cleared.push(id); }, title: async () => null, log: () => {} });
+  w.send(SENDER, "om_sent1");
+  w.live([THIRD]);
+  w.said("om_a1", "在吗", { create_time: w.at() });
+  await w.round();
+  await w.round(20_000);
+  w.said("om_a2", "急");
+  await w.round();
+  await tell();
+  expect(said).toEqual([]); // more may follow
+  await w.round(9 * 60_000);
+  await tell();
+  await tell();
+  expect(said).toHaveLength(1);
+  expect(said[0]).toMatch(/karl 私聊里回了 2 条，还没人看。.*等了 (9|10) 分钟/);
+  expect(said[0]).toContain("接手 " + SENDER + " 盯的消息");
+  expect(about[0]).toMatchObject({ id: "unseen:" + CHAT, tier: "fault", title: "karl 的消息没人看", open: { chat: CHAT, app: "lark" }, who: KARL });
+  expect(w.who()).toEqual([SENDER, SENDER]); // also in its inbox, should it be opened again
+  expect(orphaned(readState(w.env))).toMatchObject([{ owner: SENDER, ids: ["om_a1", "om_a2"] }]);
+  w.said("om_a3", "?");
+  await w.round();
+  await tell();
+  expect(said).toHaveLength(1); // not for every message
+  await w.round(15 * 60_000);
+  await tell();
+  expect(said).toHaveLength(1);
+  expect(cleared).toEqual([]);
+  // The user answers: settled, and taken off the screen.
+  w.said("om_own", "来了", { sender: { id: ME, name: "leo", sender_type: "user" } });
+  await w.round();
+  expect(orphaned(readState(w.env))).toEqual([]);
+  await tell();
+  await tell();
+  expect(cleared).toEqual(["unseen:" + CHAT]);
+  // Later it can happen again.
+  w.said("om_a4", "还有一件事");
+  await w.round(); // the last look is long ago: look twice again
+  await w.round(20_000);
+  await w.round(60_000);
+  await tell();
+  expect(said).toHaveLength(2);
+  expect(said[1]).toContain("回了 1 条");
+});
+
+test("#200: a session that is back, a roster that cannot be read and a paused chat start nothing", async () => {
+  const w = world("p2p");
+  w.opened({ [SENDER]: GROUP });
+  w.send(SENDER, "om_sent1");
+  w.said("om_a1", "yes");
+  w.live([GROUP]);
+  await w.round();
+  w.live([GROUP, SENDER]);
+  await w.round(20_000);
+  expect(w.who()).toEqual([SENDER]);
+  expect(readState(w.env).missed).toEqual({});
+  w.live(null);
+  w.said("om_a2", "and?");
+  await w.round();
+  expect(w.who()).toEqual([SENDER, SENDER]);
+  w.live([GROUP]);
+  setAcks(CHAT, true, w.env);
+  w.said("om_a3", "收到");
+  await w.round();
+  await w.round(20_000);
+  expect(w.who()).toEqual([SENDER, SENDER]);
+  expect(orphaned(readState(w.env))).toEqual([]);
+});
+
+test("#200: watch --from moves everything one closed session waited for, not the groups it follows", async () => {
+  const w = world("p2p");
+  w.send(SENDER, "om_sent1");
+  w.send(SENDER, "om_sent2");
+  w.send(THIRD, "om_sent3");
+  joinParty({ chat: "oc_other00001", owner: SENDER, cursor: 0, tenant: null, keep: true }, w.env, T0);
+  noteWake(w.env, SENDER, "parked", w.now());
+  expect(takeWatches(w.env, SENDER, GROUP)).toEqual({ watches: 2, chats: [CHAT], groups: ["oc_other00001"] });
+  const s = readState(w.env);
+  expect(s.watches.map((x) => x.owner)).toEqual([GROUP, GROUP, THIRD]);
+  expect(s.senders!.om_sent1!.owner).toBe(GROUP);
+  expect(s.parked).toEqual({});
+  expect(party(s).members[0]!.owner).toBe(SENDER);
+  w.live([GROUP, THIRD]);
+  w.said("om_a1", "yes", { reply_to: "om_sent1" });
+  await w.round();
+  expect(w.who()).toEqual([GROUP]);
+});
+
+test("#200: who opened a session, from what ocs prints", () => {
+  expect([...readSpawned(JSON.stringify([{ address: "claude-BBBB0002", spawner: "claude-aaaa0001" }, { address: "codex-1" }]))]).toEqual([["claude-bbbb0002", "claude-aaaa0001"]]);
+  for (const out of [null, "", "{}", "usage"]) expect(readSpawned(out).size).toBe(0);
 });
 
 test("woken only for following the chat: other sessions that wrote there are named, and nothing is added when there are none", async () => {
