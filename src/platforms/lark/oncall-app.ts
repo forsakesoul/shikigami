@@ -15,7 +15,8 @@ import { pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { localeOf } from "../../i18n.ts";
-import { marks, toChat, waitsFor, type Ask } from "./oncall-ask.ts";
+import { decide, marks, toChat, waitsFor, type Ask } from "./oncall-ask.ts";
+import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Scope } from "./oncall-delegate.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { clockText, words as followWords } from "./followup.ts";
@@ -47,6 +48,12 @@ const LISTED = 1_000;
 
 /** Why nothing happened. The app has its own words for each. */
 type Code = "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure";
+const rewriteWords: Record<Locale, (card: string) => string> = {
+  zh: (c) => "先别发这条。按下面的资料重写一遍，再用同样的办法给我看。" + (c || "这个人的资料我刚清掉了，按不了解对方来写。"),
+  en: (c) => "Do not send this one. Write it anew by the notes below and show it to me the same way. " + (c || "I cleared the notes about this person: write as to somebody you do not know."),
+  ja: (c) => "これは送らないでください。次の情報に合わせて書き直し、同じ方法でもう一度見せてください。" + (c || "この人の記録は消したので、よく知らない相手として書いてください。"),
+  es: (c) => "No envíes este. Escríbelo de nuevo según estas notas y enséñamelo igual. " + (c || "Borré las notas de esta persona: escribe como a alguien que no conoces."),
+};
 class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
 
 /** Opens something on this Mac and changes nothing about on-call. */
@@ -54,7 +61,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -190,6 +197,18 @@ export class AppSession {
     return { sessions: [...ids].map((id) => { const l = live(id); return { id, name: this.sessionName(id), project: l?.project ?? "", open: l !== undefined, busy: l?.busy === true, canOpen: l !== undefined || tabs[id] !== undefined }; }),
       matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
   }
+  /** The other person of a direct Lark chat, as far as it is known here. */
+  private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? readState().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
+  /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
+  private async rewrite(id: string): Promise<object> {
+    const a = sessionAsks(this.desk).find((x) => x.id === id), who = a?.message_for && this.peerOf(a.message_for.chat);
+    if (!a || !who) throw new Refused("gone");
+    await this.allowed();
+    const l = localeOf(this.desk.get("locale")), line = cardLine(cardOf(traitsIn(this.desk.db), who, this.deps.now()), [], l);
+    if (!decide(this.desk, id, "words", "tab", rewriteWords[l](line), this.deps.now())) throw new Refused("gone");
+    this.changed();
+    return {};
+  }
   /** Whether the user's WeChat chat with somebody is read to learn about them. */
   private async study(key: string, on: boolean): Promise<object> {
     const wechat = this.desk.others.find((d) => d.app === "wechat");
@@ -243,6 +262,7 @@ export class AppSession {
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
+      if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
@@ -616,7 +636,7 @@ export class AppSession {
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
-        ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
+        ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web() } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),

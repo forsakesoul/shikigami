@@ -58,6 +58,7 @@ const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k lik
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 
+class Mixed extends Error {}
 /** Changes from the page, and taking them back while the app is open. */
 export class People {
   private changes: Change[] = [];
@@ -124,11 +125,25 @@ export class People {
   }
 
   /** A sentence of the user's, or several. What is not plain is left out and handed back. */
-  hear(text: string): { undo?: string; noted: Heard[]; unclear: string[] } {
+  /** `known`: from a note to oneself, where a sentence may mean something else: only about people that are known, and all of it or nothing. */
+  hear(text: string, known = false): { undo?: string; noted: Heard[]; unclear: string[] } {
     const parts = text.split(/[。；;\n]|(?<=[^\d])\.(?=\s|$)|[，,](?=[^，,]{1,20}(?:是我|坐我|和我|跟我|的(?:抖音|小红书|微信)))/u).map((s) => s.trim()).filter(Boolean).slice(0, 20), noted: Heard[] = [], unclear: string[] = [];
-    const { undo } = this.change(() => { for (const s of parts) { const got = this.one(s); if (got) noted.push(got); else unclear.push(s); } });
+    let undo: string | undefined;
+    try {
+      undo = this.change(() => {
+        for (const s of parts) { const got = known && !this.about(s) ? undefined : this.one(s); if (got) noted.push(got); else unclear.push(s); }
+        if (known && unclear.length > 0) throw new Mixed();
+      }).undo;
+    } catch (e) { if (!(e instanceof Mixed)) throw e; return { noted: [], unclear: parts }; }
     return { ...(noted.length ? { undo } : {}), noted, unclear };
   }
+  /** Does the sentence begin with somebody who is known, or with "I"? */
+  private about(s: string): boolean {
+    const t = key(s.replace(/^(?:飞书|微信|抖音|小红书|微博|lark|feishu|wechat|discord)\s*(?:里|上|里面)?的?\s*/iu, ""));
+    if (/^(?:我(?:调到|搬到|搬去|人在|常驻|是|做))/u.test(s)) return true;
+    return this.names().some((n) => key(n).length >= 2 && t.startsWith(key(n)));
+  }
+  private names(): string[] { return [...this.contacts(), ...metIn(this.desk.db), ...traitsIn(this.desk.db), ...facts(this.desk), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)].map((x) => x.name).filter((n) => n !== "me"); }
   /** Those of that name, the ones from Lark first. */
   private find(name: string, app?: AppName): { key: string; name: string } | "several" | undefined {
     const want = key(name), seen = new Map<string, string>();

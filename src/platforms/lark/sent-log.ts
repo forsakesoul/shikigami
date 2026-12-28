@@ -50,7 +50,7 @@ export function recordCall(env: NodeJS.ProcessEnv, args: readonly string[], outp
   recordSent(env, { ids: /"message_id"\s*:\s*"(om_[A-Za-z0-9]{1,128})"/.exec(output)?.slice(1, 2) ?? [], text });
 }
 
-export interface SentLog { since: number | null; has: (id: string, text: string, at: number | null) => boolean }
+export interface SentLog { since: number | null; has: (id: string, text: string, at: number | null) => boolean; /** An agent sent it, and it now says what no agent wrote: the user changed it. */ changed: (id: string, text: string) => boolean }
 
 export function readSent(env: NodeJS.ProcessEnv): SentLog {
   const ids = new Set<string>();
@@ -66,5 +66,5 @@ export function readSent(env: NodeJS.ProcessEnv): SentLog {
       if (r.h !== undefined) hashes.set(r.h, [...(hashes.get(r.h) ?? []), r.at]);
     } catch { /* blank or torn line */ }
   }
-  return { since, has: (id, text, at) => ids.has(id) || (at !== null && (hashes.get(textHash(text)) ?? []).some((t) => Math.abs(t - at) < HASH_WINDOW_MS)) };
+  return { since, has: (id, text, at) => ids.has(id) || (at !== null && (hashes.get(textHash(text)) ?? []).some((t) => Math.abs(t - at) < HASH_WINDOW_MS)), changed: (id, text) => ids.has(id) && !hashes.has(textHash(text)) };
 }

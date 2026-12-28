@@ -34,7 +34,8 @@ type webbing struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal("")}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal("")}
+	m.openCard = ""
 	t := m.T.Net
 	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, t.Sessions, t.Sources).Label(m.T.People) })
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
@@ -141,6 +142,8 @@ func (m *Model) note(a desk.Action) {
 				title = t.StudyOn
 			case a.Do == desk.NoteLearn:
 				title = t.StudyOff
+			case a.Do == desk.NoteRewrite:
+				title = t.Rewriting
 			case a.Do == desk.NoteUndo:
 				title = t.Undone
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
@@ -170,6 +173,14 @@ func (w *webbing) top() {
 		}
 	}
 	ui.TextInput(say).Placeholder(t.Say).OnSubmit(send).Label(t.Say).Disabled(w.locked).Style(s.Width(s.Fill), s.Height(36), s.FontSize(13))
+	// While the chats are read for the first time, something should move.
+	ui.Show(func() bool { l := w.snap.Get().Learning; return l.On && l.Total > 0 }, func() {
+		ui.Text(func() string {
+			l := w.snap.Get().Learning
+			known, all := w.progress()
+			return dotted(t.Progress(known, all), w.T.Reading(l.Done, l.Total))
+		}).Style(small, s.Padding(0, 4))
+	})
 	ui.For(func() []desk.Alike { return w.web().Asks }, func(x desk.Alike) string { return x.A + "|" + x.B }, func(x desk.Alike) {
 		ui.Row().Style(s.Padding(8, 10, 8, 14), s.Gap(8), s.Radius(10), s.Background(amberTint), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Text(t.Same(t.Apps[appOf(x.A)], x.Name, t.Apps[appOf(x.B)], x.Other)).Style(small, s.TextColor(s.Palette.Text), s.Grow(1), s.MinWidth(0))
@@ -180,6 +191,61 @@ func (w *webbing) top() {
 	ui.Row().Style(s.Gap(10), s.Wrap(true), s.NoShrink(true)).Children(func() {
 		ui.Segmented(w.circle, t.All, t.Work, t.Life, t.Fans).Label(t.All)
 		ui.SearchField(w.query).Placeholder(t.Search).Label(t.Search).Style(s.Height(30), s.Grow(1), s.MinWidth(180))
+	})
+}
+
+// progress is about how many of those from work something is noted.
+func (w *webbing) progress() (known, all int) {
+	for _, k := range w.web().People {
+		for _, x := range k.Sides {
+			if x.Circle != desk.Work {
+				continue
+			}
+			all++
+			if len(x.Parts)+len(x.Duties)+len(x.Tags) > 0 {
+				known++
+			}
+			break
+		}
+	}
+	return known, all
+}
+
+// basis is what a message to somebody is written by: where they are, and how
+// the user writes to them.
+func (m *Model) basis(key string) string {
+	t, x := m.T.Net, find(m.web().People, func(k desk.Known) bool { return k.Side(key).Key != "" }).Side(key)
+	var out []string
+	for _, what := range []string{"title", "city", "near", "tone"} {
+		p := x.Of(what)
+		if p.Text == "" {
+			continue
+		}
+		text := cmp.Or(map[string]map[string]string{"tone": t.Tones, "near": t.Place}[what][p.Text], p.Text)
+		if !p.Sure {
+			text = m.T.Guessed(text)
+		}
+		out = append(out, text)
+	}
+	if len(out) == 0 {
+		return t.WrittenBy + t.WrittenNone
+	}
+	return t.WrittenBy + dotted(out...)
+}
+
+// writtenBy is that line under a message that waits, with the way to change
+// it and to have the message written anew.
+func (m *Model) writtenBy(a desk.Ask) {
+	t := m.T.Net
+	ui.Row().Style(s.Padding(0, 16, 12, 60), s.Gap(4), s.Margin(-6, 0, 0, 0)).Children(func() {
+		ui.ButtonBase().Label(t.SeeCard).Tooltip(t.SeeCard).OnClick(func() {
+			m.openCard = find(m.web().People, func(k desk.Known) bool { return k.Side(a.Who).Key != "" }).ID
+			m.peopleTab.Set(0)
+			m.Go(pagePeople)
+		}).Style(s.MinWidth(0), s.Padding(3, 6), s.Radius(6), s.Hover(s.Background(quiet))).Children(func() {
+			ui.Text(func() string { return m.basis(a.Who) }).Style(small, oneLine)
+		})
+		button(t.Rewrite, nil, bare, func() { m.note(desk.Action{Do: desk.NoteRewrite, ID: a.ID}) }).Disabled(m.locked)
 	})
 }
 

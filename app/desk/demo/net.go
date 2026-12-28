@@ -202,6 +202,11 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		k.Sides = slices.DeleteFunc(k.Sides, func(y desk.Side) bool { return y.Key == a.ID })
 		k.Accounts = slices.DeleteFunc(k.Accounts, func(y desk.Handle) bool { return y.Key == a.ID })
 		x.People = append(x.People, desk.Known{ID: one.Key, Name: one.Name, Degree: 1, Sides: []desk.Side{one}, Accounts: []desk.Handle{{Key: one.Key, App: one.App, Name: one.Name, By: "main"}}})
+	case desk.NoteRewrite:
+		n := len(d.s.Asks)
+		if d.s.Asks = slices.DeleteFunc(slices.Clone(d.s.Asks), func(y desk.Ask) bool { return y.ID == a.ID }); len(d.s.Asks) == n {
+			return got, errGone
+		}
 	case desk.NoteLearn:
 		_, side := at(a.ID)
 		if side == nil || side.Learn == nil {

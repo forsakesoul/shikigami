@@ -57,6 +57,9 @@ import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./ro
 import { handed, UNREAD_MS } from "./absent-holder.ts";
 import { canWait, deaf, handedTo, updateState, readState, type WakeState } from "../../wake.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
+import { People } from "./people-view.ts";
+import { selfNote } from "./self-note.ts";
+import { readSent } from "./sent-log.ts";
 
 type State = {
   cursor?: string;
@@ -715,7 +718,9 @@ export class Desk {
           ) || followsOn(x.content.trim())),
       );
     this.set("lastSelf", me[0].message_id);
-    if (!m?.content) return pollMenu(this);
+    // A command beside it still counts, also when the note could not be answered.
+    const noted = await this.jot(me.slice(0, index < 0 ? 1 : index)).catch((e) => { if (m) return undefined; throw e; });
+    if (!m?.content || noted === m.message_id) return noted ? undefined : pollMenu(this);
     const lang = /^shikigami$/i.test(m.content.trim())
         ? localeOf(this.get("locale"))
         : language(m.content.trim()),
@@ -779,6 +784,24 @@ export class Desk {
       "--idempotency-key",
       hash(m.message_id!).slice(0, 32),
     );
+  }
+  private people?: People;
+  private jotted?: string;
+  /** A sentence about somebody among the user's notes to themselves. The message it was, when it was noted and the user told so. */
+  private async jot(rows: LarkMessage[]): Promise<string | undefined> {
+    const log = readSent(process.env);
+    // What a session or this service wrote there is not the user's word.
+    const own = rows.filter((x) => x.chat_id === this.get("self") && x.sender?.id === this.api.owner && !x.deleted && x.msg_type === "text" && x.content && !log.has(String(x.message_id), x.content, larkTime(x.create_time) ?? null));
+    this.people ??= new People(this, () => Object.values(this.plan().targets).flatMap((t) => (t.peer ? [{ key: t.peer, app: "lark" as const, name: t.name }] : [])));
+    for (const x of own) {
+      const got = selfNote(this.people, x.content!, localeOf(this.get("locale")), this.jotted);
+      if (!got) continue;
+      this.jotted = got.undo;
+      if (this.api.identity() !== this.api.owner) throw Error("Lark login changed");
+      await this.api.get("im", "+messages-send", "--user-id", this.api.owner, "--text", got.say, "--idempotency-key", hash("jot" + x.message_id!).slice(0, 32));
+      return x.message_id;
+    }
+    return undefined;
   }
   available(p: Plan, t: Target) {
     if (
