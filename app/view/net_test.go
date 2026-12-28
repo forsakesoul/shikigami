@@ -141,8 +141,12 @@ func TestShots(t *testing.T) {
 		name, lang string
 		tab, w     int
 		who        string
-	}{{"graph", "zh-Hans", 0, 1120, ""}, {"card", "zh-Hans", 0, 1120, "p1"}, {"narrow", "en", 0, 860, "p4"}, {"list", "ja", 1, 1120, "p2"}, {"org", "es", 2, 1120, ""}} {
-		b := open(t, demo.Normal, pagePeople)
+	}{{"graph", "zh-Hans", 0, 1120, ""}, {"card", "zh-Hans", 0, 1120, "p1"}, {"narrow", "en", 0, 860, "p4"}, {"list", "ja", 1, 1120, "p2"}, {"org", "es", 2, 1120, ""}, {"fans", "zh-Hans", 0, 1120, ""}, {"sessions", "zh-Hans", 3, 1120, ""}, {"sources", "zh-Hans", 4, 1120, ""}, {"sources-es", "es", 4, 860, ""}} {
+		page := pagePeople
+		if x.name == "fans" {
+			page = pageDouyin
+		}
+		b := open(t, demo.Normal, page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.m.peopleTab.Set(x.tab)

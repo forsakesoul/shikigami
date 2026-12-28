@@ -16,6 +16,21 @@ type Site struct {
 	Adding   *SignIn
 	Accounts []Account
 	Comments []Comment
+	// Today is nil when shikigami is too old to say, or nothing was read.
+	Today *Fanfare
+}
+
+// Fanfare is how it is with those who comment, in numbers.
+type Fanfare struct {
+	Waiting, Own                int // comments not answered, and those worth the user's own words
+	Fresh, Regular, Back, Quiet int // people
+	Topics                      []Topic
+}
+
+// Topic is what several people write about.
+type Topic struct {
+	Text string
+	N    int
 }
 
 // Browser is a user of Chrome.
@@ -63,6 +78,11 @@ type Comment struct {
 	Why               string // no draft: run, checks or quiet
 	Reply             string // what was sent, or is
 	Trouble           string // why it was not
+	// Reason is why the user should answer this one themselves: regular or
+	// back; Times is how often they commented. Watch is distress, double,
+	// abuse or ad.
+	Reason, Watch string
+	Times         int
 }
 
 const (

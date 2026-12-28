@@ -36,9 +36,9 @@ const replies = (w, id, cursor) => w.recent
   ? get('/web/api/third_party/aweme/api/comment/read/aweme/v1/web/comment/list/reply/', { comment_id: id, item_id: w.plain, cursor, count: '10', ${RECENT} })
   : get('/aweme/v1/creator/comment/reply/list', { comment_id: id, cursor, count: '10', sort: 'TIME' });
 const row = (w, c, me) => w.recent
-  ? { id: c.cid, at: Number(c.create_time) * 1000, from: (c.user || {}).nickname, text: c.text, answers: Number(c.reply_comment_total || c.comment_reply_total || 0),
+  ? { id: c.cid, at: Number(c.create_time) * 1000, from: (c.user || {}).nickname, by: String((c.user || {}).uid || ''), text: c.text, answers: Number(c.reply_comment_total || c.comment_reply_total || 0),
       mine: String((c.user || {}).uid) === me.uid || c.label_type === 1 || c.label_text === '作者', under: (c.reply_comment || []) }
-  : { id: c.comment_id, at: Number(c.create_time) * 1000, from: (c.user_info || {}).screen_name, text: c.text, answers: Number(c.reply_count || 0), mine: c.is_author === true, under: [] };
+  : { id: c.comment_id, at: Number(c.create_time) * 1000, from: (c.user_info || {}).screen_name, by: String((c.user_info || {}).user_id || ''), text: c.text, answers: Number(c.reply_count || 0), mine: c.is_author === true, under: [] };
 const rows = (w, v, me) => {
   const l = w.recent ? v.comments : v.comment_info_list;
   return Array.isArray(l) ? l.map((c) => row(w, c, me)) : l === undefined || l === null ? [] : null;
@@ -109,7 +109,7 @@ for (const x of changed.slice(0, ${WORKS})) {
         if (under.error) return under;
         answered = under.all.some((u) => u.mine);
       }
-      found.push({ id: c.id, item: work.item, plain: work.plain, recent: work.recent, title: x.title, from: c.from, text: c.text, at: c.at, answered });
+      found.push({ id: c.id, item: work.item, plain: work.plain, recent: work.recent, title: x.title, from: c.from, by: c.by, text: c.text, at: c.at, answered });
     }
     if (!r.v.has_more || l.some((c) => c.at < since)) break;
     cursor = String(r.v.cursor);

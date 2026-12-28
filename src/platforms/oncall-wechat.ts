@@ -13,6 +13,7 @@ import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted, wakeSession } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
+import { befriended, friends, privately, type FriendReader } from "./lark/friends.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
@@ -154,15 +155,22 @@ export class WechatApi implements DeskApi {
     this.pages.set(t.chat, page);
     if (this.pages.size > 20) this.pages.delete(this.pages.keys().next().value!);
     const from = Math.ceil(t.since / 1000), rows = page.filter((row) => !(Number(row.create_time) < from));
-    const messages = rows.flatMap((row) => {
-      const m = toWechatMessage(row, t.chat);
+    return { messages: this.turned(rows, t.chat), has_more: rows.length >= PAGE };
+  }
+  /** For learning, not for an answer: the pages kept for drafts stay as they are. */
+  async past(chat: string, n: number): Promise<LarkMessage[]> {
+    await this.membership();
+    return this.turned(await this.rows("history", chat, "--order", "desc", "-n", String(n), "--no-transcribe"), chat);
+  }
+  private turned(rows: Record<string, unknown>[], chat: string): LarkMessage[] {
+    return rows.flatMap((row) => {
+      const m = toWechatMessage(row, chat);
       if (m === null) return [];
       const own = m.sender?.id === WECHAT_SELF;
       // A quoted reply is text too; stickers need no answer.
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
       return [{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" } } as LarkMessage];
     });
-    return { messages, has_more: rows.length >= PAGE };
   }
   async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void): Promise<null> {
     await guard();
@@ -180,7 +188,10 @@ export class WechatApi implements DeskApi {
     const to = this.rehearse(chat);
     if (!WECHAT_CHAT_RE.test(chat) || !this.owner || to.expected_account !== this.owner || to.resolved_wxid !== chat) { this.switched = true; throw Error("WeChat account or recipient changed"); }
   }
+  /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
+  wrote: (text: string) => void = () => {};
   private async deliver(chat: string, text: string, id: string): Promise<void> {
+    this.wrote(text);
     const result = await this.run(["send", "--text=" + text, "--wxid", chat, "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
@@ -217,9 +228,28 @@ export class WechatApi implements DeskApi {
   async self(): Promise<never> { throw Error("Not available in WeChat"); }
 }
 
+/** A text without what WeChat may change about it. */
+const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")));
+
 export class WechatDesk extends Desk {
   override app = "wechat" as const;
-  constructor(public override api: WechatApi, dir = join(home(), "wechat")) { super(api, dir); }
+  constructor(public override api: WechatApi, dir = join(home(), "wechat")) {
+    super(api, dir);
+    api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
+  }
+  private ours(): string[] { return this.get<string[] | null>("ours") ?? []; }
+  /** Where people are noted; without it a draft knows nothing about them. */
+  main?: Desk;
+  /** The private side, in direct chats only: in a group it is nobody's business. */
+  override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
+  /** Reads the chats of those the user named for it, beside the answers. */
+  async study(main: Desk): Promise<void> {
+    // "Pause everything" holds for reading too.
+    if (friends(main).length === 0 || (main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null) return;
+    if (!this.api.owner) this.ready();
+    const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
+    await befriended(main, reader);
+  }
   override wake() { return readState(process.env, WECHAT_CHAT); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
@@ -314,6 +344,7 @@ export class WechatDesk extends Desk {
   }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
+    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(20_000); } })();
     while (!main.stopping) {
       await this.round(main);
       await Bun.sleep(this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500);

@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock } from "../../store.ts";
 import { platformDir } from "../../wake.ts";
+import type { Fan } from "./fans.ts";
 
 /** Why a look, a sign-in or a reply came to nothing. */
 export const TROUBLES = ["no_cli", "closed", "open", "signed_out", "challenge", "other_account", "limited", "http", "page", "shape", "taken", "missing", "changed", "paused"] as const;
@@ -35,6 +36,8 @@ export interface Account {
   left?: number;
 }
 export interface Comment {
+  /** Douyin's number for who wrote it, where it is known. */
+  by?: string;
   id: string;
   uid: string;
   item: string;
@@ -47,10 +50,10 @@ export interface Comment {
   state: "open" | "sending" | "sent" | "unknown" | "answered" | "dismissed";
   /** A draft is being written, by this run of an agent. */
   run?: { id: string; until: number };
-  /** Drafted once, with or without a draft to show for it: "run" none came, "checks" it did not pass, or why nobody needs to answer. */
+  /** Drafted once, with or without a draft to show for it: "run" none came, "checks" it did not pass, "quiet" nobody needs to answer, "care" the user should write it. */
   tried?: number;
   draft?: string;
-  why?: "run" | "checks" | "quiet";
+  why?: "run" | "checks" | "quiet" | "care";
   /** The reply that is on its way or out. `clicked`: from then on it may be public. */
   reply?: { text: string; at: number; clicked?: number };
   trouble?: Trouble;
@@ -64,6 +67,10 @@ export interface State {
   adding?: { dir: string; chrome: string; at: number; checking?: number; trouble?: Trouble };
   /** When drafts were asked for in the last hour. */
   drafts: number[];
+  /** Everybody who commented since this is counted. */
+  fans?: Fan[];
+  /** What many write about, looked at once a day. */
+  topics?: { at: number; run?: { id: string; until: number }; list: { text: string; n: number }[] };
 }
 
 const KEEP = 400, HANDLED_MS = 14 * 864e5, LOOKING_MS = 6 * 60_000;
@@ -77,7 +84,7 @@ export function douyin(env: NodeJS.ProcessEnv): State {
     // Not to be taken for empty: that would look at everything anew, and forget what was sent.
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  return { accounts: s.accounts ?? [], comments: s.comments ?? [], drafts: s.drafts ?? [], ...(s.adding ? { adding: s.adding } : {}) };
+  return { accounts: s.accounts ?? [], comments: s.comments ?? [], drafts: s.drafts ?? [], ...(s.fans ? { fans: s.fans } : {}), ...(s.topics ? { topics: s.topics } : {}), ...(s.adding ? { adding: s.adding } : {}) };
 }
 
 /** Read, change and write under a lock. */
@@ -108,6 +115,7 @@ export function tidy(s: State, now: number): void {
     if (c.state === "open") { c.draft = c.reply?.text ?? c.draft; c.trouble = "page"; c.reply = undefined; }
   }
   s.drafts = s.drafts.filter((at) => now - at < 60 * 60_000);
+  if (s.fans) s.fans = s.fans.filter((f) => s.accounts.some((a) => a.uid === f.uid));
   const done = (c: Comment) => c.state !== "open" && c.state !== "sending" && c.state !== "unknown";
   s.comments = s.comments.filter((c) => s.accounts.some((a) => a.uid === c.uid) && !(done(c) && now - c.moved > HANDLED_MS));
   if (s.comments.length > KEEP) {

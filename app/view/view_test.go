@@ -67,7 +67,7 @@ func TestEveryPage(t *testing.T) {
 			t.Run(string(scene)+"/"+page, func(t *testing.T) {
 				b := open(t, scene, page)
 				if page == pagePeople && scene == demo.Normal {
-					b.click("标签规则")
+					b.click("来源与规则")
 				}
 				if u := b.tt.Untracked(); len(u) > 0 {
 					t.Errorf("read once and never again: %v", u)

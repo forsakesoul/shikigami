@@ -195,6 +195,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 			}
 		}
 		return "", true
+	case desk.HandOver:
+		return find(d.s.Net.Web.Sessions, a.Person), true
 	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
@@ -478,6 +480,14 @@ func (d *Service) apply(a desk.Action) error {
 			return nil
 		}
 		return errGone
+	case desk.HandOver:
+		x := cloneNet(s.Net)
+		for i := range x.Web.Matters {
+			if x.Web.Matters[i].Chat == a.ID {
+				x.Web.Matters[i].Session, x.Web.Matters[i].Kind = a.Person, "follows"
+			}
+		}
+		s.Net = x
 	case desk.BrowserList, desk.BrowserConnect, desk.SignInOpen, desk.SignInCheck, desk.SignInCancel, desk.AccountLook, desk.AccountOn, desk.AccountOff, desk.AccountRemove, desk.AccountOpen, desk.CommentReply, desk.CommentDismiss, desk.CommentVisit, desk.ToolInstall:
 		return d.site(a)
 	case desk.OpenSession, desk.OpenChat:
