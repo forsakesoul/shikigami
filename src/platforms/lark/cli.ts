@@ -35,7 +35,7 @@ import {
   liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, wakesUs } from "./party/party.ts";
+import { handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, skipsAck, wakesUs } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -78,7 +78,7 @@ export function larkWake(lang: Locale): WakeCli {
       const me=[ids.user].flat()[0];
       if(!me)return true;
       const p=party(state),m=p.members.find(x=>x.chat===w.chat);
-      if(held(state,w.chat,me))return false;
+      if(held(state,w.chat,me)||skipsAck(state,w.chat,msg))return false;
       // Party wins only on matching messages. Keep thread-only watches.
       return !m||!!msg.thread_message_position||!wakesUs(msg,m,me,new Set(p.mine),[ids.bot].flat()[0]);
     },

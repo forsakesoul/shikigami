@@ -25,7 +25,10 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   every message in the group reaches it, some of them [collected](#fewer-and-shorter-wakes), under the same filters below (not your own, not apps, not other
   tenants, not system messages). One session per group and machine;
   a different owner requires `join --takeover`. Your own messages, whether you typed them or your agent sent them,
-  never wake you. Apps and people from another tenant do not wake you; @all does not.
+  never wake you. Apps and people from another tenant do not wake you.
+  @all wakes you like an @ of you does. The wake says that it went to everybody, so the agent answers only if it asks each person something or concerns you, and is not reminded.
+- **What a reply is about.** When the message that wakes the session quotes another one, the wake shows that text too, shortened. `lark watch` does the same.
+- **"Got it" can stay with you.** `party acks <oc_chat> skip` keeps messages that only say "got it", "thanks" or "I'll check" (收到, 谢谢, 我查下) from waking a session, in the group and for `lark watch` there. Lark still notifies you. "OK" or "行" alone still wakes, as it may answer a question. `party acks <oc_chat> wake` brings them back.
 - **Answer first.** When a message addressed to you woke the session and nobody has answered a minute later, the session is
   reminded once. A word or a reaction from your account is an answer, typed by you or sent by the agent, also in the topic under it, or on another message of the same wake.
   There is no reminder when somebody else who was mentioned too has answered, when the message only answers your own question,

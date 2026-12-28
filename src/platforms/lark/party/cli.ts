@@ -19,7 +19,7 @@ import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiType
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
   noteRefused, looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
-  guidance, meantBy, noteReaction, setLabel,
+  guidance, meantBy, noteReaction, setAcks, setLabel,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
 
@@ -59,7 +59,7 @@ export function terminalConfirm(question: string, env: NodeJS.ProcessEnv = proce
 /** Wake-note wording for pollParty. */
 export function partyNoteText(lang: Locale): PartyNoteText {
   const P = partyMessages(lang);
-  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords,
+  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll,
     silent: P.partySilent, only: P.partyOnly, onlyTrusted: P.partyOnlyTrusted, person: P.partyPerson, know: P.partyKnow, whose: P.partyWhose, lang, quoted: larkMessages(lang).quoted, decided: P.partyDecided,
     quiet: P.partyQuiet, unmarked: P.partyUnmarked, marked: P.partyMarked, brief: P.partyBrief, personAgain: P.partyPersonAgain, digest: P.partyDigest,
     batch: P.partyBatch, item: P.partyItem, more: P.partyMore };
@@ -67,7 +67,7 @@ export function partyNoteText(lang: Locale): PartyNoteText {
 
 /** What each command takes. The only list: ../cli.ts leaves the flags of `party` to it. */
 export const PARTY_FLAGS: Record<string, string[]> = {
-  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
+  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], acks: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
 };
 
 /** `shikigami lark party …`: a Lark group to work through one issue, each person (and their agent) as themselves. */
@@ -136,6 +136,13 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       if (typed.trim() !== name && typed.trim() !== chat) { console.error(L.partyTrustMismatch); process.exitCode = 4; return; }
       setTrusted(chat, true, env);
       console.log(L.partyTrustOn(chat, m.owner));
+      return;
+    }
+    if (action === "acks") {
+      // Also for a chat that is only watched: no membership needed.
+      if (rest.length !== 3 || !["wake", "skip"].includes(rest[2]!)) throw new Error(L.usage);
+      setAcks(chat, rest[2] === "skip", env);
+      console.log(L.partyAcksSet(chat, rest[2] === "skip"));
       return;
     }
     if (action === "rules" || action === "label") {

@@ -14,7 +14,7 @@ export function checkProfile(env: NodeJS.ProcessEnv): void {
 /** An address and what follows it up to the next space or Chinese character. */
 export const LINK = /\bhttps?:\/\/[^\s\p{Script=Han}，。；！？、）】」]+/giu;
 
-type Item = { id: string; level: string; name: string; flagged: boolean; advice: string; hits?: { line: number; excerpt: string }[] };
+type Item = { id: string; level: string; name: string; flagged: boolean; advice: string; hits?: { line: number; excerpt: string; whole?: boolean }[] };
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = []): string[] | null {
   if (!/\p{Script=Han}/u.test(text)) return null;
   const bin = env.OCS_STOP_SLOP ?? "stop-slop";
@@ -33,7 +33,7 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
     return report.items.filter(i => (i.level === "A" || i.level === "B") && i.flagged)
       .map(i => ["· " + i.id + " " + i.name + "：" + i.advice,
         // Which sentence, so one rewrite is enough (#35).
-        ...(i.hits ?? []).slice(0, 3).map(h => "  第 " + h.line + " 行：" + h.excerpt)].join("\n"));
+        ...(i.hits ?? []).slice(0, 3).map(h => (h.whole === true ? "  整条：" : "  第 " + h.line + " 行：") + h.excerpt)].join("\n"));
   } catch { return null; }
   finally { rmSync(dir, { recursive: true, force: true }); }
 }

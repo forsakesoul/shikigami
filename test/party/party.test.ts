@@ -50,7 +50,7 @@ test("who wakes us: someone else's @-mention of us or reply to us; never our own
   expect(wakesUs(say("om_5", 1, KARL, "@leo", { ...at(LEO), sender: { id: "cli_bot", sender_type: "app" } }), m, LEO, mine)).toBeNull();
   expect(wakesUs(say("om_6", 1, KARL, "@leo", { ...at(LEO), sender: { id: KARL, sender_type: "user", tenant_key: "other" } as LarkMessage["sender"] }), m, LEO, mine)).toBeNull();
   expect(wakesUs(say("om_7", 1, KARL, "leo in plain text"), m, LEO, mine)).toBeNull();
-  expect(wakesUs(say("om_8", 1, KARL, "@所有人", { mentions: [{ id: "all", name: "所有人" }] }), m, LEO, mine)).toBeNull();
+  expect(wakesUs(say("om_8", 1, KARL, "@所有人", { mentions: [{ id: "all", name: "所有人" }] }), m, LEO, mine)).toBe("mention");
 });
 
 test("--bots and --from-app let bot messages wake, never our own app (#8)", () => {
