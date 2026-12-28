@@ -16,6 +16,7 @@
 
 <p align="center">
   English · <a href="README.zh-CN.md">简体中文</a> &nbsp; | &nbsp;
+  <a href="https://shikigami.leeguoo.com/en/">Website</a> ·
   <a href="#you-and-it-interchangeably">Seamless handover</a> · <a href="#on-call-around-the-clock">On call</a> · <a href="#architecture">Architecture</a> · <a href="#quick-start">Quick start</a> · <a href="docs/configuration.md">Configuration</a> · <a href="docs/operations.md">Operations</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
