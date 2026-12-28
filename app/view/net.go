@@ -221,7 +221,7 @@ func (m *Model) basis(key string) string {
 		if p.Text == "" {
 			continue
 		}
-		text := cmp.Or(map[string]map[string]string{"tone": t.Tones, "near": t.Near}[what][p.Text], p.Text)
+		text := cmp.Or(map[string]map[string]string{"tone": t.Tones, "near": t.Place}[what][p.Text], p.Text)
 		if !p.Sure {
 			text = m.T.Guessed(text)
 		}

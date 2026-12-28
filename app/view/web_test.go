@@ -1,6 +1,8 @@
 package view
 
 import (
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 
@@ -102,10 +104,13 @@ func TestWrittenBy(t *testing.T) {
 	})
 	b.has("按：")
 	if dir := os.Getenv("SHOTS"); dir != "" {
-		b.shot(t, dir)
+		if f, err := os.Create(dir + "/basis.png"); err == nil {
+			_ = png.Encode(f, b.tt.Image())
+			_ = f.Close()
+		}
 	}
 	text := b.m.basis("p1")
-	if !strings.Contains(text, "？") || !strings.HasPrefix(text, "按：") {
+	if !strings.Contains(text, "和你同一间") || !strings.Contains(text, "？") || !strings.HasPrefix(text, "按：") {
 		t.Error(text)
 	}
 	b.click("看资料")

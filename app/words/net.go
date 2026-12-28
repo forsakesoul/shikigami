@@ -9,6 +9,7 @@ import (
 
 // Net is what the page of the people says.
 type Net struct {
+	Place                                                                                                                                                                                                                                                                                    map[string]string
 	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard                                                                                                                                                                                                                                      string
 	Progress                                                                                                                                                                                                                                                                                 func(known, all int) string
 	Sources, From, Study, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                                                               string
@@ -31,6 +32,7 @@ type Net struct {
 }
 
 var netZh = Net{
+	Place:     map[string]string{"yes": "和你同一间", "no": "和你不在一处"},
 	WrittenBy: "按：", WrittenNone: "还没有记 TA 的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
 	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
 	Sources:    "来源与规则",
@@ -118,6 +120,7 @@ var netZh = Net{
 }
 
 var netEn = Net{
+	Place:     map[string]string{"yes": "in your office", "no": "not where you work"},
 	WrittenBy: "Written for: ", WrittenNone: "nothing noted about them yet", Rewrite: "Rewrite by this", Rewriting: "The session writes it anew by these notes and shows it to you again", SeeCard: "Open the card",
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
 	Sources:    "Sources and rules",
@@ -205,6 +208,7 @@ var netEn = Net{
 }
 
 var netJa = Net{
+	Place:     map[string]string{"yes": "同じオフィス", "no": "別の場所"},
 	WrittenBy: "宛先の情報：", WrittenNone: "まだ記録がありません", Rewrite: "これで書き直す", Rewriting: "今の情報で書き直すよう伝えました。もう一度確認できます", SeeCard: "カードを開く",
 	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
 	Sources:    "情報源とルール",
@@ -292,6 +296,7 @@ var netJa = Net{
 }
 
 var netEs = Net{
+	Place:     map[string]string{"yes": "en tu oficina", "no": "no trabaja donde tú"},
 	WrittenBy: "Escrito para: ", WrittenNone: "aún no hay nada anotado", Rewrite: "Reescribir con esto", Rewriting: "La sesión lo reescribe con estas notas y te lo enseña otra vez", SeeCard: "Abrir la ficha",
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },
 	Sources:    "Fuentes y reglas",
