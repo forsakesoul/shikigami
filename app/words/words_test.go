@@ -162,3 +162,17 @@ func TestPlural(t *testing.T) {
 		t.Log(For(tag).Since(at))
 	}
 }
+
+// The service sends times in UTC; people read them on the clock of this Mac.
+func TestTimesAreLocal(t *testing.T) {
+	old := time.Local
+	defer func() { time.Local = old }()
+	time.Local = time.FixedZone("here", 9*60*60)
+	at := time.Date(2026, 9, 8, 15, 4, 0, 0, time.UTC)
+	for _, tag := range Tags {
+		here := i18n.FormatDate(tag, at.In(time.Local), i18n.DateOptions{Skeleton: "MMMdjm"})
+		if got := For(tag).Douyin.Next(at); !strings.Contains(got, here) {
+			t.Errorf("%s: %q does not say %q", tag, got, here)
+		}
+	}
+}
