@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.10.0
+
+- Something can be done with the mails on the Mail page. AI sorts them by what belongs together, and one button opens a session for a whole group. Tick mails to choose your own, or open one by itself. The session drafts and looks things up, and is told to send nothing until you agree there.
+- Read a mail on the page, open it in Gmail, or note its deadline in Dates. Needs shikigami 0.63.0.
+
 ## 0.9.0
 
 - "Dates" on the Overview: meetings and deadlines that come up in your Lark messages and mails go into your own Calendar and Reminders. Off until you turn it on. What is not clear is asked first, and each entry can be undone.
