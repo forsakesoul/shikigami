@@ -60,6 +60,7 @@ var es = Text{
 	Open: "Abrir", OpenAgain: "Reabrir", Follows: named("sigue «%s»"),
 	Douyin: douyinEs,
 	Net:    netEs,
+	Round:  roundEs,
 	Mail:   "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
 	NoMail: "No se espera ningún correo", NoMailSub: "Dile a una sesión «pregúntale por correo y sigue cuando responda»,\no «avísame cuando escriba», y aparecerá aquí",
 	NoSubject: "Un correo", MailStopped: "Ahora nadie busca correo nuevo, así que una respuesta no reactivaría ninguna sesión.", MailStart: "Empezar",
@@ -231,6 +232,7 @@ var es = Text{
 
 	Cancel: "Cancelar", Undo: "Deshacer",
 	Ask: map[desk.Verb]Question{
+		desk.MailRound: {Title: fixed("¿Que la IA revise tu correo?"), Body: body("Lee lo que recibieron estos buzones en los últimos 7 días. El texto va a tu propio Codex y el resultado se queda en este Mac. El texto de los correos sobre contraseñas o códigos no se entrega. No se envía nada ni se cambia nada en los buzones. No se vuelve a preguntar, salvo que haya un buzón nuevo."), Yes: "Empezar"},
 		desk.HandOver: {Title: named("¿Pasar «%s» a otra sesión?"), Body: func(desk.App) string {
 			return "Los mensajes nuevos avisarán a la sesión de abajo y ya no a la actual. La confianza que diste a la actual en un grupo no se traspasa."
 		}, Yes: "Pasar"},

@@ -57,6 +57,8 @@ const NEVER: [string, RegExp][] = [
   ["address", /住址|地址[：:]\s*\p{Script=Han}|门牌|邮编|小区|公寓|[路街巷弄道]\s*\d+\s*[号弄]|\d+\s*[号弄]楼|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)\b|\b(?:home address|zip code|postal code)\b/iu],
   ["identity", /身份证|护照|驾照|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|\b(?:passport|social security)\b/iu],
 ];
+/** Does it hold a password, key or code, or the word for one? */
+export const secretive = (text: string): boolean => NEVER.some(([why, re]) => why === "secret" && re.test(text));
 export const refusal = (s: Pick<Section, "path" | "trail" | "text">): string | undefined => { const all = [s.path, ...s.trail, s.text].join("\n"); return NEVER.find(([, re]) => re.test(all))?.[0]; };
 
 /** A note by its path in the folder. Nothing outside of it, no links, nothing archived. */

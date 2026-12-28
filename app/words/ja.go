@@ -55,6 +55,7 @@ var ja = Text{
 	Open: "開く", OpenAgain: "開き直す", Follows: named("「%s」を担当"),
 	Douyin: douyinJa,
 	Net:    netJa,
+	Round:  roundJa,
 	Mail:   "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
 	NoMail: "待っているメールはありません", NoMailSub: "セッションに「メールで聞いて、返信が来たら続けて」\nなどと頼むと、ここに並びます",
 	NoSubject: "メール", MailStopped: "新着メールを確認していません。返信が届いてもセッションは再開しません。", MailStart: "確認を始める",
@@ -227,6 +228,7 @@ var ja = Text{
 
 	Cancel: "キャンセル", Undo: "取り消す",
 	Ask: map[desk.Verb]Question{
+		desk.MailRound: {Title: fixed("AI にメールへ目を通してもらいますか？"), Body: body("下のメールボックスに直近 7 日間に届いたメールを読みます。内容はご自身の Codex に渡し、結果はこの Mac にだけ残ります。パスワードや認証コードに関わるメールの本文は渡しません。送信はせず、メールボックスも変更しません。メールボックスが増えない限り、次回からは確認しません。"), Yes: "始める"},
 		desk.HandOver: {Title: named("「%s」を別のセッションに渡しますか？"), Body: func(desk.App) string {
 			return "今後の新しいメッセージは下のセッションに届き、今のセッションには届きません。グループで今のセッションに与えた信頼は引き継がれません。"
 		}, Yes: "渡す"},

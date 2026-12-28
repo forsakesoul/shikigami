@@ -193,6 +193,8 @@ type Mailbox struct {
 	// mail, or "unread", the mailbox cannot be read.
 	Trouble string
 	Items   []Mail
+	// Round is nil when shikigami is too old for it.
+	Round *Round
 }
 
 // Elsewhere says that a session is open already, in a program that cannot be
