@@ -3,8 +3,11 @@
 import { asking } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
+import { jump } from "./lark/oncall-jump.ts";
+import { sessionWith } from "./lark/oncall-session.ts";
 import { accounts, mailCliPath, refuseMail } from "./mail/chat.ts";
-import { begin, DAYS, dismiss, look, round, stop, trouble, type Deps, type Trouble } from "./mail/round.ts";
+import { dayOf, note } from "../dates.ts";
+import { begin, DAYS, dismiss, locate, look, noted, reopen, round, stop, trouble, working, workPrompt, type Deps, type Trouble } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
 
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
@@ -17,9 +20,16 @@ export async function followMail(main: Desk, d: Deps = { env: process.env, now: 
   }
 }
 
+/** So many mails go to one session at most. */
+const AT_ONCE = 30;
 const iso = (at?: number) => (at ? new Date(at).toISOString() : undefined);
 /** The page's part of it. Whether the app may press the buttons was checked before. */
-export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now: () => number = Date.now): MailRound {
+export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now: () => number = Date.now,
+  browse: (url: string) => Promise<boolean> = async (url) => (await Bun.spawn(["/usr/bin/open", url]).exited) === 0): MailRound {
+  /** The mail the user looks at. It is in this program's memory only. */
+  let open: { id: string; text: string } | undefined;
+  let opening = false;
+  const gmail = (account: string) => /@(?:gmail|googlemail)\.com$/i.test(account);
   return {
     view() {
       try {
@@ -27,14 +37,51 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
         return {
           days: DAYS, trouble: s.trouble ?? "", ...(s.run ? { running: true, done: s.run.done, total: s.run.total } : {}),
           ...(s.last ? { last: iso(s.last.at), read: s.last.read, withheld: s.last.withheld, more: s.last.more === true, stopped: s.last.stopped === true, unread: s.last.unread ?? [] } : {}),
-          items: s.items.map((x) => ({ id: x.id, who: x.who, address: x.address, subject: x.subject, account: x.account, at: iso(x.at), kind: x.kind, what: x.what, why: x.why, due: x.due ?? "", draft: x.draft ?? "", withheld: x.withheld === true })),
+          items: s.items.map((x) => ({ id: x.id, who: x.who, address: x.address, subject: x.subject, account: x.account, at: iso(x.at), kind: x.kind, what: x.what, why: x.why, due: x.due ?? "", draft: x.draft ?? "", withheld: x.withheld === true, gmail: gmail(x.account), noted: x.noted === true, group: x.group?.id ?? "", groupName: x.group?.name ?? "", working: x.session !== undefined, canNote: x.due !== undefined && x.due >= dayOf(now()) })),
+          ...(open ? { open } : {}),
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
-    async act(verb, id, locale) {
+    async act(verb, id, locale, room) {
       const no = (why: Trouble) => { trouble(env, why, now()); return undefined; };
       if (verb === "ml-stop") { stop(env, now()); return undefined; }
       if (verb === "ml-dismiss") return dismiss(env, id, now()) ? undefined : "gone";
+      if (verb === "ml-shut") { open = undefined; return undefined; }
+      if (verb === "ml-work") {
+        const ids = [...new Set(id.split(","))].slice(0, AT_ONCE), items = look(env, now()).items.filter((i) => ids.includes(i.id)), cli = mail();
+        if (items.length === 0) return "gone";
+        if (!room || cli === null || opening) return "failed";
+        opening = true;
+        try {
+          const show = async (block: string) => (await jump({ kind: "pane", block }, async () => null, room.run)) !== "gone";
+          // One session has all of them already.
+          const old = items[0]!.session;
+          if (old !== undefined && items.every((i) => i.session === old) && await show(old)) return undefined;
+          const found = await locate(cli, items);
+          if (found === "failed") return found;
+          const there = items.filter((i) => found.has(i.id)), gids = there.map((i) => String(found.get(i.id)!.gid));
+          if (gids.length === 0) return "gone";
+          if (!gids.every((g) => /^[\w.@:+=/-]+$/.test(g))) return "failed";
+          const group = items[0]!.group, title = group && items.every((i) => i.group?.id === group.id) ? group.name : items[0]!.who + (items.length > 1 ? " +" + (items.length - 1) : "");
+          const block = await sessionWith(room.run, room.cwd(), title, workPrompt(gids, locale));
+          if (block === null) return "failed";
+          working(env, there.map((i) => i.id), block, now());
+          await show(block);
+          return undefined;
+        } finally { opening = false; }
+      }
+      const x = verb === "ml-round" ? undefined : look(env, now()).items.find((i) => i.id === id);
+      if (x && verb === "ml-note") {
+        if (!x.due || !note(env, { source: "mail", chat: x.address, where: x.who, title: x.what, day: x.due, from: { who: x.who, at: x.at, quote: x.subject } }, now())) return "gone";
+        noted(env, id, now());
+        return undefined;
+      }
+      if (x && (verb === "ml-open" || (verb === "ml-gmail" && gmail(x.account)))) {
+        const cli = mail(), got = cli === null ? "failed" : await reopen(cli, x);
+        if (typeof got === "string") return got;
+        if (verb === "ml-open") { open = { id, text: got.text }; return undefined; }
+        return got.message !== null && await browse("https://mail.google.com/mail/?authuser=" + encodeURIComponent(x.account) + "#search/" + encodeURIComponent("rfc822msgid:" + got.message.replace(/^<|>$/g, ""))) ? undefined : "failed";
+      }
       if (verb !== "ml-round") return "gone";
       const s = look(env, now()), run = mail();
       if (s.run) return undefined;

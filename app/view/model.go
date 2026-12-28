@@ -86,6 +86,8 @@ type Model struct {
 	// Calendar is whether the app may write the dates into the user's calendar:
 	// granted, unasked or denied, and empty where it does not write them.
 	Calendar *ui.Signal[string]
+	// chosen are the mails that the user ticked, to go to one session.
+	chosen *ui.Signal[map[string]bool]
 	// AskCalendar has macOS ask the user, or shows where to change it.
 	AskCalendar func()
 	// say shows a message in the main window.
@@ -117,7 +119,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		question: ui.NewSignal[*desk.Question](nil), sending: ui.NewSignal(false), finding: command.NewState(),
-		Calendar: ui.NewSignal(""), AskCalendar: func() {},
+		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 	}
@@ -301,7 +303,7 @@ func (m *Model) fail(err error) {
 
 func (m *Model) done(a desk.Action) {
 	fn := m.T.Done[a.Do]
-	if m.Demo && (a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
+	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }
 	}
 	if fn == nil {

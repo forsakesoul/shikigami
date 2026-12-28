@@ -97,21 +97,32 @@ async function open(desk: Desk, chat: string, name: string, run: Exec, handover:
   const old = desk.get<Session | null>("session:" + chat);
   if (old && (await run("rex", "block", "inspect", old.block, "-s", old.block, "--json")) !== null) return old.block;
   const title = safe(name) || chat;
-  const host = Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex";
+  const host = agent();
   await desk.place(chat);
   const prompt = handoverPrompt(chat, title, localeOf(desk.get("locale")), me(), desk.app, trustsChat(desk, chat));
   const again = host === "claude" && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
   const id = again ? old.id! : randomUUID(), cwd = again ? old.cwd! : project(desk);
-  const out = await run("rex", "run", "--focus=false", "--json", "--interactive", "--cwd", cwd, "--", host,
-    ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt]));
-  if (out === null) return null;
-  const made = JSON.parse(out) as { window_id: string; block_ids?: string[] };
-  const block = made.block_ids?.[0];
-  if (block === undefined) return null;
+  const made = await tab(run, cwd, [host, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt])]);
+  if (made === null) return null;
+  const { block } = made;
   desk.set("session:" + chat, { block, ...(host === "claude" ? { id, cwd } : {}) } satisfies Session);
   desk.event(chat, "session");
-  await run("rex", "window", "rename", made.window_id, "-s", block, "--", title);
+  await made.name(title);
   return block;
+}
+/** A command in a tab of its own. Null when Rex could not. */
+async function tab(run: Exec, cwd: string, command: string[]): Promise<{ block: string; name: (title: string) => Promise<unknown> } | null> {
+  const out = await run("rex", "run", "--focus=false", "--json", "--interactive", "--cwd", cwd, "--", ...command);
+  if (out === null) return null;
+  const made = JSON.parse(out) as { window_id: string; block_ids?: string[] }, block = made.block_ids?.[0];
+  return block === undefined ? null : { block, name: (title) => run("rex", "window", "rename", made.window_id, "-s", block, "--", title) };
+}
+const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
+/** A new session for a piece of work that belongs to no chat. */
+export async function sessionWith(run: Exec, cwd: string, title: string, prompt: string): Promise<string | null> {
+  const made = await tab(run, cwd, [agent(), prompt]);
+  await made?.name(safe(title));
+  return made?.block ?? null;
 }
 
 /** Sessions opened by an earlier version were noted without their conversation: look it up while they run. */
