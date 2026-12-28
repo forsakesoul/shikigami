@@ -11,6 +11,28 @@ type Net struct {
 	// Back is how far the history was read, and Whole that all of it was.
 	Back  time.Time
 	Whole bool
+	Web   Web
+}
+
+// Web is which session is at which chat.
+type Web struct {
+	Sessions []Worker
+	Matters  []Matter
+	Pass     []struct{ From, To string } // who handed a chat to whom
+}
+
+type Worker struct {
+	ID, Name, Project   string
+	Open, Busy, CanOpen bool
+}
+
+// Matter is a chat that a session follows, waits in, or was woken for (topic).
+type Matter struct {
+	Chat, Name    string
+	Group         bool
+	Session, Kind string
+	Who           string // the key of the other person
+	Last          time.Time
 }
 
 // Circle is a side of life. What is noted on one is not used on another.
@@ -73,6 +95,8 @@ const (
 	NoteMove   Verb = "pp-move"
 	NoteUndo   Verb = "pp-undo"
 	NoteSay    Verb = "pp-say"
+	// HandOver gives a chat to another session, the Person. It is asked first.
+	HandOver Verb = "pp-hand"
 )
 
 // Noted is what became of a change to the people.

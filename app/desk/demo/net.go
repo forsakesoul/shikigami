@@ -72,6 +72,14 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		via(of(2, 90, at("lark", "o4", n["o4"])), "p5", "chats", 1),
 		via(of(2, 95, at("douyin", "douyin:v3", n["v3"])), "douyin:v1", "chats", 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
+	x.Web = desk.Web{Sessions: []desk.Worker{
+		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
+		{ID: "s3", Name: n["s3"], Project: "ledger", Open: true, CanOpen: true}, {ID: "s5", Name: n["s5"], Project: "starmap", Open: true, CanOpen: true},
+	}, Matters: []desk.Matter{
+		{Chat: "c2", Name: n["c2"], Group: true, Session: "s1", Kind: "follows"}, {Chat: "c1", Name: n["c1"], Session: "s1", Kind: "waits", Who: "p1"},
+		{Chat: "c1", Name: n["c1"], Session: "s3", Kind: "topic", Who: "p1"}, {Chat: "c3", Name: n["c3"], Group: true, Session: "s2", Kind: "follows"},
+		{Chat: "c4", Name: n["c4"], Session: "s2", Kind: "waits", Who: "p2"}, {Chat: "c9", Name: n["c9"], Session: "s2", Kind: "follows", Who: "p4"},
+	}, Pass: []struct{ From, To string }{{"s5", "s2"}}}
 	return x
 }
 
@@ -80,7 +88,7 @@ func cloneNet(x *desk.Net) *desk.Net {
 		return nil
 	}
 	c := *x
-	c.People, c.Asks = slices.Clone(x.People), slices.Clone(x.Asks)
+	c.People, c.Asks, c.Web.Matters = slices.Clone(x.People), slices.Clone(x.Asks), slices.Clone(x.Web.Matters)
 	for i := range c.People {
 		k := &c.People[i]
 		k.Sides, k.Accounts = slices.Clone(k.Sides), slices.Clone(k.Accounts)
@@ -203,4 +211,13 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		got.Unclear = []string{a.Text}
 	}
 	return got, nil
+}
+
+func find(list []desk.Worker, id string) string {
+	for _, x := range list {
+		if x.ID == id {
+			return x.Name + " · " + x.Project
+		}
+	}
+	return ""
 }

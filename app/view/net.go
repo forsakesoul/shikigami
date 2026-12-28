@@ -36,8 +36,8 @@ type webbing struct {
 func (m *Model) net() {
 	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal("")}
 	t := m.T.Net
-	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, m.T.RulesTab).Label(m.T.People) })
-	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 3 }, func(rules bool) {
+	column(m.T.People, func() { ui.Segmented(m.peopleTab, t.Graph, t.List, t.Org, t.Sessions, m.T.RulesTab).Label(m.T.People) })
+	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
 		if rules {
 			m.rules()
 			return
@@ -46,8 +46,12 @@ func (m *Model) net() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(960), s.AlignSelf(s.Center), s.Padding(4, 20, 32, 20), s.Gap(14)).Children(func() {
-						w.top()
+						ui.Show(func() bool { return m.peopleTab.Get() != 3 }, w.top)
 						ui.DynamicOn(m.peopleTab.Get, func(tab int) {
+							if tab == 3 {
+								w.sessions()
+								return
+							}
 							ui.Show(func() bool { return len(w.shown()) > 0 }, func() {
 								switch tab {
 								case 1:
@@ -65,7 +69,7 @@ func (m *Model) net() {
 								}
 							})
 						})
-						ui.Show(func() bool { n := m.web(); return n.Whole || !n.Back.IsZero() }, func() {
+						ui.Show(func() bool { n := m.web(); return m.peopleTab.Get() != 3 && (n.Whole || !n.Back.IsZero()) }, func() {
 							ui.Text(func() string {
 								if n := m.web(); !n.Whole {
 									return t.Back(n.Back)

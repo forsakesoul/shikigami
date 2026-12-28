@@ -53,7 +53,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -69,7 +69,7 @@ type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
 type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: Panel }[]; work?: { at: number; do: () => Promise<void> } };
 type Asked = { question: string; name: string; detail?: string; why?: string };
-type Live = { id: string; name: string; busy: boolean; keys: string[]; pid?: number };
+type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
 export interface Deps {
   now: () => number;
@@ -164,6 +164,41 @@ export class AppSession {
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
   private withPeople = false;
   private known(): Contact[] { return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...(this.deps.accounts?.fans?.() ?? [])]; }
+  /** Which session is at which chat, and with whom. No messages and no words from them. */
+  private web() {
+    const now = this.deps.now(), state = readState(), tabs = this.deps.tabs(), members = this.desk.party?.members() ?? [];
+    const live = (owner: string) => this.live.find((l) => l.keys.includes(owner.toLowerCase())), idOf = (owner: string) => live(owner)?.id ?? owner;
+    const contacts = this.known(), matters = new Map<string, { chat: string; name: string; group: boolean; session: string; kind: "follows" | "waits" | "topic"; last: number; who?: string }>();
+    const put = (chat: string, owner: string, kind: "follows" | "waits" | "topic", last: number, group: boolean, title = "", peer?: string) => {
+      const session = idOf(owner), k = session + "@" + chat, old = matters.get(k), who = group ? undefined : peer ?? this.target(this.desk, chat)?.peer, named = this.nameOf(this.desk, chat);
+      const name = title || (named === chat ? "" : named) || contacts.find((c) => c.key === who)?.name || "";
+      if (old) { old.last = Math.max(old.last, last); old.name ||= name; old.who ??= who; if (kind === "follows") old.kind = kind; return; }
+      matters.set(k, { chat, name, group, session, kind, last, ...(who ? { who } : {}) });
+    };
+    for (const m of members) put(m.chat, m.owner, "follows", 0, true, m.title);
+    const followed = new Set(members.map((m) => m.chat)), pass = new Map<string, { from: string; to: string }>();
+    for (const w of state.watches) if (w.expires > now) {
+      put(w.chat, w.owner, w.sole ? "follows" : "waits", w.answered ?? w.created, followed.has(w.chat) || (w.p2p !== true && w.sole === undefined && this.target(this.desk, w.chat)?.scope !== "person"), w.sole?.name, w.sole?.peer);
+      const from = w.sole?.from;
+      if (from !== undefined && idOf(from) !== idOf(w.owner)) pass.set(from + ">" + w.owner, { from: idOf(from), to: idOf(w.owner) });
+    }
+    for (const [chat, x] of Object.entries(state.topics ?? {})) if (now - x.at < 30 * 60_000) put(chat, x.owner, "topic", x.at, false);
+    const list = [...matters.values()], ids = new Set([...list.map((m) => m.session), ...[...pass.values()].flatMap((p) => [p.from, p.to]), ...this.live.map((l) => l.id)]);
+    return { sessions: [...ids].map((id) => { const l = live(id); return { id, name: this.sessionName(id), project: l?.project ?? "", open: l !== undefined, busy: l?.busy === true, canOpen: l !== undefined || tabs[id] !== undefined }; }),
+      matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
+  }
+  /** Gives a chat to another session, after a yes: that one is woken for it from then on. */
+  private hand(chat: string, to: string): Asked {
+    const m = this.web().matters.find((x) => x.chat === chat && x.kind === "follows") ?? this.web().matters.find((x) => x.chat === chat), s = this.live.find((l) => l.id === to);
+    if (!m || !s || m.session === to) throw new Refused("gone");
+    return this.wonder(m.name || chat, "", async () => {
+      await this.allowed();
+      const member = this.desk.party?.members().find((x) => x.chat === chat);
+      if (member) { if (!this.desk.party!.transfer(chat, member.owner, to)) throw new Refused("gone"); }
+      else if (m.group || (await this.deps.run(...(selfCommand() as [string, ...string[]]), "lark", "handoff", chat, "--to", to)) === null) throw new Refused("failed");
+      this.changed();
+    }, s.name + (s.project ? " · " + s.project : ""));
+  }
   /** What the page of people changes. Nothing here sends or gives trust; each answer says how to take it back. */
   private person(verb: string, a: Record<string, unknown>): object {
     const id = text(a.id), other = text(a.person), p = this.people;
@@ -191,6 +226,7 @@ export class AppSession {
       if (verb === "retry") return this.retry();
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
       if (verb === "mailstart") {
@@ -561,7 +597,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: peopleView(this.desk, this.known(), this.deps.now(), this.locale) } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web() } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
@@ -575,7 +611,7 @@ export class AppSession {
     if (data === null) return;
     try {
       const pids = new Map((data.entries as { id?: string; pid?: number }[]).map((e) => [e.id, e.pid]));
-      this.live = roster(data)?.sessions.map((s) => ({ id: s.id, name: s.name, busy: s.busy, keys: s.keys, pid: pids.get(s.id) })) ?? this.live;
+      this.live = roster(data)?.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, keys: s.keys, pid: pids.get(s.id) })) ?? this.live;
       this.files.clear();
     } catch { /* next look */ }
   }
