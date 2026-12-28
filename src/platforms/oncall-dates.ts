@@ -1,10 +1,11 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark and the mailboxes that the user said yes to. Read only.
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
-import { lookRound, type Deps, type Said, type Source } from "../dates.ts";
+import { agree, decline, look, lookRound, turnOff, turnOn, undo, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
+import type { DatesPage } from "./lark/oncall-app.ts";
 import { metIn, persons } from "./lark/people.ts";
 import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
@@ -100,4 +101,35 @@ export async function followDates(main: Desk, d: Deps = { env: process.env, now:
     await Bun.sleep(20_000);
   }
   over.abort();
+}
+
+const SHOWN = 8;
+const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day } : { at: new Date(t.at).toISOString() });
+const shown = (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true, who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
+/** The app's part of it. Whether the app may press the buttons was checked before. */
+export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliRun | null = () => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); }, now: () => number = Date.now): DatesPage {
+  return {
+    view() {
+      try {
+        const s = look(env, now()), today = new Date(now()).setHours(0, 0, 0, 0);
+        const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date(p.time.day + "T23:59").getTime());
+        return {
+          on: s.on !== undefined, trouble: s.trouble?.why ?? "",
+          asks: s.plans.filter((p) => p.ask).map((p) => ({ ...shown(p), why: p.ask!.why, tried: p.ask!.tried === true, who: p.ask!.from.who, quote: p.ask!.from.quote, said: new Date(p.ask!.from.at).toISOString(), old: p.state === "on" ? told(p.time) : {}, at: undefined, day: undefined, ...told(p.ask!.why === "cancelled" ? undefined : p.ask!.time) })),
+          made: s.plans.filter((p) => p.state === "on" && !p.ask && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
+        };
+      } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
+    },
+    async act(verb, id, words, locale) {
+      if (verb === "dt-off") { turnOff(env, now()); return undefined; }
+      if (verb === "dt-no") return decline(env, id, now()) ? undefined : "gone";
+      if (verb === "dt-undo") return undo(env, id, now()) ? undefined : "gone";
+      // A time that is not understood is said beside the question.
+      if (verb === "dt-yes") return agree(env, id, words, now()) === "gone" ? "gone" : undefined;
+      if (verb !== "dt-on") return "gone";
+      const run = mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [];
+      // Asked every time: it says what is read from now on.
+      return { name: "", detail: ["Lark", ...boxes.map((a) => a.email || a.id)].join("\n"), do: async () => { turnOn(env, boxes.length > 0 ? ["lark", "mail"] : ["lark"], locale, now(), boxes.map((a) => a.id)); return undefined; } };
+    },
+  };
 }

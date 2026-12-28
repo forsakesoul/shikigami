@@ -43,7 +43,7 @@ export interface Plan {
   from: Origin;
   /** asked: not in the calendar until the user says so. off: undone, cancelled or not wanted; kept so that it does not come back. */
   state: "asked" | "on" | "off";
-  ask?: { why: Doubt; time?: Time; from: Origin };
+  ask?: { why: Doubt; time?: Time; from: Origin; /** The time that the user gave was not understood. */ tried?: true };
   /** Before it was moved, for undoing. */
   was?: { time?: Time; from: Origin };
   /** The calendar has yet to follow. */
@@ -124,7 +124,7 @@ export function agree(env: NodeJS.ProcessEnv, id: string, words: string, now: nu
     if (!p || !ask) return "gone";
     if (ask.why === "cancelled") { Object.assign(p, { state: "off", due: p.ref !== undefined || p.due ? true : undefined, ask: undefined }); return "done"; }
     const got = words.trim() === "" ? ask.time : timeOf([words], now, p.time);
-    if (!got || typeof got === "string" || over(got, now)) return "time";
+    if (!got || typeof got === "string" || over(got, now)) { ask.tried = true; return "time"; }
     if (p.state === "on") p.was = { time: p.time, from: p.from };
     Object.assign(p, { state: "on", time: got, from: ask.from, due: true, ask: undefined });
     return "done";

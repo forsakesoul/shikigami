@@ -25,6 +25,7 @@ func (m *Model) home() {
 		})
 		m.hero()
 		m.forYou()
+		m.planned()
 		m.switches()
 		m.stuck()
 	})

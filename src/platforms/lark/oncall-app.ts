@@ -60,7 +60,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -78,6 +78,11 @@ export interface Accounts {
 export interface MailRound {
   view(): object | undefined;
   act(verb: string, id: string, locale: Locale): ReturnType<Accounts["act"]>;
+}
+/** Dates found in messages, for the first page. Handed in like the accounts. */
+export interface DatesPage {
+  view(): object | undefined;
+  act(verb: string, id: string, text: string, locale: Locale): ReturnType<Accounts["act"]>;
 }
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
@@ -99,6 +104,7 @@ export interface Deps {
   sessions: () => Sessions;
   accounts?: Accounts;
   round?: MailRound;
+  dates?: DatesPage;
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -292,6 +298,7 @@ export class AppSession {
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
+      if (verb.startsWith("dt-")) return this.date(verb, wish.id, text(a.text, 100));
       if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
@@ -390,6 +397,10 @@ export class AppSession {
   private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
     return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale"))));
+  }
+  private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
+    if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
+    return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale"))));
   }
   /** What came of a button: done, or a question first. */
   private settle(got: Awaited<ReturnType<Accounts["act"]>>): Asked | undefined {
@@ -676,7 +687,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
@@ -716,7 +727,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami lark oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -727,7 +738,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   let past: Sessions | undefined;
   const desk = make(), s = new AppSession(desk, {
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round,
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates,
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */

@@ -4,7 +4,8 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "./tmp.ts";
-import { larkSource, mailSource } from "../src/platforms/oncall-dates.ts";
+import { look, turnOn, change } from "../src/dates.ts";
+import { datesPage, larkSource, mailSource } from "../src/platforms/oncall-dates.ts";
 import { cliRunner } from "../src/platforms/run.ts";
 
 const db = () => { const d = new Database(":memory:"); d.run("create table local(k text primary key, v text)"); return d; };
@@ -44,4 +45,27 @@ test("mail: only the mailboxes that were agreed to, nothing with a code, nothing
   const calls = (await Bun.file(join(dir, "calls.jsonl")).text()).trim().split("\n").map((l) => JSON.parse(l) as string[]);
   expect(calls.every((c) => ["account list", "email list", "email show", "email folders", "email search"].includes(c.slice(0, 2).join(" ")))).toBeTrue();
   expect(calls.some((c) => c.includes("home"))).toBeFalse();
+});
+
+test("the page: turning it on names what is read, and a question carries the old and the new time", async () => {
+  const env = { ...process.env, OCS_HOME: tempDir("dates-page-") }, now = new Date(2026, 11, 23, 14).getTime(), page = datesPage(env, () => null, () => now);
+  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], made: [] });
+  const q = await page.act("dt-on", "", "", "en");
+  expect(q).toMatchObject({ detail: "Lark" });
+  expect(look(env, now).on).toBeUndefined();
+  await (q as { do: () => Promise<unknown> }).do();
+  expect(look(env, now).on).toMatchObject({ sources: ["lark"], boxes: [], locale: "en" });
+  const from = { who: "Mina", at: now, quote: "at four?" }, old = { at: now + 86_400_000 }, time = { at: now + 90_000_000 };
+  change(env, now, (s) => { s.plans.push({ id: "p1", source: "lark", chat: "lark:c", where: "Mina", title: "Review", time: old, from, state: "on", ask: { why: "moved", time, from }, made: now },
+    { id: "p2", source: "lark", chat: "lark:c", where: "Mina", title: "Retro", from, state: "asked", ask: { why: "time", from }, made: now }); });
+  const view = page.view() as { asks: object[]; made: object[] };
+  expect(view.asks).toMatchObject([{ id: "p1", at: new Date(time.at).toISOString(), old: { at: new Date(old.at).toISOString() }, why: "moved" }, { id: "p2", old: {}, tried: false }]);
+  expect(view.made).toEqual([]);
+  expect(await page.act("dt-yes", "p2", "whenever", "en")).toBeUndefined();
+  expect((page.view() as { asks: object[] }).asks[1]).toMatchObject({ tried: true });
+  await page.act("dt-yes", "p2", "Friday 3pm", "en");
+  await page.act("dt-no", "p1", "", "en");
+  expect((page.view() as { made: object[] }).made).toMatchObject([{ id: "p1", waiting: false }, { id: "p2", waiting: true }]);
+  expect(await page.act("dt-undo", "p2", "", "en")).toBeUndefined();
+  expect(await page.act("dt-undo", "p2", "", "en")).toBe("gone");
 });
