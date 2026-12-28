@@ -11,7 +11,7 @@ const stillAsksJa = "本番リリース、データ削除、お金、権限や�
 
 var ja = Text{
 	Locale: "ja", AppName: "式神",
-	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "信頼済み", TrustIt: "頼まれごとを信頼する",
+	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",
 	SessionsSub: "閉じたセッションは、いつでもここから同じ会話の続きとして開けます。記録は消えません。", ReadingSessions: "この Mac のセッションを読み込んでいます。読めたものから表示します", DirGone: "フォルダが削除済みで開けません",
 	GoTo: "移動", CloseSession: "閉じる", Pin: "ピン留め", Unpin: "ピン留めを外す", Pinned: "ピン留め",
@@ -122,7 +122,11 @@ var ja = Text{
 
 	CoverChat: "チャットを選ぶ", SearchChats: "人やグループを検索", Searching: "ほかのチャットを探しています", NoMatch: "見つかりません",
 
-	Yours: "本人が対応",
+	Yours: "本人が対応", OnHold: "一時停止中", PauseIt: "一時停止",
+	YoursUntil: func(t time.Time) string {
+		return "あなたが発言したため " + clock(t) + " に自動返信を再開"
+	},
+	OnHoldWaiting: func(n int) string { return fmt.Sprintf("一時停止中、未返信 %d 件", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
@@ -246,7 +250,7 @@ var ja = Text{
 		desk.Forget:        {Title: fixed("担当の記録をすべて忘れますか？"), Body: body("記録をすべて消し、学習を停止します。元に戻せません。"), Yes: "すべて忘れる", Danger: true},
 		desk.AccountOn:     {Title: named("「%s」の Douyin コメントに対応しますか？"), Body: body("自動で操作されるアカウントは Douyin に制限されることがあり、この危険はなくせません。オンにすると、式神がときどき新しいコメントを確認し、返信の下書きを見せます。勝手に送信することはありません。"), Yes: "対応する"},
 		desk.AccountRemove: {Title: named("「%s」を削除しますか？"), Body: body("ここにあるコメントと下書きも消えます。Chrome のログインと Douyin 上の内容は変わらず、後でもう一度追加できます。"), Yes: "削除"},
-		desk.Cover:         {Title: named("「%s」に対応しますか？"), Body: body("新着メッセージに本人のアカウントで自動返信します。チャットに書き込むと、本人の対応に戻ります。"), Yes: "対応する"},
+		desk.Cover:         {Title: named("「%s」に対応しますか？"), Body: body("新着メッセージに本人のアカウントで自動返信します。チャットに書き込むと、5 分間は返信を控えます。"), Yes: "対応する"},
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),

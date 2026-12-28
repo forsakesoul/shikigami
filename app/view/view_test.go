@@ -1,6 +1,7 @@
 package view
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -121,5 +122,43 @@ func TestReturnDoesNotAgree(t *testing.T) {
 	b.click("同意")
 	if n := len(b.m.snap.Peek().Asks); n != 2 {
 		t.Fatalf("%d requests left", n)
+	}
+}
+
+// A chat that gets no answers now does not look as if it did: its switch is
+// off and Resume is in the row.
+func TestStopped(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	c := b.m.chatOf("c9")
+	if answered(c) || !stopped(c) || c.Until.IsZero() {
+		t.Fatalf("%+v", c)
+	}
+	if want := b.m.T.Kind(c.App, c.Scope) + " · " + b.m.T.YoursUntil(c.Until); !b.tt.HasText(want) {
+		t.Errorf("no %q in %q", want, b.tt.Texts())
+	}
+	if b.tt.Checked(b.m.T.Cover + " " + c.Name) {
+		t.Error("the switch looks on")
+	}
+	b.click(b.m.T.Cover + " " + c.Name)
+	if b.state("c9") != desk.Covered || b.m.question.Peek() != nil {
+		t.Fatal(b.state("c9"), b.m.question.Peek())
+	}
+	for _, x := range []struct {
+		c    desk.Chat
+		stop bool
+	}{
+		{desk.Chat{ID: "x", State: desk.Covered}, false},
+		{desk.Chat{ID: "x", State: desk.Held}, true},
+		{desk.Chat{ID: "x", State: desk.Off}, false},
+		{desk.Chat{ID: "x", State: desk.Stuck, Reason: desk.ReasonChecks}, true},
+		{desk.Chat{ID: "x", State: desk.Stuck, Reason: desk.ReasonUnread}, false},
+		{desk.Chat{ID: "x", State: desk.Stuck, Reason: desk.ReasonOffline}, false},
+	} {
+		if stopped(x.c) != x.stop {
+			t.Errorf("%+v", x.c)
+		}
+	}
+	if got := b.m.under(desk.Chat{App: desk.Lark, Scope: desk.Person, State: desk.Held, Waiting: 2}); !strings.Contains(got, "有 2 条没回") {
+		t.Error(got)
 	}
 }

@@ -53,7 +53,7 @@ import { notesDir, recalled, settleReleases, strays, withoutNotes, type Recalled
 import { passesChatCheck } from "../../chat-check.ts";
 import { replyStyle } from "../../reply-style.ts";
 import { invoke } from "../../invoke.ts";
-import { binding, control, giveUp, held, isAnswer, publish } from "./routing.ts";
+import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./routing.ts";
 import { handed, UNREAD_MS } from "./absent-holder.ts";
 import { canWait, deaf, handedTo, updateState, readState, type WakeState } from "../../wake.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
@@ -88,6 +88,32 @@ type State = {
   mine?: string;
   /** In a trial: the messages the draft is about. */
   asked?: string;
+  /** The user's own last message here (`handoff`): on-call goes on REST_MS after it. */
+  spoke?: { id: string; at: number };
+  /** Go on now, after the last message from this account: the user pressed Resume. */
+  again?: boolean;
+};
+/** A direct chat the user paused, which is read but never answered. */
+type Hold = {
+  /** Messages from here on count. */
+  since: number;
+  /** How many of the other side's messages have no answer, and the newest of them. */
+  count: number;
+  last?: string;
+  /** The newest one that the session or the user was told of. */
+  told?: string;
+  /** The user got a Lark message about this wait: one is enough. */
+  alerted?: boolean;
+  looked?: number;
+};
+/** How often a paused chat is read. Someone who still writes is left to finish: it counts once nothing new came between two looks. */
+const HOLD_MS = 20_000, HOLD_SLOW_MS = 60_000;
+/** Before the user spoke or paused: far enough back to find the last message from this account. */
+const BACK_MS = 10 * 60_000;
+/** When a message was written, not earlier than it was. Lark gives the minute, WeChat the second. */
+const writtenAt = (m: LarkMessage): number => {
+  const exact = (m as { time?: unknown }).time, minute = larkTime(m.create_time);
+  return Math.min(now(), typeof exact === "number" ? exact + 999 : minute === null || minute === undefined ? now() : minute + 59_999);
 };
 /** How often a refused reply is tried again, and for how long. */
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
@@ -313,7 +339,8 @@ export class Desk {
       health,
       quiet: Object.fromEntries(rooms.filter((r) => r.status === "silent" && r.quiet).map((r) => [r.target.chat, r.quiet!])),
       notes: Object.fromEntries((this.db.query("select k,v from local where k like 'note:%'").all() as { k: string; v: string }[]).map((x) => [x.k.slice(5), JSON.parse(x.v) as string])),
-      held: held.map((r) => ({ name: r.target.name, chat: r.target.chat, state: r.status, why: r.why })),
+      held: held.map((r) => ({ name: r.target.name, chat: r.target.chat, state: r.status, why: r.why, until: this.restsUntil(r.target.chat) })),
+      unanswered: Object.fromEntries((p?.excluded ?? []).flatMap((chat) => { const n = this.unanswered(chat); return n > 0 ? [[chat, n]] : []; })),
       heartbeat: beat,
       started: this.get("started"),
       lastPoll: this.get("lastPoll"),
@@ -463,7 +490,32 @@ export class Desk {
       for (const other of this.others) if (other.plan()) other.applySelection(other.plan(), "stop");
     return this.applySelection(p, request.action, t);
   }
-  applySelection(p: Plan, action: "start" | "stop", t?: Target) {
+  /** Until when a chat is the user's because they wrote there. */
+  restsUntil(chat: string): number | undefined {
+    const r = this.get<State | null>("room:" + chat);
+    return r?.status === "handoff" && r.spoke ? r.spoke.at + REST_MS : undefined;
+  }
+  /** Messages in a paused chat that nobody answered. */
+  unanswered(chat: string): number {
+    return this.get<Hold | null>("hold:" + chat)?.count ?? 0;
+  }
+  /** From when on messages count if this chat stops now: what a draft was being written for is not lost. */
+  private back(chat: string): number | undefined {
+    const r = this.get<State | null>("room:" + chat);
+    if (r?.status === "handoff") return r.spoke && r.spoke.at - BACK_MS;
+    return r?.run || r?.ready ? now() - BACK_MS : undefined;
+  }
+  /** Notes the pause of one chat, so that messages in it are noticed; `on` false forgets it. Before applySelection(), which clears the room. */
+  hold(t: Target, on: boolean) {
+    if (on && t.scope === "person") this.set("hold:" + t.chat, { since: this.back(t.chat) ?? now(), count: 0 } satisfies Hold);
+    else this.db.run("delete from local where k=?", ["hold:" + t.chat]);
+  }
+  /** Goes on with a chat that was paused, or that is the user's because they wrote there: also with what came in meanwhile. */
+  goOn(p: Plan, t: Target) {
+    const from = this.get<Hold | null>("hold:" + t.chat)?.since ?? (this.get<State | null>("room:" + t.chat)?.status === "handoff" ? this.back(t.chat) : undefined);
+    return this.applySelection(p, "start", from === undefined ? t : { ...t, since: from }, from !== undefined);
+  }
+  applySelection(p: Plan, action: "start" | "stop", t?: Target, again = false) {
     if (
       t &&
       action === "start" &&
@@ -486,12 +538,13 @@ export class Desk {
             this.set("cancel:" + r.run, true);
         if (action === "stop") this.db.run("delete from local where k like 'note:%' and (? or k=?)", [t ? 0 : 1, "note:" + t?.chat]);
         if (t) {
-          this.set("room:" + t.chat, null);
+          this.set("room:" + t.chat, again ? { since: t.since, target: t, status: "discovered", at: now(), turns: 0, own: [], again } satisfies State : null);
           this.set("alert:" + t.chat, null);
+          if (action === "start") this.hold(t, false);
         }
         this.set("plan", next);
         // One chat handed over: the service opens a session for what is already waiting there.
-        if (t && action === "start" && !this.get("drill") && !this.trial())
+        if (t && action === "start" && !again && !this.get("drill") && !this.trial())
           this.set("open:" + t.chat, { name: t.name, at: now() });
         else
           this.db.run("delete from local where k like 'open:%' and (? or k=?)", [
@@ -604,7 +657,7 @@ export class Desk {
     const a = JSON.parse(row.v);
     const lang = localeOf(this.get("locale"));
     if (a.owner !== this.api.identity()) return;
-    if ((a.why === "open" || a.why === "look") && (await wakeSession(this, row.k.slice(6), a.name, a.why))) {
+    if (await this.settled(row.k.slice(6), a)) {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
     }
@@ -615,13 +668,25 @@ export class Desk {
       a.owner,
       "--text",
       typeof a.text === "string" ? a.text
-        : a.why === "unread" || a.why === "open" || a.why === "look"
+        : a.why === "unread" || a.why === "open" || a.why === "look" || a.why === "paused"
         ? reasons[lang][a.why as Reason] + " · " + a.name
         : copy[lang].alert + " · " + a.name + (a.why ? "\n" + reasons[lang][a.why as Reason] : ""),
       "--idempotency-key",
       a.id,
     );
+    this.toldUser(row.k.slice(6), a.why);
     this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
+  }
+  /** Nothing to tell the user any more: the chat's session deals with it, or they know. */
+  protected async settled(chat: string, a: { name: string; why?: string }): Promise<boolean> {
+    if (chat.startsWith("wechat:")) return false; // the WeChat desk has looked at this already
+    if (a.why === "paused" && !this.get("hold:" + chat)) return true; // resumed meanwhile
+    if ((a.why === "open" || a.why === "look" || a.why === "paused") && (await wakeSession(this, chat, a.name, a.why))) return true;
+    return a.why === "paused" && this.get<Hold | null>("hold:" + chat)?.alerted === true;
+  }
+  protected toldUser(chat: string, why?: string) {
+    const h = this.get<Hold | null>("hold:" + chat);
+    if (why === "paused" && h) this.set("hold:" + chat, { ...h, alerted: true } satisfies Hold);
   }
   async control() {
     this.justRead = undefined;
@@ -749,7 +814,9 @@ export class Desk {
         turns: 0,
         own: [],
       } as State);
-    if (["handoff", "review"].includes(r.status)) return;
+    if (r.status === "review" || (r.status === "handoff" && r.target.assignment)) return;
+    // Where reading is slow, the user's five minutes are not spent on reading.
+    if (this.api.slow && r.status === "handoff" && r.spoke && now() - r.spoke.at < REST_MS) return;
     // Where reading is slow, wait for the draft first. The chat is then read once, after the draft: whatever was
     // written meanwhile is in there, so that reading is also the last check before sending.
     if (this.api.slow && r.run && r.status === "drafting" && now() <= (r.until || 0) && this.pending(r.run)) return;
@@ -767,6 +834,24 @@ export class Desk {
     }
     if (!this.available(p, t)) return;
     if (this.trial()) return this.tryOut(p, t, r, messages);
+    if (r.status === "handoff") {
+      const last = r.spoke?.id, old = !r.spoke;
+      if (this.rests(p, r, messages)) {
+        if (r.spoke?.id !== last) this.save(p, r, "handoff");
+        return;
+      }
+      // Handed back by an earlier version, perhaps days ago: said once, and answered from now on.
+      if (old) {
+        const missed = messages.slice(0, messages.findIndex((x) => x.message_id === r.cursor) >>> 0);
+        const open = t.scope === "person" && classify(missed, p.owner, t, []) !== "skip";
+        r.cursor = messages[0]?.message_id ?? r.cursor;
+        return this.save(p, r, open ? "silent" : "idle", open ? "open" : undefined);
+      }
+      r.status = "discovered";
+    } else if (r.again) {
+      this.afterOwn(p, r, messages);
+      r.again = undefined;
+    }
     if (r.status === "sending") {
       const i = messages.findIndex(
         (m) => m.sender?.id === p.owner && hash(m.content || "") === r.sent,
@@ -804,6 +889,12 @@ export class Desk {
           .map((x) => x.message_id!)
       : [];
     const action = classify(fresh, p.owner, t, [...r.own, ...own]);
+    if (action === "handoff" && !assignment) {
+      if (r.run) stopRun(r.run);
+      r.run = r.previous = r.ready = undefined;
+      // Seen late, after a restart for example: their five minutes may be over already.
+      return this.save(p, r, this.rests(p, r, messages) ? "handoff" : "discovered");
+    }
     if (!m && !r.run) {
       if (r.status === "discovered") this.save(p, r, "idle");
       return;
@@ -946,6 +1037,46 @@ export class Desk {
     // Standing in for a session in a group where the user wants agent-written messages marked.
     const labelled = assignment && (binding(readState(), t.chat) as { label?: boolean } | undefined)?.label === true;
     return this.reply(p, r, t, m, labelled ? mark(reply) : reply, runId, fresh.length, messages);
+  }
+  /** The next answer is to what came after the last message from this account, whoever wrote that one. */
+  private afterOwn(p: Plan, r: State, messages: LarkMessage[]) {
+    r.cursor = messages.find((x) => x.sender?.id === p.owner)?.message_id ?? r.cursor;
+    r.spoke = undefined;
+  }
+  /** The user wrote here: is the chat still theirs? Every message of theirs starts the time anew. False: on-call goes on. */
+  private rests(p: Plan, r: State, messages: LarkMessage[]): boolean {
+    const said = this.get<string[]>("said:" + r.target.chat) ?? [];
+    const own = messages.find((x) => x.sender?.id === p.owner && !r.own.includes(x.message_id!) && !said.includes(textHash(x.content || "")));
+    const before = r.spoke;
+    const spoke = own && own.message_id !== before?.id ? { id: own.message_id!, at: Math.max(before?.at ?? 0, writtenAt(own)) } : before;
+    this.afterOwn(p, r, messages);
+    if (!spoke || now() - spoke.at >= REST_MS) return false;
+    r.spoke = spoke;
+    return true;
+  }
+  /** Paused chats: nothing is written or sent, but somebody hears of it when the other side writes again. */
+  private async lookAtPaused(p: Plan) {
+    if (this.trial()) return;
+    for (const chat of this.get<string[]>("held-chats") ?? []) {
+      const t = p.exceptions?.[chat], key = "hold:" + chat;
+      if (t?.scope !== "person" || !p.excluded.includes(chat)) continue;
+      const seen = this.get<Hold | null>(key) ?? { since: now(), count: 0 };
+      if (now() - (seen.looked ?? 0) < (this.api.slow ? HOLD_SLOW_MS : HOLD_MS)) continue;
+      this.set(key, { ...seen, looked: now() } satisfies Hold);
+      const { messages } = await this.api.read({ ...t, since: seen.since });
+      const h = this.get<Hold | null>(key);
+      if (this.plan().epoch !== p.epoch || !h) return; // resumed while it was read
+      const wake = this.wake(), at = messages.findIndex((x) => x.sender?.id === p.owner);
+      const open = (at < 0 ? messages : messages.slice(0, at)).filter((x) => !x.deleted && !["system", "sticker"].includes(x.msg_type || "") && !isAnswer(wake, x));
+      const last = open[0]?.message_id;
+      const next: Hold = { ...h, count: open.length, last, ...(last === undefined ? { told: undefined, alerted: undefined } : {}) };
+      if (last !== undefined && last === h.last && last !== h.told) {
+        next.told = last;
+        if (classify(open, p.owner, t, []) !== "skip")
+          this.set("alert:" + chat, { name: t.name, why: "paused", id: randomUUID(), owner: p.owner });
+      }
+      this.set(key, next);
+    }
   }
   /** Still being written? An unreadable result is left to the round itself. */
   private pending(run: string): boolean {
@@ -1324,7 +1455,8 @@ export class Desk {
     for (const r of this.rooms())
       if (
         r.run ||
-        ["sending", "discovered", "queued", "changed", "waiting"].includes(r.status)
+        ["sending", "discovered", "queued", "changed", "waiting"].includes(r.status) ||
+        (r.status === "handoff" && !r.target.assignment)
       )
         targets.set(r.target.chat, r.target);
     const queue = [...targets.values()];
@@ -1344,6 +1476,7 @@ export class Desk {
       }
     };
     await Promise.all([work(), work(), work()]);
+    await this.lookAtPaused(p).catch((error) => { failure ||= report(error); });
     // One chat that fails does not take the others off call.
     if (failure && reached) this.set("lastPoll", now());
     if (failure) throw Error(failure);

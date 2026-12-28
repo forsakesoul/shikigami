@@ -17,7 +17,7 @@ const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然�
 
 var zh = Text{
 	Locale: "zh-Hans", AppName: "式神",
-	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "已信任", TrustIt: "信任对方托的事",
+	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "可替你答应", TrustIt: "信任对方托的事",
 	Sessions2: "会话", SearchSessions: "搜标题、目录或聊过的内容", NoSessions: "没有会话", NoSessionsSub: "在这台 Mac 上用过的 Claude Code 和 Codex 会话会列在这里",
 	SessionsSub: "关掉的会话随时能从这里开回来，接着原来的对话。记录不会删。", ReadingSessions: "正在读这台 Mac 上的会话记录，先列出已经读到的", DirGone: "目录已经删掉，打不开",
 	GoTo: "跳过去", CloseSession: "关闭", Pin: "置顶", Unpin: "取消置顶", Pinned: "置顶",
@@ -124,7 +124,9 @@ var zh = Text{
 
 	CoverChat: "去选对话", SearchChats: "搜索人或群", Searching: "正在找其他对话", NoMatch: "没有找到",
 
-	Yours: "你在处理",
+	Yours: "你在处理", OnHold: "已暂停", PauseIt: "暂停",
+	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
+	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
@@ -246,7 +248,7 @@ var zh = Text{
 		desk.Forget:        {Title: fixed("忘掉所有分工？"), Body: body("记住的内容会删掉，学习也会停。这一步不能撤销。"), Yes: "全部忘掉", Danger: true},
 		desk.AccountOn:     {Title: named("接管「%s」的抖音评论？"), Body: body("抖音可能限制自动操作的账号，风险不能排除。打开后式神会不定时看新评论，拟好回复给你看，不会自己发送。"), Yes: "接管"},
 		desk.AccountRemove: {Title: named("移除「%s」？"), Body: body("这里的评论和草稿会一起删掉。Chrome 里的登录和抖音上的内容不动，以后可以再添加。"), Yes: "移除"},
-		desk.Cover:         {Title: named("接管「%s」？"), Body: body("新消息会用你的账号自动回复。你在聊天里一开口，就由你接手。"), Yes: "接管"},
+		desk.Cover:         {Title: named("接管「%s」？"), Body: body("新消息会用你的账号自动回复。你在聊天里说了话，它会让开五分钟。"), Yes: "接管"},
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
