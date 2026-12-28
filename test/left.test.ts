@@ -43,7 +43,7 @@ beforeEach(() => {
   desk = new Desk(api, join(home, "oncall"));
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
   desk.set("locale", "zh"); desk.set("self", "oc_self");
-  desk.agent = ((op: string, ...rest: string[]) => (op === "spawn" ? { id: rest[rest.indexOf("--run-id") + 1] } : op === "result" ? { id: rest[0], state: "ended", reply: JSON.stringify({ decision: "ask", why: "", text: "登录修好了吗", beyond: false, over: false }), code: 0, residual: false } : { state: "ended" })) as never;
+  desk.agent = ((op: string, ...rest: string[]) => (op === "spawn" ? { id: rest[rest.indexOf("--run-id") + 1] } : op === "result" ? { id: rest[0], state: "ended", reply: JSON.stringify({ decision: "ask", why: "", text: "Is the login fixed?", beyond: false, over: false }), code: 0, residual: false } : { state: "ended" })) as never;
   contacts = [LIN, GU, LU, HE].map((key) => ({ key, app: "lark" as const, name: names[key]! }));
   for (const c of contacts) setTrait(desk, c.key, c.name, "team", "账务组", NOW);
 });
