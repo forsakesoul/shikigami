@@ -266,6 +266,29 @@ func TestNicknameQuestions(t *testing.T) {
 	}
 }
 
+// Only people with a name are offered, and with none left nothing is asked.
+func TestNicknameOfNobody(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	ask := func(who ...string) {
+		b.alter(func(s *desk.Snapshot) {
+			n := *s.Net
+			n.Asks, n.Nicks = nil, []desk.Nick{{Text: "小江", Who: who}}
+			s.Net = &n
+		})
+		b.settle()
+	}
+	q := b.m.T.Net.WhoIs("小江")
+	ask("p7", "gone")
+	b.has(q, "江迟")
+	if b.tt.HasText("gone") {
+		t.Error("a key is offered")
+	}
+	ask("gone", "away")
+	if b.tt.HasText(q) {
+		t.Error("asked about nobody")
+	}
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")

@@ -75,7 +75,7 @@ func TestPlot(t *testing.T) {
 						}
 						f, near := math.Hypot(float64((a.x-c.cx)/rx), float64((a.y-c.cy)/c.ry)), false
 						for _, x := range c.orbit(a.k).at {
-							near = near || math.Abs(x-f) < .02
+							near = near || math.Abs(x-f) < aside+.01
 						}
 						if !near {
 							t.Errorf("%s is not in ring %d", a.k.ID, ringOf(a.k))
@@ -113,6 +113,20 @@ func TestPlot(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// With 40 people in the usual window everybody can still be recognised, and
+// those the user talks to often are larger.
+func TestPictureSize(t *testing.T) {
+	c := plot(crowded(40), "", 767, 660, false, false, func(int) string { return "常聊 · 近 30 天 8 天以上" })
+	if c.left > 0 {
+		t.Errorf("%d have no place", c.left)
+	}
+	for _, x := range c.spots {
+		if least := map[bool]float32{true: 20, false: 17}[ringOf(x.k) == 1]; x.r < least {
+			t.Errorf("%s in ring %d is only %v wide", x.k.ID, ringOf(x.k), x.r*2)
 		}
 	}
 }

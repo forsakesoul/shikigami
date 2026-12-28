@@ -56,6 +56,7 @@ type chart struct {
 const (
 	meR       = 31
 	nameHigh  = 17
+	aside     = .04 // how far somebody may stand beside the line of their ring
 	subHigh   = 14
 	labelWide = 88
 	fewLines  = 16 // with more, a line shows only for whom it is asked
@@ -96,6 +97,10 @@ func (x spot) label() box {
 func (x spot) disc() box { return box{x.x - x.r, x.y - x.r, x.x + x.r, x.y + x.r} }
 
 func (x spot) hits(y spot) bool {
+	// Most are far away.
+	if dx, dy := x.x-y.x, x.y-y.y; dx > 110 || dx < -110 || dy > 110 || dy < -110 {
+		return false
+	}
 	a, b := [2]box{x.disc(), x.label()}, [2]box{y.disc(), y.label()}
 	for _, p := range a {
 		for _, q := range b {
@@ -120,6 +125,9 @@ func (c *chart) point(angle, f float64) (x, y float32) {
 
 func (c *chart) spot(k desk.Known, angle, f float64, r float32, sub bool) spot {
 	x, y := c.point(angle, f)
+	if ringOf(k) == 1 {
+		r += 3 // those the user talks to often are larger
+	}
 	return spot{k: k, x: x, y: y, r: r, up: y < c.cy-c.ry*0.12, sub: sub}
 }
 
@@ -235,8 +243,10 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 	total := len(work) + len(life) + len(axis)
 	middle := w / 2
 	if split && total > fewLines {
-		// More room for the side with more people.
-		middle = w * min(max(float32(len(life)+4)/float32(len(work)+len(life)+8), .22), .78)
+		// More room for the side with more people. The other keeps enough for
+		// somebody of the inner ring to stand beside the user.
+		least := min(max(.22, 225/w), .5)
+		middle = w * min(max(float32(len(life)+4)/float32(len(work)+len(life)+8), least), 1-least)
 	}
 	right, left := teams(work), []sector(nil)
 	if len(life) > 0 {
@@ -267,75 +277,73 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 		r   float32
 		sub bool
 	}
-	sizes := []size{{21, false}, {18, false}, {15, false}, {13, false}, {11, false}}
+	sizes := []size{{21, false}, {19, false}, {17, false}, {15, false}, {13, false}, {11, false}}
 	if total <= fewLines {
 		sizes = append([]size{{23, sub}, {23, false}}, sizes...)
 	}
 	type try struct {
 		size
 		rows int
+		out  float64 // how much further out the first row is
 	}
 	var tries []try
-	// One row for each ring where that is enough, then larger pictures first.
 	for _, z := range sizes {
-		if z.r >= 15 {
-			tries = append(tries, try{z, len(rings)})
+		// With a name each takes about this much of the oval. Pictures that
+		// could never fit are not tried, as that takes the longest.
+		if z.r > 11 && float64(total)*float64(2*z.r+10)*float64(2*z.r+nameHigh+8) > .62*math.Pi*float64(w/2-50)*float64(h/2-edge) {
+			continue
 		}
-	}
-	for _, z := range sizes {
 		for rows := len(rings); rows <= len(rings)+4; rows++ {
-			if rows > len(rings) || z.r < 15 {
-				tries = append(tries, try{z, rows})
+			tries = append(tries, try{z, rows, 0})
+			if rows == len(rings) {
+				tries = append(tries, try{z, rows, .08}, try{z, rows, .16})
 			}
 		}
 	}
-	tight := float32(0) // more rows with pictures of this size have no room either
+	bestR := float32(0)
 	for _, z := range tries {
-		if rows := z.rows; z.r != tight {
-			c := blank()
-			if !c.orbits(rings, count, rows, z.r) {
-				tight = z.r
-				continue
-			}
-			for _, o := range c.rings {
-				if text := name(o.n); text != "" {
-					var b box
-					// Beside the top where the rings are close together.
-					for _, turn := range []float64{0, -.3, .3, -.6, .6, -.9, .9} {
-						x, y := c.point(top+turn, float64(o.f))
-						half := wideAt(text, 11)/2 + 7
-						x = min(max(x, half+2), w-half-2)
-						b = box{x - half, y - 9, x + half, y + 9}
-						if !slices.ContainsFunc(c.taken, func(z box) bool { return b.hits(z, 2) }) {
-							break
-						}
+		// Everybody has a place already, and larger.
+		if best.left == 0 && most >= 0 && z.r < bestR {
+			break
+		}
+		c := blank()
+		if !c.orbits(rings, count, z.rows, z.r, z.out) {
+			continue
+		}
+		for _, o := range c.rings {
+			if text := name(o.n); text != "" {
+				var b box
+				// Beside the top where the rings are close together.
+				for _, turn := range []float64{0, -.3, .3, -.6, .6, -.9, .9} {
+					x, y := c.point(top+turn, float64(o.f))
+					half := wideAt(text, 11)/2 + 7
+					x = min(max(x, half+2), w-half-2)
+					b = box{x - half, y - 9, x + half, y + 9}
+					if !slices.ContainsFunc(c.taken, func(z box) bool { return b.hits(z, 2) }) {
+						break
 					}
-					c.captions = append(c.captions, sign{text, o.n, b})
-					c.taken = append(c.taken, b)
 				}
+				c.captions = append(c.captions, sign{text, o.n, b})
+				c.taken = append(c.taken, b)
 			}
-			for _, k := range axis {
-				c.between(k, z.r, z.sub)
-			}
-			if split {
-				c.around(right, top+.12, top+math.Pi-.12, z.r, z.sub)
-				c.around(left, top+math.Pi+.12, top+2*math.Pi-.12, z.r, z.sub)
-			} else {
-				c.around(right, top+.12, top+2*math.Pi-.12, z.r, z.sub)
-			}
-			c.left = total - len(c.spots)
-			score := 0
-			for _, x := range c.spots {
-				// Those the user talks to count for more than any number of others.
-				score += 1000 * (4 - cmp.Or(ringOf(x.k), 3))
-			}
-			if score += int(z.r)*6 - c.strays*30 - rows; score > most {
-				best, most = c, score
-			}
-			if c.left == 0 && c.strays == 0 {
-				best.crowd = total > fewLines
-				return best
-			}
+		}
+		for _, k := range axis {
+			c.between(k, z.r, z.sub)
+		}
+		if split {
+			c.around(right, top+.12, top+math.Pi-.12, z.r, z.sub)
+			c.around(left, top+math.Pi+.12, top+2*math.Pi-.12, z.r, z.sub)
+		} else {
+			c.around(right, top+.12, top+2*math.Pi-.12, z.r, z.sub)
+		}
+		c.left = total - len(c.spots)
+		score := 0
+		for _, x := range c.spots {
+			// Those the user talks to count for more than any number of others.
+			score += 1000 * (4 - cmp.Or(ringOf(x.k), 3))
+		}
+		if score += int(z.r)*40 - c.strays*15 - z.rows; score > most {
+			best, most, bestR = c, score, z.r
 		}
 	}
 	best.crowd = total > fewLines
@@ -344,19 +352,19 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 
 // orbits gives every ring its rows: one each, and more where more people are.
 // False: that many rows have no room.
-func (c *chart) orbits(rings []int, count map[int]int, rows int, r float32) bool {
+func (c *chart) orbits(rings []int, count map[int]int, rows int, r float32, out float64) bool {
 	n := len(rings)
-	first, last := max(.3, float64(meR+2*r+22)/float64(c.ry)), .97
+	first, last := max(.3, float64(meR+2*(r+3)+nameHigh+6)/float64(c.ry)), .97
 	switch {
 	case rows == 1:
 		first = .74
 	case rows == 2:
 		first = max(first, .52)
 	}
-	first = min(first, last)
+	first = min(first+out, last)
 	gap := 0.
 	if rows > 1 {
-		if gap = (last - first) / float64(rows-1); rows > n && gap*float64(c.ry) < float64(2*r+nameHigh+5) {
+		if gap = (last - first) / float64(rows-1); (rows > n || out > 0) && gap*float64(c.ry) < float64(2*r+nameHigh+5) {
 			return false
 		}
 	}
@@ -423,7 +431,11 @@ func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
 		}
 		all += need[i]
 	}
-	var lost []desk.Known
+	type stray struct {
+		k  desk.Known
+		at float64
+	}
+	var lost []stray
 	at := from
 	for i := range list {
 		x := &list[i]
@@ -436,16 +448,22 @@ func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
 				if s, ok := c.close(k, x.from+step*(float64(j)+.5), x.from, x.to, o, j, r, sub); ok {
 					c.spots = append(c.spots, s)
 				} else {
-					lost = append(lost, k)
+					lost = append(lost, stray{k, (x.from + x.to) / 2})
 				}
 			}
 		}
 	}
 	// Whoever has no room beside their team still stands on their own ring.
-	for _, k := range lost {
-		if s, ok := c.close(k, (from+to)/2, from, to, c.orbit(k), 0, r, sub); ok {
+	missed := 0
+	for _, x := range lost {
+		if missed > 3 && r > 11 {
+			break // smaller pictures it is
+		}
+		if s, ok := c.close(x.k, x.at, from, to, c.orbit(x.k), 0, r, sub); ok {
 			c.spots = append(c.spots, s)
 			c.strays++
+		} else {
+			missed++
 		}
 	}
 	for _, x := range list {
@@ -458,8 +476,7 @@ func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
 // close is the free place on a ring that is the closest to an angle, and not
 // outside of from and to. The rows take turns.
 func (c *chart) close(k desk.Known, angle, from, to float64, o orbit, turn int, r float32, sub bool) (spot, bool) {
-	const step = .025
-	for off := 0.; off <= to-from; off += step {
+	for off := 0.; off <= to-from; off += .025 + off/12 {
 		for i := range o.at {
 			f := o.at[(turn+i)%len(o.at)]
 			for _, a := range []float64{angle + off, angle - off} {
@@ -468,6 +485,21 @@ func (c *chart) close(k desk.Known, angle, from, to float64, o orbit, turn int, 
 				}
 				if x := c.spot(k, a, f, r, sub); c.free(x, nil) {
 					return x, true
+				} else if x.up = !x.up; off > .08 && c.free(x, nil) {
+					return x, true // the name on the other side
+				}
+				if off < .12 {
+					continue
+				}
+				// A little beside the line before far away from the team.
+				for _, by := range []float64{-aside, aside} {
+					x := c.spot(k, a, f+by, r, sub)
+					for range 2 {
+						if c.free(x, nil) {
+							return x, true
+						}
+						x.up = !x.up
+					}
 				}
 			}
 		}
@@ -529,18 +561,18 @@ func (c *chart) path(from, to string) []pt {
 // route is a straight line where nobody is in the way, or else the flattest
 // bow that passes everybody. Nil: there is none.
 func (c *chart) route(a, b spot, ai, bi int) []pt {
-	const parts = 36
 	dx, dy := b.x-a.x, b.y-a.y
 	long := float32(math.Hypot(float64(dx), float64(dy)))
 	if long < 1 {
 		return nil
 	}
 	nx, ny := -dy/long, dx/long
+	parts := max(36, int(long/4)) // close enough for the ends to touch
 	bow := func(off, lean float32) []pt {
 		mx, my := a.x+dx*lean+nx*off, a.y+dy*lean+ny*off
 		var out []pt
 		for i := range parts + 1 {
-			t := float32(i) / parts
+			t := float32(i) / float32(parts)
 			u := 1 - t
 			p := pt{u*u*a.x + 2*u*t*mx + t*t*b.x, u*u*a.y + 2*u*t*my + t*t*b.y}
 			if apart(p, a) < a.r+2 || apart(p, b) < b.r+2 {

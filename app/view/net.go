@@ -302,8 +302,15 @@ func (w *webbing) asks() {
 func (w *webbing) nicks() {
 	t := w.T.Net
 	ui.DynamicOn(func() string {
-		if l := w.web(); len(l.Nicks) > 0 && len(l.Asks) == 0 && w.peopleTab.Get() != 3 {
-			return l.Nicks[0].Text + "\n" + strings.Join(l.Nicks[0].Who, "\n")
+		l := w.web()
+		if len(l.Asks) > 0 || w.peopleTab.Get() == 3 {
+			return ""
+		}
+		for _, x := range l.Nicks {
+			// Whoever has no name here is no choice.
+			if who := slices.DeleteFunc(slices.Clone(x.Who), func(k string) bool { return strings.TrimSpace(w.called(k)) == "" }); len(who) > 0 {
+				return x.Text + "\n" + strings.Join(who, "\n")
+			}
 		}
 		return ""
 	}, func(all string) {
