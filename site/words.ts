@@ -4,11 +4,11 @@ const doc = (name: string) => `${GH}/blob/main/docs/${name}`;
 
 export const zh = {
   lang: "zh-CN", other: "en/", otherLang: "en", otherName: "English", root: "./", path: "",
-  title: "式神 Shikigami · 替你回话，像你说话",
+  title: "式神 Shikigami · 随时有事，帮你顶一下",
   description: "学你亲手打的消息，知道对面是领导、同事还是下属，用你自己的飞书和微信账号代答。你一开口，就还给你。跑在你自己的电脑上，MIT 开源。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
-  h1: "替你回话<br>像你说话", lead: "学你平时怎么打字，知道对面是领导、同事还是下属。你一开口，就还给你。",
+  h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，就还给你。",
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。值班代答需要一台不休眠的 Mac。",
 
@@ -85,11 +85,11 @@ export const zh = {
 
 export const en: typeof zh = {
   lang: "en", other: "../", otherLang: "zh-CN", otherName: "中文", root: "../", path: "en/",
-  title: "Shikigami · Answers for you, sounds like you",
+  title: "Shikigami · Covers for you whenever something comes up",
   description: "It learns from messages you typed, knows your boss from your teammate, and answers Lark and WeChat from your own accounts. Say a word, and it is yours again. Runs on your own computer, MIT licensed.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
-  h1: "Answers for you<br>Sounds like you", lead: "It learns how you type and knows your boss from your teammate. Say a word, and the chat is yours again.",
+  h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and the chat is yours again.",
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a Mac that stays awake.",
 
