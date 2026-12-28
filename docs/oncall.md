@@ -80,6 +80,8 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 
+Its **People** page shows whom you know: as a graph (a solid line is somebody you know, a dashed one goes through somebody else), as a list where you can change several people at once, and as the organisation. Click a person for their card. Work, private life and your audience stand apart on it, and a click changes any line. What was only read out of chats has a "?" and a ✓ to confirm it. You can also write a sentence such as "Lin is my mother". There is no save button; every change can be undone in the message that follows. Tone and "Before sending" say how messages to somebody are written and whether you see them first. Private life and audience are never used at work. The page needs a Shikigami from after 0.53. Phones do not have it and are not sent any of it.
+
 Only an app signed by the author of Shikigami may change anything. The signature of the program that started the command is checked again before every change. Any other program sees the state and may open a chat or go back to a [session](sessions.md), as every program of yours can. The exception is a home for trying things: when `SHIKIGAMI_HOME` and `OCS_HOME` are both set and lie outside your real ones, any build may use the switches there.
 
 ### On your phone

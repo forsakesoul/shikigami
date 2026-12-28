@@ -39,7 +39,7 @@ func TestChangeAndUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.settle()
-	if got := b.known("p2").Side("p2").Of("tone").Text; got != "polite" || toast.Action != "撤回" {
+	if got := b.known("p2").Side("p2").Of("tone").Text; got != "polite" || toast.Action != b.m.T.Undo || toast.Action == "" {
 		t.Fatal(got)
 	}
 	toast.OnAction()

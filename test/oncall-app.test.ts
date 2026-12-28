@@ -428,6 +428,9 @@ test("the accounts of another site: shown when they are handed in, and covering 
 });
 
 test("the page of people: a change answers with how to take it back, and a sentence with what was noted", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(s.state()).not.toHaveProperty("people"); // a phone and an older app do not ask for them
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   const people = () => (s.state() as any).people.people as { id: string; name: string; sides: { parts: { what: string; text: string }[] }[] }[];
   expect(people().find((p) => p.id === "ou_lin")).toMatchObject({ name: "小林", degree: 1 });
   const { undo } = (await act("pp-set", { id: "ou_lin", tag: "tone", text: "casual" })).ok;

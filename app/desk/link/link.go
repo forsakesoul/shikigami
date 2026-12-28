@@ -329,7 +329,7 @@ func (c *Client) tell(failed error) {
 }
 
 func (c *Client) greeting(lang string) map[string]any {
-	m := map[string]any{"do": "hello", "protocol": protocol}
+	m := map[string]any{"do": "hello", "protocol": protocol, "people": true}
 	if c.Pairing != nil {
 		m["phones"] = true
 	}

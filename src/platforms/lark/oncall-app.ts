@@ -122,7 +122,7 @@ export class AppSession {
       if (typeof m !== "object" || m === null) throw new Refused("unknown");
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": return { id, ok: await this.hello(m.protocol, m.locale) };
+        case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale) };
         case "find": return { id, ok: { items: await this.find(m.app === "wechat" ? "wechat" : "lark", m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "act": {
           const got = await this.act(m.act);
@@ -159,6 +159,8 @@ export class AppSession {
   }
 
   private people: People;
+  /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
+  private withPeople = false;
   private known(): Contact[] { return this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })); }
   /** What the page of people changes. Nothing here sends or gives trust; each answer says how to take it back. */
   private person(verb: string, a: Record<string, unknown>): object {
@@ -557,7 +559,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
       asks: sessionAsks(lark).sort((a, b) => (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), text: this.request(a, this.message(a)) } : { text: this.request(a, a.text) }) })),
-      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), people: peopleView(this.desk, this.known(), this.deps.now(), this.locale), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
+      chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: peopleView(this.desk, this.known(), this.deps.now(), this.locale) } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
