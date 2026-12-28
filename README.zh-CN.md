@@ -6,7 +6,7 @@
   <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
 </h1>
 
-<p align="center"><strong>随时有事，帮你顶一下。</strong><br>用你自己的账号，接着你手上的事做。你一开口，就还给你。</p>
+<p align="center"><strong>随时有事，帮你顶一下。</strong><br>用你自己的账号，接着你手上的事做。你一开口，它就让开。</p>
 <p align="center">
   <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-20375D" alt="MIT License"></a>

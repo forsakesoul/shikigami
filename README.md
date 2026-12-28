@@ -6,7 +6,7 @@
   <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
 </h1>
 
-<p align="center"><strong>Covers for you whenever something comes up.</strong><br>It works from your own accounts and picks up what you were doing. Say a word, and it is yours again.</p>
+<p align="center"><strong>Covers for you whenever something comes up.</strong><br>It works from your own accounts and picks up what you were doing. Say a word, and it steps aside.</p>
 <p align="center">
   <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-20375D" alt="MIT License"></a>
