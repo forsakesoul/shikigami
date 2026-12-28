@@ -9,6 +9,7 @@ import { redact } from "../../report.ts";
 import { canWait, messageTime, readState } from "../../wake.ts";
 import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tellLate, type About, type Ask } from "./oncall-ask.ts";
 import { delegateWords, isGrave, lookUp, members, settingFor, still, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
+import { leftIn } from "./left.ts";
 import { careOf, reviewed } from "./know.ts";
 import { mark } from "./mark.ts";
 import { selfNameHits } from "./self-name.ts";
@@ -87,7 +88,9 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   const go = goesTo(desk, place, body, about), w = cli(l);
   if ("why" in go) return user(go.why);
   if (body === "" || body.length > MAX_ASK) throw Error(w.head + "\n· " + w.long);
-  const { to: set, grave } = go, me = desk.plan().owner;
+  // Nobody who left the company decides anything.
+  const { to: whole, grave } = go, me = desk.plan().owner, gone = leftIn(desk.db), set = { ...whole, people: whole.people.filter((p) => !gone.has(p.id)) };
+  if (set.people.length === 0) return user("gone");
   const open = all(desk).filter((a) => a.state === "open" && a.to?.key === set.key), same = open.find((a) => a.owner === owner && a.text === body);
   if (same) return { ask: same };
   if (open.length >= AT_ONCE) throw Error(w.many(set.people.map((p) => p.name).join(", ")));
@@ -155,7 +158,7 @@ async function post(desk: Desk, id: string, at: number): Promise<void> {
   last(desk, id, { message, at, ...(chat ? { chat } : {}) });
 }
 /** Those of a direct round that were not asked yet and may still decide. */
-const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !to.posts.some((x) => x.to.includes(p.id))));
+const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !leftIn(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
 async function askNext(desk: Desk, id: string, p: Person, at: number): Promise<void> {
   const chat = (await lookUp(desk, [p.id]).catch(() => []))[0]?.chat;
   edit(desk, id, (to) => ({ posts: [...to.posts, { to: [p.id], ...(chat ? { chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 }] }));

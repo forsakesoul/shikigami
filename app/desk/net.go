@@ -26,6 +26,9 @@ type Net struct {
 	Pictures string
 	Org      Org
 	Nicks    []Nick
+	// Gone is who left the company, by the key of the account, and the day that
+	// was found out: not the day they left.
+	Gone map[string]string
 }
 
 // Org is what follows from the little that is known of who reports to whom.
@@ -35,6 +38,15 @@ type Org struct {
 	// Likely is whom to offer as the boss of somebody, the likeliest first,
 	// by the key of the account.
 	Likely map[string][]Likely
+	// Orphans are those whose boss left.
+	Orphans []Orphans
+}
+
+// Orphans is a question about all who reported to somebody who left: whom now?
+// To are the likeliest.
+type Orphans struct {
+	Boss     string
+	Keys, To []string
 }
 
 // Settle is a question about several at once. Without a team they lead one.
@@ -90,7 +102,14 @@ type Known struct {
 	Accounts []Handle
 	// Lead is higher for who leads more: 3 above the teams, 2 a team.
 	Lead int
+	// Left is the day it was found out that they left the company.
+	Left string
+	// Loose is what they had in hand and nobody has now.
+	Loose *Loose
 }
+
+// Loose are duties without anybody, and who may have them.
+type Loose struct{ IDs, To []string }
 
 // Talk counts what the user wrote to somebody.
 type Talk struct {
@@ -169,6 +188,9 @@ const (
 	NoteSettle Verb = "pp-settle"
 	// NoteNick tells whom a Nick, the Text, means: the ID, or none of them.
 	NoteNick Verb = "pp-nick"
+	// NoteHeir tells who has now what somebody had who left: ID are the duties,
+	// Person who has them. Without one nobody needs to.
+	NoteHeir Verb = "pp-heir"
 )
 
 // Noted is what became of a change to the people.

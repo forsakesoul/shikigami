@@ -98,6 +98,7 @@ func (m *Model) person(c desk.Contact) {
 		m.portrait(keyOf(c), c.Name, false, 32)
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Padding(0, 0, 0, 4)).Children(func() {
 			ui.Text(c.Name).Style(strong, oneLine)
+			m.goneMark(keyOf(c))
 			ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
 		})
 		ui.For(func() []desk.Tag { return now().Tags }, func(x desk.Tag) string { return x.ID }, m.chip)

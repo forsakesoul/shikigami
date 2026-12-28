@@ -4,6 +4,7 @@ import { copy, render, type Locale } from "./oncall-view.ts";
 import type { Target } from "./oncall-policy.ts";
 import { absentTap, type AbsentAction } from "./oncall-absent.ts";
 import { canWait } from "../../wake.ts";
+import { goneWord, leftIn } from "./left.ts";
 
 const labels = {
   zh: {
@@ -264,6 +265,9 @@ async function picker(desk: Desk, lang: Locale, page: Page) {
   let items = page.remaining || [],
     token = page.token;
   if (!items.length) ({ items, token } = await candidates(desk, scope, token));
+  // Who left the company comes last, and says so.
+  const gone = leftIn(desk.db), last = (t: Target) => Number(gone.has(t.peer ?? ""));
+  items = [...items].sort((a, b) => last(a) - last(b));
   const held = new Set(
     [...status.coverage.manual, ...status.coverage.review].map((x) => x.chat),
   );
@@ -271,6 +275,7 @@ async function picker(desk: Desk, lang: Locale, page: Page) {
     const on = (p.allSince || p.targets[target.chat]) && !held.has(target.chat);
     const name =
       safe(target.name) +
+      (gone.has(target.peer ?? "") ? " · " + goneWord[lang] : "") +
       (items.some((t) => t.name === target.name && t.chat !== target.chat)
         ? " · " + target.chat.slice(-6)
         : "");

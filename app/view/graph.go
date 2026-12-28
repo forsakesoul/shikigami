@@ -46,6 +46,40 @@ func (w *webbing) here() []desk.Known {
 	return slices.DeleteFunc(slices.Clone(w.web().People), func(k desk.Known) bool { return !k.In(c) })
 }
 
+// staying are the people without those who left the company. Who is also a
+// friend stays as that.
+func staying(people []desk.Known) (out []desk.Known) {
+	for _, k := range people {
+		if k.Left != "" {
+			k.Sides = slices.DeleteFunc(slices.Clone(k.Sides), func(x desk.Side) bool { return x.Circle == desk.Work })
+			if len(k.Sides) == 0 {
+				continue
+			}
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// drawable are those the graph shows.
+func (w *webbing) drawable() []desk.Known {
+	c := w.in()
+	return slices.DeleteFunc(staying(w.here()), func(k desk.Known) bool { return !k.In(c) })
+}
+
+// leavers counts who left the company among those of the circle.
+func (w *webbing) leavers() (n int) {
+	if c := w.in(); c != "" && c != desk.Work {
+		return 0
+	}
+	for _, k := range w.web().People {
+		if k.Left != "" {
+			n++
+		}
+	}
+	return n
+}
+
 func (w *webbing) graph() {
 	area := ui.Box().Style(s.Position(s.Relative), s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Overflow(s.Clip))
 	size := area.Size()
@@ -57,8 +91,8 @@ func (w *webbing) graph() {
 				return ""
 			}
 			var b strings.Builder
-			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, ";")
-			for _, k := range w.here() {
+			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
+			for _, k := range w.drawable() {
 				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), w.role(k, w.in()), ";")
 				for _, x := range k.Sides {
 					p := x.Of("boss")
@@ -80,7 +114,7 @@ var upInk = s.LightDark(s.Hex("#b3651b"), s.Hex("#eba95f"))
 
 func (w *webbing) drawn(width, height float32) {
 	circle := ui.Untrack(w.in)
-	people := ui.Untrack(w.here)
+	people := ui.Untrack(w.drawable)
 	n := ui.Untrack(w.web)
 	note := w.uncounted(n)
 	if circle == desk.Fans {
@@ -216,6 +250,15 @@ func (w *webbing) drawn(width, height float32) {
 	}
 	if note != "" {
 		ui.Text(note).Style(s.Position(s.Absolute), s.Left(width/2-130), s.Width(260), s.Bottom(14), s.TextAlign(s.Center), s.FontSize(12.5), s.TextColor(s.Palette.TextMuted), oneLine)
+	}
+	if n := ui.Untrack(w.leavers); n > 0 {
+		text := w.T.Net.LeftN(n)
+		ui.ButtonBase().Label(text).OnClick(func() {
+			w.toLeft = true
+			w.peopleTab.Set(1)
+		}).Style(s.Position(s.Absolute), s.Right(14), s.Bottom(14), s.Height(34), s.Padding(0, 16), s.Radius(17), s.Background(goneTone.tint)).Children(func() {
+			ui.Text(text).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(goneTone.ink), s.NoWrap(true))
+		})
 	}
 	place := func(x, y float32) s.Attr { return s.Of(s.Position(s.Absolute), s.Left(x), s.Top(y)) }
 	if c.split {

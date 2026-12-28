@@ -62,6 +62,14 @@ func (w *webbing) matterName(m desk.Matter) string {
 	return cmp.Or(m.Name, w.T.Net.Someone)
 }
 
+// goneWord says that somebody left the company, and nothing for the others.
+func (w *webbing) goneWord(key string) string {
+	if w.gone(key) {
+		return w.T.Net.Left
+	}
+	return ""
+}
+
 // party is the picture of whoever a chat in the graph is with.
 func (w *webbing) party(m desk.Matter, size float32) ui.Element {
 	chat := ""
@@ -298,7 +306,7 @@ func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter,
 				w.party(m, 28)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 					ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.4), oneLine)
-					ui.Text(t.Kinds[m.Kind]).Style(s.FontSize(11.5), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine)
+					ui.Text(func() string { return dotted(t.Kinds[m.Kind], w.goneWord(m.Who)) }).Style(s.FontSize(11.5), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine)
 				})
 			})
 		}
@@ -319,6 +327,9 @@ func (w *webbing) woven(web desk.Web, list []desk.Worker, matters []desk.Matter,
 					return paper
 				})).Children(func() { w.portrait(key, name, false, personR*2) })
 				ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.LineHeight(1.3), s.MaxWidth(s.Fill), oneLine)
+				ui.Show(func() bool { return w.gone(key) }, func() {
+					ui.Text(t.Left).Style(s.FontSize(11), s.LineHeight(1.25), s.TextColor(goneTone.ink), s.NoWrap(true))
+				})
 			})
 		}
 		if len(matters) == 0 {

@@ -10,6 +10,7 @@ import { EVERYBODY } from "./trust.ts";
 import { cancel, followList, move, otherTimes } from "./followup.ts";
 import { amend, facts, again, forget, judge, noted, projectNames, projects, sameProject, setReview, setRule, setTag, start, stop, type Fact, type Rule } from "./know.ts";
 import { areaName, key, projectKey, type Part } from "./duty.ts";
+import { leftIn } from "./left.ts";
 
 const PANEL_MS = 2 * 60_000;
 export const ROWS = 8;
@@ -235,7 +236,8 @@ export const pausedChats = (desk: Desk): string[] => desk.get<string[]>("held-ch
 const known = (p: Plan, t: Target): boolean => p.exceptions?.[t.chat] !== undefined || p.targets[t.chat] !== undefined;
 
 async function page(desk: Desk, scope: "person" | "group", token?: string, trust = false, tag = false): Promise<{ items: Target[]; token?: string }> {
-  const p = desk.plan(), found = await desk.candidates(scope, token, trust || tag), wake = desk.wake();
+  const p = desk.plan(), found = await desk.candidates(scope, token, trust || tag), wake = desk.wake(), gone = leftIn(desk.db), last = (t: Target) => Number(gone.has(t.peer ?? ""));
+  found.items = [...found.items].sort((a, b) => last(a) - last(b)); // who left the company comes last
   if (tag) return { token: found.token, items: found.items.filter((t) => t.peer !== undefined) };
   if (trust) { const people = desk.trusted(); return { token: found.token, items: found.items.filter((t) => t.peer !== undefined && !Object.hasOwn(people, t.peer)) }; }
   return { token: found.token, items: found.items.filter((t) => p.targets[t.chat] === undefined && binding(wake, t.chat) === undefined) };

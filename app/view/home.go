@@ -187,6 +187,7 @@ func (m *Model) ask(a desk.Ask) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(title).Style(strong, oneLine)
+				m.goneMark(a.Who)
 				ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
 			})
 			ui.Text(first).Style(small, oneLine)
@@ -217,7 +218,10 @@ func (m *Model) stuck() {
 				ui.Row().Style(row).Children(func() {
 					m.likeness(c, 32)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-						ui.Text(c.Name).Style(strong, oneLine)
+						ui.Row().Style(s.Gap(6)).Children(func() {
+							ui.Text(c.Name).Style(strong, oneLine)
+							m.goneMark(c.Who)
+						})
 						ui.Row().Style(s.Gap(5)).Children(func() {
 							ui.Icon(icons.CircleAlert).Style(s.Width(13), s.Height(13), s.TextColor(amber))
 							ui.Text(func() string { return dotted(t.Reasons[c.Reason], m.ago(c.Last)()) }).Style(small, oneLine)

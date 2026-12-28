@@ -6,6 +6,7 @@ import type { Locale } from "../../i18n.ts";
 import { projectKey } from "./duty.ts";
 import { projectOf, projects } from "./know.ts";
 import { graveHits } from "./request.ts";
+import { leftIn } from "./left.ts";
 
 export type Person = { id: string; name: string };
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
@@ -124,7 +125,8 @@ export async function suggest(desk: Desk, by: string, where: { chat?: string; pr
     scope = { kind: "project", project, names: projects(desk).also[project] ?? [] };
   }
   const found = where.chat ? await members(desk, where.chat) : await lookUp(desk, ids);
-  const people = ids.map((id) => { const p = found.find((x) => x.id === id); if (!p) throw Error(where.chat ? "Not a person in this group: " + id : "No such person in Lark: " + id); return { id, name: p.name }; });
+  const gone = leftIn(desk.db);
+  const people = ids.map((id) => { if (gone.has(id)) throw Error("Has left the company, name somebody else: " + id); const p = found.find((x) => x.id === id); if (!p) throw Error(where.chat ? "Not a person in this group: " + id : "No such person in Lark: " + id); return { id, name: p.name }; });
   const old = settingOf(desk, keyOf(scope));
   if (old && old.people.map((p) => p.id).join() === ids.join()) throw Error("The user has set this already");
   const w: Wish = { key: keyOf(scope), scope, people, by, at };

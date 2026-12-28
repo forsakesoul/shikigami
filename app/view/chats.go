@@ -67,7 +67,17 @@ func (m *Model) chats() {
 		return out
 	}
 	others := func() []desk.Chat {
-		return slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || m.chatOf(c.ID).ID != "" })
+		out := slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || m.chatOf(c.ID).ID != "" })
+		// Who left the company comes last.
+		slices.SortStableFunc(out, func(a, b desk.Chat) int {
+			if x := m.gone(a.Who); x == m.gone(b.Who) {
+				return 0
+			} else if x {
+				return 1
+			}
+			return -1
+		})
+		return out
 	}
 	// Lark answers at once and WeChat after seconds: each shows as it comes.
 	round := 0
@@ -149,6 +159,7 @@ func (m *Model) chatRow(c desk.Chat) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.Name).Style(strong, oneLine)
+				m.goneMark(c.Who)
 				ui.Show(func() bool { return now().Review }, func() { pill(t.Review, toneAccent) })
 				ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
 			})
