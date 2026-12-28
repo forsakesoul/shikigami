@@ -196,7 +196,7 @@ test("a group message about a project wakes the session with who has it", async 
   const messages = [{ message_id: "om_ask00001", chat_id: chat, content: "@me the Shop is down", message_position: "1", sender: { id: LIN, name: "lin", sender_type: "user" }, mentions: [{ id: ME, key: "@_user_1", name: "me" }] }];
   await pollParty({ env, now: () => Date.now(), log: () => {}, text: partyNoteText("en"), selfUser: ME, run: async () => ({ code: 0, stdout: JSON.stringify({ ok: true, data: { messages } }), stderr: "" }), deliver: async (_o, note) => { woken.push(note); return 0; } });
   expect(woken).toHaveLength(1);
-  expect(woken[0]).toContain("duties the user confirmed: karl: Shop · Backend.");
+  expect(woken[0]).toContain("the noted duties (? = read out of chats, not confirmed): karl: Shop · Backend.");
 });
 
 test("the line about whose it is fits into the longest wake", () => {

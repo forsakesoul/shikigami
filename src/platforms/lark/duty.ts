@@ -41,6 +41,8 @@ export const areaName = (area: string, lang: Locale): string => (isKnown(area) ?
 /** Words long enough to look for inside a sentence. */
 const wide = /[^\x00-\u{24f}]/u;
 const said = (area: string): string[] => (isKnown(area) ? spoken(area).filter((w) => w.length > 4 || wide.test(w)) : [area]);
+/** The areas a sentence names. */
+export const areasIn = (text: string): string[] => AREAS.filter((a) => said(a).some((w) => mentions(text, w)));
 /** Control characters and line breaks have no place in a part. */
 export const clean = (s: string): string => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u{202a}-\u{202e}\u{2066}-\u{2069}]/gu, " ").replace(/\s+/g, " ").trim();
 

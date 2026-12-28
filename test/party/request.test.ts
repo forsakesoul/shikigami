@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OncallApi } from "../../src/platforms/lark/oncall-api.ts";
+import { setTrait } from "../../src/platforms/lark/card.ts";
 import { decide, hold, openAsks, type Ask } from "../../src/platforms/lark/oncall-ask.ts";
 import { setReview, setRule, setTag, type Fact } from "../../src/platforms/lark/know.ts";
 import { perform, type Act } from "../../src/platforms/lark/oncall-controls.ts";
@@ -60,6 +61,20 @@ const send = async (text: string, flags: Record<string, string | true> = {}) => 
   return { code, out: out.join("\n") };
 };
 const isBoss = () => desk.set("fact:b", { id: "b", who: BOSS, name: "chen", kind: "role", text: "老板，定预算", state: "yes", first: 1, last: Date.now(), seen: 1 } satisfies Fact);
+
+test("no call to somebody in the same office, no visit to somebody elsewhere, unless the user wants it", async () => {
+  setTrait(desk, KARL, "karl", "near", "yes");
+  setTrait(desk, BOSS, "chen", "near", "no");
+  const r = await send("@karl 打个电话说吧");
+  expect(r.code).toBe(4);
+  expect(r.out).toContain("karl和用户在同一间办公室");
+  expect((await send("@chen 当面说吧")).out).toContain("不在一处");
+  expect(sent()).toBe(0);
+  expect((await send("@karl 当面说吧")).code).toBe(0);
+  expect((await send("打个电话说吧")).code).toBe(0); // to nobody in particular
+  expect((await send("@karl 语音聊一下", { need: "用户说今天在外面，要语音" })).code).toBe(0);
+  expect(sent()).toBe(3);
+});
 
 test("a request goes out only with a reason; a fact goes out as before", async () => {
   const r = await send("像素 ID 定了发我下");

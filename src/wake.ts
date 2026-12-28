@@ -439,6 +439,8 @@ export interface PollDeps {
   /** Our own sender id per identity: a message from the identity a watch sent with is never routed to it. */
   selfIds: Partial<Record<Identity, string | string[]>>;
   /** Called once per hour at most when the platform reports an auth failure. */
+  /** What is known about who wrote, unless the session was told, and what to note as told. */
+  about?: (message: Message, told: readonly string[]) => { lines: string[]; tells: string[] };
   /** The context of the session behind an address, when it can be told. */
   context?: (owner: string) => Context | null;
   authFailed?: (owners: string[], error: ChatError) => Promise<void>;
@@ -495,9 +497,9 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   });
   if (go === "hold") return "retry";
   if (!go) return "done";
-  const context = deps.context?.(watch.owner) ?? null, told = remembered(readState(env, platform).told?.[watch.owner], context, now()).includes("style");
+  const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said);
   const near = gone === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
-  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, aside].filter((x) => x !== undefined).join("\n");
+  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
   const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
   let shown = message;
@@ -509,7 +511,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   const retry = code === null || code === 1;
   const gaveUp = updateState(env, platform, (state) => {
     state.inflight = state.inflight.filter((x) => x !== id);
-    if (code === 0 && deps.text.replyStyle) noteTold(state, watch.owner, ["style"], context, now());
+    if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? [])], context, now());
     if (retry) {
       const attempts = (state.attempts[id] ?? 0) + 1;
       state.attempts[id] = attempts;

@@ -42,6 +42,8 @@ import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
+import { nearOf, whoLines } from "./know.ts";
+import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { partyMessages } from "./party/i18n.ts";
 
@@ -65,7 +67,7 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliver" | "ids" | "text"> & { now: () => number }, lang: Locale): NonNullable<PartyPollDeps["toSender"]> {
   return (m, claim, inThread, counts) => {
     const s = readState(c.env), follows = party(s).members.find((x) => x.chat === claim.chat)?.owner ?? "";
-    return wakeFor({ env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env),
+    return wakeFor({ env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
       // With the checks, the label and the count of the group.
       platform: { ...LARK_CHAT, replyCommand: (x) => "shikigami lark party send " + claim.chat + " --reply-to " + String(x.message_id) + " -- '…'" },
       text: { ...c.text, onlyLark: larkMessages(lang).viaGroup(follows) } }, counts, m, claimWatch(s, claim, "user"), inThread);
@@ -102,6 +104,7 @@ export function larkWake(lang: Locale): WakeCli {
       return me !== undefined && m !== undefined && wakesUs(msg, m, me, new Set([...p.mine, ...Object.keys(state.senders ?? {})]), [ids.bot].flat()[0]) !== null;
     },
     roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
+    about: (env, m, told) => whoLines(env, m.sender?.id && m.sender.sender_type !== "app" ? [m.sender.id] : [], told, lang),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
     patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
     aside: (state, w, turns) => {
@@ -145,7 +148,7 @@ export function larkWake(lang: Locale): WakeCli {
           await c.authFailed(party(readState(c.env)).members.map((m) => m.owner), error);
         },
       });
-      const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env),
+      const late = await lateRound({ env: c.env, run: c.run, now: Date.now, log: c.log, text: c.text, selfIds: c.ids, deliver: c.deliver, list: lateList, clock: lateClock, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
         allowWatch: (s, w, m) => !skipsAck(s, w.chat, m), roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
       const state = readState(c.env);
@@ -428,6 +431,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const now = readState(env), before = party(now).members.flatMap((m) => m.former ?? []);
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
+    const wrong = (flag("need")?.trim().length ?? 0) >= 8 ? null : await unfit(args, at.chat, run, env, lang).catch(() => null);
+    if (wrong !== null) { console.error(wrong); process.exitCode = 4; return; }
   }
   const command = sub === "send" ? "+messages-send" : "+messages-reply";
   const result = await run(["im", command, ...args, "--format", "json"]);
@@ -448,6 +453,24 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   overlap(chat);
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
+}
+
+/** Does a direct message propose a way to meet that does not fit where the other side works? Looks something up only when it proposes one. */
+export async function unfit(args: readonly string[], known: string | undefined, run: LarkRun, env: NodeJS.ProcessEnv, lang: Locale): Promise<string | null> {
+  const value = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
+  const text = [value("--text"), value("--markdown"), value("--content")].filter((x) => x !== undefined).join("\n");
+  if (meetHits(text).length === 0) return null;
+  const near = nearOf(env);
+  if (near.size === 0) return null;
+  const ask = async (...call: string[]) => { const got = parseLarkJson(await run(["im", ...call, "--as", "user", "--format", "json"])); return got.ok ? (got.data.messages as LarkMessage[] | undefined) ?? [] : []; };
+  const user = value("--user-id"), under = value("--message-id");
+  const chat = known ?? value("--chat-id") ?? (under === undefined ? undefined : (await ask("+messages-mget", "--message-ids", under))[0]?.chat_id);
+  if (user === undefined && chat === undefined) return null;
+  const me = (await selfIds(run)).user, recent = (await ask("+chat-messages-list", ...(user !== undefined ? ["--user-id", user] : ["--chat-id", chat!]), "--order", "desc", "--page-size", "20", "--no-reactions")).filter((m) => m.sender?.id !== undefined && m.sender.id !== me && m.sender.sender_type !== "app");
+  const people = new Set(user !== undefined ? [user] : recent.map((m) => m.sender!.id!));
+  if (people.size !== 1) return null;
+  const who = [...people][0]!, here = near.get(who), hits = misfits(text, here, recent.slice(0, 5).map((m) => m.content ?? ""));
+  return hits.length === 0 ? null : misfitText(lang, recent.find((m) => m.sender!.id === who)?.sender?.name || who, here!, hits);
 }
 
 /** A new session beside this one: in Rex a tab of the same Rex session. Its rounds are not reported, it reports what matters itself. */
