@@ -16,7 +16,7 @@ import { ChatActivity, FEW } from "./activity.ts";
 import { readFileSync } from "node:fs";
 import { piHook } from "./pi.ts";
 import { migrate } from "./migrate.ts";
-import { claudeContext, claudeMemory } from "../../claude-context.ts";
+import { claudeContext, claudeMemory, turnOver } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
 import { claimWatch, holder, isAuthError, moveSenders, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
@@ -47,6 +47,8 @@ import { strands, strandText } from "./left.ts";
 import { slips, slipText } from "./names.ts";
 import { lastTyped, pickTopic, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
+import { noMark } from "../../mark.ts";
+import { larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
@@ -110,7 +112,7 @@ export function larkWake(lang: Locale): WakeCli {
     },
     roster: (env, need) => liveAddresses(env, undefined, undefined, { need, sure: true }),
     topic: async (env, m, typed, follower) => {
-      if (readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
+      if (unmark(typed.content ?? "") !== (typed.content ?? "") || readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
       const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [follower], sure: true });
       if (live === null) return null;
       const rooms = new Map<string, Room>();
@@ -156,6 +158,7 @@ export function larkWake(lang: Locale): WakeCli {
         roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         toSender: senderWaker({ ...c, now: Date.now }, lang),
         rested: (owner) => restedSince(owner, c.env),
+        turnOver: (owner, id) => turnOver(owner, id, c.env),
         deliver: c.deliver,
         onError: async (error) => {
           if (!isAuthError(error)) return;
@@ -438,7 +441,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
 
   // send / reply: pass the flags through to lark-cli, then register what it sent.
   if (rest.some((a) => a === "--format" || a === "--json" || a === "-q" || a === "--jq" || a.startsWith("--format=") || a.startsWith("--jq="))) throw new Error(L.ownFormat);
-  const args = rest.includes("--as") ? [...rest] : ["--as", "user", ...rest];
+  let args = rest.includes("--as") ? [...rest] : ["--as", "user", ...rest];
   const asIndex = args.indexOf("--as");
   const as = parseAs(args[asIndex + 1], L);
   if (!args.includes("--dry-run")) {
@@ -447,6 +450,12 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
     const wrong = await unfit(args, at.chat, run, env, lang, (flag("need")?.trim().length ?? 0) >= 8).catch(() => null);
     if (wrong !== null) { console.error(wrong); process.exitCode = 4; return; }
+  }
+  if (as === "user") {
+    const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
+    const out = larkArgs(args, await recipientOf(run, { chat: at("--chat-id"), user: at("--user-id"), message: at("--message-id") }, env), env);
+    if (out.bare) console.error("shikigami lark: " + noMark[lang]);
+    args = out.args;
   }
   const command = sub === "send" ? "+messages-send" : "+messages-reply";
   const result = await run(["im", command, ...args, "--format", "json"]);

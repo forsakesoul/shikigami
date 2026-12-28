@@ -7,6 +7,7 @@ import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
+import { outgoing, unmark, unmarked } from "../mark.ts";
 import { readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
@@ -193,14 +194,14 @@ export class WechatApi implements DeskApi {
       const own = m.sender?.id === WECHAT_SELF;
       // A quoted reply is text too; stickers need no answer.
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
-      return [{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" } } as LarkMessage];
+      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" } } as LarkMessage], this.owner);
     });
   }
-  async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void): Promise<null> {
+  async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<null> {
     await guard();
     this.check(t.chat);
     mark();
-    await this.deliver(t.chat, body, id);
+    await this.deliver(t.chat, body, id, approved);
     // No message id comes back: the receiver finds the reply in the chat before it counts as delivered.
     return null;
   }
@@ -214,9 +215,9 @@ export class WechatApi implements DeskApi {
   }
   /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
   wrote: (text: string) => void = () => {};
-  private async deliver(chat: string, text: string, id: string): Promise<void> {
-    this.wrote(text);
-    const result = await this.run(["send", "--text=" + text, "--wxid", chat, "--request-id", id, "--json"]);
+  private async deliver(chat: string, text: string, id: string, approved = false): Promise<void> {
+    this.wrote(unmark(text));
+    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", chat, "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
     // "submitted_unconfirmed" exits non-zero although the message usually went out.

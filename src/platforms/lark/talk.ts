@@ -29,7 +29,7 @@ type Own = LarkMessage & { chat_type?: string; chat_partner?: { open_id?: string
 /** Typed by the user? What agents send is on record since some day; before it, what plainly reads like one is left out. */
 function typed(m: Own, log: SentLog): boolean {
   const at = larkTime(m.create_time) ?? null, text = m.content ?? "";
-  return m.deleted !== true && SAID.has(m.msg_type ?? "") && at !== null && !log.has(String(m.message_id), text, at) && !((log.since === null || at < log.since) && readsAsAi(text, process.env));
+  return m.deleted !== true && m.marked !== true && SAID.has(m.msg_type ?? "") && at !== null && !log.has(String(m.message_id), text, at) && !((log.since === null || at < log.since) && readsAsAi(text, process.env));
 }
 
 /** One step of the count: a part of the last 90 days, or once a day what is new. True: something changed. */
@@ -95,7 +95,7 @@ export async function countPrivate(main: Desk, reader: FriendReader, chats: () =
   for (const c of await chats()) if (c.at > 0) people["wechat:" + c.chat] = { p: [], last: dayOf(c.at) };
   for (const f of friends(main)) {
     const rows = await reader.past(f.chat, 1000);
-    const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
+    const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
     for (const k of new Set([f.key, "wechat:" + f.chat])) people[k] = { ...people[k], p };
   }
   if (!learning(main).on) return false;

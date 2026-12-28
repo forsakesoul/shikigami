@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.13.0
+
+- Settings has a choice for the messages an AI sends for you: no mark, as before, or "[sent by AI]" in front, with a sample of what others see. A person's card and a group's menu can have their own. Needs shikigami 0.66.0.
+
 ## 0.12.1
 
 - Search on Chats finds everybody in Lark and WeChat you have a chat with, also by their English name or nickname, and also when the last message was long ago. Search on People knows those names too. Needs shikigami 0.65.1.

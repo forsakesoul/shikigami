@@ -91,6 +91,25 @@ export function claudeMemory(owner: string, env: NodeJS.ProcessEnv = process.env
   return null;
 }
 
+/** Whether the turn in which an address's Claude session read the message with this id is over, whatever it does since.
+ * False also when that cannot be told. */
+export function turnOver(owner: string, id: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): boolean {
+  const path = transcript(owner.replace(/^claude-/, ""), env, home);
+  if (path === null) return false;
+  let read = false;
+  for (const line of readRecordTail(path)) {
+    if (read ? !line.includes('"end_turn"') && !line.includes('"turn_duration"') : !line.includes(id)) continue;
+    let r: { type?: unknown; subtype?: unknown; isSidechain?: unknown; attachment?: { type?: unknown }; message?: { content?: unknown; stop_reason?: unknown } };
+    try { r = JSON.parse(line) as typeof r; } catch { continue; }
+    if (r.isSidechain === true) continue;
+    if (read) { if ((r.type === "assistant" && r.message?.stop_reason === "end_turn") || (r.type === "system" && r.subtype === "turn_duration")) return true; continue; }
+    // As a message of its own, or handed to a turn that was going on. In the queue it is not read yet, and the output of a tool may name it too.
+    const said = r.message?.content;
+    read = (r.type === "user" && !(Array.isArray(said) && said.some((x) => (x as { type?: unknown } | null)?.type === "tool_result"))) || (r.type === "attachment" && r.attachment?.type === "queued_command");
+  }
+  return false;
+}
+
 function transcript(shortId: string, env: NodeJS.ProcessEnv, home: string): string | null {
   if (!/^[0-9a-f]{8}$/.test(shortId)) return null;
   const override = env[CLAUDE_PROJECTS_DIR_ENV];

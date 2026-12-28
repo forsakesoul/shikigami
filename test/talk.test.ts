@@ -14,7 +14,7 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const ME = "ou_me", LIN = "ou_lin", GU = "ou_gu", LU = "ou_lu", NEW = "ou_new", BOT = "ou_bot", DAY = 86_400_000, NOW = new Date(2026, 11, 28, 12).getTime();
-type Sent = { id: string; to: string; ago: number; type?: string; text?: string; group?: { mentions?: string[]; answers?: string } };
+type Sent = { id: string; to: string; ago: number; type?: string; text?: string; marked?: true; group?: { mentions?: string[]; answers?: string } };
 let desk: Desk, sent: Sent[], calls: string[][], contacts: Contact[], env: { OCS_HOME: string }, during: (() => void) | undefined, fail: boolean;
 const time = (ago: number) => { const d = new Date(NOW - ago * DAY); return dayOf(d.getTime()) + " " + String(d.getHours()).padStart(2, "0") + ":00"; };
 beforeEach(() => {
@@ -35,7 +35,7 @@ beforeEach(() => {
     const hits = sent.filter((s) => (s.group === undefined) === p2p && NOW - s.ago * DAY >= from && NOW - s.ago * DAY < to);
     // Two pages, to see that both are read.
     const second = a.includes("--page-token"), part = second ? hits.slice(1) : hits.slice(0, 1);
-    return { has_more: !second && hits.length > 1, page_token: "t", messages: part.map((s) => ({ message_id: s.id, chat_id: "oc_x", create_time: time(s.ago), msg_type: s.type ?? "text", content: s.text ?? "好", sender: { id: ME, sender_type: "user" }, ...(s.group ? { mentions: s.group.mentions?.map((id) => ({ id })), reply_to: s.group.answers } : { chat_partner: { open_id: s.to } }) })) };
+    return { has_more: !second && hits.length > 1, page_token: "t", messages: part.map((s) => ({ message_id: s.id, chat_id: "oc_x", create_time: time(s.ago), msg_type: s.type ?? "text", content: s.text ?? "好", ...(s.marked ? { marked: true } : {}), sender: { id: ME, sender_type: "user" }, ...(s.group ? { mentions: s.group.mentions?.map((id) => ({ id })), reply_to: s.group.answers } : { chat_partner: { open_id: s.to } }) })) };
   };
   desk = new Desk(api, tempDir("talk-"));
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
@@ -71,6 +71,7 @@ test("many messages of one day are one day; older than 90 days is nothing", asyn
 
 test("agents, forwards, bots and @all do not count; an answer or a mention in a group does", async () => {
   say(LIN, 1, { id: "om_agent" });
+  say(LIN, 1.5, { marked: true }); // had the AI mark
   say(LIN, 2, { type: "merge_forward" });
   say("", 1, { group: { mentions: ["@_all", "all"], answers: "om_by_bot" } });
   say(LIN, 85, { text: "已完成处理。目前情况如下：\n- 第一项已经修复\n- 第二项已经验证\n- 第三项正在进行" }); // before there was a record of agents

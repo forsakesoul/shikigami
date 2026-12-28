@@ -12,6 +12,7 @@ import {
   type LarkMessage,
 } from "./chat.ts";
 import type { Target, Drill } from "./oncall-policy.ts";
+import { larkOut, unmarked } from "./mark.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
 export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined> };
@@ -38,6 +39,8 @@ export class OncallApi {
     );
     if (!res.ok)
       throw Error(args[1] + " failed " + (res.error.code ?? res.error.type));
+    // Read without the mark, so that nothing takes it for the user's words.
+    if (Array.isArray(res.data.messages)) return { ...res.data, messages: unmarked(res.data.messages as LarkMessage[], this.owner) };
     return res.data;
   }
   async resolve(scope: "person" | "group", name: string): Promise<Target> {
@@ -151,8 +154,9 @@ export class OncallApi {
     throw Error("Search overflow");
   }
   constructor(public owner: string = "") {}
-  async say(chat: string, text: string) {
-    await this.get("im", "+messages-send", "--chat-id", chat, "--text", text, "--idempotency-key", randomUUID());
+  /** `person`: whose direct chat it is. */
+  async say(chat: string, text: string, person?: string) {
+    await this.get("im", "+messages-send", "--chat-id", chat, "--text", larkOut(text, { chat, person }), "--idempotency-key", randomUUID());
   }
   async membership(t: Target, d?: Drill) {
     if (!d || t.scope !== "group") return;
@@ -169,16 +173,19 @@ export class OncallApi {
     )
       throw Error("Test group changed");
   }
+  /** `text` is kept and compared without the mark: it is added here, for each try anew. */
   async send(
     t: Target,
     msg: LarkMessage,
-    body: string,
+    text: string,
     id: string,
     guard: () => Promise<void>,
     mark: () => void,
+    approved = false,
   ) {
     await guard();
     mark();
+    const body = larkOut(text, { chat: t.chat, person: t.scope === "person" ? t.peer : undefined, approved });
     const sent = parseLarkJson(
       await this.run([
         "im",

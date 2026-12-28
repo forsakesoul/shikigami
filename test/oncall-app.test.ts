@@ -67,7 +67,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -579,4 +579,21 @@ test("dates: only for the app on this Mac, only from the signed one, and turning
   await confirm((await act("dt-on")).ask!.question);
   await act("dt-yes", { id: "a", text: "Friday 3pm" });
   expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
+});
+
+test("the mark on what an AI sends: for all, a person and a group, each taken back by its ID", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const state = () => s.state() as any, group = () => state().chats.find((c: any) => c.id === "oc_g");
+  expect(state().marks).toEqual({ on: false });
+  const all = await act("pp-mark", { tag: "all", text: "on" });
+  expect(state().marks).toEqual({ on: true });
+  const one = await act("pp-mark", { tag: "chats", id: "oc_g", text: "off" });
+  expect(group().mark).toBe("off");
+  await act("pp-mark", { tag: "chats", id: "oc_g", text: "" });
+  expect(group().mark).toBeUndefined();
+  // Changed since: the older undo has nothing to take back.
+  expect(await act("pp-undo", { id: one.ok.undo })).toMatchObject({ error: "expired" });
+  await act("pp-undo", { id: all.ok.undo });
+  expect(state().marks).toEqual({ on: false });
+  for (const bad of [{ tag: "x", text: "on" }, { tag: "all", text: "" }, { tag: "all", text: "maybe" }, { tag: "chats", id: "oc_unknown", text: "on" }]) expect(await act("pp-mark", bad)).toHaveProperty("error");
 });

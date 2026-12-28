@@ -7,13 +7,14 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ocsHome } from "../../store.ts";
+import { unmark } from "../../mark.ts";
 
 const HASH_WINDOW_MS = 10 * 60_000;
 const logPath = (env: NodeJS.ProcessEnv) => join(ocsHome(env), "lark", "agent-sent.jsonl");
 
-/** Same text in the send and in the listing: mention tags read back as @name. */
+/** Same text in the send and in the listing: mention tags read back as @name, and the mark of an AI does not count. */
 export function textHash(text: string): string {
-  const plain = text.replace(/<at\b[^>]*>(.*?)<\/at>/g, "@$1").replace(/@+/g, "@").replace(/\s+/g, " ").trim();
+  const plain = unmark(text).replace(/<at\b[^>]*>(.*?)<\/at>/g, "@$1").replace(/@+/g, "@").replace(/\s+/g, " ").trim();
   return createHash("sha256").update(plain).digest("hex").slice(0, 20);
 }
 

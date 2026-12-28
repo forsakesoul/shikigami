@@ -37,8 +37,8 @@ function look(env: NodeJS.ProcessEnv, now: number): { signs: string; status: Map
   return { signs: JSON.stringify(signs), status };
 }
 
-/** Since when the Claude session behind an address (claude-<8 hex>) has rested, its last turn over. Null while it works or
- * waits for the user, and when this Mac cannot tell. */
+/** Since when the Claude session behind an address (claude-<8 hex>) has rested, its last turn over; a command it left in
+ * the background may still run ("shell"). Null while it works or waits for the user, and when this Mac cannot tell. */
 export function restedSince(owner: string, env: NodeJS.ProcessEnv): number | null {
   const id = /^claude-([0-9a-f]{8})$/i.exec(owner)?.[1]?.toLowerCase(), dir = join(roots(env).claude, "sessions");
   if (id === undefined) return null;
@@ -47,7 +47,7 @@ export function restedSince(owner: string, env: NodeJS.ProcessEnv): number | nul
     try { const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as Entry; return s.pid === parseInt(f) && alive(s.pid) && String(s.sessionId).toLowerCase().startsWith(id + "-") ? [s] : []; } catch { return []; }
   });
   const s = found.length === 1 ? found[0]! : undefined;
-  return s?.status === "idle" && typeof s.statusUpdatedAt === "number" ? s.statusUpdatedAt : null;
+  return (s?.status === "idle" || s?.status === "shell") && typeof s.statusUpdatedAt === "number" ? s.statusUpdatedAt : null;
 }
 
 function read(env: NodeJS.ProcessEnv): Shared | null {

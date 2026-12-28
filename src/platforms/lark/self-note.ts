@@ -2,6 +2,8 @@
 // plain and about people who are known; anything else in that chat is left alone. What was noted is said there, with a way back.
 import type { Locale } from "../../i18n.ts";
 import type { Heard, People } from "./people-view.ts";
+import { isMarked } from "../../mark.ts";
+import { isMarkAnswer, markNote } from "./mark-say.ts";
 
 const UNDO = /^(?:式神|shikigami)?[，,:： ]*(?:撤销|记错了|undo|取り消し|取り消す|deshacer)[。.!！]?$/i;
 const words: Record<Locale, { noted: string; back: string; undone: string; ask: string; which: (name: string, nick: string) => string; what: Record<string, string>; near: [string, string] }> = {
@@ -11,11 +13,13 @@ const words: Record<Locale, { noted: string; back: string; undone: string; ask: 
   es: { noted: "Anotado: ", back: "Si no es así, responde «deshacer».", undone: "Deshecho. Lo último anotado no cuenta.", ask: "Una pregunta: ", which: (n, k) => "¿Le llamas " + k + " a la cara o al hablar con otros? Responde «A la cara llamo a " + n + " " + k + "» o «Con otros llamo a " + n + " " + k + "».", what: { call: "a la cara", mention: "con otros", not: "ya no", relation: "relación", title: "cargo", city: "ciudad", near: "oficina", account: "cuenta" }, near: ["la misma que la tuya", "no donde tú"] },
 };
 /** The text to answer with, or undefined where there is nothing to note. `last` is what the way back undoes. */
-export function selfNote(people: People, text: string, lang: Locale, last?: string): { say: string; undo?: string } | undefined {
+export function selfNote(people: People, text: string, lang: Locale, last?: string, groups: readonly { chat: string; name: string }[] = []): { say: string; undo?: string } | undefined {
   const s = text.trim(), W = words[lang];
   if (last !== undefined && UNDO.test(s)) return people.undo(last) ? { say: W.undone } : undefined;
   // One short line; longer ones are texts, lists or something that was forwarded.
-  if (s === "" || s.length > 80 || s.includes("\n") || /[?？]\s*$/.test(s) || Object.values(words).some((w) => s.startsWith(w.noted) || s.startsWith(w.ask.trim()))) return undefined;
+  if (s === "" || s.length > 80 || s.includes("\n") || /[?？]\s*$/.test(s) || isMarkAnswer(s) || Object.values(words).some((w) => s.startsWith(w.noted) || s.startsWith(w.ask.trim()))) return undefined;
+  const mark = markNote(people, groups, s.replace(/^(?:式神|shikigami)[，,:： ]*/i, ""), lang, () => isMarked({}));
+  if (mark) return mark;
   const { noted, undo, which } = people.hear(s.replace(/^(?:式神|shikigami)[，,:： ]*(?:记一下|记住|note that|remember that)?[，,:： ]*/i, ""), true);
   if (which && noted.length === 0) return { say: W.ask + W.which(which.name, which.text) };
   if (noted.length === 0 || undo === undefined) return undefined;

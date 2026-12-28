@@ -10,6 +10,7 @@ import { messageTime } from "../../wake.ts";
 import type { Locale } from "../../i18n.ts";
 import { CHAT_ID_RE, larkChatSource, parseLarkJson, type LarkMessage, type LarkRun } from "./chat.ts";
 import { readSent } from "./sent-log.ts";
+import { unmarked } from "./mark.ts";
 
 const RUN_GAP_MS = 5 * 60_000;
 const FOLLOW_UP_MS = 10 * 60_000;
@@ -153,7 +154,7 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     for (const c of [...direct].slice(0, DIRECT_CHATS)) chats.set(c, "direct");
   }
 
-  const log = readSent(env);
+  const log = readSent(env), plainly = (rows: readonly LarkMessage[]) => unmarked(rows, self);
   const totals = { samples: [] as Sample[], corrections: [] as Correction[], weeks: [] as Week[], skipped: { agent: 0, ai: 0, opened: 0, template: 0 } };
   for (const [chat, scene] of chats) {
     const main = await listAll(run, chat, since).catch((error: unknown) => {
@@ -164,10 +165,10 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     if (!main.complete) incomplete.push("a chat was too long to read whole");
     const threads = [...new Set(main.messages.map((m) => m.thread_id).filter((t): t is string => typeof t === "string" && t !== ""))];
     if (threads.length > THREADS) incomplete.push("threads");
-    const conversations = [main.messages];
+    const conversations = [plainly(main.messages)];
     for (const t of threads.slice(-THREADS)) {
       const listed = await larkChatSource(run).listThread("user", t, chat);
-      if (listed.ok) conversations.push(listed.value); else incomplete.push("a thread could not be read");
+      if (listed.ok) conversations.push(plainly(listed.value)); else incomplete.push("a thread could not be read");
     }
     const all = conversations.flat();
     const names = [...new Set(all.map((m) => m.sender?.name ?? "").filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);
@@ -182,7 +183,7 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     for (const m of new Map(all.map((m) => [m.message_id, m])).values()) if (m.sender?.id === self && (m.content ?? "").trim().length >= 8) repeats.set(m.content!.trim(), (repeats.get(m.content!.trim()) ?? 0) + 1);
     const author = (m: LarkMessage): Author => {
       const id = String(m.message_id);
-      if (known.has(id) || log.has(id, m.content ?? "", messageTime(m))) return "agent";
+      if (m.marked === true || known.has(id) || log.has(id, m.content ?? "", messageTime(m))) return "agent";
       return readsAsAi(plain(m.content ?? ""), env) ? "ai" : "typed";
     };
     const used = new Set<string>();

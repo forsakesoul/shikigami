@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { answer, chromeThere, chromeUsePath, evaluate, evaluateLong, inTab, inner, isObject, ownChromeRunner, reach, type Json, type Pace } from "../chrome.ts";
+import { outgoing, unmark } from "../../mark.ts";
 import { claim, freeAt, line } from "../check.ts";
 import { everythingPaused } from "../paused.ts";
 import type { CliRun } from "../types.ts";
@@ -213,13 +214,15 @@ export class Douyin {
   // ---- answering ----
 
   /** Notes that the user sends this reply; deliver() then does it. False: it is not open any more. */
-  take(id: string, text: string): boolean {
+  take(id: string, text: string, person?: string): boolean {
     const body = text.replace(/\s*\n\s*/g, " ").trim(); // Enter could send half of it
     if (body === "" || [...body].length > REPLY_MAX || this.paused()) return false;
     return this.change((s) => {
       const c = s.comments.find((x) => x.id === id);
       if (!c || c.state !== "open" || !s.accounts.some((a) => a.uid === c.uid) || s.comments.some((x) => x.state === "sending")) return false;
-      Object.assign(c, { state: "sending", reply: { text: body, at: this.deps.now() }, run: undefined, trouble: undefined, moved: this.deps.now() });
+      // The draft as it was: the AI's words, with the user's yes. Anything else they typed themselves.
+      const own = c.own === true || body !== c.draft?.replace(/\s*\n\s*/g, " ").trim() ? true as const : undefined;
+      Object.assign(c, { state: "sending", own, reply: { text: own ? body : outgoing(body, { person, approved: true }), at: this.deps.now() }, run: undefined, trouble: undefined, moved: this.deps.now() });
       return true;
     });
   }
@@ -231,7 +234,7 @@ export class Douyin {
     /** Only for this try: another program may have given it up in the meantime. */
     const mine = (fn: (x: Comment) => void) => this.change((s) => { const x = s.comments.find((y) => y.id === id); if (x?.state !== "sending" || x.reply?.at !== at) return false; fn(x); x.moved = this.deps.now(); return true; });
     const back = (why: Trouble) => {
-      mine((x) => { Object.assign(x, { state: "open", draft: text, reply: undefined, trouble: why }); });
+      mine((x) => { Object.assign(x, { state: "open", draft: x.own ? text : unmark(text), reply: undefined, trouble: why }); });
       if (AT_ONCE.has(why)) this.failed(a.uid, why);
     };
     const chrome = this.deps.chrome();
@@ -252,7 +255,7 @@ export class Douyin {
         };
         const before = await replies();
         if (typeof before === "string") return before;
-        if (before.length > 0) { mine((x) => { Object.assign(x, { state: "answered", draft: text, reply: undefined }); }); return null; }
+        if (before.length > 0) { mine((x) => { Object.assign(x, { state: "answered", draft: x.own ? text : unmark(text), reply: undefined }); }); return null; }
         const found = await until(FIND, findScript(id, c.text), (v) => v.found === true);
         if (found?.found !== true) return "missing";
         if (found.same !== true) return "changed";
