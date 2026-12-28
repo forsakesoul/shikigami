@@ -4,8 +4,8 @@ const doc = (name: string) => `${GH}/blob/main/docs/${name}`;
 
 export const zh = {
   lang: "zh-CN", other: "en/", otherLang: "en", otherName: "English", root: "./", path: "",
-  title: "式神 Shikigami · 随时有事，帮你顶一下",
-  description: "学你亲手打的消息，知道对面是领导、同事还是下属，用你自己的飞书和微信账号代答。你一开口，就还给你。跑在你自己的电脑上，MIT 开源。",
+  title: "式神 Shikigami：用你自己的账号代答飞书和微信",
+  description: "你不在时，式神用你自己的飞书和微信账号代答，说话像你，也知道对面是领导还是同事。背后是 Claude Code 或 Codex 会话，随时能接手。MIT 开源，跑在你自己的电脑上。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
   h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，就还给你。",
@@ -27,7 +27,7 @@ export const zh = {
   ],
 
   memoryH: "你记过的事<br>它也记得", memoryP: "和 use 家族连着：记忆、微信、邮件、浏览器。",
-  memorySoon: "开发中", memoryAsk: "测试环境的域名是啥来着", memoryFrom: "上周记的", memorySay: "test.example.com 上周换过，旧的别用了",
+  memorySoon: "你放行过的笔记才会用", memoryAsk: "测试环境的域名是啥来着", memoryFrom: "上周记的", memorySay: "test.example.com 上周换过，旧的别用了",
 
   coverH: "一句话交出去<br>一句话拿回来", coverP: "在飞书里发给自己就行。点下面几句试试，天色会跟着变。",
   selfChat: "发给自己", demo: "网页演示，不会发出真消息",
@@ -40,6 +40,11 @@ export const zh = {
   nightH: "该问就问<br>不用回就不回", nightP: "登录报 500，还缺请求 ID，它就问一句。对方说连错环境了，它就不再接话。",
   chatName: "小林", chatNote: "用你的账号代答",
   m1: "登录又报 500 了", m2: "把报错那次的 request ID 发我下", m3: "找到了，刚才连错环境了", m4: "无需回复",
+
+  sessionH: "聊天背后是会话<br>随时进去接手", sessionP: "接管的聊天各连着一个 Claude Code 或 Codex 会话。点开就看到它查到哪了，你接着说。",
+  sideChat: "飞书", sideSession: "会话", sessionNote: "会话开在 Rex 的标签里。关掉了也能重新打开，接着原来的对话。",
+  c1: "登录又报 500 了", c2: "我看下日志",
+  s1: "小林：登录又报 500 了", s2: "找到了，token 过期后没有刷新。改法和给小林的草稿写好了，等你看", me: "你", s3: "改法可以。先别回，我自己跟小林说", s4: "好，我只改代码，不发消息",
 
   wakeH: "同事回了话<br>会话自己醒过来", wakeP: "写代码还用 Claude Code 或 Codex。会话在群里问了人，有人回，它就带着上下文接着做。",
   t1: "去群里问下后端，token 过期时间改了没", t3: "已发到「登录联调」，等回复", t4: "阿青回复了：改成 30 分钟了", t5: "收到，接着改刷新 token 的逻辑",
@@ -79,14 +84,25 @@ export const zh = {
   ],
   whereMore: `<a href="${doc("platforms.zh-CN.md")}">每个平台怎么接</a>`,
 
+  askH: "常见问题",
+  faq: [
+    ["式神是什么？", "式神（Shikigami）是跑在你自己电脑上的开源程序。你不在时，它用你自己的飞书或微信账号代答。你在聊天里说一句话，这个聊天就还给你。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，你随时能进去接手。"],
+    ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用注册飞书应用，也不用拉机器人进群。同事还是在原来的聊天里找你。"],
+    ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
+    ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
+    ["要花钱吗？", "式神免费，MIT 开源。它用的 Claude Code、Codex 等工具要你自己有账号，费用按那边的规则算。"],
+    ["需要什么电脑？", "飞书代答需要一台不休眠、一直联网的 Mac。命令行程序也有 Linux 和 Windows x64 版。"],
+    ["用微信代答会被封号吗？", "有被限制的风险。微信没有开放这种用法，先从一个你能随时看着的聊天开始。"],
+  ],
+
   foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`]],
   bye: "消息以你的名义发出去。先从一个聊天开始。",
 };
 
 export const en: typeof zh = {
   lang: "en", other: "../", otherLang: "zh-CN", otherName: "中文", root: "../", path: "en/",
-  title: "Shikigami · Covers for you whenever something comes up",
-  description: "It learns from messages you typed, knows your boss from your teammate, and answers Lark and WeChat from your own accounts. Say a word, and it is yours again. Runs on your own computer, MIT licensed.",
+  title: "Shikigami: AI that answers Lark and WeChat as you",
+  description: "Open source AI that answers Lark (Feishu) and WeChat from your own accounts while you are away. It sounds like you, and you can step into its session any time.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
   h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and the chat is yours again.",
@@ -108,7 +124,7 @@ export const en: typeof zh = {
   ],
 
   memoryH: "What you noted<br>it remembers", memoryP: "Tied into the use family: memory, WeChat, mail, browser.",
-  memorySoon: "In the works", memoryAsk: "what was the domain of the test environment", memoryFrom: "noted last week", memorySay: "test.example.com, it changed last week. don't use the old one",
+  memorySoon: "Only notes you release", memoryAsk: "what was the domain of the test environment", memoryFrom: "noted last week", memorySay: "test.example.com, it changed last week. don't use the old one",
 
   coverH: "One line hands over<br>One line takes back", coverP: "Send it to yourself in Lark. Try the lines below and watch the sky.",
   selfChat: "Message to yourself", demo: "A demo on this page. Nothing is sent",
@@ -121,6 +137,11 @@ export const en: typeof zh = {
   nightH: "Asks when it must<br>Silent when it can be", nightP: "Login returns 500 and the request ID is missing, so it asks. Then Alex finds the wrong environment, and it says nothing more.",
   chatName: "Alex", chatNote: "Answered from your account",
   m1: "Login is returning 500 again", m2: "Can you send the request ID?", m3: "Found it, wrong environment", m4: "No reply needed",
+
+  sessionH: "Behind the chat, a session<br>Step in any time", sessionP: "Each chat it covers has a Claude Code or Codex session. Open it, see how far it got, and carry on from there.",
+  sideChat: "Lark", sideSession: "Session", sessionNote: "Sessions open in Rex tabs. A closed one opens again with the same conversation.",
+  c1: "login gives a 500 again", c2: "checking the logs",
+  s1: "Alex: login gives a 500 again", s2: "Found it: the token is not refreshed after it expires. The fix and a draft for Alex are ready for you", me: "You", s3: "The fix is fine. Don't answer Alex, I'll do it myself", s4: "OK, I'll only change the code and send nothing",
 
   wakeH: "A colleague answers<br>The session wakes up", wakeP: "You still code in Claude Code or Codex. When a session has asked somebody in a group, the answer wakes it and it carries on with its context.",
   t1: "Ask backend in the group whether the token lifetime changed", t3: "Sent to “Login QA”, waiting for an answer", t4: "Nora answered: it is 30 minutes now", t5: "Got it, back to the token refresh",
@@ -159,6 +180,17 @@ export const en: typeof zh = {
     ["Slack, Telegram", "Wakes a session on a reply", "Not yet. Yours could be the first"],
   ],
   whereMore: `<a href="${doc("platforms.md")}">How to connect each platform</a>`,
+
+  askH: "Questions",
+  faq: [
+    ["What is Shikigami?", "Shikigami is an open source program that runs on your own computer. While you are away, it answers Lark (Feishu) or WeChat from your own account. Say a word in a chat and that chat is yours again. When something has to be looked up or fixed, a Claude Code or Codex session does it, and you can step into that session at any time."],
+    ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no Lark app to register and no bot to add to a group. People write to you where they always did."],
+    ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
+    ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply, it hands the text to the AI tool you installed, which sends it to its model provider."],
+    ["What does it cost?", "Shikigami is free and MIT licensed. Claude Code, Codex and other tools it uses need your own account, at their prices."],
+    ["Which computer do I need?", "Answering Lark needs a Mac that stays awake and online. The command line program also runs on Linux and Windows x64."],
+    ["Can WeChat restrict my account?", "Yes, that can happen. WeChat does not offer this kind of use. Start with one chat you can keep an eye on."],
+  ],
 
   foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`]],
   bye: "Messages go out under your name. Start with one chat.",

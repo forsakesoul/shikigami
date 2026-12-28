@@ -11,6 +11,7 @@ import { ask, tell, type Ask } from "./oncall-ask.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
+import { strays } from "./memory.ts";
 import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { addressOf } from "./reopen.ts";
@@ -477,6 +478,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   const history = messages.filter((m) => m.sender?.id === me && readable(m)).slice(0, 10).reverse().map((m) => m.content!);
   const agreed = f.approved === textHash(text);
   if (!agreed && (text.length > LONGEST || history.includes(text) || !appropriateLanguage(messages.find((m) => m.sender?.id !== me && readable(m))?.content || f.wish, text) || !passesChatCheck(text, history) || (desk.app === "lark" && f.peer !== undefined && misfits(text, nearHere(desk, f.peer, at), [f.wish, ...[f.words ?? ""].flat(), ...messages.filter((m) => m.sender?.id !== me).slice(0, 5).map((m) => m.content ?? "")]).length > 0))) return again(main, desk, f, "check", at);
+  if (!agreed && (await strays(desk, f.chat, text, () => [f.wish, ...[f.words ?? ""].flat(), ...messages.map((m) => m.content ?? ""), desk.knows({ scope: f.scope, chat: f.chat, name: f.name, peer: f.peer, since: 0 }, new Set(f.peer ? [f.peer] : []), text, at)].join("\n"), at))) return again(main, desk, f, "check", at);
   const next: Followup = { ...f, run: undefined, tries: undefined, text, key: randomUUID() };
   if (!agreed && (f.show || out.decision === "unsure" || out.beyond !== false || commitmentHits(text).length > 0 || careful(desk, f, text)))
     return put2user(main, desk, { ...next, state: "ready", refused: undefined, approved: "-" }, "show", words[lang(main)].show(f.name) + "\n\n" + text + (out.decision === "unsure" && why ? "\n\n" + words[lang(main)].because + why : ""), at);
