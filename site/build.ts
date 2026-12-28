@@ -73,6 +73,9 @@ await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 ${[zh, en].map((w) => `<url><loc>${BASE}${w.path}</loc>${both}</url>`).join("\n")}
 </urlset>
 `);
+// Shows Bing and others that a notice of a change comes from this site (publish.sh). It is public by design.
+const KEY = "048a20ce8beb90ba10d36fca0a5cd469";
+await Bun.write(`${dist}/${KEY}.txt`, KEY);
 await Bun.write(dist + "/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${BASE}sitemap.xml\n`);
 await Bun.write(dist + "/404.html", `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>404 · Shikigami</title><body style="background:#050d2e;color:#fff6e3;font:18px/1.7 system-ui;display:grid;place-content:center;min-height:90vh;text-align:center"><p>这里没有东西。<a style="color:inherit" href="/">回首页</a></p><p lang="en">Nothing here. <a style="color:inherit" href="/en/">Home</a></p></body></html>`);
 
