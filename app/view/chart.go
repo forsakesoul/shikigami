@@ -174,7 +174,12 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool) chart
 			halves[i].far = append(halves[i].far, k)
 		}
 	}
-	c, ok := sparse(blank(), halves, axis, sub)
+	// Where nobody is nearer than others, leaders begin.
+	led := slices.Clone(halves)
+	for i := range led {
+		led[i].near = leadersFirst(led[i].near)
+	}
+	c, ok := sparse(blank(), led, axis, sub)
 	if !ok {
 		if split {
 			// More room for the side with more people.

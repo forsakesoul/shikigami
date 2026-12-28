@@ -17,6 +17,29 @@ type Net struct {
 	Faces map[string]string
 	// Pictures is where these files are on this Mac.
 	Pictures string
+	Org      Org
+}
+
+// Org is what follows from the little that is known of who reports to whom.
+type Org struct {
+	Top  string // the key of who is above the leaders of the teams
+	Asks []Settle
+	// Likely is whom to offer as the boss of somebody, the likeliest first,
+	// by the key of the account.
+	Likely map[string][]Likely
+}
+
+// Settle is a question about several at once. Without a team they lead one.
+type Settle struct {
+	Boss, Team string
+	Keys       []string
+}
+
+// Likely is somebody who may be the boss. Why is rule, team, leads, many,
+// title, mate or lately; N counts who reports there.
+type Likely struct {
+	To, Why string
+	N       int
 }
 
 // Web is which session is at which chat.
@@ -60,6 +83,8 @@ type Known struct {
 	Sides    []Side
 	Accounts []Handle
 	Last     time.Time
+	// Lead is higher for who leads more: 3 above the teams, 2 a team.
+	Lead int
 }
 
 type Side struct {
@@ -83,7 +108,7 @@ type Study struct {
 type Part struct {
 	What, Text string
 	Sure       bool
-	By         string // said, book, mac or read
+	By         string // said, book, mac or read; a guess by rules: chart or title
 	To         string // the key of the boss
 }
 
@@ -114,6 +139,9 @@ const (
 	// NoteRewrite sends a message that waits for a yes back to its session, to
 	// be written anew by what is noted now.
 	NoteRewrite Verb = "pp-rewrite"
+	// NoteSettle answers a Settle: ID are the keys of those who report to the
+	// Person, Text of those who do not.
+	NoteSettle Verb = "pp-settle"
 )
 
 // Noted is what became of a change to the people.

@@ -134,6 +134,83 @@ func TestReading(t *testing.T) {
 	b.has(w.Troubles["lark"], b.m.T.FaultFix[desk.LarkOffline])
 }
 
+// staffed is a company of three levels, partly known and partly guessed.
+func staffed(x *desk.Snapshot) {
+	n := *x.Net
+	names := strings.Fields("陶子衿 薛灵犀 叶知秋 尹长歌 方砚秋 姜晚舟 柯以宁 黎见山 倪初晴 潘若溪 秦未央 邵云深 郑予安 赵青梧 张北海 詹月白 俞伯安 狄青禾 岑书白 安若素 任清越 郭南星 岳临风 莫听雨")
+	teams := []string{"海棠组", "银杏组", "白桦组"}
+	key := func(i int) string { return "z" + itoa(i) }
+	n.People, n.Me = nil, []desk.Part{{What: "team", Text: teams[0], Sure: true, By: "said"}, {What: "boss", Text: names[1], To: key(1), Sure: true, By: "said"}}
+	n.Asks, n.Org = nil, desk.Org{Top: key(0), Likely: map[string][]desk.Likely{}}
+	asks := map[string][]string{}
+	for i, name := range names {
+		k := desk.Known{ID: key(i), Name: name, Degree: 1}
+		side := desk.Side{Circle: desk.Work, App: "lark", Key: key(i), Name: name}
+		add := func(what, text, to string, sure bool) {
+			by := "said"
+			if !sure {
+				by = "chart"
+			}
+			side.Parts = append(side.Parts, desk.Part{What: what, Text: text, To: to, Sure: sure, By: by})
+		}
+		switch {
+		case i == 0:
+			k.Lead = 3
+			add("title", "技术总监", "", true)
+		case i < 4:
+			k.Lead = 2
+			add("title", []string{"", "后端负责人", "测试主管", "设计组长"}[i], "", true)
+			add("team", teams[i-1], "", true)
+			add("boss", names[0], key(0), i < 3)
+		case i < 21:
+			t := i % 3
+			add("team", teams[t], "", true)
+			add("boss", names[t+1], key(t+1), i < 8)
+			if i >= 8 {
+				asks[teams[t]] = append(asks[teams[t]], key(i))
+			}
+		default:
+			n.Org.Likely[key(i)] = []desk.Likely{{To: key(i%3 + 1), Why: "many", N: 6}, {To: key(0), Why: "many", N: 3}, {To: key((i+1)%3 + 1), Why: "title"}}
+		}
+		k.Sides, k.Accounts = []desk.Side{side}, []desk.Handle{{Key: key(i), App: "lark", Name: name, By: "main"}}
+		n.People = append(n.People, k)
+	}
+	n.Org.Likely[key(9)] = []desk.Likely{{To: key(1), Why: "team", N: 2}, {To: key(0), Why: "many", N: 3}, {To: key(2), Why: "title"}}
+	for i, team := range teams {
+		n.Org.Asks = append(n.Org.Asks, desk.Settle{Boss: key(i + 1), Team: team, Keys: asks[team]})
+	}
+	x.Net = &n
+}
+
+// The organisation has levels, and one yes is enough for several.
+func TestStaff(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.alter(staffed)
+	b.settle()
+	w := b.m.T.Net
+	rows := tree(b.m.web().People, b.m.web().Me, "?")
+	if rows[0].id != "z0" || rows[0].depth != 0 || rows[1].depth != 1 || rows[2].depth != 2 {
+		t.Errorf("no levels: %+v", rows[:3])
+	}
+	if last := rows[len(rows)-1]; !last.free {
+		t.Errorf("who has no place is not last: %+v", last)
+	}
+	b.click(w.Org)
+	b.has("海棠组的", w.AllRight, w.NotAll)
+	b.click(w.NotAll)
+	b.has(w.SettleN(len(b.m.web().Org.Asks[0].Keys)))
+	b2 := open(t, demo.Normal, pagePeople)
+	b2.click(w.Org)
+	b2.click(w.AllRight)
+	b2.settle()
+	if p := b2.m.owner("o1").Side("o1").Of("boss"); p.To != "p1" || !p.Sure {
+		t.Errorf("not settled: %+v", p)
+	}
+	if len(b2.m.web().Org.Asks) != 0 {
+		t.Error("asked again")
+	}
+}
+
 // Whoever a message waits for has the same picture as everywhere.
 func TestSamePicture(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
@@ -170,7 +247,7 @@ func TestShots(t *testing.T) {
 		{"org", "zh-Hans", 2, 1320, 860, "", 0, false}, {"org-es", "es", 2, 1120, 860, "p4", 0, false},
 		{"sessions", "zh-Hans", 3, 1320, 860, "", 0, false}, {"sessions-dark", "zh-Hans", 3, 1320, 860, "", 0, true}, {"sessions-min", "es", 3, 860, 560, "", 0, false},
 		{"sources", "zh-Hans", 4, 1120, 860, "", 0, false}, {"sources-es", "es", 4, 860, 860, "", 0, false}, {"graph-es", "es", 0, 1120, 860, "", 0, false},
-		{"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
+		{"staff", "zh-Hans", 2, 1320, 1400, "", 0, false}, {"staff-dark", "zh-Hans", 2, 1320, 900, "", 0, true}, {"staff-some", "zh-Hans", 2, 1320, 700, "", 0, false}, {"staff-card", "zh-Hans", 2, 1320, 900, "z9", 0, false}, {"home", "zh-Hans", 0, 1120, 1300, "", 0, false}, {"home-dark", "zh-Hans", 0, 1120, 900, "", 0, true}, {"chats", "zh-Hans", 0, 1120, 900, "", 0, false}, {"session-list", "zh-Hans", 3, 1320, 700, "", 0, false}, {"usual", "zh-Hans", 0, 1120, 760, "", 0, false}, {"read-off", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-busy", "zh-Hans", 0, 1120, 700, "", 0, false}, {"read-quota", "zh-Hans", 0, 1120, 700, "", 0, true},
 	} {
 		at := pagePeople
 		if x.name == "home" || x.name == "home-dark" {
@@ -194,11 +271,23 @@ func TestShots(t *testing.T) {
 			b.alter(func(s *desk.Snapshot) { s.Net.People = append(slices.Clone(s.Net.People), crowded(x.more)...) })
 			b.settle()
 		}
+		if strings.HasPrefix(x.name, "staff") {
+			b.alter(staffed)
+			b.settle()
+			if x.name == "staff-some" {
+				b.click(b.m.T.Net.NotAll)
+				b.settle()
+			}
+		}
 		if x.name == "session-list" {
 			b.click("列表")
 		}
 		if x.who != "" {
 			b.click(b.known(x.who).Name)
+			if x.name == "staff-card" {
+				b.settle()
+				b.click(b.m.T.Net.Parts["boss"] + " " + b.known(x.who).Side(x.who).Of("boss").Text)
+			}
 		}
 		b.tt.Advance(time.Second)
 		f, err := os.Create(dir + "/" + x.name + ".png")

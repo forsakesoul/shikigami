@@ -1,11 +1,12 @@
 // The app's page of people: who there is and through whom, what is noted on each side, and what can be changed there.
 // Every change can be taken back. Work and the rest are only side by side here, on the user's own screen.
 import { randomUUID } from "node:crypto";
-import { CARES, cardOf, ME, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
+import { CARES, cardOf, denyBoss, ME, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
 import { clean, key, phrase } from "./duty.ts";
 import { facts, reach, setTag, usable } from "./know.ts";
 import { friend } from "./friends.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, through, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
+import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 
@@ -13,8 +14,23 @@ import { localeOf, type Locale } from "../../i18n.ts";
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string }
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string } }
-export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string }
+export interface Shown { id: string; name: string; degree: 1 | 2; via?: string; why?: "boss" | "chats"; shared?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; last?: string; /** Higher for who leads more. */ lead?: number }
 const MOST = 400;
+
+/** What is known of the organisation, in the order of the list. */
+function nodesOf(traits: ReturnType<typeof traitsIn>, list: ReturnType<typeof facts>, keys: readonly string[], names: ReadonlyMap<string, string>, now: number): Node[] {
+  return [ME, ...keys.filter((k) => appOf(k) === "lark")].map((k) => {
+    const c = cardOf(traits, k, now), not = traits.flatMap((t) => (t.who === k && t.what === "boss" && t.state === "no" && t.to ? [t.to] : [])), tags = list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => f.text);
+    return { key: k, name: names.get(k) ?? "", ...(c.team ? { team: c.team.text } : {}), ...(c.title ? { title: c.title.text } : {}), ...(c.boss?.to ? { boss: { to: c.boss.to, sure: c.boss.sure } } : {}), ...(not.length ? { not } : {}), ...(tags.length ? { tags } : {}) };
+  });
+}
+/** The page is asked for every few seconds, and mostly nothing has changed. */
+let last: { of: string; is: Org } | undefined;
+function orgOf(nodes: readonly Node[]): Org {
+  const of = JSON.stringify(nodes);
+  if (last?.of !== of) last = { of, is: org(nodes, ME) };
+  return last.is;
+}
 
 export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale")), wechat = desk.others.some((d) => d.app === "wechat")) {
   const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now);
@@ -47,8 +63,14 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   }
   const id = (k: string) => people.find((p) => p.accounts.some((a) => a.key === k))?.id;
   people.sort((a, b) => a.degree - b.degree || (b.last ?? "").localeCompare(a.last ?? "") || a.name.localeCompare(b.name));
-  const far = reach(desk);
-  return { me: side(ME, "me").parts, people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
+  const far = reach(desk), nodes = nodesOf(traits, list, people.flatMap((p) => p.accounts.map((a) => a.key)), names, now), o = orgOf(nodes), high = rank(o, nodes);
+  const guessed = (k: string, parts: Part[]): Part[] => { const g = o.guess.get(k); return g ? [...parts, { what: "boss", text: g.to === ME ? "me" : names.get(g.to) ?? "", sure: false, by: g.by, to: g.to }] : parts; };
+  for (const p of people) {
+    for (const x of p.sides) x.parts = guessed(x.key, x.parts);
+    const lead = Math.max(0, ...p.accounts.map((a) => high.get(a.key) ?? 0));
+    if (lead > 0) p.lead = lead;
+  }
+  return { org: { ...(o.top ? { top: o.top } : {}), asks: o.asks, likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST).map((p) => (p.via ? { ...p, via: id(p.via) } : p)), hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
@@ -92,7 +114,23 @@ export class People {
   }
   /** One part, for one or several people: all of them or none. */
   set(keys: readonly string[], what: string, text: string, boss?: string) {
-    return this.change(() => { for (const k of keys) this.put(k, what, text, boss); });
+    const was = what === "boss" ? this.guesses() : undefined;
+    return this.change(() => {
+      for (const k of keys) {
+        this.put(k, what, text, boss);
+        const g = was?.get(k)?.to;
+        if (g !== undefined && g !== boss) this.deny(k, g);
+      }
+    });
+  }
+  /** The answer to a guess about several: these report there, and those do not. */
+  settle(yes: readonly string[], no: readonly string[], boss: string) {
+    return this.change(() => { for (const k of yes) this.put(k, "boss", "-", boss); for (const k of no) this.deny(k, boss); });
+  }
+  private deny(k: string, to: string): void { denyBoss(this.desk, k, k === ME ? "me" : this.name(k), to, to === ME ? "me" : this.name(to), this.now()); }
+  private guesses() {
+    const traits = traitsIn(this.desk.db), all = [...new Set([...this.contacts().map((c) => c.key), ...metIn(this.desk.db).map((m) => m.who), ...traits.filter((t) => t.state === "on").map((t) => t.who)])].filter((k) => k !== ME);
+    return org(nodesOf(traits, facts(this.desk), all, new Map(), this.now()), ME).guess;
   }
   private put(k: string, what: string, text: string, boss?: string): void {
     const name = k === ME ? "me" : this.name(k), now = this.now();

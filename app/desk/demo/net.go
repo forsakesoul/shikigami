@@ -72,6 +72,25 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		via(of(2, 90, at("lark", "o4", n["o4"])), "p5", "chats", 1),
 		via(of(2, 95, at("douyin", "douyin:v3", n["v3"])), "douyin:v1", "chats", 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
+	guess := func(to, name string) desk.Part { return desk.Part{What: "boss", Text: name, To: to, By: "title"} }
+	for i := range x.People {
+		k := &x.People[i]
+		switch k.ID {
+		case "p2":
+			k.Lead = 3
+		case "p1", "p7":
+			k.Lead = 2
+		case "o1", "o2":
+			k.Sides[0].Parts = append(k.Sides[0].Parts, guess("p1", n["c1"]))
+		}
+	}
+	x.Org = desk.Org{Top: "p2", Asks: []desk.Settle{{Boss: "p1", Team: w["t1"], Keys: []string{"o1", "o2"}}}, Likely: map[string][]desk.Likely{
+		"me": {{To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}, {To: "p3", Why: "lately"}},
+		"p3": {{To: "p2", Why: "leads", N: 2}, {To: "p1", Why: "title"}, {To: "p7", Why: "many", N: 2}},
+		"p4": {{To: "p7", Why: "team", N: 1}, {To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}},
+		"o1": {{To: "p1", Why: "rule"}, {To: "p2", Why: "many", N: 2}, {To: "p7", Why: "many", N: 2}},
+		"o3": {{To: "p7", Why: "many", N: 2}, {To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}},
+	}}
 	portraits(x)
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true}, {ID: "s2", Name: n["s2"], Project: "starmap", Open: true, Busy: true, CanOpen: true},
@@ -92,6 +111,18 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		}
 	}
 	return x
+}
+
+// unasked takes those who are settled out of the questions.
+func unasked(x *desk.Net, keys []string) {
+	var left []desk.Settle
+	for _, q := range x.Org.Asks {
+		q.Keys = slices.DeleteFunc(slices.Clone(q.Keys), func(k string) bool { return slices.Contains(keys, k) })
+		if len(q.Keys) > 1 {
+			left = append(left, q)
+		}
+	}
+	x.Org.Asks = left
 }
 
 func cloneNet(x *desk.Net) *desk.Net {
@@ -166,6 +197,25 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			}
 			set(side, desk.Part{What: a.Tag, Text: a.Text, Sure: true, By: "said", To: a.Person})
 		}
+		if a.Tag == "boss" {
+			unasked(x, strings.Split(a.ID, ","))
+		}
+	case desk.NoteSettle:
+		_, lead := at(a.Person)
+		if lead == nil {
+			return got, errGone
+		}
+		all := strings.Split(a.ID+","+a.Text, ",")
+		for i, key := range all {
+			if _, side := at(key); side != nil {
+				p := desk.Part{What: "boss", Text: lead.Name, To: a.Person, Sure: true, By: "said"}
+				if i >= len(strings.Split(a.ID, ",")) {
+					p = desk.Part{What: "boss"}
+				}
+				set(side, p)
+			}
+		}
+		unasked(x, all)
 	case desk.NoteLink:
 		k, _ := at(a.ID)
 		if k == nil {

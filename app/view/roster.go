@@ -34,8 +34,19 @@ func (w *webbing) ranks() (out []tier) {
 	return out
 }
 
+// leadersFirst puts who leads more before the others, who keep their order.
+func leadersFirst(people []desk.Known) []desk.Known {
+	out := slices.Clone(people)
+	slices.SortStableFunc(out, func(a, b desk.Known) int { return b.Lead - a.Lead })
+	return out
+}
+
 func (w *webbing) within(r tier) (ids []string) {
-	for _, k := range w.shown() {
+	people := w.shown()
+	if r.circle == desk.Work {
+		people = leadersFirst(people)
+	}
+	for _, k := range people {
 		if k.In(r.circle) && (k.Degree == 1) == (r.degree == 1) {
 			ids = append(ids, k.ID)
 		}
@@ -190,6 +201,8 @@ type branch struct {
 	id, title string
 	depth     int
 	reports   int
+	guess     bool // that they report to the one above
+	free      bool // it is not known whom they report to
 	// last: nobody follows at this depth, so its line ends here. open are the
 	// depths above whose lines go on.
 	last bool
@@ -210,6 +223,7 @@ func tree(people []desk.Known, me []desk.Part, unsorted string) []branch {
 	if led || (desk.Side{Parts: me}).Of("boss").To != "" {
 		people = append([]desk.Known{{ID: "me"}}, people...)
 	}
+	people = leadersFirst(people)
 	for _, k := range people {
 		if key := side(k).Key; key != "" {
 			by[key] = k
@@ -236,7 +250,8 @@ func tree(people []desk.Known, me []desk.Part, unsorted string) []branch {
 		}
 		done[k.ID] = true
 		list := under[side(k).Key]
-		out = append(out, branch{id: k.ID, depth: depth, reports: len(list), last: last, open: open})
+		up := side(k).Of("boss")
+		out = append(out, branch{id: k.ID, depth: depth, reports: len(list), last: last, open: open, guess: up.To != "" && !up.Sure, free: up.To == "" && k.Lead < 3})
 		if !last && depth > 0 {
 			open |= 1 << depth
 		}
@@ -284,6 +299,7 @@ func (w *webbing) org() {
 	t := w.T.Net
 	of := func() []branch { return tree(w.shown(), w.web().Me, t.Unsorted) }
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
+		w.settle()
 		scroll(func() {
 			ui.Column().Children(func() {
 				ui.For(of, func(b branch) string { return fmt.Sprint(b) }, w.limb)
@@ -322,7 +338,11 @@ func (w *webbing) limb(b branch) {
 					end = r.Y + r.H/2
 				}
 				p.Line(middle(depth), r.Y, middle(depth), end, 1.5, orbitInk)
-				p.Line(middle(depth), r.Y+r.H/2, r.X+r.W+6, r.Y+r.H/2, 1.5, orbitInk)
+				arm := (&ui.Path{}).MoveTo(middle(depth), r.Y+r.H/2).LineTo(r.X+r.W+6, r.Y+r.H/2)
+				if b.guess {
+					arm.Dash(0, 3, 3)
+				}
+				p.StrokePath(arm, 1.5, orbitInk)
 			})
 		}
 		ui.ButtonBase().Label(name).OnClick(func() {
@@ -342,15 +362,140 @@ func (w *webbing) limb(b branch) {
 						out = append(out, p.Text)
 					}
 				}
-				line := dotted(out...)
-				if p := x.Of("boss"); p.Text != "" && !p.Sure {
-					line = w.T.Guessed(line)
-				}
-				return line
+				return dotted(out...)
 			}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), oneLine)
 			if b.reports > 0 {
 				ui.Text(itoa(b.reports)).Tooltip(w.T.Net.Reports(b.reports)).Style(small, digits)
 			}
+		})
+		if b.guess || b.free {
+			ui.Row().Style(s.Align(s.Center), s.NoShrink(true), s.Padding(0, 0, 0, 6)).Children(func() { w.offer(b, name, now) })
+		}
+	})
+}
+
+// offer is whom somebody most likely reports to, for one click.
+func (w *webbing) offer(b branch, name string, now func() desk.Known) {
+	t := w.T.Net
+	type choice struct{ key, to, name, why string }
+	ui.DynamicOn(func() choice {
+		x := find(now().Sides, func(x desk.Side) bool { return x.App == "lark" })
+		if p := x.Of("boss"); p.To != "" {
+			return choice{x.Key, p.To, w.called(p.To), t.By[p.By]}
+		}
+		l := w.web().Org.Likely[x.Key]
+		if len(l) == 0 || l[0].Why == "lately" || l[0].Why == "mate" {
+			return choice{}
+		}
+		return choice{x.Key, l[0].To, w.called(l[0].To), t.Whys[l[0].Why](l[0].N)}
+	}, func(c choice) {
+		if c.to == "" || c.name == "" {
+			return
+		}
+		do := func() { w.note(desk.Action{Do: desk.NoteSet, ID: c.key, Tag: "boss", Text: c.name, Person: c.to}) }
+		if b.guess {
+			iconButton(icons.Check, t.Confirm+" "+name+" → "+c.name, do).Tooltip(t.Perhaps + c.why).Disabled(w.locked)
+			return
+		}
+		option("→ "+c.name+"?", name+" → "+c.name, false, do).Tooltip(c.why)
+	})
+}
+
+// called is the name behind the key of an account.
+func (w *webbing) called(key string) string {
+	if key == "me" {
+		return w.T.Net.Me
+	}
+	return w.owner(key).Name
+}
+
+// settle asks one question about several at once: the one about most first.
+func (w *webbing) settle() {
+	t := w.T.Net
+	type question struct {
+		boss, team, keys string
+		more             int
+	}
+	ui.DynamicOn(func() question {
+		l := w.web().Org.Asks
+		if len(l) == 0 {
+			return question{}
+		}
+		return question{l[0].Boss, l[0].Team, strings.Join(l[0].Keys, ","), len(l) - 1}
+	}, func(q question) {
+		if q.boss == "" {
+			return
+		}
+		keys, boss := strings.Split(q.keys, ","), ui.Untrack(func() string { return w.called(q.boss) })
+		text := t.SettleLeads(boss, len(keys))
+		if q.team != "" {
+			text = t.SettleTeam(q.team, boss, len(keys))
+		}
+		some, out := ui.NewSignal(false), ui.NewSignalFunc(map[string]bool{}, nil)
+		answer := func() {
+			var yes, no []string
+			for _, k := range keys {
+				if out.Peek()[k] {
+					no = append(no, k)
+				} else {
+					yes = append(yes, k)
+				}
+			}
+			w.note(desk.Action{Do: desk.NoteSettle, ID: strings.Join(yes, ","), Text: strings.Join(no, ","), Person: q.boss})
+		}
+		ui.Column().Style(s.Margin(0, 20, 6, 20), s.Padding(8, 10, 8, 14), s.Gap(8), s.Radius(10), s.Background(quiet), s.NoShrink(true)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				w.portrait(q.boss, boss, false, 28)
+				ui.Text(text).Style(normal, s.Grow(1), s.MinWidth(0))
+				if q.more > 0 {
+					ui.Text(t.MoreAsks(q.more)).Style(small, s.NoWrap(true))
+				}
+				ui.Show(func() bool { return !some.Get() }, func() {
+					ui.Row().Style(s.Gap(8)).Children(func() {
+						button(t.NotAll, nil, plain, func() { some.Set(true) }).Disabled(w.locked)
+						button(t.AllRight, nil, primary, answer).Disabled(w.locked)
+					})
+				}, func() {
+					ui.DynamicOn(func() int { return len(keys) - len(out.Get()) }, func(n int) {
+						button(t.SettleN(n), nil, primary, answer).Disabled(w.locked)
+					})
+				})
+			})
+			ui.Show(some.Get, func() {
+				ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(0, 0, 4, 0)).Children(func() {
+					for _, k := range keys {
+						name := ui.Untrack(func() string { return w.called(k) })
+						off := func() bool { return out.Get()[k] }
+						ui.ButtonBase().Label(name).OnClick(func() {
+							next := map[string]bool{}
+							for x := range out.Peek() {
+								next[x] = true
+							}
+							if next[k] {
+								delete(next, k)
+							} else {
+								next[k] = true
+							}
+							out.Set(next)
+						}).Style(s.Height(32), s.Padding(0, 10, 0, 4), s.Gap(6), s.Align(s.Center), s.Radius(16), s.Background(paper), s.Opacity(func() float32 {
+							if off() {
+								return .45
+							}
+							return 1
+						})).Children(func() {
+							w.portrait(k, name, false, 24)
+							ui.Text(name).Style(s.FontSize(12.5), s.NoWrap(true))
+							ui.DynamicOn(off, func(off bool) {
+								icon := icons.Check
+								if off {
+									icon = icons.X
+								}
+								ui.Icon(icon).Style(s.Width(13), s.Height(13), s.TextColor(gray))
+							})
+						})
+					}
+				})
+			})
 		})
 	})
 }

@@ -17,6 +17,13 @@ type Net struct {
 	Relations                                                                                                                                      []string
 	Place                                                                                                                                          map[string]string
 	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard                                                                                            string
+	// SettleTeam and SettleLeads ask about several at once; Whys tell why
+	// somebody may be the boss.
+	SettleTeam                                func(team, boss string, n int) string
+	SettleLeads                               func(boss string, n int) string
+	SettleN                                   func(n int) string
+	Whys                                      map[string]func(n int) string
+	AllRight, NotAll, Others, FindOne, IsBoss string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
 	ReadAll, ReadOn, Halt, TryAgain, SoonRead                                                                                                                                                                                                                          string
 	LastRead                                                                                                                                                                                                                                                           func(ago string) string
@@ -50,12 +57,21 @@ var netZh = Net{
 		return fmt.Sprintf("工作 %d 人，生活 %d 人，另有二度 %d 人。", a, b, c)
 	},
 	Through: named("通过%s"), Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
-	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的"},
+	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
 	Rules:     map[string]string{"yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
 	Relations: []string{"家人", "朋友", "同学", "邻居"},
 	Place:     map[string]string{"yes": "和你同一间", "no": "和你不在一处"},
 	WrittenBy: "按：", WrittenNone: "还没有记 TA 的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
+	SettleTeam: func(team, boss string, n int) string {
+		return fmt.Sprintf("%s的 %d 个人都向 %s 汇报吗？", team, n, boss)
+	},
+	SettleLeads: func(boss string, n int) string {
+		return fmt.Sprintf("%d 个团队的负责人都向 %s 汇报吗？", n, boss)
+	},
+	SettleN:  func(n int) string { return fmt.Sprintf("确认这 %d 个", n) },
+	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向 TA 汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向 TA 汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向 TA 汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
+	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向 TA 汇报",
 	ReadAll: "让 AI 过一遍", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
 	LastRead:   func(ago string) string { return "上次 " + ago },
 	Troubles:   map[string]string{"quota": "Codex 额度用完了", "model": "Codex 现在的模型用不了", "signin": "Codex 没有登录", "start": "Codex 打不开", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
@@ -151,12 +167,21 @@ var netEn = Net{
 	Followers: func(n int) string { return fmt.Sprintf("Audience %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("%d more", n) },
 	Count:   func(a, b, c int) string { return fmt.Sprintf("Work %d, private %d, second degree %d.", a, b, c) },
 	Through: named("Through %s"), Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
-	By:        map[string]string{"said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats"},
+	By:        map[string]string{"said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "chart": "Follows from what you chose", "title": "Follows from team and title"},
 	Egs:       map[string]string{"brief": "Login does not ship today: the payment callback is not verified. You have the result by noon tomorrow.", "direct": "Not today, callback still unverified. Tomorrow noon.", "polite": "Login cannot go live today, as we are still verifying the payment callback. I will send you the result by noon tomorrow.", "casual": "won't make it today, tomorrow then"},
 	Rules:     map[string]string{"yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
 	Relations: []string{"Family", "Friend", "Schoolmate", "Neighbour"},
 	Place:     map[string]string{"yes": "in your office", "no": "not where you work"},
 	WrittenBy: "Written for: ", WrittenNone: "nothing noted about them yet", Rewrite: "Rewrite by this", Rewriting: "The session writes it anew by these notes and shows it to you again", SeeCard: "Open the card",
+	SettleTeam: func(team, boss string, n int) string {
+		return fmt.Sprintf("Do these %d of %s all report to %s?", n, team, boss)
+	},
+	SettleLeads: func(boss string, n int) string {
+		return fmt.Sprintf("Do these %d team leaders all report to %s?", n, boss)
+	},
+	SettleN:  func(n int) string { return fmt.Sprintf("Confirm these %d", n) },
+	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
+	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
 	ReadAll: "Have AI read it", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
 	LastRead:   func(ago string) string { return "Last read " + ago },
 	Troubles:   map[string]string{"quota": "Your Codex allowance is used up", "model": "Codex cannot use its current model", "signin": "Codex is not signed in", "start": "Codex does not start", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
@@ -254,12 +279,21 @@ var netJa = Net{
 		return fmt.Sprintf("仕事 %d 人、私生活 %d 人、2 次 %d 人。", a, b, c)
 	},
 	Through: named("%s 経由"), Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
-	By:        map[string]string{"said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ"},
+	By:        map[string]string{"said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
 	Egs:       map[string]string{"brief": "ログインは本日出せません。決済コールバックの検証が残っています。明日の正午までに結果をお伝えします。", "direct": "今日は無理です。コールバック未検証、明日の昼までに", "polite": "ログイン機能は本日の公開が難しい状況です。決済コールバックを検証中で、明日の正午までに結果をご報告いたします。", "casual": "今日は終わらない、明日やる"},
 	Rules:     map[string]string{"yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
 	Relations: []string{"家族", "友人", "同級生", "近所の人"},
 	Place:     map[string]string{"yes": "同じオフィス", "no": "別の場所"},
 	WrittenBy: "宛先の情報：", WrittenNone: "まだ記録がありません", Rewrite: "これで書き直す", Rewriting: "今の情報で書き直すよう伝えました。もう一度確認できます", SeeCard: "カードを開く",
+	SettleTeam: func(team, boss string, n int) string {
+		return fmt.Sprintf("%s の %d 人の上司は全員 %s ですか？", team, n, boss)
+	},
+	SettleLeads: func(boss string, n int) string {
+		return fmt.Sprintf("%d チームのリーダーの上司は全員 %s ですか？", n, boss)
+	},
+	SettleN:  func(n int) string { return fmt.Sprintf("この %d 人で確定", n) },
+	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
+	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
 	ReadAll: "AI に読ませる", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
 	LastRead:   func(ago string) string { return "前回：" + ago },
 	Troubles:   map[string]string{"quota": "Codex の利用枠を使い切りました", "model": "Codex の今のモデルが使えません", "signin": "Codex にログインしていません", "start": "Codex を起動できません", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
@@ -357,12 +391,21 @@ var netEs = Net{
 		return fmt.Sprintf("Trabajo %d, vida privada %d, segundo grado %d.", a, b, c)
 	},
 	Through: named("A través de %s"), Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
-	By:        map[string]string{"said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats"},
+	By:        map[string]string{"said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
 	Egs:       map[string]string{"brief": "El acceso no sale hoy: falta comprobar el aviso de pago. Tendrás el resultado mañana antes del mediodía.", "direct": "Hoy no sale, falta comprobar el aviso de pago. Mañana a mediodía", "polite": "El acceso no puede publicarse hoy, pues seguimos comprobando el aviso de pago. Le informaré del resultado mañana antes del mediodía.", "casual": "hoy no llego, mañana lo hago"},
 	Rules:     map[string]string{"yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
 	Relations: []string{"Familia", "Amigo", "Compañero de clase", "Vecino"},
 	Place:     map[string]string{"yes": "en tu oficina", "no": "no trabaja donde tú"},
 	WrittenBy: "Escrito para: ", WrittenNone: "aún no hay nada anotado", Rewrite: "Reescribir con esto", Rewriting: "La sesión lo reescribe con estas notas y te lo enseña otra vez", SeeCard: "Abrir la ficha",
+	SettleTeam: func(team, boss string, n int) string {
+		return fmt.Sprintf("¿Estas %d personas de %s responden a %s?", n, team, boss)
+	},
+	SettleLeads: func(boss string, n int) string {
+		return fmt.Sprintf("¿Estos %d responsables de equipo responden a %s?", n, boss)
+	},
+	SettleN:  func(n int) string { return fmt.Sprintf("Confirmar estas %d", n) },
+	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
+	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
 	ReadAll: "Que lo lea la IA", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
 	LastRead:   func(ago string) string { return "Última lectura: " + ago },
 	Troubles:   map[string]string{"quota": "Se agotó tu cuota de Codex", "model": "Codex no puede usar su modelo actual", "signin": "Codex no tiene la sesión iniciada", "start": "Codex no arranca", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
