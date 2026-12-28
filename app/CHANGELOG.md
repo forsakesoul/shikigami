@@ -2,7 +2,7 @@
 
 ## 0.2.7
 
-- A page for Douyin: add accounts, see new comments with a drafted reply, and send the ones you approve. Covering an account is off until you turn it on. Needs shikigami 0.48.0.
+- A page for Douyin: add accounts, see new comments with a drafted reply, and send the ones you approve. Covering an account is off until you turn it on. Needs shikigami 0.49.0.
 
 ## 0.2.6
 
