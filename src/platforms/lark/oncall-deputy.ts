@@ -37,7 +37,7 @@ export type Place = { chat?: string; under?: string; project?: string };
 /** Who is asked about this, or why it is the user. */
 export function goesTo(desk: Desk, place: Place, text: string, about: About): { to: Setting; grave: boolean } | { why: Why } {
   const s = settingFor(desk, place), grave = about.final !== undefined || isGrave(text);
-  if (!s) return { why: "nobody" };
+  if (!s || s.people.length === 0) return { why: "nobody" }; // set, with nobody: on leave, this waits for the user
   // An answer from a chat does not lift a check of the host.
   if (about.blocked) return { why: "blocked" };
   if (grave && !s.grave) return { why: "grave" };

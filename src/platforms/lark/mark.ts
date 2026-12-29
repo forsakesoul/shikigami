@@ -1,18 +1,31 @@
 // The mark on what an AI sends (src/mark.ts), with what only Lark has: groups marked earlier with `party label`.
-import { isMarked as marked, marksOf, outgoing, outgoingArgs, setMark, type MarkChange, type Recipient } from "../../mark.ts";
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { isMarked as marked, markedLeave, marksOf, outgoing, outgoingArgs, setMark, type MarkChange, type Recipient } from "../../mark.ts";
 import { readState, updateState, type WakeState } from "../../wake.ts";
+import { within } from "./within.ts";
 import { larkChatSource, parseLarkJson, type LarkMessage, type LarkRun } from "./chat.ts";
 
 export { mark, unmark, unmarked } from "../../mark.ts";
 type Member = { chat: string; label?: boolean };
 const labelled = (s: WakeState): Member[] => ((s as unknown as { party?: { members?: Member[] } }).party?.members ?? []).filter((m) => m.label === true);
 const known = (to: Recipient, env: NodeJS.ProcessEnv): Recipient => (to.chat !== undefined && labelled(readState(env)).some((m) => m.chat === to.chat) ? { ...to, label: true } : to);
+/** Only while the user is on leave does it matter whether outsiders can read it. Not known: as if they could. */
+function placed(to: Recipient, env: NodeJS.ProcessEnv): Recipient {
+  const path = join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall", "desk.sqlite");
+  if (to.chat === undefined || to.approved || !markedLeave(env) || !existsSync(path)) return known(to, env);
+  let inside = false;
+  try { const db = new Database(path, { readonly: true }); try { db.exec("pragma busy_timeout=2000"); inside = within(db, to.chat); } finally { db.close(); } } catch { /* no date */ }
+  return { ...known(to, env), inside };
+}
 
 /** Is what goes there marked? */
 export const isMarked = (to: Recipient, env: NodeJS.ProcessEnv = process.env): boolean => marked(known(to, env), env);
 /** The text as it goes out to Lark. */
-export const larkOut = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => outgoing(text, known(to, env), env);
-export const larkArgs = (args: readonly string[], to: Recipient, env: NodeJS.ProcessEnv = process.env) => outgoingArgs(args, known(to, env), env);
+export const larkOut = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => outgoing(text, placed(to, env), env);
+export const larkArgs = (args: readonly string[], to: Recipient, env: NodeJS.ProcessEnv = process.env) => outgoingArgs(args, placed(to, env), env);
 
 /** What the user set for one chat; null: as for everybody. */
 export const chatMark = (chat: string, env: NodeJS.ProcessEnv = process.env): boolean | null => marksOf(env).chats[chat] ?? known({ chat }, env).label ?? null;

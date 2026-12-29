@@ -43,13 +43,14 @@ import {
   type Target,
 } from "./oncall-policy.ts";
 import { commitmentHits } from "./commitment.ts";
+import { endOwn, isBack, ownLeave, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { holds } from "./holding.ts";
 import { unmark } from "./mark.ts";
 import { deniesAi } from "../../mark.ts";
 import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
-import { openAsks, pollAsks, standing } from "./oncall-ask.ts";
+import { openAsks, pollAsks, proposeLeave, standing } from "./oncall-ask.ts";
 import { noticeOf, carry, clear, notices, tell, toSelf } from "./notify.ts";
 import { ONLY, settings, wishes } from "./oncall-delegate.ts";
 import { pollDelegates } from "./oncall-deputy.ts";
@@ -61,7 +62,7 @@ import { traitsIn } from "./card.ts";
 import { countTalk } from "./talk.ts";
 import { absent, checkLeft, strands } from "./left.ts";
 import { leaveRound, leaves } from "./away.ts";
-import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
+import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
 import { chineseStyle, draftStyle } from "../../reply-style.ts";
@@ -409,6 +410,7 @@ export class Desk {
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
+      leave: this.app === "lark" && this.plan() ? ownLeave(this) ?? null : null,
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.plan() ? given(this) : [],
       free: this.plan() ? freeHand(this) : null,
@@ -808,6 +810,7 @@ export class Desk {
           lang,
           request.action === "status" ? request.page : 1,
         );
+        if (request.action === "stop" && request.scope === "all" && isBack(m.content) && endOwn(this, now())) text = ownWords[lang].back.trim() + "\n" + text;
         if (request.action === "status" && request.menu) showMenu = true;
         if (
           request.action === "stop" &&
@@ -858,6 +861,7 @@ export class Desk {
     const own = rows.filter((x) => x.chat_id === this.get("self") && x.sender?.id === this.api.owner && !x.deleted && x.msg_type === "text" && x.content && !log.has(String(x.message_id), x.content, larkTime(x.create_time) ?? null));
     this.people ??= new People(this, () => Object.values(this.plan().targets).flatMap((t) => (t.peer ? [{ key: t.peer, app: "lark" as const, name: t.name }] : [])));
     for (const x of own) {
+      if (await this.leaveSaid(x.content!, x.message_id!)) return x.message_id;
       const got = selfNote(this.people, x.content!, localeOf(this.get("locale")), this.jotted, this.groups());
       if (!got) continue;
       this.jotted = got.undo;
@@ -865,6 +869,18 @@ export class Desk {
       return x.message_id;
     }
     return undefined;
+  }
+  /** A sentence of the user about their own leave: a card to agree to, or that they are back. */
+  private async leaveSaid(text: string, id: string): Promise<boolean> {
+    const said = ownSaid(text, now()), l = localeOf(this.get("locale")), w = ownWords[l];
+    if (said === undefined) return false;
+    const say = async (x: string) => { await toSelf(this, x, hash("leave" + id).slice(0, 32)); return true; };
+    if ("back" in said) return endOwn(this, now()) && say(w.back + (this.plan().allSince || Object.keys(this.plan().targets).length > 0 ? w.still : ""));
+    if ("unclear" in said) return say(w.unclear(said.unclear));
+    const p = planOf(said, { person: (n) => this.people!.known(n), groups: this.groups(), project: (n) => { const name = projectOf(this, n), also = projects(this).also; return { name, also: also[name] ?? [], known: projectNames(this).includes(name) }; } }, l);
+    if (typeof p === "string") return say(p);
+    try { await proposeLeave(this, p, undefined, now()); } catch (e) { return say(e instanceof Error ? e.message : String(e)); }
+    return true;
   }
   available(p: Plan, t: Target) {
     if (
@@ -1856,7 +1872,7 @@ export class Desk {
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
-      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await Bun.sleep(5000); }
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); await Bun.sleep(5000); }
     })();
     let errors = 0;
     while (!this.stopping) {

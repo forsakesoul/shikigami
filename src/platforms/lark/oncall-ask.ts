@@ -11,7 +11,8 @@ import { verdict } from "./verdict.ts";
 import { textHash } from "./sent-log.ts";
 import { postponed } from "./oncall-later.ts";
 import { alive, asleep, choice, gist, noticeOf, plain, raise, reached, startApp, tell, toSelf } from "./notify.ts";
-import { delegateWords, isGrave, ONLY, still, widenTo, type Asked, type By, type Widen } from "./oncall-delegate.ts";
+import { delegateWords, isGrave, keyOf, ONLY, settings, still, widenTo, type Asked, type By, type Widen } from "./oncall-delegate.ts";
+import { agrees, card, check, leaveEnded, leaveNow, nextTen, setOwn, setText, ten, words as leaveWords, type Plan } from "./own-leave.ts";
 import { active, digest, end, freeWords, grant, isFree, isStop, mandateWords, setFree } from "./oncall-mandate.ts";
 
 export { asleep, tell };
@@ -40,6 +41,10 @@ export type Ask = {
   reply?: { app: Desk["app"]; chat: string; name: string };
   /** A phone that wants to be paired: the Mac app acts on the answer, no session is told. */
   phone?: { key: string; name: string; code: string; until: number };
+  /** The user's own leave (own-leave.ts): a yes makes it hold. Nobody else can say it. */
+  leave?: Plan;
+  /** The user was told what came of it. */
+  back?: true;
   /** What the user wrote instead of a plain yes or no. */
   words?: string;
   /** standing: agreed at once, because the user lets this session look things up without asking. */
@@ -163,17 +168,17 @@ export const toChat = (title: string, l: Locale): string => words[l].message(tit
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen };
+export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
 export async function ask(desk: Desk, owner: string, text: string, at = Date.now(), to?: Ask["message_for"], about: About = {}): Promise<Ask> {
   const p = about.phone && phoneWords[lang(desk)], body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
-  if (body === "" || body.length > (to || about.follow || about.reply ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
+  if (body === "" || body.length > (to || about.follow || about.reply || about.leave ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
   if (!desk.plan()) throw Error("On-call is not set up: ask the user in this session");
   const same = openAsks(desk).find((a) => a.owner === owner && a.text === body && a.follow === about.follow);
   if (same) return same;
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}) };
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}), ...(about.leave ? { leave: about.leave } : {}) };
   if (about.calm) {
     if (openAsks(desk).filter((x) => x.calm && x.owner === owner).length >= CALM_MAX) throw Error("Not noted: " + CALM_MAX + " questions of this session wait already. Take back what is settled with oncall ask --drop <id>, or put related ones into one");
     save(desk, { ...a, calm: true });
@@ -188,12 +193,15 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   }
   if (about.final && !about.blocked && to === undefined && isFree(desk, at)) { save(desk, { ...a, left: true }); return { ...a, left: true }; }
   if (own) a.offer = true;
-  const single = !p && !to && !about.follow && !about.reply && !about.mandate && !about.blocked && !about.widen && !own;
-  if (single && (!due(desk, at) || asleep(at, desk))) { save(desk, { ...a, pooled: true }); return { ...a, pooled: true }; }
+  const single = !p && !to && !about.follow && !about.reply && !about.mandate && !about.blocked && !about.widen && !about.leave && !own;
+  const off = !p && !about.leave && !about.follow && leaveNow(desk, at) !== undefined;
+  if (single && (off || !due(desk, at) || asleep(at, desk))) { save(desk, { ...a, pooled: true }); return { ...a, pooled: true }; }
   save(desk, a); // on the tab from here on, also when Lark is out of reach
+  // On leave the user is asked once a day. What needs a message of its own comes at that time too.
+  if (off && choice(desk).lark) { save(desk, { ...a, lark: { at: nextTen(at), key: randomUUID() } }); return a; }
   if (about.reply && asleep(at, desk)) { save(desk, { ...a, lark: { at, key: randomUUID() } }); return a; } // in the morning
   // One sentence as the answer is written in Lark, also by somebody at the Mac.
-  if (!p && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
+  if (!p && !(about.leave && owner === SELF) && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
   try {
     const message = await toSelf(desk, alone(a, lang(desk)));
     if (message !== undefined) {
@@ -204,6 +212,15 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
     }
   } catch { if (choice(desk).decide !== "off") raise(desk, notice(a.id, at)); /* the Mac has it, and the tab */ }
   return a;
+}
+/** The user's own sentence has no session that waits. */
+const SELF = "shikigami";
+/** Puts a leave to the user, all of it on one card. A newer one replaces the one before. */
+export async function proposeLeave(desk: Desk, p: Plan, owner = SELF, at = Date.now()): Promise<Ask> {
+  check(p, at);
+  desk.db.transaction(() => { for (const a of openAsks(desk)) if (a.leave) save(desk, { ...a, state: "expired", decided: at, told: true, back: true }); }).immediate();
+  const named = new Set(p.rules.map((r) => keyOf(r.scope)));
+  return ask(desk, owner, card(desk, p, { free: isFree(desk, at), kept: settings(desk).filter((s) => !named.has(s.key)).length }), at, undefined, { leave: p });
 }
 /** The session takes back a question of its own: it is settled, or no longer matters. Nobody is told. */
 export function drop(desk: Desk, id: string, owner: string, at = Date.now()): boolean {
@@ -276,11 +293,12 @@ const yours: Record<Locale, string> = { zh: "要你定", en: "your decision", ja
 /** Title and text of the notification for a request. */
 export function noticeText(a: Ask, name: string, l: Locale): { title: string; text: string } {
   if (a.phone) return { title: phoneWords[l].told, text: a.phone.name };
+  if (a.leave) return { title: leaveWords[l].notice, text: plain(a.text.split("\n")[0]!) };
   return { title: name + " · " + yours[l], text: a.message_for || a.follow ? plain(a.text) : a.short ? plain(a.short) : gist(a.text) };
 }
 /** May the notification itself take a yes? Only if it says all there is, and nothing about it is risky or hard to undo. */
 export function yesAtOnce(a: Ask): boolean {
-  if (a.state !== "open" || a.phone || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
+  if (a.state !== "open" || a.phone || a.leave || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
   return (a.short !== undefined && !a.message_for && !a.follow) || a.text.replace(/\s+/g, " ").trim().replace(/[。；;.]$/, "") === noticeText(a, "", "en").text.replace(/[。；;.]$/, "");
 }
 const replyHow: Record<Locale, string> = {
@@ -292,13 +310,14 @@ const replyHow: Record<Locale, string> = {
 /** The message for one request. */
 function alone(a: Ask, l: Locale): string {
   const w = a.phone ? undefined : a.mandate ? mandateWords[l] : words[l];
+  if (a.leave) return [a.text, "", leaveWords[l].how].join("\n");
   if (a.reply) return ["🙋 " + a.text, "", replyHow[l]].join("\n");
   return [w ? w.title(a.owner) : phoneWords[l].title, "", a.text, "", ...marks(a, l), w ? w.how : phoneWords[l].how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
 }
 
 /** Requests that are listed together: not those with an answer of their own kind. */
-const listed = (a: Ask) => !a.to && !a.phone && !a.message_for && !a.follow && !a.reply && !a.mandate && !a.blocked && !a.offer && !a.widen && !a.left && !a.calm;
-const due = (desk: Desk, at: number): boolean => at - (desk.get<number>("asked-at") ?? 0) >= (openAsks(desk).some((a) => listed(a) && a.message && !a.later) ? UNANSWERED_MS : POOL_MS);
+const listed = (a: Ask) => !a.to && !a.phone && !a.leave && !a.message_for && !a.follow && !a.reply && !a.mandate && !a.blocked && !a.offer && !a.widen && !a.left && !a.calm;
+const due = (desk: Desk, at: number): boolean => (leaveNow(desk, at) ? at >= ten(at) && (desk.get<number>("asked-at") ?? 0) < ten(at) && openAsks(desk).some((a) => listed(a) && a.pooled && a.at < ten(at)) : at - (desk.get<number>("asked-at") ?? 0) >= (openAsks(desk).some((a) => listed(a) && a.message && !a.later) ? UNANSWERED_MS : POOL_MS));
 const pool: Record<Locale, { title: (n: number) => string; how: string; part: (n: number) => string }> = {
   zh: { title: (n) => "🙋 有 " + n + " 件事等你决定", how: "👍 全部同意，👎 全部不同意。只同意几件，就回复编号，比如「1 3」，没写到的算不同意。都不急就回「明早再说」。", part: (n) => "（用户回复的是一条汇总，你的是第 " + n + " 件）" },
   en: { title: (n) => "🙋 " + n + " things wait for you", how: "👍 yes to all, 👎 no to all. To agree to some, reply with their numbers, such as “1 3”; the others count as a no. Not now? Reply “ask me tomorrow”.", part: (n) => "(The user replied to a list; yours is number " + n + ")" },
@@ -387,6 +406,8 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
   return desk.db.transaction(() => {
     const a = desk.get<Ask | null>("ask:" + id);
     if (!a || a.state !== "open") return false;
+    // To a card with everything on it, words are a yes or they are not.
+    if (a.leave && state === "words") { state = agrees(said ?? "") ? "yes" : "no"; said = undefined; }
     const wide = always === "wide" && state === "yes" && a.widen !== undefined && by === undefined;
     const lasting = always === true && state === "yes" && a.offer === true;
     if (always && !lasting && !wide) return false;
@@ -395,6 +416,7 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.plan().owner } : undefined);
     save(desk, { ...a, state, via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
     if (state === "yes" && a.mandate) grant(desk, a, a.mandate, at);
+    if (state === "yes" && a.leave) setOwn(desk, a.leave, at);
     if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.plan().owner, at, until: at + READS_MS } satisfies Reads);
     return true;
   }).immediate();
@@ -472,7 +494,9 @@ function deputyNote(a: Ask, to: Asked, quoted: string, said: string, check: stri
 /** One look: read the user's answers in Lark, and pass on what was decided there or on the tab. */
 export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   const me = desk.plan()?.owner, open = openAsks(desk);
-  const over = (a: Ask) => (a.phone ? at > a.phone.until : at - Math.max(a.at, a.again ?? 0, a.later ?? 0) > (a.calm ? CALM_MS : OPEN_MS));
+  // While the user is on leave nothing lapses, and afterwards it has its full time.
+  const away = leaveNow(desk, at) !== undefined, ended = leaveEnded(desk);
+  const over = (a: Ask) => (a.phone ? at > a.phone.until : away && !a.leave ? false : at - Math.max(a.at, a.again ?? 0, a.later ?? 0, a.leave ? 0 : ended) > (a.calm ? CALM_MS : OPEN_MS));
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   if (me) await sendLate(desk, at).catch(() => {}); // next look
   if (me) await sendPool(desk, at).catch(() => {});
@@ -525,11 +549,16 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     }
     for (const x of put.values()) await toSelf(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n)).catch(() => {}); // they wrote there
   }
+  for (const a of all(desk)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
+    save(desk, { ...a, back: true });
+    const w = leaveWords[lang(desk)];
+    if (a.via === "lark" || a.state === "yes") await toSelf(desk, a.state === "yes" ? setText(a.leave, lang(desk)) : w.again).catch(() => {});
+  }
   const calm = new Map<string, Ask[]>();
   for (const a of all(desk)) {
     if (a.state === "open") continue;
     if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
-    if (a.told || a.follow || a.reply || a.phone || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
+    if (a.told || a.follow || a.reply || a.phone || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", a.owner, answerNote(a, lang(desk)));
     if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", other, answerNote(a, lang(desk)));

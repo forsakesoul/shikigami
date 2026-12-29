@@ -18,6 +18,7 @@ import { delegateWords } from "./oncall-delegate.ts";
 import { freeWords, mandateWords } from "./oncall-mandate.ts";
 import { order, type Fact, type Rule } from "./know.ts";
 import { dayText, spanText } from "./away.ts";
+import { ruleLine, words as ownWords } from "./own-leave.ts";
 import { clockText, timeText, words as followText, type Followed } from "./followup.ts";
 import { AREAS, areaName, clean, key, phrase, projectKey, type Duty, type Part } from "./duty.ts";
 import { clicks, exec, hit, jump, type Button, type Outcome, type Target } from "./oncall-jump.ts";
@@ -304,6 +305,7 @@ function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines
       to: over ? [] : [[f.move, act({ do: "follow", what: "times", id: x.id })], [f.cancel, act({ do: "follow", what: "cancel", id: x.id })], [w.session, block === undefined ? undefined : { kind: "pane", block }], [w.lark, app ? undefined : { kind: "chat", chat: x.chat }]] as To };
   }));
   if (!app && follow.list.length === 0) lines.push(f.title + "  " + f.hint);
+  if (s.leave) { const m = ownWords[lang]; list(m.list, [{ text: spanText(s.leave, lang), to: [[m.end, act({ do: "back" })]] as To }, ...s.leave.rules.map((r) => ({ text: "  " + safe(ruleLine(r, lang)), to: [] as unknown as To }))]); }
   const off = awayWords[lang];
   list(off.title, s.away.map((l) => ({ text: safe(l.name) + "  " + spanText(l, lang) + (l.why ? " · " + safe(l.why) : "") + (l.items.length ? " · " + off.waits(l.items.length) : ""),
     to: [[off.until, act({ do: "away", what: "days", who: l.who, name: l.name })], [off.off, act({ do: "away", what: "off", who: l.who, name: l.name })]] as To })));
