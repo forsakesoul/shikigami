@@ -1,14 +1,17 @@
 # Opens the app of this checkout with made-up data on Windows, page by page, and keeps a picture of the screen of each.
 # With -Real also with the real service, on standby without a chat app. That installs it: only for a computer that is
 # thrown away afterwards. The folder has what build.ps1 made.
-#   ./test/windows/app.ps1 -To <folder for the program and the pictures> [-Real <folder>]
-param([string]$To, [string]$Real = "")
+# With -Exe it opens that program instead of building one.
+#   ./test/windows/app.ps1 -To <folder for the program and the pictures> [-Real <folder>] [-Exe <program>]
+param([string]$To, [string]$Real = "", [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $To | Out-Null
 $To = (Resolve-Path $To).Path
-$Exe = "$To/Shikigami.exe"
-Push-Location app
-try { go build -trimpath -ldflags "-H windowsgui -s -w" -o $Exe .; if ($LASTEXITCODE) { throw "go build failed" } } finally { Pop-Location }
+if (!$Exe) {
+  $Exe = "$To/Shikigami.exe"
+  Push-Location app
+  try { go build -trimpath -ldflags "-H windowsgui -s -w" -o $Exe .; if ($LASTEXITCODE) { throw "go build failed" } } finally { Pop-Location }
+}
 "{0:N1} MB" -f ((Get-Item $Exe).Length / 1MB)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $env:MYGO_LOCALE = "en"

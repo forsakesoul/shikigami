@@ -1,0 +1,61 @@
+name: Windows trial of the app
+# After the Mac app is out, and apart from it: whatever happens here, that release stands and its files stay as they are.
+on:
+  release:
+    types: [published]
+  # For a release that has none yet, or when it failed.
+  workflow_dispatch:
+    inputs:
+      tag: { description: "app-v1.2.3", required: true }
+concurrency:
+  group: windows-app-release-${{ github.event.release.tag_name || inputs.tag }}
+permissions:
+  contents: read
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  package:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'app-v')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "refs/tags/${{ github.event.release.tag_name || inputs.tag }}", persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache: false }
+      - run: ./windows/app/package.ps1 -Version ($env:TAG -replace '^app-v', '') -To pkg
+      # The very file that people get, opened on every page.
+      - run: |
+          Expand-Archive (Get-Item pkg/*.zip) unpacked
+          ./test/windows/app.ps1 -To out -Exe (Get-ChildItem unpacked -Recurse -Filter Shikigami.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with: { name: trial, path: "pkg/*.zip*", if-no-files-found: error, retention-days: 5 }
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: trial }
+      - run: sha256sum --check ./*.sha256
+      # Only its own two files, and never over ones that people have: they may have noted the SHA-256.
+      - run: |
+          have=$(gh release view "$TAG" --json assets -q '.assets[].name')
+          if echo "$have" | grep -q 'windows-x64-trial\.zip$'; then
+            echo "$TAG has one already"
+          else
+            gh release upload "$TAG" ./*.sha256 --clobber
+            gh release upload "$TAG" ./*.zip
+          fi
+          gh release view "$TAG" --json body -q .body >notes.md
+          if grep -q '^### Windows, trial' notes.md; then exit 0; fi
+          {
+            printf '\n### Windows, trial\n\n'
+            printf 'The zip below runs on Windows 10 and 11 (x64). It is not signed: Windows warns about it, and it shows on-call without changing it. [How to check and open it, and what was not tried](https://github.com/%s/blob/main/app/README.md#windows).\n' "$GH_REPO"
+          } >>notes.md
+          gh release edit "$TAG" --notes-file notes.md
