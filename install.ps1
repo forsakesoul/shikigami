@@ -41,6 +41,22 @@ function Set-ShikiBinary([string]$New, [string]$Target) {
   }
 }
 
+# Chinese replies are checked with stop-slop, and wait for the user without it. It comes along unless there is one already.
+function Add-ShikiStopSlop([string]$Dir, [string]$Temp) {
+  if ((Test-Path -LiteralPath (Join-Path $Dir "stop-slop.exe")) -or (Get-Command "stop-slop.exe" -CommandType Application -ErrorAction SilentlyContinue)) { return }
+  try {
+    $Url = "https://github.com/leeguooooo/stop-slop-zh/releases/latest/download/stop-slop-x86_64-pc-windows-msvc.zip"
+    $Zip = Join-Path $Temp "stop-slop.zip"
+    Invoke-WebRequest $Url -UseBasicParsing -OutFile $Zip
+    Invoke-WebRequest "$Url.sha256" -UseBasicParsing -OutFile "$Zip.sha256"
+    if ((Get-ShikiArchiveHash $Zip) -ne ((Get-Content "$Zip.sha256" -Raw).Trim() -split "\s+")[0]) { throw "Invalid stop-slop checksum" }
+    $Binary = Join-Path $Temp "stop-slop.exe"
+    if (!(Expand-ShikiBinary $Zip "stop-slop.exe" $Binary)) { throw "Missing stop-slop.exe in archive" }
+    Move-ShikiFile $Binary (Join-Path $Dir "stop-slop.exe")
+    Write-Host "Installed stop-slop, which checks Chinese replies"
+  } catch { Write-Host "stop-slop was not installed ($($_.Exception.Message)). Chinese replies wait for you until it is there: run this installer again" }
+}
+
 $Repo = "leeguooooo/shikigami"
 if ($env:PROCESSOR_ARCHITECTURE -notin @("AMD64", "ARM64")) { throw "64-bit Windows required" }
 $Dir = if ($env:SHIKIGAMI_INSTALL_DIR) { $env:SHIKIGAMI_INSTALL_DIR } else { Join-Path $HOME ".local\bin" }
@@ -77,6 +93,7 @@ try {
   $Upgrading = Test-Path -LiteralPath $Target
   if ($HasService) { Set-ShikiBinary $Service (Join-Path $Dir "shikigami-service.exe") }
   Set-ShikiBinary $Binary $Target
+  Add-ShikiStopSlop $Dir $Temp
   if ($Upgrading -and $env:SHIKIGAMI_REFRESH -ne "0") {
     $Quiet = $env:SHIKIGAMI_NO_UPDATE_CHECK
     $env:SHIKIGAMI_NO_UPDATE_CHECK = "1"

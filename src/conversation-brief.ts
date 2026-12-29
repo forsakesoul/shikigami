@@ -2,6 +2,7 @@
 // older detector must not stop a wake or silently decline a job for the owner.
 import { execFile } from "node:child_process";
 import type { Message } from "./platforms/types.ts";
+import { stopSlop } from "./chat-check.ts";
 import { unmark } from "./mark.ts";
 
 type Input = {
@@ -30,8 +31,8 @@ export function briefInput({chat,me,group,history,current,proactive = false}: In
 }
 
 export async function conversationBrief(input: Input, env: NodeJS.ProcessEnv = process.env): Promise<string> {
-  const bin = env.OCS_STOP_SLOP ?? "stop-slop";
-  if (!bin || bin === "off") return "";
+  const bin = stopSlop(env);
+  if (!bin) return "";
   try {
     const data = briefInput(input);
     if (!data) return "";

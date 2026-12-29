@@ -1,6 +1,6 @@
 // On-call on Windows from the installation to the removal, with the real programs, the real Task Scheduler and the real
 // installer. Lark, the AI and the release are made up. Only for a computer that is thrown away afterwards: it changes the
-// user's environment. bun test/windows/oncall.ts <folder with old.zip, new.zip, lark-cli.exe, claude.exe> <new version>
+// user's environment. bun test/windows/oncall.ts <folder with old.zip, new.zip, stop-slop's zip, lark-cli.exe, claude.exe> <new version>
 import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -14,6 +14,7 @@ const bin = join(root, "bin"), tools = join(root, "tools"), state = join(tools, 
 for (const d of [bin, state, home, releases]) mkdirSync(d, { recursive: true });
 for (const f of ["lark-cli.exe", "claude.exe"]) copyFileSync(join(built, f), join(tools, f));
 
+const slop = "stop-slop-x86_64-pc-windows-msvc.zip";
 let latest = version;
 const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json({ tag_name: "v" + latest }) });
 const shared: Record<string, string> = { SHIKIGAMI_LANG: "en", SHIKIGAMI_UPGRADE_LATEST_URL: server.url.href, SHIKIGAMI_UPGRADE_INSTALLER: resolve("test/windows/release.ps1"), SHIKIGAMI_TEST_RELEASE: releases, SHIKIGAMI_INSTALL_SKILL: "0" };
@@ -53,9 +54,13 @@ const setUser = (k: string, v: string | null) => ps("[Environment]::SetEnvironme
 
 try {
   release("old.zip", version);
+  // Not what its checksum says: left out, and Shikigami is installed all the same.
+  copyFileSync(join(built, slop), join(releases, slop));
+  writeFileSync(join(releases, slop + ".sha256"), "0".repeat(64) + " *" + slop);
   const installer = ps("& " + "'" + shared.SHIKIGAMI_UPGRADE_INSTALLER + "'", { SHIKIGAMI_VERSION: "v" + version });
   console.log(installer.stdout, installer.stderr);
   check("the installer puts both programs there", ["shikigami.exe", "shikigami-service.exe"].every((f) => existsSync(join(bin, f))));
+  check("a wrong stop-slop is not installed, and that is said", !existsSync(join(bin, "stop-slop.exe")) && installer.stdout.includes("stop-slop was not installed (Invalid stop-slop checksum)"));
   // A task gets the user's environment, not that of whoever registers it.
   for (const [k, v] of Object.entries(shared)) setUser(k, v);
 
@@ -92,6 +97,7 @@ try {
   // The service itself starts the update, which replaces the program that runs and then the receiver.
   const before = local<number>("pid")!, plan = local<{ epoch: string }>("plan")!.epoch, service = processes().find((p) => p.Name === "shikigami-service.exe")!.ProcessId;
   release("new.zip", next);
+  copyFileSync(join(built, slop + ".sha256"), join(releases, slop + ".sha256"));
   const found = join(homedir(), ".cache", "shikigami", "update-check.json");
   writeFileSync(found, JSON.stringify({ ...JSON.parse(read(found)), next_at: 0 }));
   await until("the new version", () => run("--version").stdout.trim() === "shikigami " + next, 180_000);
@@ -103,6 +109,12 @@ try {
   check("one receiver after the update", serving().length === 1);
   ask("A second question: the new build too?");
   await until("a reply by the new version", () => sent().length === 3, 120_000);
+
+  // The update brought stop-slop along, so an answer in Chinese goes out too.
+  check("stop-slop came with the update", existsSync(join(bin, "stop-slop.exe")));
+  ask("新版上测试服了吗");
+  await until("a reply in Chinese", () => sent().length === 4, 120_000);
+  check("the reply is the Chinese draft", sent()[3]!.includes("今天上午发的"));
 
   check("uninstall", run("lark", "oncall", "uninstall").status === 0);
   await until("nothing runs any more", () => processes().length === 0, 20_000);

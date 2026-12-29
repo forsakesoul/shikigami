@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 export function checkProfile(env: NodeJS.ProcessEnv): void {
   const path = join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md");
   try {
@@ -11,6 +11,13 @@ export function checkProfile(env: NodeJS.ProcessEnv): void {
   }
 }
 
+/** The program that checks Chinese text. On Windows the installer puts it next to ours. "" when it is switched off. */
+export function stopSlop(env: NodeJS.ProcessEnv): string {
+  if (env.OCS_STOP_SLOP !== undefined) return env.OCS_STOP_SLOP === "off" ? "" : env.OCS_STOP_SLOP;
+  const ours = join(dirname(process.execPath), "stop-slop.exe");
+  return process.platform === "win32" && existsSync(ours) ? ours : "stop-slop";
+}
+
 /** An address and what follows it up to the next space or Chinese character. */
 export const LINK = /\bhttps?:\/\/[^\s\p{Script=Han}，。；！？、）】」]+/giu;
 
@@ -18,8 +25,8 @@ type Item = { id: string; level: string; name: string; flagged: boolean; count?:
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = [],
   review?: { question?: string; notes: string[]; adviceOnly?: boolean }): string[] | null {
   if (!/\p{Script=Han}/u.test(text)) return null;
-  const bin = env.OCS_STOP_SLOP ?? "stop-slop";
-  if (!bin || bin === "off") return null;
+  const bin = stopSlop(env);
+  if (!bin) return null;
   const dir = mkdtempSync(join(tmpdir(), "party-draft-"));
   try {
     const draft = join(dir, "message.txt");
