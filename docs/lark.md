@@ -291,11 +291,11 @@ shikigami lark style samples --direct --days 30            # your recent direct 
 shikigami lark style stats oc_example --direct --days 30   # counts only, no text
 ```
 
-`samples` prints JSON with what the other side said and what you typed back. When you typed again within ten minutes of an agent's message, with nobody in between, the pair is listed under `corrections`. Ask your agent to learn from it with [stop-slop-zh](https://github.com/leeguooooo/stop-slop-zh), which shows you what it found and saves a preference only after you confirm it. Replies then pick it up from `chat-style.md`.
+`samples` prints JSON with what the other side said and what you typed back. When you typed again within ten minutes of an agent's message, with nobody in between, the pair is listed under `corrections`. Tell your agent "learn how I write". It shows you what it found and saves nothing before you agree. Chinese goes through [stop-slop-zh](https://github.com/leeguooooo/stop-slop-zh), other languages through Shikigami's own skill. The notes are in `~/.config/stop-slop-zh/chat-style.md`, in your language, and count for replies in the language they are written in.
 
 - **Read-only.** Only the chats you name, or your direct chats with `--direct`, are read. Nothing is stored. The output goes to the model of the session that runs the command.
 - **Who wrote it.** Every send through Shikigami is recorded in `$OCS_HOME/lark/agent-sent.jsonl` as an ID, a time and a hash of the text. The [reminder hook](#reminder-hook) also records what an agent sends with lark-cli directly. `basis: "recorded"` means the message was typed after the log began. `"filtered"` is older and rests on the text alone.
-- **When unsure, leave it out.** Unrecorded messages that are long, formatted, flagged by stop-slop or repeated as a template are dropped.
+- **When unsure, leave it out.** Unrecorded messages that are long (over 120 characters in Chinese and Japanese, 300 in other languages), formatted, flagged by stop-slop or repeated as a template are dropped.
 - **Private data.** Sender names, mentions, IDs, links and secrets are replaced. Names in running text and business details are not recognised, so do not commit or share the output.
 
 `stats` counts agent replies and how many you followed up, by week. A falling share suggests replies need less fixing. A follow-up can also be new information, so read it as a trend.
