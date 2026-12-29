@@ -22,6 +22,23 @@ jobs:
       - run: bun test
       - run: bun build --compile --minify --trim src/cli.ts --outfile shikigami
       - run: sh test/install.sh "$PWD/shikigami"
+  linux:
+    # An update by the service itself, with the real systemd.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: |
+          bun build --compile --minify --trim src/cli.ts --outfile old
+          sed -i 's/"version": "[^"]*"/"version": "99.0.0"/' package.json
+          bun build --compile --minify --trim src/cli.ts --outfile new
+          git checkout package.json
+      - run: sudo loginctl enable-linger "$USER"
+      - run: sh test/linux/update.sh "$PWD/old" "$PWD/new" 99.0.0
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
