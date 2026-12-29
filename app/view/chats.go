@@ -169,8 +169,10 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 // searched are the apps to look for chats in.
 func (m *Model) searched() []desk.App {
 	out := []desk.App{desk.Lark, desk.WeChat}
-	if find(m.snap.Peek().Apps, func(c desk.Connection) bool { return c.App == desk.DingTalk }).Connected {
-		out = append(out, desk.DingTalk)
+	for _, c := range m.snap.Peek().Apps {
+		if c.Connected && !slices.Contains(out, c.App) {
+			out = append(out, c.App)
+		}
 	}
 	return out
 }

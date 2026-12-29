@@ -60,6 +60,9 @@ func fake(kind string) {
 			Query    string
 			Locale   string
 			Act      map[string]string
+			Step     string
+			Field    string
+			Key      string
 		}
 		_ = json.Unmarshal(in.Bytes(), &m)
 		switch m.Do {
@@ -123,6 +126,19 @@ func fake(kind string) {
 				os.Exit(1)
 			default:
 				say(`{"id":%d,"ok":{}}`, m.ID)
+			}
+		case "join":
+			switch m.Step {
+			case "where":
+				say(`{"id":%d,"ok":{"link":"https://a","page":"https://b","live":true}}`, m.ID)
+			case "connect":
+				if m.Key == "bad" {
+					say(`{"id":%d,"error":"failed","message":""}`, m.ID)
+					continue
+				}
+				say(`{"id":%d,"ok":{"done":%t,"text":%q}}`, m.ID, m.Field == "user" && m.Key == "k-1", m.Field)
+			default:
+				say(`{"id":%d,"ok":{"done":true,"text":"gone"}}`, m.ID)
 			}
 		case "confirm":
 			if m.Question == "q-7" {
@@ -232,6 +248,27 @@ func TestLanguage(t *testing.T) {
 	_ = p.in.Close()
 	c.Speak("es")
 	said("es")
+}
+
+// The key goes through the pipe: the made-up service ends when it is started
+// with any other argument.
+func TestJoin(t *testing.T) {
+	c, ctx := start(t, "ok"), within(t)
+	if p, err := c.Where(ctx, desk.Slack); err != nil || p != (desk.Place{Link: "https://a", Page: "https://b", Live: true}) {
+		t.Error(p, err)
+	}
+	if j, err := c.Join(ctx, desk.Slack, "user", "k-1"); err != nil || !j.Done {
+		t.Error(j, err)
+	}
+	if j, err := c.Join(ctx, desk.Slack, "app", "k-1"); err != nil || j.Done || j.Text != "app" {
+		t.Error(j, err)
+	}
+	if _, err := c.Join(ctx, desk.Slack, "user", "bad"); err == nil || strings.Contains(err.Error(), "bad") {
+		t.Error(err)
+	}
+	if j, err := c.Part(ctx, desk.Slack); err != nil || !j.Done {
+		t.Error(j, err)
+	}
 }
 
 func TestAskAndConfirm(t *testing.T) {
