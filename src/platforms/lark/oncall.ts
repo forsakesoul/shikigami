@@ -2,6 +2,8 @@ import { conversationBrief } from "../../conversation-brief.ts";
 import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent } from "../../auto-update.ts";
+import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
+import { packUp } from "./pack-up.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
@@ -1890,7 +1892,7 @@ export class Desk {
     watch.unref();
     this.set("started", now());
     this.event("", "online");
-    const bar = watchBar(this);
+    const bar = watchBar(this), changed = watchProgram();
     let cut = 0;
     const monitor = async () => {
       while (!this.stopping) {
@@ -1904,6 +1906,9 @@ export class Desk {
         }
         this.listenToPoller();
         keepCurrent();
+        const how = changed();
+        if (how === "replaced") followProgram();
+        else if (how === "gone") await packUp(this);
         bar();
         const good = !this.isDeaf() &&
           !this.get("commandError") &&

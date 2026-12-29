@@ -15,7 +15,7 @@ go tool mygo build                          # build/darwin-arm64/Shikigami.app a
 ```
 
 The app needs `shikigami` with the command `lark oncall app`. It takes the one that the on-call service
-runs, else looks in `~/.local/bin` and Homebrew's directories. `SHIKIGAMI_BIN` names another one.
+runs, else looks in `~/.local/bin` and Homebrew's directories. An app that came from Homebrew installs the command from there too. `SHIKIGAMI_BIN` names another one.
 It keeps itself current. One that is still older than `Wants` in `desk/link/behind.go` is updated by the app with
 `shikigami upgrade`, by itself unless automatic updates are off. Raise `Wants` together with "Needs shikigami …" in `CHANGELOG.md`; a test compares them.
 

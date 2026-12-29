@@ -12,6 +12,10 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
+import { brewed } from "../../brew.ts";
+import { startable, watchProgram } from "../../brew-watch.ts";
+import { cmdSkill } from "../../skill.ts";
+import { packUp } from "./pack-up.ts";
 import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
@@ -134,9 +138,11 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "oncall",
       "serve",
     ];
-    const changed = watchBar(desk);
+    const changed = watchBar(desk), program = watchProgram();
     while (true) {
       changed();
+      if (program() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
+      if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
       if (!receiverRunning()) {
         const sessions = JSON.parse(
@@ -208,6 +214,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (op === "prepare") {
       // One that is installed keeps its file, with the folder and the PATH it was set up with.
       desk.prepare();
+      if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") cmdSkill(["install"], detectLang()); // install.sh does it elsewhere
       if (existsSync(plist)) {
         if (!receiverRunning()) try { launch("bootstrap", domain, plist); } catch { launch("kickstart", domain + "/" + label); }
         return console.log(t.prepared);

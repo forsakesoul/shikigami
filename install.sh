@@ -31,6 +31,16 @@ case "$(uname -m)" in
   x86_64|amd64) arch=x64 ;;
   *) say 'Unsupported architecture' '不支持这种处理器' 'このプロセッサには対応していません' 'Arquitectura no compatible' >&2; exit 1 ;;
 esac
+# Homebrew looks after this one: a copy put over its link would be a second program that nobody updates.
+if [ -L "$dest/shikigami" ] && [ -x "$dest/shikigami" ]; then
+  target=$(readlink "$dest/shikigami")
+  case "$target" in
+    */bin/shikigami) if [ -d "${target%/bin/shikigami}/Cellar/shikigami" ]; then
+      say 'Homebrew looks after this Shikigami; updating it there.' '这份式神由 Homebrew 管，改用 Homebrew 更新。' 'この式神は Homebrew が管理しています。Homebrew で更新します。' 'Homebrew se encarga de este Shikigami; se actualiza desde allí.'
+      exec "$dest/shikigami" upgrade
+    fi ;;
+  esac
+fi
 file="shikigami-$os-$arch.tar.gz"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

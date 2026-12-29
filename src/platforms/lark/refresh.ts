@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { LARK_DEFAULT_INTERVAL_S, LARK_OLD_INTERVAL_S } from "./chat.ts";
 import { Desk, home, receiverRunning } from "./oncall.ts";
 import { runsThis, serviceRecord } from "./oncall-task.ts";
+import { brewed, program, sameProgram } from "../../brew.ts";
+import { cmdSkill } from "../../skill.ts";
 import { codeStamp, type PollerRecord } from "../../wake-cli.ts";
 
 export function matchesService(
@@ -18,8 +20,8 @@ export function matchesService(
   const match = line.trim().match(/^(\d+)\s+(.+)$/);
   if (!match || Number(match[1]) !== uid) return false;
   const cmd = match[2]!;
-  if (role === "desk") return cmd === bin + " lark oncall serve";
-  return cmd.replace(/ --interval \d+$/, "") === bin + " lark serve";
+  const tail = role === "desk" ? " lark oncall serve" : " lark serve", said = role === "desk" ? cmd : cmd.replace(/ --interval \d+$/, "");
+  return said.endsWith(tail) && sameProgram(said.slice(0, -tail.length), bin);
 }
 
 function owned(pid: number, role: "poller" | "desk") {
@@ -37,7 +39,7 @@ function owned(pid: number, role: "poller" | "desk") {
   );
   return (
     ps.status === 0 &&
-    matchesService(ps.stdout, process.getuid(), process.execPath, role)
+    matchesService(ps.stdout, process.getuid(), program(), role)
   );
 }
 
@@ -61,7 +63,7 @@ function starting(role: "poller" | "desk", old: number): boolean {
   const ps = spawnSync("/bin/ps", ["-axww", "-o", "pid=", "-o", "uid=", "-o", "command="], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   return (ps.stdout ?? "").split("\n").some((line) => {
     const m = /^\s*(\d+)\s+(.+)$/.exec(line);
-    return m !== null && Number(m[1]) !== old && matchesService(m[2]!, uid, process.execPath, role);
+    return m !== null && Number(m[1]) !== old && matchesService(m[2]!, uid, program(), role);
   });
 }
 
@@ -82,7 +84,7 @@ type Read = () => PollerRecord | null;
 type Ensure = (interval: number) => Promise<number | null>;
 async function refreshPoller(read: Read, ensure: Ensure, t: Words, w: Waiting): Promise<void> {
   const old = read();
-  if (!old || old.code === codeStamp() || !old.code?.startsWith(process.execPath + "@") || !w.owned(old.pid, "poller")) return;
+  if (!old || old.code === codeStamp() || !old.code || !sameProgram(old.code.slice(0, old.code.lastIndexOf("@")), program()) || !w.owned(old.pid, "poller")) return;
   if (!Number.isInteger(old.interval) || old.interval < 5 || old.interval > 3600) throw Error(t.interval);
   await ensure(old.interval === LARK_OLD_INTERVAL_S ? LARK_DEFAULT_INTERVAL_S : old.interval);
   const end = await arrival(() => read()?.code === codeStamp(), "poller", old.pid, t, w);
@@ -96,6 +98,8 @@ async function refreshPoller(read: Read, ensure: Ensure, t: Words, w: Waiting): 
  */
 export async function refresh(read: Read, ensure: Ensure, receiver: typeof refreshReceiver = refreshReceiver, w: Waiting = patient): Promise<void> {
   const t = words[detectLang()], failed: string[] = [];
+  // install.sh does this itself; Homebrew has no such step.
+  if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") try { cmdSkill(["install"], detectLang()); } catch (e) { console.error(String(e)); }
   for (const step of [() => refreshPoller(read, ensure, t, w), () => receiver(t, w)])
     try { await step(); } catch (e) { failed.push(e instanceof Error ? e.message : String(e)); }
   if (failed.length > 0) throw Error(failed.join("\n"));
@@ -120,7 +124,7 @@ function serviceRole(): string | null {
   if (args.status !== 0) return null;
   const [bin, platform, sub, role] = JSON.parse(args.stdout);
   if (
-    bin !== process.execPath ||
+    typeof bin !== "string" || !sameProgram(bin, program()) ||
     platform !== "lark" ||
     sub !== "oncall" ||
     !["supervise", "serve"].includes(role)

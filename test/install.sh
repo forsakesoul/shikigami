@@ -41,6 +41,16 @@ if [ "$(uname -s)" = Darwin ]; then
   [ "$(came)" = 1 ]
   rm -rf "$tmp/bin"
 fi
+# Where Homebrew looks after it, Homebrew updates it, and its link stays.
+mkdir -p "$tmp/brew/bin" "$tmp/brew/Cellar/shikigami" "$tmp/linked"
+printf '#!/bin/sh\necho "$*" >> "%s/brewed"\n' "$tmp" > "$tmp/brew/bin/shikigami"
+chmod +x "$tmp/brew/bin/shikigami"
+ln -s "$tmp/brew/bin/shikigami" "$tmp/linked/shikigami"
+SHIKIGAMI_INSTALL_DIR="$tmp/linked" sh "$root/install.sh"
+[ "$(cat brewed)" = upgrade ] && [ -L "$tmp/linked/shikigami" ]
+rm -rf "$tmp/brew" # uninstalled there: a new installation
+SHIKIGAMI_INSTALL_APP=0 SHIKIGAMI_INSTALL_DIR="$tmp/linked" sh "$root/install.sh"
+[ ! -L "$tmp/linked/shikigami" ] && [ -x "$tmp/linked/shikigami" ]
 rm -rf "$HOME/.claude/skills" launchctl curl
 sh "$root/install.sh"
 "$tmp/bin/shiki" help

@@ -10,7 +10,7 @@ import { invoke } from "./invoke.ts";
 import { platformCommand } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
-import { binaryStamp, cmdAuto, cmdUpgrade } from "./upgrade.ts";
+import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo } from "./upgrade.ts";
 import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
@@ -44,9 +44,10 @@ async function main() {
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
-    if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off]"); return; } // asking must not install
+    if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off | --brew]"); return; } // asking must not install
     const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));
     if (auto >= 0) { process.exitCode = cmdAuto(args[auto]!.split("=")[1] ?? args[auto + 1]); return; }
+    if (args.includes("--brew")) { process.exitCode = await cmdToBrew(version); return; }
     process.exitCode = await cmdUpgrade(version, { check: args.includes("--check"), json: args.includes("--json") });
     return;
   }
@@ -59,6 +60,7 @@ async function main() {
     return;
   }
   offerApp([cmd ?? "", ...args]);
+  if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x)))) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang() });
@@ -66,7 +68,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -268,7 +270,8 @@ async function main() {
             console.error(String(err));
           }
           if (cmd === "once") break;
-          if (stamp && binaryStamp() !== stamp && !s.one("select id from runs where ended is null")) {
+          const now = binaryStamp(); // none for a moment while Homebrew changes the link
+          if (stamp && now && now !== stamp && !s.one("select id from runs where ended is null")) {
             handoff = true;
             break;
           }
