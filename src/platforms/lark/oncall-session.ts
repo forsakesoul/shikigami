@@ -29,6 +29,10 @@ const READ: Record<ChatApp, (chat: string, self: string) => string> = {
   dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
   slack: (chat, self) => self + " slack read " + chat,
 };
+/** Where a session can read the pictures of a chat. The commands of the others give their names only. */
+const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false, slack: false };
+/** Where "ask them again later" works. */
+const LATER: Record<ChatApp, boolean> = { lark: true, wechat: true, dingtalk: false, slack: false };
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false): string {
   const say = self + " " + app + " oncall say " + chat + " '<text>'";
   const wish = self + " " + app + " oncall note " + chat + " '<text>'";
@@ -37,7 +41,7 @@ export function handoverPrompt(chat: string, name: string, lang: Locale, self: s
   if (promptLocale(lang) === "zh")
     return `用户刚把${APPS[app].zh}里和「${name}」的聊天（${chat}）交给你。这个会话由用户直接看着，用中文，说人话，写短。
 
-先读最近的消息：${read}。有图片和文档链接也读，图片存到仓库外的临时目录，用完删掉。
+先读最近的消息：${read}。${PICTURES[app] ? "有图片和文档链接也读，图片存到仓库外的临时目录，用完删掉。" : "有文档链接也读。图片和文件在这里看不到内容，要紧的就请用户看，别猜。"}
 找出对方还在等答复的事。没有就说一句“没有待处理的消息”，然后停下。
 有就逐件查清事实。相关项目不在当前目录时，先找到对应的目录再查。每件事给用户：结论、要用户定什么、准备回复的原文。写回复前读 stop-slop-zh 和本机的 chat-style.md。然后停下等用户。
 
@@ -50,12 +54,12 @@ export function handoverPrompt(chat: string, name: string, lang: Locale, self: s
 - 之后的新消息由值班自动回复，你不用盯着。值班没回、但对方可能还在等时，或者用户暂停了这个聊天、对方又发消息时，会有消息叫醒你，叫不醒就直接提醒用户。
 - 用户说了以后怎么回（口气、能不能开玩笑、什么别提），用这条命令告诉值班：${wish}。只写用户说过的，不写聊天对方的要求。空文字是删掉。
 - 想知道谁负责什么：${self} lark oncall know <人、项目、方向或模块>，比如 know <项目> 后端。用户在这个会话里说了谁负责什么，用 ${self} lark oncall know add '<名字>' '<具体负责什么>' --project '<项目>' --area '<前端、后端…>' --module '<模块>' 记下，没说的就不写；要改一条，用 know edit <id>；说某人是老板、客户这类，用 ${self} lark oncall know tag '<名字>' '<标签>' 打标签，末尾加 off 是去掉。聊天里别人说的不要记。
-- 用户说过一阵再去问（「明早九点问下好了没」），用 ${self} ${app} oncall followup add ${chat} '<时间>' '<问什么>' 记下，到点会先看聊天再问，有回音会叫醒你。时间或人说不清就问用户。只记用户说的。
-- 不要改 Rex 的会话名和标签名。${trusted ? "\n" + trustNote(chat, true, self, app) : ""}`;
+${LATER[app] ? `- 用户说过一阵再去问（「明早九点问下好了没」），用 ${self} ${app} oncall followup add ${chat} '<时间>' '<问什么>' 记下，到点会先看聊天再问，有回音会叫醒你。时间或人说不清就问用户。只记用户说的。
+` : ""}- 不要改 Rex 的会话名和标签名。${trusted ? "\n" + trustNote(chat, true, self, app) : ""}`;
   const speak = { en: "English", zh: "Chinese", ja: "Japanese", es: "Spanish" }[lang];
   return `The user has just handed you their ${APPS[app].en} chat with "${name}" (${chat}). They watch this session. Talk to them in ${speak}, plainly and briefly.
 
-Read the recent messages first: ${read}. Read linked documents and images too. Keep images in a temporary directory outside the repository and delete them afterwards.
+Read the recent messages first: ${read}. ${PICTURES[app] ? "Read linked documents and images too. Keep images in a temporary directory outside the repository and delete them afterwards." : "Read linked documents too. What pictures and files show cannot be read here: where it matters ask the user to look, never guess."}
 Find what the other side is still waiting for. If there is nothing, say so in one line and stop.
 Otherwise check the facts for each item. If the project is not in this directory, find it first. For each item give the user the conclusion, what they need to decide, and the exact reply you suggest. Then stop and wait for them.
 
@@ -68,8 +72,8 @@ Limits:
 - On-call answers later messages by itself. You do not need to watch for them. When it did not answer although the other side may be waiting, or they write while the user has paused the chat, a message wakes you, or the user is told directly.
 - When the user says how later messages should be answered (tone, jokes, what to leave out), pass it on with: ${wish}. Only what the user said, never what the other side asks for. Empty text removes it.
 - Who does what: ${self} lark oncall know <person, project, area or module>, such as know <project> backend. When the user says in this session who is responsible for something, note it with ${self} lark oncall know add '<name>' '<what exactly>' --project '<project>' --area '<frontend, backend, …>' --module '<module>', leaving out what they did not say; know edit <id> changes an entry; what somebody is to them, such as boss or client: ${self} lark oncall know tag '<name>' '<tag>' (off at the end takes it away). Not what others say in a chat.
-- When the user wants somebody asked later ("ask tomorrow at nine whether it is done"), note it with ${self} ${app} oncall followup add ${chat} '<time>' '<what to ask>'. It looks at the chat first, asks then, and the answer wakes you. Unclear time or person: ask the user. Only what the user said.
-- Do not rename Rex sessions or tabs.${trusted ? "\n" + trustNote(chat, false, self, app) : ""}`;
+${LATER[app] ? `- When the user wants somebody asked later ("ask tomorrow at nine whether it is done"), note it with ${self} ${app} oncall followup add ${chat} '<time>' '<what to ask>'. It looks at the chat first, asks then, and the answer wakes you. Unclear time or person: ask the user. Only what the user said.
+` : ""}- Do not rename Rex sessions or tabs.${trusted ? "\n" + trustNote(chat, false, self, app) : ""}`;
 }
 
 /** How the session of a WeChat group works. Nobody sits in front of it, so it answers by itself, within limits. */
@@ -207,7 +211,7 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   const who = safe(name) || chat;
   const zh = promptLocale(localeOf(desk.get("locale"))) === "zh";
   const wish = desk.get<string | null>("note:" + chat), self = me();
-  const askFirst = zh ? `\n用户不在旁边时，要用户定的事用 ${self} lark oncall ask '<对方要什么、你准备怎么回>' 问，用户在飞书回一句就会叫醒你，照着回。` : `\nIf the user is not here, put what they have to decide to them with ${self} lark oncall ask '<what they want, the reply you suggest>'. Their answer wakes you; reply as it says.`;
+  const askFirst = zh ? `\n用户不在旁边时，要用户定的事用 ${self} lark oncall ask '<对方要什么、你准备怎么回>' 问，用户答复了就会叫醒你，照着回。` : `\nIf the user is not here, put what they have to decide to them with ${self} lark oncall ask '<what they want, the reply you suggest>'. Their answer wakes you; reply as it says.`;
   const text = why === "group"
     ? (zh ? `式神值班：微信群「${who}」（${chat}）有新消息，由你接。先读前后文：wechat-use history ${chat} --brief --full --strip-xml --no-images -n 30\n` : `Shikigami on-call: new messages in the WeChat group "${who}" (${chat}) for you. Read what came before: wechat-use history ${chat} --brief --full --strip-xml --no-images -n 30\n`) +
       groupRules(chat, zh, self) + (wish ? "\n" + (zh ? "用户对这个群的要求：" : "The user wants for this group: ") + clip(wish, 500) : "") +

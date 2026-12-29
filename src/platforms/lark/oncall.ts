@@ -315,6 +315,8 @@ export class Desk {
   wake() {
     return readState();
   }
+  /** The session there, or the one that waits for an answer, stops following the chat. */
+  leaveChat(chat: string, owner: string): boolean { return this.party?.leave(chat, owner) ?? false; }
   /** `every`: also chats that a session follows. */
   candidates(scope: Target["scope"], token?: string, every = false) {
     return candidates(this, scope, token, every);
@@ -791,7 +793,7 @@ export class Desk {
     if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request?.at ?? 0)) clear(this, "chat:" + chat);
     await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : ""), {
       ...(a.why === "paused" ? { tier: "fyi" } : { id: "chat:" + chat, tier: "fault" }), title: a.name, body: typeof a.text === "string" ? a.text : why || copy[lang].alert,
-      group: "chat:" + chat, open: chat === "wechat:login" ? { page: "home" } : { chat: id, app: desk.app },
+      group: "chat:" + chat, open: desk !== this && id === "login" ? { page: "home" } : { chat: id, app: desk.app },
     });
     this.toldUser(row.k.slice(6), a.why);
     this.db.run("delete from local where k=? and v=?", [row.k, row.v]);

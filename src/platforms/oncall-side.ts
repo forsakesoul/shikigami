@@ -12,6 +12,7 @@ import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk } from "./lark/oncall.ts";
 import type { ChatPlatform } from "./types.ts";
+import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
 /** Without events a chat is read this often, and right after a send until the message shows. */
 const PLAIN_MS = 10_000;
@@ -174,7 +175,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
-  override wake() { return readState(process.env, this.platform); }
+  override wake() { return withoutClosed(readState(process.env, this.platform)); }
+  override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
@@ -255,7 +257,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       if (e instanceof AppTrouble && e.login && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
         this.set("asked-login", true);
         main.set("alert:" + this.app + ":login", { text: this.words.login(lang), name: APPS[this.app][lang], id: randomUUID(), owner });
-      }
+      } else sayTrouble(this, main, since, lang);
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {

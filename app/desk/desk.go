@@ -339,7 +339,8 @@ type Update struct {
 }
 
 // Connection is a chat app and where it stands: ready, missing (its program is
-// not installed), signin, approval (somebody else has to allow it), or unclear.
+// not installed), signin, approval (somebody else has to allow it), unclear,
+// or trouble (connected, but it cannot be read; How says why).
 type Connection struct {
 	App       App
 	Connected bool

@@ -1,5 +1,5 @@
 // What the user set for a chat holds for sessions that write there with `shikigami wechat|dingtalk send`, with Lark never connected.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
@@ -40,6 +40,7 @@ const APPS = [
 const kept = { home: process.env.SHIKIGAMI_HOME, ocs: process.env.OCS_HOME };
 let main: Desk, side: Desk;
 beforeEach(() => {
+  setSystemTime(NOW);
   process.env.SHIKIGAMI_HOME = tempDir("gate-home-");
   process.env.OCS_HOME = tempDir("gate-ocs-");
   own = []; known = true; calls = [];
@@ -50,6 +51,7 @@ beforeEach(() => {
   main.prepare();
 });
 afterEach(() => {
+  setSystemTime();
   main.db.close();
   for (const [k, v] of [["SHIKIGAMI_HOME", kept.home], ["OCS_HOME", kept.ocs]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
 });
