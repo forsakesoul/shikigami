@@ -6,6 +6,7 @@ import { setReview } from "../src/platforms/lark/know.ts";
 import { follow } from "../src/platforms/lark/oncall-policy.ts";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import type { Watch } from "../src/wake.ts";
@@ -399,4 +400,31 @@ test("the user notes it in a line: the app is named, or the only one that knows 
   expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
   expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");
   expect(noted("2").state).toBe("done");
+});
+
+test("for dates only covered chats are read, and what went out from here is told from the user's own words", async () => {
+  await live();
+  const source = deskSource(main, desk), since = Date.now() - 3_600_000, stop = new AbortController().signal, read = () => source.read(since, stop, []);
+  add("Friday at three?"); add("picture", LIN, { text: "[图片消息](x)" });
+  add("Friday sale", "openNew001", { conversationId: NEW });
+  await rounds(6);
+  expect(sends()).toHaveLength(1);
+  add("ok", OPEN);
+  const got = (await read())!;
+  expect(got.map((m) => [m.text, m.who, m.mine, m.known, m.aside ?? false])).toEqual([["ok", "", true, false, false], ["Yes, it is back", "", true, false, true], ["Friday at three?", "Lin", false, true, false]]);
+  expect(got.every((m) => m.source === "dingtalk" && m.chat === CHAT && m.direct && m.where === "Lin")).toBeTrue();
+  main.set("paused", { at: 1 });
+  expect(await read()).toEqual([]);
+  main.set("paused", null);
+  // One that could not be read is read again from where it stopped, and marked.
+  signedIn = true;
+  const load = desk.api.read;
+  desk.api.read = async () => { throw Error("busy"); };
+  expect(await read()).toBeNull();
+  desk.api.read = load;
+  expect((await source.read(Date.now(), stop, []))!.every((m) => m.late === true)).toBeTrue();
+  await desk.command("take back Lin");
+  calls = [];
+  expect(await read()).toEqual([]);
+  expect(calls).toEqual([]);
 });

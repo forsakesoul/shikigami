@@ -180,6 +180,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
+  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.api.sent().some((x) => x.id === m.message_id); }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
   abstract readonly hears: boolean;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }

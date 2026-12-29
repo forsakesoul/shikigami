@@ -133,7 +133,7 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 Mails are read with [mail-use](platforms.md#mail), and on-call has to be running. When mail-use is missing, the mailbox login has expired or your AI allowance is used up, the page says so and what to do next. Where a session can help, it gives you a sentence to copy.
 
 <a id="dates-from-your-messages"></a>
-**Find dates in messages**, on the Dates page, notes the meetings and deadlines that come up in Lark and in your mail. It is off until you turn it on. Turning it on names what is read: your Lark chats every 10 minutes, and each mailbox every half hour, beginning with the last day.
+**Find dates in messages**, on the Dates page, notes the meetings and deadlines that come up in your chats and your mail. It is off until you turn it on. Turning it on names what is read: chats every 10 minutes, and each mailbox every half hour, beginning with the last day. In Lark these are all your chats. In WeChat, DingTalk and Slack they are only the chats that on-call covers, and none while they are paused. An app that you connect later is added when you turn the switch off and on.
 
 - **What is noted by itself**: something that concerns you, is agreed on and has a clear time, also from people you do not know, such as an appointment or a delivery. A plain "ok" in the same chat settles a proposal, and "make it four" moves the entry on the same day.
 - **When others change their mind**: a new time agreed on in the same chat moves the entry. When they clearly call it off, it is removed; the list shows it until that day, and you can bring it back. A time in another time zone is converted to yours.
@@ -149,7 +149,7 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **Allowance**: at most 40 questions a day, and none when nothing new names a time. When your AI allowance is used up it waits an hour, so that drafts come first.
 - **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
 
-WeChat and other channels are not read for dates yet. Phones do not show them.
+Phones do not show dates.
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 
@@ -554,13 +554,13 @@ Sessions start in the directory on-call was installed from. To use another proje
 
 ## When on-call is not sure
 
-In a direct chat some things only you can say: a permission, your opinion, your plans. On-call does not leave the other person waiting. It sends a short line such as "Let me check and get back to you", and tells you in Lark what they want and why it left that to you. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
 - Between 23:00 and 8:00 the question waits for the morning.
 - **What a colleague's AI writes in a direct chat is yours alone.** When the message is marked, or Lark says that an AI sent it, on-call says nothing and tells you: anything it wrote could be taken for your decision. This is only about those messages. What the person writes after them is answered as always.
-- **Requests without a mark** are judged by the model that writes the drafts. Where you are asked to agree or to choose, on-call says at most that you will get back to them. It never agrees or chooses for you. The model can be wrong. People you trust are the exception: on-call may still agree with them.
+- **Requests without a mark** are judged by the model that writes the drafts. Where you are asked to agree or to choose, on-call sends nothing and tells you. It never agrees or chooses for you. The model can be wrong. People you trust are the exception: on-call may still agree with them.
 - When somebody seriously asks whether an AI is writing, or sends a picture, on-call says nothing and tells you.
 
 ## When a group's agent is gone

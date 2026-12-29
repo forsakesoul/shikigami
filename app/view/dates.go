@@ -131,6 +131,9 @@ func (m *Model) datesSub() string {
 	if x := m.dates(); x.On && x.Trouble != "" {
 		return m.ai(m.T.Dates.Because(x.Trouble))
 	}
+	if x := m.dates(); x.On && len(x.Reads) > 0 {
+		return m.T.Dates.Reads(x.Reads)
+	}
 	return m.T.Dates.SwitchSub
 }
 
