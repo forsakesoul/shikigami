@@ -90,6 +90,7 @@ for (const app of ["dingtalk", "slack"] as const) {
   });
   test(app + ": samples of the user's own words come from the people they named, and nobody else's chat is read", async () => {
     start();
+    side.ready();
     const now = Date.now(), run = () => styleCommand(["samples"], new Map([["direct", true]]), "en", process.env, side.style(main), new Set(), now);
     expect(await run()).toMatchObject({ found: 0, chats: { direct: 0 } });
     expect(asked).toEqual([]);
