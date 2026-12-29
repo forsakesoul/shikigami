@@ -166,6 +166,8 @@ export interface WakeCli {
    * or null when it failed (already reported). Needed by wakeCommand; Lark has its own command layer.
    */
   send?(run: CliRun, kind: "send" | "reply", args: string[], env: NodeJS.ProcessEnv): Promise<Sent | null>;
+  /** After a send, whatever comes of the watch. */
+  sent?(sent: Sent, env: NodeJS.ProcessEnv): Promise<void>;
   /** Why something may not go out now, by what the user set for the chat; undefined: it may. */
   may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean }): Promise<string | undefined>;
   /** More for `status`: wake targets, JSON fields and lines (Lark's party members). */
@@ -173,7 +175,7 @@ export interface WakeCli {
 }
 
 /** A message the platform CLI just sent. position null = the poller looks it up. */
-export interface Sent { id: string; chat: string; as: Identity; position: number | null; thread: string | null; match?: Record<string, string>; about?: About }
+export interface Sent { id: string; chat: string; as: Identity; position: number | null; thread: string | null; match?: Record<string, string>; about?: About; /** Known to be a chat of two. */ direct?: true }
 
 export interface PollerRecord { pid: number; interval: number; started: number; lastPoll?: number; lastError?: string; code?: string;
   /** Since when no call to the platform has worked. */
@@ -825,5 +827,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     if (!rest.includes("--dry-run") && (process.exitCode === undefined || process.exitCode === 0)) process.exitCode = 1;
     return;
   }
-  await W.watch({ ...sent, ...common }, L, env);
+  const { direct, ...message } = sent;
+  await cli.sent?.(sent, env);
+  await W.watch({ ...message, ...common }, L, env);
 }

@@ -190,6 +190,23 @@ export class SlackApi extends TalkApi {
     await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
     return this.turned(rows, chat, peer);
   }
+  async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+    if (!SLACK_CHAT_RE.test(chat)) throw Error("Invalid Slack chat");
+    const rows: Json[] = [], log = this.logs.get(chat);
+    if (this.rationed || this.limited("conversations.history")) {
+      // What Slack still allows is for answering. What was read for that will do, as far as it goes back.
+      const last = log?.rows.at(-1)?.ts as string | undefined;
+      if (!log || last === undefined || (Number(last) * 1000 > from && log.rows.length >= FIRST)) throw limitTrouble();
+      rows.push(...log.rows);
+    } else for (let i = 0, cursor = ""; i < 10; i++) {
+      const r = await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE, "oldest=" + (from / 1000).toFixed(6), "latest=" + (to / 1000).toFixed(6), "inclusive=true", ...(cursor ? ["cursor=" + cursor] : []));
+      rows.push(...list(r.messages).filter((m) => typeof m.ts === "string" && SLACK_TS_RE.test(m.ts)));
+      cursor = next(r);
+      if (cursor === "" || r.has_more === false) break;
+    }
+    await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
+    return this.turned(rows, chat, peer);
+  }
   /** The newest message of a chat that an event told of. */
   private told = new Map<string, number>();
   /** Somebody else's message that was found by reading: if no event told of it, the line is not to be relied on. */
@@ -330,6 +347,7 @@ export class SlackApi extends TalkApi {
     }
     return this.signed === true;
   }
+  itself(chat: string, peer: string): boolean { return peer === this.me || (chat !== "" && chat === this.mineOwn); }
   /** The user's chat with themselves. */
   async ownChat(): Promise<OwnChat | null> {
     if (!this.owner) return null;
@@ -359,7 +377,7 @@ export class SlackApi extends TalkApi {
     }
     if (typeof r.value.ts !== "string" || !SLACK_TS_RE.test(r.value.ts)) return null;
     const message = slackId(chat, r.value.ts);
-    this.wrote({ id: message, text: unmark(body) });
+    this.wrote({ id: message, text: unmark(body) }, chat, peer);
     return message;
   }
 }

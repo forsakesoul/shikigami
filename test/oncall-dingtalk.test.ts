@@ -30,7 +30,7 @@ const run = async (args: readonly string[]): Promise<CliResult> => {
   if (what === "contact user get-self") return ok({ result: { userId: ME, orgUserName: "Me" } });
   if (what === "contact user search") return ok({ result: value(args, "--query") === "Me" ? [{ userId: ME, openDingTalkId: OPEN, name: "Me" }] : contacts });
   if (args[1] === "conversation-info") return ok({ result: { conversationInfo: { openConversationId: value(args, "--open-dingtalk-id") === LIN ? CHAT : NEW } } });
-  if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group")).toReversed() });
+  if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group") && !(Number(r.createTime) < Date.parse(value(args, "--start") ?? "")) && !(Number(r.createTime) >= Date.parse(value(args, "--end") ?? ""))).toReversed() });
   if (what === "chat message list-all") return ok({ result: { hasMore: false, conversationMessagesList: [...new Set(rows.map((r) => r.conversationId))].map((c) => ({ openConversationId: c, title: c === CHAT ? "Lin" : "Kai", singleChat: true, messages: rows.filter((r) => r.conversationId === c) })) } });
   if (args[1] === "+messages-send") return onSend([...args]);
   return refuse("validation", "unexpected");
@@ -402,6 +402,24 @@ test("the user notes it in a line: the app is named, or the only one that knows 
   expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
   expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");
   expect(noted("2").state).toBe("done");
+});
+
+test("the daily report has the chats where something was sent for the user, for the time it asks about", async () => {
+  await live();
+  const from = Date.now();
+  add("Is login back?");
+  await rounds(6);
+  add("thank you");
+  const to = Date.now() + 1000;
+  setSystemTime(to + 60_000);
+  add("the next day");
+  expect((await desk.said(main, from, to)).map((w) => [w.app, w.text, w.agent, w.name, w.who]).reverse()).toEqual([["dingtalk", "Is login back?", false, "Lin", "dingtalk:" + LIN], ["dingtalk", "Yes, it is back", true, "Lin", "dingtalk:" + LIN], ["dingtalk", "thank you", false, "Lin", "dingtalk:" + LIN]]);
+  const c = calls.at(-1)!;
+  expect([value(c, "--group"), value(c, "--start"), value(c, "--page-limit"), c.includes("--page-all")]).toEqual([CHAT, "2026-12-29T10:00:00+08:00", "10", true]);
+  expect(desk.counted(main, from, to)).toMatchObject([{ app: "dingtalk", chat: CHAT, name: "Lin", text: "" }]);
+  const n = calls.length;
+  expect(await desk.said(main, 0, from)).toEqual([]); // nothing went out then; the chat that is covered is looked at all the same
+  expect(calls.length).toBe(n + 1);
 });
 
 test("for dates only covered chats are read, and what went out from here is told from the user's own words", async () => {
