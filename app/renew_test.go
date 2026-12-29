@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,6 +34,31 @@ func TestMayRenew(t *testing.T) {
 		if got := c.use.mayRenew(); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+}
+
+// The next look is when its turn comes, and at the latest in an hour.
+func TestPause(t *testing.T) {
+	now := time.Now()
+	for due, want := range map[time.Duration]time.Duration{2 * time.Hour: time.Hour, 20 * time.Minute: 20 * time.Minute, -time.Hour: time.Minute} {
+		if got := (&updates{due: now.Add(due)}).pause(now); got != want {
+			t.Errorf("%v: %v", due, got)
+		}
+	}
+	if got := (&updates{}).pause(now); got != time.Hour {
+		t.Error(got)
+	}
+}
+
+func TestWithdrawn(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/gone" {
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer s.Close()
+	if withdrawn(t.Context(), s.URL+"/there") || !withdrawn(t.Context(), s.URL+"/gone") || withdrawn(t.Context(), "http://127.0.0.1:1/") {
+		t.Error("only a page that is gone counts")
 	}
 }
 

@@ -46,7 +46,8 @@ This installs the newest version, also later. On a Mac without the `shikigami` c
 named `app-v…` have a disk image too. The app needs macOS 13, on Apple silicon or Intel.
 
 From 0.2.0 on the app updates itself. Every hour, and when it starts, wakes up or comes to the front, it asks GitHub for
-a newer version and installs it. The sidebar and the menu bar then offer to reopen the app on the same page. If nobody
+a newer version. Computers install it one after the other within three hours, so that a bad one can still be taken back
+(`scripts/withdraw.sh`); a click on Update does it at once. The sidebar and the menu bar then offer to reopen the app on the same page. If nobody
 does, it reopens by itself once it was not used for about 15 minutes, never over a text you have not sent.
 Settings > Updates has the switch, both versions and a button that updates the app and Shikigami at once. The switch is
 the same as `shikigami upgrade --auto on|off`. The app takes only updates signed with the author's key.

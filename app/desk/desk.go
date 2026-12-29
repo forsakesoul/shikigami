@@ -327,6 +327,7 @@ const (
 	UpToDate Behind = ""
 	Renewing Behind = "renewing" // it is being brought up to date
 	Old      Behind = "old"      // and that waits for the user, or failed
+	NoNewer  Behind = "nonewer"  // there is no newer one to install yet
 )
 
 // Update is what shikigami found when it last looked for a newer version of

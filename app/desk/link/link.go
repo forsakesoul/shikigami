@@ -61,7 +61,9 @@ type Client struct {
 	stop     context.CancelFunc
 	cut      context.CancelFunc // ends the connection there is, or the child
 	renewing bool
-	renewed  time.Time // the last try
+	// newest: the last try found nothing newer to install.
+	newest  bool
+	renewed time.Time // the last try
 }
 
 // Pairing is the Mac's side of a new phone.

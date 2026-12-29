@@ -69,7 +69,8 @@ const WECHAT_ONCALL: Record<Locale, string> = {
   ja: "status | cover <名前> | cover group <グループ名> | cover all | take back [<名前>] | note <チャット> <内容> | followup …",
   es: "status | cover <nombre> | cover group <nombre> | cover all | take back [<nombre>] | note <chat> <texto> | followup …",
 };
-const DINGTALK_ONCALL: Record<Locale, string> = {
+/** Direct chats only, so far. */
+const DIRECT_ONCALL: Record<Locale, string> = {
   en: "status | cover <name> | cover all | take back [<name>] | trial [on|off] | note <chat> <text>",
   zh: "status | cover <名字> | cover all | take back [<名字>] | trial [on|off] | note <会话> <内容>",
   ja: "status | cover <名前> | cover all | take back [<名前>] | trial [on|off] | note <チャット> <内容>",
@@ -82,7 +83,7 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   },
   dingtalk: async () => {
     const m = await import("./dingtalk/cli.ts");
-    return { spec: m.DINGTALK_SPEC, run: m.cmdDingtalk, help: (_, lang) => m.dingtalkWake(lang).L.usage + "\n       shikigami dingtalk oncall " + DINGTALK_ONCALL[lang] };
+    return { spec: m.DINGTALK_SPEC, run: m.cmdDingtalk, help: (_, lang) => m.dingtalkWake(lang).L.usage + "\n       shikigami dingtalk oncall " + DIRECT_ONCALL[lang] };
   },
   wechat: async () => {
     const m = await import("./wechat/cli.ts");
@@ -90,7 +91,7 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   },
   slack: async () => {
     const m = await import("./slack/cli.ts");
-    return { spec: m.SLACK_SPEC, run: m.cmdSlack, help: (_, lang) => m.slackWake(lang).L.usage };
+    return { spec: m.SLACK_SPEC, run: m.cmdSlack, help: (_, lang) => m.slackWake(lang).L.usage + "\n       shikigami slack connect | disconnect | read <D…>\n       shikigami slack oncall " + DIRECT_ONCALL[lang] };
   },
   telegram: async () => {
     const m = await import("./telegram/cli.ts");

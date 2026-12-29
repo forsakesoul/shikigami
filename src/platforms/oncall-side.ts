@@ -111,6 +111,8 @@ export abstract class TalkApi implements DeskApi {
     if (!this.known.has(t.chat) && (await this.page(t.chat, t.peer)).messages.some((m) => m.sender?.id === this.owner)) this.known.set(t.chat, true);
     return this.known.has(t.chat);
   }
+  /** Is there more to look at than the last look had time for? */
+  protected get unfinished(): boolean { return false; }
   private looked = 0;
   private from?: number;
   /** Under "cover all": direct chats with something new, where the user has written before. */
@@ -119,7 +121,7 @@ export abstract class TalkApi implements DeskApi {
     // While events say that nothing came, nothing is asked. What was left out then is looked at the next time.
     this.from = Math.min(this.from ?? since, since);
     const behind = until < this.now() - LOOK_MS;
-    if (!behind && (this.ears?.rest(ANY, this.looked) ?? this.now() - this.looked < LOOK_MS)) return [];
+    if (!behind && ((this.unfinished ? undefined : this.ears?.rest(ANY, this.looked)) ?? this.now() - this.looked < LOOK_MS)) return [];
     const at = this.now(), out: Target[] = [];
     for (const t of await this.wroteIn(this.from, until, since)) if (await this.talked(t)) out.push(t);
     this.looked = at;
