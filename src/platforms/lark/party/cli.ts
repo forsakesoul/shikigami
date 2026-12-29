@@ -353,7 +353,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const body = words.length === 1 && words[0] === "-" ? readFileSync(0, "utf8").replace(/\n+$/, "") : words.join(" ");
   if (body.trim() === "") throw new Error(L.usage);
   // Everything the checks need, asked at once: one after the other took seconds on every send.
-  const recentLookup = recentTexts(run, chat, me);
+  const recentLookup = recentTexts(run, chat, me, replyTo);
   const contactLookup = contactNames(run, me);
   recentLookup.catch(() => {}); // reported below, where a failed lookup stops the send
   const users = await groupUsers(run, chat, L);
@@ -371,7 +371,9 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       return;
     }
     if (/\p{Script=Han}/u.test(body)) {
-      slop = await slopHits(body, env, recent.map(m => m.content!));
+      const notes: string[] = [];
+      slop = slopHits(body, env, recent.map(m => m.content!), {question: (await recentLookup).question, notes});
+      if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
       if (slop === null) throw new Error("Chinese messages require stop-slop >= 1.12.0 with --chat --history");
     }
   } catch (error) {

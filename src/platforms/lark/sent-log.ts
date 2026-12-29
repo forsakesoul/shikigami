@@ -33,6 +33,10 @@ export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string
 export function sendingText(args: readonly string[]): string | undefined {
   const im = args[0] === "im" && (args[1] === "+messages-send" || args[1] === "+messages-reply");
   if ((!im && args[0] !== "send-chat" && args[0] !== "send-person") || args.includes("--dry-run")) return undefined;
+  return inlineText(args);
+}
+
+export function inlineText(args: readonly string[]): string {
   const flag = (name: string) => {
     const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);

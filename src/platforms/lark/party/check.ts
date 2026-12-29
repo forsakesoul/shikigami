@@ -3,7 +3,7 @@ import { unmark } from "../mark.ts";
 import { parseLarkJson, type LarkMessage, type LarkRun } from "../chat.ts";
 
 /** The latest texts in the group: ours (oldest first, at most ten) and those of the other people (newest first). */
-export async function recentTexts(run: LarkRun, chat: string, me: string): Promise<{ own: LarkMessage[]; others: string[]; mine: number; total: number }> {
+export async function recentTexts(run: LarkRun, chat: string, me: string, parent?: string): Promise<{ question?: string; own: LarkMessage[]; others: string[]; mine: number; total: number }> {
   const listed = parseLarkJson(await run(["im", "+chat-messages-list", "--chat-id", chat, "--as", "user",
     "--order", "desc", "--page-size", "50", "--no-reactions", "--format", "json"]));
   if (!listed.ok || !Array.isArray(listed.data.messages)) throw new Error("Cannot check recent messages");
@@ -13,7 +13,8 @@ export async function recentTexts(run: LarkRun, chat: string, me: string): Promi
     typeof m.content === "string" && m.content.trim()
   ).map((m) => ({ ...m, content: unmark(m.content!) }));
   const last = texts.slice(0, 20);
-  return { own: texts.filter((m) => m.sender!.id === me).slice(0, 10).reverse(), others: texts.filter((m) => m.sender!.id !== me).slice(0, 20).map((m) => m.content),
+  const question = parent && texts.find(m => m.chat_id === chat && m.message_id === parent && m.sender!.id !== me)?.content;
+  return { ...(question ? {question} : {}), own: texts.filter((m) => m.sender!.id === me).slice(0, 10).reverse(), others: texts.filter((m) => m.sender!.id !== me).slice(0, 20).map((m) => m.content),
     mine: last.filter((m) => m.sender!.id === me).length, total: last.length };
 }
 

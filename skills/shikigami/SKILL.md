@@ -22,6 +22,8 @@ It needs [lark-cli](https://github.com/larksuite/cli) signed in as the user (`la
 user completes) and [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions. Chinese messages
 also need [stop-slop](https://github.com/leeguooooo/stop-slop-zh).
 
+Before drafting Chinese, check the last turn for decisions already made and work someone has taken. Keep unresolved questions and real exceptions. For a new request, lead with what you need and avoid repeated pronouns. With stop-slop 1.27+, use `stop-slop brief --proactive` for a first contact or pipe the question into `stop-slop brief -` when unsure. For a local text preview use `shikigami lark send --check -- --text "…"`. This does not send, grant permission or check delivery. Style advice alone needs no retry.
+
 Options change between versions. Read `shikigami lark --help` and `shikigami lark party --help` before using one
 that is not shown here.
 
