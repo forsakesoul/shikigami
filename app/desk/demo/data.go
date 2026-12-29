@@ -116,6 +116,11 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		s.Apps[0].State = "signin"
 	case NoLark:
 		withoutLark(&s)
+	case Fresh:
+		withoutLark(&s)
+		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
+		s.Apps[0].State = "missing"
+		s.Chats, s.Contacts, s.Asks, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
 }

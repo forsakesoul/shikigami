@@ -45,6 +45,8 @@ type Client struct {
 	// Renews, when set, tells whether an old shikigami may be brought up to
 	// date without asking.
 	Renews func() bool
+	// Fetch installs shikigami where there is none.
+	Fetch func(context.Context) error
 
 	mu       sync.Mutex
 	proc     *proc // nil while none answers
@@ -117,7 +119,7 @@ type answer struct {
 
 func New() *Client {
 	return &Client{Locate: Installed, Waits: []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 30 * time.Second},
-		Grace: patience, news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
+		Grace: patience, Fetch: fetch, news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
 }
 
 // Start begins to look for the service. Close ends the child.
@@ -556,6 +558,11 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	if a.Do == desk.Renew {
 		return nil, c.renew(ctx)
 	}
+	if a.Do == desk.Begin && c.Dial == nil {
+		if err := c.install(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if a.Do == desk.Retry {
 		if done, err := c.repair(ctx); done {
 			return nil, err
@@ -625,6 +632,38 @@ func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err err
 		err = json.Unmarshal(got.OK, &n)
 	}
 	return n, err
+}
+
+// install puts shikigami on this Mac if there is none, and has it started.
+func (c *Client) install(ctx context.Context) error {
+	if _, err := c.Locate(); err == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	if err := c.Fetch(ctx); err != nil {
+		return err
+	}
+	c.set(func() { c.fault = desk.NoFault })
+	select {
+	case c.kick <- struct{}{}:
+	default:
+	}
+	return nil
+}
+
+// fetch runs shikigami's own installer, as the guide has it. It checks what it
+// downloads. The app is here already.
+func fetch(ctx context.Context) error {
+	const get = `set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT
+curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh -o "$f"; /bin/sh "$f"`
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", get)
+	cmd.Env = env("SHIKIGAMI_INSTALL_APP", "0", "SHIKIGAMI_INSTALL_DIR", "", "SHIKIGAMI_VERSION", "")
+	cmd.WaitDelay = 3 * time.Second
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return errors.Join(err, errors.New(string(out)))
+	}
+	return nil
 }
 
 // repair is what the app does itself while there is no child to ask: it brings

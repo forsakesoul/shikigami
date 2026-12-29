@@ -15,6 +15,7 @@ import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./a
 import { cmdSkill } from "./skill.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
+import { cmdApp, offerApp } from "./mac-app.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
 import { RUN_COMMAND, runConfined } from "./run-windows.ts";
@@ -50,6 +51,11 @@ async function main() {
     process.exitCode = cmdSkill(args, detectLang());
     return;
   }
+  if (cmd === "app") {
+    process.exitCode = cmdApp(args);
+    return;
+  }
+  offerApp([cmd ?? "", ...args]);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang() });
@@ -57,7 +63,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | report … | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;

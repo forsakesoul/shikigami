@@ -18,6 +18,8 @@ shikigami lark oncall status          # on-call: what is covered, what waits for
 ```
 
 If the command is missing, install it: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.
+On a Mac this also installs and opens the Mac app, where the user goes on. `SHIKIGAMI_INSTALL_APP=0` leaves it out; use it if they want no app.
+If a command says that there is a Mac app, pass that on to the user once. After a yes run `shikigami app install`, after a no `shikigami app no`.
 It needs [lark-cli](https://github.com/larksuite/cli) signed in as the user (`lark-cli auth login`, which the
 user completes) and [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions. Chinese messages
 also need [stop-slop](https://github.com/leeguooooo/stop-slop-zh).

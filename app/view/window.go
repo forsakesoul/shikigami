@@ -46,7 +46,13 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							return
 						}
 						ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
-						ui.DynamicOn(m.fault.Get, m.failure)
+						ui.DynamicOn(m.fault.Get, func(why desk.Fault) {
+							if !onPhone && (why == desk.Missing || why == desk.NotSetUp) {
+								m.welcome(why)
+								return
+							}
+							m.failure(why)
+						})
 					})
 				default:
 					ui.DynamicOn(m.page.Get, func(page string) {
@@ -66,7 +72,14 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 						case pageSettings:
 							m.settings()
 						default:
-							m.home()
+							ui.DynamicOn(func() string { return m.snap.Get().First }, func(at string) {
+								if at == "" {
+									m.home()
+									return
+								}
+								ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
+								m.firstUse(at)
+							})
 						}
 					})
 				}

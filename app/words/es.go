@@ -70,8 +70,8 @@ var es = Text{
 	Daily:  dailyEs,
 	Year:   yearEs,
 	Update: updateEs,
-	Apps:   appsEs,
-	Mail:   "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
+	Apps:   appsEs, First: firstEs,
+	Mail: "Correo", MailWaits: "A la espera de", MailSub: "La sesión se reactiva cuando llega una respuesta. Aquí no se muestran los correos.",
 	NoMail: "No se espera ningún correo", NoMailSub: "Dile a una sesión «pregúntale por correo y sigue cuando responda»,\no «avísame cuando escriba», y aparecerá aquí",
 	NoSubject: "Un correo", MailStopped: "Ahora nadie busca correo nuevo, así que una respuesta no reactivaría ninguna sesión.", MailStart: "Empezar",
 	MailUnread: "No se puede leer el buzón; quizá caducó la contraseña. Pide a una sesión que revise el acceso de mail-use.", MailNone: "sin respuesta aún", MailNotYet: "aún no llegó ninguno", MailStop: "Dejar de esperar…",
@@ -294,7 +294,7 @@ var es = Text{
 		}
 		return "Shikigami: " + state
 	},
-	Scenes: map[string]string{"normal": "Normal", "paused": "En pausa", "trial": "Prueba", "offline": "Sin sesión en Lark", "failed": "Sin conexión con el servicio", "loading": "Cargando", "empty": "Recién instalado", "nolark": "Solo WeChat"},
+	Scenes: map[string]string{"normal": "Normal", "paused": "En pausa", "trial": "Prueba", "offline": "Sin sesión en Lark", "failed": "Sin conexión con el servicio", "loading": "Cargando", "empty": "Recién instalado", "nolark": "Solo WeChat", "new": "Mac nuevo"},
 	ToChat: named("Para enviar en «%s»:"),
 
 	Ago: func(d time.Duration) string {

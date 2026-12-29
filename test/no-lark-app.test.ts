@@ -1,6 +1,7 @@
 // The App for somebody who has never connected Lark: it shows and does what works, and says what needs Lark.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -82,12 +83,20 @@ test("requests are answered and the free hand is given; what is about Lark is re
 
 test("Lark is connected with a click: first the sign-in, then the set-up", async () => {
   desk.prepare(); beat(); cover();
-  expect(await act("connect", { app: "lark" })).toMatchObject({ error: "gone" });
-  standing = [{ app: "lark", state: "signin", how: "Sign in" }];
   process.env.SHIKIGAMI_HOME = tempDir("no-lark-app-home-");
   mkdirSync(join(process.env.SHIKIGAMI_HOME, "oncall"));
-  try { expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} }); } finally { delete process.env.SHIKIGAMI_HOME; }
-  expect(ran.some((c) => c.startsWith("open -a Terminal"))).toBeTrue();
+  try {
+    for (const now of ["missing", "signin"]) {
+      standing = [{ app: "lark", state: now, how: "Sign in" }]; ran = [];
+      expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} });
+      expect(ran.some((c) => c.startsWith("open -a Terminal"))).toBeTrue();
+    }
+    const script = readFileSync(join(process.env.SHIKIGAMI_HOME, "oncall", "lark-setup.command"), "utf8");
+    // Nothing is installed before the signature is Lark's own.
+    expect(script.indexOf("codesign --verify")).toBeGreaterThan(0);
+    expect(script.indexOf("codesign --verify")).toBeLessThan(script.indexOf("install -m 755"));
+    expect(spawnSync("sh", ["-n"], { input: script }).status).toBe(0);
+  } finally { delete process.env.SHIKIGAMI_HOME; }
   expect(desk.plan()).toBeFalsy();
   standing = [{ app: "lark", state: "ready" }];
   desk.configure = async () => { throw Error("Write yourself a message first"); };
@@ -97,4 +106,38 @@ test("Lark is connected with a click: first the sign-in, then the set-up", async
   expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} });
   expect(state().apps[0]).toEqual({ app: "lark", connected: true, state: "ready" });
   expect(Object.keys(wechat.plan().targets)).toEqual([ZHOU]);
+});
+
+test("the first use starts in the app, and every app that is connected then writes drafts first", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  s = new AppSession(desk, { ...(s as any).deps, prepare: async () => desk.prepare() });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await act("first", { text: "ai" })).toMatchObject({ error: "gone" });
+  expect(await act("begin")).toEqual({ id: 1, ok: {} });
+  expect(state().first).toBe("app");
+  expect(await act("first", { text: "elsewhere" })).toMatchObject({ error: "gone" });
+  expect(wechat.trial()).toBeFalse();
+  wechat.set("plan", { owner: "wxid_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
+  await s.lookAtApps();
+  expect(wechat.trial()).toBeTrue();
+  wechat.setTrial(false); // the user's own choice stays
+  await s.lookAtApps();
+  expect(wechat.trial()).toBeFalse();
+  desk.configure = async () => { desk.set("plan", { owner: "ou_me", epoch: "n", allSince: 0, targets: {}, excluded: [] }); };
+  standing = [{ app: "lark", state: "ready" }];
+  expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} });
+  expect(desk.trial()).toBeTrue();
+  for (const to of ["ai", "chats", "done"]) { await act("first", { text: to }); expect(state().first).toBe(to); }
+  await act("first", { text: "" });
+  expect(state().first).toBeUndefined();
+});
+
+test("whoever is set up already never sees the first use, and no trial starts for them", async () => {
+  desk.prepare(); beat(); cover();
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await act("begin")).toEqual({ id: 1, ok: {} });
+  await s.lookAtApps();
+  expect(state().first).toBeUndefined();
+  expect(wechat.trial()).toBeFalse();
+  expect(desk.get("begun") ?? null).toBeNull();
 });
