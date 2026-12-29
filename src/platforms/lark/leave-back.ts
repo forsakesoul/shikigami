@@ -1,0 +1,39 @@
+// What happened while the user was on leave: who decided what for them, and what the sessions did by themselves. Kept for a
+// month after it. What waits for them and what is open has its place on the same page already.
+import { atClock, dayKey, spanText } from "./away.ts";
+import { localeOf, type Locale } from "../../i18n.ts";
+import { toSelf } from "./notify.ts";
+import type { Desk } from "./oncall.ts";
+import { all, overrule, type Ask } from "./oncall-ask.ts";
+import { didBetween } from "./oncall-mandate.ts";
+import { backOf, ownLeave, ruleLine, words, type Back } from "./own-leave.ts";
+
+const MOST = 60;
+const by = (desk: Desk): string => desk.plan()?.owner ?? "";
+/** Theirs, and not begun: the user can still say no. */
+export const canChange = (a: Ask): boolean => a.by?.who === "delegate" && (a.state === "yes" || a.state === "words") && !a.begun && !a.objected;
+const decided = (desk: Desk, b: Back): Ask[] => all(desk).filter((a) => a.by?.who === "delegate" && a.decided !== undefined && a.decided >= b.since && a.decided <= b.ended).slice(-MOST);
+/** For the app and the tab: the leave that is set, or the one that is over until the user has seen it. */
+export function leaveView(desk: Desk, l: Locale, at = Date.now()) {
+  const now = ownLeave(desk, at);
+  if (now) return { on: true, days: spanText(now, l), rules: now.rules.map((r) => ruleLine(r, l)), decided: [], did: [] };
+  const b = backOf(desk, at);
+  if (!b || b.seen) return undefined;
+  const d = decided(desk, b).map((a) => ({ id: a.id, text: a.text, who: a.by!.name ?? "", at: a.decided!, answer: a.state, said: a.words ?? "", begun: a.begun !== undefined, change: canChange(a) }));
+  const did = didBetween(desk, b.since, b.ended).slice(-MOST).map((x) => ({ text: x.what, undo: x.undo, by: x.by, at: x.at }));
+  return d.length + did.length > 0 ? { on: false, days: spanText(b, l), rules: [], decided: d, did } : undefined;
+}
+export type LeaveView = NonNullable<ReturnType<typeof leaveView>>;
+/** The user takes back what somebody agreed to for them. The session is told, and does not begin. */
+export function changeMind(desk: Desk, id: string, at = Date.now()): boolean {
+  const a = desk.get<Ask | null>("ask:" + id);
+  return !!a && canChange(a) && overrule(desk, id, "no", by(desk), undefined, at, "tab");
+}
+export function seen(desk: Desk): void { const b = desk.get<Back | null>("leave-back"); if (b) desk.set("leave-back", { ...b, seen: true, told: true } satisfies Back); }
+/** At nine on the day they are back, once, and without what it was about. Nothing to look at: only that it is over. */
+export async function welcome(desk: Desk, at = Date.now()): Promise<void> {
+  const b = backOf(desk, at), l = localeOf(desk.get("locale"));
+  if (!b || b.told || at < atClock(dayKey(b.ended), 9)) return;
+  desk.set("leave-back", { ...b, told: true } satisfies Back); // once, also when the answer to the send is lost
+  await toSelf(desk, words[l].over + (leaveView(desk, l, at) ? words[l].look : ""));
+}

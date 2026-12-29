@@ -28,6 +28,7 @@ func (m *Model) home() {
 		m.noNotices()
 		m.meet()
 		m.forYou()
+		m.away()
 		m.whenFree()
 		m.board()
 		m.planned()

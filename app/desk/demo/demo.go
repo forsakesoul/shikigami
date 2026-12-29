@@ -134,6 +134,15 @@ func (d *Service) fill() {
 	}
 }
 
+// Leave sets the user's own leave, or what is left to see of the last one.
+func (d *Service) Leave(x *desk.Away) {
+	d.mu.Lock()
+	d.fill()
+	d.s.Away = x
+	d.mu.Unlock()
+	d.changed()
+}
+
 func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	if d.Scene() == Loading {
 		<-ctx.Done()
@@ -463,6 +472,22 @@ func (d *Service) apply(a desk.Action) error {
 		} else {
 			return errGone
 		}
+	case desk.EndAway, desk.SeenAway:
+		if s.Away == nil {
+			return errGone
+		}
+		s.Away = nil
+	case desk.Unsettle:
+		if s.Away == nil {
+			return errGone
+		}
+		x := *s.Away
+		i := slices.IndexFunc(x.Decided, func(y desk.Settled) bool { return y.ID == a.ID && y.Change })
+		if i < 0 {
+			return errGone
+		}
+		x.Decided = slices.Delete(slices.Clone(x.Decided), i, i+1)
+		s.Away = &x
 	case desk.Free:
 		s.Free = &desk.FreeHand{On: true}
 	case desk.Unfree:

@@ -8,7 +8,6 @@ import { marksOf, setLeaveMark, sample } from "../../mark.ts";
 import { atClock, dayKey, dayText, leaves, plus, spanOf, spanText } from "./away.ts";
 import type { Person, Scope, Setting } from "./oncall-delegate.ts";
 import { projectKey } from "./duty.ts";
-import { tell } from "./notify.ts";
 import type { Desk } from "./oncall.ts";
 import type { Within } from "./within.ts";
 
@@ -18,7 +17,9 @@ export type Rule = { scope: Scope; people: Person[] };
 export type Plan = { from: string; to: string; rules: Rule[]; mark: boolean };
 /** `by`: the Lark login that agreed. */
 export type OwnLeave = Plan & { by: string; at: number };
-const KEY = "leave:me", ENDED = "leave-ended", TEN = 10, RULES = 8, DAYS = 120;
+/** The last one, once it began: `since` its first moment. `told`: the user knows that it is over. */
+export type Back = { from: string; to: string; since: number; ended: number; by: string; told?: boolean; seen?: boolean };
+const KEY = "leave:me", LAST = "leave-back", BACK_MS = 30 * 86_400_000, TEN = 10, RULES = 8, DAYS = 120;
 
 const kept = (desk: Desk): OwnLeave | undefined => { const l = desk.get<OwnLeave | null>(KEY); return l && l.by === desk.plan()?.owner ? l : undefined; };
 /** Agreed to, and not over: it may begin later. */
@@ -30,7 +31,11 @@ export function withLeave(list: Record<string, Setting>, l: OwnLeave | undefined
 /** The user is on leave now. */
 export const leaveNow = (desk: Desk, at = Date.now()): OwnLeave | undefined => { const l = ownLeave(desk, at); return l && l.from <= dayKey(at) ? l : undefined; };
 /** When the last one ended: what waited meanwhile has its full time from then on. */
-export const leaveEnded = (desk: Desk): number => desk.get<number | null>(ENDED) ?? 0;
+export const leaveEnded = (desk: Desk): number => desk.get<Back | null>(LAST)?.ended ?? 0;
+export const backOf = (desk: Desk, at = Date.now()): Back | undefined => { const b = desk.get<Back | null>(LAST); return b && b.by === desk.plan()?.owner && at - b.ended < BACK_MS ? b : undefined; };
+/** What was decided or done since then is kept: from the leave that holds, or the last one for a month after it. */
+export const keptSince = (desk: Desk, at = Date.now()): number => { const l = leaveNow(desk, at); return Math.min(l ? since(l) : Infinity, backOf(desk, at)?.since ?? Infinity); };
+const since = (l: OwnLeave): number => Math.max(l.at, atClock(l.from, 0));
 
 export function check(p: Plan, now = Date.now()): Plan {
   if (p.to < p.from) throw Error("It ends before it begins");
@@ -46,12 +51,13 @@ export function setOwn(desk: Desk, p: Plan, at = Date.now()): void {
   setLeaveMark(p.mark ? { from: p.from, to: p.to } : undefined);
   desk.event("", "leave");
 }
-/** Back, or the days are over. False: there was none. */
-export function endOwn(desk: Desk, at = Date.now()): boolean {
+/** Back, or the days are over. False: there was none. `told`: the user ends it, so they know. */
+export function endOwn(desk: Desk, at = Date.now(), told = true): boolean {
   if (!desk.get(KEY)) return false;
-  const was = leaveNow(desk, at) !== undefined || (kept(desk)?.to ?? "9") < dayKey(at);
+  const l = kept(desk), was = l !== undefined && l.from <= dayKey(at);
   desk.db.run("delete from local where k=?", [KEY]);
-  if (was) desk.set(ENDED, at);
+  // Over is over at midnight, also when nothing ran then.
+  if (was) desk.set(LAST, { from: l.from, to: l.to, since: since(l), ended: Math.min(at, atClock(plus(l.to, 1), 0)), by: l.by, ...(told ? { told } : {}) } satisfies Back);
   setLeaveMark(undefined);
   desk.event("", "leave-end");
   return true;
@@ -61,8 +67,7 @@ export async function ownRound(desk: Desk, chats: () => string[], at = Date.now(
   const l = desk.get<OwnLeave | null>(KEY);
   if (!l) return;
   if (l.by !== desk.plan()?.owner || dayKey(at) > l.to) {
-    endOwn(desk, at);
-    if (l.by === desk.plan()?.owner) await tell(desk, words[lang(desk)].over, { tier: "fyi", title: words[lang(desk)].over }, at);
+    endOwn(desk, at, false); // the user hears of it at nine (leave-back.ts)
     return;
   }
   if (!l.mark || l.from > dayKey(at)) return;
@@ -85,7 +90,7 @@ export const nextTen = (at: number): number => (at < ten(at) ? ten(at) : atClock
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 type Words = {
   title: string; ask: (scope: string, who: string) => string; wait: (scope: string) => string; scope: (s: Scope) => string; rest: string; all: string; grave: string; kept: (n: number) => string; mark: (m: string) => string; noMark: string; but: (n: number) => string; free: string; status: string;
-  off: (n: string, days: string) => string; how: string; on: (days: string) => string; end: string; over: string; back: string; still: string; until: string; unclear: (part: string) => string; who: (n: string) => string; where: (n: string) => string; again: string; list: string; days: string; notice: string;
+  off: (n: string, days: string) => string; how: string; on: (days: string) => string; end: string; over: string; back: string; still: string; until: string; unclear: (part: string) => string; who: (n: string) => string; where: (n: string) => string; again: string; list: string; days: string; notice: string; look: string; backTitle: string; decidedBy: (who: string, t: string) => string; begun: string; notYet: string; change: string; seen: string; undo: string;
 };
 export const words: Record<Locale, Words> = {
   zh: {
@@ -94,7 +99,7 @@ export const words: Record<Locale, Words> = {
     mark: (m) => "替你发的消息前面写「" + m + "」，确定是公司内部的聊天才写到哪天", noMark: "替你发的消息按平时的设置，不写休假", but: (n) => "单独设过「不带标记」的 " + n + " 处照旧不带", free: "「放手做」开着，休假时照样有效", status: "飞书个人状态要你自己改",
     off: (n, d) => "⚠️ " + n + " " + d + " 也休假，那几天会发给你", how: "👍 就这样，👎 不设。要改就重新说一句完整的。", on: (d) => "已设好：" + d + " 休假。到期自动恢复，提前回来就回「我回来了」。", end: "结束休假", over: "休假结束了，代为决定和标记已经恢复成平时的设置。",
     back: "休假结束了，代为决定和标记已经恢复成平时的设置。", still: "值班代答没有动，要停就回「式神 我回来了」。", until: "休到哪天？重新说一句，比如「我休假到 1月5日，星图项目的事问顾言」。", unclear: (p) => "没看懂「" + p + "」，什么都没设。可以这样说：「我休假到 1月5日，星图项目的事问顾言，对账的事等我」。",
-    who: (n) => "没认出「" + n + "」是哪位同事，什么都没设。请写全名。", where: (n) => "没找到叫「" + n + "」的群或项目，什么都没设。", again: "没有设。要改就重新说一句完整的，比如「我休假到 1月5日，星图项目的事问顾言」。", list: "你的休假", days: "天", notice: "确认你的休假",
+    who: (n) => "没认出「" + n + "」是哪位同事，什么都没设。请写全名。", where: (n) => "没找到叫「" + n + "」的群或项目，什么都没设。", again: "没有设。要改就重新说一句完整的，比如「我休假到 1月5日，星图项目的事问顾言」。", list: "你的休假", days: "天", notice: "确认你的休假", look: "这几天别人替你定的、AI 自己做的，在 App 的总览和值班标签里。还没动手的可以改主意。", backTitle: "休假这几天", decidedBy: (w, t) => w + " 替你定的 · " + t, begun: "已动手", notYet: "还没动手", change: "改成不同意", seen: "看过了", undo: "怎么撤回：",
   },
   en: {
     title: "🌴 Your leave", ask: (s, p) => s + ": ask " + p, wait: (s) => s + ": waits for you", scope: (s) => (s.kind === "group" ? "Group " + s.title : s.kind === "project" ? "Project " + s.project : "Everything"),
@@ -102,7 +107,7 @@ export const words: Record<Locale, Words> = {
     mark: (m) => "Messages sent for you start with “" + m + "”. The date is added only in chats known to be inside the company", noMark: "Messages sent for you follow the usual setting and do not mention the leave", but: (n) => n + (n === 1 ? " person or chat" : " people or chats") + " set to no mark stay without one", free: "Free hand is on and stays on", status: "Your Lark status is yours to change",
     off: (n, d) => "⚠️ " + n + " is on leave too, " + d + ": on those days it comes to you", how: "👍 set it, 👎 do not. To change something, write the whole sentence again.", on: (d) => "Set: on leave " + d + ". It ends by itself. If you are back earlier, reply “I'm back”.", end: "End leave", over: "Your leave is over. Who decides and the mark are as usual again.",
     back: "Your leave is over. Who decides and the mark are as usual again. ", still: "On-call goes on answering. To stop that, write “Shikigami take back”.", until: "Until when? Write it again, such as “I'm on leave until Jan 5, ask Tess about Atlas”.", unclear: (p) => "I did not understand “" + p + "”, so nothing is set. Write it like “I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me”.",
-    who: (n) => "I do not know which colleague " + n + " is, so nothing is set. Write the full name.", where: (n) => "There is no group or project called " + n + ", so nothing is set.", again: "Nothing is set. To change it, write the whole sentence again, such as “I'm on leave until Jan 5, ask Tess about Atlas”.", list: "Your leave", days: "days", notice: "Confirm your leave",
+    who: (n) => "I do not know which colleague " + n + " is, so nothing is set. Write the full name.", where: (n) => "There is no group or project called " + n + ", so nothing is set.", again: "Nothing is set. To change it, write the whole sentence again, such as “I'm on leave until Jan 5, ask Tess about Atlas”.", list: "Your leave", days: "days", notice: "Confirm your leave", look: " What others decided for you and what the sessions did is on the Overview in the app and on the on-call tab. What has not begun you can still change.", backTitle: "While you were away", decidedBy: (w, t) => w + " decided this for you · " + t, begun: "begun", notYet: "not begun", change: "Change to no", seen: "Seen", undo: "To undo: ",
   },
   ja: {
     title: "🌴 あなたの休暇", ask: (s, p) => s + "：" + p + " さんに確認", wait: (s) => s + "：あなたの復帰を待つ", scope: (s) => (s.kind === "group" ? "グループ「" + s.title + "」" : s.kind === "project" ? "プロジェクト「" + s.project + "」" : "すべて"),
@@ -110,7 +115,7 @@ export const words: Record<Locale, Words> = {
     mark: (m) => "代わりに送るメッセージの先頭に「" + m + "」と付けます。日付は社内と確認できたチャットだけに付けます", noMark: "代わりに送るメッセージは普段の設定のままで、休暇とは書きません", but: (n) => "「印なし」にした " + n + " 件はそのまま付けません", free: "「おまかせ」はオンのまま有効です", status: "Lark のステータスはご自身で変更してください",
     off: (n, d) => "⚠️ " + n + " さんも " + d + " は休暇です。その間はあなたに届きます", how: "👍 設定する、👎 設定しない。変えるときは、もう一度文全体を送ってください。", on: (d) => "設定しました：" + d + " 休暇。期間が過ぎると自動で戻ります。早く戻ったら「戻りました」と返信してください。", end: "休暇を終える", over: "休暇が終わりました。代わりに決める人と印は普段の設定に戻りました。",
     back: "休暇を終えました。代わりに決める人と印は普段の設定に戻りました。", still: "当番の返信は続いています。止めるには「Shikigami 解除」と送ってください。", until: "いつまでですか。「1月5日まで休暇です、アトラスの件は田中さんに聞いて」のように送り直してください。", unclear: (p) => "「" + p + "」が分からなかったので、何も設定していません。「1月5日まで休暇です、アトラスの件は田中さんに聞いて」のように書いてください。",
-    who: (n) => "「" + n + "」がどなたか分からないので、何も設定していません。氏名を正確に書いてください。", where: (n) => "「" + n + "」というグループやプロジェクトがないので、何も設定していません。", again: "設定していません。変えるときは「1月5日まで休暇です、アトラスの件は田中さんに聞いて」のように、もう一度文全体を送ってください。", list: "あなたの休暇", days: "日", notice: "休暇の確認",
+    who: (n) => "「" + n + "」がどなたか分からないので、何も設定していません。氏名を正確に書いてください。", where: (n) => "「" + n + "」というグループやプロジェクトがないので、何も設定していません。", again: "設定していません。変えるときは「1月5日まで休暇です、アトラスの件は田中さんに聞いて」のように、もう一度文全体を送ってください。", list: "あなたの休暇", days: "日", notice: "休暇の確認", look: "休暇中に他の人が決めたことと AI が行ったことは、アプリの概要と当番タブで確認できます。まだ始まっていないものは変更できます。", backTitle: "休暇中のこと", decidedBy: (w, t) => w + " さんが代わりに決定 · " + t, begun: "着手済み", notYet: "未着手", change: "却下に変える", seen: "確認した", undo: "戻し方: ",
   },
   es: {
     title: "🌴 Tus vacaciones", ask: (s, p) => s + ": pregunta a " + p, wait: (s) => s + ": espera a que vuelvas", scope: (s) => (s.kind === "group" ? "Grupo " + s.title : s.kind === "project" ? "Proyecto " + s.project : "Todo"),
@@ -118,7 +123,7 @@ export const words: Record<Locale, Words> = {
     mark: (m) => "Los mensajes que envío por ti empiezan por «" + m + "». La fecha solo se pone en chats que constan como internos", noMark: "Los mensajes que envío por ti siguen el ajuste normal y no mencionan las vacaciones", but: (n) => n + (n === 1 ? " persona o chat" : " personas o chats") + " sin marca siguen sin ella", free: "«Mano libre» está activada y sigue así", status: "Tu estado en Lark lo cambias tú",
     off: (n, d) => "⚠️ " + n + " también está de vacaciones, " + d + ": esos días te llega a ti", how: "👍 activarlo, 👎 no. Para cambiar algo, escribe otra vez la frase entera.", on: (d) => "Hecho: vacaciones " + d + ". Termina solo. Si vuelves antes, responde «ya volví».", end: "Terminar vacaciones", over: "Tus vacaciones han terminado. Quién decide y la marca vuelven a ser los de siempre.",
     back: "Tus vacaciones han terminado. Quién decide y la marca vuelven a ser los de siempre. ", still: "La guardia sigue respondiendo. Para pararla, escribe «Shikigami retomar».", until: "¿Hasta cuándo? Escríbelo otra vez, como «estoy de vacaciones hasta el 5 de enero, pregunta a Ana sobre Atlas».", unclear: (p) => "No entendí «" + p + "» y no he activado nada. Escríbelo así: «estoy de vacaciones hasta el 5 de enero, pregunta a Ana sobre Atlas».",
-    who: (n) => "No sé qué colega es " + n + " y no he activado nada. Escribe el nombre completo.", where: (n) => "No hay ningún grupo ni proyecto llamado " + n + " y no he activado nada.", again: "No he activado nada. Para cambiarlo, escribe otra vez la frase entera, como «estoy de vacaciones hasta el 5 de enero, pregunta a Ana sobre Atlas».", list: "Tus vacaciones", days: "días", notice: "Confirma tus vacaciones",
+    who: (n) => "No sé qué colega es " + n + " y no he activado nada. Escribe el nombre completo.", where: (n) => "No hay ningún grupo ni proyecto llamado " + n + " y no he activado nada.", again: "No he activado nada. Para cambiarlo, escribe otra vez la frase entera, como «estoy de vacaciones hasta el 5 de enero, pregunta a Ana sobre Atlas».", list: "Tus vacaciones", days: "días", notice: "Confirma tus vacaciones", look: " Lo que otros decidieron por ti y lo que hicieron las sesiones está en el resumen de la app y en la pestaña de guardia. Lo que no ha empezado aún se puede cambiar.", backTitle: "Mientras no estabas", decidedBy: (w, t) => w + " lo decidió por ti · " + t, begun: "ya empezó", notYet: "sin empezar", change: "Cambiar a no", seen: "Visto", undo: "Para deshacer: ",
   },
 };
 const people = (r: Rule, l: Locale) => r.people.map((p) => p.name).join(l === "zh" || l === "ja" ? "、" : ", ");
