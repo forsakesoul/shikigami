@@ -162,10 +162,10 @@ var es = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "sin sesión", desk.Idle: "libre", desk.Waiting: "te espera", desk.Working: "trabajando", desk.Closed: "cerrada"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)"}[app]
+		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)"}[app]
 	},
 	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
-	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk"},
+	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack"},
 	Resume:   "Reanudar", TurnOff: "Desactivar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 
 	Review:      "Enséñamelo antes",

@@ -68,7 +68,7 @@ Run `shikigami slack connect`. It leads you through these steps:
 1. Open the link it prints, choose your workspace and create the app. The link carries the settings: `im:history`, `im:read`, `im:write`, `users:read` and `chat:write` as user scopes, and Socket Mode. The app is for you alone. Do not distribute it: Slack does not allow that outside its Marketplace, and since May 2025 such apps may read history only once a minute.
 2. Install it to the workspace. An admin may have to approve it first; then go on from there.
 3. Copy the **User OAuth Token** (`xoxp-…`) from **OAuth & Permissions** and paste it. It is not shown.
-4. Optional: make an **App-Level Token** (`xapp-…`) with `connections:write` under **Basic Information** and run `connect` again. New messages then arrive at once. Without it on-call looks about every ten seconds.
+4. Optional: make an **App-Level Token** (`xapp-…`) with `connections:write` under **Basic Information** and run `connect` again. New messages then arrive at once. Without it on-call looks about every ten seconds. If you connect another account later, the old one is deleted; paste the one of the new app.
 
 The tokens are kept in `~/.config/shikigami`, where only you can read them, and are never passed on the command line. `shikigami slack disconnect` stops on-call in Slack, deletes them and ends the user token at Slack. If Slack cannot be reached, they are deleted here all the same, and you delete the app at <https://api.slack.com/apps>. `OCS_SLACK_TOKEN_FILE` names another file for the wake commands; on-call uses only what `connect` saved.
 

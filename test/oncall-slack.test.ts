@@ -1,9 +1,12 @@
 // On-call in Slack against a Slack that is made up (slack-server.ts).
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { followups, note, type Followup } from "../src/platforms/lark/followup.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { joining } from "../src/platforms/oncall-join.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
@@ -117,7 +120,9 @@ test("disconnecting takes everybody back and deletes the tokens here, whether Sl
     expect(said.join("\n")).toContain("https://api.slack.com/apps");
   } finally { console.log = log; }
   expect(readdirSync(join(env.HOME!, ".config", "shikigami"))).toEqual([]);
-  expect(desk.plan().targets).toEqual({});
+  expect(desk.plan()).toBeUndefined();
+  await rounds(8);
+  expect([desk.get("error"), main.get("alert:slack:login") ?? null]).toEqual([null, null]); // it is off, not broken
   slack.down = false;
   await connect();
   expect(await disconnectSlack(env, slack.fetch)).toEqual({ revoked: true });
@@ -294,7 +299,102 @@ test("events ring at once, are acknowledged, and another workspace's are ignored
   await until(() => slack.lines.size === 0);
 });
 
+test("another account drops the App-Level Token of the one before", async () => {
+  expect(await connect(USER_TOKEN + " " + APP_TOKEN)).toMatchObject({ ok: true, live: true });
+  expect(await connect()).toMatchObject({ live: true }); // the same one again
+  slack.over["auth.test"] = () => ({ ok: true, team_id: "T0OTHER", user_id: ME, team: "Other", user: "me" });
+  expect(await connect()).toMatchObject({ ok: true, live: false, dropped: true });
+  expect(existsSync(appTokenFile(env))).toBeFalse();
+  delete slack.over["auth.test"];
+  const both = await connect(USER_TOKEN + " " + APP_TOKEN);
+  expect(both).toMatchObject({ live: true });
+  expect(both).not.toHaveProperty("dropped");
+});
+
+test("an app whose events do not come: found by looking anyway, said, and read by the clock from then on", async () => {
+  setSystemTime();
+  slack.add("hi Ann", ME, DM, {}, false);
+  await connect(USER_TOKEN + " " + APP_TOKEN);
+  await desk.command("cover all slack");
+  desk.setTrial(false);
+  await desk.round(main);
+  await until(() => desk.api.ears?.unbroken(Date.now()) === true);
+  for (let i = 0; i < 4; i++) { await desk.round(main); }
+  const on = () => desk.api.ears!.unbroken(Date.now());
+  expect([on(), desk.checked()]).toEqual([true, expect.not.objectContaining({ note: expect.anything() })]);
+  const t = Date.now() + 2 * 60_000;
+  setSystemTime(t);
+  for (let i = 0; i < 3; i++) await desk.round(main); // all chats are looked at once with the line up
+  setSystemTime(t + 60_000);
+  slack.add("Is login back?", ANN, DM, {}, false); // no event for it
+  setSystemTime(t + 3 * 60_000);
+  await desk.round(main);
+  expect(on()).toBeTrue(); // nobody looked yet
+  setSystemTime(t + 11 * 60_000);
+  for (let i = 0; i < 6; i++) { await desk.round(main); later(11_000); }
+  expect(on()).toBeFalse();
+  expect(desk.checked()).toMatchObject({ note: expect.stringContaining("does not announce") });
+  expect(sends().map((c) => c.args.channel)).toEqual([DM]);
+  // A new token gets a new chance.
+  writeFileSync(appTokenFile(env), APP_TOKEN + "\n");
+  utimesSync(appTokenFile(env), 1, 1);
+  await desk.round(main);
+  await until(() => desk.api.ears?.unbroken(Date.now()) === true);
+  expect(desk.checked()).not.toHaveProperty("note");
+});
+
+test("the page of the app connects with a key, and gives none back", async () => {
+  main.others.push(desk);
+  const s = new AppSession(main, { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); }, join: joining(main, env, slack.fetch) });
+  const send = (m: object) => s.handle(JSON.stringify({ id: 1, ...m })) as Promise<{ ok?: Record<string, unknown>; error?: string }>;
+  const hello = { do: "hello", protocol: PROTOCOL, locale: "en" }, step = { do: "join", app: "slack" };
+  await send(hello); // as from a phone
+  expect(await send({ ...step, step: "connect", key: USER_TOKEN })).toMatchObject({ error: "unknown" });
+  await send({ ...hello, people: true, apps: ["lark", "slack"] });
+  const answers = [await send({ ...step, step: "where" }), await send({ ...step, step: "connect", field: "user", key: BOT_TOKEN }), await send({ ...step, step: "connect", field: "user", key: APP_TOKEN })];
+  expect(answers.map((a) => a.ok)).toMatchObject([{ link: manifestLink(), live: false }, { done: false, text: expect.stringContaining("User OAuth Token") }, { done: false, text: expect.stringContaining("xoxp-") }]);
+  answers.push(await send({ ...step, step: "connect", key: USER_TOKEN }), await s.handle('{"id":1,"do":"join","key":' + USER_TOKEN + "}") as { error: string });
+  expect(answers.at(-2)!.ok).toMatchObject({ done: true, live: false });
+  expect(answers.at(-1)).toMatchObject({ error: "unknown" });
+  const apps = () => (s.state() as unknown as { apps: object[] }).apps;
+  expect(apps()).toEqual([expect.objectContaining({ app: "lark" }), expect.objectContaining({ app: "slack", connected: true })]);
+  expect(desk.trial()).toBeTrue();
+  answers.push(await send({ ...step, step: "disconnect" }));
+  expect(answers.at(-1)!.ok).toMatchObject({ done: true, text: expect.stringContaining("ended the user token") });
+  expect(apps().at(-1)).toMatchObject({ app: "slack", connected: false });
+  for (const k of [USER_TOKEN, APP_TOKEN, BOT_TOKEN]) expect(JSON.stringify(answers)).not.toContain(k);
+});
+
+test("an app from before Slack is told nothing of it", async () => {
+  main.others.push(desk);
+  await live();
+  const s = new AppSession(main, { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); } });
+  const shown = async (more: object) => { await s.handle(JSON.stringify({ id: 1, do: "hello", protocol: PROTOCOL, people: true, ...more })); const x = s.state() as unknown as { apps: { app: string }[]; chats: { app: string }[] }; return [x.apps.map((a) => a.app), x.chats.map((c) => c.app)]; };
+  expect(await shown({})).toEqual([["lark", "wechat", "dingtalk"], []]);
+  expect(await shown({ apps: ["lark", "wechat", "dingtalk", "slack"] })).toEqual([["lark", "wechat", "dingtalk", "slack"], ["slack"]]);
+});
+
 test("texts are written and read as Slack has them", () => {
   expect(escaped("a < b && c > d")).toBe("a &lt; b &amp;&amp; c &gt; d");
   expect(readable("<@U1> see <#C1|general> <!here> <mailto:a@b.c|a@b.c> <https://x.y> &lt;ok&gt;", (id) => (id === "U1" ? "Ann" : undefined))).toBe("@Ann see #general @here a@b.c https://x.y <ok>");
+});
+
+test("a follow-up asks in the direct chat, and the answer ends it", async () => {
+  setSystemTime(new Date(2026, 11, 30, 10));
+  await connect();
+  desk.ready(); desk.setTrial(false);
+  desk.exec = async () => "";
+  main.exec = async () => "";
+  answer = { decision: "ask", why: "", text: "Is the login fix done?", beyond: false, over: false };
+  const t = await desk.api.resolve("person", "Ann");
+  note(desk, { target: t, time: "in 10 minutes", wish: "is the login fix done" });
+  const look = async (ms: number) => { later(ms); await desk.round(main); await followups(main, desk, Date.now()); };
+  for (const ms of [601_000, 5_000, 5_000]) await look(ms);
+  expect(sends()).toHaveLength(1);
+  const f = () => desk.get<Followup>("follow:1")!;
+  expect(f()).toMatchObject({ state: "waiting", chat: DM, sent: { text: "Is the login fix done?" } });
+  slack.add("Yes, merged");
+  await look(120_000);
+  expect(f()).toMatchObject({ state: "done", result: "answered" });
+  expect(sends()).toHaveLength(1);
 });

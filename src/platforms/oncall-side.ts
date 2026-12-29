@@ -1,16 +1,18 @@
 // What the on-call of every chat app beside Lark and WeChat shares: reading chats without asking too often, the trial that
 // every new account starts with, and the rounds. An app adds how it reads, sends and listens (oncall-dingtalk.ts).
 import { randomUUID } from "node:crypto";
-import { APPS, detectLang, localeOf, type ChatApp, type Locale } from "../i18n.ts";
+import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { readState, type Watch } from "../wake.ts";
+import { AppTrouble } from "./app-trouble.ts";
 import type { LarkMessage } from "./lark/chat.ts";
+import { followup, pressing } from "./lark/followup.ts";
 import { memory } from "./lark/memory.ts";
 import type { DeskApi } from "./lark/oncall-api.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
-import { Desk } from "./lark/oncall.ts";
+import { Desk, receiverRunning } from "./lark/oncall.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -28,10 +30,7 @@ const KEEP = 200;
 /** Starts to listen for this account. */
 export type Listen = (owner: string, ring: () => void) => TalkEars;
 
-/** Why the app gave up, in the language of whoever reads it. login: the user has to sign in. */
-export class AppTrouble extends Error {
-  constructor(readonly text: (l: Locale) => string, readonly login = false) { super(text(detectLang())); }
-}
+export { AppTrouble };
 
 interface Page { at: number; messages: LarkMessage[] }
 export interface Sent { id: string; text: string }
@@ -45,6 +44,8 @@ export abstract class TalkApi implements DeskApi {
   ears?: Pick<TalkEars, "rest">;
   /** What went out from here, with the id the app gave it. Kept by the desk. */
   sent: () => Sent[] = () => [];
+  /** Since when everybody is covered, 0 when not. Nothing older is answered. */
+  began: () => number = () => 0;
   wrote: (m: Sent) => void = () => {};
   /** The app's name in errors. */
   protected abstract title: string;
@@ -172,6 +173,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   constructor(public override api: A, dir: string,
     private listen?: Listen) {
     super(api, dir);
+    api.began = () => (this.plan() as ReturnType<Desk["plan"]> | undefined)?.allSince ?? 0;
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
@@ -186,7 +188,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   override untried(): boolean { return this.trial() && this.get("untried") === true; }
   override setTrial(on: boolean): void { super.setTrial(on); this.set("untried", null); }
   /** Start on standby and on trial; another account starts over, so nobody is answered from the wrong one. */
-  ready(): void {
+  override ready(): void {
     const owner = this.api.identity(), p = this.plan();
     this.api.begin(owner);
     if (p?.owner === owner) return;
@@ -207,9 +209,9 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.ready();
     return super.command(line.replace(this.words.named, "$1IM"));
   }
-  /** The chats to listen to: covered, or paused with somebody waiting. */
+  /** The chats to listen to: covered, paused with somebody waiting, or where a follow-up is under way. */
   private watched(): Watch[] {
-    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat)]);
+    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
     return [...chats].map((chat) => ({ chat, p2p: true, as: "user", created: 0 }) as Watch);
   }
   private heard = "";
@@ -232,8 +234,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.set("heartbeat", Date.now());
     this.set("locale", localeOf(main.get("locale")));
     const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
-    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) ||
-      this.db.query("select 1 from local where k like 'cancel:%' limit 1").get() !== null);
+    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
+      this.db.query("select 1 from local where k like 'cancel:%' or (k like 'open:%' and v!='null') limit 1").get() !== null);
     if (!busy) {
       // Nobody covered: the app is left alone, and being signed out is no trouble.
       if (!p && Date.now() - this.tried > WHO_MS) { this.tried = Date.now(); try { this.ready(); } catch { /* not signed in */ } }
@@ -246,7 +248,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       if (this.api.switched) this.account = undefined;
       if (this.signedIn()) this.api.begin(this.plan().owner);
       else this.ready();
-      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0);
+      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || pressing(this).length > 0);
       await this.tick();
       for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
     } catch (e) {
@@ -287,7 +289,7 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
-  if (op === "followup") throw Error("Follow-ups are not available in " + APPS[desk.app].en + " yet");
+  if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "say") {

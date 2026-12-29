@@ -7,6 +7,9 @@ import (
 
 // Site is what the page of the accounts on a site says.
 type Site struct {
+	// Offer: many who read this language may have an account there. Others do
+	// not hear of it unless they look for it.
+	Offer                                                         bool
 	Name, See, Add                                                string
 	Covers                                                        func(on, open int) string
 	None, NoneSub, NoTool, GetTool, ServiceOff, Paused            string
@@ -49,6 +52,7 @@ func some(format string) func(string) string {
 }
 
 var douyinZh = Site{
+	Offer: true,
 	Today: "今天", Topics: "大家在说",
 	Waiting: func(n int) string { return fmt.Sprintf("%d 条没回", n) }, Own: func(n int) string { return fmt.Sprintf("%d 条值得你亲自回", n) },
 	Fresh: func(n int) string { return fmt.Sprintf("这周新来 %d 人", n) }, Regular: func(n int) string { return fmt.Sprintf("常来 %d 人", n) },

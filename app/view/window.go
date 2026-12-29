@@ -95,6 +95,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	m.asking()
 	m.choosing()
 	m.pairing()
+	m.joinDialog()
 	m.palette()
 }
 
@@ -133,7 +134,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 			ui.SidebarItem(pageChats, icons.MessagesSquare, t.Chats)
 			ui.SidebarItem(pageSessions, icons.SquareTerminal, t.Sessions2)
 			ui.Show(func() bool { return m.snap.Get().Mail != nil }, func() { ui.SidebarItem(pageMail, icons.Mail, t.Mail) })
-			ui.Show(func() bool { return m.snap.Get().Douyin != nil }, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
+			ui.Show(m.showsSite, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
 			ui.SidebarItem(pagePeople, icons.Users, t.People)
 			ui.Show(func() bool { return m.snap.Get().Dates != nil }, func() { ui.SidebarItem(pageDates, icons.CalendarDays, t.Dates.Title) })
 			ui.Show(func() bool { return m.snap.Get().Tools != nil }, func() { ui.SidebarItem(pageTools, icons.Blocks, t.Tools.Title) })

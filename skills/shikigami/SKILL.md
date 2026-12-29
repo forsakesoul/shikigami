@@ -213,7 +213,7 @@ shikigami lark oncall followup chase <id>          # only if the user wants it a
 - Unclear time, unknown or ambiguous name: the command refuses. Ask the user, never guess. Then tell them the person and time it printed.
 - Only for asking people. Not for running jobs, and never for a production release, deleting data, money, or access and secrets.
 - It needs on-call on this Mac. If the command says that it is not set up or not running, nothing was noted: tell the user.
-- WeChat: `shikigami wechat oncall followup …`.
+- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall followup …`. In DingTalk and Slack people only, no groups.
 
 ## Colleagues on leave
 

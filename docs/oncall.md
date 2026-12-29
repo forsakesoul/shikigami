@@ -116,7 +116,7 @@ The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON
 
 On a Mac, installing Shikigami anew with the command brings the app too and opens it. `SHIKIGAMI_INSTALL_APP=0` leaves it out. Over ssh, in CI and with an upgrade it does not come. If on-call runs without the app, Shikigami mentions the app once. `shikigami app install` installs it at any time, and `shikigami app no` keeps it from being mentioned.
 
-**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button installs its command line if it is missing and signs in, both in Terminal, and the next click connects it. For WeChat and DingTalk the button opens the guide. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
+**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button installs its command line if it is missing and signs in, both in Terminal, and the next click connects it. For WeChat and DingTalk the button opens the guide. **Connect** at Slack opens a window that leads through it and takes the tokens; **Manage** adds the App-Level Token later or disconnects. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
@@ -429,7 +429,10 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami lark oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
-WeChat works the same with `shikigami wechat oncall followup`, or "Shikigami tomorrow 9am on WeChat ask Karl …", once WeChat on-call is set up. Differences: answers are noticed within about 5 minutes, it waits while the WeChat window is in front, any message by others in a group counts as an answer, and tags and **Show me first** do not apply.
+WeChat, DingTalk and Slack work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Karl …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
+
+- **DingTalk and Slack** ask people in direct chats only, no groups. While an account is still on the trial it starts with, you see each text first and it goes out once you agree.
+- **WeChat**: answers are noticed within about 5 minutes, it waits while the WeChat window is in front, and any message by others in a group counts as an answer.
 
 ## Colleagues on leave
 
@@ -507,19 +510,20 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 **Beta: this has not run with a real DingTalk account yet.** With [dws](platforms.md#dingtalk) installed and signed in, the on-call tab has a part for DingTalk, with its own coverage. An error there does not touch Lark or WeChat.
 
 - **It starts on trial**: replies are written and shown on the tab, and nothing is sent. Watch it for some days. `shikigami dingtalk oncall trial` prints the drafts beside your own answers. **Answer for real** in that part, or `shikigami dingtalk oncall trial off`, ends the trial. Ending a trial of Lark or WeChat in the app does not end this one.
-- **Direct chats only.** `shikigami dingtalk oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Groups and follow-ups are not there yet.
+- **Direct chats only.** `shikigami dingtalk oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Groups are not there yet.
 - **When you write yourself, it stands back** for five minutes. Its own messages are told from yours by the id DingTalk gave them, and by their text when no id came back.
 - **Before each reply** it checks that you are still signed in with the same account and reads the chat again. With another account it starts over on standby and on trial. When dws gives no answer to a send, the chat's history decides, and nothing is sent a second time.
 - What needs you is told as for WeChat. Signed out while somebody is covered, you hear of it once.
 
 ## Slack
 
-**Beta: this has not run with a real Slack workspace yet.** [Connect Slack](platforms.md#slack) with `shikigami slack connect`, using an app that you create in your own workspace for yourself alone. The on-call tab then has a part for Slack, with its own coverage. An error there does not touch the other chat apps.
+**Beta: this has not run with a real Slack workspace yet.** [Connect Slack](platforms.md#slack) in the app under **Settings > Chat apps**, or with `shikigami slack connect`, using an app that you create in your own workspace for yourself alone. The on-call tab then has a part for Slack, with its own coverage. An error there does not touch the other chat apps.
 
 - **It starts on trial**, as in DingTalk: drafts are shown and nothing is sent until you choose **Answer for real** in that part, or run `shikigami slack oncall trial off`.
-- **Direct chats only.** `shikigami slack oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Channels are not there yet, and replies inside a thread are not seen.
+- **Direct chats only.** `shikigami slack oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Channels are not there yet, and replies inside a thread are not seen, also when they answer a follow-up.
 - **When you write yourself, it stands back** for five minutes. Messages that a program writes in the other person's name are left to you, and bots are not covered.
 - **Before each reply** it reads the chat again. When Slack gives no answer to a send, the chat's history decides, and nothing is sent a second time. With another account it starts over on standby and on trial.
+- **Events are checked.** With an App-Level Token messages arrive at once. All chats are still looked at about every ten minutes. If one had a message that no event told of, on-call reads by the clock from then on and says so.
 - **If Slack rations reading** to 15 messages a minute, answers can take some minutes. It reads back to where it stopped before it answers. If that is too far, it tells you to look at the chat yourself.
 - Messages of covered chats go to the AI that writes the replies, as in every chat app. Ask your workspace's admin if you are not sure that this is allowed.
 
