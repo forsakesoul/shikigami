@@ -377,6 +377,18 @@ func TestSift(t *testing.T) {
 	}
 }
 
+// The words of an answer go along, and with nothing else.
+func TestSiftReply(t *testing.T) {
+	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"reply","id":"a4","text":"the blue one"}}`))
+	if !strings.Contains(string(on), "the blue one") {
+		t.Errorf("%s", on)
+	}
+	on, _ = sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
+	if strings.Contains(string(on), "text") {
+		t.Errorf("%s", on)
+	}
+}
+
 func TestLinks(t *testing.T) {
 	_, w := setup(t)
 	for _, good := range []string{scheme + w.address, page + w.address, " " + page + w.address + "\n"} {

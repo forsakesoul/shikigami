@@ -1,6 +1,7 @@
 // bun site/build.ts → site/dist: two plain pages, nothing to run on a server.
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { zh, en } from "./words.ts";
+import { privacyEn, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
 const read = (name: string) => Bun.file(`${here}/${name}`).text();
@@ -67,10 +68,14 @@ for (const w of [zh, en]) {
   });
   await Bun.write(`${dist}/${w.path}index.html`, link(html));
 }
+await Bun.write(dist + "/privacy/index.html", privacyPage(privacyZh, zh.lang, "../", "../en/privacy/"));
+await Bun.write(dist + "/en/privacy/index.html", privacyPage(privacyEn, en.lang, "../", "../../privacy/"));
 const both = [zh, en].map((w) => `<xhtml:link rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}"/>`).join("");
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${[zh, en].map((w) => `<url><loc>${BASE}${w.path}</loc>${both}</url>`).join("\n")}
+<url><loc>${BASE}privacy/</loc></url>
+<url><loc>${BASE}en/privacy/</loc></url>
 </urlset>
 `);
 // Shows Bing and others that a notice of a change comes from this site (publish.sh). It is public by design.

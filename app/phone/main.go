@@ -67,9 +67,13 @@ func main() {
 	m.AppVersion = mygo.App.Version()
 	m.Language.Set(mygo.App.ChosenLocale())
 	m.Choose = mygo.App.SetLocale
+	var tried *demo.Service // on the main thread
 	mygo.App.OnLocaleChanged(func(string) {
 		t := words.For(mygo.App.Locale())
 		client.Speak(i18n.Base(t.Locale))
+		if tried != nil {
+			tried.Speak(t.Locale)
+		}
 		m.Speak(t)
 	})
 	// A link from a mail, a chat or the camera. It may also be what starts the app.
@@ -83,7 +87,11 @@ func main() {
 			Forget:  mac.Forget,
 			Changed: func() { client.Wake(); m.Reload() },
 			Mac:     func() string { name, _ := mac.Name(); return name },
-			Scan:    func(found func(string)) (show, stop func(), err error) { return scan(win, found) },
+			Try: func() desk.Service {
+				tried = demo.New(demo.Normal, m.T.Locale)
+				return tried
+			},
+			Scan: func(found func(string)) (show, stop func(), err error) { return scan(win, found) },
 		}
 		win = mygo.NewWindow(mygo.WindowOptions{Title: t.AppName, Width: 390, Height: 844, Content: ui.View(func() {
 			m.Phone(remote)

@@ -73,6 +73,10 @@ It works apart from the command line's release and never takes its mark of the l
 Developer ID, and in the login keychain the notary profile and `shikigami-app-update-key`. Installed apps accept no
 other key, so keep a copy of it in a password manager.
 
+Never mark a release of the app as a prerelease to try it out: the app takes the highest version, marked or not. The
+marks on 0.2.7 to 0.8.0 are there because GitHub sorts the releases of one day by the text of their tags, and apps
+up to 0.15.0 take the first one they find.
+
 ## The phone
 
 `phone` is an iPhone app with the switches, the chats and the requests of on-call. It draws the pages of

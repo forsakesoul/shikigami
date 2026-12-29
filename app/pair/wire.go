@@ -65,7 +65,7 @@ type verdict struct {
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
 	"cover": true, "hold": true, "off": true, "leave": true, "review": true, "direct": true,
-	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true,
+	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 }
 
 // sift reads one line of a phone. It returns what goes on to the service,
@@ -81,9 +81,10 @@ func sift(line []byte) (on, answer []byte) {
 		Query    string          `json:"query"`
 		Question string          `json:"question"`
 		Act      struct {
-			Do  string `json:"do"`
-			ID  string `json:"id"`
-			App string `json:"app"`
+			Do   string `json:"do"`
+			ID   string `json:"id"`
+			App  string `json:"app"`
+			Text string `json:"text"`
 		} `json:"act"`
 	}
 	refuse := func(why string) (on, answer []byte) {
@@ -113,7 +114,11 @@ func sift(line []byte) (on, answer []byte) {
 		if !verbs[m.Act.Do] {
 			return refuse("readonly")
 		}
-		out["act"] = map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
+		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
+		if m.Act.Do == "reply" { // the only one with words of the user
+			act["text"] = m.Act.Text
+		}
+		out["act"] = act
 	default:
 		return refuse("unknown")
 	}

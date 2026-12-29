@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.16.0
+
+- Dates no longer ask you anything. What is agreed on is noted, a new time moves it, and what others call off is removed; you can undo each. What is not settled waits until the chat settles it. Its switch is in Settings once it is on. Needs shikigami 0.69.0.
+- iPhone: look around with made-up data before connecting a Mac, and a link to get Shikigami for the Mac.
+- Answers to questions without hurry can be sent from the iPhone; the Mac refused them.
+- Updates are found again when several versions came out on one day.
+- Settings links to the privacy policy.
+
 ## 0.15.0
 
 - Sessions go by their title instead of a number, and say what they do now: on the graph of sessions, in its list, in requests, mail and notifications. The number is in the tooltip.

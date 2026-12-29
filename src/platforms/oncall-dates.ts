@@ -1,7 +1,7 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark and the mailboxes that the user said yes to. Read only.
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
-import { agree, decline, look, lookRound, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import { look, lookRound, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -125,20 +125,19 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
         const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date(p.time.day + "T23:59").getTime());
         return {
           on: s.on !== undefined, trouble: s.trouble?.why ?? "",
-          asks: s.plans.filter((p) => p.ask).map((p) => ({ ...shown(p), why: p.ask!.why, tried: p.ask!.tried === true, who: p.ask!.from.who, quote: p.ask!.from.quote, said: new Date(p.ask!.from.at).toISOString(), old: p.state === "on" ? told(p.time) : {}, at: undefined, day: undefined, ...told(p.ask!.why === "cancelled" ? undefined : p.ask!.time) })),
+          asks: [], // for apps up to 0.15.0, which list what the user has to decide
+          // Called off by them, until its day is over: the user may see it differently.
+          gone: s.plans.filter((p) => p.gone && !p.hands && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map((p) => ({ ...shown(p), who: p.gone!.who, quote: p.gone!.quote, said: new Date(p.gone!.at).toISOString() })),
           // For the app, which writes the calendar: only it can hold the permission across upgrades.
           write: waiting(s, now()).map((p) => ({ ...shown(p), off: p.state === "off", ref: p.ref ?? "", ...(p.put ? { was: { title: p.put.title, ...told(p.put.time) } } : {}) })),
-          made: s.plans.filter((p) => p.state === "on" && !p.ask && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
+          made: s.plans.filter((p) => p.state === "on" && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
     async act(verb, id, words, locale) {
       if (verb === "dt-off") { turnOff(env, now()); return undefined; }
       if (verb === "dt-wrote") return written(env, id, words, now()) ? undefined : "gone";
-      if (verb === "dt-no") return decline(env, id, now()) ? undefined : "gone";
       if (verb === "dt-undo") return undo(env, id, now()) ? undefined : "gone";
-      // A time that is not understood is said beside the question.
-      if (verb === "dt-yes") return agree(env, id, words, now()) === "gone" ? "gone" : undefined;
       if (verb !== "dt-on") return "gone";
       const run = mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [];
       // Asked every time: it says what is read from now on.

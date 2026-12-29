@@ -7,8 +7,8 @@ type Dates struct {
 	On bool
 	// Trouble is why it does not look now: the names are those of words.Dates.
 	Trouble string
-	// Asks are those that are not clear, Made those that are kept.
-	Asks, Made []Plan
+	// Made are those that are kept, Gone those that others called off.
+	Made, Gone []Plan
 	// Write is what the calendar has yet to follow, for the app to do.
 	Write []Entry
 }
@@ -31,12 +31,6 @@ type Plan struct {
 	ID, Title, Where, Who, Quote string
 	Said                         time.Time
 	When
-	// Why it is asked: open, time, zone, stranger, cancelled or moved.
-	Why string
-	// Old is when it stands in the calendar, for a question about that.
-	Old When
-	// Tried: the time that the user typed was not understood.
-	Tried bool
 	Moved bool
 	// Yours: the user changed it in the calendar, so it is left alone.
 	Yours bool
@@ -53,8 +47,6 @@ type When struct {
 const (
 	DatesOn  Verb = "dt-on"
 	DatesOff Verb = "dt-off"
-	DateYes  Verb = "dt-yes"
-	DateNo   Verb = "dt-no"
 	DateUndo Verb = "dt-undo"
 	// DateWrote says what came of writing an entry.
 	DateWrote Verb = "dt-wrote"
