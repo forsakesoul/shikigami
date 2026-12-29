@@ -56,13 +56,29 @@ function chatLink(chat: string, home = homedir()): string {
   return "://applink." + host + "/client/chat/open?openChatId=" + encodeURIComponent(chat);
 }
 
+// Rex cannot infer a target with multiple apps. Keep explicit targets and single-app defaults.
+async function clientArgs(run: Exec): Promise<string[]> {
+  if (process.env.REX_CLIENT) return [];
+  const out = await run("rex", "client", "ls", "--json");
+  if (!out) return [];
+  type Client = { client_id?: string; info?: { kind?: string }; principal?: { transport?: string }; connection_state?: string };
+  try {
+    const { clients } = JSON.parse(out) as { clients: Client[] };
+    const apps = clients.filter(c => c.info?.kind === "app" && c.connection_state === "connected");
+    const local = apps.filter(c => c.principal?.transport === "unix");
+    const id = local[0]?.client_id;
+    if (apps.length > 1 && local.length === 1 && typeof id === "string" && id) return ["-C", id];
+  } catch { /* Older Rex versions may return a different listing. */ }
+  return [];
+}
+
 async function show(block: string, run: Exec): Promise<Outcome> {
   const out = await run("rex", "block", "inspect", block, "-s", block, "--json");
   if (out === null) return "gone";
   const found = JSON.parse(out) as { session_id: string; block: { window_id: string } };
   if ((await run("rex", "window", "focus", found.block.window_id, "-s", found.session_id)) === null) return "gone";
   // Another Rex session: only the app can switch to it, and it may refuse (Remote Control).
-  return (await run("rex", "do", "session.select", "session_id=" + found.session_id, "window_id=" + found.block.window_id)) === null ? "blocked" : "ok";
+  return (await run("rex", ...await clientArgs(run), "do", "session.select", "session_id=" + found.session_id, "window_id=" + found.block.window_id)) === null ? "blocked" : "ok";
 }
 
 export async function jump(target: Exclude<Target, { kind: "act" }>, session: (chat: string, name: string) => Promise<string | null>, run: Exec = exec, again: (owner: string, name: string) => Promise<string | null> = async () => null): Promise<Outcome> {
