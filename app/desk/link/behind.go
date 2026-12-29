@@ -12,7 +12,7 @@ import (
 // Wants is the oldest shikigami that has all that this app shows. An older one
 // answers, but pages stay empty or fall back to what they were long ago, so it
 // is brought up to date. It is the highest one that CHANGELOG.md needs.
-const Wants = "0.77.0"
+const Wants = "0.78.0"
 
 const (
 	renewWithin = 10 * time.Minute

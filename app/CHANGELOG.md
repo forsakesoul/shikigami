@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.20.0
+
+- **Your year in review**, on the Daily report from December 20 until the end of January, also on the iPhone: what you and Shikigami got done and with whom, the busiest day, the latest night, and your sessions and projects. Everything is counted, and every page says how. The last page can be saved as a picture without anybody's name in it.
+- Needs shikigami 0.78.0.
+
 ## 0.19.0
 
 - **Daily report**: what was done for you each day, with whom and how it ended, what is still open and what you decided. It is made by itself, and the calendar opens every earlier day since December 22, 2026. On the iPhone too, where the last ones you looked at stay readable without the Mac.

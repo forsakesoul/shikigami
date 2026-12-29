@@ -100,6 +100,8 @@ export interface DailyPage {
   latest(): object | undefined;
   /** One day: the last one that has something, unless it says which. */
   view(day: string, far?: boolean): object;
+  /** The review of a year, undefined where there is none. */
+  year(year: number): object | undefined;
 }
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
@@ -184,6 +186,11 @@ export class AppSession {
         case "daily":
           if (!this.deps.daily) throw new Refused("unknown");
           return { id, ok: this.deps.daily.view(text(m.day, 10), !this.withPeople) };
+        case "year": {
+          const got = this.deps.daily?.year(Number(m.year));
+          if (!got) throw new Refused("unknown");
+          return { id, ok: got };
+        }
         case "phones":
           if (!this.phones) throw new Refused("unknown");
           await this.allowed();

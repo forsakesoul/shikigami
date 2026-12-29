@@ -15,7 +15,7 @@ const HOUR = 3_600_000;
 const DAWN = 4;
 /** While a day goes on, it is put into matters again at most this often. */
 const SO_FAR = 2 * HOUR;
-const CHARS = 60_000, LINE = 280, MATTERS = 24, OPEN_DAYS = 7, TRIES = 3;
+const CHARS = 60_000, LINE = 280, MATTERS = 40, OPEN_DAYS = 7, TRIES = 3;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];

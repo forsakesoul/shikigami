@@ -1,6 +1,7 @@
 // Where the daily report (daily.ts) gets a day from, beside on-call: Lark chats in which an AI sent something for the user,
 // the WeChat chats they named or handed over, what they decided, and the sessions that worked. Read only.
 import { statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { asking } from "../confined.ts";
 import { clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
 import { History, projectOf } from "../sessions/history.ts";
@@ -17,6 +18,7 @@ import { circleOf, keyOf, metIn, personOf, persons, workNames } from "./lark/peo
 import { readSent, sentBy } from "./lark/sent-log.ts";
 import { WechatDesk } from "./oncall-wechat.ts";
 import { localeOf, type Locale } from "../i18n.ts";
+import { reviewAt, yearOf, type Used } from "../year.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PAGES = 60;
 /** Numbers of today are looked up so often, and what failed is tried again after so long. */
@@ -189,8 +191,17 @@ const shown = (r: Report) => ({
   matters: r.matters.map((m) => ({ ...m, from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
   decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, since: time(x.since) })),
 });
+/** Sessions that somebody worked in. The home directory and temporary ones are no project. */
+export function usedOf(history: Pick<History, "list">): Used[] {
+  const no = [homedir(), tmpdir(), "/tmp", "/private", "/var"];
+  return history.list().flatMap((p) => {
+    if (!p.worth) return [];
+    const at = projectOf(p.dir);
+    return [{ at: p.last, project: p.dir === "" || at.dir === no[0] || at.dir === "/" || no.slice(1).some((d) => at.dir === d || at.dir.startsWith(d + "/")) ? "" : flat(at.name, 40) }];
+  });
+}
 /** The app's part of it, on the Mac and on a paired phone. */
-export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now): DailyPage {
+export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }): DailyPage {
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   return {
@@ -201,12 +212,18 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       const same = (who: string) => personOf(people, who)?.id ?? who;
       const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
       const got = {
-        day, today, first: l.mark("first") ?? today, days,
+        day, today, first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
         people: peopleOf(r, c, same).length, sent: c.sent, hours: c.hours, ready: r !== undefined, partial: r?.partial === true,
         ...(r ? shown(r) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
       };
       // Nothing can be opened from a phone, so it is not told where things are.
       return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
+    },
+    year(asked) {
+      const l = at(), today = dayAt(now()), people = persons(desk().db);
+      if (!Number.isInteger(asked) || reviewAt(asked + "-12-31", today, Object.keys(l.days())) !== asked) return undefined;
+      const { latest, sessions, ...y } = yearOf(l, asked, now(), (who) => personOf(people, who)?.id ?? who, (who) => circleOf(desk(), who) === "work", used());
+      return { ...y, ...(latest === undefined ? {} : { latest: time(latest) }), ...(sessions ? { sessions: { ...sessions, latest: time(sessions.latest) } } : {}) };
     },
   };
 }

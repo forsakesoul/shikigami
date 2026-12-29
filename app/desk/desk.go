@@ -480,6 +480,8 @@ type Service interface {
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
 	// Daily is the report of a day, empty for the last one.
 	Daily(ctx context.Context, day string) (Daily, error)
+	// Year is the review of a year that a daily report named.
+	Year(ctx context.Context, year int) (Year, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

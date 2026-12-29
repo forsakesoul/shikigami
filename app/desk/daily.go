@@ -14,6 +14,8 @@ type Daily struct {
 	// Hours how many in each hour of the clock.
 	People, Sent int
 	Hours        []int
+	// Year is the one whose review can be opened from here, 0 for none.
+	Year int
 	// Ready: it was put into matters. Partial: the day was not over then.
 	Ready, Partial bool
 	Made           time.Time
@@ -58,4 +60,42 @@ type Decided struct {
 type Unfinished struct {
 	Text, Waits, Session, Name string
 	Since                      time.Time
+}
+
+// Year is the review of a year, counted and not written by an AI.
+type Year struct {
+	Year int
+	// From and To are the days it was counted from and to.
+	From, To string
+	// Matters counts one that took several days once. People is with how many.
+	Matters, People int
+	Top             []Tally // those most matters were with
+	Busiest         struct {
+		Day string
+		N   int
+	}
+	Days map[string]int
+	// Latest is the latest at night that an AI wrote something, zero for never.
+	Latest time.Time
+	// Sent is how many messages an AI sent, Answered how many requests the
+	// user answered.
+	Sent, Answered int
+	// Sessions go back further than the rest, and say from when. Nil for none.
+	Sessions *Sessions
+}
+
+// Tally is a name and how often.
+type Tally struct {
+	Name string
+	N    int
+}
+
+// Sessions is what was done in sessions. Months are twelve, by when a session
+// was used last.
+type Sessions struct {
+	From            string
+	Count, Projects int
+	Top             []Tally
+	Months          []int
+	Latest          time.Time
 }

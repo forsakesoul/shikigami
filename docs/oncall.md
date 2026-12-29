@@ -163,6 +163,13 @@ This keeps other programs from using the command as a shortcut. It does not stop
 - **From when on**: Shikigami has noted what it sends since December 22, 2026, so there is nothing before that. Up to 30 days are made up for, the newest first. For those days it often cannot say which session sent something, and requests are only known for two weeks back.
 - **When it does not work**: with the allowance used up or the AI signed out, the numbers are there and the rest is tried again, three times at most. **Pause everything** stops this too.
 
+From December 20, and through January, **Your year in review** stands above the report, also on the phone: how many matters with how many people, whom most of them were with, the busiest day, the latest at night, how many messages were sent for you and how often you were asked, and your sessions and projects.
+
+- **Everything is counted**, no AI writes any of it, and every page says how. What there is nothing of has no page. A matter that took several days counts once.
+- **From two dates**: matters and messages from December 22, 2026, sessions from the oldest one on this Mac. Sessions that Claude Code or Codex have deleted are not in it.
+- **Private life is left out**, but for the number of messages. People whom you did not move to work on the People page, such as those in WeChat, are in no list.
+- **Save as picture** takes the last page. It has numbers only: nobody's name, no project and nothing from a chat. It goes where you save it, and on the phone to the share sheet.
+
 On the phone it is the tab **Daily**. The phone keeps the 14 reports it looked at last, locked with a key in its keychain, and shows them when the Mac cannot be reached. Unpairing deletes them.
 
 ## Who does what

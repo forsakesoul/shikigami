@@ -44,6 +44,7 @@ type Text struct {
 	Notify Notify
 	Calm   Calm
 	Daily  Daily
+	Year   Year
 	Douyin Site
 	Net    Net
 	AI     AI

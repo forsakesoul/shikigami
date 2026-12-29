@@ -85,6 +85,11 @@ type Model struct {
 	dayOpen *ui.Signal[map[string]bool]
 	dayLook context.CancelFunc
 	Kept    Kept
+	// yearOn is the review that is open, 0 for none.
+	yearOn *ui.Signal[int]
+	// Picture is the window as a PNG, for saving the review; nil where there
+	// is none.
+	Picture func() ([]byte, error)
 
 	question *ui.Signal[*desk.Question]
 	// wanting is what waits for the user to choose an AI.
@@ -135,7 +140,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
-		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil),
+		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), sending: ui.NewSignal(false), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
@@ -360,7 +365,10 @@ func (m *Model) Ask(id string) { m.Do(desk.Action{Do: desk.Agree, ID: id}) }
 func (m *Model) Fail(err error) { m.fail(err) }
 
 // Go shows a page.
-func (m *Model) Go(page string) { m.page.Set(page) }
+func (m *Model) Go(page string) {
+	m.yearOn.Set(0)
+	m.page.Set(page)
+}
 
 // Page is the one that shows.
 func (m *Model) Page() string { return m.page.Get() }

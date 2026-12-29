@@ -61,7 +61,7 @@ test("one look: today is counted, yesterday is made and told once, in the mornin
 });
 
 test("the page: the last day with something, today without an AI, and no day of the future", () => {
-  const ledger = new Ledger(":memory:"), desk = { db: db() }, page = dailyPage(() => desk as never, () => ledger, () => NOW);
+  const ledger = new Ledger(":memory:"), desk = { db: db(), get: () => null }, page = dailyPage(() => desk as never, () => ledger, () => NOW, () => [{ at: FROM, project: "starmap" }]);
   expect(firstDay(ledger, FROM + 5, NOW)).toBe(DAY);
   expect(firstDay(ledger, null, NOW)).toBe(DAY); // it stays
   expect(page.view("")).toMatchObject({ day: "2026-12-29", ready: false, matters: [], days: {} });
@@ -72,4 +72,7 @@ test("the page: the last day with something, today without an AI, and no day of 
   expect(page.view("2027-01-05")).toMatchObject({ day: DAY });
   expect(page.view("../x")).toMatchObject({ day: DAY });
   expect(page.latest()).toEqual({ latest: DAY, count: 1 });
+  expect(page.view("")).toMatchObject({ year: 2026 });
+  expect(page.year(2026)).toMatchObject({ year: 2026, matters: 1, people: 1, top: [{ name: "A", n: 1 }], latest: new Date(FROM + 5).toISOString(), sessions: { count: 1, latest: new Date(FROM).toISOString() } });
+  expect([page.year(2025), page.year(NaN), page.year(2027)]).toEqual([undefined, undefined, undefined]);
 });
