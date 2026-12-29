@@ -39,8 +39,13 @@ var stateKey = "main"
 
 var size = [2]int{1080, 720}
 
-// panelSoon opens the panel of the menu bar in a test build.
-var panelSoon func(*app)
+// For a test build: panelSoon opens the panel of the menu bar, islandSoon shows
+// the island, and islandOn is the display that it keeps to, counted from 1.
+var (
+	panelSoon  func(*app)
+	islandSoon bool
+	islandOn   int
+)
 
 type app struct {
 	t     *words.Text
@@ -51,6 +56,7 @@ type app struct {
 	win   *mygo.Window
 	tray  *mygo.Tray
 	panel *mygo.Window
+	isle  *view.Island // nil in a test build
 	shown view.Glance
 	// updates: this build can update itself.
 	updates bool
@@ -158,7 +164,7 @@ func (a *app) ready() {
 		Vibrancy: mygo.VibrancySidebar,
 		Content:  ui.View(a.main),
 	})
-	if quietly {
+	if quietly && !islandSoon {
 		a.win.SetActiveAppearance(true)
 		a.win.ShowInactive()
 	}
@@ -177,6 +183,9 @@ func (a *app) ready() {
 	a.menu()
 	if err := a.icon(); err != nil {
 		log.Println("tray:", err)
+	}
+	if !quietly || islandSoon {
+		a.island()
 	}
 	if a.link != nil {
 		a.link.Start()

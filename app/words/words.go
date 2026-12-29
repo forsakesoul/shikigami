@@ -43,6 +43,7 @@ type Text struct {
 	Dates  Dates
 	Notify Notify
 	Calm   Calm
+	Island Island
 	Daily  Daily
 	Year   Year
 	Douyin Site

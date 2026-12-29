@@ -31,7 +31,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
-	s.Notify = &desk.Notify{Decide: desk.Banner, Fault: desk.Banner, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
+	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
 	s.Marks = &desk.Marks{}
 	if scene == Empty {
@@ -41,8 +41,9 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Asks = []desk.Ask{
 		{ID: "a1", From: n["s2"], At: ago(6), CanOpen: true, CanLater: true,
 			Text: n["a1"]},
-		{ID: "a2", From: n["s1"], At: ago(23), CanOpen: true, CanLater: true, To: n["c2"], Chat: "c2",
+		{ID: "a2", From: n["s1"], At: ago(23), CanOpen: true, CanLater: true, To: n["c2"], Chat: "c2", Once: true,
 			Text: n["a2"]},
+		{ID: "a6", From: n["s8"], At: ago(43), CanOpen: true, CanLater: true, Text: n["a6"], Final: n["a6f"]},
 		{ID: "a3", From: n["s3"], At: ago(31), CanOpen: true, WaitsFor: n["c1"], Text: n["a3"]},
 		{ID: "a4", From: n["s1"], At: ago(140), CanOpen: true, Calm: true, Text: n["a4"]},
 		{ID: "a5", From: n["s3"], At: ago(260), CanOpen: true, Calm: true, Text: n["a5"]},
