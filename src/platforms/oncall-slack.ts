@@ -83,6 +83,7 @@ const byApp = (m: Json): boolean => m.bot_id !== undefined || m.app_id !== undef
 
 export class SlackApi extends TalkApi {
   protected title = "Slack";
+  protected override groups = true;
   declare ears?: Pick<SlackEars, "rest" | "unbroken" | "missed">;
   /** The owner is team:user. */
   constructor(private run: CliRun, /** Who is connected, without the network. */ private account: () => SlackAccount | null, now?: () => number) { super(now); }
@@ -221,7 +222,7 @@ export class SlackApi extends TalkApi {
     await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
     return this.turned(rows, chat, peer);
   }
-  override direct(chat: string): boolean { return chat.startsWith("D"); }
+  direct(chat: string): boolean { return chat.startsWith("D"); }
   private mentioned(m: Json): boolean { return new RegExp("<@" + this.me + "[|>]").test(text(m.text)); }
   /** Of a channel only what is for the user or from them. */
   private async mine(chat: string, raw: unknown): Promise<LarkMessage[]> {
@@ -441,11 +442,11 @@ export class SlackApi extends TalkApi {
         }) }),
     };
   }
-  protected async deliver(chat: string, peer: string, body: string, id: string, approved = false): Promise<string | null> {
+  protected async deliver(chat: string, peer: string | undefined, body: string, id: string, approved = false): Promise<string | null> {
     const thread = splitSlackId(chat), to = thread?.chat ?? chat;
-    if (!SLACK_CHAT_RE.test(to) || (this.direct(to) ? !SLACK_USER_RE.test(peer) : peer !== "")) throw Error("Unknown recipient");
+    if (!SLACK_CHAT_RE.test(to) || (peer === undefined ? this.direct(to) : !this.direct(to) || !SLACK_USER_RE.test(peer))) throw Error("Unknown recipient");
     if (this.limited(POST)) throw new NotSent("Not sent: " + texts.en.limit);
-    const out = await this.run([POST, "channel=" + to, "text=" + escaped(outgoing(body, { chat: to, ...(peer ? { person: "slack:" + peer } : {}), approved })), ...(thread ? ["thread_ts=" + thread.ts] : [])]), r = slackJson(out);
+    const out = await this.run([POST, "channel=" + to, "text=" + escaped(outgoing(body, { chat: to, person: peer === undefined ? undefined : "slack:" + peer, approved })), ...(thread ? ["thread_ts=" + thread.ts] : [])]), r = slackJson(out);
     this.went(chat);
     if (!r.ok) {
       this.failed(POST, r.error, out.stdout);
