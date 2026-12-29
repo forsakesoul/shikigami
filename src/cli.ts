@@ -11,7 +11,7 @@ import { platformCommand } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
-import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
+import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdSkill } from "./skill.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
@@ -64,7 +64,7 @@ async function main() {
     return;
   }
   offerApp([cmd ?? "", ...args]);
-  if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x)))) tellTwo(cmd);
+  if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang() });
