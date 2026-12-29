@@ -1,0 +1,26 @@
+name: The app on Windows
+on:
+  pull_request:
+    paths: ["app/**", "test/windows/app.ps1", ".github/workflows/windows-app.yml"]
+  workflow_dispatch:
+concurrency:
+  group: windows-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: ./test/windows/app.ps1 -To out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: "out/*.png", retention-days: 5 }
+      - if: always()
+        working-directory: app
+        run: go test ./...
