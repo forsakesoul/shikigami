@@ -788,6 +788,11 @@ export class AppSession {
     if (w.do === "chat") {
       if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
+      if (w.app === "slack") {
+        const to = this.desks.find((d) => d.app === w.app)?.address(w.id);
+        if (to === undefined || (await this.deps.run("open", to)) === null) throw new Refused("gone");
+        return undefined;
+      }
       return show({ kind: "chat", chat: w.id });
     }
     if (!this.deps.hasRex()) throw new Refused("gone", "Rex is not installed");
