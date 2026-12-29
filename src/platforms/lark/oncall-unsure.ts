@@ -3,7 +3,7 @@
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { all, ask, openAsks, save } from "./oncall-ask.ts";
-import { toSelf } from "./notify.ts";
+import { tell, toSelf } from "./notify.ts";
 
 /** What the other side wrote, and why the draft left it to the user. */
 export type Wants = { asked: string; why?: string };
@@ -52,6 +52,10 @@ export async function answers(main: Desk, at = Date.now()): Promise<void> {
     if (end === undefined) continue;
     if (desk.db.run("delete from local where k=? and v=?", [k, v]).changes === 0 || end === "nothing") continue;
     const w = words[lang(main)], name = desk.get<{ target: { name: string } } | null>("room:" + chat)?.target.name ?? chat;
+    if (!main.plan()) { // they answered on the Mac, where the chat shows it
+      if (end === "failed") await tell(main, w.failed(name), { tier: "fault", title: name, open: { chat, app: desk.app } });
+      continue;
+    }
     await toSelf(main, end === "sent" ? w.sent(name, told.text ?? "") : w[end](name)).catch(() => {}); // the chat shows it
   }
 }

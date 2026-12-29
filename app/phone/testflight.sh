@@ -12,6 +12,7 @@ build=${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
 # Another rsync earlier on the path breaks the export.
 PATH="/usr/bin:$PATH"; export PATH
 
+sh island/build.sh device
 go tool mygo build -platform ios
 out=$PWD/build/testflight
 rm -rf "$out"
@@ -21,6 +22,7 @@ mv "$out"/ipa/Payload/*.app "$out/App.xcarchive/Products/Applications/"
 app=$(ls "$out/App.xcarchive/Products/Applications")
 info=$out/App.xcarchive/Products/Applications/$app/Info.plist
 plutil -replace CFBundleVersion -string "$build" "$info"
+plutil -replace CFBundleVersion -string "$build" "$(dirname "$info")/PlugIns/Island.appex/Info.plist"
 # MyGo sets ITSAppUsesNonExemptEncryption to false. That is what App Store Connect made of the answers for this app: standard
 # algorithms only, and not available in France. Answer its questions again before either changes.
 

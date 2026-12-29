@@ -379,19 +379,19 @@ export class DingtalkDesk extends Desk {
       for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
     } catch (e) {
       this.account = undefined;
-      const lang = localeOf(main.get("locale")), since = this.get<number>("failing") ?? Date.now(), owner = main.plan()?.owner;
+      const lang = localeOf(main.get("locale")), since = this.get<number>("failing") ?? Date.now(), owner = main.me();
       this.set("failing", since);
       this.set("error", this.reason(e, lang));
-      if (e instanceof DingtalkTrouble && e.login && owner && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
+      if (e instanceof DingtalkTrouble && e.login && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
         this.set("asked-login", true);
         main.set("alert:dingtalk:login", { text: texts[lang].login, name: APPS.dingtalk[lang], id: randomUUID(), owner });
       }
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
-      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.plan()?.owner;
+      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (owner && !settled) { main.set("alert:dingtalk:" + k.slice(6), { ...a, name: APPS.dingtalk[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) { main.set("alert:dingtalk:" + k.slice(6), { ...a, name: APPS.dingtalk[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
@@ -412,7 +412,8 @@ export class DingtalkDesk extends Desk {
 export function dingtalkDesk(env: NodeJS.ProcessEnv = process.env): DingtalkDesk | null {
   const bin = dwsPath(env);
   if (bin === null) return null;
-  const sync = dwsSync(bin, env);
+  // The whole service waits for this one, Lark and WeChat too: it only reads this computer, and gets little time.
+  const sync = dwsSync(bin, env, 5_000);
   return new DingtalkDesk(new DingtalkApi(dwsRunner(bin, env), () => sync(["profile", "list", "--format", "json"])), undefined,
     (profile, ring) => listenDingtalk({ bin, env, ring, profile, log: (line) => console.error("dingtalk " + line) }));
 }

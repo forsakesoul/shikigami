@@ -38,11 +38,11 @@ export function dwsRunner(bin: string, env: NodeJS.ProcessEnv, timeoutMs = 60_00
 }
 
 /** The same, synchronous, for the task engine. */
-export function dwsSync(bin: string, env: NodeJS.ProcessEnv = process.env): (args: readonly string[]) => CliResult {
+export function dwsSync(bin: string, env: NodeJS.ProcessEnv = process.env, timeout = 45_000): (args: readonly string[]) => CliResult {
   const e = childEnv(bin, env);
   return (args) => {
     if (asSomeoneElse(args)) return { code: 3, stdout: "", stderr: "Shikigami requires the signed-in user" };
-    const r = spawnSync(bin, [...args], { env: e, encoding: "utf8", timeout: 45_000, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const r = spawnSync(bin, [...args], { env: e, encoding: "utf8", timeout, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     return { code: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
 }

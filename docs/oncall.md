@@ -63,7 +63,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
 On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
 
@@ -142,6 +142,8 @@ Whoever can use your Lark account can agree there, as with [requests of sessions
 The phone talks to the Mac app, and the Mac app to its own `shikigami lark oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, and agree to or refuse requests. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Remove a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
+
+While something waits for you, the **Dynamic Island** keeps the fox and the number after you leave the app. Hold it to see which sessions wait; tap it to open the app and decide there. The lock screen shows the number and the time of the last look, never a name. It appears once you have opened the app, and iOS takes it down after eight hours at the latest; opening the app brings it back. Swipe it away, and it stays away until something else waits. With the app closed, the phone looks again only when iOS lets it, so a new request can take long to show there. Your Lark chat still gets it at once.
 
 **Try it with made-up data** on the phone shows the app without a Mac. What the phone keeps and whom the connection passes through is in the [privacy policy](https://shikigami.leeguoo.com/en/privacy/).
 
@@ -424,6 +426,16 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
+
+## DingTalk
+
+**Beta: this has not run with a real DingTalk account yet.** With [dws](platforms.md#dingtalk) installed and signed in, the on-call tab has a part for DingTalk, with its own coverage. An error there does not touch Lark or WeChat.
+
+- **It starts on trial**: replies are written and shown on the tab, and nothing is sent. Watch it for some days. `shikigami dingtalk oncall trial` prints the drafts beside your own answers. **Answer for real** in that part, or `shikigami dingtalk oncall trial off`, ends the trial. Ending a trial of Lark or WeChat in the app does not end this one.
+- **Direct chats only.** `shikigami dingtalk oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Groups and follow-ups are not there yet.
+- **When you write yourself, it stands back** for five minutes. Its own messages are told from yours by the id DingTalk gave them, and by their text when no id came back.
+- **Before each reply** it checks that you are still signed in with the same account and reads the chat again. With another account it starts over on standby and on trial. When dws gives no answer to a send, the chat's history decides, and nothing is sent a second time.
+- What needs you is told as for WeChat. Signed out while somebody is covered, you hear of it once.
 
 ## On-call in the Claude Code status bar
 

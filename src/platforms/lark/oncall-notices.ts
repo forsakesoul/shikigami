@@ -42,7 +42,7 @@ export class Notices {
 
   /** Once a second. */
   async look(): Promise<void> {
-    if (!this.on || this.busy || !this.desk.plan()) return;
+    if (!this.on || this.busy || !this.desk.isSetUp()) return;
     this.busy = true;
     try { attach(this.desk); await this.watch(); await this.show(); } finally { this.busy = false; }
   }

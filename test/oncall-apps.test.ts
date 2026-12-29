@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CHAT_APPS, chatApp } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { followApps, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
+import { followApps, standings, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
 import { everythingPaused } from "../src/platforms/paused.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -25,16 +25,47 @@ beforeEach(() => {
 afterEach(() => { main.db.close(); side.db.close(); });
 
 test("an app whose program is missing is left out; the others stand beside the main desk", () => {
-  expect(withApps(main, { a: () => null, b: () => side as SideDesk })).toBe(main);
+  expect(withApps(main, { a: { make: () => null }, b: { make: () => side as SideDesk } })).toBe(main);
   expect(main.others).toEqual([side]);
   expect(side.main).toBe(main);
 });
 
 test("the service follows every app beside it", async () => {
   side.follow = async (m) => { side.followed.push(m); };
-  withApps(main, { b: () => side as SideDesk });
+  withApps(main, { b: { make: () => side as SideDesk } });
   followApps(main);
   expect(side.followed).toEqual([main]);
+});
+
+test("one app that fails leaves the others and Lark alone: when it is opened, while it runs, on take back and at the end", async () => {
+  const error = console.error, said: string[] = [];
+  console.error = (...x: unknown[]) => { said.push(x.join(" ")); };
+  const ding = new Side(new OncallApi(), join(dir, "dingtalk"));
+  (ding as { app: string }).app = "dingtalk";
+  main.api.identity = () => "ou_me";
+  try {
+    withApps(main, { broken: { make: () => { throw Error("no database"); } }, dingtalk: { make: () => ding as SideDesk }, wechat: { make: () => side as SideDesk } });
+    expect(main.others.map((d) => d.app as string)).toEqual(["dingtalk", "wechat"]);
+    let falls = 0, rounds = 0;
+    ding.follow = async () => { falls++; throw Error("dws broke"); };
+    side.follow = async (m) => { while (!m.stopping) { rounds++; await Bun.sleep(1); } };
+    followApps(main, 5);
+    await Bun.sleep(60);
+    expect(falls).toBeGreaterThan(1); // it is tried again
+    expect(rounds).toBeGreaterThan(5);
+    expect(said.join("\n")).toContain("dingtalk on-call: dws broke");
+
+    const target = (chat: string) => ({ owner: "ou_me", epoch: "one", allSince: 0, targets: { [chat]: { chat, scope: "person" as const, name: chat, since: 1 } }, excluded: [] });
+    main.set("plan", target("oc_a")); side.set("plan", target("wxid_a")); ding.set("plan", target("cidAbCd1234"));
+    ding.applySelection = () => { throw Error("broken"); };
+    await main.command("take back");
+    expect([main.plan().targets, side.plan().targets]).toEqual([{}, {}]);
+
+    let gone = 0;
+    ding.stop = async () => { throw Error("stuck"); };
+    await main.shutDown(() => { gone++; }, 1000);
+    expect(gone).toBe(1);
+  } finally { console.error = error; main.stopping = true; ding.db.close(); }
 });
 
 test("with nothing to end the service exits at once", () => {
@@ -79,4 +110,14 @@ test("paused in one app is paused for those without on-call; an unknown app coun
   expect(everythingPaused(env)).toBeTrue();
   expect([chatApp("wechat"), chatApp("lark"), chatApp("telegram"), chatApp(undefined)]).toEqual(["wechat", "lark", "lark", "lark"]);
   expect(CHAT_APPS).toEqual(["lark", "wechat", "dingtalk"]);
+});
+
+test("where each app stands: waiting for an approval is told apart, and what is unclear keeps the last answer", async () => {
+  main.others.push(side);
+  let lark = async (): Promise<{ state: "signin" }> => ({ state: "signin" });
+  const ask = { lark: () => lark(), wechat: async () => ({ state: "approval" as const, how: "An administrator has to allow it" }) };
+  expect(await standings(main, ask)).toEqual([{ app: "lark", connected: false, state: "signin" }, { app: "wechat", connected: false, state: "approval", how: "An administrator has to allow it" }]);
+  lark = async () => { throw Error("timeout"); };
+  expect((await standings(main, ask))[0]).toEqual({ app: "lark", connected: false, state: "signin", unclear: true } as never);
+  expect(await standings(main, { other: async () => { throw Error("timeout"); } })).toEqual([{ app: "other", connected: false, state: "unclear" }]);
 });

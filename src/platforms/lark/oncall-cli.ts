@@ -31,7 +31,7 @@ import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import type { PartyActions } from "./oncall-absent.ts";
-import { followApps, withApps } from "../oncall-apps.ts";
+import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
@@ -51,6 +51,11 @@ export const loginItem = (argv: readonly string[], at: { cwd: string; path: stri
   "<key>EnvironmentVariables</key><dict><key>PATH</key>" + xml(at.path) + "<key>SHIKIGAMI_HOME</key>" + xml(join(at.dir, "..")) +
   "</dict><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>" +
   "<key>StandardErrorPath</key>" + xml(join(at.dir, "error.log")) + "</dict></plist>";
+/** Where the service works when nobody chose a project: the App starts this in no folder of the user's. */
+export function preparedIn(cwd: string, home = homedir()): string {
+  const { dir } = projectOf(cwd);
+  return existsSync(join(dir, ".git")) ? dir : home;
+}
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -121,8 +126,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   }
   if (!op || op === "status")
     return console.log(JSON.stringify(await desk.details()));
-  if (op === "install" || op === "uninstall") {
+  if (op === "install" || op === "uninstall" || op === "prepare") {
     if (process.platform !== "darwin") throw Error(t.mac);
+    if (op === "prepare" && rest.length > 0) throw Error("prepare");
     if (rest.length !== 0 && (rest[0] !== "drill" || rest.length !== 4))
       throw Error("install [drill ou_peer oc_direct oc_group]");
     if (
@@ -144,7 +150,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       execFileSync("/bin/launchctl", a, { stdio: "pipe" });
     if (op === "uninstall") {
       if (!existsSync(plist)) return;
-      await desk.command("off");
+      await desk.standDown();
       desk.set("generation", Date.now());
       try {
         launch("bootout", domain + "/" + label);
@@ -164,7 +170,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const drill = rest.length
       ? { peer: rest[1]!, direct: rest[2]!, group: rest[3]! }
       : undefined;
-    await desk.configure(drill);
+    if (op === "prepare") {
+      // One that is installed keeps its file, with the folder and the PATH it was set up with.
+      desk.prepare();
+      if (existsSync(plist)) {
+        if (!receiverRunning()) try { launch("bootstrap", domain, plist); } catch { launch("kickstart", domain + "/" + label); }
+        return console.log(t.prepared);
+      }
+    } else await desk.configure(drill);
     const rex = [
       Bun.which("rex"),
       "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
@@ -176,15 +189,16 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       ...(rex ? ["supervise", rex] : ["serve"]),
     ];
     // Not a worktree, which goes when its branch is merged.
-    const content = loginItem(argv, { cwd: projectOf(process.cwd()).dir, path: process.env.PATH || "/usr/bin:/bin", dir: home() });
+    const content = loginItem(argv, { cwd: op === "prepare" ? preparedIn(process.cwd()) : projectOf(process.cwd()).dir, path: process.env.PATH || "/usr/bin:/bin", dir: home() });
     mkdirSync(dir, { recursive: true });
     writeFileSync(plist, content, { mode: 0o600 });
     try {
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(t.installed);
+    return console.log(op === "prepare" ? t.prepared : t.installed);
   }
+  if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);
@@ -225,7 +239,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
-    const other = hours === undefined && !flag("--user") && desk.plan() !== undefined && "to" in goesTo(desk, place, plain[0]!, about);
+    const other = hours === undefined && !flag("--user") && !!desk.plan() && "to" in goesTo(desk, place, plain[0]!, about);
     const why = instead(desk, owner, plain[0]!, { other, readOnly: flag("--read-only"), changes: flag("--changes"), single: flag("--single"), blocked: flag("--blocked"), final: final !== undefined, mandate: hours !== undefined });
     if (why) throw Error(why);
     if (hours !== undefined) {

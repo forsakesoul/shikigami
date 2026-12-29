@@ -142,6 +142,11 @@ func newIsland(m *Model, all *memory) *Island {
 	}
 }
 
+// waits tells whether a request needs the user now. Also what was left undone
+// under a free hand does, unlike on the Overview: that cannot be undone, and
+// nobody else will decide it.
+func waits(a desk.Ask) bool { return !a.Calm && a.WaitsFor == "" && a.Later.IsZero() }
+
 // matters is what waits: what stands still first, then the requests.
 func (x *Island) matters() (out []matter) {
 	m := x.m
@@ -159,9 +164,7 @@ func (x *Island) matters() (out []matter) {
 		out = append(out, matter{key: "halted:" + b.ID + b.Text, halted: b})
 	}
 	for _, a := range m.snap.Get().Asks {
-		// Also what was left undone under a free hand, unlike the Overview: that
-		// cannot be undone, and nobody else will decide it.
-		if a.Calm || a.WaitsFor != "" || !a.Later.IsZero() {
+		if !waits(a) {
 			continue
 		}
 		out = append(out, matter{key: "ask:" + a.ID, ask: a})

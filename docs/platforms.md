@@ -12,7 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | no | [chosen chats](oncall.md#wechat), macOS | no | no | no | no |
+| [On call](oncall.md) | yes | [direct chats, beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | no | no | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | reading only  | public reads only |
 
@@ -48,7 +48,7 @@ Your organization's admin has to allow the DingTalk CLI first; dws is still in i
 - **DingTalk's "sent by AI" badge follows Shikigami's setting for AI marks**, which is off by default. An `--ai-tag` of your own has no effect.
 - **Your own messages** are recognized by one you sent through Shikigami, or by the directory entry with your userId. With neither, the log says that a reply you type yourself may wake a session.
 
-The adapter follows the dws message contract (`im.message-list.v1`) and the 1.0.73 command schema. Todo output fields are not documented, so [`normalize.ts`](../src/platforms/dingtalk/normalize.ts) accepts the spellings seen so far. The maintainers have not run it against a real DingTalk account. A user has tried dws 1.0.74 in a personal organization: send, watch and status work, events of direct chats and an internal group arrive within a second, and one's own messages come as events too. Not tried yet: external groups, reconnecting after the network was gone, how a message looks without the badge, whether the same key really prevents a second message, and reading a direct chat by its conversation id. If a task is missed, please report what `dws todo +get-my-tasks --format json` prints, with private content removed. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
+The adapter follows the dws message contract (`im.message-list.v1`) and the 1.0.73 command schema. Todo output fields are not documented, so [`normalize.ts`](../src/platforms/dingtalk/normalize.ts) accepts the spellings seen so far. The maintainers have not run it against a real DingTalk account. A user has tried dws 1.0.74 in a personal organization: send, watch and status work, events of direct chats and an internal group arrive within a second, and one's own messages come as events too. Not tried yet: external groups, reconnecting after the network was gone, how a message looks without the badge, whether the same key really prevents a second message, reading a direct chat by its conversation id, and all of [on-call](oncall.md#dingtalk). If a task is missed, please report what `dws todo +get-my-tasks --format json` prints, with private content removed. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
 
 ## WeChat
 

@@ -227,7 +227,7 @@ async function audience(desk: Desk, [kind, name, ...more]: string[]): Promise<Au
 }
 /** "oncall memory". main: the Lark desk, where the user answers. */
 export async function memory(desk: Desk, args: string[], main: Desk, session?: () => string, now = Date.now()): Promise<void> {
-  if (!main.plan() || !desk.plan()) throw Error("On-call is not set up");
+  if (!main.isSetUp() || !desk.plan()) throw Error("On-call is not set up");
   settleReleases(main, desk);
   const [op, what, ...to] = args, root = desk.notes();
   if (op === undefined) return console.log(JSON.stringify({ installed: root !== null, notes: releases(desk).map((r) => ({ id: r.id, note: named(r), to: r.to === "colleagues" ? r.to : { [r.to.scope]: r.to.name }, ...(r.state === "asked" ? { "waits for the user": r.ask } : {}), ...(r.used ? { "last used": new Date(r.used.at).toISOString(), in: r.used.name } : {}) })) }));
