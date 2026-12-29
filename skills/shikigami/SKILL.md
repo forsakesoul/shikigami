@@ -286,7 +286,7 @@ shikigami lark oncall act '<what you do now, and why>' --undo '<how to take it b
 shikigami lark oncall ask --final '<what cannot be undone>' '<what you want to do, its effect>'       # the rest: note it, leave it
 ```
 
-- The user does not want questions. `--final` sends them nothing: it is in their summary at 9:00 and 21:00. Do not do it, do
+- The user does not want questions. `--final` shows on their Mac and is in their summary at 9:00 and 21:00. Do not do it, do
   not wait for it, and do not ask in another way. Look for a way that can be undone (switch off, not delete; copy first),
   else go on with the rest. If they say yes, that wakes you.
 - Undone means everything is back as it was. Deleting data, spending, revoking or replacing a key in use: always `--final`. In doubt: `--final`.

@@ -48,8 +48,10 @@ export type Ask = {
   readOnly?: boolean;
   /** What of it cannot be undone, in the session's words. */
   final?: string;
-  /** Left undone while the user gives sessions a free hand: no message, it is in the next summary. */
+  /** Left undone while the user gives sessions a free hand: a notification on the Mac, and in Lark only the next summary. */
   left?: boolean;
+  /** The Mac was given a notification for one that was left. */
+  seen?: true;
   /** The permission check of the session's own host stopped it. */
   blocked?: boolean;
   /** A question without hurry: no message and no notification, only on the list, after the others. */
@@ -228,6 +230,14 @@ async function showFirst(desk: Desk, ids: string[], at: number, again = false): 
     }
   }).immediate();
   if (decide !== "off" && !alive(desk)) await startApp(desk, at).catch(() => {});
+}
+/** What cannot be undone waits for nobody but the user, so the Mac says so at once, also with a free hand: once for each. */
+async function showLeft(desk: Desk, at: number): Promise<void> {
+  if (choice(desk).decide === "off") return;
+  const fresh = openAsks(desk).filter((a) => a.left && !a.later && !a.seen);
+  if (fresh.length === 0) return;
+  desk.db.transaction(() => { for (const { id } of fresh) { const now = desk.get<Ask>("ask:" + id)!; if (now.state === "open") { save(desk, { ...now, seen: true }); raise(desk, notice(id, at)); } } }).immediate();
+  if (!alive(desk) && (await desk.present().catch(() => false))) await startApp(desk, at);
 }
 /** Sends to Lark what nobody answered at the Mac. No second notification. */
 async function sendLate(desk: Desk, at: number): Promise<void> {
@@ -467,6 +477,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   if (me) await sendLate(desk, at).catch(() => {}); // next look
   if (me) await sendPool(desk, at).catch(() => {});
   if (me) await askAgain(desk, at).catch(() => {});
+  if (me) await showLeft(desk, at).catch(() => {}); // next look
   const summary = await digest(desk, at, openAsks(desk).filter((a) => a.left && !a.shown && !a.later)).catch(() => undefined);
   if (summary) for (const [i, { id }] of summary.left.entries()) { const a = desk.get<Ask>("ask:" + id)!; save(desk, { ...a, shown: [{ id: summary.message, n: i + 1 }] }); }
   const waiting = openAsks(desk).filter((a) => a.message !== undefined && !over(a));
