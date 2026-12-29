@@ -8,6 +8,7 @@ import { Desk, receiverRunning } from "./oncall.ts";
 import { asleep, dropDrafts, heldDrafts, hold, tellStop } from "./oncall-ask.ts";
 import { clear, tell } from "./notify.ts";
 import { exec } from "./oncall-jump.ts";
+import { copy } from "./oncall-view.ts";
 import { fresh, freshMessages, openClaude, type FreshDeps } from "./fresh.ts";
 import { clearDesks, deskMessages, lay as layDesk, plan as planDesk, tellGrown, trusted } from "./desk.ts";
 import { startOf } from "./reopen.ts";
@@ -234,7 +235,9 @@ export function larkWake(lang: Locale): WakeCli {
 }
 
 export function larkHelp(words: string[], lang: Locale): string {
-  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : larkMessages(lang).usage;
+  const L = larkMessages(lang).usage;
+  if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami lark oncall "))!.trim() + "\n\n" + copy[lang].help;
+  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
 }
 
 export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
