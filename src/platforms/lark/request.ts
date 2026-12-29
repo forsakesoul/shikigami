@@ -21,6 +21,9 @@ export function requestHits(text: string): string[] {
 
 /** Something that runs is stopped, closed, blocked or deleted. */
 const HALT = /(?:停|关|删|封|挡|禁|断)(?:掉|了|一下|下|住|用|除|开|吧|权限|(?=[，。！!,.\s]|$))|下掉|下线|停用|禁用|关闭|删除|吊销|作废|撤销|拦掉|拦住|清掉|清空|\b(?:stop|shut down|turn off|switch off|disable|delete|remove|revoke|block|drop|take down)\b|(?:止め|停止し|削除し|消し|無効にし|閉じ|遮断し)て|(?<!\p{L})(?:det[eé]n|para|apaga|cierra|borra|elimina|desactiva|revoca|bloquea)(?:l[oa]s?)?(?!\p{L})/iu;
+/** Words that only contain one of these: a gateway (网关), a switch (开关), to judge (判断). 网关 is two words in 把内网关了. */
+const NOT_HALT = /(?<![内外公专把])网关|网网关|开关|海关|相关|(?:有关|无关|过关|机关|难关)(?![掉了闭停上一下吧住])|停车|判断|诊断|推断|打断|不断|果断/gu;
+const bare = (s: string): string => s.replace(NOT_HALT, "□");
 /** Said to somebody, as something to do now or something they may do. */
 const DO_IT = /麻烦|帮|请|先|直接|把|可以|吧|就行|尽快|马上|赶紧|都|@|你|您|\b(?:please|can you|could you|go ahead|you can|you may|let's|just)\b|ください|もらえ|いいです|お願い|(?<!\p{L})(?:por favor|puedes|pod[eé]is|ya)(?!\p{L})/iu;
 /** Not to do it, already done, one's own work, somebody else's doing, or a question. */
@@ -36,7 +39,7 @@ const SHARED = /服务|进程|后端|接口|密钥|秘钥|规则|账号|帐号|�
 /** More than deleting: also stopped, closed, blocked, taken back. */
 const OTHER_HALT = /停|关|封|挡|禁|断|下线|下架|下掉|吊销|作废|撤销|拦|\b(?:stop|shut|turn off|switch off|disable|revoke|block|take down)\b/iu;
 function ownDevice(part: string, all: string): boolean {
-  if (SHARED.test(part) || OTHER_HALT.test(part)) return false;
+  if (SHARED.test(part) || OTHER_HALT.test(bare(part))) return false;
   if (LOCAL_FILE.test(part)) return true;
   // The app or the phone may be named in another part. Then nothing shared may be named anywhere: it could be that.
   const near = (re: RegExp) => re.test(part) || (!SHARED.test(all) && re.test(all));
@@ -46,7 +49,7 @@ function ownDevice(part: string, all: string): boolean {
 /** "You can switch it off", "delete that one": wrong by a detail, it breaks something that is in use. */
 export function haltHits(text: string): string[] {
   const all = text.normalize("NFC");
-  return [...new Set(all.split(/[，。；！？,;!?\n]+|\.(?=\s|$)/u).map((x) => x.trim()).filter((x, i, a) => HALT.test(x) && (DO_IT.test(x) || (i > 0 && /@|麻烦|帮|please/i.test(a[i - 1]!))) && !NOT_THAT.test(x) && !ownDevice(x, all)).map((x) => x.slice(0, 60)))];
+  return [...new Set(all.split(/[，。；！？,;!?\n]+|\.(?=\s|$)/u).map((x) => x.trim()).filter((x, i, a) => HALT.test(bare(x)) && (DO_IT.test(x) || (i > 0 && /@|麻烦|帮|please/i.test(a[i - 1]!))) && !NOT_THAT.test(bare(x)) && !ownDevice(x, all)).map((x) => x.slice(0, 60)))];
 }
 
 /** A person the user answers to, going by what the user confirmed about them. */

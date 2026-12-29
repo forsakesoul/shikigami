@@ -50,7 +50,10 @@ const VERSION = 1;
 type Row = { id: string; agent: Agent; path: string; size: number; mtime: number; at: number; dir: string; title: string; first: string; entry: string; typed: number; replies: number; last: number };
 type Marks = { pins: Set<string>; tabs: Map<string, string> };
 /** What some lines of a transcript say. */
-type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[]; now?: Partial<Record<"summary" | "status" | "prompt", { text: string; at: number }>> };
+type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[]; now?: Partial<Record<"summary" | "status" | "prompt", { text: string; at: number }>>;
+  /** Claude Code's own check stopped a step of it, and nothing was typed since. `said`: its words after that. `went`: how
+   * many steps went well later. `status`: what it says of itself at the end. */
+  denied?: { at: number; said: string; went: number; status?: string } };
 
 const oneLine = (s: string) => [...s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim()].slice(0, 80).join("");
 const words = (content: unknown): string => typeof content === "string" ? content
@@ -79,7 +82,11 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
   // Most of a transcript is the output of tools: cheap to skip, dear to parse.
   const head = line.toString("latin1", 0, 400);
   if (head.startsWith('{"type":"') && !/^\{"type":"(custom-title|ai-title|agent-name|user|assistant)"/.test(head)) return;
-  if (line.includes('"toolUseResult"') || line.includes('"type":"tool_result"')) return;
+  if (line.includes('"toolUseResult"') || line.includes('"type":"tool_result"')) {
+    if (!line.includes('"toolDenialKind":"automode-blocked"')) { if (into.denied) into.denied.went++; return; }
+    try { const d = JSON.parse(line.toString("utf8")); if (!d.isSidechain && d.toolDenialKind === "automode-blocked") into.denied = { at: Date.parse(d.timestamp) || 0, said: "", went: 0 }; } catch { /* not a whole line */ }
+    return;
+  }
   let o: any;
   try { o = JSON.parse(line.toString("utf8")); } catch { return; }
   if (o.type === "custom-title" && typeof o.customTitle === "string") { into.title = o.customTitle; return; }
@@ -96,10 +103,15 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
   const at = Date.parse(o.timestamp), said = words(o.message?.content).trim();
   if (o.type === "assistant") {
     into.replies++;
-    if (said) { into.text.push(said); statusIn(said, at || 0, into); }
+    if (said) {
+      into.text.push(said);
+      statusIn(said, at || 0, into);
+      if (into.denied) { into.denied.said = flat(said.replace(/^\[ocs-status:.*$/gm, "")) || into.denied.said; into.denied.status = [...said.matchAll(/^\[ocs-status: ?([a-z-]+)\]/gm)].at(-1)?.[1]; }
+    }
   } else {
     if (!byHand(o)) return;
     into.typed++;
+    into.denied = undefined; // they know, and said what they think
     if (said) {
       into.text.push(said);
       const text = sentence(said);
@@ -293,7 +305,7 @@ export class History {
   private missed = new Map<string, number>();
   /** What a session does now, by its ID, the start of it or its OCS address (claude-1a2b3c4d). Only the end of its
    * transcript is read, then what was added, at most every 15 seconds. Undefined: no such session. */
-  doing(ref: string, now = Date.now()): Doing | undefined {
+  doing(ref: string, now = Date.now(), fresh = false): Doing | undefined {
     let hits = this.find(ref);
     const id = ref.trim().toLowerCase().replace(/^(claude|codex)-/, "");
     if (hits.length === 0 && /^[0-9a-f]{8}[0-9a-f-]*$/.test(id) && now - (this.missed.get(id) ?? 0) >= LOOK_AGAIN) {
@@ -307,7 +319,7 @@ export class History {
     let end = this.ends.get(p.id);
     try {
       const f = statSync(path), mtime = Math.trunc(f.mtimeMs);
-      if (!end || ((end.size !== f.size || end.mtime !== mtime) && now - end.read >= AGAIN)) {
+      if (!end || ((end.size !== f.size || end.mtime !== mtime) && (fresh || now - end.read >= AGAIN))) {
         const fd = openSync(path, "r"), folder = basename(dirname(path)), old = end !== undefined && end.to <= f.size && f.size - end.to <= RECENT.at(-1)! ? end : undefined;
         let got: Found = old?.got ?? { typed: 0, replies: 0, text: [] }, to = old?.to ?? 0;
         const read = (from: number) => { for (const { line, end: at } of lines(fd, from, f.size)) { if (p.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got); got.text.length = 0; to = at; } };
@@ -326,6 +338,14 @@ export class History {
     // A name given a moment ago is not in the list yet.
     const tab = (this.db.query("select name from tabs where id=?").get(p.id) as { name: string } | null)?.name, title = (!readable(tab ?? "") && readable(oneLine(got.title ?? ""))) || p.title;
     return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined };
+  }
+
+  /** What a session that is at rest wants to do and may not: only the user's own words in its tab let it go on. One that
+   * found another way, or says it is done, does not wait. */
+  blocked(id: string, now = Date.now()): { text: string; at: number } | undefined {
+    const d = this.doing(id, now, true) && this.ends.get(id)?.got.denied;
+    if (!d || d.said === "" || d.status === "done" || (d.status !== "needs-user" && d.went > 3)) return undefined;
+    return { text: redact(d.said).text, at: d.at };
   }
 
   /** When the user last typed something in it, in ms; 0 when the end of its transcript does not tell. */

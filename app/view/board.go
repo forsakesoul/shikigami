@@ -1,0 +1,98 @@
+package view
+
+import (
+	"fmt"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
+)
+
+// waiting is how many things wait for the user's word.
+func (m *Model) waiting() int {
+	x := m.snap.Get()
+	return len(due(x.Asks)) + len(x.Blocked)
+}
+
+// halted is a session that the AI's own check stopped. It is answered in its
+// tab and nowhere else: this must not become a way around that check.
+func (m *Model) halted(b desk.Halted) {
+	ui.Row().Style(row).Children(func() {
+		glyph(icons.Hand, toneWait, 32)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Gap(6)).Children(func() {
+				ui.Text(m.T.Board.Stopped(b.Name)).Style(strong, oneLine)
+				ui.Text(m.ago(b.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
+			})
+			ui.Text(b.Text).Style(small, s.MaxLines(2))
+		})
+		button(m.T.GoTo, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}) }).Label(m.T.GoTo + " " + b.Name)
+	})
+}
+
+// boardRows is how many show before the user asks for all.
+const boardRows = 5
+
+// board is what is not finished, whatever waits longest first.
+func (m *Model) board() {
+	t, whole := m.T.Board, ui.NewSignal(false)
+	of := func() []desk.Pending { return m.snap.Get().Board }
+	shown := func() []desk.Pending {
+		l := of()
+		if whole.Get() {
+			return l
+		}
+		return l[:min(boardRows, len(l))]
+	}
+	key := func(x desk.Pending) string {
+		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered)
+	}
+	ui.Show(func() bool { return len(of()) > 0 }, func() {
+		section(t.Title, func() {
+			ui.For(shown, key, func(x desk.Pending) {
+				between(func() bool { l := shown(); return len(l) == 0 || key(l[0]) == key(x) })
+				m.pending(x)
+			})
+			ui.Show(func() bool { return !whole.Get() && len(of()) > boardRows }, func() {
+				line()
+				ui.Row().Style(s.Padding(6, 10)).Children(func() {
+					button(func() string { return t.More(len(of()) - boardRows) }, nil, bare, func() { whole.Set(true) })
+				})
+			})
+		})
+	})
+}
+
+func (m *Model) pending(x desk.Pending) {
+	t := m.T.Board
+	icon, look := icons.Hourglass, toneQuiet
+	switch {
+	case x.Answered:
+		icon, look = icons.MessageCircle, toneGood
+	case x.Waits == "me":
+		look = toneWait
+	case x.Waits == "":
+		icon, look = icons.SquareTerminal, toneAccent
+	}
+	ui.Row().Style(row).Children(func() {
+		glyph(icon, look, 32)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(x.What).Style(strong, oneLine)
+			ui.Text(func() string {
+				next := ""
+				if x.Next != "" {
+					next = t.Next(x.Next)
+				}
+				return dotted(t.Waits(x), m.ago(x.Since)(), x.From, next)
+			}).Style(small, oneLine)
+		})
+		if x.ID != "" {
+			iconButton(icons.Check, t.Tick+" "+x.What, func() { m.Do(desk.Action{Do: desk.Tick, ID: x.ID, Name: x.What}) }).Disabled(m.locked)
+		}
+		if x.Session != "" {
+			button(m.T.GoTo, nil, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: x.Session, Name: x.From}) }).Label(m.T.GoTo + " " + x.From)
+		}
+	})
+}

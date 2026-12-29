@@ -57,6 +57,7 @@ var ja = Text{
 	Douyin: douyinJa,
 	Net:    netJa,
 	Round:  roundJa,
+	Board:  boardJa,
 	Dates:  datesJa,
 	Notify: notifyJa,
 	Calm:   calmJa,

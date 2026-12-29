@@ -16,6 +16,7 @@ import { Desk, home, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
 import { ask, asked, drop, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
+import { board } from "./board.ts";
 import { delegate } from "./oncall-delegate.ts";
 import { askThem, begin, goesTo } from "./oncall-deputy.ts";
 import { keepPlace } from "../../place.ts";
@@ -197,6 +198,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);
+  if (op === "board") return board(desk, rest, session);
   if (op === "delegate") return delegate(desk, rest, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "start") {
     if (rest.length !== 1) throw Error("start <id>, right before you begin with what oncall ask was about");

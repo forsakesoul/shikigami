@@ -209,6 +209,22 @@ shikigami lark oncall away 'Karl' off                               # back early
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
 
+## What is in hand
+
+What is open across sessions stands in one list, outside of all of them. If you coordinate others, or take over from a session,
+read it first. Note what will wait for somebody longer than this round; the user fills in nothing and sees it in the Mac app.
+
+```sh
+shikigami lark oncall board                       # --by person, --json
+shikigami lark oncall board add '<what>' --waits me|<name> --next '<what comes then>' [--chat <oc_chat>] [--session <address>]
+shikigami lark oncall board set <id> --waits '<name>'   # an empty value removes one
+shikigami lark oncall board done <id>             # as soon as it is
+```
+
+- Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves: do not add those.
+- One line in the user's language that they understand without you. No secrets, nothing said in confidence.
+- Tick off what you wrote when it is done. An old line that is no longer true is worse than none.
+
 ## When the user has to decide
 
 Looking things up, running tests and changing code on your own branch need no question: just do them, without

@@ -274,6 +274,23 @@ Nothing rings and nothing is sent. The questions are on the Overview of the Mac 
 
 A session has ten of them at most, takes one back with `oncall ask --drop <id>` when it is settled, and is told when one got no answer for two weeks. What needs your approval is still asked as above.
 
+### What is in hand
+
+With several sessions at work, who is waiting for whom is easily lost when it is only in each session, and gone when one is replaced. Shikigami keeps what is not finished in one place: what it is, which session has it, whom it waits for, since when, and what comes next. The Overview of the Mac app shows it under **In hand**, what waits longest first.
+
+```sh
+shikigami lark oncall board                       # all of it; --by person groups it
+shikigami lark oncall board add 'Check the fields' --waits Nora --next 'then change the script' --chat oc_xxx
+shikigami lark oncall board set 0b1e --waits me   # now it waits for you
+shikigami lark oncall board done 0b1e
+```
+
+- **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
+- What a session wrote, the session ticks off; you can too, with ✓ in the app. One with `--chat` says when they have answered there.
+- It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
+
+**Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
+
 ## Notifications
 
 Everything Shikigami tells you by itself is of one of three kinds. The Mac app shows it; without the app, decisions and faults go to Lark.

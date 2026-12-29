@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
+import { items, put } from "../src/platforms/lark/board.ts";
 import { openAsks, toChat } from "../src/platforms/lark/oncall-ask.ts";
 import type { Paused } from "../src/platforms/lark/oncall-controls.ts";
 import { facts, setTag } from "../src/platforms/lark/know.ts";
@@ -67,7 +68,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -669,4 +670,15 @@ test("a direct chat in which a session waits for an answer is in the list with t
   expect(left).toEqual([]);
   expect(await confirm(q!.question)).toMatchObject({ ok: {} });
   expect(left).toEqual([["oc_nora", "claude-d"]]);
+});
+
+test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {
+  const item = put(desk, undefined, { what: "对字段", owner: "claude-aaaaaaaa", waits: "小林", next: "改脚本" }, now - 60_000);
+  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }] });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  await s.lookAtSessions();
+  expect(s.state()).toMatchObject({ board: [{ id: item.id, what: "对字段", waits: "小林", next: "改脚本" }], blocked: [{ id: "x1", name: "对账", text: "想在测试环境跑一次" }] });
+  expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
+  expect(items(desk)).toEqual([]);
+  expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });
 });
