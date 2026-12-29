@@ -9,6 +9,7 @@ import { decide, openAsks, pollAsks } from "../src/platforms/lark/oncall-ask.ts"
 import { handoverPrompt, note, openHandovers, say } from "../src/platforms/lark/oncall-session.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { notices } from "../src/platforms/lark/notify.ts";
+import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
@@ -773,4 +774,20 @@ test("an answer is not sent once the user has written there themselves, and one 
   for (let i = 0; i < 8; i++) await wechat.round(desk);
   await answers(desk);
   expect(told.at(-1)).toContain("没发出去");
+});
+
+test("for dates covered chats and groups are read, but only those used lately", async () => {
+  const source = deskSource(desk, wechat), since = Date.now() - 3_600_000, read = () => source.read(since, new AbortController().signal, []);
+  expect(await read()).toEqual([]);
+  expect(calls).toEqual([]); // nobody covered
+  await wechat.command("cover 小林");
+  await wechat.command("接管群 登录联调");
+  wechat.api.wrote("我查一下");
+  history = [row(3, "周五三点开会"), row(2, "我查一下", true), row(1, "好", true)];
+  const got = (await read())!;
+  expect(got.filter((m) => m.chat === LIN).map((m) => [m.text, m.mine, m.known, m.aside ?? false])).toEqual([["周五三点开会", false, true, false], ["我查一下", true, false, true], ["好", true, false, false]]);
+  // In a group nobody is known for being there.
+  expect(got.filter((m) => m.chat === GROUP).map((m) => [m.where, m.direct, m.known])[0]).toEqual(["登录联调", false, false]);
+  wechat.api.lately = async () => new Set([GROUP]);
+  expect((await read())!.some((m) => m.chat === LIN)).toBeFalse();
 });

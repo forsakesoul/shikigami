@@ -17,7 +17,7 @@ import { selfCommand } from "../../idle.ts";
 import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
-import { CHAT_APPS, chatApp, detectLang, localeOf } from "../../i18n.ts";
+import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { program } from "../../brew.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
@@ -109,7 +109,8 @@ export interface MailRound {
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
   view(): object | undefined;
-  act(verb: string, id: string, text: string, locale: Locale): ReturnType<Accounts["act"]>;
+  /** apps: those that are connected. */
+  act(verb: string, id: string, text: string, locale: Locale, apps?: ChatApp[]): ReturnType<Accounts["act"]>;
 }
 /** The daily reports (docs/oncall.md). Handed in like the accounts, and the same for a paired phone. */
 export interface DailyPage {
@@ -632,7 +633,7 @@ export class AppSession {
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
-    return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale"))));
+    return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale")), this.desks.filter((d) => d.plan()).map((d) => d.app)));
   }
   /** What came of a button: done, or a question first. */
   private settle(got: Awaited<ReturnType<Accounts["act"]>>): Asked | undefined {
