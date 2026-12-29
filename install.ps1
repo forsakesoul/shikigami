@@ -22,12 +22,21 @@ function Expand-ShikiBinary([string]$Path, [string]$Name, [string]$Destination) 
     return $true
   } finally { $ZipFile.Dispose() }
 }
+# Virus scanners hold a program for a moment after it was written or first run.
+function Move-ShikiFile([string]$From, [string]$To) {
+  for ($Left = 40; ; $Left--) {
+    try { Move-Item -LiteralPath $From -Destination $To -ErrorAction Stop; return } catch {
+      if ($Left -le 0) { throw }
+      Start-Sleep -Milliseconds 500
+    }
+  }
+}
 # Windows does not overwrite a program that runs, but lets it be renamed.
 function Set-ShikiBinary([string]$New, [string]$Target) {
   $Backup = "$Target.old-$([guid]::NewGuid())"
-  if (Test-Path -LiteralPath $Target) { Move-Item -LiteralPath $Target -Destination $Backup }
-  try { Move-Item -LiteralPath $New -Destination $Target } catch {
-    if (Test-Path -LiteralPath $Backup) { Move-Item -LiteralPath $Backup -Destination $Target }
+  if (Test-Path -LiteralPath $Target) { Move-ShikiFile $Target $Backup }
+  try { Move-ShikiFile $New $Target } catch {
+    if (Test-Path -LiteralPath $Backup) { Move-ShikiFile $Backup $Target }
     throw
   }
 }
