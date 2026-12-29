@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,6 +30,17 @@ func (m *Model) appSection() {
 	})
 }
 
+// listed is the chat apps in the order of the user's language.
+func (m *Model) listed() []desk.Connection {
+	place := func(c desk.Connection) int {
+		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
+			return i
+		}
+		return len(m.T.Apps.Order)
+	}
+	return slices.SortedStableFunc(slices.Values(m.snap.Get().Apps), func(a, b desk.Connection) int { return place(a) - place(b) })
+}
+
 // risk is what somebody has to know before they try WeChat. It is told when
 // they ask for WeChat, since most of them will not.
 type risk struct{ asked, known *ui.Signal[bool] }
@@ -35,8 +48,8 @@ type risk struct{ asked, known *ui.Signal[bool] }
 // appRows are the chat apps. With a risk, the guide to WeChat opens only once
 // the user said that they know it.
 func (m *Model) appRows(r *risk) {
-	ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
-		between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
+	ui.For(m.listed, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+		between(func() bool { l := m.listed(); return len(l) == 0 || l[0].App == c.App })
 		m.appRow(c.App, r)
 	})
 }
@@ -62,6 +75,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				return c.How
 			}
 			return t.SignedOut
+		case c.Connected && c.State == "trouble":
+			return c.How
 		case c.Connected && (app == desk.Lark && x.All || app == desk.WeChat && x.WeChatAll):
 			return t.OnAll
 		case c.Connected:
@@ -92,10 +107,20 @@ func (m *Model) appRow(app desk.App, r *risk) {
 	}
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, App: app}) } }
 	ui.Row().Style(row, s.Gap(12)).Children(func() {
-		ui.DynamicOn(func() bool { return now().Connected }, func(on bool) {
-			if on {
+		ui.DynamicOn(func() string {
+			if c := now(); c.Connected && c.State == "trouble" {
+				return "trouble"
+			} else if c.Connected {
+				return "on"
+			}
+			return ""
+		}, func(k string) {
+			switch k {
+			case "trouble":
+				glyph(icons.CircleAlert, toneWait, 32)
+			case "on":
 				glyph(icons.Check, toneGood, 32)
-			} else {
+			default:
 				glyph(icons.Plus, toneQuiet, 32)
 			}
 		})
@@ -106,7 +131,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		ui.DynamicOn(func() string {
 			c := now()
 			switch {
-			case c.Connected && c.State != "signin":
+			case c.Connected && c.State != "signin" && c.State != "trouble":
 				return ""
 			case c.Connected && app == desk.Lark:
 				return "retry"

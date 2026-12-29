@@ -9,6 +9,7 @@ import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, stamp, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { platformDir } from "../../wake.ts";
 import type { Goes } from "../oncall-gate.ts";
+import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { DINGTALK_CHAT, DINGTALK_CHAT_RE, DINGTALK_MESSAGE_RE, dingtalkChatSource } from "./chat.ts";
 import { deepFind, dwsPath, dwsRunner, listOf, parseDws } from "./dws.ts";
@@ -142,6 +143,7 @@ export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env)
     binary: (env) => dwsPath(env),
     runner: (bin, env) => dwsRunner(bin, env),
     selfIds: async (run) => ({ user: (await selfIds(run, env)).user }),
+    ...closedSessions("dingtalk", lang),
     listen: listenDingtalk,
     may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: DINGTALK_CHAT, lang, me: async () => (await selfIds(c.run, env)).user ?? [] }, env),
     send: (run, kind, args) => send(run, kind, args, lang, env),

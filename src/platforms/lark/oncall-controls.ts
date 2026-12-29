@@ -231,7 +231,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       return undefined;
     }
     case "leave":
-      if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined || !desk.party?.leave(act.chat, act.owner)) throw Error("Expired");
+      if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined || !desk.leaveChat(act.chat, act.owner)) throw Error("Expired");
       if (p.excluded.includes(act.chat)) desk.mute(act.chat, act.name, false);
       return undefined;
     case "mute": desk.mute(act.chat, act.name, true); return undefined;

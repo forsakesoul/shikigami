@@ -198,8 +198,8 @@ test("a note to oneself changes it, and says what", () => {
 });
 
 test("nothing that an AI wrote may deny it", () => {
-  for (const s of ["我不是 AI", "哈哈我不是机器人", "我是真人", "这边不是自动回复", "I'm not a bot", "This is not an AI", "I am a real person", "AIではありません", "No soy un bot"]) expect([s, deniesAi(s)]).toEqual([s, true]);
-  for (const s of ["这个功能不是 AI 做的", "我不是很懂 AI", "我不是程序员", "机器人那个需求我看下", "It is not a robot arm issue, it is the belt", "I'm not sure the bot is up", "AIの件、確認します"]) expect([s, deniesAi(s)]).toEqual([s, false]);
+  for (const s of ["我不是 AI", "哈哈我不是机器人", "我是真人", "这边不是自动回复", "I'm not a bot", "This is not an AI", "I am a real person", "Haha, I’m real 😂 Should I wait longer?", "nope, real person here", "I'm real.", "AIではありません", "No soy un bot"]) expect([s, deniesAi(s)]).toEqual([s, true]);
+  for (const s of ["这个功能不是 AI 做的", "我不是很懂 AI", "我不是程序员", "机器人那个需求我看下", "It is not a robot arm issue, it is the belt", "I'm not sure the bot is up", "I'm real busy today", "I'm really sorry", "is a real person here?", "AIの件、確認します"]) expect([s, deniesAi(s)]).toEqual([s, false]);
 });
 
 // Every place that hands a message to an app. A new one fails here until it goes through src/mark.ts, or is listed as
@@ -207,7 +207,7 @@ test("nothing that an AI wrote may deny it", () => {
 const SENDS = /"\+messages-(?:send|reply)"|"send-(?:chat|person)"|"chat\.postMessage|"message", "send"|run\(\["(?:send|reply)"|\["email", kind|\.sendText\(|="send"\]/;
 const MARKED: Record<string, number> = {
   "platforms/dingtalk/cli.ts": 1, "platforms/dingtalk/tasks.ts": 1, "platforms/douyin/desk.ts": 1, "platforms/lark/cli.ts": 1, "platforms/lark/cover.ts": 2, "platforms/lark/handover.ts": 1, "platforms/lark/asked-of-me.ts": 1, "platforms/lark/oncall-api.ts": 4,
-  "platforms/lark/oncall-deputy.ts": 1, "platforms/lark/party/cli.ts": 6, "platforms/lark/tasks.ts": 1, "platforms/mail/cli.ts": 1, "platforms/oncall-dingtalk.ts": 1, "platforms/oncall-wechat.ts": 1, "platforms/slack/cli.ts": 3,
+  "platforms/lark/oncall-deputy.ts": 1, "platforms/lark/party/cli.ts": 6, "platforms/lark/tasks.ts": 1, "platforms/mail/cli.ts": 1, "platforms/oncall-dingtalk.ts": 1, "platforms/oncall-slack.ts": 1, "platforms/oncall-wechat.ts": 1, "platforms/slack/cli.ts": 3,
   "platforms/telegram/cli.ts": 1, "platforms/wechat/cli.ts": 1, "platforms/x/cli.ts": 1,
 };
 /** To the user themselves, in their own chat; or no sending at all. service.ts hands over to the tasks.ts of each app. */

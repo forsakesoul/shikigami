@@ -3,7 +3,9 @@ import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
-import { WAKE_SPEC, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import type { Goes } from "../oncall-gate.ts";
+import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_MESSAGE_RE, SLACK_TS_RE, SLACK_USER_RE, slackChatSource, slackId, slackJson, slackRunner, slackTokenPath, splitSlackId, tsPosition } from "./chat.ts";
 
@@ -12,12 +14,12 @@ export const SLACK_SPEC = WAKE_SPEC;
 const names = {
   id: "slack", name: { en: "Slack", zh: "Slack", ja: "Slack", es: "Slack" }, cli: "slack-token",
   install: {
-    en: "save a user token (xoxp-…) of your own internal Slack app to ~/.config/shikigami/slack-token with mode 600 (docs/platforms.md, \"Slack\")",
-    zh: "把你自己的 Slack 内部应用的用户 token（xoxp-…）存到 ~/.config/shikigami/slack-token，权限 600，见 docs/platforms.zh-CN.md 的 Slack 一节",
-    ja: "自分の Slack 内部アプリのユーザートークン（xoxp-…）を ~/.config/shikigami/slack-token に権限 600 で保存してください。docs/platforms.md の Slack を参照",
-    es: "guarda un token de usuario (xoxp-…) de tu propia app interna de Slack en ~/.config/shikigami/slack-token con permisos 600; ver Slack en docs/platforms.md",
+    en: "connect Slack with an app of your own: shikigami slack connect (docs/platforms.md, \"Slack\")",
+    zh: "先用你自己的 Slack 应用连接：shikigami slack connect，见 docs/platforms.zh-CN.md 的 Slack 一节",
+    ja: "自分の Slack アプリで接続してください: shikigami slack connect。docs/platforms.md の Slack を参照",
+    es: "conecta Slack con una app tuya: shikigami slack connect; ver Slack en docs/platforms.md",
   },
-  login: { en: "(umask 077; pbpaste > ~/.config/shikigami/slack-token) with a new user token copied", zh: "(umask 077; pbpaste > ~/.config/shikigami/slack-token)（先复制新的用户 token）", ja: "(umask 077; pbpaste > ~/.config/shikigami/slack-token)（先に新しいユーザートークンをコピー）", es: "(umask 077; pbpaste > ~/.config/shikigami/slack-token) con un token de usuario nuevo copiado" },
+  login: { en: "shikigami slack connect", zh: "shikigami slack connect", ja: "shikigami slack connect", es: "shikigami slack connect" },
   idHint: {
     en: "a Slack message id: <channel>/<ts>, e.g. C0123ABCD/1712345678.123456",
     zh: " Slack 消息号（<channel>/<ts>，例如 C0123ABCD/1712345678.123456）",
@@ -46,6 +48,17 @@ export function sendFlags(args: string[], T = sendMessages(detectLang())): { ok:
     i++;
   }
   return { ok: true, flags, dryRun };
+}
+
+/** Where a send or a reply goes, without sending. A direct chat that is not there yet is not made. */
+export async function goes(run: CliRun, kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const parsed = sendFlags([...args]), flags = parsed.ok ? parsed.flags : new Map<string, string>(), text = flags.get("text") ?? "";
+  if (kind === "reply") { const to = splitSlackId(flags.get("reply-to") ?? ""); return { ...(to ? { chat: to.chat } : {}), text }; }
+  const chat = flags.get("channel"), person = flags.get("user");
+  if (chat !== undefined) return { chat, text };
+  if (person === undefined || !SLACK_USER_RE.test(person)) return { text };
+  const r = slackJson(await run(["conversations.open", "users=" + person, "prevent_creation=true", "return_im=true"])), id = r.ok ? (r.value.channel as { id?: unknown } | undefined)?.id : undefined;
+  return { person, ...(typeof id === "string" && SLACK_CHAT_RE.test(id) ? { chat: id } : {}), text };
 }
 
 /**
@@ -112,10 +125,18 @@ export function slackWake(lang: Locale): WakeCli {
     binary: (env) => slackTokenPath(env),
     runner: (tokenFile) => slackRunner(tokenFile),
     selfIds,
+    ...closedSessions("slack", lang),
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: SLACK_CHAT, lang, me: async () => { const { user } = await selfIds(c.run); return user ? [user] : []; } }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }
 
-export function cmdSlack(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+export async function cmdSlack(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const op = parsed.positional[0] ?? "";
+  // With a flag it gets no word that it knows, and says how it is used.
+  if (["connect", "disconnect", "read"].includes(op)) return (await import("./setup.ts")).slackSetup(parsed.flags.size > 0 ? [] : parsed.positional, lang, env);
+  if (parsed.flags.size === 0) {
+    if (op === "oncall") return (await import("../oncall-slack.ts")).slackOncall(parsed.positional.slice(1), (explicit) => { const cli = slackWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
+  }
   return wakeCommand(slackWake(lang), parsed, env);
 }

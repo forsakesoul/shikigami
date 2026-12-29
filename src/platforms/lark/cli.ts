@@ -32,7 +32,7 @@ import {
 import { inRex, nameRexSession } from "../../rex.ts";
 import { readTabs, refreshTabs, rexBlockOf } from "./tabs.ts";
 import { recordSent } from "./sent-log.ts";
-import { styleCommand } from "./style.ts";
+import { larkStyle, styleCommand } from "./style.ts";
 import { installLarkHook, larkHookCommand, larkHookTargets, uninstallLarkHook } from "./hooks.ts";
 import { restedSince } from "../../live.ts";
 import type { AutostartPlan } from "../../lan-autostart.ts";
@@ -438,7 +438,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // An own message in the wake state got there by being registered, which only an agent's send does.
     const state = readState(env);
     const known = new Set([...party(state).sent, ...state.handled, ...state.watches.map((w) => w.id)]);
-    console.log(JSON.stringify(await styleCommand(rest, parsed.flags, lang, env, run, (await selfIds(run)).user, known), null, 1));
+    const me = (await selfIds(run)).user;
+    console.log(JSON.stringify(await styleCommand(rest, parsed.flags, lang, env, me === undefined ? undefined : larkStyle(run, me), known), null, 1));
     return;
   }
   if (sub === "handoff") {

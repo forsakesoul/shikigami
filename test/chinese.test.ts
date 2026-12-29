@@ -6,7 +6,7 @@ import { briefInput } from "../src/conversation-brief.ts";
 import type { Locale } from "../src/i18n.ts";
 import { tongue } from "../src/mark.ts";
 import { textHits } from "../src/platforms/lark/oncall-deputy.ts";
-import { chineseStyle } from "../src/reply-style.ts";
+import { styleFor } from "../src/reply-style.ts";
 
 const on = (l: Locale) => ({ locale: () => l }), none = { HOME: "/nonexistent", OCS_STOP_SLOP: "/nonexistent" };
 
@@ -44,6 +44,6 @@ test("what is written around it follows: the mark, the hints and the style", () 
   const brief = (...texts: string[]) => briefInput({ chat: "c", me: "me", group: false, history: texts.map((content) => ({ content, sender: { id: "peer" } })) });
   expect(brief("いつ届きますか", "至急")).toBeUndefined();
   expect(brief("什么时候发", "加急")).toBeDefined();
-  expect(chineseStyle("確認済")).toBe("");
-  expect(chineseStyle("把「お知らせ」改成公告")).not.toBe("");
+  expect(styleFor("確認済")).toBe("");
+  expect(styleFor("把「お知らせ」改成公告")).not.toBe("");
 });

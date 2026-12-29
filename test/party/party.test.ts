@@ -310,7 +310,7 @@ test("chat checker receives ordered history on stdin and requires IM3 support", 
   const { own: recent } = await recentTexts(async () => ({code:0,stderr:"",stdout:JSON.stringify({ok:true,data:{messages}})}), CHAT, "me");
   expect(await slopHits("新进展", env, recent.map(m => m.content!))).toEqual(["· IM3 重复预告：只说变化"]);
   expect(JSON.parse(await Bun.file(dir+"/prior").text())).toEqual(["2","3","4","5","6","7","8","9","10","11"]);
-  expect(await slopHits("this is very important", env)).toBeNull();
+  expect(await slopHits("this is very important", env)).toEqual([]); // src/english.ts looks at it, not the program
   expect(await slopHits("测试", { ...env, OCS_STOP_SLOP: dir + "/missing" })).toBeNull();
   writeFileSync(bin,"#!/bin/sh\necho '{}'\n");
   expect(await slopHits("测试",env)).toBeNull();

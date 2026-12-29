@@ -1,5 +1,5 @@
 // What the user set for a chat holds for sessions that write there with `shikigami wechat|dingtalk send`, with Lark never connected.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
@@ -7,6 +7,7 @@ import { setReview } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DINGTALK_CHAT } from "../src/platforms/dingtalk/chat.ts";
 import { gate } from "../src/platforms/oncall-gate.ts";
+import { SLACK_CHAT } from "../src/platforms/slack/chat.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { WECHAT_CHAT, WECHAT_SELF } from "../src/platforms/wechat/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -28,10 +29,18 @@ const APPS = [
     if (a[1] === "+chat-messages") return ok({ messages: own.map((m, i) => ({ messageId: "msg00000" + i, conversationId: "cidLin0123456789==", senderId: "openMe0001", text: m.text, messageType: "text", createTime: m.at })) });
     return { code: 1, stdout: "", stderr: "must not send" };
   } },
+  { app: "slack", P: SLACK_CHAT, chat: "D0FAKEZHOU", me: "U0FAKEME01", args: (text: string) => ["--user", "U0FAKEZHOU", "--text", text], run: async (a: readonly string[]) => {
+    calls.push(a.join(" "));
+    if (a[0] === "conversations.open") return a.includes("prevent_creation=true") ? ok(known ? { ok: true, channel: { id: "D0FAKEZHOU" } } : { ok: false, error: "channel_not_found" }) : { code: 1, stdout: "", stderr: "must not open" };
+    if (a[0] === "conversations.history") return ok({ ok: true, messages: own.map((m, i) => ({ type: "message", ts: (m.at / 1000).toFixed(3) + "00" + i, user: "U0FAKEME01", text: m.text })), has_more: false });
+    if (a[0] === "users.info") return ok({ ok: true, user: { id: "U0FAKEME01", name: "me" } });
+    return { code: 1, stdout: "", stderr: "must not send" };
+  } },
 ] as const;
 const kept = { home: process.env.SHIKIGAMI_HOME, ocs: process.env.OCS_HOME };
 let main: Desk, side: Desk;
 beforeEach(() => {
+  setSystemTime(NOW);
   process.env.SHIKIGAMI_HOME = tempDir("gate-home-");
   process.env.OCS_HOME = tempDir("gate-ocs-");
   own = []; known = true; calls = [];
@@ -42,6 +51,7 @@ beforeEach(() => {
   main.prepare();
 });
 afterEach(() => {
+  setSystemTime();
   main.db.close();
   for (const [k, v] of [["SHIKIGAMI_HOME", kept.home], ["OCS_HOME", kept.ocs]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
 });

@@ -1,4 +1,4 @@
-// What the user set for a chat also holds for a session that writes there with `shikigami wechat|dingtalk send`: a pause,
+// What the user set for a chat also holds for a session that writes there with `shikigami wechat|dingtalk|slack send`: a pause,
 // their own words a moment ago, and "show me first". Lark's groups have the same in lark/party/cli.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ type Read = (run: CliRun, kind: "send" | "reply", args: readonly string[]) => Pr
 const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   wechat: async () => (await import("./wechat/cli.ts")).goes,
   dingtalk: async () => (await import("./dingtalk/cli.ts")).goes,
+  slack: async () => (await import("./slack/cli.ts")).goes,
 };
 
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string }> = {
@@ -69,7 +70,7 @@ async function spoke(P: ChatPlatform, run: CliRun, me: readonly string[], chat: 
   if (!r.ok) return undefined; // then the send fails by itself, or it goes out as it did before
   const known = new Set(wrote(env, P.id));
   const own = r.value.messages.filter((m) => m.sender?.id !== undefined && me.includes(m.sender.id) && m.deleted !== true && m.msg_type !== "system");
-  const at = own.filter((m) => { const text = String(m.content ?? ""); return unmark(text) === text && !known.has(print(text)) && !ours(String(m.message_id), text); }).map((m) => Number(m.message_position)).filter((t) => t > now - REST_MS);
+  const at = own.filter((m) => { const text = String(m.content ?? ""); return unmark(text) === text && !known.has(print(text)) && !ours(String(m.message_id), text); }).map((m) => Number((m as { time?: number }).time ?? m.message_position)).filter((t) => t > now - REST_MS);
   return at.length > 0 ? Math.max(...at) : undefined;
 }
 

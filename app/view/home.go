@@ -55,7 +55,7 @@ func (m *Model) switches() {
 			line()
 		})
 		// It cannot be set up on a phone.
-		ui.Show(func() bool { return at().Douyin != nil && !onPhone }, func() {
+		ui.Show(func() bool { x := at().Douyin; return x != nil && !onPhone && (t.Douyin.Offer || len(x.Accounts) > 0) }, func() {
 			setting(t.Douyin.Name, func() string {
 				on, open := 0, 0
 				for _, a := range m.site().Accounts {
