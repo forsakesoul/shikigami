@@ -86,8 +86,12 @@ export interface Message {
   time?: number;
   /** Link that opens the message in the platform's app. */
   message_app_link?: string;
+  /** Emoji reactions people put on this message; at = milliseconds. Filled by `lookup` where ChatPlatform.reactions is set. */
+  reacted?: Reaction[];
   [key: string]: unknown;
 }
+
+export interface Reaction { by: string; emoji: string; at: number }
 
 /** A logged-in browser profile used to read what the API hides (`browser` in config.json). */
 export type BrowserSettings = { bin: string; profile: string; origin: string };
@@ -186,6 +190,8 @@ export interface ChatPlatform {
   positionsMayTie?: boolean;
   /** `lookup` gives the text of a message, so a wake can show what a reply quotes. */
   quotes?: boolean;
+  /** `lookup` returns Message.reacted: the poller wakes on new reactions in what it looks up anyway, without extra calls. */
+  reactions?: boolean;
   /** Whether a message fits a watch's conditions (Watch.match), for platforms that can watch for new messages and not
    * only for replies. The keys are the platform's own. */
   matches?(match: Readonly<Record<string, string>>, message: Message): boolean;

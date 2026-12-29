@@ -23,7 +23,7 @@ import { migrate } from "./migrate.ts";
 import { claudeContext, claudeMemory, turnOver } from "../../claude-context.ts";
 import type { Locale } from "../../i18n.ts";
 import { larkMessages } from "./i18n.ts";
-import { claimWatch, holder, isAuthError, messageTime, moveSenders, moveWatches, noteReader, passedTo, pollerLogPath, readState, updateState, wakeFor } from "../../wake.ts";
+import { claimWatch, holder, isAuthError, messageTime, moveSenders, moveWatches, noteReader, passedTo, pollerLogPath, readState, updateState, wakeFor, type PollDeps } from "../../wake.ts";
 import {
   CHAT_ID_RE, LARK_CHAT, LARK_SENDER, MESSAGE_ID_RE, THREAD_ID_RE, larkCliPath, larkCliRunner,
   LARK_DEFAULT_INTERVAL_S, chatName, larkHookContext, larkHookSends, parseLarkJson, type LarkIdentity, type LarkMessage, type LarkRun,
@@ -100,6 +100,12 @@ export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliv
   };
 }
 
+/** Without knowing who the user is their own reactions cannot be told apart; a paused chat waits. */
+export const allowReaction: NonNullable<PollDeps["allowReaction"]> = (state, watch, ids) => {
+  const me = [ids.user].flat()[0];
+  return !!me && !held(state, watch.chat, me);
+};
+
 /** Lark's part of the shared wake commands: lark-cli, agent party rounds and status lines. */
 export function larkWake(lang: Locale): WakeCli {
   const P = partyMessages(lang);
@@ -117,6 +123,7 @@ export function larkWake(lang: Locale): WakeCli {
     runner: (bin, env) => larkCliRunner(bin, env, 30_000),
     interval: LARK_DEFAULT_INTERVAL_S,
     selfIds,
+    allowReaction,
     allowWatch: (state,w,msg,ids)=>{
       const me=[ids.user].flat()[0];
       if(!me)return true;
