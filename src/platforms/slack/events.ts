@@ -1,6 +1,6 @@
 // Slack's message events over Socket Mode: a connection from here, so no public address is needed. Like DingTalk's they are
 // a doorbell. While reading is rationed (oncall-slack.ts) they also carry what was written, as long as the line never broke.
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { ANY, type TalkEars } from "../../wake-cli.ts";
 import type { CliRun } from "../types.ts";
 import { SLACK_CHAT_RE, slackJson } from "./chat.ts";
@@ -13,15 +13,20 @@ const READ_MS = 60_000;
 const LAG_MS = 2_000;
 const AGAIN_MS = [2_000, 10_000, 60_000, 300_000];
 const PING_MS = 30_000;
+/** An event may come this late, and what was written just when the line began may be missing. */
+const LATE_MS = 60_000, START_MS = 10_000;
 
 export interface SlackEars extends TalkEars {
   /** Has the line held since then? */
   unbroken(since: number): boolean;
+  /** Something was written at this time that no event told of. Where the line should have, it counts for nothing from then on, until the token changes. */
+  missed(at: number): boolean;
 }
 
-export function listenSlack(c: { /** With the App-Level Token. */ run: CliRun; tokenFile: string; team: string; ring: () => void; message: (event: Json) => void; log: (line: string) => void; now?: () => number; again?: readonly number[] }): SlackEars {
+export function listenSlack(c: { /** With the App-Level Token. */ run: CliRun; tokenFile: string; team: string; ring: () => void; message: (event: Json) => void; log: (line: string) => void; /** The line was found to miss messages, or there is a new token. */ deaf?: (on: boolean) => void; now?: () => number; again?: readonly number[] }): SlackEars {
   const now = c.now ?? Date.now, again = c.again ?? AGAIN_MS, heard = new Map<string, number>(), timers = new Set<ReturnType<typeof setTimeout>>();
-  let line: WebSocket | undefined, since: number | undefined, opening = false, stopped = false, wanted = false, failures = 0, nextAt = 0;
+  let line: WebSocket | undefined, since: number | undefined, opening = false, stopped = false, wanted = false, failures = 0, nextAt = 0, deaf = false, token = 0;
+  const tokenAt = () => { try { return statSync(c.tokenFile).mtimeMs; } catch { return 0; } };
 
   const later = (ms: number, f: () => void) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
   const event = (payload: Json) => {
@@ -48,7 +53,7 @@ export function listenSlack(c: { /** With the App-Level Token. */ run: CliRun; t
   /** old: the line that is about to be ended by Slack. The new one takes over before it goes. */
   const open = async (old?: WebSocket): Promise<void> => {
     if (stopped || opening || !wanted || (line !== undefined && line !== old) || (old === undefined && now() < nextAt)) return;
-    if (!existsSync(c.tokenFile)) return;
+    if (tokenAt() === 0) return;
     opening = true;
     try {
       const r = slackJson(await c.run(["apps.connections.open"]));
@@ -97,12 +102,33 @@ export function listenSlack(c: { /** With the App-Level Token. */ run: CliRun; t
   const closing = new Set<WebSocket>(), closers = new Set<ReturnType<typeof setTimeout>>();
 
   return {
-    follow() { wanted = true; void open().catch(() => { opening = false; }); },
+    follow() {
+      wanted = true;
+      const at = tokenAt();
+      if (at !== token) {
+        // Another token, or none any more: the line of the old one ends.
+        token = at;
+        failures = nextAt = 0;
+        deaf = false;
+        c.deaf?.(false);
+        const old = line;
+        line = since = undefined;
+        old?.close();
+      }
+      void open().catch(() => { opening = false; });
+    },
     rest(chat, read) {
       if ((heard.get(chat) ?? -Infinity) + LAG_MS > read) return false;
-      return line !== undefined && since !== undefined && read >= since && now() - read < READ_MS ? true : undefined;
+      return line !== undefined && !deaf && since !== undefined && read >= since && now() - read < READ_MS ? true : undefined;
     },
-    unbroken: (at) => line !== undefined && since !== undefined && since <= at,
+    unbroken: (at) => line !== undefined && !deaf && since !== undefined && since <= at,
+    missed(at) {
+      if (deaf || line === undefined || since === undefined || at < since + START_MS || at > now() - LATE_MS) return false;
+      deaf = true;
+      c.log("events: messages came without one, so chats are read as usual from now on");
+      c.deaf?.(true);
+      return true;
+    },
     async stop() {
       stopped = true;
       for (const t of [...timers, ...closers]) clearTimeout(t);

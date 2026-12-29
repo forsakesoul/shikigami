@@ -45,6 +45,8 @@ export abstract class TalkApi implements DeskApi {
   ears?: Pick<TalkEars, "rest">;
   /** What went out from here, with the id the app gave it. Kept by the desk. */
   sent: () => Sent[] = () => [];
+  /** Since when everybody is covered, 0 when not. Nothing older is answered. */
+  began: () => number = () => 0;
   wrote: (m: Sent) => void = () => {};
   /** The app's name in errors. */
   protected abstract title: string;
@@ -174,6 +176,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   constructor(public override api: A, dir: string,
     private listen?: Listen) {
     super(api, dir);
+    api.began = () => (this.plan() as ReturnType<Desk["plan"]> | undefined)?.allSince ?? 0;
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
