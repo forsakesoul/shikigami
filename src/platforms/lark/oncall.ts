@@ -184,6 +184,18 @@ export function receiverRunning(dir = home()): boolean {
   }
 }
 
+/** Notes how far a round got. A step that never comes back is not seen from outside: the heartbeat has its own timer (#232).
+ * It counts its own looks and not the time, so that a Mac that slept is no reason to start again. */
+export class Progress {
+  private looks = 0;
+  private where = "start";
+  constructor(private limit = 120) {}
+  at(where: string): void { this.where = where; this.looks = 0; }
+  /** The step it stands at, once it has not moved for all of the looks. */
+  look(): string | undefined { return ++this.looks === this.limit ? this.where : undefined; }
+}
+/** Said by the supervisor about a receiver that says nothing itself. */
+export const OVERDUE = "Heartbeat overdue", NO_ROUND = "No round finished";
 /** On-call cannot go on in this chat without the user. */
 const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || (status === "unread" && scope === "person");
 /** So many looks without Lark, some two minutes, before the user hears of it. */
@@ -367,6 +379,7 @@ export class Desk {
         now() - (this.get<number>("lastPoll") || 0) < 90000 &&
         !this.isDeaf(),
       deaf: this.isDeaf(),
+      stuck: this.get("stuck"),
       health,
       quiet: Object.fromEntries(rooms.filter((r) => r.status === "silent" && r.quiet).map((r) => [r.target.chat, r.quiet!])),
       notes: Object.fromEntries((this.db.query("select k,v from local where k like 'note:%'").all() as { k: string; v: string }[]).map((x) => [x.k.slice(5), JSON.parse(x.v) as string])),
@@ -1588,7 +1601,9 @@ export class Desk {
       targets.set(w.chat, target);
     }
   }
+  readonly progress = new Progress();
   async tick() {
+    this.progress.at("login");
     const p = this.plan();
     if (!p || !this.signedIn())
       throw Error((this.app === "lark" ? "Lark" : "WeChat") + " login changed");
@@ -1608,11 +1623,14 @@ export class Desk {
     }
     if (p.epoch !== this.plan().epoch) return;
     const targets = new Map(Object.values(p.targets).map((t) => [t.chat, t]));
+    this.progress.at("sessions");
     if (this.activeService && p.allSince && !this.trial()) await this.assignments(p, targets);
     let failure = "";
+    this.progress.at("stand-in");
     if (this.app === "lark" && !this.trial()) await this.standIn(p, targets).catch((error) => { failure = report(error); });
     const search = this.get<number>("search") || p.allSince;
     if (p.allSince && now() - search > 8000) {
+      this.progress.at("search");
       const end = Math.min(now(), search + 300000);
       const found = await this.api
         .discover(Math.max(p.allSince, search - 60000), end, this.get("drill"))
@@ -1654,6 +1672,7 @@ export class Desk {
     const work = async () => {
       while (queue.length && !this.stopping) {
         const t = queue.shift()!;
+        this.progress.at("chats");
         try {
           await this.scan(p, t);
           reached++;
@@ -1666,6 +1685,7 @@ export class Desk {
       }
     };
     await Promise.all([work(), work(), work()]);
+    this.progress.at("paused");
     await this.lookAtPaused(p).catch((error) => { failure ||= report(error); });
     // One chat that fails does not take the others off call.
     if (failure && reached) this.set("lastPoll", now());
@@ -1686,6 +1706,13 @@ export class Desk {
     this.event("", "poller-restarted");
     return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");
   }
+  /** Its heart beats, but no round ended for a while, and nothing says why. */
+  standsStill(): boolean {
+    const at = now(), error = this.get("error") || this.get("commandError");
+    return at - (this.get<number>("heartbeat") ?? 0) < 60_000 && at - (this.get<number>("lastPoll") ?? 0) >= 90_000 && (!error || error === OVERDUE || error === NO_ROUND);
+  }
+  /** Ends the receiver, which looks every second whether it is still the one. It is started again within seconds. */
+  restartReceiver(): void { this.set("pid", 0); }
   /** Reads nothing for minutes, which a restart or a short loss of the network does not explain. */
   isDeaf(): boolean {
     const since = this.get<number | null>("deaf");
@@ -1737,6 +1764,14 @@ export class Desk {
         process.exit(0);
     }, 1000);
     check.unref();
+    const watch = setInterval(() => {
+      const where = this.progress.look();
+      if (where === undefined) return;
+      this.set("stuck", { at: now(), where });
+      this.event("", "stuck", where);
+      process.exit(0); // the supervisor or launchd starts it again; a failure would leave its tab behind
+    }, 5000);
+    watch.unref();
     this.set("started", now());
     this.event("", "online");
     const bar = watchBar(this);
@@ -1797,6 +1832,7 @@ export class Desk {
         this.account = undefined;
         this.set("error", report(e));
       }
+      this.progress.at("rest");
       await Bun.sleep(
         errors
           ? Math.min(60000, 3000 * 2 ** errors)

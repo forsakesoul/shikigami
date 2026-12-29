@@ -12,7 +12,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
-import { Desk, home, receiverRunning } from "./oncall.ts";
+import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
 import { ask, asked, drop, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
@@ -109,7 +109,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         });
         if (result.status !== 0) throw Error(t.rexTab);
         await Bun.sleep(12000);
-      } else if (!state.online && !state.deaf) desk.set("error", "Heartbeat overdue");
+      } else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
     }
   }
