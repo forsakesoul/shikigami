@@ -176,7 +176,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin = cloneSite(c.Douyin)
-	c.Net, c.Dates = cloneNet(c.Net), cloneDates(c.Dates)
+	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
 	if c.AI != nil {
 		x := *c.AI
 		c.AI = &x
@@ -238,6 +238,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 	case desk.MailRound:
 		// Asked once, about the mailboxes it may read.
 		return mailbox, d.s.Mail.Round.Last.IsZero()
+	case desk.HandSend:
+		return d.noteOf(a.ID), true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
 	case desk.Cover:
@@ -492,6 +494,8 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
+	case desk.HandMake, desk.HandTo, desk.HandEdit, desk.HandSend:
+		return d.hand(a)
 	case desk.EndAway, desk.SeenAway:
 		if s.Away == nil {
 			return errGone

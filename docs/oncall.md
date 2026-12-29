@@ -422,6 +422,14 @@ While you are on leave:
 - **Other requests come to you together, once a day at 10:00**, and do not lapse. After your return they stay open for three more days. Pairing a phone and follow-ups that you noted yourself still ask at once.
 - **Messages sent for you start with "[on leave · AI reply]"**. Where Lark says that a chat is inside your company it is "[on leave until Jan 5 · AI reply]". People and chats that you set to no mark stay without one, and a text you approved still says so. Add "no mark" to the sentence if you do not want it.
 
+**A handover note** is written once the leave is agreed to and the card names somebody who decides. An AI you chose puts together what is open: the board, requests you have not answered, unfinished matters of the daily reports, follow-ups to come, and what your sessions said last. Private life and other apps are left out. The note is on the Overview of the Mac app, under **Handover note**, and you are told when it is ready.
+
+- **Nothing goes out unless you send it.** Each person has their own part and their own button. Pressing it shows the whole text first, and it goes out from your Lark in the direct chat once you agree. If you never look at it, nothing is sent; requests carry their own background anyway.
+- **Who gets what** follows the card and your usual settings, not the AI. Where the project of a matter is not clear, it is listed under "Not handed over": give it to somebody, or it waits for you. People who are on leave themselves in those days get nothing.
+- **What only you decide**, such as a production release, shows them no more than the title and that it waits until you are back.
+- **Edit** changes the words and the links; **Leave out** takes a matter off. Only https links that others could reach are taken, never a path on this Mac. Shikigami cannot tell whether they may open a link, so please check. Few links are found by themselves: the board and the daily report keep none.
+- Once a part is sent it cannot be changed there, and nothing is sent when you are back earlier: tell them yourself.
+
 It ends by itself after the last day, and your usual settings are as before. If you are back earlier, write "I'm back" to yourself, or press **End leave** on the Overview of the app or on the on-call tab.
 
 **Once you are back**, the Overview and the on-call tab have a part "While you were away": what others decided for you, who it was and whether it has begun, and what the sessions did by themselves, with how to undo it. What has not begun you can **Change to no**, and the session is told. What has begun cannot be changed there: tell that session. **Seen** puts the part away; it stays for a month at most. If the leave ended by itself, Lark reminds you once at 9:00, without saying what it was about.

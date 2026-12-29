@@ -39,6 +39,8 @@ import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
+import { followHandover } from "./handover.ts";
+import { asking } from "../../confined.ts";
 
 /** Ends the receiver on Windows and waits until it is gone. The task that would start it again was ended before. */
 async function ended(desk: Desk): Promise<boolean> {
@@ -109,6 +111,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followMail(desk);
     void followDates(desk);
     void followDaily(desk);
+    void followHandover(desk, asking());
     showScreen(desk);
     return serving;
   }

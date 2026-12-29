@@ -368,6 +368,8 @@ type Snapshot struct {
 	// Away is nil when the user is not on leave and there is nothing to look
 	// at from the last one.
 	Away *Away `json:"leave"`
+	// Handover is nil when there is nobody to hand over to.
+	Handover *Handover
 	// Decide is what the sessions of others ask the user.
 	Decide   []Dilemma
 	TrustAll bool

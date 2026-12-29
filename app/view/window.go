@@ -65,6 +65,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.people()
 						case pageDates:
 							m.planned()
+						case pageHandover:
+							m.handover()
 						case pageSettings:
 							m.settings()
 						default:
