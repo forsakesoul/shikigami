@@ -6,11 +6,13 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Desk } from "./oncall.ts";
+import { Several } from "./oncall-api.ts";
+import type { Target } from "./oncall-policy.ts";
 import type { LarkMessage } from "./chat.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
-import { appNamed, APPS, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
+import { appNamed, appOf, APPS, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
@@ -630,10 +632,22 @@ export function behindOf(list: readonly Fact[], traits: readonly Trait[], who: s
 }
 /** Nobody reports to somebody who left. */
 const without = (c: Card, gone: ReadonlyMap<string, Gone>): Card => { if (c.boss?.to === undefined || !gone.has(c.boss.to)) return c; const { boss: _gone, ...rest } = c; return rest; };
+const HOW = ". Duties read project · area · module (details), as far as known. Use it to judge whether this is for the owner to answer, and whom to name: the one whose project, area and module fit best. If nobody's do, do not guess. Do not recite it, and do not commit other people. ";
+/** Is this about somebody in Lark, or the user? What is noted about an account elsewhere stays there. */
+const inLark = (f: Fact): boolean => f.who === ME || appOf(f.who) === "lark";
+/** For a draft in another work app: what the user said about who does what among the people there. Without Lark also what the user does. */
+export function dutiesBeside(desk: Desk, app: AppName, about: string, now = Date.now()): string {
+  const { also } = projects(desk), alone = !desk.plan();
+  const list = usable(facts(desk), traitsIn(desk.db), now).filter(({ f, sure: yes }) => yes && f.kind === "role" && (f.who === ME ? alone : appOf(f.who) === app)).map(({ f }) => f).sort((a, b) => fit(b, about, also) - fit(a, about, also));
+  const out: string[] = [];
+  let used = 0;
+  for (const f of list) { const line = (f.who === ME ? "owner" : f.name) + ": " + phrase(f, "en"); if ((used += line.length) <= 1500) out.push(line); }
+  return out.length === 0 ? "" : "Confirmed by the owner, who does what: " + JSON.stringify(out) + HOW;
+}
 /** Background for a draft: who the other side is, then who does what. What the messages are about comes first, then the user and the writers. */
 export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.now(), about = ""): string {
   const { also } = projects(desk), rank = (f: Fact) => (f.who === ME ? 0 : writers.has(f.who) ? 1 : 2) - (f.kind === "role" ? 10 * fit(f, about, also) : 0);
-  const out: string[] = [], maybe: string[] = [], list = facts(desk), traits = traitsIn(desk.db), order = new Map(sure(desk).map((f, i) => [f.id, i])), gone = leftIn(desk.db), away = absent(desk.db);
+  const out: string[] = [], maybe: string[] = [], list = facts(desk).filter(inLark), traits = traitsIn(desk.db), order = new Map(sure(desk).map((f, i) => [f.id, i])), gone = leftIn(desk.db), away = absent(desk.db);
   const people = [ME, ...writers].flatMap((who) => { const { mention: _behind, ...c } = called(without(cardOf(traits, who, now), gone), list, traits, now), line = isEmpty(c) ? "" : cardLine(c, who === ME ? [] : tagsOf(list, who, now), "en"); return line === "" ? [] : [line]; }).slice(0, 8);
   let used = 0, more = 0;
   for (const { f, sure: yes } of usable(list, traits, now).filter(({ f }) => !gone.has(f.who) || (f.kind !== "role" && writers.has(f.who))).sort((a, b) => rank(a.f) - rank(b.f) || (order.get(a.f.id) ?? 1e6) - (order.get(b.f.id) ?? 1e6))) {
@@ -659,8 +673,7 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
     (Object.keys(speak).length === 0 ? "" : "What the owner calls these people when speaking about them to others; never write it to them: " + JSON.stringify(speak) + ". ") +
     (people.length === 0 ? "" : "The people here: " + JSON.stringify(people) + '. "probably" marks what was only read out of chats. In one office people talk in person: propose no call. Where they are not in one place, or it does not say, propose no visit and no meeting in person. Do not recite this. ') +
     (maybe.length === 0 ? "" : "Read out of chats more than once, not confirmed by the owner, so only probable: " + JSON.stringify(maybe) + ". Never state these as facts or name somebody on their account alone. ") +
-    (out.length === 0 ? "" : "Confirmed by the owner, who does what and how the owner writes: " + JSON.stringify(out) +
-    ". Duties read project · area · module (details), as far as known. Use it to judge whether this is for the owner to answer, and whom to name: the one whose project, area and module fit best. If nobody's do, do not guess. Do not recite it, and do not commit other people. ");
+    (out.length === 0 ? "" : "Confirmed by the owner, who does what and how the owner writes: " + JSON.stringify(out) + HOW);
 }
 
 /** What a tag does. asks: the user sees a request to such a person before it goes out. all: every message to them. */
@@ -826,6 +839,7 @@ export async function person(desk: Desk, name: string): Promise<[who: string, na
   // What the user, or others, call them.
   const nick = names.size === 0 ? meant(traitsIn(desk.db), name) : [];
   if (nick.length === 1) return [nick[0]!, cardOf(traitsIn(desk.db), nick[0]!).name];
+  if (!desk.plan()) return beside(desk, name.trim());
   try {
     const t = await desk.api.resolve("person", name.trim());
     return [t.peer!, t.name];
@@ -836,9 +850,21 @@ export async function person(desk: Desk, name: string): Promise<[who: string, na
       const r = await desk.api.get("im", "chat.members", "get", "--params", JSON.stringify({ chat_id: chat, member_id_type: "open_id", page_size: 100 })).catch(() => ({}));
       for (const m of (r.items ?? []) as { member_id?: string; name?: string }[]) if (m.member_id && m.name?.trim().toLowerCase() === name.trim().toLowerCase()) found.set(m.member_id, m.name);
     }
+    if (found.size === 0 && !(error instanceof Several)) return beside(desk, name.trim()).catch(() => { throw error; });
     if (found.size !== 1) throw error;
     return [...found][0]!;
   }
+}
+/** Without Lark: somebody in another app, first those whose chat is known here. */
+async function beside(desk: Desk, name: string): Promise<[string, string]> {
+  const is = (n: string) => n.trim().toLowerCase() === name.toLowerCase(), found = new Map<string, string>();
+  for (const d of desk.others) {
+    const p = d.plan() as { targets: Record<string, Target> } | undefined;
+    if (p) for (const t of [...Object.values(p.targets), ...d.rooms().map((r) => r.target)]) if (t.scope === "person" && is(t.name)) found.set(keyOf(d.app, t.peer ?? t.chat), t.name);
+  }
+  if (found.size === 0) for (const d of desk.others.filter((x) => x.plan())) try { const t = await d.api.resolve("person", name); found.set(keyOf(d.app, t.peer ?? t.chat), t.name); } catch { /* not there */ }
+  if (found.size !== 1) throw Error(found.size === 0 ? "Nobody of that name in the connected chat apps: use their full name there" : "Several people of that name: " + [...found.keys()].map((k) => appOf(k)).join(", "));
+  return [...found][0]!;
 }
 /** The flags for the parts, and what is left. */
 function flags(args: string[], allowed: readonly string[]): { parts: Partial<Record<Part | "text" | "title" | "team" | "reports-to" | "city" | "office" | "same-office" | "tone" | "call" | "mention" | "care" | "relation" | "met" | "about" | "app", string>>; rest: string[] } {
@@ -872,7 +898,7 @@ function add(desk: Desk, who: string, name: string, said: Duty, now: number): Fa
 }
 /** `oncall know`: for sessions. All that changes something passes on what the user said in the session. */
 export async function know(desk: Desk, args: string[], now = Date.now()): Promise<void> {
-  if (!desk.plan()) throw Error("On-call is not set up");
+  if (!desk.isSetUp()) throw Error("On-call is not set up");
   const lang = localeOf(desk.get("locale"));
   if (args[0] === "add") {
     const { parts, rest: [name, ...more] } = flags(args.slice(1), PARTS), placed = Object.keys(parts).length > 0;
@@ -916,6 +942,12 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     if (parts["same-office"] && !/^(?:yes|no)$/.test(parts["same-office"])) throw Error("--same-office takes yes or no");
     if (parts.care && !/^(?:ask|show)$/.test(parts.care)) throw Error("--care takes ask (requests wait for the user) or show (every message does)");
     const [who, shown] = await person(desk, rest[0]!), boss = parts["reports-to"]?.trim() ? await person(desk, parts["reports-to"]) : undefined;
+    if (who !== ME && appOf(who) !== "lark") {
+      const kept = ["city", "tone", "call", "mention", "care"] as const, no = Object.keys(parts).filter((p) => !(kept as readonly string[]).includes(p));
+      if (no.length > 0) throw Error("Only noted for people in Lark: " + no.join(", "));
+      desk.db.transaction(() => { for (const p of kept) if (parts[p] !== undefined) setApart(desk, who, shown, p, parts[p]!, now); })();
+      return console.log("Noted");
+    }
     const before = structuredClone(traitsIn(desk.db));
     try {
       for (const [flag, what] of Object.entries(names) as [keyof typeof names, What][]) if (parts[flag] !== undefined)

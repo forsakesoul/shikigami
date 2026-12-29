@@ -15,6 +15,7 @@ import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
+import { dutiesBeside } from "./lark/know.ts";
 import { study, STUDY_MS } from "./study.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
@@ -281,7 +282,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
   /** What the user noted about somebody, in the direct chat with them. */
-  override knows(t: Target): string { return this.main && t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : ""; }
+  override knows(t: Target, _writers?: ReadonlySet<string>, about = ""): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + dutiesBeside(this.main, this.app, about) : ""; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** Reads the chats of those the user named for it, beside the answers. */
   study(main: Desk): Promise<void> {

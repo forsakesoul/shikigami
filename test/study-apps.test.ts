@@ -8,14 +8,15 @@ import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
 import type { TalkDesk } from "../src/platforms/oncall-side.ts";
-import { forget } from "../src/platforms/lark/know.ts";
+import { background, dutiesBeside, forget, know } from "../src/platforms/lark/know.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const DAY = 86_400_000, ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
 /** Ten days of talk, one line of each a day; the read chats end up in asked. */
 let main: Desk, side: TalkDesk, asked: string[], prompts: string[], id = "";
-const lines = () => Array.from({ length: 20 }, (_, i) => ({ at: Date.now() - Math.floor(i / 2) * DAY - 1000 * (i + 1), mine: i % 2 === 0, text: "Fishing on Sunday? " + i }));
+const BASE = Date.now();
+const lines = () => Array.from({ length: 20 }, (_, i) => ({ at: BASE - Math.floor(i / 2) * DAY - 1000 * (i + 1), mine: i % 2 === 0, text: "Fishing on Sunday? " + i }));
 const MAKE = {
   dingtalk: { owner: "corp1:77", peer: "openLin0001", chat: "cidLin0123456789==", make: () => new DingtalkDesk(new DingtalkApi(async (args) => {
     if (args.slice(0, 3).join(" ") === "contact user get-self") return ok({ result: { userId: "77", openDingTalkId: "openMe0001", orgUserName: "Me" } });
@@ -65,6 +66,24 @@ for (const app of ["dingtalk", "slack"] as const) {
     expect(p.people[0]).toMatchObject({ talk: { ring: 1 }, sides: [{ learn: { on: true } }] });
     forget(main);
     expect([friends(main), apart(main.db), main.get("talk-" + app) ?? null]).toEqual([[], [], null]);
+  });
+  test(app + ": who does what is noted without Lark, by the name in that app, and answers there know it", async () => {
+    start();
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    await know(main, ["add", "Lin", "answers for stock", "--project", "Warehouse"]);
+    await know(main, ["add", "me", "--project", "Shop", "--area", "backend"]);
+    await know(main, ["set", "Lin", "--city", "Lisbon", "--tone", "brief"]);
+    expect(know(main, ["set", "Lin", "--title", "Head of stock"])).rejects.toThrow("Only noted for people in Lark: title");
+    expect(know(main, ["add", "Nobody Here", "sales"])).rejects.toThrow("connected chat apps");
+    const told = side.knows(target, new Set([peer]), "Who looks after the Warehouse?");
+    expect(told).toContain("Lin: Warehouse");
+    expect(told).toContain("owner: Shop");
+    expect(told).toContain("Lisbon");
+    // Another app, and Lark, do not get what belongs to an account here.
+    expect(dutiesBeside(main, app === "slack" ? "dingtalk" : "slack", "Warehouse")).not.toContain("Lin");
+    expect(background(main, new Set(["ou_x"]), Date.now(), "Warehouse")).not.toContain("Lin");
+    main.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
+    expect(dutiesBeside(main, app, "Shop")).not.toContain("owner:");
   });
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();
