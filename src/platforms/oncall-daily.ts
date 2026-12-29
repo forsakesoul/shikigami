@@ -10,7 +10,7 @@ import { History, projectOf } from "../sessions/history.ts";
 import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
-import { finish, finished, lines, unfinish, type Line } from "./lark/board.ts";
+import { finish, finished, items, lines, unfinish, type Line } from "./lark/board.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
@@ -87,7 +87,7 @@ export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owne
     if (text === "" || (x.chat !== undefined && !x.chat.startsWith("oc_"))) return [];
     // Once they have answered, it is the session's turn again.
     const waits = to ? to.people.map((p) => p.name).join(", ") : x.answered ? "" : x.waits ?? "";
-    return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}), ...(x.own && x.id ? { id: x.id } : {}) }];
+    return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}), ...(x.own && x.id ? { id: x.id, last: x.at } : {}) }];
   }).slice(0, 12);
 }
 /** Sessions that somebody works in, and what they did last. */
@@ -278,9 +278,11 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
     },
     mark(id, over) {
+      // It is the same item as on the board, where the sessions see it. One that cannot be put back there stays over.
+      const item = id.startsWith("b:") ? id.slice(2) : undefined;
+      if (item !== undefined && !over && ![...items(desk()), ...finished(desk())].some((x) => x.id === item)) return false;
       if (!mark(at(), id, over, now())) return false;
-      // It is the same item as on the board, where the sessions see it.
-      if (id.startsWith("b:")) { if (over) finish(desk(), id.slice(2), now()); else unfinish(desk(), id.slice(2)); }
+      if (item !== undefined) { if (over) finish(desk(), item, now()); else unfinish(desk(), item); }
       return true;
     },
     year(asked) {

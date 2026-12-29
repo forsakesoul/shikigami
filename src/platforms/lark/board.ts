@@ -16,7 +16,7 @@ export type Line = Item & { own: boolean; answered?: number };
 
 /** The same session, by its ID or by an address made of the start of it. */
 const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
-const KEY = "board:", OVER = "board-over:", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
+const KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
 const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
@@ -35,7 +35,10 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     const waits = pick(c.waits, old?.waits, 60), next = pick(c.next, old?.next, 200), chat = c.chat === undefined ? old?.chat : c.chat ?? undefined;
     if (chat !== undefined && !/^[\w@.:-]{1,100}$/.test(chat)) throw Error("Not the ID of a chat: --chat"); // kept as it is, to be compared
     let fresh = old?.id;
-    while (fresh === undefined || (!old && all.some((x) => x.id === fresh))) fresh = randomBytes(2).toString("hex");
+    // Reports of long ago still speak of an item by its ID, so none is given twice.
+    const used = new Set([...(desk.get<string[]>(USED) ?? []), ...all.map((x) => x.id), ...finished(desk).map((x) => x.id)]);
+    while (fresh === undefined || (!old && used.has(fresh))) fresh = randomBytes(2).toString("hex");
+    if (!old) desk.set(USED, [...used, fresh].slice(-30_000));
     const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at };
     desk.set(KEY + item.id, item);
     return item;
