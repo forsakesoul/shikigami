@@ -2,9 +2,13 @@
 
 English · [简体中文](oncall.zh-CN.md)
 
-Use v0.4.0 or later for priority routing and offline fallback. For a [new installation](../README.md#quick-start), run the installer first. From v0.2.0 or v0.3.0 run `shikigami upgrade`. For earlier versions, rerun the installer. Verify the version with `shikigami --version`.
+On-call answers your chats from your own account while you are away. Until you choose a chat it only stands by and answers nobody.
 
-If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes.
+**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal.
+
+## Set it up from a terminal
+
+If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
 After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
@@ -109,14 +113,14 @@ The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON
 
 **The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. It downloads the command, checks it, puts it into `~/.local/bin` and has the service run in the background. Then you choose a chat app, an AI and the chats, and on-call begins.
 
-- Lark is installed and signed in to in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
-- For WeChat the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
+- Lark is set up in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
+- If you choose WeChat, the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
 - New users get drafts first: a chat app that was just connected only writes drafts and sends nothing. After you switch to **Answer for me**, your choice stays.
 - You can close the window halfway and go on from there. Whoever set on-call up with the command sees none of this, and their trial switch is left alone.
 
 On a Mac, installing Shikigami anew with the command brings the app too and opens it. `SHIKIGAMI_INSTALL_APP=0` leaves it out. Over ssh, in CI and with an upgrade it does not come. If on-call runs without the app, Shikigami mentions the app once. `shikigami app install` installs it at any time, and `shikigami app no` keeps it from being mentioned.
 
-**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button installs its command line if it is missing and signs in, both in Terminal, and the next click connects it. For WeChat and DingTalk the button opens the guide. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
+**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button opens Terminal, installs its command line if it is missing and signs you in. The next click connects it. For WeChat and DingTalk the button opens the guide. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
@@ -597,7 +601,7 @@ Nothing changes until you tap. An unanswered reminder comes back after a day. Th
 
 Chinese examples include `式神 接管小林`, `式神 接管群 登录联调`, `式神 接管整个 IM`, `式神 接管状态` and `式神 我回来了`. The same phrases work after `shikigami lark oncall` in a terminal. Only commands from your own private self-chat control the receiver. Wait for confirmation before leaving: it takes a few seconds, or about 20 when that chat was quiet for an hour. A tap on a menu older than an hour takes as long.
 
-Send an ordinary message in a covered conversation to reclaim just that conversation. The receiver checks for new activity before sending, cancels a pending draft when you step in and leaves the chat on hold until explicitly covered again. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
+Write in a covered conversation yourself and on-call keeps quiet in just that one. The receiver checks for new activity before sending, cancels a pending draft when you step in and goes on five minutes after your last message. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
 
 ## Say that an AI wrote it
 

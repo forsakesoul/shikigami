@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [简体中文](platforms.zh-CN.md) · [Configuration](configuration.md)
 
-Shikigami reaches a chat or task service through an adapter in `src/platforms/<id>/`. Each adapter drives the service's own CLI, signed in as you (public X replies use your Chrome and private messages use OAuth, Slack and Telegram have none: their adapters call the Slack Web API with your user token, and Telegram's MTProto through [GramJS](https://github.com/gram-js/gramjs) as your account). Core code (engine, service, policy, wake) only sees the interfaces in [`src/platforms/types.ts`](../src/platforms/types.ts) and the registry in [`src/platforms/index.ts`](../src/platforms/index.ts).
+Shikigami reaches a chat or task service through an adapter in `src/platforms/<id>/`. Most adapters drive the service's own CLI, signed in as you. Slack and Telegram have no such CLI: Slack is reached through its Web API with your user token, and Telegram through [GramJS](https://github.com/gram-js/gramjs) as your account. On X, public replies use your Chrome and private messages use OAuth. Core code (engine, service, policy, wake) only sees the interfaces in [`src/platforms/types.ts`](../src/platforms/types.ts) and the registry in [`src/platforms/index.ts`](../src/platforms/index.ts).
 
 | | Lark | DingTalk | WeChat | Slack | Telegram | Mail | X |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 ## DingTalk
 
-Your organization's admin has to allow the DingTalk CLI first; dws is still in its co-creation phase. Sign in with `dws auth login`.
+Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Sign in with `dws auth login`.
 
 - **Sends ask for `--yes`.** dws refuses a send from a non-interactive shell without it, and the dws rules say to add it only after the user agreed. `shikigami dingtalk send|reply` passes your flags through and never adds `--yes` itself. The task engine uses dws' atomic commands, which need no confirmation.
 - **Todos have no description field.** A task created from a group question gets its description as the first comment.
