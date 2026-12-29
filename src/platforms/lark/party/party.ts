@@ -24,10 +24,11 @@ import type { DeskNote } from "../desk.ts";
 // count: there it stops only when agents have been answering each other with no person in between. The count is taken before
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
-import { lateLine, sentAt } from "../../../local-time.ts";
+import { lateLine, repeatLine, sentAt } from "../../../local-time.ts";
+import { handing, landed, markOut, told as repeated } from "../../../unsettled.ts";
 import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
-import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
+import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
 export const LOOP_LIMIT = 10;
 /** The most a group's own hourly limit can be: two agents answering each other still stop. */
@@ -825,10 +826,11 @@ async function pollAsks(deps: PartyPollDeps, self: string, report: PartyReport):
       return true;
     });
     if (!go) return;
+    markOut(env, LARK_CHAT, [key], ask.owner, note, ask.id, now());
     const code = await deps.deliver(ask.owner, note);
     const retry = code === null || code === 1;
     const done = updateState(env, (state) => {
-      state.inflight = state.inflight.filter((x) => x !== key);
+      landed(state, [key]);
       const attempts = retry ? (state.attempts[key] ?? 0) + 1 : MAX_ATTEMPTS;
       if (retry && attempts < MAX_ATTEMPTS) { state.attempts[key] = attempts; return false; }
       delete state.attempts[key];
@@ -894,12 +896,14 @@ async function withOrigins<T extends { message: LarkMessage }>(run: LarkRun, ite
 /** Same rules as watches: in flight before the dm, only exit 1 / no spawn retried, never resent. */
 async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = []): Promise<"done" | "retry"> {
   const keyOf = (m: LarkMessage) => "p:" + String(m.message_id) + "@" + member.chat;
-  // Already handed over, or in flight (a crashed poller's unknown outcome): never again.
+  // Already handed over: never again. Still in flight, also from a poller that was ended: read again until it is known what became of it.
+  let waits = false;
   const taken = updateState(deps.env, (state) => {
     if(party(state).members.find(m=>m.chat===member.chat)?.owner!==member.owner)return null;
     // Paused by the user: these are theirs. They only wrote something: keep them until the session goes on.
     const why=heldBy(state,member.chat,deps.selfUser!,deps.now());
     if(why!==undefined)return why==="rest"?null:[];
+    waits = all.some(({message:m}) => state.inflight.includes(keyOf(m)) && !state.handled.includes(keyOf(m)));
     const fresh = all.filter(({message:m}) => ![keyOf(m),String(m.message_id)].some(k=>state.handled.includes(k)||state.inflight.includes(k)));
     if(fresh.length && covered(state,member.chat,deps.selfUser!,deps.now()) && !member.owner.includes("@") && !["agy","cursor"].includes(member.owner.toLowerCase())){
       const health=control(state)?.health[member.chat];
@@ -914,7 +918,8 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     return fresh;
   });
   if(taken===null)return "retry";
-  if (taken.length === 0) return "done";
+  if (taken.length === 0) return waits ? "retry" : "done";
+  return handing(deps.env, LARK_CHAT, taken.map((x) => keyOf(x.message)), deps.log, async () => {
   const items = await withOrigins(deps.run, taken, listed);
   const keys = items.map((x) => keyOf(x.message));
   const ids = items.map((x) => String(x.message.message_id)).join(", ");
@@ -934,18 +939,22 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const open = items.filter((x) => x.message.sender_gone === undefined && !(typeof x.message.reply_to === "string" && ownClaim(deps, member, x.message.reply_to)));
   const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
-  const code = await deps.deliver(member.owner, partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message")), kept);
+  const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
+  // A long batch leaves older messages out of the note, never the last.
+  markOut(deps.env, LARK_CHAT, keys, member.owner, note, String(items.at(-1)!.message.message_id), deps.now());
+  const code = await deps.deliver(member.owner, note, kept);
   const retry = code === null || code === 1;
   const gaveUp = updateState(deps.env, (state) => {
-    state.inflight = state.inflight.filter((x) => !keys.includes(x));
+    landed(state, keys);
     if (retry) {
       const attempts = Math.max(...keys.map((k) => (state.attempts[k] ?? 0) + 1));
       for (const k of keys) state.attempts[k] = attempts;
       if (attempts < MAX_ATTEMPTS) return false;
     }
     for (const k of keys) delete state.attempts[k];
+    repeated(state, keys);
     state.handled.push(...keys,...items.map(x=>String(x.message.message_id)));
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
@@ -960,11 +969,12 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   if (!retry) {
     report.delivered++;
     deps.log("party: woke " + member.owner + " for " + ids + " in " + member.chat + " (dm exit " + String(code) + ")");
-    return "done";
+    return waits ? "retry" : "done";
   }
   report.failed++;
   deps.log("party: " + (gaveUp ? "gave up on " : "will retry ") + ids + " → " + member.owner + " (dm exit " + String(code) + ")");
   return gaveUp ? "done" : "retry";
+  });
 }
 
 function forgetChat(p: PartyState, chat: string): void {

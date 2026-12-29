@@ -229,7 +229,13 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
 An id is marked in flight before the dm runs. Exit 0, 2 (stored, wake failed) and 3 (stored, outcome
 unknown) and a dm timeout all count as handed over and are **never resent**. Only exit 1 (nothing
 stored) or a dm that never started is retried, at most 5 times, and the chat cursor does not move past
-it meanwhile. In-flight ids left by a crashed poller are treated as handed over.
+it meanwhile.
+
+A poller that is ended in the middle of a round loses nothing. The next one looks up what was in flight in
+the channel files of ocs on this computer: a wake that is stored there arrived, everything else goes out
+again. Where that cannot be told, for example for a session on another computer, the message goes out once
+more with a line that it may be a repetition. A reply that a session was sending is never sent twice. A
+delivery that takes more than a minute is named in the log.
 
 ### Identity
 

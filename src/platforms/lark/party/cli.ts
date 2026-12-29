@@ -7,8 +7,9 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 import { deniesAi } from "../../../mark.ts";
 import { isMarked, larkOut, setChatMark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
-import { absentAll, behindAll, caution, nearOf } from "../know.ts";
+import { absentAll, awayAll, behindAll, caution, nearOf } from "../know.ts";
 import { strands, strandText } from "../left.ts";
+import { leaveText, wroteLately, type Leave } from "../away.ts";
 import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
@@ -76,7 +77,7 @@ export function partyNoteText(lang: Locale): PartyNoteText {
 
 /** What each command takes. The only list: ../cli.ts leaves the flags of `party` to it. */
 export const PARTY_FLAGS: Record<string, string[]> = {
-  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now"], status: [], rules: [], label: [], acks: [], results: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
+  new: ["to", "with", "keep", "all", "bots", "from-app", "words"], join: ["allow-peer","takeover","to", "keep", "mention-only", "all", "bots", "from-app", "words"], announce: [], invite: ["with"], leave: [], send: ["reply-to", "topic", "ask", "check", "long", "need", "checked", "fix", "now", "anyway"], status: [], rules: [], label: [], acks: [], results: [], react: [], read: ["limit"], resume: [], limit: [], trust: [], list: ["json"],
 };
 
 /** `shikigami lark party …`: a Lark group to work through one issue, each person (and their agent) as themselves. */
@@ -410,6 +411,11 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   // Nobody is sent to somebody who left, unless the user has seen exactly this text.
   const gone = approvedReply ? [] : strands(body, absentAll(env));
   if (gone.length > 0) refusals.push(strandText(lang, gone));
+  // Somebody on leave is left alone, unless they write here themselves or the user wants it all the same.
+  const resting = approvedReply || parsed.flags.has("anyway") ? [] : awayAll(env).filter((l) => l.who !== me && others.some((u) => u.id === l.who));
+  const disturbed: Leave[] = [];
+  for (const l of resting) if ((await to(new Set([l.who]))) && !(await writesHere(run, chat, l))) disturbed.push(l);
+  if (disturbed.length > 0) refusals.push(leaveText(lang, disturbed));
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
   const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
@@ -627,6 +633,10 @@ async function topicOf(run: LarkRun, chat: string, id: string): Promise<boolean>
 }
 
 /** Did one of these people write the message this answers? Not known counts as yes: then the user looks first. */
+async function writesHere(run: LarkRun, chat: string, l: Leave): Promise<boolean> {
+  const listed = parseLarkJson(await run(["im", "+chat-messages-list", "--chat-id", chat, "--as", "user", "--order", "desc", "--page-size", "50", "--no-reactions", "--format", "json"]));
+  return listed.ok && wroteLately((listed.data.messages as LarkMessage[] | undefined) ?? [], l);
+}
 async function wroteIt(run: LarkRun, chat: string, id: string | undefined, people: ReadonlySet<string>): Promise<boolean> {
   if (id === undefined) return false;
   const found = parseLarkJson(await run(["im", "+messages-mget", "--as", "user", "--message-ids", id, "--format", "json"]));

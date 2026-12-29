@@ -51,8 +51,7 @@ export async function checkLeft(desk: Desk, now = Date.now()): Promise<boolean> 
 
 /** Somebody who left, with the names that can only mean them. */
 export interface Absent { who: string; name: string; names: string[] }
-export function absent(db: Database): Absent[] {
-  const gone = leftIn(db);
+export function absent(db: Database, gone: ReadonlyMap<string, Gone> = leftIn(db)): Absent[] {
   if (gone.size === 0) return [];
   const traits = traitsIn(db), talk = (db.query("select v from local where k='talk'").get() as { v: string } | null)?.v;
   const nicks = (list: typeof traits) => list.filter((t) => (t.what === "call" || t.what === "mention" || t.what === "aka") && t.state !== "no" && t.text !== PLAIN && (t.by === "said" || t.seen >= 2)).map((t) => t.text);

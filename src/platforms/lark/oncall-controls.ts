@@ -11,6 +11,7 @@ import { cancel, followList, move, otherTimes } from "./followup.ts";
 import { amend, facts, again, forget, judge, noted, projectNames, projects, sameProject, setReview, setRule, setTag, start, stop, type Fact, type Rule } from "./know.ts";
 import { areaName, key, projectKey, type Part } from "./duty.ts";
 import { leftIn } from "./left.ts";
+import { dayKey, endLeave, leaves, plus, setLeave } from "./away.ts";
 
 const PANEL_MS = 2 * 60_000;
 export const ROWS = 8;
@@ -43,6 +44,9 @@ export type Act =
   /** A follow-up: drop it, choose another time, or move it. `when` is read like the user's own words, such as "2026-12-24 09:00". */
   | { do: "follow"; what: "cancel" | "times"; id: string }
   | { do: "follow"; what: "move"; id: string; when: string }
+  /** Somebody's leave: it is over, choose its last day, or set that. */
+  | { do: "away"; what: "off" | "days"; who: string; name: string }
+  | { do: "away"; what: "until"; who: string; name: string; to: string }
   /** Learning who does what from the chats, and the user's word on what was learned. */
   | { do: "know"; what: "start" | "stop" | "forget" | "again" }
   | { do: "know"; what: "list"; by?: By }
@@ -74,6 +78,7 @@ export type Panel =
   | ({ kind: "duty"; fact: Fact; projects: string[]; areas: string[]; modules: string[]; at: number } & Place)
   | ({ kind: "merge"; project: string; others: string[]; at: number } & Place)
   | { kind: "times"; id: string; name: string; options: string[]; at: number }
+  | { kind: "away"; who: string; name: string; /** What was noted when it was opened. */ was?: { from: string; to: string }; options: string[]; at: number }
   | { kind: "tags"; from: number; at: number }
   | { kind: "person"; who: string; name: string; at: number }
   | { kind: "pick"; scope: "person" | "group"; trust?: boolean; tag?: boolean; items: Target[]; token?: string; at: number };
@@ -110,6 +115,14 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       const f = followList(desk, now).list.find((x) => x.id === act.id && x.state !== "done");
       if (!f) throw Error("Changed");
       return { kind: "times", id: f.id, name: f.name, options: otherTimes(f, now), at: now };
+    }
+    case "away": {
+      const l = leaves(desk.db, now).find((x) => x.who === act.who), today = dayKey(now);
+      if (act.what === "off") { if (!endLeave(desk, act.who)) throw Error("Changed"); return undefined; }
+      if (act.what === "until") { setLeave(desk, act.who, act.name, { from: l && l.from <= act.to ? l.from : today, to: act.to }, l?.why, now); return undefined; }
+      const base = l && l.to > today ? l.to : today, sunday = plus(today, (7 - new Date(now).getDay()) % 7);
+      const options = l ? [-2, -1, 1, 2, 3, 7].map((n) => plus(base, n)) : [today, plus(today, 1), plus(today, 2), sunday, plus(sunday, 7), plus(sunday, 14)];
+      return { kind: "away", who: act.who, name: act.name, ...(l ? { was: { from: l.from, to: l.to } } : {}), options: [...new Set(options)].filter((d) => d >= today && d >= (l?.from ?? "") && d !== l?.to).sort(), at: now };
     }
     case "pick": return { kind: "pick", scope: act.scope, ...(act.trust ? { trust: true } : {}), ...(act.tag ? { tag: true } : {}), ...(await page(desk, act.scope, undefined, act.trust, act.tag)), at: now };
     case "more": {

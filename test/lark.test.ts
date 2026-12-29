@@ -1,6 +1,6 @@
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { expect, test } from "bun:test";
-import { readState, registerWatch, routeChatMessage, pollOnce, settleInflight, updateState, isAuthError, type PollDeps } from "../src/wake.ts";
+import { readState, registerWatch, routeChatMessage, pollOnce, updateState, isAuthError, type PollDeps } from "../src/wake.ts";
 import { parseLarkJson, larkNote, larkTime, larkHookContext, isExternalChatError, EXTERNAL_CHAT_CODES, type LarkMessage, type LarkRun, type LarkWatch } from "../src/platforms/lark/chat.ts";
 import { installLarkHook, uninstallLarkHook } from "../src/platforms/lark/hooks.ts";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -122,16 +122,6 @@ test("poll: gives up after 5 failed attempts instead of looping forever", async 
   for (let i = 0; i < 7; i++) await pollOnce(deps);
   expect(woken).toHaveLength(5);
   expect(readState(env).handled).toContain("om_reply0001");
-});
-
-test("in-flight ids left by a crashed poller are not resent", async () => {
-  const { env, fake, woken, deps } = setup();
-  registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10 }, env, 1_000_000);
-  updateState(env, (s) => { s.inflight.push("om_reply0001"); });
-  settleInflight(env, () => {});
-  fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
-  await pollOnce(deps);
-  expect(woken).toHaveLength(0);
 });
 
 test("poll: replies inside a thread are read from the thread and answered in it", async () => {
