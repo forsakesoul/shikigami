@@ -1,5 +1,5 @@
 import { slopHits } from "../../chat-check.ts";
-import { sendingText } from "./sent-log.ts";
+import { inlineText } from "./sent-log.ts";
 import { investigation } from "./investigation.ts";
 import {refresh} from "./refresh.ts";
 import {oncall} from "./oncall-cli.ts";
@@ -255,7 +255,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   // `party` checks its own (PARTY_FLAGS): a second list here once refused --checked, which the check of a draft asks for.
   if (sub !== "party") for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
   if ((sub === "send" || sub === "reply") && (parsed.flags.has("check") || rest.includes("--check"))) {
-    const text = sendingText(["im", "+messages-send", ...rest]);
+    const text = inlineText(rest);
     if (!text) throw new Error("Use --check -- --text <draft> or --markdown <draft>");
     const notes: string[] = [];
     const hits = slopHits(text, env, [], {notes, adviceOnly: true});
@@ -502,7 +502,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const now = readState(env), before = party(now).members.flatMap((m) => m.former ?? []);
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
-    const draft = sendingText(["im", sub === "send" ? "+messages-send" : "+messages-reply", ...args]);
+    const draft = inlineText(args);
     if (draft && /\p{Script=Han}/u.test(draft)) {
       const notes: string[] = [];
       slopHits(draft, env, [], {notes, adviceOnly: true});
