@@ -57,7 +57,7 @@ func tools(scene Scene, lang string) *desk.Toolbox {
 	for _, t := range got.Tools {
 		y := t.Tool
 		y.ID, y.Latest, y.Source, y.State = t.Name, "1.4.0", "https://github.com/leeguooooo/"+t.Name, desk.ToolNone
-		if scene != Empty {
+		if scene != Empty && scene != Fresh {
 			switch y.ID {
 			case "iphone-use":
 				y.State, y.Step, y.Version = desk.ToolStep, "connect-phone", y.Latest
