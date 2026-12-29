@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { followups, note, type Followup } from "../src/platforms/lark/followup.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
@@ -318,4 +319,18 @@ test("a follow-up asks in the direct chat, and the answer ends it", async () => 
   await look(120_000);
   expect(f()).toMatchObject({ state: "done", result: "answered" });
   expect(sends()).toHaveLength(1);
+});
+
+test("for dates, a chat that Slack rationed away is read the next time, and what was written before is not lost", async () => {
+  await live();
+  await desk.command("cover Bob");
+  slack.add("Lunch on Friday at noon?");
+  slack.add("The report is due on Monday", BOB, DM2);
+  slack.rationed = true;
+  const source = deskSource(main, desk), stop = new AbortController().signal;
+  const first = (await source.read(T0 - 3_600_000, stop, []))!;
+  expect(first.map((m) => [m.text, m.where, m.by])).toEqual([["Lunch on Friday at noon?", "Ann", "slack:" + ANN]]);
+  later(11 * 60_000);
+  const next = (await source.read(Date.now() - 60_000, stop, []))!;
+  expect(next.map((m) => [m.text, m.where, m.late])).toEqual([["The report is due on Monday", "Bob", true]]);
 });

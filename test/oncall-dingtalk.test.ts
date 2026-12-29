@@ -1,11 +1,13 @@
 // On-call in DingTalk with a dws that is made up. What a real account does is listed in docs/platforms.md.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { away, leaves, setLeave } from "../src/platforms/lark/away.ts";
 import { byMessage, followList, followups, note, words, type Followup } from "../src/platforms/lark/followup.ts";
 import { setReview } from "../src/platforms/lark/know.ts";
 import { follow } from "../src/platforms/lark/oncall-policy.ts";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { link } from "../src/platforms/lark/people.ts";
 import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
@@ -427,4 +429,31 @@ test("for dates only covered chats are read, and what went out from here is told
   calls = [];
   expect(await read()).toEqual([]);
   expect(calls).toEqual([]);
+});
+
+test("somebody on leave is noted by name, also under a linked account, and a question to them waits until they are back", async () => {
+  byDay();
+  desk.main = main;
+  desk.ready(); desk.setTrial(false);
+  const log = console.log, out: string[] = [];
+  console.log = (x: string) => { out.push(x); };
+  try {
+    contacts = [{ userId: "u1", openDingTalkId: LIN, name: "Lin" }];
+    await away(main, ["Lin", "2026-12-29", "2027-01-05"], () => true, undefined, Date.now(), desk);
+    await away(main, ["Lin", "later", "who signs the invoice"], () => true, undefined, Date.now(), desk);
+  } finally { console.log = log; }
+  expect(out[0]).toContain("back on 2027-01-06");
+  expect(leaves(main.db)).toMatchObject([{ who: "dingtalk:" + LIN, name: "Lin", items: [{ text: "who signs the invoice" }] }]);
+  wish();
+  await later(60);
+  expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
+  main.db.run("delete from local where k like 'away:%'");
+  await later(5);
+  expect(noted().due).toBe(new Date(2026, 11, 29, 10, 10).getTime());
+  // Noted in Lark, and the user said that both accounts are one person.
+  link(main, { key: "ou_lin", app: "lark", name: "Lin" }, { key: "dingtalk:" + LIN, app: "dingtalk", name: "Lin" }, "said");
+  setLeave(main, "ou_lin", "Lin", { from: "2026-12-29", to: "2027-01-05" });
+  await later(5);
+  expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
+  expect(sends()).toEqual([]);
 });

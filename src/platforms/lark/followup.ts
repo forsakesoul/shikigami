@@ -11,7 +11,7 @@ import { NotSent, Several } from "./oncall-api.ts";
 import { appropriateLanguage, draftState, readable, type Follow, type Target } from "./oncall-policy.ts";
 import { ask, type Ask } from "./oncall-ask.ts";
 import { tell, type Say } from "./notify.ts";
-import { keyOf } from "./people.ts";
+import { appOf, keyOf } from "./people.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
@@ -127,9 +127,11 @@ export function whoLeft(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">
   return f.scope === "person" ? leftIn(desk.db).get(f.peer ?? "")?.name : absent(desk.db).find((a) => comesUp(f.wish, a))?.name;
 }
 /** Whom it would reach on leave at that time. In a group: somebody the wish names. */
-function onLeave(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">, at: number): Leave | undefined {
-  if (desk.app !== "lark") return undefined;
-  return f.scope === "person" ? awayAt(desk.db, at).get(f.peer ?? "") : namedAway(desk.db, f.wish, at)[0];
+function onLeave(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish" | "chat">, at: number): Leave | undefined {
+  // People are kept on the main desk.
+  const main = desk.app === "lark" ? desk : (desk as { main?: Desk }).main;
+  if (!main) return undefined;
+  return f.scope === "person" ? awayAt(main.db, at).get(keyOf(desk.app, f.peer ?? f.chat)) : namedAway(main.db, f.wish, at, desk.app).find((l) => appOf(l.who) === desk.app);
 }
 /** The same follow-up at the time it has now that they are on leave, or no longer. Undefined: nothing changes. */
 function putOff(desk: Desk, f: Followup, now: number): Followup | undefined {

@@ -124,3 +124,10 @@ test("it is written as whole days into the calendar in Lark only, moved and take
   await hear(say("我1月11日休假"), ["1月11日"]); await round();
   expect([rows.size, noted().length, waiting(look(env, now), now).length]).toEqual([0, 1, 0]);
 });
+
+test("it is noted without Lark too, from an app that on-call answers in", async () => {
+  desk.set("plan", null); desk.set("prepared", now);
+  await hear(say("我明天到1月5日休假", { source: "dingtalk", by: "dingtalk:openLin001", direct: true }), ["明天到1月5日"]); await follow();
+  expect(noted()).toEqual([["dingtalk:openLin001", "2026-12-30", "2027-01-05"]]);
+  expect(notices(desk)).toHaveLength(1);
+});
