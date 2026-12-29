@@ -97,13 +97,15 @@ Set `RUN_ID` to the ID of an active run. The Rex console supports pause, continu
 
 ## Quick start
 
-Install with [Homebrew](https://brew.sh). On a Mac this brings the command and the [Mac app](app/README.md); on Linux leave out the second name.
+Install with [Homebrew](https://brew.sh). On a Mac this brings the command and the [Mac app](app/README.md). On Linux run `brew install leeguooooo/tap/shikigami`.
 
 ```sh
-brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-Then open Shikigami and press Start. It goes through the rest with you, and [Homebrew keeps it current](docs/oncall.md#homebrew) without your doing anything. If you installed it before in another way, nothing changes; `shikigami upgrade --brew` moves it over.
+Then open Shikigami and press Start. It goes through the rest with you, and [Homebrew keeps it current](docs/oncall.md#homebrew) without your doing anything.
+
+**Installed it before in another way?** You need not do anything, it goes on updating itself. To move to Homebrew, open Shikigami and press Switch under Settings > Updates. Settings and covered chats stay.
 
 Without Homebrew, on macOS or Linux, the installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
 
