@@ -132,9 +132,9 @@ test("taken back: the note is gone from the next draft, and so is the conversati
 test("without memory-use everything goes on as before", async () => {
   desk.notes = () => null;
   hears("om_1", ASK);
-  reply = { reply: "Let me check", why: "" };
+  reply = { reply: "It is on port 8080", why: "" };
   await round(2);
-  expect(sent).toEqual(["Let me check"]);
+  expect(sent).toEqual(["It is on port 8080"]);
   expect(JSON.parse(await say())).toEqual({ installed: false, notes: [] });
   await expect(say("allow", "work/test.md", "colleagues")).rejects.toThrow("not set up");
 });
