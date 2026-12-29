@@ -1,7 +1,8 @@
 // The app's side of notify.ts: hands the app what to show, takes away what is no longer so, and notes what the app says
 // about it. Runs in the app's child, for the window on this Mac only, never for a phone.
 import { openAsks, decide, noticeText, yesAtOnce, type Ask } from "./oncall-ask.ts";
-import { amend, asleep, attach, carry, choice, clear, forgetNotice, noticeOf, notices, plain, raise, tell, type How, type Notice, type Where } from "./notify.ts";
+import { amend, asleep, attach, awayOn, carry, choice, clear, forgetNotice, noticeOf, notices, plain, raise, tell, type How, type Notice, type Where } from "./notify.ts";
+import { ownName } from "../own-chat.ts";
 import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 
@@ -123,5 +124,5 @@ export class Notices {
     const at = this.deps.now(), w = noticeWords[this.deps.locale()];
     raise(this.desk, { id: TRIAL, tier: "fault", title: w.trial, text: w.works, at, larked: at, open: { page: "settings" } });
   }
-  view() { return { ...choice(this.desk), allowed: this.desk.get<boolean | null>("notify-allowed") !== false }; }
+  view() { const app = ownName(this.desk); return { ...choice(this.desk), ...(app === undefined ? {} : { lark: awayOn(this.desk), app }), allowed: this.desk.get<boolean | null>("notify-allowed") !== false }; }
 }

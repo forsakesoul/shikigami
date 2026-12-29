@@ -38,6 +38,24 @@ func TestNoticeSettings(t *testing.T) {
 	}
 }
 
+// Without Lark the app that stands in is named, and can be turned off.
+func TestNoticeOwnChat(t *testing.T) {
+	b := open(t, demo.NoLark, pageSettings)
+	w := b.m.T.Notify
+	b.alter(func(s *desk.Snapshot) { s.Notify = &desk.Notify{Decide: desk.Banner, Fault: desk.Banner, FYI: desk.List, Lark: true} })
+	b.settle()
+	b.has(w.Denied, w.DeniedIsland)
+	if b.tt.HasText(w.Lark) || b.tt.HasText(w.Away("WeChat")) {
+		t.Errorf("%q", b.tt.Texts())
+	}
+	b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.App = "WeChat"; s.Notify = &n })
+	b.settle()
+	b.click(w.Away("WeChat"))
+	if b.m.snap.Peek().Notify.Lark {
+		t.Error("still goes to WeChat")
+	}
+}
+
 // When macOS shows none, both pages say so and lead to the switch.
 func TestNoticesDenied(t *testing.T) {
 	for _, page := range []string{pageHome, pageSettings} {

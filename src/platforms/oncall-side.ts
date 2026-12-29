@@ -11,6 +11,7 @@ import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk } from "./lark/oncall.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -64,6 +65,8 @@ export abstract class TalkApi implements DeskApi {
   /** Fails where the user's own messages cannot be told from others yet. */
   protected async sureOfSelf(): Promise<void> {}
   protected abstract deliver(chat: string, peer: string, text: string, id: string, approved?: boolean): Promise<string | null>;
+  /** The user's chat with themselves; null where the app has none. */
+  abstract ownChat(): Promise<OwnChat | null>;
   /** What an app remembers of the last account besides the pages. */
   protected forget(): void {}
 
@@ -174,6 +177,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
+  own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));

@@ -14,6 +14,7 @@ let main: Desk, side: Side, dir: string;
 class Side extends Desk {
   override app = "wechat" as const;
   main?: Desk;
+  async own() { return null; }
   followed: Desk[] = [];
   async follow(m: Desk) { this.followed.push(m); throw Error("not reached"); }
 }

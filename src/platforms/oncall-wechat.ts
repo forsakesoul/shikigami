@@ -23,12 +23,14 @@ import { countPrivate, privateDue } from "./lark/talk.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, history, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
+const OWN = "filehelper";
 const PAGE = 50;
 /** last_msg_type of links and cards: all that an official account sends. */
 const LINK = 49;
@@ -214,6 +216,21 @@ export class WechatApi implements DeskApi {
     this.check(chat);
     await this.deliver(chat, text, randomUUID());
   }
+  /** The File Transfer chat: what the user writes there on the phone shows here too. */
+  async ownChat(ours: (text: string) => boolean): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    return {
+      send: async (text, id) => {
+        try { this.check(OWN); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat is closed"); }
+        await this.deliver(OWN, text, id, true);
+      },
+      read: async (since) => {
+        const r = await history(this.run, OWN, since / 1000);
+        if (!r.ok) throw Error("WeChat history failed");
+        return r.value.messages.filter((m) => m.sender?.id === WECHAT_SELF && m.deleted !== true && m.msg_type === "text").map((m) => ({ id: String(m.message_id), at: Number(m.message_position) * (Number(m.message_position) < 1e11 ? 1000 : 1), text: String(m.content).trim() })).filter((m) => !ours(m.text));
+      },
+    };
+  }
   private check(chat: string): void {
     const to = this.rehearse(chat);
     if (!WECHAT_CHAT_RE.test(chat) || !this.owner || to.expected_account !== this.owner || to.resolved_wxid !== chat) { this.switched = true; throw Error("WeChat account or recipient changed"); }
@@ -267,6 +284,7 @@ export class WechatDesk extends Desk {
     super(api, dir);
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
+  own(): Promise<OwnChat | null> { return this.api.ownChat((text) => this.ours().includes(print(text))); }
   private ours(): string[] { return this.get<string[] | null>("ours") ?? []; }
   /** Where people are noted; without it a draft knows nothing about them. */
   main?: Desk;
