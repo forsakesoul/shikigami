@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
-import { handedTo, holder, passedTo, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
+import { handedTo, holder, passedTo, reactionsSince, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
 import { CHAT_ID_RE, larkDir, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 
@@ -151,7 +151,7 @@ export function moveChat(env: NodeJS.ProcessEnv, d: Direct, to: string, handPart
     for (const w of here) { w.owner = to; w.p2p = true; delete w.once; delete w.sole; }
     if (last === undefined) {
       // Nobody waited for anything: listen from the newest message on.
-      last = { id: d.latest.id, chat: d.chat, as: "user", owner: to, created: now, expires: now, position: d.latest.position, thread: d.latest.thread, chatWide: true, p2p: true, replies: [] };
+      last = { id: d.latest.id, chat: d.chat, as: "user", owner: to, created: now, expires: now, position: d.latest.position, thread: d.latest.thread, chatWide: true, p2p: true, replies: [], reactions: reactionsSince(now) };
       state.watches.push(last);
       undo.added = last.id;
     }
