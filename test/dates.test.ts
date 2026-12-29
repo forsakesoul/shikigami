@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
-import { change, dated, findings, look, lookRound, timeOf, turnOff, turnOn, undo, waiting, wrote, zoned, type Found, type Said, type Source, type Time } from "../src/dates.ts";
+import { change, choose, dated, findings, look, lookRound, timeOf, turnOff, turnOn, undo, waiting, wrote, zoned, type Found, type Said, type Source, type Time } from "../src/dates.ts";
 
 const at = (d: number, h: number, m = 0, month = 12, year = 2026) => new Date(year, month - 1, d, h, m).getTime();
 const NOW = at(23, 14); // a Wednesday
@@ -23,7 +23,7 @@ async function round(said: Said[], items: Partial<Found>[] | Answer, lark: Parti
   return asked;
 }
 const plans = () => look(env, now).plans;
-const on = () => turnOn(env, ["lark"], "zh", now);
+const on = () => { turnOn(env, ["lark"], "zh", now); choose(env, "mac", now); };
 
 test("words for a time are read as of the moment they were written", () => {
   const cases: [string[], Time | string][] = [

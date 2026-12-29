@@ -65,6 +65,28 @@ actor Store {
         try delete(item)
     }
 
+    func still(_ e: Entry) async throws {
+        guard Store.access() == .granted else { throw PlannerError.denied }
+        store.refreshSourcesIfNecessary()
+        guard let old = e.old, let item = await find(old, list: e.list), exact(item, old, e) else { throw PlannerError.hands }
+    }
+
+    func take(_ e: Entry) async throws {
+        guard Store.access() == .granted else { throw PlannerError.denied }
+        store.refreshSourcesIfNecessary()
+        guard let old = e.old, let item = await find(old, list: e.list) else { return }
+        guard exact(item, old, e) else { throw PlannerError.hands }
+        try delete(item)
+    }
+
+    /// As fill made it, and nothing added.
+    private func exact(_ item: EKCalendarItem, _ w: Written, _ e: Entry) -> Bool {
+        guard let event = item as? EKEvent, w.day.isEmpty, !event.isAllDay, event.title == w.title, Store.same(event.startDate, w.start) else { return false }
+        return Store.same(event.endDate, w.start.addingTimeInterval(Store.hour)) && (event.notes ?? "") == e.note && (event.location ?? "").isEmpty && event.url == nil
+            && !event.hasAlarms && !event.hasRecurrenceRules && !event.hasAttendees
+            && own(.event, named: e.list).contains { $0.calendarIdentifier == event.calendar?.calendarIdentifier }
+    }
+
     private func add(_ e: Entry) async throws -> String {
         // Written before, and the word of it was lost.
         let same = Written(ref: "", title: e.title, start: e.start, day: e.day)
@@ -176,4 +198,6 @@ final class Books: Planner {
     func ask() async throws -> Access { await store.ask() }
     func put(e: Entry) async throws -> String { try await store.put(e) }
     func remove(e: Entry) async throws { try await store.remove(e) }
+    func still(e: Entry) async throws { try await store.still(e) }
+    func take(e: Entry) async throws { try await store.take(e) }
 }

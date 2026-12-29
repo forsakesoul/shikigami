@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -618,6 +618,14 @@ test("dates: only for the app on this Mac, only from the signed one, and turning
   await confirm((await act("dt-on")).ask!.question);
   await act("dt-yes", { id: "a", text: "Friday 3pm" });
   expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
+});
+
+test("every step that the app can ask for is known here", async () => {
+  const dir = join(import.meta.dir, "../app/desk"), files = readdirSync(dir).filter((f) => f.endsWith(".go"));
+  const verbs = files.flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/\bVerb\s*=\s*"([^"]+)"/g)].map((m) => m[1]!)), { can } = (await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true })).ok;
+  expect(verbs).toContain("dt-place");
+  // The app renews an old service by itself.
+  expect(verbs.filter((v) => v !== "renew" && !can.includes(v))).toEqual([]);
 });
 
 test("the mark on what an AI sends: for all, a person and a group, each taken back by its ID", async () => {

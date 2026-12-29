@@ -30,40 +30,96 @@ func (m *Model) when(w desk.When) string {
 	return ""
 }
 
-// planned is the dates found in messages: what is kept, and what was called
-// off. Nothing of it waits for the user. Once it is on, its switch is in the
-// settings.
+// planned is the page of the dates found in messages: where they go, what
+// overlaps, what is kept, and what was called off. Nothing of it waits for the
+// user but an overlap.
 func (m *Model) planned() {
 	t := m.T.Dates
-	made := func() []desk.Plan { return m.dates().Made }
-	gone := func() []desk.Plan { return m.dates().Gone }
-	ui.Show(func() bool { return m.snap.Get().Dates != nil && !onPhone }, func() {
-		section(t.Title, func() {
-			setting(t.Switch, m.datesSub, func() {
-				ui.Show(func() bool { return !m.dates().On }, m.datesSwitch)
+	at := m.dates
+	column(t.Title, nil)
+	sheet(func() {
+		ui.Column().Style(card).Children(func() {
+			setting(t.Switch, m.datesSub, m.datesSwitch)
+			ui.Show(func() bool { return at().Reach && (at().On || at().Place == "far") }, func() {
+				line()
+				setting(t.Place, m.placeSub, func() {
+					m.options(t.Place, func() int { return map[bool]int{true: 1}[at().Place == "mac"] }, func(i int) {
+						m.Do(desk.Action{Do: desk.DatePlace, Text: []string{"far", "mac"}[i]})
+					}, t.Far, t.Mac)
+				})
 			})
 			ui.Show(func() bool {
 				c := m.Calendar.Get()
-				return (m.dates().On || len(m.dates().Write) > 0) && (c == "unasked" || c == "denied")
+				return (len(at().Write) > 0 || len(at().Move) > 0 || (at().On && at().Place != "far")) && (c == "unasked" || c == "denied")
 			}, func() {
 				line()
 				ui.DynamicOn(m.Calendar.Get, func(c string) {
 					sub, do := t.AllowSub, t.Allow
+					if m.dates().Place == "far" {
+						sub = t.AllowFar
+					}
 					if c == "denied" {
 						sub, do = t.DeniedSub, t.Settings
 					}
 					setting(t.AllowTitle, sub, func() { button(do, nil, primary, func() { m.AskCalendar() }) })
 				})
 			})
-			ui.For(made, func(x desk.Plan) string { return fmt.Sprint(x) }, func(x desk.Plan) {
-				line()
-				m.kept(x, false)
-			})
-			ui.For(gone, func(x desk.Plan) string { return fmt.Sprint(x) }, func(x desk.Plan) {
-				line()
-				m.kept(x, true)
+		})
+		ui.Show(func() bool { return len(at().Clash) > 0 }, func() {
+			section(t.Clashes, func() {
+				rows(func() []desk.Clash { return at().Clash }, m.clash)
 			})
 		})
+		ui.Show(func() bool { return len(at().Made)+len(at().Gone) > 0 }, func() {
+			section(t.Recent, func() {
+				type row struct {
+					desk.Plan
+					gone bool
+				}
+				rows(func() (all []row) {
+					for _, x := range at().Made {
+						all = append(all, row{x, false})
+					}
+					for _, x := range at().Gone {
+						all = append(all, row{x, true})
+					}
+					return all
+				}, func(x row) { m.kept(x.Plan, x.gone) })
+			})
+		})
+	})
+}
+
+// rows is a list with a hairline between two.
+func rows[T any](list func() []T, row func(T)) {
+	key := func(x T) string { return fmt.Sprint(x) }
+	ui.For(list, key, func(x T) {
+		between(func() bool { l := list(); return len(l) == 0 || key(l[0]) == key(x) })
+		row(x)
+	})
+}
+
+// placeSub is what goes where, or why it does not go there now.
+func (m *Model) placeSub() string {
+	t, x := m.T.Dates, m.dates()
+	if s := t.Stuck[x.Stuck]; s != "" {
+		return s
+	}
+	if x.Place == "mac" {
+		return t.MacSub
+	}
+	return t.FarSub
+}
+
+func (m *Model) clash(x desk.Clash) {
+	t := m.T.Dates
+	ui.Row().Style(row).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(t.ClashAt(m.when(x.When))).Style(strong)
+			ui.Text(t.ClashSub(x.Title, x.Other, x.Minutes)).Style(small)
+		})
+		pill(t.YoursToMove, toneWait)
+		button(t.Noted, nil, bare, m.press(desk.DateNoted, x.ID, x.Title)).Label(t.Noted + " " + x.Title).Disabled(m.locked)
 	})
 }
 
@@ -107,6 +163,8 @@ func (m *Model) kept(x desk.Plan, gone bool) {
 				note = t.Gone
 			case x.Yours:
 				note = t.Yours
+			case x.Invited:
+				note = t.Invited
 			case x.Waiting:
 				note = t.Waiting
 			case x.Moved:

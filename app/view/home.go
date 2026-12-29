@@ -32,7 +32,6 @@ func (m *Model) home() {
 		m.away()
 		m.whenFree()
 		m.board()
-		m.planned()
 		m.switches()
 		m.stuck()
 	})

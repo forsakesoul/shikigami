@@ -85,9 +85,6 @@ func (m *Model) settings() {
 				})
 			})
 		})
-		ui.Show(func() bool { return at().Dates != nil }, func() {
-			section(t.Dates.Title, func() { setting(t.Dates.Switch, m.datesSub, m.datesSwitch) })
-		})
 		m.lookSection()
 		if m.Updater != nil {
 			m.updateSection()

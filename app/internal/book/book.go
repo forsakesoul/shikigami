@@ -84,33 +84,71 @@ func (b *Book) Ask(ctx context.Context) {
 
 func (b *Book) write(ctx context.Context) {
 	s, err := b.Service.Load(ctx)
-	if err != nil || s.Dates == nil || s.ReadOnly || len(s.Dates.Write) == 0 || b.look() != planner.Granted {
+	if err != nil || s.Dates == nil || s.ReadOnly || len(s.Dates.Write)+len(s.Dates.Move) == 0 || b.look() != planner.Granted {
 		return
 	}
 	for _, e := range s.Dates.Write {
-		if ctx.Err() != nil {
+		if !b.say(ctx, e.ID, func() (string, error) { return b.one(ctx, e) }) {
 			return
 		}
-		got, err := b.one(ctx, e)
-		if err != nil {
-			// The next look tries again. The plan stands as not written yet.
-			log.Println("calendar:", err)
-			continue
-		}
-		if _, err := b.Service.Do(ctx, desk.Action{Do: desk.DateWrote, ID: e.ID, Text: got}); err != nil {
-			log.Println("calendar:", err)
+	}
+	for _, e := range s.Dates.Move {
+		if !b.say(ctx, e.ID, func() (string, error) { return b.move(ctx, e) }) {
 			return
 		}
 	}
 }
 
-// one writes an entry and returns what to say of it.
-func (b *Book) one(ctx context.Context, e desk.Entry) (string, error) {
+// say does something and tells the service what came of it. False: not now.
+func (b *Book) say(ctx context.Context, id string, do func() (string, error)) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	got, err := do()
+	if err != nil {
+		// The next look tries again. The plan stands as not written yet.
+		log.Println("calendar:", err)
+		return true
+	}
+	if _, err := b.Service.Do(ctx, desk.Action{Do: desk.DateWrote, ID: id, Text: got}); err != nil {
+		log.Println("calendar:", err)
+		return false
+	}
+	return true
+}
+
+// move does one step of moving an entry to the calendar of the chat app, and
+// returns what to say of it.
+func (b *Book) move(ctx context.Context, e desk.Step) (string, error) {
+	var said string
+	var err error
+	switch e.Step {
+	case "check":
+		said, err = "still", b.Planner.Still(ctx, b.entry(e.Entry))
+	case "take":
+		said, err = "moved", b.Planner.Take(ctx, b.entry(e.Entry))
+	default:
+		return "", errors.New("unknown step " + e.Step)
+	}
+	if errors.Is(err, planner.ErrHands) {
+		said, err = "touched", nil
+	}
+	return `{"got":"` + said + `"}`, err
+}
+
+// entry is a plan as it is written on this Mac.
+func (b *Book) entry(e desk.Entry) planner.Entry {
 	list, day := b.Names()
 	x := planner.Entry{List: list, Title: e.Title, Note: note(e.Plan, day), Start: e.At, Day: e.Day}
 	if e.Was != nil {
 		x.Old = &planner.Written{Ref: e.Ref, Title: e.Was.Title, Start: e.Was.At, Day: e.Was.Day}
 	}
+	return x
+}
+
+// one writes an entry and returns what to say of it.
+func (b *Book) one(ctx context.Context, e desk.Entry) (string, error) {
+	x := b.entry(e)
 	said := map[string]any{"title": e.Title, "day": e.Day, "off": e.Off}
 	if !e.At.IsZero() {
 		said["at"] = e.At

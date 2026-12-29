@@ -1,20 +1,29 @@
 package words
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/egoist/mygo/i18n"
 )
 
-// Dates is what the first page says of the dates found in messages.
+// Dates is what the page of the dates found in messages says.
 type Dates struct {
 	Title, Switch, SwitchSub                string
 	Undo, Back, Gone, Moved, Yours, Waiting string
 	Day                                     func(time.Time) string
 	Troubles                                map[string]string
 	// List is the calendar and the list of reminders that the app makes.
-	List                                             string
-	AllowTitle, AllowSub, Allow, DeniedSub, Settings string
+	List                                                       string
+	AllowTitle, AllowSub, AllowFar, Allow, DeniedSub, Settings string
+	// Far is the calendar in Lark, Mac the one of this Mac.
+	Place, Far, Mac, FarSub, MacSub string
+	// Stuck is why the one in Lark cannot be written.
+	Stuck                                        map[string]string
+	Recent, Clashes, YoursToMove, Noted, Invited string
+	ClashAt                                      func(when string) string
+	// ClashSub has an empty other for something in the user's own calendar.
+	ClashSub func(title, other string, minutes int) string
 }
 
 // Because says why it does not look now.
@@ -26,6 +35,17 @@ func (x Dates) Because(trouble string) string {
 }
 
 var datesZh = Dates{
+	AllowFar: "只有日期的要写进提醒事项，macOS 日历里还没到的会搬到飞书。macOS 会问你两次",
+	Place:    "写到哪里", Far: "飞书日历", Mac: "macOS 日历", FarSub: "飞书里单独的「式神」日历，只有你看得到。只有日期的仍进提醒事项", MacSub: "有钟点的进日历，只有日期的进提醒事项",
+	Stuck:  map[string]string{"signin": "飞书登录过期了，先排着，重新登录后接着写", "scope": "飞书登录没有日历权限，先写在 macOS 日历。补上权限后再选一次飞书日历", "failed": "刚才没写成，过一会儿再试", "gone": "你删掉了飞书里的「式神」日历，新的先排着。再选一次飞书日历会重新建一个"},
+	Recent: "最近记下的", Clashes: "撞期", YoursToMove: "你来挪", Noted: "知道了", Invited: "对方发过日程邀请，没有另写",
+	ClashAt: func(when string) string { return when + " 两件事撞了" },
+	ClashSub: func(title, other string, n int) string {
+		if other == "" {
+			return fmt.Sprintf("「%s」和你日历里的一场会重叠 %d 分钟", title, n)
+		}
+		return fmt.Sprintf("「%s」和「%s」重叠 %d 分钟", title, other, n)
+	},
 	List: "式神", AllowTitle: "写进日历和提醒事项", AllowSub: "有钟点的进日历，只有日期的进提醒事项，都放在单独的「式神」里。macOS 会问你两次", Allow: "允许",
 	DeniedSub: "还没有权限，所以只记在这里。到系统设置的「隐私与安全性」里，把「日历」和「提醒事项」都给式神打开", Settings: "打开系统设置",
 	Title: "日程", Switch: "从消息里认出日程", SwitchSub: "飞书和邮件里约好的时间、要交的东西，自动记下来",
@@ -35,6 +55,17 @@ var datesZh = Dates{
 }
 
 var datesEn = Dates{
+	AllowFar: "Deadlines go into Reminders, and what is still ahead in the macOS calendar moves to Lark. macOS will ask you twice",
+	Place:    "Where they go", Far: "Lark", Mac: "macOS", FarSub: "A calendar of its own in Lark, named Shikigami, that only you can see. What has only a day still goes into Reminders", MacSub: "Meetings go into Calendar, deadlines into Reminders",
+	Stuck:  map[string]string{"signin": "Lark has signed you out. They wait, and go on once you sign in again", "scope": "Your Lark login may not write calendars, so they go into the macOS calendar. Choose Lark again once it may", "failed": "That did not work. It tries again in a while", "gone": "You deleted the Shikigami calendar in Lark, so new ones wait. Choose Lark again to make another"},
+	Recent: "Noted lately", Clashes: "Two things at once", YoursToMove: "Yours to move", Noted: "Got it", Invited: "They sent an invitation, so it was not written twice",
+	ClashAt: func(when string) string { return when + ": two things at once" },
+	ClashSub: func(title, other string, n int) string {
+		if other == "" {
+			return fmt.Sprintf("“%s” overlaps by %d minutes with a meeting in your calendar", title, n)
+		}
+		return fmt.Sprintf("“%s” and “%s” overlap by %d minutes", title, other, n)
+	},
 	List: "Shikigami", AllowTitle: "Write them into Calendar and Reminders", AllowSub: "Meetings go into Calendar, deadlines into Reminders, each into a list named Shikigami. macOS asks you twice", Allow: "Allow",
 	DeniedSub: "There is no permission, so they are only kept here. In System Settings, Privacy & Security, turn on Calendars and Reminders for Shikigami", Settings: "Open System Settings",
 	Title: "Dates", Switch: "Find dates in messages", SwitchSub: "Notes what was agreed on and what is due, from Lark and mail",
@@ -44,6 +75,17 @@ var datesEn = Dates{
 }
 
 var datesJa = Dates{
+	AllowFar: "日付だけのものはリマインダーに入れ、macOS のカレンダーにあるこれからの予定は Lark に移します。macOS が 2 回確認します",
+	Place:    "書き込み先", Far: "Lark", Mac: "macOS", FarSub: "Lark の専用カレンダー「式神」です。見られるのは自分だけです。日付だけのものはリマインダーに入ります", MacSub: "時刻のあるものはカレンダー、日付だけのものはリマインダーに入ります",
+	Stuck:  map[string]string{"signin": "Lark のログインが切れています。再ログインするまで待ちます", "scope": "Lark のログインにカレンダーの権限がないため、macOS のカレンダーに書いています。権限を追加してから、もう一度 Lark を選んでください", "failed": "書き込めませんでした。しばらくして再試行します", "gone": "Lark の「式神」カレンダーが削除されたため、新しい予定は待機中です。もう一度 Lark を選ぶと作り直します"},
+	Recent: "最近記録したもの", Clashes: "予定の重なり", YoursToMove: "調整が必要", Noted: "確認した", Invited: "相手から招待が届いているため、二重には書いていません",
+	ClashAt: func(when string) string { return when + " の予定が重なっています" },
+	ClashSub: func(title, other string, n int) string {
+		if other == "" {
+			return fmt.Sprintf("「%s」がカレンダーの予定と %d 分重なっています", title, n)
+		}
+		return fmt.Sprintf("「%s」と「%s」が %d 分重なっています", title, other, n)
+	},
 	List: "式神", AllowTitle: "カレンダーとリマインダーに書き込む", AllowSub: "時刻のある予定はカレンダー、日付だけのものはリマインダーの、専用の「式神」に入ります。macOS が 2 回確認します", Allow: "許可する",
 	DeniedSub: "許可がないため、ここにだけ記録しています。システム設定の「プライバシーとセキュリティ」で、カレンダーとリマインダーの両方を式神に許可してください", Settings: "システム設定を開く",
 	Title: "予定", Switch: "メッセージから予定を見つける", SwitchSub: "Lark とメールで決まった日時や締め切りを自動で記録します",
@@ -53,6 +95,17 @@ var datesJa = Dates{
 }
 
 var datesEs = Dates{
+	AllowFar: "Los plazos van a Recordatorios y lo pendiente del calendario de macOS pasa a Lark. macOS te preguntará dos veces",
+	Place:    "Dónde se escriben", Far: "Lark", Mac: "macOS", FarSub: "Un calendario propio en Lark, llamado Shikigami, que solo ves tú. Lo que solo tiene día va a Recordatorios", MacSub: "Las citas van a Calendario y los plazos a Recordatorios",
+	Stuck:  map[string]string{"signin": "Lark cerró tu sesión. Quedan en espera hasta que vuelvas a entrar", "scope": "Tu sesión de Lark no puede escribir calendarios, así que van al de macOS. Elige Lark otra vez cuando pueda", "failed": "No funcionó; lo intentará de nuevo en un rato", "gone": "Borraste el calendario Shikigami de Lark y lo nuevo queda en espera. Elige Lark otra vez para crear otro"},
+	Recent: "Lo último anotado", Clashes: "Coincidencias", YoursToMove: "Decides tú", Noted: "Entendido", Invited: "Te enviaron una invitación, así que no se repite",
+	ClashAt: func(when string) string { return when + ": dos cosas a la vez" },
+	ClashSub: func(title, other string, n int) string {
+		if other == "" {
+			return fmt.Sprintf("«%s» coincide %d minutos con una reunión de tu calendario", title, n)
+		}
+		return fmt.Sprintf("«%s» y «%s» coinciden %d minutos", title, other, n)
+	},
 	List: "Shikigami", AllowTitle: "Escribirlas en Calendario y Recordatorios", AllowSub: "Las citas van a Calendario y los plazos a Recordatorios, en una lista propia llamada Shikigami. macOS te preguntará dos veces", Allow: "Permitir",
 	DeniedSub: "No hay permiso, así que solo se guardan aquí. En Ajustes del Sistema, Privacidad y seguridad, activa Calendarios y Recordatorios para Shikigami", Settings: "Abrir Ajustes del Sistema",
 	Title: "Fechas", Switch: "Buscar fechas en los mensajes", SwitchSub: "Anota lo acordado y lo que vence, de Lark y del correo",
