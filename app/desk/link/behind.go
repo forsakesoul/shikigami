@@ -34,8 +34,11 @@ func (c *Client) behind(version string) desk.Behind {
 		c.renewing, c.renewed = true, time.Now()
 		go func() { _ = c.fetch(context.Background()) }()
 	}
-	if c.renewing {
+	switch {
+	case c.renewing:
 		return desk.Renewing
+	case c.newest && time.Since(c.renewed) < renewAgain:
+		return desk.NoNewer
 	}
 	return desk.Old
 }
@@ -62,8 +65,12 @@ func (c *Client) fetch(ctx context.Context) error {
 	if err == nil {
 		err = how.command(ctx, "upgrade").Run()
 	}
+	// The newest there is may still be older than this app wants: one that was
+	// taken back, or one that is not out for Homebrew yet.
+	var exit *exec.ExitError
+	later := errors.As(err, &exit) && exit.ExitCode() == otherRuns
 	c.set(func() {
-		c.renewing = false
+		c.renewing, c.newest = false, err == nil || later
 		c.mark(desk.Old) // until the new one says its version
 		if err == nil && c.cut != nil {
 			c.cut()
