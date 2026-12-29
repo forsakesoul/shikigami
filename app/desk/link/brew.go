@@ -35,7 +35,7 @@ func fromBrew(prefix string) bool {
 func brewInstall(ctx context.Context, prefix string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, filepath.Join(prefix, "bin/brew"), "install", "--formula", formula)
 	cmd.Env = env("PATH", filepath.Join(prefix, "bin")+":/usr/bin:/bin:/usr/sbin:/sbin", "HOMEBREW_NO_ASK", "1",
-		"HOMEBREW_NO_INSTALL_CLEANUP", "1", "HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK", "1", "HOMEBREW_NO_ENV_HINTS", "1", "GIT_TERMINAL_PROMPT", "0")
+		"HOMEBREW_NO_INSTALL_CLEANUP", "1", "HOMEBREW_NO_AUTOREMOVE", "1", "HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK", "1", "HOMEBREW_NO_ENV_HINTS", "1", "GIT_TERMINAL_PROMPT", "0")
 	return cmd
 }
 

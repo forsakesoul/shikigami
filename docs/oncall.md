@@ -19,10 +19,12 @@ Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and sen
 ## Homebrew
 
 ```sh
-brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-This installs the command and the Mac app. On Linux leave out the second name. Name both: Homebrew trusts only what you name from a tap that is not its own.
+This installs the command and the Mac app. On Linux run `brew install leeguooooo/tap/shikigami`. Name both: Homebrew trusts only what you name from a tap that is not its own, and asks about each. If the app is there already, `--adopt` hands it to Homebrew as it is; without it Homebrew stops with an error.
+
+About once a month Homebrew cleans up after an installation. That can take minutes, and it removes packages that came along with others and are no longer needed. This is Homebrew's own habit and concerns all your packages. Put `HOMEBREW_NO_INSTALL_CLEANUP=1` before the command to leave it out this time. Updates by Shikigami never do it.
 
 - **Updates.** Shikigami keeps itself up to date through Homebrew: only this package, without questions or a password. The tap follows a release within about an hour; until then nothing is reported as failed. `brew pin shikigami` or `shikigami upgrade --auto off` stops it. If you run `brew upgrade` yourself, the services move to the new version within a few minutes. The app updates itself.
 - **Moving from the installer.** Run `shikigami upgrade --brew`, or press the button under Updates in the app's settings. Homebrew's copy is installed and checked first. Then `~/.local/bin/shikigami` becomes a link to it, so login items and hooks stay right, and on-call restarts once. Settings and covered chats are not touched. If a step fails, the program you had goes on. Nobody has to move.
