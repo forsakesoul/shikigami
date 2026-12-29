@@ -1,5 +1,5 @@
 import type { LarkMessage } from "./chat.ts";
-import { detectLang, type Locale } from "../../i18n.ts";
+import { detectLang, type ChatApp, type Locale } from "../../i18n.ts";
 import { unmark } from "../../mark.ts";
 import { questions } from "../../choices.ts";
 
@@ -11,7 +11,7 @@ export type Intent =
   | { action: "help" };
 /** What the user sends themselves about follow-ups. `rest` starts with the person, `group` was named before the verb. */
 export type Follow =
-  | { op: "add"; when: string; rest: string; group?: string; wechat?: true }
+  | { op: "add"; when: string; rest: string; group?: string; /** Where to ask, if they said it. */ app?: ChatApp }
   | { op: "list" }
   | { op: "cancel"; id: string }
   | { op: "move"; id: string; when: string };
@@ -29,12 +29,19 @@ const useOf: Record<Locale, string> = {
   ja: "書き方: 対応 田中 / 対応 グループ 開発 / 対応 すべて / 解除", es: "Escribe: cubrir Ana / cubrir grupo Ventas / cubrir todo / retomar",
 };
 const nameless: Record<Locale, string> = { en: "Name required", zh: "缺少名字", ja: "名前を指定してください", es: "Falta el nombre" };
+const CALLED: Record<ChatApp, string> = { lark: "飞书|feishu|lark", wechat: "微信|wechat", dingtalk: "钉钉|dingtalk", slack: "slack" };
+const ANY_APP = Object.values(CALLED).join("|"), IN_APP = new RegExp("(?:在|用|到)?(?:" + ANY_APP + ")(?:上|里)?|\\b(?:on|in|por|en) (?:" + ANY_APP + ")\\b", "i"), IN_APP_JA = new RegExp("(?:" + ANY_APP + ")で[、,\\s]*", "i");
+/** Takes "on DingTalk" out of a line. */
+function inApp(s: string, how: RegExp, gap: string): { rest: string; app?: ChatApp } {
+  const at = how.exec(s)?.[0];
+  return at === undefined ? { rest: s } : { rest: s.replace(at, () => gap), app: (Object.keys(CALLED) as ChatApp[]).find((a) => new RegExp(CALLED[a], "i").test(at))! };
+}
 /** The Japanese form of a follow-up, taken apart into the same pieces. */
 function followJa(s: string): Follow | null {
   const verb = ASK_JA.exec(s);
   if (!verb) return null;
-  let body = s.slice(0, verb.index), when = "", wechat = false, group: string | undefined;
-  body = body.replace(/(?:WeChat|微信)で[、,\s]*/i, () => { wechat = true; return ""; });
+  const { rest, app } = inApp(s.slice(0, verb.index), IN_APP_JA, "");
+  let body = rest, when = "", group: string | undefined;
   const time = TIME_JA.exec(body);
   if (time) { when = time[1]!.replace(/[に、,\s]+$/u, ""); body = time[2]!; }
   body = body.trim();
@@ -45,7 +52,7 @@ function followJa(s: string): Follow | null {
     // Nobody named: what is left is looked up as it is, and not found.
     if (who) body = "「" + (who[1] ?? who[2])!.trim() + "」" + body.slice(who[0].length);
   }
-  return { op: "add", when, rest: body, ...(group !== undefined ? { group } : {}), ...(wechat ? { wechat: true } : {}) };
+  return { op: "add", when, rest: body, ...(group !== undefined ? { group } : {}), ...(app ? { app } : {}) };
 }
 /** "明早九点问下小林好了没", "tomorrow 9am ask Karl if it is done", and the words that change one. Null: about something else. */
 export function follow(line: string): Follow | null {
@@ -63,13 +70,13 @@ export function follow(line: string): Follow | null {
   if (!at) return null;
   let head = s.slice(0, at.index), group: string | undefined;
   if (head.trim() !== "" && !TIMELY.test(head)) return null;
-  const wechat = /(?:在|用|到)?微信(?:上|里)?|\b(?:on|in|por|en) wechat\b/i.exec(head);
-  if (wechat) head = head.replace(wechat[0], " ");
+  const { rest: without, app } = inApp(head, IN_APP, " ");
+  head = without;
   const room = /(?:在|到|去)\s*(?:群\s*)?[「“"]([^」”"]+)[」”"]\s*群?(?:里面?|内|中)?[\s，,]*$|(?:在|到|去)\s*([^在到去，,]+?群)(?:里面?|内|中)?[\s，,]*$|\bin (?:the )?group "?([^"]+?)"?[\s,]*$/i.exec(head);
   if (room) { head = head.slice(0, room.index); group = room[1] ?? room[2] ?? room[3]; }
   const filler = /^[\s，,]*(?:请|帮我|替我|麻烦你?|记得|please|por favor)[\s，,]*|[\s，,]*(?:请|帮我|替我|麻烦你?|记得|你|去|再|的时候|please|remember to|por favor|y)[\s，,]*$/i;
   for (let before = ""; before !== head;) { before = head; head = head.replace(filler, ""); }
-  return { op: "add", when: head.trim(), rest: s.slice(at.index + at[0].length).trim().replace(/^(?:a|al|en el|en)\s+(?=\S)/i, (x) => (ASK_ES.test(at[0]) ? "" : x)), ...(group ? { group } : {}), ...(wechat ? { wechat: true } : {}) };
+  return { op: "add", when: head.trim(), rest: s.slice(at.index + at[0].length).trim().replace(/^(?:a|al|en el|en)\s+(?=\S)/i, (x) => (ASK_ES.test(at[0]) ? "" : x)), ...(group ? { group } : {}), ...(app ? { app } : {}) };
 }
 
 export function intent(input: string): Intent {

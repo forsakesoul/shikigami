@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { followups, note, type Followup } from "../src/platforms/lark/followup.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
@@ -297,4 +298,24 @@ test("events ring at once, are acknowledged, and another workspace's are ignored
 test("texts are written and read as Slack has them", () => {
   expect(escaped("a < b && c > d")).toBe("a &lt; b &amp;&amp; c &gt; d");
   expect(readable("<@U1> see <#C1|general> <!here> <mailto:a@b.c|a@b.c> <https://x.y> &lt;ok&gt;", (id) => (id === "U1" ? "Ann" : undefined))).toBe("@Ann see #general @here a@b.c https://x.y <ok>");
+});
+
+test("a follow-up asks in the direct chat, and the answer ends it", async () => {
+  setSystemTime(new Date(2026, 11, 30, 10));
+  await connect();
+  desk.ready(); desk.setTrial(false);
+  desk.exec = async () => "";
+  main.exec = async () => "";
+  answer = { decision: "ask", why: "", text: "Is the login fix done?", beyond: false, over: false };
+  const t = await desk.api.resolve("person", "Ann");
+  note(desk, { target: t, time: "in 10 minutes", wish: "is the login fix done" });
+  const look = async (ms: number) => { later(ms); await desk.round(main); await followups(main, desk, Date.now()); };
+  for (const ms of [601_000, 5_000, 5_000]) await look(ms);
+  expect(sends()).toHaveLength(1);
+  const f = () => desk.get<Followup>("follow:1")!;
+  expect(f()).toMatchObject({ state: "waiting", chat: DM, sent: { text: "Is the login fix done?" } });
+  slack.add("Yes, merged");
+  await look(120_000);
+  expect(f()).toMatchObject({ state: "done", result: "answered" });
+  expect(sends()).toHaveLength(1);
 });

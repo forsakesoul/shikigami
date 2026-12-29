@@ -1,6 +1,10 @@
 // On-call in DingTalk with a dws that is made up. What a real account does is listed in docs/platforms.md.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { byMessage, followList, followups, note, words, type Followup } from "../src/platforms/lark/followup.ts";
+import { setReview } from "../src/platforms/lark/know.ts";
+import { follow } from "../src/platforms/lark/oncall-policy.ts";
+import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
@@ -284,4 +288,115 @@ test("a draft that reads like an assistant is written once more, and then it is 
   expect(prompts).toHaveLength(4);
   expect(sends()).toHaveLength(1);
   expect(room()).toMatchObject({ status: "review", why: "draft" });
+});
+
+// Follow-ups
+const later = async (seconds = 5) => { setSystemTime(Date.now() + seconds * 1000); await desk.round(main); await followups(main, desk, Date.now()); };
+const noted = (id = "1") => desk.get<Followup>("follow:" + id)!;
+const asking = (over: object = {}) => { answer = { decision: "ask", why: "", text: "Is the login fix done?", beyond: false, over: false, ...over }; };
+let woken: string[] = [];
+const byDay = () => {
+  setSystemTime(new Date(2026, 11, 29, 10));
+  woken = [];
+  main.set("choice", null);
+  main.exec = async () => "";
+  desk.exec = async (...c) => { if (c[0] === "ocs") { woken.push(c.at(-1)!); return '{"v":1,"wake":"delivered"}'; } return ""; };
+  asking();
+};
+const wish = (owner?: string) => note(desk, { target: { chat: CHAT, scope: "person", peer: LIN, name: "Lin", since: 0 }, time: "in 10 minutes", wish: "is the login fix done", ...(owner ? { owner } : {}) });
+
+test("somebody nobody covers is asked at the time, and the answer wakes the session", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  add("I will look at the login fix");
+  wish("claude-aaaa0001");
+  await later(60);
+  expect(calls).toEqual([]); // until then DingTalk is left alone
+  await later(600); await later(); await later();
+  expect(sends().map((c) => value(c, "--text"))).toEqual(["Is the login fix done?"]);
+  expect(noted()).toMatchObject({ state: "waiting", sent: { text: "Is the login fix done?" } });
+  await later(120);
+  expect(woken).toEqual([]); // its own question is not taken for an answer, nor for the user
+  add("Yes, merged");
+  await later(120);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]).toContain("follow-up d1");
+  expect(woken[0]).toContain("> Yes, merged");
+  expect(sends()).toHaveLength(1);
+  expect(room()).toBeUndefined(); // asking somebody covers nobody
+});
+
+test("on the trial that an account starts with, the text is shown first; on one the user chose, nothing is asked", async () => {
+  byDay();
+  desk.ready();
+  wish();
+  await later(601); await later(); await later();
+  expect(sends()).toEqual([]);
+  const a = openAsks(main)[0]!;
+  expect(a.text).toContain("Is the login fix done?");
+  await decide(main, a.id, "yes");
+  await later();
+  expect(sends()).toHaveLength(1);
+  expect(desk.untried()).toBeTrue(); // the yes was for this text alone
+  desk.setTrial(true);
+  expect(followList(desk).halted).toBeTrue();
+});
+
+for (const [what, set] of [["set to show me first", () => setReview(desk, CHAT, true)], ["that the user paused", () => desk.set("hold:" + CHAT, { at: 1 })]] as const) test("in a chat " + what + ", a follow-up is shown before it goes out", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  set();
+  wish();
+  await later(601); await later(); await later();
+  expect(sends()).toEqual([]);
+  const a = openAsks(main)[0]!;
+  expect(a.text).toContain("Is the login fix done?");
+  await decide(main, a.id, "yes");
+  await later();
+  expect(sends()).toHaveLength(1);
+});
+
+test("a message that comes while it is written stops the question", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  wish();
+  await later(601);
+  add("By the way, it is done");
+  await later(2);
+  expect(sends()).toEqual([]);
+  expect(noted().state).toBe("set");
+});
+
+test("signed out when it is due: it waits, and the user is told", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  wish();
+  signedIn = false;
+  for (let i = 0; i < 4; i++) await later(i ? 100 : 601);
+  expect(sends()).toEqual([]);
+  expect(main.get<{ text: string }>("alert:dingtalk:login")?.text).toContain("dws auth login");
+  signedIn = true;
+  await later(); await later(); await later();
+  expect(sends()).toHaveLength(1);
+});
+
+test("the user notes it in a line: the app is named, or the only one that knows the name", async () => {
+  byDay();
+  desk.ready();
+  const now = Date.now(), say = (line: string) => byMessage(main, follow(line)!, "en", now);
+  const text = await say("Shikigami tomorrow 9am on DingTalk ask Lin if it is done");
+  expect(text).toContain("Noted (d1)");
+  expect(text).toContain("Lin · DingTalk");
+  expect(text).toContain(words.en.untried);
+  expect(await say("Shikigami tomorrow 9am on Slack ask Lin if it is done")).toContain(words.en.no.app);
+  main.api.resolve = async () => { throw Error("nobody"); };
+  expect(await say("Shikigami tomorrow 9am ask Lin if it is done")).toContain(words.en.no.who); // Lark is where the user meant
+  main.set("plan", null);
+  expect(await say("Shikigami tomorrow 10am ask Lin if it is done")).toContain("Noted (d2)");
+  expect(await say("Shikigami follow-ups")).toContain("DingTalk d2 · ");
+  expect(await say("Shikigami tomorrow 9am in the group \"QA\" ask if it is done")).toContain("direct chats only");
+  signedIn = false;
+  expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
+  expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");
+  expect(noted("2").state).toBe("done");
 });
