@@ -3,13 +3,13 @@
 // user's environment. bun test/windows/oncall.ts <folder with old.zip, new.zip, lark-cli.exe, claude.exe> <new version>
 import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { version } from "../../package.json";
 import { taskName } from "../../src/platforms/lark/oncall-task.ts";
 
-const built = resolve(process.argv[2]!), next = process.argv[3]!, root = mkdtempSync(join(tmpdir(), "式神 on-call "));
+const built = resolve(process.argv[2]!), next = process.argv[3]!, root = realpathSync.native(mkdtempSync(join(tmpdir(), "式神 on-call ")));
 const bin = join(root, "bin"), tools = join(root, "tools"), state = join(tools, "state"), home = join(root, "home"), exe = join(bin, "shikigami.exe"), releases = join(root, "releases");
 for (const d of [bin, state, home, releases]) mkdirSync(d, { recursive: true });
 for (const f of ["lark-cli.exe", "claude.exe"]) copyFileSync(join(built, f), join(tools, f));
