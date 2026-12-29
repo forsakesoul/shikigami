@@ -31,7 +31,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s := desk.Snapshot{
 		Version: "0.27.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
 	}
-	s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}, {App: desk.WeChat, Connected: scene != Empty, State: "ready"}}
+	s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}, {App: desk.WeChat, Connected: scene != Empty, State: "ready"}, {App: desk.DingTalk, State: "missing"}}
 	if scene == Empty {
 		s.Apps[1].State = "missing"
 	}
@@ -127,6 +127,7 @@ func withoutLark(s *desk.Snapshot) {
 	s.Contacts = slices.DeleteFunc(s.Contacts, func(c desk.Contact) bool { return c.App != desk.WeChat && !c.Me })
 	s.Asks = slices.DeleteFunc(s.Asks, func(a desk.Ask) bool { return a.To != "" || a.WaitsFor != "" })
 	s.Trusts = slices.DeleteFunc(s.Trusts, func(x desk.Trusted) bool { return x.App != desk.WeChat })
+	s.Away, s.Decide = nil, nil
 	s.Delegates, s.Suggested, s.Learning, s.TrustAll = []desk.Delegate{}, nil, desk.Learning{}, false
 	n := *s.Net
 	n.Asks, n.Nicks, n.Org, n.Gone, n.Web = nil, nil, desk.Org{}, nil, desk.Web{}

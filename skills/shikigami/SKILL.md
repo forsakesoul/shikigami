@@ -277,13 +277,15 @@ user's name, and says so; you need not check first.
 
 ```sh
 shikigami lark oncall ask --chat <oc_chat> [--reply-to <om_id>] '<…>'   # about a group: always name it. --project <name> if not the repository you are in
+shikigami lark oncall ask --background '<why it comes up now>' --option '<…>' --option '<…>' --recommend A --otherwise '<what happens without an answer>' '<the question, one sentence>'   # to a colleague: all of it is needed
 shikigami lark oncall ask --user '<…>'                                  # only the user can decide this
 shikigami lark oncall start <id>                                        # right before you begin, after a yes from such a person
 shikigami lark oncall delegate suggest --chat <oc_chat> <ou_person> …   # when the user says who decides; or --project <name>, --all
 ```
 
-- A plain `oncall ask` can reach a colleague too. Write it as the user would ask them: what, effect, undo, in plain words. No ids,
-  paths or session addresses, nothing from direct chats. In a group everybody reads it.
+- A plain `oncall ask` can reach a colleague too; it is refused until it has all four parts, with 2 to 4 options. They do not know
+  what you know: one letter from them has to be enough. Write it as the user would ask, in plain words. No ids, paths or session
+  addresses, nothing from direct chats. In a group everybody reads it. A 👍 agrees to what you advised.
 - Set for a group means that group only. Their "yes" in a direct chat with the user is not the user's; the wake says so. About
   a matter from a direct chat, ask with `--chat <that direct chat>`: the user can then let them decide there too, in one tap.
 - If the check refuses the text, rewrite it.

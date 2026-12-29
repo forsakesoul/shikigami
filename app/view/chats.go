@@ -108,7 +108,7 @@ func (m *Model) chats() {
 		ctx, stop = context.WithCancel(context.Background())
 		round++
 		mine, first := round, true
-		for _, app := range []desk.App{desk.Lark, desk.WeChat} {
+		for _, app := range m.searched() {
 			for _, kind := range []desk.Scope{desk.Person, desk.Group} {
 				searching.Update(func(n int) int { return n + 1 })
 				go func() {
@@ -158,6 +158,15 @@ func (m *Model) chats() {
 			nothing(icons.Search, t.NoMatch, "", nil)
 		})
 	})
+}
+
+// searched are the apps to look for chats in.
+func (m *Model) searched() []desk.App {
+	out := []desk.App{desk.Lark, desk.WeChat}
+	if find(m.snap.Peek().Apps, func(c desk.Connection) bool { return c.App == desk.DingTalk }).Connected {
+		out = append(out, desk.DingTalk)
+	}
+	return out
 }
 
 // rank puts what needs a look first.

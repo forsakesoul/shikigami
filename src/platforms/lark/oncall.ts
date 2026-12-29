@@ -44,7 +44,9 @@ import {
   type Target,
 } from "./oncall-policy.ts";
 import { commitmentHits } from "./commitment.ts";
-import { endOwn, isBack, ownLeave, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
+import { leaveView, welcome } from "./leave-back.ts";
+import { askingView, noteAsking } from "./asked-of-me.ts";
+import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { holds } from "./holding.ts";
 import { unmark } from "./mark.ts";
 import { deniesAi } from "../../mark.ts";
@@ -436,7 +438,8 @@ export class Desk {
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
-      leave: this.app === "lark" && this.plan() ? ownLeave(this) ?? null : null,
+      asking: this.app === "lark" && this.plan() ? askingView(this) : [],
+      leave: this.app === "lark" && this.plan() ? leaveView(this, localeOf(this.get("locale"))) ?? null : null,
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.isSetUp() ? given(this) : [],
       free: this.isSetUp() ? freeHand(this) : null,
@@ -952,6 +955,7 @@ export class Desk {
     // written meanwhile is in there, so that reading is also the last check before sending.
     if (this.api.slow && r.run && r.status === "drafting" && now() <= (r.until || 0) && this.pending(r.run)) return;
     const { messages, has_more } = await this.api.read(r.target);
+    if (t.scope === "person" && this.app === "lark" && !this.trial()) await noteAsking(this, { chat: t.chat, name: t.name }, messages, now()).catch(() => {});
     const assignment = t.assignment;
     if (
       assignment &&
@@ -1928,7 +1932,7 @@ export class Desk {
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
-      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); await Bun.sleep(5000); }
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); await welcome(this).catch(() => {}); await Bun.sleep(5000); }
     })();
     let errors = 0;
     while (!this.stopping) {

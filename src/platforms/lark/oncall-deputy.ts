@@ -15,6 +15,7 @@ import { byAi } from "./oncall-policy.ts";
 import { isFree } from "./oncall-mandate.ts";
 import { leftIn } from "./left.ts";
 import { awayAt } from "./away.ts";
+import { choiceWords, message as inOne, MAX_WHOLE, read, whole as inFull } from "../../choices.ts";
 import { careOf, reviewed } from "./know.ts";
 import { larkOut } from "./mark.ts";
 import { selfNameHits } from "./self-name.ts";
@@ -28,6 +29,8 @@ const HOUR = 3_600_000, DAY = 24 * HOUR, AGAIN_MS = 60_000, TRIES = 5;
 export const REMIND_MS = 4 * HOUR, LAPSE_MS = DAY;
 /** A question in a chat, not a report. And no more than this many at once for the same people. */
 export const MAX_TEXT = 300, AT_ONCE = 3;
+/** So long later questions to the same person wait for each other. */
+export const GATHER_MS = 30 * 60_000;
 /** Put on the question once somebody answered, where several were asked. Not one that counts as a yes or a no. */
 const SETTLED = "Get";
 
@@ -56,9 +59,9 @@ const refusals = {
 };
 const cli = (l: Locale) => (l === "zh" ? refusals.zh : refusals.en);
 /** Everything that keeps a text from going out, at once. `direct`: what was said in direct chats, when it goes into a group. */
-export function textHits(text: string, names: string[], own: string[], l: Locale, direct: string[] = [], env = process.env): string[] {
+export function textHits(text: string, names: string[], own: string[], l: Locale, direct: string[] = [], env = process.env, most = MAX_TEXT): string[] {
   const w = cli(l), hits: string[] = [], bare = text.replace(/https?:\/\/[^\s?#@]+(?=\s|$|[，。）)])/g, "");
-  if ([...text].length > MAX_TEXT) hits.push(w.long);
+  if ([...text].length > most) hits.push(w.long.replace(String(MAX_TEXT), String(most)));
   if (redact(bare).count > 0 || internal.test(bare)) hits.push(w.secret);
   if (robot.test(bare)) hits.push(w.robot);
   if (selfNameHits(text, names).length > 0) hits.push(w.name);
@@ -88,7 +91,7 @@ function directChats(desk: Desk, owner: string): string[] {
 
 /** Puts a request to whoever decides here. `why`: it went to the user instead. Throws when the text is not fit to go out. */
 export async function askThem(desk: Desk, owner: string, text: string, place: Place, about: About = {}, l: Locale = "en", at = Date.now()): Promise<{ ask: Ask; why?: Why }> {
-  const body = text.trim(), user = async (why?: Why) => ({ ask: await ask(desk, owner, body, at, undefined, about), ...(why ? { why } : {}) });
+  const body = about.choice ? inFull(text, about.choice, speaks(text, localeOf(desk.get("locale")))) : text.trim(), user = async (why?: Why) => ({ ask: await ask(desk, owner, body, at, undefined, about), ...(why ? { why } : {}) });
   if (stands(desk, owner, about, at)) return user();
   const go = goesTo(desk, place, body, about), w = cli(l);
   if ("why" in go) {
@@ -127,11 +130,13 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
     if (m?.chat_id !== chat) throw Error("--reply-to: not a message of this group");
     topic = typeof m.thread_id === "string" && m.thread_id !== "";
   }
-  const hits = textHits(body, names, own, l, direct);
+  const hits = textHits(body, names, own, l, direct, process.env, about.choice ? MAX_WHOLE : MAX_TEXT);
   if (hits.length > 0) throw Error([w.head, ...hits.map((h) => "· " + h)].join("\n"));
-  const wait = asleep(at), scope = set.scope;
-  const first: Post = { to: chat ? people.map((p) => p.id) : [people[0]!.id], ...(chat ?? chats[0]?.chat ? { chat: chat ?? chats[0]!.chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 };
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}),
+  // The first goes out at once. What comes soon after it goes together, by number.
+  const before = !chat && about.choice ? Math.max(0, ...all(desk).flatMap((a) => (a.to && !a.to.chat ? a.to.posts : [])).filter((p) => p.message && p.to[0] === people[0]!.id).map((p) => p.at)) : 0, hold = before + GATHER_MS > at ? before + GATHER_MS : undefined;
+  const wait = asleep(at) || hold !== undefined, scope = set.scope;
+  const first: Post = { to: chat ? people.map((p) => p.id) : [people[0]!.id], ...(chat ?? chats[0]?.chat ? { chat: chat ?? chats[0]!.chat } : {}), key: randomUUID(), at, tries: 0, tried: 0, ...(hold ? { hold } : {}) };
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
     to: { key: set.key, scope, people, set: set.at, ...(grave ? { grave: true } : {}), ...(place.project ? { project: place.project } : {}), ...(chat ? { chat, title: scope.kind === "group" ? scope.title : await title(desk, chat) } : {}), ...(chat && place.under ? { under: place.under, ...(topic ? { topic } : {}) } : {}), posts: [first] } };
   save(desk, a); // on the tab from here on
   if (!wait) await post(desk, a.id, at).catch(() => {}); // the service tries again
@@ -161,9 +166,26 @@ async function say(desk: Desk, to: Asked, p: Post, words: string, key: string, u
   asking(process.env, to.chat, p.to, sent.message_id);
   return { id: sent.message_id, chat };
 }
+type Out = Ask & { to: Asked };
+/** Those that go out in one message with this one: to the same person in a direct chat, not sent yet, each with its options. */
+function mates(desk: Desk, id: string): Out[] {
+  const a = desk.get<Ask>("ask:" + id)!, p = a.to!.posts.at(-1)!;
+  if (!a.choice || a.to!.chat) return [a as Out];
+  // Once tried, a message keeps its questions: Lark drops a second one with the same key.
+  return all(desk).filter((x): x is Out => { const q = x.to?.posts.at(-1); return x.state === "open" && !!x.choice && !!q && !x.to!.chat && !q.message && q.to[0] === p.to[0] && (p.n ? q.key === p.key : !q.n && (q.tries === 0 || x.id === id)); });
+}
 async function post(desk: Desk, id: string, at: number): Promise<void> {
   const p = desk.get<Ask>("ask:" + id)?.to?.posts.at(-1);
-  if (!p) return;
+  if (!p || p.message) return;
+  const list = mates(desk, id), first = list[0]!;
+  if (first.choice) {
+    const several = list.length > 1 || p.n !== undefined, key = p.n ? p.key : several ? randomUUID() : p.key;
+    for (const [i, a] of list.entries()) { const q = a.to.posts.at(-1)!; last(desk, a.id, { key, tries: q.tries + 1, tried: at, ...(several && !q.n ? { n: i + 1, of: list.length } : {}) }); }
+    const now = list.map((a) => desk.get<Out>("ask:" + a.id)!), l = speaks(now[0]!.text, localeOf(desk.get("locale")));
+    const { id: message, chat } = await say(desk, now[0]!.to, now[0]!.to.posts.at(-1)!, inOne(now.map((a) => ({ n: a.to.posts.at(-1)!.n ?? 1, text: a.text })), l), key, now[0]!.to.under);
+    for (const a of now) last(desk, a.id, { message, at, ...(chat ? { chat } : {}) });
+    return;
+  }
   last(desk, id, { tries: p.tries + 1, tried: at });
   const a = desk.get<Ask>("ask:" + id)!, { id: message, chat } = await say(desk, a.to!, p, a.text, p.key, a.to!.under);
   last(desk, id, { message, at, ...(chat ? { chat } : {}) });
@@ -189,15 +211,16 @@ const speaks = (text: string, l: Locale): Locale => (/[\p{Script=Hiragana}\p{Scr
 export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> {
   const me = desk.plan()?.owner;
   if (!me) return;
-  type Out = Ask & { to: Asked };
   const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined);
   for (const a of open()) if (still(desk, a.to).length === 0) toUser(desk, a.id);
   const quiet = (chat?: string) => asleep(at) || desk.trial() || (chat !== undefined && held(desk.wake(), chat, me));
-  for (const { id, to } of open()) {
+  for (const { id } of open()) {
+    const to = desk.get<Out>("ask:" + id)!.to; // one before it may have taken it along
+    if (!to) continue;
     const p = to.posts.at(-1)!;
     if (quiet(to.chat ?? p.chat)) continue;
     if (!p.message) {
-      if (at - p.tried < AGAIN_MS) continue;
+      if (at - p.tried < AGAIN_MS || (p.hold !== undefined && at < p.hold)) continue;
       if (p.tries < TRIES) { await post(desk, id, at).catch(() => {}); continue; }
       const other = next(desk, to);
       if (other) await askNext(desk, id, other, at); // the next look sends it
@@ -209,11 +232,13 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
     const now = desk.get<Out>("ask:" + id)!;
     if (now.state !== "open" || !now.to) continue;
     const other = next(desk, now.to);
-    if (other) { last(desk, id, { reminded: at }); await askNext(desk, id, other, at); await post(desk, id, at).catch(() => {}); continue; }
+    if (other) { last(desk, id, { reminded: at }); await askNext(desk, id, other, at); if (!now.choice) await post(desk, id, at).catch(() => {}); continue; } // several go together at the next look
     // Everybody in a direct round got a message of their own; only somebody asked alone is reminded.
     if (!to.chat && to.posts.length > 1) continue;
-    last(desk, id, { reminded: at }); // once, also when the answer to the send is lost
-    await say(desk, now.to, p, delegateWords[speaks(now.text, localeOf(desk.get("locale")))].nudge, p.key.slice(0, 40) + "-again", p.message).then((x) => last(desk, id, { reminder: x.id }), () => {});
+    // Once for the message, however many questions are in it, and also when the answer to the send is lost.
+    const same = open().filter((x) => x.to.posts.at(-1)!.message === p.message).map((x) => x.id);
+    for (const x of same) last(desk, x, { reminded: at });
+    await say(desk, now.to, p, delegateWords[speaks(now.text, localeOf(desk.get("locale")))].nudge, p.key.slice(0, 40) + "-again", p.message).then((x) => { for (const y of same) last(desk, y, { reminder: x.id }); }, () => {});
   }
   const watched = all(desk).filter((a): a is Out => watching(a, at));
   if (watched.length > 0) await look(desk, watched, me, at).catch(() => {}); // next look
@@ -227,7 +252,7 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
 /** Still open, or answered by a delegate within a day: the user may say something else, and somebody may object. */
 const watching = (a: Ask, at: number): boolean => a.to !== undefined && !a.to.closed && a.to.posts.some((p) => p.message) && (a.state === "open" || (a.by?.who === "delegate" && at - (a.decided ?? 0) < DAY));
 
-type Said = { by: string; at: number; kind: "yes" | "no" | "words"; text?: string; ref: string };
+type Said = { by: string; at: number; kind: "yes" | "no" | "words"; text?: string; ref: string; /** The option they named. */ pick?: number };
 /** "Not a problem" is no objection. */
 const NO_TROUBLE = /没(?:什么)?问题|不要紧|没关系|不反对|\bno (?:problem|objections?|worries)\b|問題(?:ない|ありません)|sin problema|no hay problema/giu;
 const OBJECTS = /不行|不可以|不能|不同意|反对|不要|不用|别(?![的人处])|先不|等等|等一?下|等我|停|撤回|有问题|\b(?:no|nope|don'?t|do not|stop|wait|hold)\b|だめ|ダメ|駄目|待って|やめ|止め|反対|(?<!\p{L})(?:espera|para|no)(?!\p{L})/iu;
@@ -255,8 +280,10 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
     const asked = ((await desk.api.get("im", "+messages-mget", "--message-ids", posts.map((p) => p.message).join(","))).messages ?? []) as LarkMessage[];
     // Sessions write from the user's account as well. That is not the user answering.
     const typed = (m: LarkMessage) => !sent.has(m.message_id!) && !log.has(m.message_id!, m.content ?? "", messageTime(m));
+    /** By message: what was noted for the person, and whether they wrote something that could be about any of several. */
+    const noted = new Map<string, { n: number; said: string }[]>(), unclear = new Set<string>();
     for (const a of here) {
-      const found: Said[] = [];
+      const found: Said[] = [], vague: { ref: string; message: string }[] = [];
       let back = false;
       for (const p of a.to.posts.filter((x) => x.message && x.chat === chat)) {
         const it = asked.find((m) => m.message_id === p.message), ours = [p.message!, ...(p.reminder ? [p.reminder] : [])];
@@ -269,12 +296,20 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
           // In a direct chat people answer without quoting. That is clear only while nothing else is asked there and the user wrote nothing since.
           const at0 = messages.findIndex((m) => m.message_id === p.message), after = at0 < 0 ? [] : messages.slice(at0 + 1).filter((m) => real(m) && !m.reply_to);
           const stop = after.findIndex((m) => m.sender?.id === me);
-          if (all(desk).filter((x) => x.state === "open" && x.to?.posts.some((q) => q.message && q.chat === chat)).length <= 1) replies.push(...(stop < 0 ? after : after.slice(0, stop)));
+          if (new Set(all(desk).filter((x) => x.state === "open").flatMap((x) => x.to?.posts ?? []).filter((q) => q.message && q.chat === chat).map((q) => q.message)).size <= 1) replies.push(...(stop < 0 ? after : after.slice(0, stop)));
         }
         for (const m of new Map(replies.filter(real).map((m) => [m.message_id, m])).values()) {
           // What their AI wrote is not their answer, unless its mark says that they agreed to it.
           if (m.sender?.id === me ? !typed(m) : byAi(m, me) && !isApproved(m.content!)) continue;
-          found.push({ by: m.sender?.id ?? "", at: messageTime(m) ?? at, kind: "words", text: unmark(m.content!).trim(), ref: m.message_id! });
+          const said: Said = { by: m.sender?.id ?? "", at: messageTime(m) ?? at, kind: "words", text: unmark(m.content!).trim(), ref: m.message_id! }, of = p.of ?? 1;
+          const r = a.choice && read(said.text!, a.choice, p.n ?? 1, of);
+          if (!a.choice) found.push(said);
+          else if (r === undefined) found.push({ ...said, ref: "" }); // about another one of them
+          // What stops it counts for all of them, and so does what the user writes.
+          else if (r === "unclear") { if (said.by === me || (!holds(said.text!) && objects(said.text!))) found.push(said); else if (!holds(said.text!)) vague.push({ ref: said.ref, message: p.message! }); }
+          else if (r && r.kind === "pick") found.push({ ...said, text: r.text, pick: r.at });
+          else if (r && r.kind === "words") found.push({ ...said, text: r.text });
+          else if (r) { const { text: _, ...rest } = said; found.push({ ...rest, kind: r.kind }); }
         }
         for (const id of ours) {
           const items = ((await desk.api.get("im", "reactions", "list", "--params", JSON.stringify({ message_id: id, page_size: 50 }))).items ?? []) as { reaction_type?: { emoji_type?: string }; operator?: { operator_id?: string; operator_type?: string }; action_time?: string }[];
@@ -283,13 +318,29 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
         }
       }
       if (back && a.state === "open" && !a.to.posts.some((p) => p.message && p.chat !== chat)) { toUser(desk, a.id); continue; } // the user took the question back
-      const seen = new Set(a.to.seen ?? []), fresh = found.filter((x) => !seen.has(x.ref)), may = still(desk, a.to);
+      const seen = new Set(a.to.seen ?? []), fresh = found.filter((x) => x.ref !== "" && !seen.has(x.ref)), may = still(desk, a.to);
+      if (a.state === "open") for (const v of vague) if (!seen.has(v.ref)) { unclear.add(v.message); edit(desk, a.id, (to) => ({ seen: [...(to.seen ?? []), v.ref].slice(-80) })); }
       // At the same moment a no goes before a yes.
       const theirs = fresh.filter((x) => may.some((p) => p.id === x.by)).sort((x, y) => x.at - y.at || Number(x.kind !== "no") - Number(y.kind !== "no"));
       if (await settle(desk, a, me, fresh.filter((x) => x.by === me), theirs, at)) edit(desk, a.id, (to) => ({ seen: [...(to.seen ?? []), ...fresh.filter((x) => x.by === me || theirs.includes(x)).map((x) => x.ref)].slice(-80) }));
+      const done = desk.get<Ask | null>("ask:" + a.id), p = a.to.posts.find((x) => x.message && x.chat === chat);
+      if (a.state === "open" && a.choice && !a.to.chat && p && done?.by?.who === "delegate" && done.state === "words") noted.set(p.message!, [...(noted.get(p.message!) ?? []), { n: p.of ? p.n! : 0, said: done.words!.split("\n")[0]! }]);
     }
+    if (!group && !desk.trial() && !held(desk.wake(), chat, me)) await echo(desk, here, chat, noted, unclear).catch(() => {});
     const newest = Math.max(0, ...messages.map((m) => messageTime(m) ?? 0));
     if (group && newest > 0) desk.set(cursor, newest);
+  }
+}
+/** Tells the person what was noted, or asks once which of several they mean. */
+async function echo(desk: Desk, here: Out[], chat: string, noted: Map<string, { n: number; said: string }[]>, unclear: Set<string>): Promise<void> {
+  for (const message of new Set([...noted.keys(), ...unclear])) {
+    const of = here.filter((a) => a.to.posts.some((p) => p.message === message)), a = of[0]!, p = a.to.posts.find((x) => x.message === message)!, w = choiceWords[speaks(a.text, localeOf(desk.get("locale")))];
+    const list = noted.get(message);
+    if (list) await say(desk, a.to, { ...p, chat }, w.noted + list.map((x) => (x.n ? x.n + " " : "") + x.said).join(w.sep), randomUUID(), message);
+    else if (!p.back) {
+      for (const x of of) edit(desk, x.id, (to) => ({ posts: to.posts.map((q) => (q.message === message ? { ...q, back: true as const } : q)) }));
+      await say(desk, a.to, { ...p, chat }, w.which("1A" + ((p.of ?? 1) > 1 ? " 2B" : "")), p.key.slice(0, 40) + "-which", message);
+    }
   }
 }
 const joined = (x: Said[]) => x.flatMap((s) => (s.text ? [s.text] : [])).join("\n").slice(0, 1000);
@@ -313,6 +364,8 @@ async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said
     // The first answer counts, with all that this person wrote.
     const who = theirs[0]!.by, { state, said } = sum(theirs.filter((x) => x.by === who));
     if (!decide(desk, a.id, state, "lark", said, at, false, by(who))) return false;
+    const picks = new Set(theirs.filter((x) => x.by === who).flatMap((x) => (x.pick === undefined ? [] : [x.pick])));
+    if (picks.size === 1) save(desk, { ...desk.get<Ask>("ask:" + a.id)!, picked: [...picks][0]! });
     void settled(desk, a.to);
     rest = theirs.filter((x) => x.by !== who);
   }

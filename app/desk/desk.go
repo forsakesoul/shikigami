@@ -364,9 +364,14 @@ type Snapshot struct {
 	// Delegates is nil when shikigami is too old to say.
 	Delegates []Delegate
 	Suggested []Delegate
-	TrustAll  bool
-	Trusts    []Trusted
-	Learning  Learning
+	// Away is nil when the user is not on leave and there is nothing to look
+	// at from the last one.
+	Away *Away `json:"leave"`
+	// Decide is what the sessions of others ask the user.
+	Decide   []Dilemma
+	TrustAll bool
+	Trusts   []Trusted
+	Learning Learning
 
 	// Mail is nil when shikigami is too old to say.
 	Mail *Mailbox
@@ -454,6 +459,18 @@ const (
 	Unappoint Verb = "undelegate"
 	Grave     Verb = "grave"
 	Ungrave   Verb = "ungrave"
+
+	// The user's own leave: it ends now, a decision of somebody else becomes a
+	// no, or they have looked at it all.
+	EndAway  Verb = "leave-end"
+	Unsettle Verb = "leave-mind"
+	SeenAway Verb = "leave-seen"
+
+	// A Dilemma: pick the option whose letter is in Text, answer with Text, or
+	// leave it.
+	PickFor Verb = "de-pick"
+	SayFor  Verb = "de-say"
+	DropFor Verb = "de-drop"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"

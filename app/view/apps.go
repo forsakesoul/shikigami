@@ -9,7 +9,10 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-const appsGuide = "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md"
+var appsGuide = map[desk.App]string{
+	desk.Lark: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md", desk.WeChat: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md",
+	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
@@ -28,6 +31,14 @@ func (m *Model) appSection() {
 	})
 }
 
+// appName is what the user calls it, with a word for one that is new.
+func (m *Model) appName(app desk.App) string {
+	if app == desk.DingTalk {
+		return m.T.Net.Apps[string(app)] + m.T.Apps.Beta
+	}
+	return m.T.Net.Apps[string(app)]
+}
+
 func (m *Model) appRow(app desk.App) {
 	t := m.T.Apps
 	now := func() desk.Connection {
@@ -37,6 +48,9 @@ func (m *Model) appRow(app desk.App) {
 		c, x := now(), m.snap.Get()
 		switch {
 		case c.Connected && c.State == "signin":
+			if app != desk.Lark && c.How != "" {
+				return c.How
+			}
 			return t.SignedOut
 		case c.Connected && (app == desk.Lark && x.All || app == desk.WeChat && x.WeChatAll):
 			return t.OnAll
@@ -47,16 +61,22 @@ func (m *Model) appRow(app desk.App) {
 					n++
 				}
 			}
+			on := t.OnN(n)
 			if n == 0 {
-				return t.On
+				on = t.On
 			}
-			return t.OnN(n)
+			if app == desk.DingTalk {
+				return dotted(on, t.DingTalkOn)
+			}
+			return on
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
 		case c.State == "unclear":
 			return t.Unclear
 		case app == desk.WeChat:
 			return t.WeChatOff
+		case app == desk.DingTalk:
+			return t.DingTalkOff
 		}
 		return t.LarkOff
 	}
@@ -70,7 +90,7 @@ func (m *Model) appRow(app desk.App) {
 			}
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(m.T.Net.Apps[string(app)]).Style(strong)
+			ui.Text(m.appName(app)).Style(strong)
 			ui.Text(about).Style(small)
 		})
 		ui.DynamicOn(func() string {
@@ -94,7 +114,7 @@ func (m *Model) appRow(app desk.App) {
 			case "retry":
 				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "see":
-				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide) }).Label(t.See + " " + label)
+				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide[app]) }).Label(t.See + " " + label)
 			case "signin":
 				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "connect":

@@ -64,6 +64,28 @@ func TestAppSection(t *testing.T) {
 	b.has(w.TrustAll, w.DelegateSection, w.Notify.Lark)
 }
 
+// DingTalk speaks for itself: no word and no button of Lark's.
+func TestDingTalkRow(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T
+	b.has(w.Net.Apps["dingtalk"]+w.Apps.Beta, w.Apps.DingTalkOff)
+	set := func(c desk.Connection) {
+		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{s.Apps[0], s.Apps[1], c} })
+		b.settle()
+	}
+	set(desk.Connection{App: desk.DingTalk, State: "signin"})
+	b.has(w.Apps.DingTalkOff, w.Apps.Again)
+	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "signin", How: "dws?"})
+	b.has("dws?", w.Apps.Again)
+	for _, x := range []string{w.Apps.LarkOff, w.Apps.SignIn, w.Apps.Connect, w.FaultFix[desk.LarkOffline]} {
+		if b.tt.HasText(x) {
+			t.Errorf("shows %q", x)
+		}
+	}
+	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})
+	b.has(w.Apps.On + " · " + w.Apps.DingTalkOn)
+}
+
 // SHOTS=dir draws them, to look at.
 func TestAppShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
