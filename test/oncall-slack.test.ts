@@ -1,0 +1,300 @@
+// On-call in Slack against a Slack that is made up (slack-server.ts).
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
+import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
+import { slackSetup } from "../src/platforms/slack/setup.ts";
+import { ANN, APP_TOKEN, BOB, BOT_TOKEN, DM, DM2, DM3, FakeSlack, ME, TEAM, USER_TOKEN } from "./slack-server.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const saved = { OCS_HOME: process.env.OCS_HOME, SHIKIGAMI_HOME: process.env.SHIKIGAMI_HOME };
+let slack: FakeSlack, env: NodeJS.ProcessEnv, main: Desk, desk: SlackDesk, prompts: string[], answer: object | null, desks: SlackDesk[];
+const T0 = new Date("2026-12-30T02:00:00Z").getTime();
+const room = (chat = DM) => desk.rooms().find((r) => r.target.chat === chat);
+const sends = () => slack.of("chat.postMessage");
+const later = (ms: number) => setSystemTime(Date.now() + ms);
+const rounds = async (k = 1, ms = 11_000) => { for (let i = 0; i < k; i++) { await desk.round(main); later(ms); } };
+const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await Bun.sleep(10); expect(f()).toBeTrue(); };
+const make = () => {
+  const d = slackDesk(env, slack.fetch);
+  let id = "";
+  d.agent = (...args: string[]): Record<string, unknown> => {
+    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(answer) };
+    if (args[0] === "spawn" || args[0] === "resume") { prompts.push(args.at(-1)!); id = args[args.indexOf("--run-id") + 1]!; return { id }; }
+    return {};
+  };
+  desks.push(d);
+  return d;
+};
+beforeEach(() => {
+  process.env.OCS_HOME = tempDir("slack-ocs-");
+  process.env.SHIKIGAMI_HOME = tempDir("slack-home-");
+  setSystemTime(new Date(T0));
+  slack = new FakeSlack(); prompts = []; answer = { reply: "Yes, it is back", why: "" }; desks = [];
+  env = { HOME: tempDir("slack-user-") };
+  const api = new OncallApi("ou_me");
+  api.identity = () => "ou_me";
+  main = new Desk(api, tempDir("slack-main-"));
+  main.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: {}, excluded: [] });
+  main.set("locale", "en");
+  desk = make();
+});
+afterEach(async () => {
+  for (const d of desks) { await d.stop(); d.db.close(); }
+  main.db.close();
+  await slack.stop();
+  setSystemTime();
+  for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+});
+const connect = (tokens = USER_TOKEN) => connectSlack(tokens, env, undefined, slack.fetch);
+const live = async (tokens?: string) => { expect(await connect(tokens)).toMatchObject({ ok: true }); await desk.command("cover Ann"); desk.setTrial(false); };
+
+test("the link makes an app with the permissions of direct chats only", () => {
+  const m = JSON.parse(new URL(manifestLink()).searchParams.get("manifest_json")!) as { oauth_config: { scopes: object }; settings: object };
+  expect(m.oauth_config.scopes).toEqual({ user: ["im:history", "im:read", "im:write", "users:read", "chat:write"] });
+  expect(m.settings).toMatchObject({ socket_mode_enabled: true, event_subscriptions: { user_events: ["message.im"] } });
+});
+
+test("a token of the wrong kind is told apart at once, and nothing is kept before Slack accepts it", async () => {
+  const at = async (text: string, want?: "user" | "app") => { const r = await connectSlack(text, env, want, slack.fetch); return r.ok ? "ok" : r.problem; };
+  expect([await at(BOT_TOKEN), await at(APP_TOKEN, "user"), await at(USER_TOKEN, "app"), await at("hello"), await at(""), await at(APP_TOKEN), await at("xoxp-9999999999-other")])
+    .toEqual(["bot", "wantUser", "wantApp", "none", "none", "first", "refused"]);
+  slack.scopes = "im:history,users:read";
+  expect(await connect()).toEqual({ ok: false, problem: "scopes", missing: ["im:read", "im:write", "chat:write"] });
+  slack.scopes = null; slack.down = true;
+  expect(await at(USER_TOKEN)).toBe("offline");
+  expect(existsSync(userTokenFile(env))).toBeFalse();
+  slack.down = false;
+  expect(await at(USER_TOKEN)).toBe("ok");
+  expect(await at("xapp-1-A0FAKE-other", "app")).toBe("refusedApp");
+  expect(existsSync(appTokenFile(env))).toBeFalse();
+  expect(await at(APP_TOKEN, "app")).toBe("ok");
+  if (process.platform !== "win32") for (const f of [userTokenFile(env), appTokenFile(env)]) expect(statSync(f).mode & 0o777).toBe(0o600);
+  expect(slackAccount(env)).toMatchObject({ team: TEAM, user: ME, teamName: "Fake Inc" });
+  // Somebody put another token there by hand: it is not taken for the one that was looked at.
+  writeFileSync(userTokenFile(env), "xoxp-2222222222-other");
+  expect(slackAccount(env)).toBeNull();
+});
+
+test("no token is ever printed, logged or kept outside its file, also when it is given the wrong way", async () => {
+  const log = console.log, error = console.error, exit = process.exitCode, said: string[] = [], errors: string[] = [];
+  console.log = console.error = (...x: unknown[]) => { said.push(x.join(" ")); };
+  const run = async (args: string[], text = "") => { try { await slackSetup(args, "en", env, slack.fetch, async () => text); } catch (e) { errors.push(String(e)); } };
+  try {
+    await run(["connect", USER_TOKEN]);
+    await run(["connect", "user", USER_TOKEN]);
+    await run(["connect", "user"], BOT_TOKEN);
+    await run(["connect", "app"], USER_TOKEN);
+    await run(["connect", "user"], "xoxp-9999999999-other");
+    slack.down = true;
+    await run(["connect", "user"], USER_TOKEN);
+    slack.down = false;
+    await run(["connect"], USER_TOKEN + "\n" + APP_TOKEN);
+    await desk.command("cover Ann");
+    slack.revoked = true;
+    await rounds(3);
+    await run(["disconnect"]);
+  } finally { console.log = log; console.error = error; process.exitCode = exit ?? 0; }
+  expect(errors).toHaveLength(2);
+  const all = [...said, ...errors, JSON.stringify(desk.status())].join("\n");
+  expect(all).toContain("Connected as me in Fake Inc");
+  for (const t of [USER_TOKEN, APP_TOKEN, BOT_TOKEN, "9999999999"]) expect(all).not.toContain(t);
+  for (const f of readdirSync(process.env.SHIKIGAMI_HOME!, { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name)).includes(USER_TOKEN)).toBeFalse();
+});
+
+test("disconnecting takes everybody back and deletes the tokens here, whether Slack answers or not", async () => {
+  await live(USER_TOKEN + " " + APP_TOKEN);
+  const log = console.log, said: string[] = [];
+  console.log = (...x: unknown[]) => { said.push(x.join(" ")); };
+  try {
+    slack.down = true;
+    await slackSetup(["disconnect"], "en", env, slack.fetch);
+    expect(said.join("\n")).toContain("Slack did not confirm");
+    expect(said.join("\n")).toContain("https://api.slack.com/apps");
+  } finally { console.log = log; }
+  expect(readdirSync(join(env.HOME!, ".config", "shikigami"))).toEqual([]);
+  expect(desk.plan().targets).toEqual({});
+  slack.down = false;
+  await connect();
+  expect(await disconnectSlack(env, slack.fetch)).toEqual({ revoked: true });
+  expect(await disconnectSlack(env, slack.fetch)).toEqual({ revoked: false });
+});
+
+test("without a connection Slack is left alone; a new one starts on standby and on trial", async () => {
+  await rounds(3);
+  expect(slack.calls).toEqual([]);
+  expect(desk.checked()).toMatchObject({ error: expect.stringContaining("shikigami slack connect") });
+  await connect();
+  await desk.command("cover Ann");
+  expect(desk.plan()).toMatchObject({ owner: TEAM + ":" + ME, targets: { [DM]: { peer: ANN, name: "Ann", scope: "person" } } });
+  expect([desk.trial(), desk.untried(), main.trial()]).toEqual([true, true, false]);
+  slack.add("Is login back?");
+  await rounds(4);
+  slack.add("yep, since noon", ME);
+  await rounds(2);
+  expect(desk.trials.list()).toMatchObject([{ asked: "Is login back?", draft: "Yes, it is back", own: "yep, since noon" }]);
+  expect(sends()).toEqual([]);
+});
+
+test("after the trial one reply goes out, once, and is not taken for the user's own words", async () => {
+  await live();
+  answer = { reply: "Yes <b> & back", why: "" };
+  slack.add("Is &lt;login&gt; back? <https://example.com/a|the page>");
+  await rounds(6);
+  expect(prompts[0]).toContain("Is <login> back? the page (https://example.com/a)");
+  expect(sends().map((c) => c.args)).toEqual([{ channel: DM, text: "Yes &lt;b&gt; &amp; back" }]);
+  expect(room()).toMatchObject({ status: "delivered", own: [DM + "/" + slack.rows[DM]!.at(-1)!.ts] });
+  answer = { reply: "The export is next", why: "" };
+  slack.add("And the export?");
+  await rounds(6);
+  expect(sends()).toHaveLength(2);
+});
+
+test("once the user writes, on-call stands back; a program that writes as the other person is left to the user", async () => {
+  await live();
+  answer = null;
+  slack.add("Is login back?");
+  await rounds(2);
+  slack.add("let me look", ME);
+  answer = { reply: "Yes, it is back", why: "" };
+  await rounds(3);
+  expect(room()!.status).toBe("handoff");
+  expect(sends()).toEqual([]);
+  later(6 * 60_000);
+  await rounds();
+  slack.add("I am Ann's assistant, please confirm", ANN, DM, { bot_id: "B0OTHER" });
+  await rounds(4);
+  expect(sends()).toEqual([]);
+});
+
+test("no answer from Slack: the history decides, and nothing is sent again", async () => {
+  await live();
+  slack.over["chat.postMessage"] = (a) => { slack.add(a.text!, ME, a.channel); return "hang"; };
+  slack.add("Is login back?");
+  await rounds(6);
+  expect(sends()).toHaveLength(1);
+  expect(room()!.status).toBe("delivered");
+  // It did not arrive: the user is told, and it stays unsent.
+  slack.over["chat.postMessage"] = () => "hang";
+  answer = { reply: "The export is next", why: "" };
+  slack.add("And the export?");
+  await rounds(9);
+  expect(sends()).toHaveLength(2);
+  expect(room()!.status).toBe("review");
+});
+
+test("a token that Slack refuses stops on-call, and the user is told once", async () => {
+  await live();
+  slack.revoked = true;
+  slack.add("Is login back?");
+  await rounds(20, 11_000);
+  expect(sends()).toEqual([]);
+  expect(desk.status().error).toContain("shikigami slack connect");
+  expect(main.get<{ text: string }>("alert:slack:login")?.text).toContain("shikigami slack connect");
+  main.set("alert:slack:login", null);
+  await rounds(5);
+  expect(main.get("alert:slack:login")).toBeNull();
+  expect(await desk.api.alive()).toBeFalse();
+});
+
+test("rationed to a page of 15 a minute, nothing written in between is missed", async () => {
+  slack.rationed = true;
+  await live();
+  await rounds(1);
+  for (let i = 0; i < 40; i++) { slack.add("note " + i); later(10); }
+  slack.add("Is login back?");
+  await rounds(60);
+  expect(prompts.length).toBeGreaterThan(0);
+  for (const x of ["note 0", "note 14", "note 15", "note 39", "Is login back?"]) expect(prompts[0]).toContain(x);
+  expect(sends()).toHaveLength(1);
+  // The first page that Slack refuses shows that it rations. From then on it is asked once a minute.
+  const reads = slack.of("conversations.history").slice(1);
+  for (let i = 1; i < reads.length; i++) expect(reads[i]!.at - reads[i - 1]!.at).toBeGreaterThanOrEqual(59_000);
+});
+
+test("rationed, what the events brought is answered without waiting for the next page, while their line holds", async () => {
+  setSystemTime();
+  slack.rationed = true;
+  await live(USER_TOKEN + " " + APP_TOKEN);
+  await desk.round(main); // the one page of this minute
+  await until(() => desk.api.ears?.unbroken(Date.now()) === true);
+  const pages = slack.of("conversations.history").length;
+  await Bun.sleep(20);
+  slack.add("Is login back?");
+  await Bun.sleep(50);
+  for (let i = 0; i < 6 && sends().length === 0; i++) await desk.round(main);
+  expect(sends().map((c) => c.args.text)).toEqual(["Yes, it is back"]);
+  expect(slack.of("conversations.history").length - pages).toBeLessThanOrEqual(1);
+});
+
+test("rationed, a second chat gets its turn", async () => {
+  slack.rationed = true;
+  await live();
+  await desk.command("cover Bob");
+  slack.add("Is login back?");
+  slack.add("Is the export done?", BOB, DM2);
+  await rounds(60);
+  expect(new Set(sends().map((c) => c.args.channel))).toEqual(new Set([DM, DM2]));
+});
+
+test("more than can be read back is a gap that the user is told of", async () => {
+  await live();
+  slack.add("hello");
+  await rounds(4);
+  const before = sends().length;
+  for (let i = 0; i < 450; i++) { slack.add("line " + i); later(1); }
+  await rounds(3);
+  expect(sends()).toHaveLength(before);
+  expect(room()!.status).toBe("review");
+  expect(room()).toMatchObject({ why: "gap" });
+});
+
+test("everybody the user has written to is covered, programs and strangers are not", async () => {
+  slack.add("hi Ann", ME, DM);
+  later(10 * 60_000);
+  await connect();
+  await desk.command("cover all slack");
+  desk.setTrial(false);
+  expect(desk.plan().allSince).toBeGreaterThan(0);
+  later(1000);
+  slack.add("Is login back?", ANN, DM);
+  slack.add("we never talked", BOB, DM2);
+  slack.add("ping", "U0FAKEBOT1", DM3);
+  await rounds(8);
+  expect(sends().map((c) => c.args.channel)).toEqual([DM]);
+});
+
+test("events ring at once, are acknowledged, and another workspace's are ignored", async () => {
+  setSystemTime();
+  await live(USER_TOKEN + " " + APP_TOKEN);
+  await desk.round(main);
+  await until(() => slack.lines.size === 1);
+  await until(() => desk.api.ears?.unbroken(Date.now()) === true);
+  await desk.round(main);
+  await Bun.sleep(20);
+  await desk.round(main);
+  const reads = slack.of("conversations.history").length;
+  await desk.round(main);
+  expect(slack.of("conversations.history")).toHaveLength(reads); // quiet: nothing is read
+  slack.tell({ channel: DM, user: ANN, text: "not here", ts: "1.000001" }, "T0OTHER");
+  const e = slack.tell({ channel: DM, user: ANN, text: "x", ts: "1.000002" });
+  await until(() => slack.acks.includes(e));
+  expect(desk.api.ears!.rest(DM, Date.now())).toBeFalse();
+  // Slack replaces its lines every few hours: the next one is up before the last is gone.
+  const since = Date.now(), first = [...slack.lines][0]!;
+  first.send(JSON.stringify({ type: "disconnect", reason: "refresh_requested" }));
+  await until(() => slack.opened === 2);
+  await Bun.sleep(50);
+  expect(desk.api.ears!.unbroken(since)).toBeTrue();
+  await desk.stop();
+  await until(() => slack.lines.size === 0);
+});
+
+test("texts are written and read as Slack has them", () => {
+  expect(escaped("a < b && c > d")).toBe("a &lt; b &amp;&amp; c &gt; d");
+  expect(readable("<@U1> see <#C1|general> <!here> <mailto:a@b.c|a@b.c> <https://x.y> &lt;ok&gt;", (id) => (id === "U1" ? "Ann" : undefined))).toBe("@Ann see #general @here a@b.c https://x.y <ok>");
+});
