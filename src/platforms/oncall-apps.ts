@@ -4,6 +4,8 @@ import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
+import { slackDesk, SlackDesk } from "./oncall-slack.ts";
+import { slackTokenPath } from "./slack/chat.ts";
 import { WechatTrouble, wechatDesk } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
@@ -29,6 +31,10 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   dingtalk: { make: dingtalkDesk, async standing(desk) {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof DingtalkTrouble && e.login) return { state: "signin", how: e.message }; throw e; }
+  } },
+  slack: { make: slackDesk, async standing(desk) {
+    if (slackTokenPath() === null || !(desk instanceof SlackDesk)) return { state: "missing" };
+    return { state: (await desk.api.alive()) ? "ready" : "signin" };
   } },
 };
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
