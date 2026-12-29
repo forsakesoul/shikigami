@@ -15,11 +15,10 @@ import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
-import { befriended, friends, behindPrivately, privately, type FriendReader } from "./lark/friends.ts";
-import { learning } from "./lark/know.ts";
+import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
-import { countPrivate, privateDue } from "./lark/talk.ts";
+import { study, STUDY_MS } from "./study.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
@@ -292,17 +291,13 @@ export class WechatDesk extends Desk {
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
   override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
-  private counts = 0;
   /** Reads the chats of those the user named for it, beside the answers. */
-  async study(main: Desk): Promise<void> {
-    // "Pause everything" holds for reading too.
-    const count = learning(main).on && Date.now() >= this.counts && privateDue(main);
-    if ((main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null || (friends(main).length === 0 && !count)) return;
-    if (count) this.counts = Date.now() + 10 * 60_000; // WeChat may be closed: not again at once
-    if (!this.api.owner) this.ready();
-    const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
-    if (count) await countPrivate(main, reader, () => api.times()).catch(() => {});
-    if (friends(main).length > 0) await befriended(main, reader);
+  study(main: Desk): Promise<void> {
+    return study(this, main, () => {
+      if (!this.api.owner) this.ready();
+      const api = this.api;
+      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
+    }, () => this.api.times());
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
@@ -420,7 +415,7 @@ export class WechatDesk extends Desk {
   }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(20_000); } })();
+    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
     while (!main.stopping) {
       await this.round(main);
       await Bun.sleep(this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500);

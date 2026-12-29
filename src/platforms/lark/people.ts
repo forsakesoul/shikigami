@@ -22,7 +22,7 @@ export const appOf = (k: string): AppName => (k.startsWith("ou_") ? "lark" : (AP
 export const keyOf = (app: AppName, id: string): string => (app === "lark" ? id : app + ":" + id);
 /** The key of an account that is only known by its name. */
 export const nameKey = (app: AppName, name: string): string => app + ":@" + key(name);
-const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
+export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
 
 /** Where an account belongs: by its platform, unless the user moved it. */
 export function circleOf(desk: Store, k: string): Circle { return desk.get<Record<string, Circle> | null>("circles")?.[k] ?? HOME[appOf(k)]; }

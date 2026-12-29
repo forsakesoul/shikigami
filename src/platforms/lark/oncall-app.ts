@@ -403,20 +403,26 @@ export class AppSession {
     this.changed();
     return {};
   }
-  /** Whether the user's WeChat chat with somebody is read to learn about them. */
+  /** Whether the user's chat with somebody in an app beside Lark is read to learn about them. */
   private async study(key: string, on: boolean): Promise<object> {
-    const wechat = this.desk.others.find((d) => d.app === "wechat");
-    if (!key.startsWith("wechat:") || (on && !wechat)) throw new Refused("gone");
-    const id = key.slice(7);
+    const app = appOf(key), side = this.desk.others.find((d) => d.app === app);
+    if (app === "lark" || (on && !side)) throw new Refused("gone");
+    const id = key.slice(app.length + 1), is = (t: Target) => t.scope === "person" && (t.peer ?? t.chat) === id;
+    // WeChat has one ID for the person and the chat, the others have two.
+    const seen = [...this.found].flatMap(([k, f]) => (k.startsWith(app + " person") ? f.items : [])).find(is);
     let name: string | undefined;
     // Not noted yet, but shown by find() in the app.
-    try { name = this.people.name(key); } catch { name = [...this.found].flatMap(([k, f]) => (k.startsWith("wechat person") ? f.items : [])).find((t) => t.chat === id)?.name; }
+    try { name = this.people.name(key); } catch { name = seen?.name; }
     if (name === undefined) throw new Refused("gone");
     // Only the name is known: it has to be exactly one contact.
-    let chat = id;
-    if (on && id.startsWith("@")) try { chat = (await wechat!.api.resolve("person", name)).chat; } catch { throw new Refused("failed"); }
+    let chat = id, peer: string | undefined;
+    if (on && (id.startsWith("@") || app !== "wechat")) {
+      const had = app === "wechat" ? undefined : [...Object.values((side!.plan() as { targets: Record<string, Target> } | undefined)?.targets ?? {}), ...side!.rooms().map((r) => r.target)].find(is) ?? seen;
+      try { ({ chat, peer } = had ?? (await side!.api.resolve("person", name))); } catch { throw new Refused("failed"); }
+      if (!id.startsWith("@") && (peer ?? chat) !== id) throw new Refused("failed"); // somebody else of that name
+    }
     if (chat.endsWith("@chatroom")) throw new Refused("gone");
-    befriend(this.desk, { key, chat, name }, on, this.deps.now());
+    befriend(this.desk, { key, chat, name, ...(peer !== undefined && peer !== chat ? { peer } : {}) }, on, this.deps.now());
     this.changed();
     return {};
   }

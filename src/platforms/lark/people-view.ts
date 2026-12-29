@@ -53,7 +53,7 @@ function orphansOf(traits: ReturnType<typeof traitsIn>, nodes: readonly Node[], 
     return { boss, keys, to: [...points].filter(([k]) => !(one && k === keys[0])).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k) };
   }).sort((a, b) => b.keys.length - a.keys.length);
 }
-export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale")), wechat = desk.others.some((d) => d.app === "wechat")) {
+export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.now(), lang: Locale = localeOf(desk.get("locale")), beside: ReadonlySet<string> = new Set(desk.others.map((d) => d.app))) {
   const traits = traitsIn(desk.db), list = facts(desk), notes = apart(desk.db), met = metIn(desk.db), all = persons(desk.db), use = usable(list, traits, now), gone = leftIn(desk.db);
   const names = new Map<string, string>(), put = (k: string, n: string) => { if (k !== ME && n && !names.has(k)) names.set(k, n); };
   for (const c of contacts) put(c.key, c.name);
@@ -69,7 +69,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
     const f = friend(desk, k);
-    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(wechat && appOf(k) === "wechat" ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
+    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
       parts: lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
@@ -254,7 +254,7 @@ export class People {
   }
   /** What the user calls somebody, if that is what the sentence is about. */
   private naming(s: string, chosen: string, loose: boolean): { noted: Heard[]; which?: Which } | undefined {
-    const at = /^(飞书|lark|feishu|微信|wechat)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
+    const at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
     const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known, loose);
     if (!got) return undefined;
     const all = got.list.map((x) => ({ ...x, key: x.who === "" ? chosen : known(x.who) ?? "" }));
@@ -274,7 +274,7 @@ export class People {
   }
   /** Does the sentence begin with somebody who is known, or with "I"? */
   private about(s: string): boolean {
-    const t = key(s.replace(/^(?:飞书|微信|抖音|小红书|微博|lark|feishu|wechat|discord)\s*(?:里|上|里面)?的?\s*/iu, ""));
+    const t = key(s.replace(/^(?:飞书|微信|钉钉|抖音|小红书|微博|lark|feishu|wechat|dingtalk|slack|discord)\s*(?:里|上|里面)?的?\s*/iu, ""));
     if (/^(?:我(?:调到|搬到|搬去|人在|常驻|是|做))/u.test(s)) return true;
     return this.names().some((n) => key(n).length >= 2 && t.startsWith(key(n)));
   }
@@ -310,8 +310,8 @@ export class People {
       if (off.is === "back") return endLeave(this.desk, off.key) && { name: off.name, what: "back", text: "" };
       return { name: off.name, what: "away", text: spanText(setLeave(this.desk, off.key, off.name, off.is, "", this.now()), localeOf(this.desk.get("locale"))) };
     }
-    const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
-    let m = /^(.+?)\s*的\s*(抖音|小红书|微信|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
+    const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
+    let m = /^(.+?)\s*的\s*(抖音|小红书|微信|钉钉|slack|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|dingtalk|slack|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
     if (m) {
       const who = where(m[1]!), a = this.find(who.name, who.app), app = appNamed(m[2]!)!, name = clean(m[3]!);
       if (!a || a === "several" || name.length > 60) return undefined;

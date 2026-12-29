@@ -14,6 +14,8 @@ import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import type { OwnChat } from "./own-chat.ts";
+import { behindPrivately, friends, privately } from "./lark/friends.ts";
+import { study, STUDY_MS } from "./study.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -59,6 +61,8 @@ export abstract class TalkApi implements DeskApi {
   abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;
   /** The newest messages of a chat, newest first, with the user's own under the owner. */
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
+  /** The same for what is learned about somebody. */
+  theirs(chat: string, peer: string): Promise<LarkMessage[]> { return this.load(chat, peer); }
   /** How many of them at most. */
   protected abstract size: number;
   /** Direct chats in which the other one wrote in that time. */
@@ -276,7 +280,19 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
+  /** What the user noted about somebody, in the direct chat with them. */
+  override knows(t: Target): string { return this.main && t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : ""; }
+  override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
+  /** Reads the chats of those the user named for it, beside the answers. */
+  study(main: Desk): Promise<void> {
+    return study(this, main, () => {
+      if (!this.api.owner) this.ready();
+      const api = this.api;
+      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text) };
+    });
+  }
   async follow(main: Desk): Promise<void> {
+    void (async () => { while (!main.stopping && !this.stopped) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
     while (!main.stopping && !this.stopped) {
       let rung = false, wake = () => {};
       this.bell = () => { rung = true; wake(); };

@@ -10,7 +10,7 @@ import type { LarkMessage } from "./chat.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
-import { appNamed, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
+import { appNamed, APPS, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
@@ -194,7 +194,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk','talk-wechat','know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
   forgetFaces(desk);
 }
 /** The user's word on a fact. */

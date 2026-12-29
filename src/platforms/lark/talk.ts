@@ -6,6 +6,7 @@ import { larkTime, type LarkMessage } from "./chat.ts";
 import { friends, type FriendReader } from "./friends.ts";
 import { learning } from "./know.ts";
 import type { Desk } from "./oncall.ts";
+import { APPS, appOf, HOME, type AppName } from "./people.ts";
 import { readSent, type SentLog } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
 import { messageTime } from "../../wake.ts";
@@ -15,8 +16,8 @@ const DAY = 86_400_000, BACK = 90, SLICE = 5, PAGES = 200, PAGE = 50;
 export const OFTEN = 8;
 interface Days { /** Days of direct messages. */ p: string[]; /** Days of answers and mentions in groups. */ g: string[]; name?: string }
 interface Talk { id: string; owner: string; upTo: number; /** What the first count has not looked at yet. */ left: [number, number][]; whole: boolean; at: number; people: Record<string, Days> }
-/** WeChat: days for those the user named, and for the others when the chat was last used. */
-interface Private { owner: string; at: number; people: Record<string, { p: string[]; last?: string }> }
+/** Another app: days for those the user named, and in WeChat for the others when the chat was last used. part: only those named were looked at. */
+interface Private { owner: string; at: number; part?: true; people: Record<string, { p: string[]; last?: string }> }
 
 export const dayOf = (ms: number): string => { const d = new Date(ms); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
 const recent = (days: Iterable<string>, now: number): string[] => { const first = dayOf(now - BACK * DAY); return [...new Set(days)].filter((d) => d >= first).sort(); };
@@ -86,20 +87,22 @@ export async function countTalk(desk: Desk, now = Date.now(), env: NodeJS.Proces
   return true;
 }
 
-export const privateDue = (main: Desk, now = Date.now()): boolean => now - (main.get<Private | null>("talk-wechat")?.at ?? 0) >= DAY;
-/** WeChat, once a day: the times in its list of chats, and for those the user named also on which days the user wrote. */
-export async function countPrivate(main: Desk, reader: FriendReader, chats: () => Promise<{ chat: string; at: number }[]>, now = Date.now()): Promise<boolean> {
-  const old = main.get<Private | null>("talk-wechat");
-  if (!learning(main).on || reader.owner === "" || (old && old.owner === reader.owner && now - old.at < DAY)) return false;
+/** Whoever the user named is counted without Lark too: their chat is read anyway. */
+const counts = (main: Desk): boolean => learning(main).on || (!main.plan() && friends(main).length > 0);
+export const privateDue = (main: Desk, now = Date.now(), app: AppName = "wechat"): boolean => counts(main) && now - (main.get<Private | null>("talk-" + app)?.at ?? 0) >= DAY;
+/** Once a day in each app: for those the user named, on which days the user wrote; with the learning on, also the times in the list of chats, where there is one. */
+export async function countPrivate(main: Desk, reader: FriendReader, chats: () => Promise<{ chat: string; at: number }[]>, now = Date.now(), app: AppName = "wechat"): Promise<boolean> {
+  const old = main.get<Private | null>("talk-" + app), all = learning(main).on;
+  if (!counts(main) || reader.owner === "" || (old && old.owner === reader.owner && now - old.at < DAY)) return false;
   const people: Private["people"] = {};
-  for (const c of await chats()) if (c.at > 0) people["wechat:" + c.chat] = { p: [], last: dayOf(c.at) };
-  for (const f of friends(main)) {
+  if (all) for (const c of await chats()) if (c.at > 0) people[app + ":" + c.chat] = { p: [], last: dayOf(c.at) };
+  for (const f of friends(main).filter((x) => appOf(x.key) === app)) {
     const rows = await reader.past(f.chat, 1000);
     const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
-    for (const k of new Set([f.key, "wechat:" + f.chat])) people[k] = { ...people[k], p };
+    for (const k of new Set([f.key, ...(app === "wechat" ? ["wechat:" + f.chat] : [])])) people[k] = { ...people[k], p };
   }
-  if (!learning(main).on) return false;
-  main.set("talk-wechat", { owner: reader.owner, at: now, people } satisfies Private);
+  if (!counts(main)) return false;
+  main.set("talk-" + app, { owner: reader.owner, at: now, people, ...(all && app === "wechat" ? {} : { part: true as const }) } satisfies Private);
   return true;
 }
 
@@ -107,19 +110,20 @@ export interface Spoken { /** 1 often, 2 at times, 3 never. */ ring: 1 | 2 | 3; 
 /** off: nothing was counted. counting: not all of it yet, so nobody has a ring. */
 export type Counted = { state: "done"; often: number } | { state: "counting" | "off"; often: number };
 export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<string, string>; of(keys: readonly string[]): Spoken | undefined } {
-  const t = stored(desk), w = desk.get<Private | null>("talk-wechat"), on = learning(desk).on, whole = t?.whole === true && (on || now - t.at < 7 * DAY);
+  const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = desk.get<Private | null>("talk-" + a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
   return {
     counted: { state: whole ? "done" : on ? "counting" : "off", often: OFTEN },
-    names: new Map(whole ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
+    names: new Map(lark ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
     of(keys) {
       if (!whole) return undefined;
       const p = new Set<string>(), g = new Set<string>(), listed: string[] = [];
       let tells = false, beyond = false;
       for (const k of keys) {
-        if (!k.includes(":")) { tells = true; for (const d of t!.people[k]?.p ?? []) p.add(d); for (const d of t!.people[k]?.g ?? []) g.add(d); }
-        else if (k.startsWith("wechat:")) { const x = w?.people[k]; if (x) { tells = true; for (const d of x.p) p.add(d); if (x.last && x.last >= first) listed.push(x.last); } else if (w && !k.startsWith("wechat:@")) tells = true; }
-        else beyond = tells = true; // they came to the user's own page there
+        const app = appOf(k), x = w.get(app)?.people[k];
+        if (!k.includes(":")) { if (!lark) continue; tells = true; for (const d of t!.people[k]?.p ?? []) p.add(d); for (const d of t!.people[k]?.g ?? []) g.add(d); }
+        else if (w.has(app) || app === "wechat") { if (x) { tells = true; for (const d of x.p) p.add(d); if (x.last && x.last >= first) listed.push(x.last); } else if (w.has(app) && !w.get(app)!.part && !k.startsWith(app + ":@")) tells = true; }
+        else if (HOME[app] === "fans" || app === "mail") beyond = tells = true; // they came to the user's own page there
       }
       if (!tells) return undefined; // only known by name there
       const direct = [...p].filter((d) => d >= first).sort(), groups = [...g].filter((d) => d >= first).sort(), days = direct.filter((d) => d > month).length, last = [...direct, ...listed].sort().at(-1), group = groups.at(-1);
