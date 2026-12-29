@@ -326,6 +326,15 @@ type Update struct {
 	Failed  bool // several times in a row
 }
 
+// Connection is a chat app and where it stands: ready, missing (its program is
+// not installed), signin, approval (somebody else has to allow it), or unclear.
+type Connection struct {
+	App       App
+	Connected bool
+	State     string
+	How       string // one line about what is next, in the service's words
+}
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	Version string
@@ -339,6 +348,8 @@ type Snapshot struct {
 	WeChatAll   bool // and every direct chat in WeChat
 	WeChatReady bool
 	Trial       bool
+	// Apps is nil when shikigami is too old to say.
+	Apps []Connection
 
 	Asks     []Ask
 	Blocked  []Halted
@@ -383,6 +394,27 @@ type Snapshot struct {
 	ReadOnly bool
 	// Behind is the app's own finding, not the service's.
 	Behind Behind `json:"-"`
+}
+
+// NoLark tells that Lark was never connected here: what needs it says so then,
+// and is no fault. An old shikigami works only with Lark.
+func (s Snapshot) NoLark() bool {
+	for _, a := range s.Apps {
+		if a.App == Lark {
+			return !a.Connected
+		}
+	}
+	return false
+}
+
+// NoApp tells that no chat app is connected at all.
+func (s Snapshot) NoApp() bool {
+	for _, a := range s.Apps {
+		if a.Connected {
+			return false
+		}
+	}
+	return s.Apps != nil
 }
 
 // Verb is something the user can do.
@@ -468,6 +500,7 @@ const (
 	OpenSession Verb = "session" // shows the tab of the session behind a chat
 	OpenChat    Verb = "chat"    // opens the chat in its app
 	Retry       Verb = "retry"
+	Connect     Verb = "connect" // signs in to a chat app, or sets it up
 )
 
 // Action is a verb and what it is about.

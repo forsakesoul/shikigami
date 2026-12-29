@@ -33,6 +33,7 @@ func (m *Model) settings() {
 			m.aboutSection()
 			return
 		}
+		m.appSection()
 		m.phoneSection()
 		m.noticeSection()
 		section(t.TrustSection, func() {
@@ -47,10 +48,12 @@ func (m *Model) settings() {
 				})
 				line()
 			})
-			setting(t.TrustAll, t.TrustAllSub, func() {
-				m.toggle(t.TrustAll, func() bool { return at().TrustAll }, m.pair(desk.TrustAll, desk.DistrustAll, desk.Lark))
+			ui.Show(func() bool { return !m.noLark() }, func() {
+				setting(t.TrustAll, t.TrustAllSub, func() {
+					m.toggle(t.TrustAll, func() bool { return at().TrustAll }, m.pair(desk.TrustAll, desk.DistrustAll, desk.Lark))
+				})
+				line()
 			})
-			line()
 			m.trustedList()
 		})
 		ui.Show(func() bool { return at().Marks != nil }, m.markSection)
@@ -60,6 +63,8 @@ func (m *Model) settings() {
 			setting(t.KeepLearning, func() string {
 				l := at().Learning
 				switch {
+				case m.noLark():
+					return t.Apps.LearnOnly
 				case !l.On:
 					return t.LearnOff
 				case l.Total > 0:
@@ -69,7 +74,9 @@ func (m *Model) settings() {
 				}
 				return t.Learned(m.ago(l.Last)())
 			}, func() {
-				m.toggle(t.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
+				ui.Show(func() bool { return !m.noLark() }, func() {
+					m.toggle(t.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
+				})
 			})
 			ui.Show(func() bool { return at().Learning.Known > 0 }, func() {
 				line()

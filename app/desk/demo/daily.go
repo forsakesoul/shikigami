@@ -98,7 +98,7 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 	now := d.Now().Add(-4 * time.Hour)
 	at := func(n int) string { return now.AddDate(0, 0, -n).Format(time.DateOnly) }
 	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24), Year: review(now)}
-	if d.scene == Empty {
+	if d.scene == Empty || d.scene == NoLark {
 		x.Day, x.First, x.Year = x.Today, x.Today, 0
 		return x, nil
 	}
