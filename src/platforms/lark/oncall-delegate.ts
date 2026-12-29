@@ -7,6 +7,8 @@ import { projectKey } from "./duty.ts";
 import { outside, projectOf, projects } from "./know.ts";
 import { graveHits } from "./request.ts";
 import { leftIn } from "./left.ts";
+import { leaveNow, withLeave, type OwnLeave } from "./own-leave.ts";
+import { dayKey } from "./away.ts";
 
 export type Person = { id: string; name: string };
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
@@ -43,19 +45,22 @@ const saved = (desk: Desk): Saved => {
   return s && s.owner === owner ? s : { owner, list: {} };
 };
 const rank = { group: 0, project: 1, all: 2 };
-const keyOf = (s: Scope): string => (s.kind === "group" ? "group:" + s.chat : s.kind === "project" ? "project:" + projectKey(s.project) : "all");
-export const settings = (desk: Desk): Setting[] => Object.values(saved(desk).list).sort((a, b) => rank[a.scope.kind] - rank[b.scope.kind] || a.at - b.at);
+export const keyOf = (s: Scope): string => (s.kind === "group" ? "group:" + s.chat : s.kind === "project" ? "project:" + projectKey(s.project) : "all");
+const ranked = (list: Record<string, Setting>): Setting[] => Object.values(list).sort((a, b) => rank[a.scope.kind] - rank[b.scope.kind] || a.at - b.at);
+/** What the user set for good. What holds now can differ while they are on leave (own-leave.ts). */
+export const settings = (desk: Desk): Setting[] => ranked(saved(desk).list);
+const inForce = (desk: Desk): Record<string, Setting> => withLeave(saved(desk).list, leaveNow(desk), keyOf);
 export const settingOf = (desk: Desk, key: string): Setting | undefined => { const { list } = saved(desk); return Object.hasOwn(list, key) ? list[key] : undefined; };
 /** The closest one counts: the group's, then the project's, then the one for everything. */
 export function settingFor(desk: Desk, at: { chat?: string; project?: string }): Setting | undefined {
-  const all = settings(desk), k = projectKey(at.project);
+  const all = ranked(inForce(desk)), k = projectKey(at.project);
   return all.find((s) => s.scope.kind === "group" && s.scope.chat === at.chat)
     ?? (k === "" ? undefined : all.find((s) => s.scope.kind === "project" && [s.scope.project, ...s.scope.names].some((n) => projectKey(n) === k)))
     ?? all.find((s) => s.scope.kind === "all");
 }
 /** Those who were asked and may still decide. Empty once the user ended or narrowed the setting. */
 export function still(desk: Desk, to: Asked): Person[] {
-  const s = settingOf(desk, to.key);
+  const s = inForce(desk)[to.key];
   return s === undefined || (to.grave && !s.grave) ? [] : to.people.filter((p) => s.people.some((x) => x.id === p.id));
 }
 
@@ -91,7 +96,7 @@ export function widenTo(desk: Desk, w: Widen, at = Date.now()): boolean {
 }
 /** Is `chat` the direct chat with somebody who decides in a group? The user is offered once that they decide there too; again only after that setting changed. */
 export async function toWiden(desk: Desk, chat: string): Promise<Widen | undefined> {
-  if (settingOf(desk, "group:" + chat) !== undefined) return undefined;
+  if (leaveNow(desk) !== undefined || settingOf(desk, "group:" + chat) !== undefined) return undefined;
   const gone = leftIn(desk.db), groups = settings(desk).filter((s) => s.scope.kind === "group" && !s.scope.direct).reverse();
   const ids = [...new Set(groups.flatMap((s) => s.people.map((p) => p.id)))].filter((id) => !gone.has(id));
   if (ids.length === 0) return undefined;
@@ -114,7 +119,7 @@ export function decidesHere(env: NodeJS.ProcessEnv, who: string, chat: string, t
     const read = <T>(k: string) => { const r = db.query("select v from local where k=?").get(k) as { v: string } | null; return r && (JSON.parse(r.v) as T | null); };
     const s = read<Saved>(KEY), none = { lines: [], tells: [] };
     if (!s || s.owner !== read<{ owner: string }>("plan")?.owner || leftIn(db).has(who)) return none;
-    const all = Object.values(s.list), here = all.find((x) => x.key === "group:" + chat), has = (x: Setting | undefined) => x?.people.some((p) => p.id === who) === true;
+    const l = read<OwnLeave>("leave:me"), today = dayKey(Date.now()), all = Object.values(withLeave(s.list, l && l.by === s.owner && l.from <= today && today <= l.to ? l : undefined, keyOf)), here = all.find((x) => x.key === "group:" + chat), has = (x: Setting | undefined) => x?.people.some((p) => p.id === who) === true;
     const groups = all.filter((x) => x.scope.kind === "group" && !x.scope.direct && has(x)).sort((a, b) => b.at - a.at);
     if (here !== undefined ? !has(here) : groups.length === 0 || has(all.find((x) => x.scope.kind === "all"))) return none;
     const of = here ?? groups[0]!, w = delegateWords[lang], line = here !== undefined ? w.hereToo(of.people.find((p) => p.id === who)!.name, of.grave === true, chat)
@@ -164,9 +169,19 @@ export const ONLY = "only for this group, not in direct chats with them or in ot
 const usage = "delegate [suggest (--chat <oc_…> | --project <name> | --all) <ou_person> [<ou_person> …]], at most " + MOST + " people, the one to ask first in front";
 /** A session suggests somebody. The names the user will read come from Lark, not from the session. */
 export async function suggest(desk: Desk, by: string, where: { chat?: string; project?: string; all?: boolean }, ids: string[], at = Date.now()): Promise<Wish> {
+  if (ids.length === 0) throw Error(usage);
+  const { scope, people } = await resolve(desk, where, ids);
+  const old = settingOf(desk, keyOf(scope));
+  if (old && old.people.map((p) => p.id).join() === ids.join()) throw Error("The user has set this already");
+  const w: Wish = { key: keyOf(scope), scope, people, by, at };
+  desk.set("delegate-wish:" + w.key, w);
+  return w;
+}
+/** Where, and who, with the names as Lark gives them. */
+export async function resolve(desk: Desk, where: { chat?: string; project?: string; all?: boolean }, ids: string[]): Promise<{ scope: Scope; people: Person[] }> {
   const owner = desk.plan()?.owner;
   if (!owner) throw Error("On-call is not set up");
-  if ([where.chat, where.project, where.all].filter(Boolean).length !== 1 || ids.length === 0 || ids.length > MOST || new Set(ids).size !== ids.length || ids.some((x) => !/^ou_\w+$/.test(x)) || (where.chat && !/^oc_\w+$/.test(where.chat))) throw Error(usage);
+  if ([where.chat, where.project, where.all].filter(Boolean).length !== 1 || ids.length > MOST || new Set(ids).size !== ids.length || ids.some((x) => !/^ou_\w+$/.test(x)) || (where.chat && !/^oc_\w+$/.test(where.chat))) throw Error(usage);
   if (desk.api.identity() !== owner) throw Error("Lark login changed");
   if (ids.includes(owner)) throw Error("That is the user");
   let scope: Scope = { kind: "all" };
@@ -179,14 +194,11 @@ export async function suggest(desk: Desk, by: string, where: { chat?: string; pr
     const project = projectOf(desk, where.project);
     scope = { kind: "project", project, names: projects(desk).also[project] ?? [] };
   }
+  if (ids.length === 0) return { scope, people: [] };
   const found = where.chat ? await members(desk, where.chat) : await lookUp(desk, ids);
   const gone = leftIn(desk.db);
   const people = ids.map((id) => { if (gone.has(id)) throw Error("Has left the company, name somebody else: " + id); const p = found.find((x) => x.id === id); if (!p) throw Error(where.chat ? "Not a person in this group: " + id : "No such person in Lark: " + id); return { id, name: p.name }; });
-  const old = settingOf(desk, keyOf(scope));
-  if (old && old.people.map((p) => p.id).join() === ids.join()) throw Error("The user has set this already");
-  const w: Wish = { key: keyOf(scope), scope, people, by, at };
-  desk.set("delegate-wish:" + w.key, w);
-  return w;
+  return { scope, people };
 }
 /** `oncall delegate`: what is set, for sessions. There is no command that sets it. */
 export async function delegate(desk: Desk, args: string[], session: () => string): Promise<void> {
