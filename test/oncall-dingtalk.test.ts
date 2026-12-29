@@ -15,7 +15,7 @@ import type { Watch } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const CORP = "dingcorp1", ME = "0123456789", OPEN = "openMe0001", LIN = "openLin001", CHAT = "cidLin0123456789==", NEW = "cidNew0123456789==";
+const CORP = "dingcorp1", ME = "0123456789", OPEN = "openMe0001", LIN = "openLin001", CHAT = "cidLin0123456789==", NEW = "cidNew0123456789==", TEAM = "cidTeam123456789==";
 const before = process.env.OCS_HOME;
 interface Row { messageId: string; conversationId: string; senderId?: string; senderName?: string; text: string; messageType: string; createTime: number; messageAiSendFlag?: string }
 let rows: Row[], calls: string[][], account: string, signedIn: boolean, contacts: object[], answer: object | null, prompts: string[], onSend: (args: string[]) => CliResult, main: Desk, desk: DingtalkDesk;
@@ -32,6 +32,7 @@ const run = async (args: readonly string[]): Promise<CliResult> => {
   if (args[1] === "conversation-info") return ok({ result: { conversationInfo: { openConversationId: value(args, "--open-dingtalk-id") === LIN ? CHAT : NEW } } });
   if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group") && !(Number(r.createTime) < Date.parse(value(args, "--start") ?? "")) && !(Number(r.createTime) >= Date.parse(value(args, "--end") ?? ""))).toReversed() });
   if (what === "chat message list-all") return ok({ result: { hasMore: false, conversationMessagesList: [...new Set(rows.map((r) => r.conversationId))].map((c) => ({ openConversationId: c, title: c === CHAT ? "Lin" : "Kai", singleChat: true, messages: rows.filter((r) => r.conversationId === c) })) } });
+  if (args[1] === "+chat-list" || args[1] === "+chat-search") return ok({ chats: [{ openConversationId: TEAM, title: "Team", conversationType: "group" }], hasMore: false });
   if (args[1] === "+messages-send") return onSend([...args]);
   return refuse("validation", "unexpected");
 };
@@ -46,7 +47,7 @@ beforeEach(async () => {
   rows = []; calls = []; prompts = []; account = ME; signedIn = true; n = 0;
   contacts = [{ userId: "77", openDingTalkId: LIN, name: "Lin" }];
   answer = { reply: "Yes, it is back", why: "" };
-  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN), openConversationId: CHAT, status: "delivered" });
+  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN, { conversationId: args.includes("--group") ? value(args, "--group")! : CHAT }), openConversationId: CHAT, status: "delivered" });
   const api = new OncallApi("ou_me");
   api.identity = () => "ou_me";
   main = new Desk(api, tempDir("ding-main-"));
@@ -214,8 +215,48 @@ test("covering everything takes direct chats in which the user wrote before", as
   expect(prompts).toHaveLength(1);
 });
 
-test("groups are refused, and a name that two people have is not guessed", async () => {
-  await expect(desk.command("cover group Team")).rejects.toThrow("direct chats only");
+test("a group is covered by its name, and answered in the group", async () => {
+  await expect(desk.command("cover group Tea")).rejects.toThrow("exact");
+  await desk.command("cover group Team");
+  expect(desk.plan().targets).toEqual({ [TEAM]: { scope: "group", chat: TEAM, name: "Team", since: Date.now() } } as never);
+  desk.setTrial(false);
+  add("my own words", OPEN, { conversationId: TEAM });
+  await rounds(3);
+  expect(prompts).toEqual([]);
+  // The user spoke there: it leaves the group to them for a while.
+  setSystemTime(Date.now() + 60 * 60_000);
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  await rounds(4);
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("Group conversation");
+  expect(sends()).toHaveLength(1);
+  expect(value(sends()[0]!, "--group")).toBe(TEAM);
+  expect(sends()[0]).not.toContain("--open-dingtalk-id");
+  // Found by a part of its name, and listed. "Cover all" leaves groups out.
+  expect((await desk.search("group", "tea")).map((t) => t.chat)).toEqual([TEAM]);
+  expect((await desk.candidates("group", undefined, true)).items.map((t) => t.name)).toEqual(["Team"]);
+  const w = (desk as any).watched() as Watch[];
+  expect(w.map((x) => [x.chat, x.p2p])).toEqual([[TEAM, false]]);
+});
+
+test("a group that was answered is in the daily report, under the group's name", async () => {
+  await desk.command("cover group Team");
+  desk.setTrial(false);
+  const from = Date.now();
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  await rounds(4);
+  expect((await desk.said(main, from, Date.now())).map((w) => [w.where, w.direct, w.name, w.who, w.agent]).reverse()).toEqual([["Team", false, "Lin", "dingtalk:" + LIN, false], ["Team", false, "", "", true]]);
+  expect(desk.counted(main, from, Date.now())).toMatchObject([{ where: "Team", direct: false, who: "", name: "" }]);
+});
+
+test("a group is not covered while the user's own messages cannot be told", async () => {
+  const usual = (desk.api as any).run;
+  (desk.api as any).run = async (args: string[]) => (args[0] === "contact" ? ok({ result: args[2] === "get-self" ? { userId: ME, orgUserName: "Me" } : [] }) : usual(args));
+  await expect(desk.command("cover group Team")).rejects.toThrow();
+  expect(desk.plan().targets).toEqual({});
+});
+
+test("a name that two people have is not guessed", async () => {
   contacts = [...contacts, { userId: "78", openDingTalkId: "openLin002", name: "Lin" }];
   await expect(desk.command("cover Lin")).rejects.toThrow("exact");
   contacts = [];
@@ -397,7 +438,8 @@ test("the user notes it in a line: the app is named, or the only one that knows 
   main.set("plan", null);
   expect(await say("Shikigami tomorrow 10am ask Lin if it is done")).toContain("Noted (d2)");
   expect(await say("Shikigami follow-ups")).toContain("DingTalk d2 · ");
-  expect(await say("Shikigami tomorrow 9am in the group \"QA\" ask if it is done")).toContain("direct chats only");
+  expect(await say("Shikigami tomorrow 9am in the group \"QA\" ask if it is done")).toContain("no group of exactly that name");
+  expect(await say("Shikigami tomorrow 9am in the group \"Team\" ask if it is done")).toContain("Noted (d3)");
   signedIn = false;
   expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
   expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");

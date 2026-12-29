@@ -11,10 +11,10 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 )
 
-// study is the switch for reading the WeChat chat with somebody.
+// study is the switch for reading the direct chat with somebody.
 func (w *webbing) study(now func() desk.Side) {
 	x := ui.Untrack(now)
-	w.toggle(w.T.Net.Study+" "+x.Name, func() bool { l := now().Learn; return l != nil && l.On }, func(on bool) {
+	w.toggle(w.T.Net.Study(w.T.Net.Apps[x.App])+" "+x.Name, func() bool { l := now().Learn; return l != nil && l.On }, func(on bool) {
 		text := "off"
 		if on {
 			text = "on"
@@ -55,21 +55,23 @@ func (w *webbing) sources() {
 		})
 		line()
 		setting(t.Book, t.BookSub, func() {})
-		ui.Show(w.friendly, func() {
-			line()
-			setting(t.Study, t.WeChatSub, func() {})
-			ui.For(w.studied, func(k string) string { return k }, func(key string) {
-				now := func() desk.Side {
-					return find(w.web().People, func(k desk.Known) bool { return k.Side(key).Key != "" }).Side(key)
-				}
-				w.friend(key, func() string { return now().Name }, func() string {
-					if l := now().Learn; l != nil && !l.Last.IsZero() {
-						return m.T.Learned(m.ago(l.Last)())
+		ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) {
+			ui.Column().Children(func() {
+				line()
+				setting(t.Study(t.Apps[string(a)]), t.WeChatSub, func() {})
+				ui.For(func() []string { return w.studied(a) }, func(k string) string { return k }, func(key string) {
+					now := func() desk.Side {
+						return find(w.web().People, func(k desk.Known) bool { return k.Side(key).Key != "" }).Side(key)
 					}
-					return t.Never
-				}, func() { w.study(now) })
+					w.friend(key, func() string { return now().Name }, func() string {
+						if l := now().Learn; l != nil && !l.Last.IsZero() {
+							return m.T.Learned(m.ago(l.Last)())
+						}
+						return t.Never
+					}, func() { w.study(now) })
+				})
+				w.findFriend(a)
 			})
-			w.findFriend()
 		})
 		ui.Show(func() bool { return at().Douyin != nil }, func() {
 			line()
@@ -78,23 +80,32 @@ func (w *webbing) sources() {
 	})
 }
 
-// canStudy tells whether there is a WeChat to read.
-func (m *Model) canStudy() bool {
-	for _, k := range m.web().People {
-		for _, x := range k.Sides {
-			if x.Learn != nil {
-				return true
+// learnApps are the chat apps beside Lark in which somebody can be named to be
+// learned from: those that are connected, and those where a chat is read.
+func (m *Model) learnApps() (out []desk.App) {
+	x := m.snap.Get()
+	for _, a := range desk.Apps {
+		on := a == desk.WeChat && x.WeChatReady
+		for _, c := range x.Apps {
+			on = on || (a != desk.WeChat && c.App == a && c.Connected)
+		}
+		for _, k := range m.web().People {
+			for _, s := range k.Sides {
+				on = on || (s.App == string(a) && s.Learn != nil && (a == desk.WeChat || s.Learn.On))
 			}
 		}
+		if a != desk.Lark && on {
+			out = append(out, a)
+		}
 	}
-	return false
+	return out
 }
 
-// studied are the keys of those whose WeChat is read.
-func (m *Model) studied() (out []string) {
+// studied are the keys of those whose chat in that app is read.
+func (m *Model) studied(a desk.App) (out []string) {
 	for _, k := range m.web().People {
 		for _, x := range k.Sides {
-			if x.Learn != nil && x.Learn.On {
+			if x.App == string(a) && x.Learn != nil && x.Learn.On {
 				out = append(out, x.Key)
 			}
 		}
@@ -102,7 +113,7 @@ func (m *Model) studied() (out []string) {
 	return out
 }
 
-// friend is a row under the heading of WeChat.
+// friend is a row under the heading of its app.
 func (w *webbing) friend(key string, name, about func() string, control func()) {
 	line()
 	ui.Row().Style(row, s.Padding(10, 16, 10, 32)).Children(func() {
@@ -115,9 +126,9 @@ func (w *webbing) friend(key string, name, about func() string, control func()) 
 	})
 }
 
-// findFriend is where somebody in WeChat is looked for by name and named to be
+// findFriend is where somebody in that app is looked for by name and named to be
 // read. Nobody is read before that.
-func (w *webbing) findFriend() {
+func (w *webbing) findFriend(a desk.App) {
 	t, query := w.T.Net, ui.NewSignal("")
 	got := ui.NewSignalFunc([]desk.Contact(nil), nil)
 	stop := func() {}
@@ -133,7 +144,7 @@ func (w *webbing) findFriend() {
 			if !typed(ctx, q) {
 				return
 			}
-			p, err := w.svc.Find(ctx, desk.WeChat, desk.Person, q)
+			p, err := w.svc.Find(ctx, a, desk.Person, q)
 			w.post(func() {
 				if ctx.Err() != nil {
 					return
@@ -145,7 +156,7 @@ func (w *webbing) findFriend() {
 				var out []desk.Contact
 				for _, c := range p.Items {
 					if len(out) < 6 {
-						out = append(out, desk.Contact{ID: cmp.Or(c.Who, "wechat:"+c.ID), Name: c.Name, App: desk.WeChat})
+						out = append(out, desk.Contact{ID: cmp.Or(c.Who, string(a)+":"+c.ID), Name: c.Name, App: a})
 					}
 				}
 				got.Set(out)
@@ -154,23 +165,23 @@ func (w *webbing) findFriend() {
 	})
 	line()
 	ui.Row().Style(row, s.Padding(10, 16, 10, 32)).Children(func() {
-		ui.SearchField(query).Placeholder(t.FindFriend).Label(t.FindFriend).Style(s.Grow(1), s.Height(32))
+		ui.SearchField(query).Placeholder(t.FindFriend(t.Apps[string(a)])).Label(t.FindFriend(t.Apps[string(a)])).Style(s.Grow(1), s.Height(32))
 	})
 	// Whoever is known already is offered at once, the others as they are found.
 	of := func() (out []desk.Contact) {
 		q, seen := strings.TrimSpace(query.Get()), map[string]bool{}
-		for _, k := range w.studied() {
+		for _, k := range w.studied(a) {
 			seen[k] = true
 		}
 		put := func(key, name string) {
 			if !seen[key] && len(out) < 6 {
 				seen[key] = true
-				out = append(out, desk.Contact{ID: key, Name: name, App: desk.WeChat})
+				out = append(out, desk.Contact{ID: key, Name: name, App: a})
 			}
 		}
 		for _, k := range w.web().People {
 			for _, x := range k.Sides {
-				if x.Learn != nil && !x.Learn.On && (matches(x.Name, q) || matches(k.Name, q)) {
+				if x.App == string(a) && x.Learn != nil && !x.Learn.On && (matches(x.Name, q) || matches(k.Name, q)) {
 					put(x.Key, x.Name)
 				}
 			}

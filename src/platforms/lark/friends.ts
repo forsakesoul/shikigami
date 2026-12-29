@@ -1,6 +1,6 @@
-// What the user's own WeChat says about people they named for it, one by one. Off for everybody else. Only the direct chat
-// with that person is read, and what comes of it stays on the private side: a guess until the user confirms it, never used
-// for work. The lines go to the model that writes drafts; what it finds is kept on this Mac.
+// What the user's own direct chats beside Lark say about people they named for it, one by one. Off for everybody else. Only the direct chat
+// with that person is read, and what comes of it stays with that account: a guess until the user confirms it, never used
+// in Lark. The lines go to the model that writes drafts; what it finds is kept on this Mac.
 import { randomUUID } from "node:crypto";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { redact } from "../../report.ts";
@@ -11,11 +11,11 @@ import { key } from "./duty.ts";
 import type { LarkMessage } from "./chat.ts";
 import type { Desk } from "./oncall.ts";
 import { draftState } from "./oncall-policy.ts";
-import { apart, circleOf, setApart, type ApartWhat } from "./people.ts";
+import { apart, appOf, circleOf, HOME, setApart, type ApartWhat, type AppName } from "./people.ts";
 import { readsAsAi } from "./style.ts";
 
-/** chat: their WeChat id. since: when the user named them. read: the newest message that was read. */
-export interface Friend { key: string; chat: string; name: string; since: number; read?: number; at?: number; wait?: number }
+/** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read. */
+export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number }
 interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[] }
 interface Friends { list: Friend[]; run?: Run }
 export interface FriendReader {
@@ -32,12 +32,12 @@ const of = (desk: Desk): Friends => desk.get<Friends | null>("friends") ?? { lis
 export const friends = (desk: Desk): Friend[] => of(desk).list;
 export const friend = (desk: Desk, key: string): Friend | undefined => friends(desk).find((f) => f.key === key);
 /** The user's word, for one person. Off keeps what was noted: they can clear it line by line. */
-export function befriend(desk: Desk, f: { key: string; chat: string; name: string }, on: boolean, now = Date.now()): void {
+export function befriend(desk: Desk, f: { key: string; chat: string; peer?: string; name: string }, on: boolean, now = Date.now()): void {
   const s = of(desk);
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
     desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}) } satisfies Friends);
-  } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, name: f.name, since: now }] } satisfies Friends);
+  } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now }] } satisfies Friends);
 }
 
 export function friendPrompt(lang: Locale, lines: object[]): string {
@@ -63,8 +63,8 @@ function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): voi
   }
 }
 
-/** One step: look at the running reading, or start the next one. Each person at most once a day. */
-export async function befriended(desk: Desk, reader: FriendReader, now = Date.now()): Promise<void> {
+/** One step in one app: look at the running reading, whatever app it is of, or start the next one. Each person at most once a day. */
+export async function befriended(desk: Desk, reader: FriendReader, now = Date.now(), app: AppName = "wechat"): Promise<void> {
   const s = of(desk);
   if (s.run) {
     const run = s.run, f = s.list.find((x) => x.key === run.key);
@@ -77,13 +77,13 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, at: now, wait: now + DAY, ...(ok ? { read: run.upTo } : {}) } : x)) } satisfies Friends);
     return;
   }
-  const f = s.list.find((x) => now >= (x.wait ?? 0));
+  const f = s.list.find((x) => appOf(x.key) === app && now >= (x.wait ?? 0));
   if (!f || reader.owner === "") return;
   const later = (ms: number) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, wait: now + ms } : x)) } satisfies Friends); };
   let messages: LarkMessage[];
   try { messages = await reader.past(f.chat, LINES); } catch { return later(3_600_000); }
-  // Switched off while WeChat was being read.
-  if (!friend(desk, f.key)) return;
+  // Switched off while the chat was being read, or another app was faster.
+  if (!friend(desk, f.key) || of(desk).run) return;
   const from = f.read ?? now - FIRST, rows = messages.filter((m) => !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
   if (rows.length < ENOUGH) return later(DAY);
   const lines: object[] = [], mine: number[] = [], picked: { m: LarkMessage; text: string }[] = [];
@@ -105,18 +105,18 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   } catch { const n = of(desk); desk.set("friends", { list: n.list } satisfies Friends); later(3_600_000); }
 }
 
-/** For a draft in the direct WeChat chat with somebody: what is noted on the private side, and nothing from work. */
-export function privately(desk: Desk, chat: string): string {
-  const at = "wechat:" + chat, named = friends(desk).find((f) => f.chat === chat)?.key;
-  const notes = apart(desk.db).filter((n) => (n.key === at || n.key === named) && circleOf(desk, n.key) === "life");
+/** For a draft in the direct chat with somebody: what is noted about that account, and nothing from another app. at: their account. */
+export function privately(desk: Desk, chat: string, at = "wechat:" + chat): string {
+  const named = friends(desk).find((f) => f.chat === chat)?.key;
+  const notes = apart(desk.db).filter((n) => (n.key === at || n.key === named) && circleOf(desk, n.key) === HOME[appOf(at)]);
   const tone = notes.find((n) => n.what === "tone"), call = notes.find((n) => n.what === "call"), sure = notes.filter((n) => n.by !== "read" && !["tone", "care", "call", "mention"].includes(n.what)).map((n) => n.what + ": " + n.text);
   return (sure.length === 0 ? "" : "Noted by the owner about this person, only for you to know whom you write to: " + JSON.stringify(sure) + ". Do not recite it. ") +
     (tone === undefined ? "" : (tone.by === "read" ? "How the owner seems to write to them: " : "How the owner writes to them: ") + JSON.stringify(manner(tone.text, "en")) + " ") +
     (call === undefined || call.text === PLAIN ? "" : (call.by === "read" ? "What the owner seems to call them: " : "What the owner calls them: ") + JSON.stringify(call.text) + ". Use it only where the owner usually would: most replies need no name. ");
 }
-/** What must not be written to them in WeChat. Nothing from work counts here. */
-export function behindPrivately(desk: Desk, chat: string): Behind | undefined {
-  const k = "wechat:" + chat, named = friends(desk).find((f) => f.chat === chat)?.key, notes = apart(desk.db).filter((n) => n.key === k || n.key === named);
+/** What must not be written to them there. Nothing from another app counts. */
+export function behindPrivately(desk: Desk, chat: string, k = "wechat:" + chat): Behind | undefined {
+  const named = friends(desk).find((f) => f.chat === chat)?.key, notes = apart(desk.db).filter((n) => n.key === k || n.key === named);
   const of = (what: ApartWhat) => notes.filter((n) => n.what === what && n.text !== PLAIN).map((n) => n.text), mentions = of("mention");
   return mentions.length === 0 ? undefined : behind(notes[0]!.name, of("call"), mentions, of("call")[0]);
 }

@@ -363,8 +363,8 @@ export class SlackApi extends TalkApi {
         }) }),
     };
   }
-  protected async deliver(chat: string, peer: string, body: string, id: string, approved = false): Promise<string | null> {
-    if (!SLACK_USER_RE.test(peer) || !SLACK_CHAT_RE.test(chat)) throw Error("Unknown recipient");
+  protected async deliver(chat: string, peer: string | undefined, body: string, id: string, approved = false): Promise<string | null> {
+    if (peer === undefined || !SLACK_USER_RE.test(peer) || !SLACK_CHAT_RE.test(chat)) throw Error("Unknown recipient");
     if (this.limited(POST)) throw new NotSent("Not sent: " + texts.en.limit);
     const out = await this.run([POST, "channel=" + chat, "text=" + escaped(outgoing(body, { chat, person: "slack:" + peer, approved }))]), r = slackJson(out);
     this.went(chat);

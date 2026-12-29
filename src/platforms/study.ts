@@ -1,0 +1,20 @@
+// Learning about people from a chat app beside Lark: only those the user named, only the direct chat with them.
+import { befriended, friends, type FriendReader } from "./lark/friends.ts";
+import type { Desk } from "./lark/oncall.ts";
+import { countPrivate, privateDue } from "./lark/talk.ts";
+
+/** Asked this often whether something is due. */
+export const STUDY_MS = 20_000;
+/** The app may be closed: not counted again at once. */
+const AGAIN_MS = 10 * 60_000;
+const tried = new WeakMap<Desk, number>();
+/** One look, beside the answers. times: when each chat was last used, where the app has such a list. */
+export async function study(desk: Desk & { app: Exclude<Desk["app"], "lark"> }, main: Desk, open: () => FriendReader, times: () => Promise<{ chat: string; at: number }[]> = async () => []): Promise<void> {
+  const app = desk.app, count = Date.now() >= (tried.get(desk) ?? 0) && privateDue(main, Date.now(), app), named = friends(main).some((f) => f.key.startsWith(app + ":"));
+  // "Pause everything" holds for reading too.
+  if ((main.get("paused") ?? null) !== null || (desk.get("paused") ?? null) !== null || (!named && !(count && app === "wechat"))) return;
+  if (count) tried.set(desk, Date.now() + AGAIN_MS);
+  const reader = open();
+  if (count) await countPrivate(main, reader, times, Date.now(), app).catch(() => {});
+  if (named) await befriended(main, reader, Date.now(), app);
+}

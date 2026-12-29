@@ -301,7 +301,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 		w.trust(x)
 		ui.Show(func() bool { return now().Learn != nil }, func() {
 			ui.Row().Style(s.Gap(8), s.Padding(8, 0, 2, 0)).Children(func() {
-				ui.Text(t.Study).Style(normal, s.Grow(1), s.MinWidth(0))
+				ui.Text(t.Study(t.Apps[x.App])).Style(normal, s.Grow(1), s.MinWidth(0))
 				w.study(now)
 			})
 			ui.Text(t.StudySub).Style(small)
