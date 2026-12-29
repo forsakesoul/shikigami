@@ -13,6 +13,9 @@ import { handParty } from "../src/platforms/lark/party/party.ts";
 import { publish } from "../src/platforms/lark/routing.ts";
 import { holder, pollOnce, readState, registerWatch, type Delivered, type PollDeps } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
+import { OWN } from "../src/reply-style.ts";
+import { chooseVoice, dropVoice } from "../src/voice.ts";
+import { writeFileSync } from "node:fs";
 autoCleanupTempDirs();
 const home = process.env.OCS_HOME;
 afterEach(() => { setSystemTime(); if (home === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = home; });
@@ -176,4 +179,31 @@ test("closed with on-call on: on-call goes on after the session's last message, 
   // Back again: on-call steps aside.
   await s.round(both);
   expect(desk.available(plan, target)).toBe(false);
+});
+
+/** The user chose a Skill as their voice. */
+const withVoice = (env: NodeJS.ProcessEnv) => {
+  env.SHIKIGAMI_HOME = tempDir("voice-");
+  writeFileSync(join(env.SHIKIGAMI_HOME, "SKILL.md"), "Short.");
+  chooseVoice(env, join(env.SHIKIGAMI_HOME, "SKILL.md"));
+};
+
+test("a session that is back is told to ask how to write before it answers what came meanwhile", async () => {
+  const s = setup(), both = s.roster(GIVER, TAKER), left = s.roster(GIVER);
+  withVoice(s.env);
+  dropVoice(s.env);
+  // The name is one of the sentences on how to write, and is not taken for one.
+  const name = OWN.group.zh[1]!;
+  moveChat(s.env, { chat: CHAT, peer: KIM, name, latest: { id: "om_said2", position: 2, thread: null } }, TAKER, handParty, GIVER);
+  await s.round(both);
+  s.say("are you there?");
+  await s.round(both);
+  await s.round(left);
+  s.say("one more thing");
+  await s.round(left);
+  s.woken.length = 0;
+  await s.round(both);
+  const told = s.woken.map((w) => w.text).join("\n");
+  expect(told).toContain("run shikigami voice show");
+  expect(told).toContain(name);
 });

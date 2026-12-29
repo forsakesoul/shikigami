@@ -1,4 +1,6 @@
 import { afterAcknowledgment } from "../../../conversation-brief.ts";
+import { voiced } from "../../../reply-style.ts";
+import { voiceOf } from "../../../voice.ts";
 import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "../routing.ts";
 // `shikigami lark party …` (docs/party.md): the agent party commands.
 //
@@ -170,7 +172,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       if (m === undefined) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
       if (action === "label") { setChatMark(chat, rest[2] === "default" ? null : rest[2] === "on", env); console.log(L.partyLabelSet(chat, isMarked({ chat }, env))); return; }
       const T = partyNoteText(lang);
-      console.log([...guidance({ ...m, label: isMarked({ chat }, env) }, T, "<om_id>", "<om_id>", true), ...(m.all === true && T.quiet !== undefined ? [T.quiet] : [])].join("\n"));
+      console.log([...guidance({ ...m, label: isMarked({ chat }, env) }, { ...T, silent: voiced(T.silent, voiceOf(env)) }, "<om_id>", "<om_id>", true), ...(m.all === true && T.quiet !== undefined ? [T.quiet] : [])].join("\n"));
       return;
     }
     if (action === "limit") {

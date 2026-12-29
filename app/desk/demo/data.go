@@ -39,6 +39,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
 	s.Tools = tools(scene, lang)
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
+	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
 	s.Marks = &desk.Marks{}
 	if scene == Empty {

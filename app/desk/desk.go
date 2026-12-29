@@ -410,6 +410,8 @@ type Snapshot struct {
 	Net *Net `json:"people"`
 	// AI is nil when shikigami is too old to say, and on a phone.
 	AI *AI
+	// Voice is nil when shikigami is too old to say, and on a phone.
+	Voice *Voice
 
 	// Update is nil when shikigami is too old to say.
 	Update *Update
