@@ -55,6 +55,7 @@ var (
 	MessageCircle     = lucide("message-circle")
 	User              = lucide("user")
 	LogOut            = lucide("log-out")
+	ChevronDown       = lucide("chevron-down")
 	ChevronRight      = lucide("chevron-right")
 	Info              = lucide("info")
 	Power             = lucide("power")

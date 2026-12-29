@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.17.2
+
+- The People page says whose chats are being read, and **What to read** beside it offers the choice: Lark, the people you name in WeChat, and Douyin comments.
+
 ## 0.17.1
 
 - When `shikigami` itself is still an old version, the app updates it instead of quietly showing old pages, such as a plain list on People. If that does not work, or you turned automatic updates off, the Overview and People say so and have a button for it.

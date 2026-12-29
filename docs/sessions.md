@@ -26,6 +26,8 @@ Sessions that stand at a permission prompt or a question of the agent come first
 
 A session starts with the options it had before, if Shikigami saw it running. If it did not, the session gets the usual options and you are told so. If one of its options is not known to this version, nothing opens until you add `--plain` for the usual options.
 
+With `--behind` it opens in the background and your screen stays as it is; agents use this.
+
 If it cannot be told whether a session is open already, it is not opened.
 
 ## What the list shows

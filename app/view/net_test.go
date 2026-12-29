@@ -124,7 +124,7 @@ func TestReading(t *testing.T) {
 	b.click(w.ReadAll)
 	b.has("Claude Code")
 	set(desk.Learning{On: true}, desk.NoFault)
-	b.has(w.SoonRead, w.Halt)
+	b.has(w.Apps["lark"]+" · "+w.SoonRead, w.Halt, w.ReadWhat)
 	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
 	b.has("已认识", w.Halt)
 	set(desk.Learning{On: true, Last: now}, desk.NoFault)

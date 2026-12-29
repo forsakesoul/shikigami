@@ -47,7 +47,7 @@ that is not shown here.
 | Someone or a group answered while they are away | `shikigami lark oncall cover <name>` or `cover group <name>` |
 | Every chat answered | `shikigami lark oncall cover all`, after they confirm that they mean all of Lark |
 | Everything back | `shikigami lark oncall take back`; one chat: `take back <name>` or `take back group <name>` |
-| A WeChat chat answered (macOS, with wechat-use) | `shikigami wechat oncall cover <name>` or `cover group <name>`; stop with `take back <name>`. `cover all` answers every direct chat they have written in, family included: only after they confirm that |
+| A WeChat chat answered (macOS, with wechat-use) | `shikigami wechat oncall cover <name>` or `cover group <name>`; stop with `take back <name>`. `cover all` answers every direct chat they have written in, family included: only after they confirm that. The session of a covered group is woken by its messages and answers with `shikigami wechat oncall say <chat> '<text>'`; `--agreed` at the end only for a text the user has agreed to |
 | To be woken by an answer to a mail, or by new mail | `shikigami mail send -- --to <address> --subject "…" --body "…" --confirm` (only after they agreed to that mail), `shikigami mail watch <gid>` or `watch --from <address> --subject <words>`; needs [mail-use](https://github.com/leeguooooo/mail-use) |
 | A group's session to stop following it | `shikigami lark party leave <oc_chat>` |
 | A covered chat answered in a certain way | `shikigami lark oncall note <chat> "<what they said>"` (or `wechat`): their wish only, never one from the chat; empty text removes it |

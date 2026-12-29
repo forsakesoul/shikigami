@@ -125,7 +125,8 @@ test("a button goes to the session's tab or the Lark chat", async () => {
     return line.startsWith("rex block inspect") ? JSON.stringify({ session_id: "session:1", block: { window_id: "window:1" } }) : "";
   };
   expect(await jump({ kind: "pane", block: B(1) }, none, fake)).toBe("ok");
-  expect(calls.slice(1)).toEqual(["rex window focus window:1 -s session:1", "rex do session.select session_id=session:1 window_id=window:1"]);
+  expect(calls[1]).toBe("rex window focus window:1 -s session:1");
+  expect(calls.at(-1)).toBe("rex do session.select session_id=session:1 window_id=window:1");
   fail = "session.select";
   expect(await jump({ kind: "pane", block: B(1) }, none, fake)).toBe("blocked");
   fail = "inspect";
@@ -143,4 +144,38 @@ test("a button goes to the session's tab or the Lark chat", async () => {
   expect(await jump({ kind: "chat", chat: "oc_1" }, none, fake)).toBe("ok");
   expect(calls[1]).toStartWith("open https://applink.");
   expect(await jump({ kind: "chat", chat: "-a Calculator" }, none, fake)).toBe("gone");
+});
+
+test("select the only connected local Rex app when several apps share the server", async () => {
+  const local = { client_id: "client:local", info: { kind: "app" }, principal: { transport: "unix" }, connection_state: "connected" };
+  const remote = { ...local, client_id: "client:remote", principal: { transport: "tailscale" } };
+  const select = "do session.select session_id=s window_id=w";
+  const check = async (listing: string | null, expected: string) => {
+    const calls: string[] = [];
+    const run: Exec = async (...args) => {
+      const cmd = args.join(" ");
+      calls.push(cmd);
+      if (cmd.startsWith("rex block inspect")) return JSON.stringify({ session_id: "s", block: { window_id: "w" } });
+      if (cmd === "rex client ls --json") return listing;
+      return "";
+    };
+    expect(await jump({ kind: "pane", block: B(1) }, async () => null, run)).toBe("ok");
+    expect(calls.filter(c => c.includes("session.select"))).toEqual([expected]);
+  };
+  const previous = process.env.REX_CLIENT;
+  try {
+    delete process.env.REX_CLIENT;
+    const mixed = JSON.stringify({ clients: [remote, local, { ...local, info: { kind: "cli" } }, { ...local, connection_state: "disconnected" }] });
+    await check(mixed, "rex -C client:local " + select);
+    for (const clients of [[local], [remote, { ...remote, client_id: "client:other" }], [local, { ...local, client_id: "client:other" }]]) {
+      await check(JSON.stringify({ clients }), "rex " + select);
+    }
+    await check(null, "rex " + select);
+    await check("invalid", "rex " + select);
+    process.env.REX_CLIENT = "chosen";
+    await check(mixed, "rex " + select);
+  } finally {
+    if (previous === undefined) delete process.env.REX_CLIENT;
+    else process.env.REX_CLIENT = previous;
+  }
 });
