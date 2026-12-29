@@ -143,6 +143,8 @@ The phone talks to the Mac app, and the Mac app to its own `shikigami lark oncal
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
+While something waits for you, the **Dynamic Island** keeps the fox and the number after you leave the app. Hold it to see which sessions wait; tap it to open the app and decide there. The lock screen shows the number and the time of the last look, never a name. It appears once you have opened the app, and iOS takes it down after eight hours at the latest; opening the app brings it back. Swipe it away, and it stays away until something else waits. With the app closed, the phone looks again only when iOS lets it, so a new request can take long to show there. Your Lark chat still gets it at once.
+
 **Try it with made-up data** on the phone shows the app without a Mac. What the phone keeps and whom the connection passes through is in the [privacy policy](https://shikigami.leeguoo.com/en/privacy/).
 
 There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.

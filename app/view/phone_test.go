@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 
@@ -53,6 +54,35 @@ func TestPhonePages(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// What the phone shows outside the app is what the Mac's island counts too: not
+// what has time, or was put off.
+func TestPhoneWaiting(t *testing.T) {
+	b := phone(t, demo.Normal, pageHome, "en", Remote{})
+	w, ok := b.m.Waiting()
+	if !ok || len(w.IDs) == 0 || len(w.IDs) != len(w.Names) {
+		t.Fatalf("waiting: %+v, %v", w, ok)
+	}
+	if slices.Contains(w.IDs, "a4") {
+		t.Error("counts what has time")
+	}
+	if !slices.Contains(w.IDs, "a6") {
+		t.Error("misses what cannot be undone")
+	}
+	if got, want := b.m.WaitingTitle(len(w.IDs)), b.m.T.Island.Wait(len(w.IDs)); got != want {
+		t.Errorf("title %q, not %q", got, want)
+	}
+	// Nobody knows while the Mac is out of reach: what was said last stands.
+	b.m.phase.Set(failed)
+	b.m.fault.Set(desk.Stopped)
+	if _, ok := b.m.Waiting(); ok {
+		t.Error("says something without the Mac")
+	}
+	b.m.fault.Set(desk.Unpaired)
+	if w, ok := b.m.Waiting(); !ok || len(w.IDs) > 0 {
+		t.Error("stays after unpairing")
 	}
 }
 
