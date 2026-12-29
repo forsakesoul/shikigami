@@ -14,6 +14,7 @@ set PATH=$Root;%SystemRoot%\System32
 set SHIKIGAMI_HOME=$Root\home
 set SHIKIGAMI_LANG=en
 set CI=
+set USERNAME=$Name
 cd /d $Root
 whoami /groups | findstr S-1-5-32-544 && echo ADMINISTRATOR
 shikigami.exe lark oncall install
@@ -23,9 +24,11 @@ icacls $Root /grant "${Name}:(OI)(CI)M" /Q | Out-Null
 $Who = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\$Name", (ConvertTo-SecureString $Password -AsPlainText -Force))
 Start-Process cmd.exe -ArgumentList "/c $Root\try.cmd > $Root\log.txt 2>&1" -Credential $Who -LoadUserProfile -WorkingDirectory $Root -Wait
 $Log = Get-Content -Raw "$Root\log.txt"; $Log
-$Task = Get-ScheduledTask -TaskName "Shikigami on-call ($Name)"
+$Task = Get-ScheduledTask -TaskName "Shikigami on-call*"
 $Task | Format-List TaskName, State; $Task.Triggers | ForEach-Object { $_.CimClass.CimClassName }; $Task.Principal | Format-List UserId, LogonType, RunLevel
+if ($Log -notmatch "install=0") { throw "Not installed" }
 if ($Log -match "ADMINISTRATOR") { throw "The user is an administrator" }
 if ($Task.Principal.UserId -notmatch $Name) { throw "The task belongs to somebody else" }
-schtasks /Query /TN "Shikigami on-call ($Name)" /V /FO LIST | Select-String "^(Status|Last Run Time|Last Result)"
+if ("$($Task.Triggers | ForEach-Object { $_.CimClass.CimClassName })" -notmatch "Logon") { throw "It does not start at sign-in" }
+schtasks /Query /TN $Task.TaskName /V /FO LIST | Select-String "^(Status|Last Run Time|Last Result)"
 Get-Process shikigami* | Format-Table Id, Name
