@@ -1,5 +1,5 @@
 // What the on-call tab shows: the service works through Lark and would otherwise leave an empty terminal.
-import { localeOf } from "../../i18n.ts";
+import { APPS, localeOf, type ChatApp } from "../../i18n.ts";
 import { version } from "../../../package.json";
 import type { Desk } from "./oncall.ts";
 import type { Trial } from "./oncall-trial.ts";
@@ -83,16 +83,16 @@ export interface Links {
 }
 
 /** `more`: the other chat apps, each with its own coverage below that of Lark. */
-export function screen(s: Status, lang: Locale, links: Links, more: { s: Status; links: Links }[] = []): { text: string; buttons: Button[] } {
+export function screen(s: Status, lang: Locale, links: Links, more: { s: Status; links: Links; app: Exclude<ChatApp, "lark"> }[] = []): { text: string; buttons: Button[] } {
   const w = words[lang], c = copy[lang];
   const lines = [
     w.title + "  v" + version, // the running one, which an upgrade may not have replaced yet
     (s.error ? "🔴 " + c.error + ": " + safe(String(s.error)) : "🟢 " + w.ok) + (typeof s.started === "number" ? " · " + w.since + " " + time(s.started, lang) : ""),
   ];
   const buttons: Button[] = [];
-  for (const [i, part] of [{ s, links }, ...more].entries()) {
-    const app = i === 0 ? undefined : "wechat";
-    if (more.length > 0) lines.push("", "━━ " + (app ? w.wechat : w.lark) + " ━━");
+  for (const part of [{ s, links, app: undefined }, ...more]) {
+    const app = part.app;
+    if (more.length > 0) lines.push("", "━━ " + APPS[app ?? "lark"][lang] + " ━━");
     if (app && part.s.error) lines.push("🔴 " + c.error + ": " + safe(String(part.s.error)));
     const at = lines.length, made = section(part.s, lang, part.links, app);
     lines.push(...made.lines);
@@ -107,7 +107,7 @@ const whole = (text: string) => text.split("\n").flatMap((l) => l.match(/.{1,100
 const time = (at: number, lang: Locale) => new Date(at).toLocaleString(lang, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** What one chat app covers. WeChat has no "cover all" and no link that opens a chat. */
-function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines: string[]; buttons: Button[] } {
+function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "lark">): { lines: string[]; buttons: Button[] } {
   const w = words[lang], c = copy[lang], { names } = links;
   const lines: string[] = [], buttons: Button[] = [];
   type To = [string, Target | undefined][];
@@ -409,7 +409,7 @@ export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): vo
         target: (chat) => { const p = d.plan(); return p.exceptions?.[chat] ?? p.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target; },
         trust: (chat) => d.trustOf(chat), paused: d.get<Paused | null>("paused"), held: pausedChats(d), panel: panels.get(d), trials: d.trial() ? d.trials.list(5) : undefined }; };
       // One without a plan has not reached its app yet.
-      now = screen(s, lang, linksOf(desk), desk.others.filter((d) => d.plan()).map((d) => ({ s: d.status(), links: linksOf(d) })));
+      now = screen(s, lang, linksOf(desk), desk.others.filter((d) => d.plan()).flatMap((d) => (d.app === "lark" ? [] : [{ s: d.status(), links: linksOf(d), app: d.app }])));
       paint();
     } catch { /* the service matters, not its screen */ }
   };

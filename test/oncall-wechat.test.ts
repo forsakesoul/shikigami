@@ -171,7 +171,7 @@ test("a reply goes to the exact account, after the last check, and an unclear re
 test("the tab shows each app by itself and a WeChat button works on WeChat", async () => {
   await wechat.command("cover 小林");
   const links = (d: Desk) => ({ icon: () => undefined, pane: () => undefined, names: new Map<string, string>(), target: (chat: string) => d.plan().targets[chat], paused: d.get<Paused | null>("paused") });
-  const show = () => screen(desk.status(), "zh", links(desk), [{ s: wechat.status(), links: links(wechat) }]);
+  const show = () => screen(desk.status(), "zh", links(desk), [{ s: wechat.status(), links: links(wechat), app: "wechat" }]);
   const view = show(), at = lines(view).indexOf("━━ 微信 ━━");
   expect(lines(view).indexOf("━━ 飞书 ━━")).toBeLessThan(at);
   expect(lines(view)[at + 2]).toBe("[开全局接管]  [全部暂停]  [试写]  [接管私聊]  [接管群]");
@@ -400,7 +400,7 @@ test("the user's wish and earlier messages reach the draft; a silent end says wh
   expect(prompts[0]).toContain("just banter, joke back");
   expect(prompts[0]).toContain('[{"from":"other","text":"My cat ate the router"},{"from":"owner","text":"Good one"}]');
   expect(prompts[0]!.endsWith('["What about you?"]')).toBeTrue();
-  const view = () => screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map() }, [{ s: wechat.status(), links: { icon: () => undefined, pane: () => undefined, names: new Map([[LIN, "小林"]]), target: (chat) => wechat.plan().targets[chat] } }]).text;
+  const view = () => screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map() }, [{ s: wechat.status(), links: { icon: () => undefined, pane: () => undefined, names: new Map([[LIN, "小林"]]), target: (chat) => wechat.plan().targets[chat] }, app: "wechat" }]).text;
   expect(view()).toContain("小林 · 只是闲聊");
   expect(view()).toContain("小林 · 📝 just banter");
   await perform(wechat, { do: "hold", target: target() }, undefined);

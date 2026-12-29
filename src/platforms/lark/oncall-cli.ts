@@ -31,17 +31,12 @@ import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import type { PartyActions } from "./oncall-absent.ts";
-import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
+import { followApps, withApps } from "../oncall-apps.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 
-const withWechat = (desk: Desk) => {
-  const wechat = wechatDesk();
-  if (wechat) { wechat.main = desk; desk.others.push(wechat); }
-  return desk;
-};
 const label = serviceLabel;
 const xml = (x: string) =>
   "<string>" +
@@ -63,17 +58,17 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (["app", "serve", "supervise"].includes(args[0]!)) keepPlace();
   if (args[0] === "bar") {
     // Exit 1 hides it: on-call is not set up here.
-    const shown = existsSync(servicePlist()) ? bar(withWechat(new Desk(undefined, undefined, party)), linksWork()) : null;
+    const shown = existsSync(servicePlist()) ? bar(withApps(new Desk(undefined, undefined, party)), linksWork()) : null;
     if (shown === null) process.exitCode = 1;
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk));
-  const desk = withWechat(new Desk(undefined, undefined, party));
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk));
+  const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
     const serving = desk.serve();
-    for (const other of desk.others) if (other instanceof WechatDesk) void other.follow(desk);
+    followApps(desk);
     void followDouyin(desk);
     void followMail(desk);
     void followDates(desk);

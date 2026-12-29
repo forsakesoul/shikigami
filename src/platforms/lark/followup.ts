@@ -335,7 +335,7 @@ async function whom(desk: Desk, follow: Extract<Follow, { op: "add" }>, now: num
 export async function byMessage(main: Desk, follow: Follow, l: Locale, now = Date.now(), owner?: string): Promise<string> {
   const w = words[l], desks = [main, ...main.others.filter((d) => d.plan())];
   const line = (f: Followup) => f.id + " · " + (f.state === "waiting" && !f.then ? "✓ " : "") + timeText({ ...f, due: f.then ?? f.due }, l) + " · " + f.name + ": " + f.wish;
-  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : APPS.wechat[l] + " ") + line(f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
+  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : APPS[d.app][l] + " ") + line(f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
   if (follow.op !== "add") {
     const [app, id] = /^w(\d+)$/i.exec(follow.id) ? ["wechat", follow.id.slice(1)] : [undefined, follow.id];
     const hits = desks.filter((d) => app === undefined || d.app === app).flatMap((d) => all(d).filter((f) => open(f) && (f.id === id || f.name === id)).map((f) => ({ d, f })));
@@ -383,7 +383,7 @@ const usage = "followup add <name|chat id|'group <name>'> '<time>' '<what to ask
 export async function followup(desk: Desk, args: string[], running: () => boolean, session?: (explicit?: string) => string, now = Date.now()): Promise<void> {
   const [op = "list", ...rest] = args;
   const setup = "Follow-ups are sent by the on-call service on this Mac";
-  if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "wechat" ? " for WeChat" : "") + ". Nothing was noted. Tell the user; once they agree, run: shikigami lark oncall install");
+  if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "lark" ? "" : " for " + APPS[desk.app].en) + ". Nothing was noted. Tell the user; once they agree, run: shikigami lark oncall install");
   if (op === "list" && rest.length === 0) return console.log(JSON.stringify(followList(desk, now)));
   const l = lang(desk), said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : "") + (f.knew ? " [" + goneWord[l] + ": tell the user]" : ""));
   if (op === "cancel" && rest.length === 1) { cancel(desk, rest[0]!, now); return console.log("Cancelled"); }

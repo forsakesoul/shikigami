@@ -3,11 +3,12 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { CHAT_APPS } from "../i18n.ts";
 
-/** Lark and WeChat each have the switch; one of them is enough. What cannot be read counts as paused. */
+/** Every chat app has the switch; one of them is enough. What cannot be read counts as paused. */
 export function everythingPaused(env: NodeJS.ProcessEnv): boolean {
   const home = join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall");
-  return [join(home, "desk.sqlite"), join(home, "wechat", "desk.sqlite")].some((path) => {
+  return CHAT_APPS.map((a) => join(home, a === "lark" ? "" : a, "desk.sqlite")).some((path) => {
     if (!existsSync(path)) return false;
     try {
       const db = new Database(path, { readonly: true });
