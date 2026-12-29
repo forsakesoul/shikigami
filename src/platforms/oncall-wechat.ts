@@ -122,6 +122,11 @@ export class WechatApi implements DeskApi {
   }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
+  /** The chats and groups that were used since then. */
+  async lately(since: number): Promise<Set<string>> {
+    const all = [...(await this.sessions("person")), ...(await this.sessions("group"))];
+    return new Set(all.filter((s) => s.at === 0 || s.at * (s.at < 1e11 ? 1000 : 1) >= since).map((s) => s.chat));
+  }
   /** Those to choose from. Older official accounts have ids like people; they send links and never get an answer. */
   async recent(scope: Target["scope"]): Promise<Target[]> {
     const all = await this.sessions(scope), out: (Target | null)[] = all.map(({ at: _at, type: _type, ...t }) => t);
@@ -267,6 +272,7 @@ export class WechatDesk extends Desk {
     super(api, dir);
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
+  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.ours().includes(print(m.content ?? "")); }
   private ours(): string[] { return this.get<string[] | null>("ours") ?? []; }
   /** Where people are noted; without it a draft knows nothing about them. */
   main?: Desk;
