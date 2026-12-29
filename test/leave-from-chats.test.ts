@@ -44,6 +44,7 @@ test("what they say of themselves with clear days is noted, without the reason a
   for (const [text, when, from, to] of [
     ["我下周一到周三请病假，去医院复查", ["下周一到周三"], "2027-01-04", "2027-01-06"], ["明天请假", ["明天"], "2026-12-30", undefined], ["我从12月30日开始休年假，到1月5日", ["12月30日", "到1月5日"], "2026-12-30", "2027-01-05"],
     ["I'm on leave next week", ["next week"], "2027-01-04", "2027-01-10"], ["私は来週休みます、休暇です", ["来週"], "2027-01-04", "2027-01-10"], ["Estoy de vacaciones hasta el 5 de enero", ["hasta el 5 de enero"], "2026-12-29", "2027-01-05"],
+    ["[AI 代发，本人已确认] 我 12月30日 – 1月5日休假", ["12月30日 – 1月5日"], "2026-12-30", "2027-01-05"],
   ] as [string, string[], string, string | undefined][]) {
     expect([text, dated(text)]).toEqual([text, true]);
     await hear(say(text), when);

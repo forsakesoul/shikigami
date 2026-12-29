@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Asker, Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
+import { isApproved } from "./mark.ts";
 import { secretive } from "./secretive.ts";
 import { acquireLock } from "./store.ts";
 import { platformDir } from "./wake.ts";
@@ -440,13 +441,13 @@ const SELF = /(?:我|俺|本人)(?![们听看问想觉让帮跟组的说])|\bI\b
 const OTHERS = /[他她彼]|\b(?:he|she|they|his|her|their)\b/iu;
 const UNSURE = /可能|也许|或许|大概|考虑|打算|[想要]不要|想[请休]|如果|要是|没定|未定|待定|[吗?？]|[不没别][请休]|\b(?:maybe|might|may|perhaps|probably|if|thinking|unless|not)\b|かも|たぶん|もし|quizás?|tal vez|puede que|\bsi\b/iu;
 const HOURS = /半天|半日|[上下]午|早上|晚上|中午|\d\s*(?:[点點時]|[:：]\d)|小时|half[- ](?:a )?day|\b(?:morning|afternoon|hours?)\b|午前|午後|時間|medio día|por la (?:mañana|tarde)/iu;
-/** Another Shikigami, or an AI of another kind, answers for them. */
+/** Another Shikigami, or an AI of another kind, answers for them. What they agreed to themselves, such as the note they hand over with, counts. */
 const MACHINE = /^\s*\[[^\]\n]{0,60}(?:AI|IA)[^\]\n]{0,40}\]/u;
 const leaveTitle: Record<Locale, (who: string) => string> = { zh: (n) => n + "休假", en: (n) => n + " on leave", ja: (n) => n + "さん 休暇", es: (n) => n + ": vacaciones" };
 /** Said by themselves, for certain, in whole days that are clear: then it is noted, without the reason. The model alone does not decide any of it. */
 function onLeave(s: Dates, f: Found, said: Said, now: number, days: Days): void {
   const quote = f.quote.trim(), words = f.when.map((w) => w.trim()).filter(Boolean), who = said.by, name = line(said.who, 60);
-  if (!who || name === "" || said.mine || said.aside || !said.known || MACHINE.test(said.text) || !f.settled || quote === "" || !said.text.includes(quote) || words.some((w) => !quote.includes(w)) || OTHERS.test(quote)) return;
+  if (!who || name === "" || said.mine || said.aside || !said.known || (MACHINE.test(said.text) && !isApproved(said.text)) || !f.settled || quote === "" || !said.text.includes(quote) || words.some((w) => !quote.includes(w)) || OTHERS.test(quote)) return;
   const from: Origin = { who: name, at: said.at, quote: "" }, all = s.plans.filter((p) => p.leave?.who === who);
   if (f.change === "cancelled") {
     const old = all.filter((p) => p.state === "on" && p.time && !over(p.time, now) && said.at > p.from.at);
