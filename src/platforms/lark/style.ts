@@ -98,6 +98,10 @@ export function readConversation(messages: readonly LarkMessage[], o: {
 export interface StyleSource {
   /** Whose messages are samples. */
   self: string;
+  /** How to call it, where that is not `shikigami lark style`. */
+  usage?: string;
+  /** false: not all that sessions send there is on record, so every sample rests on its text. */
+  recorded?: false;
   /** Is this the ID of a chat there? */
   isChat(id: string): boolean;
   /** A group, unless it is known to be a direct chat. */
@@ -163,13 +167,14 @@ export function larkStyle(run: LarkRun, self: string): StyleSource {
 /** known: own message ids the wake and party state recorded as sent by an agent, before there was a send log. */
 export async function styleCommand(rest: string[], flags: ReadonlyMap<string, string | true>, lang: Locale, env: NodeJS.ProcessEnv, source: StyleSource | undefined, known: ReadonlySet<string>, now = Date.now()): Promise<Record<string, unknown>> {
   const [action, ...named] = rest;
+  const how = source?.usage ? "usage: " + source.usage : usage[lang];
   const number = (name: string, fallback: number, max: number) => {
     const n = Number(flags.get(name) ?? fallback);
-    if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(usage[lang]);
+    if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(how);
     return n;
   };
   const days = number("days", 14, 90), limit = number("limit", 60, 500);
-  if ((action !== "samples" && action !== "stats") || !named.every((c) => (source?.isChat ?? ((id: string) => CHAT_ID_RE.test(id)))(c)) || (named.length === 0 && !flags.has("direct"))) throw new Error(usage[lang]);
+  if ((action !== "samples" && action !== "stats") || !named.every((c) => (source?.isChat ?? ((id: string) => CHAT_ID_RE.test(id)))(c)) || (named.length === 0 && !flags.has("direct"))) throw new Error(how);
   if (source === undefined) throw new Error(signedOut[lang]);
   const { self } = source;
   const since = now - days * 86_400_000;
@@ -221,7 +226,7 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
       for (const m of c) used.add(String(m.message_id));
       const templated = own.filter((m) => m.sender?.id === self && (repeats.get((m.content ?? "").trim()) ?? 0) >= 3);
       totals.skipped.template += templated.length;
-      const r = readConversation(own.filter((m) => !templated.includes(m)).sort((a, b) => (messageTime(a) ?? 0) - (messageTime(b) ?? 0)), { self, scene, author, since: log.since, clean });
+      const r = readConversation(own.filter((m) => !templated.includes(m)).sort((a, b) => (messageTime(a) ?? 0) - (messageTime(b) ?? 0)), { self, scene, author, since: source.recorded === false ? null : log.since, clean });
       totals.samples.push(...r.samples); totals.corrections.push(...r.corrections); totals.weeks.push(...r.weeks);
       for (const k of ["agent", "ai", "opened"] as const) totals.skipped[k] += r.skipped[k];
     }
@@ -232,7 +237,7 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     weeks.set(key, { ...sum, agent: sum.agent + w.agent, corrected: sum.corrected + w.corrected });
   }
   const base = { v: 1, days, chats: { group: [...chats.values()].filter((k) => k === "group").length, direct: [...chats.values()].filter((k) => k === "direct").length },
-    recordedSince: log.since === null ? null : day(log.since), skipped: totals.skipped, incomplete: [...new Set(incomplete)] };
+    recordedSince: log.since === null || source.recorded === false ? null : day(log.since), skipped: totals.skipped, incomplete: [...new Set(incomplete)] };
   if (action === "stats") return { ...base, typed: totals.samples.length, weeks: [...weeks.values()].sort((a, b) => (a.week + a.scene < b.week + b.scene ? -1 : 1)) };
   const latest = <T extends { date: string }>(list: T[]) => list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, limit);
   return { ...base, found: totals.samples.length, samples: latest(totals.samples), corrections: latest(totals.corrections) };

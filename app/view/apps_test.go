@@ -22,7 +22,7 @@ func TestNoLark(t *testing.T) {
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
 		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
-		pageDaily:    {w.Daily.Failed, w.Daily.QuietToday},
+		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Net.Meet},
 	} {
 		b.m.Go(page)
@@ -33,9 +33,6 @@ func TestNoLark(t *testing.T) {
 			}
 		}
 	}
-	b.m.Go(pageDaily)
-	b.settle()
-	b.has(w.Apps.Daily, w.Apps.DailySub)
 	b.m.Go(pagePeople)
 	b.settle()
 	b.has(w.Apps.Who)

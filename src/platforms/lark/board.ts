@@ -2,17 +2,18 @@
 // lies outside every session, so that nothing is lost when one forgets, and a new one can read it first (docs/oncall.md).
 // Sessions write it; what Shikigami sees itself, such as a message nobody has answered, is in the list by itself.
 import { randomBytes } from "node:crypto";
-import { detectLang, type Locale } from "../../i18n.ts";
+import { APPS, detectLang, type ChatApp, type Locale } from "../../i18n.ts";
 import { redact } from "../../report.ts";
-import { readState, type WakeState } from "../../wake.ts";
+import { readState, type Watch } from "../../wake.ts";
 import type { Desk } from "./oncall.ts";
+import { HOME } from "./people.ts";
 import { openAsks } from "./oncall-ask.ts";
 import { Sessions } from "../../sessions/index.ts";
 
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
 export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number };
 /** `own`: written by a session. The others are seen, and go away by themselves. `answered`: they wrote there since. */
-export type Line = Item & { own: boolean; answered?: number };
+export type Line = Item & { own: boolean; answered?: number; /** Of a chat that is watched. */ app?: ChatApp };
 
 /** The same session, by its ID or by an address made of the start of it. */
 const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
@@ -69,8 +70,17 @@ export function unfinish(desk: Desk, id: string): boolean {
   }).immediate();
 }
 
+/** What sessions wait for, in every chat app. */
+export interface Waits { watches: readonly (Watch & { app?: ChatApp })[] }
+export function waits(desk: Desk): Waits {
+  const beside = desk.others.flatMap((d) => { try { return d.wake().watches.map((w: Watch) => ({ ...w, app: d.app })); } catch { return []; } });
+  return { watches: [...readState().watches, ...beside] };
+}
+/** What a chat in another app for work is called there. Sessions see this list, so whom the user talks to in private is not named. */
+export const nameBeside = (desk: Desk, chat: string): string => { for (const d of desk.others) { const t = HOME[d.app as ChatApp] === "work" && d.plan() ? d.plan().targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target : undefined; if (t) return t.name; } return ""; };
+
 export interface Seen {
-  state: Pick<WakeState, "watches">;
+  state: Waits;
   /** The name of a chat. */
   chat: (id: string) => string;
   blocked: { id: string; title: string; text: string; at: number }[];
@@ -87,9 +97,9 @@ export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = de
   const open = new Map<string, Line>();
   for (const w of live) {
     if (w.answered !== undefined || w.sole !== undefined || here.has(w.chat) || at - w.created < SETTLE_MS || live.some((x) => x.chat === w.chat && (x.answered ?? 0) > w.created)) continue;
-    const k = w.owner + " " + w.chat, name = seen.chat(w.chat), old = open.get(k);
+    const k = w.owner + " " + w.chat, name = seen.chat(w.chat) || (w.app && w.app !== "lark" ? APPS[w.app][lang] : ""), old = open.get(k);
     if (old) old.since = Math.min(old.since, w.created);
-    else open.set(k, { id: "", own: false, what: l.reply(name || w.chat), owner: w.owner, waits: name || w.chat, since: w.created, chat: w.chat, at: w.created });
+    else open.set(k, { id: "", own: false, what: l.reply(name || w.chat), owner: w.owner, waits: name || w.chat, since: w.created, chat: w.chat, at: w.created, ...(w.app ? { app: w.app } : {}) });
   }
   out.push(...open.values());
   for (const a of openAsks(desk)) if (!a.left && !a.phone && !a.reply && !own.some((x) => x.waits === "me" && sameWho(x.owner, a.owner)))
@@ -147,7 +157,7 @@ export async function board(desk: Desk, args: string[], session?: (explicit?: st
   const title = (owner: string) => { try { return s.history.doing(owner)?.title ?? ""; } catch { return ""; } };
   let blocked: Seen["blocked"] = [];
   try { blocked = s.blocked(); } catch { /* which run cannot be told */ }
-  const all = lines(desk, { state: readState(), chat: (c) => names.get(c) ?? "", blocked }, at);
+  const all = lines(desk, { state: waits(desk), chat: (c) => names.get(c) || nameBeside(desk, c), blocked }, at);
   if (json) { console.log(JSON.stringify(all.map((x) => ({ ...x, session: title(x.owner), since: new Date(x.since).toISOString(), at: new Date(x.at).toISOString(), ...(x.answered ? { answered: new Date(x.answered).toISOString() } : {}) })))); return; }
   if (all.length === 0) { console.log(l.none); return; }
   const line = (x: Line) => "  " + (x.id || "·   ") + "  " + [x.what, x.waits === undefined ? l.busy : l.waits(x.waits === "me" ? l.me : x.waits), l.ago(at - x.since), x.answered && l.answered, [title(x.owner), x.owner].filter(Boolean).join(" "), x.next && l.next + x.next].filter(Boolean).join(" · ");
