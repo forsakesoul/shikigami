@@ -329,7 +329,7 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 - It never takes the keyboard. While it is open it covers the middle of the menu bar.
 - **One click agrees** only to what is small, can be undone and shows whole, by the same rule as on a notification. Everything else opens the whole text first, and its yes works once you are at the end of it.
 - It shows nothing on a locked screen. During a film, a talk or screen sharing no card opens; next to a notch the number stays. New cards wait during the quiet hours, unless a session asks you something while you are at the Mac.
-- With several displays it is on the one you work on. Over a window that fills a screen without a notch, the mark is a thin line.
+- With several displays each has the mark, and a card opens on the one you work on. Over a window that fills a screen without a notch, the mark is a thin line.
 - Other faults come as notifications. So does everything while the screen is locked, or if you choose that under **Settings > Notifications**. The same thing never comes both ways at once.
 
 - **A click** on a notification opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.

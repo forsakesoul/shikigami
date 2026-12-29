@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,8 +33,8 @@ func (a *app) notices() {
 		Show: func(n desk.Notice) { mygo.RunOnMain(func() { a.notify(n) }) },
 		Take: func(ids []string) {
 			mygo.RunOnMain(func() {
-				if a.isle != nil {
-					a.isle.Take(ids)
+				for _, x := range a.isles {
+					x.Take(ids)
 				}
 				for _, id := range ids {
 					mygo.NewNotification(mygo.NotificationOptions{ID: ours + id}).Close()
@@ -64,7 +65,7 @@ func (a *app) notify(n desk.Notice) {
 	if a.onIsland(n) {
 		return
 	}
-	if n.Island && a.isle != nil && a.isle.Film() {
+	if n.Island && slices.ContainsFunc(a.isles, func(x *isle) bool { return x.Film() }) {
 		n.List = true // without a word while a film or a talk is on
 	}
 	o := mygo.NotificationOptions{ID: ours + n.ID, Title: n.Title, Body: n.Text, Silent: !n.Sound, Group: n.Group}

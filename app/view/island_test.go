@@ -31,7 +31,7 @@ func openIsland(t *testing.T, scene demo.Scene, lang string) *islandBench {
 
 // on says how things are on the screen from now on.
 func (b *islandBench) on(n Setting) {
-	b.x.Where = func(bool) Setting { return n }
+	b.x.Where = func() Setting { return n }
 	b.x.place()
 	b.x.look()
 	b.settle()
@@ -142,5 +142,35 @@ func TestIslandHasWhatWasLeft(t *testing.T) {
 	b.settle()
 	if l := b.x.now(); len(l) != 1 || l[0].ask.ID != "x" {
 		t.Errorf("%+v", l)
+	}
+}
+
+// Every display has the mark, and a card comes up only where the user works.
+func TestIslandOnTwoDisplays(t *testing.T) {
+	b := openIsland(t, demo.Normal, "zh-Hans")
+	side := b.x.Another()
+	aside := true
+	side.Where = func() Setting { return Setting{Aside: aside} }
+	tt := ui.NewTester(side.View, IslandWidth, IslandHeight)
+	defer tt.Close()
+	b.at(peek, "where the user works")
+	if got := side.stage.Peek(); got != mark {
+		t.Errorf("the other display: stage %d, want the mark", got)
+	}
+	if side.Tell(desk.Notice{ID: "ask:a1", Island: true, Sound: true}) {
+		t.Error("took a notification on the display that is not in use")
+	}
+	aside = false
+	side.look()
+	if got := side.stage.Peek(); got != mark {
+		t.Errorf("the same things came up again after a change of displays: stage %d", got)
+	}
+	side.show(full)
+	b.alter(func(s *desk.Snapshot) { s.Blocked, s.Asks = nil, nil })
+	b.settle()
+	b.x.look()
+	side.look()
+	if b.x.stage.Peek() != away || side.stage.Peek() != away {
+		t.Errorf("stages %d and %d when nothing waits", b.x.stage.Peek(), side.stage.Peek())
 	}
 }

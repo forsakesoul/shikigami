@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -14,49 +15,91 @@ import (
 // leftFor is how long nobody touched the Mac when a card has nobody to see it.
 const leftFor = 3 * time.Minute
 
-// island makes the window at the top of the screen for what waits.
+// isle is the island of one display.
+type isle struct {
+	*view.Island
+	win   *mygo.Window
+	shown bool
+}
+
+// islands makes the first window at the top of the screen for what waits. The
+// other displays get theirs once there is something to show.
+func (a *app) islands() {
+	a.island()
+	// At once, not when somebody next looks.
+	mygo.Power.OnLockScreen(func() {
+		for _, x := range a.isles {
+			x.win.Hide()
+		}
+	})
+	mygo.Power.OnUnlockScreen(func() {
+		for _, x := range a.isles {
+			if x.shown {
+				x.win.ShowInactive()
+			}
+		}
+	})
+}
+
+// island makes the window for one more display.
 func (a *app) island() {
-	x := view.NewIsland(a.m)
+	at := len(a.isles)
+	x := &isle{}
+	if at == 0 {
+		x.Island = view.NewIsland(a.m)
+	} else {
+		x.Island = a.isles[0].Another()
+	}
+	a.isles = append(a.isles, x)
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title: a.t.AppName, Width: view.IslandWidth, Height: view.IslandHeight,
 		Panel: true, Frameless: true, Transparent: true, DisableFocus: true, DisableShadow: true,
 		DisableResize: true, DisableMove: true, Hidden: true,
 		Content: ui.View(x.View),
 	})
+	x.win = win
 	screen.Float(win.NativeHandle())
-	x.Where = func(open bool) view.Setting {
+	x.Where = func() view.Setting {
 		now := screen.Look()
-		if len(now.Displays) == 0 {
-			return view.Setting{Hidden: true}
+		if at == 0 && len(now.Displays) > len(a.isles) {
+			go mygo.RunOnMain(func() {
+				for len(a.isles) < len(now.Displays) {
+					a.island()
+				}
+			})
+		}
+		if at >= len(now.Displays) {
+			return view.Setting{Hidden: true} // unplugged
 		}
 		if islandOn > 0 && islandOn <= len(now.Displays) {
 			now.Active = islandOn - 1
 		}
-		d := now.Displays[now.Active]
-		if !open {
-			mid := d.Frame.X + d.Frame.W/2
-			if d.Notch.W > 0 {
-				mid = d.Notch.X + d.Notch.W/2
-			}
-			win.SetPosition(int(mid)-view.IslandWidth/2, int(d.Frame.Y))
+		d := now.Displays[at]
+		if islandOn < 0 {
+			d.Notch = screen.Rect{}
 		}
+		mid := d.Frame.X + d.Frame.W/2
 		var notch [2]float32
 		if d.Notch.W > 0 {
+			mid = d.Notch.X + d.Notch.W/2
 			notch = [2]float32{float32(d.Notch.W), float32(max(d.Bar, d.Notch.H))}
 		}
+		left, top := int(mid)-view.IslandWidth/2, int(d.Frame.Y)
+		if wasLeft, wasTop := win.Position(); left != wasLeft || top != wasTop {
+			win.SetPosition(left, top)
+		}
 		return view.Setting{
-			Hidden: now.Locked, Film: d.Film, Shared: now.Watched, Idle: now.Idle > leftFor,
+			Hidden: now.Locked, Aside: at != now.Active, Film: d.Film, Shared: now.Watched, Idle: now.Idle > leftFor,
 			Slim: d.Full && d.Notch.W == 0, Notch: notch, Bar: float32(d.Bar),
 		}
 	}
-	shown := false
 	x.Region = func(parts []ui.Rect) {
-		if shown = len(parts) > 0; !shown {
+		if x.shown = len(parts) > 0; !x.shown {
 			win.SetInputRegion([]mygo.Rectangle{})
 			// Once it has drawn itself in.
 			time.AfterFunc(time.Second, func() {
 				mygo.RunOnMain(func() {
-					if !shown {
+					if !x.shown {
 						win.Hide()
 					}
 				})
@@ -79,19 +122,12 @@ func (a *app) island() {
 			a.m.Ask(ask)
 		}
 	}
-	a.isle = x
-	// At once, not when somebody next looks.
-	mygo.Power.OnLockScreen(func() { win.Hide() })
-	mygo.Power.OnUnlockScreen(func() {
-		if shown {
-			win.ShowInactive()
-		}
-	})
 }
 
-// onIsland has the island show a notification, if that is its place now.
+// onIsland has the island where the user works show a notification, if that is
+// its place now.
 func (a *app) onIsland(n desk.Notice) bool {
-	if a.isle == nil || !a.isle.Tell(n) {
+	if !slices.ContainsFunc(a.isles, func(x *isle) bool { return x.Tell(n) }) {
 		return false
 	}
 	if n.Sound {

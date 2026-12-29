@@ -39,7 +39,8 @@ var stateKey = "main"
 var size = [2]int{1080, 720}
 
 // For a test build: panelSoon opens the panel of the menu bar, islandSoon shows
-// the island, and islandOn is the display that it keeps to, counted from 1.
+// the island, and islandOn is the display that counts as the one in use, counted from 1, or
+// below 0 has no display a notch.
 var (
 	panelSoon  func(*app)
 	islandSoon bool
@@ -55,7 +56,7 @@ type app struct {
 	win   *mygo.Window
 	tray  *mygo.Tray
 	panel *mygo.Window
-	isle  *view.Island // nil in a test build
+	isles []*isle // none in a test build
 	shown view.Glance
 	ui    *ui.Context // of the window
 	fresh *updates    // nil when this build cannot update itself
@@ -177,7 +178,7 @@ func (a *app) ready() {
 		log.Println("tray:", err)
 	}
 	if !quietly || islandSoon {
-		a.island()
+		a.islands()
 	}
 	if a.link != nil {
 		a.link.Start()
