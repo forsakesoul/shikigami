@@ -7,7 +7,7 @@ import { endOwn, ownLeave, type Rule } from "./own-leave.ts";
 
 const usage = "leave | leave suggest <first day> <last day> [--no-mark] [(--chat <oc_…> | --project <name> | --all) (<ou_person>[,<ou_person> …] | wait)] … | leave off";
 export async function leave(desk: Desk, args: string[], running: () => boolean, session: () => string, now = Date.now()): Promise<void> {
-  if (desk.app !== "lark" || !desk.plan()) throw Error("On-call is not set up");
+  if (desk.app !== "lark" || !desk.isSetUp()) throw Error("On-call is not set up");
   if (args.length === 0) {
     const l = ownLeave(desk, now);
     return console.log(JSON.stringify(l ? { from: l.from, to: l.to, mark: l.mark, rules: l.rules.map((r) => ({ scope: r.scope, people: r.people.length > 0 ? r.people : "waits for the user" })) } : null));
@@ -19,6 +19,7 @@ export async function leave(desk: Desk, args: string[], running: () => boolean, 
   const [op, one = "", two = "", ...more] = args, from = dayOf(one, now), to = dayOf(two, now);
   if (op !== "suggest" || !from || !to) throw Error("Days not understood. Do not guess: ask the user. Write them as 2026-12-29. " + usage);
   if (!running()) throw Error("On-call is not running: nobody would ask the user");
+  if (!desk.plan() && more.some((x) => x !== "--no-mark")) throw Error("Without Lark nobody else can decide for the user. Suggest the days alone: everything waits for the user");
   const by = session(), rules: Rule[] = [];
   let mark = true;
   for (let i = 0; i < more.length;) {

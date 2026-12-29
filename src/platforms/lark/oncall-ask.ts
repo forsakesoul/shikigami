@@ -53,7 +53,9 @@ export type Ask = {
   /** What the user wrote instead of a plain yes or no. */
   words?: string;
   /** standing: agreed at once, because the user lets this session look things up without asking. */
-  via?: "lark" | "tab" | "standing";
+  via?: "lark" | "tab" | "chat" | "standing";
+  /** Without Lark: put to the user in their own chat of this app, under this number. there: only the app takes the answer. */
+  own?: { app: Desk["app"]; n: number; at: number; there?: true };
   /** The session says that it only looks. */
   readOnly?: boolean;
   /** What of it cannot be undone, in the session's words. */
@@ -206,7 +208,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   if (off && choice(desk).lark) { save(desk, { ...a, lark: { at: nextTen(at), key: randomUUID() } }); return a; }
   if (about.reply && asleep(at, desk)) { save(desk, { ...a, lark: { at, key: randomUUID() } }); return a; } // in the morning
   // One sentence as the answer is written in Lark, also by somebody at the Mac.
-  if (!p && !(about.leave && owner === SELF) && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
+  if (!p && !(about.leave && owner === SELF && desk.plan()) && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
   try {
     const message = await toSelf(desk, alone(a, lang(desk)));
     if (message !== undefined) {
@@ -246,7 +248,7 @@ async function showFirst(desk: Desk, ids: string[], at: number, again = false): 
     for (const id of ids) {
       const now = desk.get<Ask>("ask:" + id)!;
       if (now.state !== "open") continue;
-      save(desk, { ...now, ...(again ? { later: undefined, again: at } : {}), pooled: false, lark: lark ? { at: at + MAC_MS, key: randomUUID() } : undefined });
+      save(desk, { ...now, ...(again ? { later: undefined, again: at, own: undefined } : {}), pooled: false, lark: lark ? { at: at + MAC_MS, key: randomUUID() } : undefined });
       if (decide !== "off") raise(desk, notice(id, at));
       if (listed(now)) desk.set("asked-at", at); // what comes next is listed, as after a message
     }
@@ -408,7 +410,7 @@ export function dropDrafts(desk: Desk, chat: string, at = Date.now()): void {
 }
 
 /** The first answer counts. `always`: with a yes, the session need not ask for read-only work for a while. "wide": with a yes, the person of the direct chat decides there too, unless the setting it goes by has changed. */
-export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "open">, via?: "lark" | "tab", said?: string, at = Date.now(), always: boolean | "wide" = false, by?: By): boolean {
+export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "open">, via?: "lark" | "tab" | "chat", said?: string, at = Date.now(), always: boolean | "wide" = false, by?: By): boolean {
   return desk.db.transaction(() => {
     const a = desk.get<Ask | null>("ask:" + id);
     if (!a || a.state !== "open") return false;
@@ -555,7 +557,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     }
     for (const x of put.values()) await toSelf(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n)).catch(() => {}); // they wrote there
   }
-  for (const a of all(desk)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
+  if (me) for (const a of all(desk)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
     save(desk, { ...a, back: true });
     const w = leaveWords[lang(desk)];
     if (a.via === "lark" || a.state === "yes") await toSelf(desk, a.state === "yes" ? setText(a.leave, lang(desk)) : w.again).catch(() => {});

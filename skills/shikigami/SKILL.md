@@ -239,6 +239,7 @@ shikigami lark oncall leave off        # they say that they are back
 ```
 
 - Only with days and people that they named. `wait`: it waits for them. `--no-mark`: messages do not mention the leave.
+- Without Lark: the days alone, no `--chat`, `--project` or `--all`. Everything waits for the user.
 - It puts a card to the user. Nothing holds before their own yes. Never agree to it for them.
 - During the leave, requests that nobody else may decide reach them once a day at 10:00. Plan other work until then.
 
