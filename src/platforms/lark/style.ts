@@ -30,7 +30,8 @@ export interface Week { week: string; scene: Kind; agent: number; corrected: num
 /** Obvious AI shapes, for messages no record covers. Dropping a typed one costs a sample; keeping an agent's teaches the
  * agent its own voice, so a long or carefully punctuated explanation is left out. Short lines are not judged. */
 export function readsAsAi(text: string, env: NodeJS.ProcessEnv): boolean {
-  if (text.length > 120 || /\*\*[^*]+\*\*|^#{1,4} |——/m.test(text)) return true;
+  // 120 characters are a paragraph in Chinese or Japanese and one sentence in English.
+  if (text.length > (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 120 : 300) || /\*\*[^*]+\*\*|^#{1,4} |——/m.test(text)) return true;
   if ((text.match(/^\s*(?:[-*·•]|\d+[.、)）])\s*\S/gm) ?? []).length >= 2) return true;
   if (text.length >= 40 && (text.match(/[。；]/g) ?? []).length >= 2) return true;
   return text.length >= 40 && (slopHits(text, env)?.length ?? 0) > 0;
@@ -92,6 +93,22 @@ export function readConversation(messages: readonly LarkMessage[], o: {
   return { samples, corrections, weeks, skipped };
 }
 
+/** Where the samples come from. One for each app: what it leaves out is the same for all of them. Messages have the
+ * shape of Lark's: message_id, content, sender.id, create_time, and reply_to and thread_id where the app has them. */
+export interface StyleSource {
+  /** Whose messages are samples. */
+  self: string;
+  /** Is this the ID of a chat there? */
+  isChat(id: string): boolean;
+  /** A group, unless it is known to be a direct chat. */
+  kind(chat: string): Promise<Kind>;
+  /** The direct chats the user wrote in since then, at least one more than `most` when there are more. */
+  direct(since: number, most: number): Promise<{ chats: string[]; more: boolean }>;
+  read(chat: string, since: number): Promise<{ messages: LarkMessage[]; complete: boolean }>;
+  /** Where replies have a thread of their own. null: it could not be read. */
+  thread?(chat: string, id: string): Promise<LarkMessage[] | null>;
+}
+
 const usage: Record<Locale, string> = {
   en: "usage: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]",
   zh: "用法: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <条数>]",
@@ -120,8 +137,31 @@ async function listAll(run: LarkRun, chat: string, since: number): Promise<{ mes
   return { messages: [...seen.values()], complete: false };
 }
 
+export function larkStyle(run: LarkRun, self: string): StyleSource {
+  const source = larkChatSource(run);
+  return {
+    self, isChat: (id) => CHAT_ID_RE.test(id), read: (chat, since) => listAll(run, chat, since),
+    kind: async (chat) => { const mode = await source.chatMode("user", chat); return mode.ok && mode.value === "p2p" ? "direct" : "group"; },
+    thread: async (chat, id) => { const listed = await source.listThread("user", id, chat); return listed.ok ? listed.value : null; },
+    async direct(since, most) {
+      // One page per call: forty pages in one call outlast the runner's timeout.
+      const direct = new Set<string>();
+      let token = "", more = true;
+      for (let page = 0; more && page < 40 && direct.size <= most; page++) {
+        const found = parseLarkJson(await run(["im", "+messages-search", "--as", "user", "--sender", self, "--chat-type", "p2p", "--start", new Date(since).toISOString().slice(0, 19) + "Z",
+          "--page-size", "50", ...(token ? ["--page-token", token] : []), "--no-reactions", "--format", "json"]));
+        if (!found.ok) throw new Error("direct chat search: " + (found.error.message || found.error.type));
+        for (const m of (found.data.messages as LarkMessage[] | undefined) ?? []) if (typeof m.chat_id === "string" && CHAT_ID_RE.test(m.chat_id)) direct.add(m.chat_id);
+        token = typeof found.data.page_token === "string" ? found.data.page_token : "";
+        more = found.data.has_more === true && token !== "";
+      }
+      return { chats: [...direct], more };
+    },
+  };
+}
+
 /** known: own message ids the wake and party state recorded as sent by an agent, before there was a send log. */
-export async function styleCommand(rest: string[], flags: ReadonlyMap<string, string | true>, lang: Locale, env: NodeJS.ProcessEnv, run: LarkRun, self: string | undefined, known: ReadonlySet<string>, now = Date.now()): Promise<Record<string, unknown>> {
+export async function styleCommand(rest: string[], flags: ReadonlyMap<string, string | true>, lang: Locale, env: NodeJS.ProcessEnv, source: StyleSource | undefined, known: ReadonlySet<string>, now = Date.now()): Promise<Record<string, unknown>> {
   const [action, ...named] = rest;
   const number = (name: string, fallback: number, max: number) => {
     const n = Number(flags.get(name) ?? fallback);
@@ -129,46 +169,34 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     return n;
   };
   const days = number("days", 14, 90), limit = number("limit", 60, 500);
-  if ((action !== "samples" && action !== "stats") || !named.every((c) => CHAT_ID_RE.test(c)) || (named.length === 0 && !flags.has("direct"))) throw new Error(usage[lang]);
-  if (self === undefined) throw new Error(signedOut[lang]);
+  if ((action !== "samples" && action !== "stats") || !named.every((c) => (source?.isChat ?? ((id: string) => CHAT_ID_RE.test(id)))(c)) || (named.length === 0 && !flags.has("direct"))) throw new Error(usage[lang]);
+  if (source === undefined) throw new Error(signedOut[lang]);
+  const { self } = source;
   const since = now - days * 86_400_000;
   const incomplete: string[] = [];
   const chats = new Map<string, Kind>(named.map((c) => [c, "group"]));
-  for (const c of named) {
-    const mode = await larkChatSource(run).chatMode("user", c);
-    if (mode.ok && mode.value === "p2p") chats.set(c, "direct");
-  }
+  for (const c of named) chats.set(c, await source.kind(c));
   if (flags.has("direct")) {
-    // One page per call: forty pages in one call outlast the runner's timeout.
-    const direct = new Set<string>();
-    let token = "", more = true;
-    for (let page = 0; more && page < 40 && direct.size <= DIRECT_CHATS; page++) {
-      const found = parseLarkJson(await run(["im", "+messages-search", "--as", "user", "--sender", self, "--chat-type", "p2p", "--start", new Date(since).toISOString().slice(0, 19) + "Z",
-        "--page-size", "50", ...(token ? ["--page-token", token] : []), "--no-reactions", "--format", "json"]));
-      if (!found.ok) throw new Error("direct chat search: " + (found.error.message || found.error.type));
-      for (const m of (found.data.messages as LarkMessage[] | undefined) ?? []) if (typeof m.chat_id === "string" && CHAT_ID_RE.test(m.chat_id)) direct.add(m.chat_id);
-      token = typeof found.data.page_token === "string" ? found.data.page_token : "";
-      more = found.data.has_more === true && token !== "";
-    }
-    if (more || direct.size > DIRECT_CHATS) incomplete.push("direct chats");
-    for (const c of [...direct].slice(0, DIRECT_CHATS)) chats.set(c, "direct");
+    const { chats: direct, more } = await source.direct(since, DIRECT_CHATS);
+    if (more || direct.length > DIRECT_CHATS) incomplete.push("direct chats");
+    for (const c of direct.slice(0, DIRECT_CHATS)) chats.set(c, "direct");
   }
 
   const log = readSent(env), plainly = (rows: readonly LarkMessage[]) => unmarked(rows, self);
   const totals = { samples: [] as Sample[], corrections: [] as Correction[], weeks: [] as Week[], skipped: { agent: 0, ai: 0, opened: 0, template: 0 } };
   for (const [chat, scene] of chats) {
-    const main = await listAll(run, chat, since).catch((error: unknown) => {
+    const main = await source.read(chat, since).catch((error: unknown) => {
       if (named.includes(chat)) throw error;
       return null; // one direct chat of many
     });
     if (main === null) { incomplete.push("a direct chat could not be read"); continue; }
     if (!main.complete) incomplete.push("a chat was too long to read whole");
-    const threads = [...new Set(main.messages.map((m) => m.thread_id).filter((t): t is string => typeof t === "string" && t !== ""))];
+    const threads = source.thread === undefined ? [] : [...new Set(main.messages.map((m) => m.thread_id).filter((t): t is string => typeof t === "string" && t !== ""))];
     if (threads.length > THREADS) incomplete.push("threads");
     const conversations = [plainly(main.messages)];
     for (const t of threads.slice(-THREADS)) {
-      const listed = await larkChatSource(run).listThread("user", t, chat);
-      if (listed.ok) conversations.push(plainly(listed.value)); else incomplete.push("a thread could not be read");
+      const listed = await source.thread!(chat, t);
+      if (listed !== null) conversations.push(plainly(listed)); else incomplete.push("a thread could not be read");
     }
     const all = conversations.flat();
     const names = [...new Set(all.map((m) => m.sender?.name ?? "").filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);

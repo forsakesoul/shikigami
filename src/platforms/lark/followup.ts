@@ -24,7 +24,7 @@ import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
-import { chineseStyle, draftStyle } from "../../reply-style.ts";
+import { styleFor, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfCommand } from "../../idle.ts";
@@ -499,7 +499,7 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     text: readable(m) ? m.content!.slice(0, 300) : "[" + m.msg_type + ", not visible to you]",
   }));
   return "Some time ago the owner asked for a follow-up with somebody in a chat. It is due now. Decide from the chat whether it still has to be asked, and if so write the one message. Only read the text below. No actions, sends, shell commands or changes. " +
-    draftStyle.rules + " " + chineseStyle(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
+    draftStyle.rules + " " + styleFor(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
     "answered: the other side has already said what the owner wants to know. settled: it is done or no longer matters" + (f.words ? ", or the owner added that it should not be asked" : "") + ". asked: the owner asked this themselves after noting the follow-up" + (f.sent ? "; lines sent by this follow-up do not count, since the owner wants it asked again" : "") +
     ". ask: it is still open. unsure: you cannot tell, for example because it depends on a picture or file. Then give a text too. " +
     '"why" tells the owner in at most 20 words, in ' + { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[lang(desk)] + ", with what was said and when. " +

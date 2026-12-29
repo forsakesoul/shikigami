@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { larkCliRunner } from "../src/platforms/lark/chat.ts";
 import { readSent, sendingText } from "../src/platforms/lark/sent-log.ts";
-import { readConversation, readsAsAi, styleCommand, type Author } from "../src/platforms/lark/style.ts";
+import { larkStyle, readConversation, readsAsAi, styleCommand, type Author, type StyleSource } from "../src/platforms/lark/style.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 autoCleanupTempDirs();
 
@@ -74,7 +74,7 @@ test("direct chats are searched page by page, and one that cannot be read is rep
     if (args.includes("oc_two")) return reply({ ok: false, error: { type: "timeout" } });
     return reply({ ok: true, data: { messages: [say("a", KARL, 0, "吃了么"), say("b", ME, 1, "没")], has_more: false } });
   };
-  const out = await styleCommand(["samples"], new Map([["direct", true as const]]), "en", env, run, ME, new Set(), T0 + 86_400_000);
+  const out = await styleCommand(["samples"], new Map([["direct", true as const]]), "en", env, larkStyle(run, ME), new Set(), T0 + 86_400_000);
   expect(tokens).toEqual(["", "p2"]);
   expect(out).toMatchObject({ chats: { direct: 2 }, samples: [{ scene: "direct", reply: ["没"] }], incomplete: ["a direct chat could not be read"] });
 });
@@ -90,10 +90,27 @@ test("samples: only the named chats, names and ids removed, agent and template m
     const data = args[1] === "chats" ? { chat_mode: "group" } : { messages, has_more: false };
     return { code: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "" };
   };
-  const out = await styleCommand(["samples", "oc_one"], new Map([["days", "30"]]), "en", env, run, ME, new Set(), T0 + 86_400_000) as { samples: unknown[]; skipped: { template: number } };
+  const out = await styleCommand(["samples", "oc_one"], new Map([["days", "30"]]), "en", env, larkStyle(run, ME), new Set(), T0 + 86_400_000) as { samples: unknown[]; skipped: { template: number } };
   expect(out.samples).toMatchObject([{ context: ["@[name] 看下 [id]"], reply: ["[name] 说的那个 好了"], basis: "filtered" }]);
   expect(out.skipped.template).toBe(3);
   expect(calls.filter((c) => c.startsWith("+chat-messages-list"))).toEqual(["+chat-messages-list oc_one"]);
   expect(calls.some((c) => c.startsWith("+messages-search"))).toBe(false);
-  await expect(styleCommand(["samples"], new Map(), "en", env, run, ME, new Set())).rejects.toThrow("usage");
+  await expect(styleCommand(["samples"], new Map(), "en", env, larkStyle(run, ME), new Set())).rejects.toThrow("usage");
+});
+
+test("another app brings its own chats, and the rest is the same", async () => {
+  const at = (n: number) => String(T0 + n * 60_000);
+  const long = "I would leave the old key in place until Friday, since two of the jobs still read it and nobody has had time to move them, and then take it out together with the job itself.";
+  const source: StyleSource = {
+    self: "U1", isChat: (id) => id.startsWith("D"), kind: async () => "direct",
+    direct: async () => ({ chats: ["D1"], more: false }),
+    read: async () => ({ complete: true, messages: [
+      { message_id: "1", chat_id: "D1", content: "what about the old key?", create_time: at(1), sender: { id: "U2", name: "Kim" } },
+      { message_id: "2", chat_id: "D1", content: long, create_time: at(2), sender: { id: "U1", name: "Me" } },
+    ] as never }),
+  };
+  const env = { ...process.env, OCS_HOME: tempDir("style-app-"), OCS_STOP_SLOP: "off" };
+  const out = await styleCommand(["samples"], new Map([["direct", true as const]]), "en", env, source, new Set(), T0 + 86_400_000);
+  expect(out).toMatchObject({ found: 1, samples: [{ scene: "direct", context: ["what about the old key?"], reply: [long] }] });
+  await expect(styleCommand(["samples", "oc_one"], new Map(), "en", env, source, new Set())).rejects.toThrow("usage");
 });
