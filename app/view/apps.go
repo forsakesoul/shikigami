@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,12 +30,27 @@ func (m *Model) appSection() {
 	})
 }
 
-// appRows are the chat apps. With risk, the guide to WeChat opens only once
+// listed is the chat apps in the order of the user's language.
+func (m *Model) listed() []desk.Connection {
+	place := func(c desk.Connection) int {
+		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
+			return i
+		}
+		return len(m.T.Apps.Order)
+	}
+	return slices.SortedStableFunc(slices.Values(m.snap.Get().Apps), func(a, b desk.Connection) int { return place(a) - place(b) })
+}
+
+// risk is what somebody has to know before they try WeChat. It is told when
+// they ask for WeChat, since most of them will not.
+type risk struct{ asked, known *ui.Signal[bool] }
+
+// appRows are the chat apps. With a risk, the guide to WeChat opens only once
 // the user said that they know it.
-func (m *Model) appRows(risk *ui.Signal[bool]) {
-	ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
-		between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
-		m.appRow(c.App, risk)
+func (m *Model) appRows(r *risk) {
+	ui.For(m.listed, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+		between(func() bool { l := m.listed(); return len(l) == 0 || l[0].App == c.App })
+		m.appRow(c.App, r)
 	})
 }
 
@@ -45,7 +62,7 @@ func (m *Model) appName(app desk.App) string {
 	return m.T.Net.Apps[string(app)]
 }
 
-func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
+func (m *Model) appRow(app desk.App, r *risk) {
 	t := m.T.Apps
 	now := func() desk.Connection {
 		return find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
@@ -134,8 +151,14 @@ func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 			case "retry":
 				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "see":
-				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide[app]) }).Label(t.See + " " + label).
-					Disabled(func() bool { return risk != nil && app == desk.WeChat && !risk.Get() })
+				button(t.See, icons.ExternalLink, plain, func() {
+					if r != nil && app == desk.WeChat && !r.known.Peek() {
+						r.asked.Set(true)
+						return
+					}
+					openGuide(app)
+				}).Label(t.See + " " + label).
+					Disabled(func() bool { return r != nil && app == desk.WeChat && r.asked.Get() && !r.known.Get() })
 			case "install":
 				button(m.T.First.Install, nil, primary, do(desk.Connect)).Label(m.T.First.Install + " " + label).Disabled(m.locked)
 			case "signin":
@@ -148,6 +171,9 @@ func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 		})
 	})
 }
+
+// openGuide is replaced in tests.
+var openGuide = func(app desk.App) { _ = mygo.Shell.OpenExternal(appsGuide[app]) }
 
 // needsLark says in the place of something that it works only with Lark: it is
 // not empty, and nothing is broken.

@@ -23,7 +23,7 @@ func TestFirstUse(t *testing.T) {
 	b.has(w.Title, w.ServiceHere, w.Quiet)
 	b.click(w.Start)
 	b.settle()
-	b.has(w.Which, w.Browser, w.Risk)
+	b.has(w.Which, w.Browser)
 	next := func() { b.click(w.Next); b.settle() }
 	next()
 	b.has(w.Which) // nothing is connected yet
@@ -48,25 +48,31 @@ func TestFirstUse(t *testing.T) {
 	b.has(b.m.T.Trying)
 }
 
-// The way to WeChat opens only after a tick that nobody set for the user.
+// Who asks for WeChat is told of the risk, and the way there opens only after a
+// tick that nobody set for them. Who does not ask hears nothing of it.
 func TestWeChatRisk(t *testing.T) {
+	was, opened := openGuide, 0
+	openGuide = func(desk.App) { opened++ }
+	defer func() { openGuide = was }()
 	b := open(t, demo.Fresh, pageHome)
 	w := b.m.T.First
 	b.click(w.Start)
 	b.settle()
-	shut := func() bool {
-		x, ok := b.tt.AccessNamed(b.m.T.Apps.See + " " + b.m.T.Net.Apps["wechat"])
-		if !ok {
-			t.Fatal("no way to WeChat")
-		}
-		return x.Disabled
+	if b.tt.HasText(w.Risk) {
+		t.Error("told without being asked")
 	}
-	if !shut() {
-		t.Error("opens without the tick")
+	way := b.m.T.Apps.See + " " + b.m.T.Net.Apps["wechat"]
+	b.click(way)
+	b.settle()
+	b.has(w.Risk)
+	if x, ok := b.tt.AccessNamed(way); !ok || !x.Disabled || opened != 0 {
+		t.Errorf("opens without the tick: %d", opened)
 	}
 	b.click(w.RiskYes)
-	if shut() {
-		t.Error("stays shut")
+	b.settle()
+	b.click(way)
+	if opened != 1 {
+		t.Errorf("stays shut: %d", opened)
 	}
 }
 

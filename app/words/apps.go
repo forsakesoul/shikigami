@@ -1,6 +1,10 @@
 package words
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
 
 // Apps is about the chat apps: which are connected, and what needs Lark.
 type Apps struct {
@@ -12,9 +16,18 @@ type Apps struct {
 	Connect, SignIn, See, Again             string
 	GoConnect                               string
 	Daily, DailySub, Who, WhoSub, LearnOnly string
+	// Order is how the apps are listed: first what most of those who read this
+	// language work with. One that is missing here comes last.
+	Order []desk.App
 }
 
+var (
+	inChina = []desk.App{desk.Lark, desk.WeChat, desk.DingTalk, "wecom", "slack"}
+	abroad  = []desk.App{"slack", desk.Lark, desk.WeChat, desk.DingTalk, "wecom"}
+)
+
 var appsZh = Apps{
+	Order: inChina,
 	Title: "聊天软件", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
 	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
 	SignedOut: "登录过期了，新消息暂时没有人回", LarkOff: "没有连接。连上以后，人不在 Mac 旁边时也能在飞书收到提醒",
@@ -28,6 +41,7 @@ var appsZh = Apps{
 }
 
 var appsEn = Apps{
+	Order: abroad,
 	Title: "Chat apps", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
 	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
 	SignedOut: "Signed out, so nobody answers new messages for now", LarkOff: "Not connected. With Lark, reminders reach you away from this Mac too",
@@ -41,6 +55,7 @@ var appsEn = Apps{
 }
 
 var appsJa = Apps{
+	Order: abroad,
 	Title: "チャットアプリ", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
 	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
 	SignedOut: "ログインが切れています。新着には返信していません", LarkOff: "未接続です。接続すると、Mac を離れていても Lark に通知が届きます",
@@ -54,6 +69,7 @@ var appsJa = Apps{
 }
 
 var appsEs = Apps{
+	Order: abroad,
 	Title: "Apps de chat", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
 	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
 	SignedOut: "Sesión cerrada: por ahora nadie responde los mensajes nuevos", LarkOff: "Sin conectar. Con Lark, los avisos te llegan también lejos del Mac",
