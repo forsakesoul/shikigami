@@ -36,7 +36,8 @@ function flagError(error: unknown, lang: Locale): unknown {
 }
 
 async function main() {
-  const [cmd, ...args] = process.argv.slice(2);
+  // On-call is there for every chat app. Its command was `shikigami lark oncall` first, and that goes on working.
+  const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said;
   if (cmd === "--version" || cmd === "version") {
     console.log("shikigami " + version);
     return;
@@ -69,7 +70,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
