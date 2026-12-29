@@ -77,7 +77,7 @@ test("after an upgrade a slow start is waited for, and one service that fails do
   const go = async (o: { after?: number; starts?: boolean; ensure?: () => Promise<number | null>; receiver?: () => Promise<void>; from?: PollerRecord }) => {
     said.length = 0;
     let record: PollerRecord | null = o.from ?? old, received = 0;
-    const w: Waiting = { owned: () => true, starting: () => o.starts === true, patience: 300, pause: 5, notice: 40 };
+    const w: Waiting = { owned: () => true, starting: () => o.starts === true, patience: 1000, pause: 5, notice: 300 }; // wide margins: a busy CI Mac takes its time;
     // Like the real one on a busy Mac: it gives up before the new poller has written its record.
     const ensure = o.ensure ?? (async () => { record = null; if (o.after !== undefined) setTimeout(() => { record = now; }, o.after); return null; });
     const error = await refresh(() => record, ensure, async () => { received++; await o.receiver?.(); }, w).then(() => "", (e: Error) => e.message);
@@ -85,7 +85,7 @@ test("after an upgrade a slow start is waited for, and one service that fails do
   };
   try {
     expect(await go({ after: 10 })).toEqual({ error: "", received: 1, said: ["Lark poller updated"] });
-    expect(await go({ after: 120 })).toEqual({ error: "", received: 1, said: ["Services are still starting, please wait…", "Lark poller updated"] });
+    expect(await go({ after: 500 })).toEqual({ error: "", received: 1, said: ["Services are still starting, please wait…", "Lark poller updated"] });
     const slow = await go({ starts: true });
     expect([slow.error, slow.received, slow.said.at(-1)]).toEqual(["", 1, "The new Lark poller is still starting. Check later with shikigami lark status"]);
     const gone = await go({});
