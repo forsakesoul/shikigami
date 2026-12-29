@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { CHAT_APPS, chatApp } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { noticeOf } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { followApps, standings, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
 import { everythingPaused } from "../src/platforms/paused.ts";
@@ -58,8 +59,11 @@ test("one app that fails leaves the others and Lark alone: when it is opened, wh
     const target = (chat: string) => ({ owner: "ou_me", epoch: "one", allSince: 0, targets: { [chat]: { chat, scope: "person" as const, name: chat, since: 1 } }, excluded: [] });
     main.set("plan", target("oc_a")); side.set("plan", target("wxid_a")); ding.set("plan", target("cidAbCd1234"));
     ding.applySelection = () => { throw Error("broken"); };
-    await main.command("take back");
+    // All the others stop first; then the one that did not is said.
+    const after = await main.command("take back") as { stillAnswering?: object[] };
     expect([main.plan().targets, side.plan().targets]).toEqual([{}, {}]);
+    expect(after.stillAnswering).toEqual([{ app: "dingtalk", why: "broken" }]);
+    expect(noticeOf(main, "still-on")!.text).toContain("DingTalk");
 
     let gone = 0;
     ding.stop = async () => { throw Error("stuck"); };

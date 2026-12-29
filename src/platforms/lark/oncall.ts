@@ -188,6 +188,12 @@ export const home = () =>
 const followsOn = (line: string): boolean => { const f = /^式神/.test(line) ? follow(line) : null; return f !== null && (f.op !== "add" || f.when !== ""); };
 const report = (error: unknown) =>
   error instanceof Error ? error.message.slice(0, 100) : "check service";
+const stillOn: Record<Locale, (apps: string) => string> = {
+  en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". Pause it in the Shikigami app, or take back everything once more.",
+  zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。请在式神 App 里暂停，或者再收回一次。",
+  ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。式神アプリで一時停止するか、もう一度すべて解除してください。",
+  es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". Páusala en la app Shikigami o vuelve a retomarlo todo.",
+};
 /** Whether a receiver holds the service lock. `ps` cannot tell: on a busy Mac it may leave out a live process's arguments. */
 export function receiverRunning(dir = home()): boolean {
   const lock = new Database(join(dir, "service.sqlite"));
@@ -575,8 +581,11 @@ export class Desk {
     if (everything && (p || this.isSetUp())) {
       const failed = this.stopOthers();
       if (p) this.applySelection(p, "stop");
-      if (failed.length > 0) throw Error("Still answering in " + failed.join("; "));
-      return this.status();
+      if (failed.length > 0) {
+        const l = localeOf(this.get("locale"));
+        await tell(this, stillOn[l](failed.map((x) => APPS[x.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ")), { id: "still-on", tier: "fault", title: "Shikigami" }).catch(() => {});
+      } else clear(this, "still-on");
+      return { ...this.status(), ...(failed.length > 0 ? { stillAnswering: failed } : {}) };
     }
     if (!p) throw Error(setup[detectLang()].first);
     if (request.action === "status" || request.action === "help")
@@ -589,9 +598,9 @@ export class Desk {
     return this.applySelection(p, request.action, t);
   }
   /** What one app does never keeps the others answering. */
-  private stopOthers(): string[] {
-    const failed: string[] = [];
-    for (const other of this.others) try { if (other.plan()) other.applySelection(other.plan(), "stop"); } catch (e) { other.event("", report(e)); failed.push(APPS[other.app].en + ": " + report(e)); }
+  private stopOthers(): { app: ChatApp; why: string }[] {
+    const failed: { app: ChatApp; why: string }[] = [];
+    for (const other of this.others) try { if (other.plan()) other.applySelection(other.plan(), "stop"); } catch (e) { other.event("", report(e)); failed.push({ app: other.app, why: report(e) }); }
     return failed;
   }
   /** Until when a chat is the user's because they wrote there. */

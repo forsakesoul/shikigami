@@ -27,7 +27,8 @@ function target(args: string[]): { text: string; recipient: string; at: number }
 /** Where a send goes, asked of wechat-use itself: a nickname can look like an id. */
 export async function goes(run: CliRun, _kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
   const t = target([...args]), files = args.flatMap((a, i) => (a === "--image" || a === "--file" ? ["[" + String(args[i + 1]).split("/").pop() + "]"] : /^--(?:image|file)=/.test(a) ? ["[" + a.split("/").pop() + "]"] : []));
-  const r = json(await run(["send", ...args, "--dry-run", "--json"])), to = r.ok && isObject(r.value) ? r.value.resolved_wxid : undefined;
+  const look = ["send", ...args, "--dry-run", "--json"]; // nothing goes out
+  const r = json(await run(look)), to = r.ok && isObject(r.value) ? r.value.resolved_wxid : undefined;
   return { ...(typeof to === "string" && WECHAT_CHAT_RE.test(to) ? { chat: to } : {}), ...(t ? { name: t.recipient } : {}), text: [t?.text ?? "", ...files].filter((x) => x !== "").join("\n") };
 }
 
@@ -106,6 +107,7 @@ export function wechatWake(lang: Locale): WakeCli {
     binary: wechatCliPath,
     runner: (bin, env) => cliRunner(bin, env, 120_000),
     selfIds: async () => ({ user: WECHAT_SELF }),
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }

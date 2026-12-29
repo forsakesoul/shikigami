@@ -166,6 +166,8 @@ export interface WakeCli {
    * or null when it failed (already reported). Needed by wakeCommand; Lark has its own command layer.
    */
   send?(run: CliRun, kind: "send" | "reply", args: string[], env: NodeJS.ProcessEnv): Promise<Sent | null>;
+  /** Why something may not go out now, by what the user set for the chat; undefined: it may. */
+  may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean }): Promise<string | undefined>;
   /** More for `status`: wake targets, JSON fields and lines (Lark's party members). */
   status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean };
 }
@@ -816,7 +818,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     return;
   }
   if (rest.some((a) => a === "--format" || a === "--json" || a === "-q" || a === "--jq" || a.startsWith("--format=") || a.startsWith("--jq="))) throw new Error(L.ownFormat);
-  const no = await (await import("./platforms/oncall-gate.ts")).gate({ P, lang: (await import("./i18n.ts")).detectLang(), run, kind: sub as "send" | "reply", args: rest, owner, me: async () => [(await cli.selfIds(run)).user ?? []].flat(), now: parsed.flags.has("now") }, env);
+  const no = await cli.may?.({ run, kind: sub as "send" | "reply", args: rest, owner, env, now: parsed.flags.has("now") });
   if (no !== undefined) { console.error("shikigami " + P.id + ": " + no); process.exitCode = 4; return; }
   const sent = await cli.send!(run, sub as "send" | "reply", rest, env);
   if (sent === null) {
