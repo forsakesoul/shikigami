@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { restedSince, who, WHO_MS } from "../src/live.ts";
+import { restedSince, thaw, who, WHO_MS } from "../src/live.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -110,4 +110,25 @@ test("Codex task addresses and process IDs work on fresh and cached rosters", as
     expect(entries[2]?.pid).toBeUndefined();
   }
   expect(asked).toBe(1);
+});
+
+test.skipIf(process.platform === "win32")("a session that was put to sleep goes on before it is written to; one stopped by hand stays", async () => {
+  const p = Bun.spawn(["sleep", "30"]), id = "cccc0003-x";
+  const stat = () => Bun.spawnSync(["ps", "-o", "stat=", "-p", String(p.pid)]).stdout.toString().trim();
+  const stop = async () => { process.kill(p.pid, "SIGSTOP"); for (let i = 0; i < 100 && !stat().startsWith("T"); i++) await Bun.sleep(20); };
+  try {
+    session(p.pid, id, { name: "night-watch" });
+    await stop();
+    expect(thaw("claude-cccc0003", env, () => "T    /x/claude")).toBe(false); // Ctrl-Z
+    expect(thaw("claude-cccc0003", env, () => "Ss+  /x/claude")).toBe(false);
+    expect(thaw("claude-cccc0003", env, () => "Ts+  /x/other")).toBe(false); // the number belongs to another program now
+    expect(thaw("claude-dddd0004", env, () => "Ts+  /x/claude")).toBe(false);
+    expect(stat()).toStartWith("T");
+    for (const owner of ["claude-cccc0003", "night-watch"]) {
+      expect(thaw(owner, env, () => "Ts+  /x/claude")).toBe(true);
+      for (let i = 0; i < 100 && stat().startsWith("T"); i++) await Bun.sleep(20);
+      expect(stat()).not.toStartWith("T");
+      await stop();
+    }
+  } finally { p.kill("SIGKILL"); }
 });

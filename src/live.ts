@@ -1,5 +1,6 @@
 // Which sessions run: what `ocs who --json` prints, shared by the programs that ask all day (the poller, on-call, the
 // Mac app). Asking costs a second or more of CPU, and the answer rarely changes.
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { roots } from "./sessions/history.ts";
@@ -55,6 +56,22 @@ export function restedSince(owner: string, env: NodeJS.ProcessEnv): number | nul
   });
   const s = found.length === 1 ? found[0]! : undefined;
   return (s?.status === "idle" || s?.status === "shell") && typeof s.statusUpdatedAt === "number" ? s.statusUpdatedAt : null;
+}
+
+const psOf = (pid: number): string => spawnSync("/bin/ps", ["-o", "stat=,comm=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 }).stdout ?? "";
+/** Lets a session go on that something put to sleep to spare the computer (Thermo stops idle ones): its inbox takes a message
+ * all the same, but nobody reads it. One the user stopped with Ctrl-Z is not in the foreground of its terminal and stays. */
+export function thaw(owner: string, env: NodeJS.ProcessEnv = process.env, ps = psOf): boolean {
+  if (process.platform === "win32") return false;
+  const id = /^claude-([0-9a-f]{8})$/i.exec(owner)?.[1]?.toLowerCase(), dir = join(roots(env).claude, "sessions");
+  let done = false;
+  for (const f of list(dir)) try {
+    if (!/^\d+\.json$/.test(f)) continue;
+    const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as Entry, pid = parseInt(f);
+    if (s.pid !== pid || !(id ? String(s.sessionId).toLowerCase().startsWith(id + "-") : String(s.name).toLowerCase() === owner.toLowerCase())) continue;
+    if (/^T\S*\+\S*\s.*claude$/.test(ps(pid).trim())) done = process.kill(pid, "SIGCONT") || done;
+  } catch { /* gone, or being written */ }
+  return done;
 }
 
 function read(env: NodeJS.ProcessEnv): Shared | null {

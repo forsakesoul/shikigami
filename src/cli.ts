@@ -42,6 +42,7 @@ async function main() {
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
   if (cmd === "upgrade") {
+    if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off]"); return; } // asking must not install
     const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));
     if (auto >= 0) { process.exitCode = cmdAuto(args[auto]!.split("=")[1] ?? args[auto + 1]); return; }
     process.exitCode = await cmdUpgrade(version, { check: args.includes("--check"), json: args.includes("--json") });
