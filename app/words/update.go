@@ -28,6 +28,7 @@ var updateEn = Update{
 	Restart: "Reopen", Do: "Update", Close: "Close",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…",
 	News: map[string]string{
+		"0.25.0": "A new Tools page shows what else your AI can learn, such as using your own Chrome, your phone or your mail. It says what comes with a tool, what it can see and which step is missing, and removes it again. Homebrew can keep Shikigami and the app up to date.",
 		"0.24.0": "Before a leave you get a handover note that you check and send. Meetings from your chats go into a private Lark calendar, and colleagues' leave is noted. Sessions that only wait can be put away to free memory. New users start in the app with one press.",
 		"0.23.0": "What cannot go on without you now comes down from the top of the screen. You can go on leave and name who decides meanwhile. It works without Lark too. The app and Shikigami keep themselves up to date.",
 	},
@@ -44,6 +45,7 @@ var updateZh = Update{
 	Restart: "重新打开", Do: "更新", Close: "关闭",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…",
 	News: map[string]string{
+		"0.25.0": "新的「工具」页列出你的 AI 还能多会些什么，比如用你自己的 Chrome 办事、操作手机、查邮件。装之前说清会装什么、能看到什么，装好了告诉你还差哪一步，不要了也能在这里卸载。也可以改由 Homebrew 更新式神和 App。",
 		"0.24.0": "休假前会写好交接单，你看过、点发送才发出去。聊天里定下的会自动记进飞书日历，只有你看得到。同事说了哪天休假也会记下来。只在等消息的会话可以收起，省内存。新用户装好 App 点一下就能开始。",
 		"0.23.0": "要你定的事会从屏幕顶上展开。休假时可以指定谁替你定，回来能看到都定了什么。不用飞书也能用了。App 和式神以后自己保持最新。",
 	},
@@ -62,6 +64,7 @@ var updateJa = Update{
 	Restart: "開き直す", Do: "アップデート", Close: "閉じる",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…",
 	News: map[string]string{
+		"0.25.0": "新しい「ツール」ページで、AI にできることを増やせます。いつもの Chrome、スマホ、メールなどです。何が入り、何が見えるかを先に示し、足りない手順も伝えます。不要になればここで削除できます。式神とアプリの更新は Homebrew にも任せられます。",
 		"0.24.0": "休暇前に引き継ぎメモを用意し、確認して送信を押すまで送りません。チャットで決まった予定は自分だけの Lark カレンダーに入ります。同僚の休暇も記録します。メッセージ待ちのセッションは閉じてメモリを空けられます。初めての方はアプリから始められます。",
 		"0.23.0": "あなたの判断が要ることは画面の上端に出ます。休暇中に代わりに決める人を指定できます。Lark がなくても使えます。アプリと式神は自動で最新に保たれます。",
 	},
@@ -78,6 +81,7 @@ var updateEs = Update{
 	Restart: "Reabrir", Do: "Actualizar", Close: "Cerrar",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…",
 	News: map[string]string{
+		"0.25.0": "La nueva página Herramientas muestra qué más puede aprender tu IA, como usar tu Chrome, tu móvil o tu correo. Dice qué se instala, qué puede ver y qué paso falta, y también lo desinstala. Homebrew puede mantener al día Shikigami y la app.",
 		"0.24.0": "Antes de unas vacaciones tienes una nota de traspaso que revisas y envías tú. Las reuniones de tus chats van a un calendario privado de Lark, y se anotan las ausencias de colegas. Las sesiones que solo esperan se pueden cerrar para liberar memoria. Quien empieza lo hace desde la app.",
 		"0.23.0": "Lo que no puede seguir sin ti baja desde el borde superior de la pantalla. En vacaciones puedes indicar quién decide por ti. También funciona sin Lark. La app y Shikigami se mantienen al día por su cuenta.",
 	},
