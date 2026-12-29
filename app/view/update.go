@@ -22,7 +22,9 @@ type Updates struct {
 	Ready bool
 	// Busy: what the user asked for is under way. Failed: it did not work.
 	Busy, Failed bool
-	Checked      time.Time
+	// Later: what was found is installed in a while, or now with a click.
+	Later   bool
+	Checked time.Time
 	// Brew: Homebrew is here and could look after this. Brewing: it is taking over.
 	Brew, Brewing bool
 	// Fresh is the version that the app has just become, until that is read.
@@ -52,7 +54,7 @@ func (m *Model) newer() {
 		switch {
 		case m.Updater == nil:
 			return shown{}
-		case u.Found != "" && (u.Ready || !u.Auto || u.Failed || u.Busy):
+		case u.Found != "" && (u.Ready || !u.Auto || u.Failed || u.Busy || u.Later):
 			return shown{version: u.Found, ready: u.Ready, going: u.Busy && !u.Ready}
 		case u.Fresh != "":
 			return shown{version: u.Fresh, fresh: true}

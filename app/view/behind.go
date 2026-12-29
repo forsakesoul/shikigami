@@ -20,11 +20,14 @@ func (m *Model) behind() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Text(t.Behind).Style(strong)
-				if b == desk.Renewing {
-					ui.Text(t.BehindNow).Style(small, s.TextColor(s.Palette.Text))
-				} else {
-					ui.Text(t.BehindSub).Style(small, s.TextColor(s.Palette.Text))
+				sub := t.BehindSub
+				switch b {
+				case desk.Renewing:
+					sub = t.BehindNow
+				case desk.NoNewer:
+					sub = t.BehindWait
 				}
+				ui.Text(sub).Style(small, s.TextColor(s.Palette.Text))
 			})
 			if b == desk.Old {
 				button(t.BehindDo, nil, primary, func() { m.Do(desk.Action{Do: desk.Renew}) })

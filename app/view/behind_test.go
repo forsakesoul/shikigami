@@ -23,5 +23,11 @@ func TestBehind(t *testing.T) {
 		b.alter(func(x *desk.Snapshot) { x.Behind = desk.Old })
 		b.settle()
 		b.has(b.m.T.BehindSub, b.m.T.BehindDo)
+		b.alter(func(x *desk.Snapshot) { x.Behind = desk.NoNewer })
+		b.settle()
+		b.has(b.m.T.Behind, b.m.T.BehindWait)
+		if b.tt.HasText(b.m.T.BehindDo) {
+			t.Error(page, "offers an update that there is not")
+		}
 	}
 }

@@ -71,12 +71,12 @@ type Text struct {
 	PauseAll, ResumeAll                            string
 
 	// Loading and failing.
-	Loading                                        string
-	Failures                                       map[desk.Fault]Failure
-	HowTo                                          string
-	Failed, Expired, Blocked, Gone, Unsure, Copied string
-	ReadOnly, ReadOnlySub, DemoOpen, CopyCommand   string
-	Behind, BehindNow, BehindSub, BehindDo         string
+	Loading                                            string
+	Failures                                           map[desk.Fault]Failure
+	HowTo                                              string
+	Failed, Expired, Blocked, Gone, Unsure, Copied     string
+	ReadOnly, ReadOnlySub, DemoOpen, CopyCommand       string
+	Behind, BehindNow, BehindSub, BehindWait, BehindDo string
 
 	// Waiting for the user.
 	ForYou, NothingWaits, NothingWaitsSub string

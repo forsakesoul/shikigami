@@ -85,6 +85,11 @@ func TestNewer(t *testing.T) {
 	if g := b.m.Glance(); g.Newer != "1.3.0" || !g.Installed {
 		t.Error(g)
 	}
+	at(Updates{Auto: true, Found: "1.3.0", Later: true}) // not its turn yet, but a click does it now
+	b.has(w.Found("1.3.0"), w.Do)
+	if g := b.m.Glance(); g.Newer != "1.3.0" || g.Installed {
+		t.Error(g)
+	}
 	at(Updates{Found: "1.3.0"})
 	b.has(w.Found("1.3.0"))
 	b.click(w.Do)

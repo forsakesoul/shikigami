@@ -56,7 +56,7 @@ func TestBehindOnce(t *testing.T) {
 	c.Renews = func() bool { return true }
 	c.Start()
 	t.Cleanup(c.Close)
-	c.shows(t, func(x desk.Snapshot) bool { return x.Behind == desk.Old })
+	c.shows(t, func(x desk.Snapshot) bool { return x.Behind == desk.NoNewer })
 	c.mu.Lock()
 	first := c.renewed
 	c.mu.Unlock()
