@@ -3,13 +3,14 @@ import { detectLang, type ChatApp } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
+import { ownRound, type WithOwn } from "./own-chat.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { slackTokenPath } from "./slack/chat.ts";
 import { WechatTrouble, wechatDesk } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
-export type SideDesk = Desk & {
+export type SideDesk = Desk & WithOwn & {
   /** Where people, requests and notifications are kept. */
   main?: Desk;
   /** Answers until the service stops. */
@@ -57,6 +58,7 @@ export function withApps(main: Desk, side: Record<string, Pick<SideApp, "make">>
 }
 /** Starts all of them; what one does never holds up another. */
 export function followApps(main: Desk, again = 30_000): void {
+  void (async () => { while (!main.stopping) { try { await ownRound(main); } catch (e) { report("own chat", e); } await Bun.sleep(5_000); } })();
   for (const desk of main.others) void (async () => {
     // An error nobody caught would end the service, and with it every other app.
     while (!main.stopping) try { return await (desk as SideDesk).follow(main); } catch (e) { report(desk.app, e); await Bun.sleep(again); }

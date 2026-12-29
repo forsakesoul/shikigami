@@ -25,7 +25,12 @@ func (m *Model) noNotices() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Text(t.Denied).Style(strong)
-				ui.Text(t.DeniedSub).Style(small, s.TextColor(s.Palette.Text))
+				ui.Text(func() string {
+					if m.noLark() {
+						return t.DeniedIsland
+					}
+					return t.DeniedSub
+				}).Style(small, s.TextColor(s.Palette.Text))
 			})
 			button(t.Allow, nil, primary, func() { m.AllowNotices() })
 		})
@@ -56,6 +61,13 @@ func (m *Model) noticeSection() {
 			ui.Show(func() bool { return !m.noLark() }, func() {
 				setting(t.Lark, t.LarkSub, func() {
 					m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
+				})
+				line()
+			})
+			ui.Show(func() bool { return m.noLark() && m.notify().App != "" }, func() {
+				app := ui.Untrack(func() string { return m.notify().App })
+				setting(t.Away(app), t.AwaySub, func() {
+					m.toggle(t.Away(app), func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
 				})
 				line()
 			})

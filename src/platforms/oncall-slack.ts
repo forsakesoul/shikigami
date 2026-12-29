@@ -13,6 +13,7 @@ import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
+import type { OwnChat } from "./own-chat.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, type Listen } from "./oncall-side.ts";
 import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJson, slackRunner, toSlackMessage, tsPosition } from "./slack/chat.ts";
 import { appTokenFile, slackAccount, userTokenFile, type SlackAccount } from "./slack/connect.ts";
@@ -68,6 +69,8 @@ interface Walk { rows: Json[]; cursor: string; at: number }
 interface Im { chat: string; user: string; updated: number }
 interface Person { id: string; names: string[]; name: string; person: boolean }
 
+const byApp = (m: Json): boolean => m.bot_id !== undefined || m.app_id !== undefined || m.bot_profile !== undefined;
+
 export class SlackApi extends TalkApi {
   protected title = "Slack";
   declare ears?: Pick<SlackEars, "rest" | "unbroken" | "missed">;
@@ -91,7 +94,7 @@ export class SlackApi extends TalkApi {
     this.refused = r.ok ? "" : a.print;
     return r.ok && r.value.team_id + ":" + r.value.user_id === a.team + ":" + a.user;
   }
-  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.told.clear(); this.queue = []; this.swept = this.queued = 0; this.ims = undefined; this.folk = undefined; this.names.clear(); }
+  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.told.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.signed = undefined; this.ims = undefined; this.folk = undefined; this.names.clear(); }
 
   /** Slack counts every method for itself. */
   private limits = new Map<string, number>();
@@ -316,6 +319,32 @@ export class SlackApi extends TalkApi {
     return { scope, chat, name, peer: hits[0]!.id, since: this.now() };
   }
 
+  private mineOwn = "";
+  /** Does Slack name the app on what was sent with this token? Seen on a message of our own: without that nobody could tell the user from a session. */
+  private signed?: boolean;
+  private async signs(): Promise<boolean> {
+    const last = this.sent().at(-1)?.id.split("/");
+    if (this.signed === undefined && last?.length === 2) {
+      const raw = list((await this.call("conversations.history", "channel=" + last[0], "latest=" + last[1], "oldest=" + last[1], "inclusive=true", "limit=1")).messages).find((m) => m.ts === last[1]);
+      if (raw) this.signed = byApp(raw);
+    }
+    return this.signed === true;
+  }
+  /** The user's chat with themselves. */
+  async ownChat(): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    const chat = this.mineOwn ||= await this.chatWith(this.me);
+    if (chat === "") return null;
+    return {
+      send: async (body, id) => { await this.deliver(chat, this.me, body, id, true); },
+      // Where Slack rations reading, the chats with others need all of it.
+      ...(this.rationed || !(await this.signs().catch(() => false)) ? {} : { read: async (since: number) =>
+        list((await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE, "oldest=" + (Math.floor(since / 1000) + ".000000"))).messages).flatMap((raw) => {
+          const m = toSlackMessage(raw, chat);
+          return m === null || raw.user !== this.me || byApp(raw) || m.msg_type !== "text" || m.deleted ? [] : [{ id: m.message_id!, at: tsPosition(raw.ts as string) / 1000, text: readable(m.content ?? "").trim() }];
+        }) }),
+    };
+  }
   protected async deliver(chat: string, peer: string, body: string, id: string, approved = false): Promise<string | null> {
     if (!SLACK_USER_RE.test(peer) || !SLACK_CHAT_RE.test(chat)) throw Error("Unknown recipient");
     if (this.limited(POST)) throw new NotSent("Not sent: " + texts.en.limit);
@@ -338,6 +367,7 @@ const next = (r: Json): string => (isObject(r.response_metadata) ? text(r.respon
 
 export class SlackDesk extends TalkDesk<SlackApi> {
   override app = "slack" as const;
+  readonly hears = true;
   protected platform = SLACK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check Slack", named: /(整个|全部|所有|全|all\s+)?\s*slack$/i };
   constructor(api: SlackApi, dir = join(home(), "slack"), listen?: Listen) { super(api, dir, listen); }
