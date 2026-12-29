@@ -244,7 +244,7 @@ export class Keeper {
     const reg = this.regs().get(id), l = running(this.deps).find((x) => x.id === id), past = this.sessions.one(id), start = reg && await this.deps.start(reg.pid);
     const at = l?.block && await this.process(l.block);
     if (!reg || !l?.block || !at || at.foreground?.pid !== reg.pid || !start?.args) return "place";
-    const direct = at.child?.pid === reg.pid, entry = (await who(this.env, () => this.deps.ocs("who", "--json"), { need: [] }))?.entries.find((e) => e.id === addressOf(id));
+    const direct = at.child?.pid === reg.pid, entry = (await who(this.env, () => this.deps.ocs("who", "--json")))?.entries.find((e) => e.id === addressOf(id));
     const server = await this.server();
     if (entry === undefined || server === undefined) return "place";
     const names = [...new Set([addressOf(id), ...["id", "name", "workspaceAlias", "address"].flatMap((k) => (typeof entry[k] === "string" ? [(entry[k] as string).toLowerCase()] : []))])];

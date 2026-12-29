@@ -121,6 +121,13 @@ test("a session that only waits is put away, and is still there for everybody", 
   expect((await who(env, async () => '{"entries":[]}'))!.entries).toMatchObject([{ id: addr(1), status: "idle", listening: true, pid: 501 }]);
 });
 
+test("who it is gets asked anew: the list others share may be from before it started", async () => {
+  await who(env, async () => '{"entries":[]}', undefined, now);
+  runs(1);
+  expect(await keeper.put(U(1))).toBeUndefined();
+  expect(put(1)!.names).toContain("own-1");
+});
+
 test("whatever may still be going on keeps it open", async () => {
   const why = async (more: object = {}) => { runs(1, more); return keeper.reason(U(1)); };
   expect(await why()).toBeUndefined();
