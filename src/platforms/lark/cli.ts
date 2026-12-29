@@ -513,7 +513,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
     const draft = inlineText(args);
-    if (draft && /\p{Script=Han}/u.test(draft)) {
+    if (draft) {
       const notes: string[] = [];
       slopHits(draft, env, [], {notes, adviceOnly: true});
       if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));

@@ -339,7 +339,7 @@ export class Service extends Engine {
             const current = latest && !latest.deleted && latest.chat_id === task.chat &&
               "question:" + latest.message_id === task.id && latest.sender?.id === task.actor &&
               latest.content === JSON.parse(task.body).question;
-            if (x.kind === "answer" || !current || deniesAi(x.body) || !passesChatCheck(x.body, own)) {
+            if (x.kind === "answer" || !current || deniesAi(x.body) || !passesChatCheck(x.body, own, process.env, { near: [latest!.content!] })) {
               this.atomic(() => {
                 this.exec("update outbox set state='blocked' where id=?", x.id);
                 this.state(task.id, "blocked", "Review draft against current conversation");

@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import type { Message } from "./platforms/types.ts";
 import { stopSlop } from "./chat-check.ts";
+import { isChinese } from "./chinese.ts";
 import { unmark } from "./mark.ts";
 
 type Input = {
@@ -25,8 +26,7 @@ export function briefInput({chat,me,group,history,current,proactive = false}: In
   const messages = rows.filter(m => inScope(m) && !m.deleted && m.content?.trim() &&
     (!m.msg_type || m.msg_type === "text" || m.msg_type === "post"))
     .map(m => ({role: m.sender?.id && mine.has(m.sender.id) ? "owner" : "peer", text: clean(m.content!)}));
-  if (!messages.length || !/\p{Script=Han}/u.test(messages.at(-1)!.text) ||
-      /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(messages.at(-1)!.text)) return;
+  if (!messages.length || !isChinese(messages.at(-1)!.text, { near: messages.slice(0, -1).reverse().map(m => m.text) })) return;
   return {messages, group, proactive};
 }
 

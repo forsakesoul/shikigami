@@ -54,7 +54,7 @@ export function drafts(d: Douyin, agent: Desk["agent"], locale: Locale, now = Da
       x.tried = now;
       if (reply === null) x.why = "quiet";
       else if (typeof reply !== "string" || reply.trim() === "") x.why = trouble ?? "run";
-      else if ([...reply].length > REPLY_MAX || deniesAi(reply) || commitmentHits(reply).length > 0 || !appropriateLanguage(c.text, reply) || !passesChatCheck(reply, recent(s), env)) x.why = "checks";
+      else if ([...reply].length > REPLY_MAX || deniesAi(reply) || commitmentHits(reply).length > 0 || !appropriateLanguage(c.text, reply) || !passesChatCheck(reply, recent(s), env, { near: [c.text], locale: () => locale })) x.why = "checks";
       else { x.draft = unmark(reply).trim(); x.own = undefined; }
     });
   }

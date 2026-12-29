@@ -1,4 +1,4 @@
-export { checkProfile, slopHits } from "../../../chat-check.ts";
+export { checkProfile, needsCheck, slopHits } from "../../../chat-check.ts";
 import { unmark } from "../mark.ts";
 import { parseLarkJson, type LarkMessage, type LarkRun } from "../chat.ts";
 

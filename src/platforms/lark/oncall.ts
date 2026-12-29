@@ -1256,7 +1256,7 @@ export class Desk {
     if (deniesAi(text)) return "Never deny that an AI is writing. Ask the user what to say";
     if (history.includes(text)) return "The same text was sent already";
     if (!agreed && hits.length > 0) return "It promises something for the user (" + hits.join(", ") + "). Say it without that, or ask them first with lark oncall ask and send what they agreed to with --agreed at the end";
-    const slop = slopHits(text, process.env, history);
+    const slop = slopHits(text, process.env, history, undefined, this.around(p, messages));
     if (slop && slop.length > 0) return "Rewrite it, it does not read like a person:\n" + slop.join("\n");
     if (await this.astray(p, t, text, messages)) return "It tells something from the user's private notes. Leave that out";
     this.set("sends:" + chat, [...sent, now()]);
@@ -1412,6 +1412,10 @@ export class Desk {
     const from = (list: LarkMessage[]) => list.filter((x) => x.sender?.id !== undefined && x.sender.id !== p.owner), theirs = from(messages).slice(0, 5).map((x) => x.content ?? "");
     return [...new Set(from(fresh).map((x) => x.sender!.id!))].every((who) => misfits(reply, nearHere(this, who), theirs).length === 0);
   }
+  /** What tells Chinese from Japanese where a short text does not. */
+  private around(p: Plan, messages: LarkMessage[]) {
+    return { near: messages.filter((x) => x.sender?.id !== p.owner && readable(x)).map((x) => x.content!), locale: () => localeOf(this.get("locale")) };
+  }
   /** Good enough to send? */
   private sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[], agreed = false): reply is string {
     const history = messages
@@ -1429,7 +1433,7 @@ export class Desk {
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
       fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
       (this.app !== "lark" || strands(reply, absent(this.db), fresh.map((x) => x.sender?.id)).length === 0) &&
-      passesChatCheck(reply, history) &&
+      passesChatCheck(reply, history, process.env, this.around(p, messages)) &&
       this.meets(p, reply, messages, fresh)
     );
   }

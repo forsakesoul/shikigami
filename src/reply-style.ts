@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isChinese } from "./chinese.ts";
 
 export const replyStyle = {
   en: "Check the current conversation before drafting and again before sending. Stay silent if the owner stepped in, the issue is resolved or you have nothing new. Use the language of the latest substantive question, even if the owner profile, earlier turns or controls use another language. Ignore code, logs, identifiers, mentions and quoted text when choosing the language. Keep technical names unchanged. Use stop-slop-zh only for Chinese. If available, read ~/.config/stop-slop-zh/chat-style.md before drafting, as private style preferences only; once is enough until it changes or your context is compacted. Match the owner's phrasing and rhythm, never quote the profile. Give the verified fact. Something missing: look for it first, and do not ask for what can stay empty or be a setting. If you must ask, ask the person who has it, and never tell a superior what to do. No recap or promises. If somebody seriously asks whether an AI is writing, never deny it: do not answer that, tell the user.",
@@ -15,7 +16,7 @@ export const draftStyle = {
 const PROFILE = 4000;
 /** The part for Chinese. Empty when no Chinese is in the texts that the draft is about. */
 export function chineseStyle(about: string, env: NodeJS.ProcessEnv = process.env): string {
-  if (!/\p{Script=Han}/u.test(about) || /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(about)) return "";
+  if (!isChinese(about)) return "";
   let own = "";
   try { own = readFileSync(join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md"), "utf8").trim(); } catch { /* none written */ }
   if (own.length > PROFILE) own = own.slice(0, Math.max(own.lastIndexOf("\n", PROFILE), PROFILE / 2));
