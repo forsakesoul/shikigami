@@ -1,8 +1,15 @@
 # Shikigami for Mac
 
-## Unreleased
+## 0.19.0
 
 - **Daily report**: what was done for you each day, with whom and how it ended, what is still open and what you decided. It is made by itself, and the calendar opens every earlier day since December 22, 2026. On the iPhone too, where the last ones you looked at stay readable without the Mac.
+- Needs shikigami 0.77.0.
+
+## 0.18.0
+
+- **In hand**, on the Overview, lists what is not finished across your sessions: which session has it, whom it waits for, since when, and what comes next. Sessions write it; you can tick things off.
+- A session that Claude Code's own permission check stopped is at the top of what waits for you, with what it wants to do and a button to its tab. The page of sessions marks it too.
+- Needs shikigami 0.76.0.
 
 ## 0.17.2
 

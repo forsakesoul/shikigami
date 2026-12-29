@@ -109,3 +109,31 @@ test("Codex: the last status or what the user typed", () => {
   writeFileSync(join(dir, "rollout-2026-12-01T00-00-00-" + id + ".jsonl"), say("user", "# AGENTS.md x") + say("user", "查导出接口") + say("assistant", "在查"));
   expect(new History(at).doing("codex-32222222", now)).toMatchObject({ text: "查导出接口", from: "prompt" });
 });
+
+const denial = (kind = "automode-blocked") => row({ type: "user", toolDenialKind: kind, toolUseResult: "Error: denied", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "denied" }] } });
+const went = () => row({ type: "user", toolUseResult: { stdout: "" }, message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } });
+const blocked = () => new History(at).blocked(ID, now);
+test("a session that Claude Code's check stopped waits for the user, with its own words, until they type", () => {
+  put(user("跑一次对账"), denial());
+  expect(blocked()).toBeUndefined(); // it has not said what it wants
+  put(reply("想在测试环境跑一次，可以撤掉。\n\n[ocs-status: needs-user] 等你同意"));
+  expect(blocked()).toEqual({ text: "想在测试环境跑一次，可以撤掉。", at: clock });
+  put(user("好"));
+  expect(blocked()).toBeUndefined();
+});
+test("one that found another way, is done, or was refused by the user does not wait", () => {
+  put(user("跑一次对账"), denial(), went(), went(), went(), went(), reply("换了个办法，好了"));
+  expect(blocked()).toBeUndefined();
+  put(denial(), reply("不做也行\n\n[ocs-status: done] 好了"));
+  expect(blocked()).toBeUndefined();
+  put(user("再来"), denial("user-rejected"), reply("那我停下"));
+  expect(blocked()).toBeUndefined();
+});
+test("steps that failed or ran beside it do not count as another way, and done stays done", () => {
+  const failed = () => row({ type: "user", toolUseResult: "Error", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "no" }] } });
+  const beside = () => row({ type: "user", isSidechain: true, toolUseResult: {}, message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } });
+  put(user("跑一次对账"), denial(), failed(), failed(), failed(), beside(), beside(), reply("做不了，要你说一句"));
+  expect(blocked()?.text).toBe("做不了，要你说一句");
+  put(reply("[ocs-status: done] 不用了"), reply("补一句说明"));
+  expect(blocked()).toBeUndefined();
+});

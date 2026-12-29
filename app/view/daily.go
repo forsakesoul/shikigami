@@ -558,7 +558,9 @@ func (m *Model) unfinished(all []desk.Handled, x dayView) {
 				glyph(icons.Hourglass, toneWait, 32)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 					ui.Text(k.Text).Style(normal)
-					ui.Text(k.Name).Style(small, oneLine)
+					if k.Name != "" {
+						ui.Text(k.Name).Style(small, oneLine)
+					}
 				})
 				whom(k.Waits)
 			})

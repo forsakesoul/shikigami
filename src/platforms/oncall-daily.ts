@@ -7,6 +7,7 @@ import { History, projectOf } from "../sessions/history.ts";
 import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
+import { lines, type Line } from "./lark/board.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
@@ -73,12 +74,15 @@ export function decisions(asks: readonly Ask[], from: number, to: number, nameOf
     return text === "" ? [] : [{ text, how: a.state, ...(words ? { words } : {}), at: a.decided, session: a.owner, name: nameOf(a.owner) }];
   });
 }
-/** What waits when the report is made. */
-export function opens(asks: readonly Ask[], nameOf: (owner: string) => string): Open[] {
-  return asks.flatMap((a) => {
-    const text = clean(a.short ?? gist(a.text, 60), 80);
-    return a.phone || text === "" ? [] : [{ text, waits: a.to ? a.to.people.map((p) => p.name).join(", ") : "me", session: a.owner, name: nameOf(a.owner), since: a.at }];
-  }).slice(-12);
+/** What is open when the report is made, from the list across the sessions (lark/board.ts). Other apps' chats may be private life. */
+export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owner: string) => string): Open[] {
+  return list.flatMap((x) => {
+    const text = clean(x.what, 80), to = x.own ? undefined : asks.find((a) => a.owner === x.owner && a.at === x.since)?.to;
+    if (text === "" || (x.chat !== undefined && !x.chat.startsWith("oc_"))) return [];
+    // Once they have answered, it is the session's turn again.
+    const waits = to ? to.people.map((p) => p.name).join(", ") : x.answered ? "" : x.waits ?? "";
+    return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}) }];
+  }).slice(0, 12);
 }
 /** Sessions that somebody works in, and what they did last. */
 export function worked(history: History, from: number, to: number): Work[] {
@@ -102,6 +106,11 @@ function atChat(desk: Desk): Map<string, string> {
 export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   const nameOf = (owner: string) => { try { return owner === "" ? "" : flat(history.doing(owner)?.title ?? "", 60); } catch { return ""; } };
   const wechat = () => main.others.find((d): d is WechatDesk => d instanceof WechatDesk && d.plan() !== null && d.plan() !== undefined);
+  const still = async (words: Word[]): Promise<Open[]> => {
+    const names = new Map(words.map((w) => [w.chat, w.where || w.name]));
+    for (const x of (await main.details(main.status())).coverage.separate) if (x.name) names.set(x.chat, x.name);
+    return opens(lines(main, { state: readState(), chat: (c) => names.get(c) ?? "", blocked: [] }, Date.now(), localeOf(main.get("locale"))).filter((x) => x.own || x.chat === undefined || names.get(x.chat)), openAsks(main), nameOf);
+  };
   const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
   return {
     now: Date.now, ledger, ask: asking(), lang: () => localeOf(main.get("locale")), nameOf,
@@ -111,7 +120,8 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
       const chats = await wechat()?.said(main, from, to).catch(() => []) ?? [];
       ledger.worked(worked(history, from, to));
       const asks = all(main), now = Date.now();
-      return { words: named([...lark, ...chats]), work: ledger.work(dayAt(from)), decided: decisions(asks, from, to, nameOf), open: now - to < DAY ? opens(openAsks(main), nameOf) : [] };
+      const words = named([...lark, ...chats]);
+      return { words, work: ledger.work(dayAt(from)), decided: decisions(asks, from, to, nameOf), open: now - to < DAY ? await still(words) : [] };
     },
     async sent(from, to, signal) {
       const got = await larkSent(main, from, to, signal);
@@ -196,7 +206,7 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
         ...(r ? shown(r) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
       };
       // Nothing can be opened from a phone, so it is not told where things are.
-      return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "" })) } : got;
+      return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
     },
   };
 }

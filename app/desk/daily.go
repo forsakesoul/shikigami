@@ -22,7 +22,7 @@ type Daily struct {
 	Trouble string
 	Matters []Handled
 	Decided []Decided
-	Open    []Pending
+	Open    []Unfinished
 }
 
 // Handled is one thing that was seen to. State is done, open or waits.
@@ -53,8 +53,9 @@ type Decided struct {
 	Session, Name    string
 }
 
-// Pending is a request that waited when the report was made.
-type Pending struct {
+// Unfinished is what was open across the sessions when the report was made.
+// Waits is empty while it is being worked on.
+type Unfinished struct {
 	Text, Waits, Session, Name string
 	Since                      time.Time
 }

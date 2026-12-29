@@ -61,6 +61,7 @@ var zh = Text{
 	Douyin: douyinZh,
 	Net:    netZh,
 	Round:  roundZh,
+	Board:  boardZh,
 	Dates:  datesZh,
 	Notify: notifyZh,
 	Calm:   calmZh,

@@ -39,6 +39,7 @@ type Text struct {
 	MailLeft                                                           func(d time.Duration) string
 
 	Round  Round
+	Board  Board
 	Dates  Dates
 	Notify Notify
 	Calm   Calm

@@ -40,7 +40,9 @@ test("decided is what the user answered, and open is what waits, without what is
   const got = decisions([ask({}), ask({ state: "words", words: "blue", short: "Which picture?" }), ask({ via: "standing" }), ask({ by: { name: "Lea" } }), ask({ decided: TO }), ask({ state: "expired" }), ask({ phone: {} }), ask({ text: "Rotate the API key" })], FROM, TO, () => "Release");
   expect(got.map((d) => [d.how, d.words, d.name])).toEqual([["yes", undefined, "Release"], ["words", "blue", "Release"]]);
   expect(got[0]!.text).toContain("Release v2");
-  expect(opens([ask({ state: "open" }), ask({ to: { people: [{ id: "x", name: "Lea" }] } }), ask({ phone: {} })], () => "").map((o) => o.waits)).toEqual(["me", "Lea"]);
+  const line = (more: object) => ({ id: "", own: false, what: "Fields", owner: "claude-1", since: 5, at: 5, ...more }) as never;
+  const list = [line({ waits: "me", since: 1 }), line({ waits: "me", since: 2 }), line({ own: true }), line({ own: true, waits: "Mina", chat: "oc_dm" }), line({ own: true, waits: "Mina", answered: 9 }), line({ chat: "wx_1", waits: "Mum" }), line({ what: "Rotate the API key sk-abcdefghijklmnopqrstuvwxyz123456" })];
+  expect(opens(list, [ask({ at: 2, to: { people: [{ id: "x", name: "Lea" }] } })], () => "S").map((o) => [o.waits, o.chat, o.name])).toEqual([["me", undefined, "S"], ["Lea", undefined, "S"], ["", undefined, "S"], ["Mina", "oc_dm", "S"], ["", undefined, "S"]]);
 });
 
 test("one look: today is counted, yesterday is made and told once, in the morning and without a word of it", async () => {

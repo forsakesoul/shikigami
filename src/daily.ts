@@ -41,7 +41,7 @@ export interface Word {
 export interface Work { id: string; name: string; project: string; text: string; at: number }
 /** What the user decided. how: yes, no or their own words. */
 export interface Decision { text: string; how: "yes" | "no" | "words"; words?: string; at: number; session: string; name: string }
-export interface Open { text: string; /** Whom it waits for: "me" is the user. */ waits: string; session: string; name: string; since: number }
+export interface Open { text: string; /** Whom it waits for: "me" is the user. */ waits: string; session: string; name: string; since: number; chat?: string }
 
 export type State = "done" | "open" | "waits";
 export interface Matter {
@@ -280,7 +280,7 @@ export async function make(d: Deps, day: string, signal: AbortSignal): Promise<R
     if (!life) headline = read.headline;
     out.push(...read.matters);
   }
-  const report: Report = { day, made: d.now(), headline, matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), open: got.open, tries: (old && !old.partial ? old.tries : 0) + 1, ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
+  const report: Report = { day, made: d.now(), headline, matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), open: got.open.filter((x) => !x.chat || !out.some((m) => m.chat === x.chat && m.state !== "done")), tries: (old && !old.partial ? old.tries : 0) + 1, ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
   d.ledger.put(report);
   return report;
 }

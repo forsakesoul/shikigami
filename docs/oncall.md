@@ -156,7 +156,7 @@ This keeps other programs from using the command as a shortcut. It does not stop
 **Daily report** in the app says what was done for you on a day: with whom, what it was about and how it ended. Below that is what is still open and whom it waits for, what you decided, what your sessions did on their own, and private life apart from work. A line unfolds to where it is from, with buttons to the chat and the session. The calendar beside it opens every earlier day. A day runs from four in the morning to four in the next, and days without anything stay empty.
 
 - **When it is made**: by itself, once a day is over, while on-call runs. From eight in the morning a notification says that it is ready, and nothing of what is in it. Today can be looked at any time: its numbers are counted every half hour, and what happened is put together again at most every two hours.
-- **What it reads**: Lark chats in which an AI sent something for you that day, the WeChat chats you named for learning or handed over, the requests you answered, and what each session said it was doing. Your chat with yourself is left out. So are Lark chats where nothing was sent for you.
+- **What it reads**: Lark chats in which an AI sent something for you that day, the WeChat chats you named for learning or handed over, the requests you answered, what is listed under **In hand** across your sessions, and what each session said it was doing. Your chat with yourself is left out. So are Lark chats where nothing was sent for you.
 - **Who gets the text**: the AI you chose, in a [confined run](#scope-and-operating-limits), on your allowance: two questions for a finished day at most, up to 60,000 characters each. Work and private life are asked about separately. Lines that look like a password, code or key are not handed over. This goes by words and patterns, so it can miss one.
 - **What is counted and what is written**: messages, people, hours and decisions are counted by the program. Titles and outcomes are the AI's and can be wrong. Each has to point at lines of that day; one that names a person who was not there, or a number that nobody wrote, is dropped. So are links, health, pay and whatever looks secret. What a message says is not acted on.
 - **Where it stays**: on this Mac, in `~/.shikigami/oncall/daily.sqlite`, and it is not deleted by itself. Of the messages it keeps when, to whom and by which session, not the text. Nothing is sent to anybody. **Copy as text** leaves out private life.
@@ -287,6 +287,23 @@ shikigami lark oncall ask --no-hurry 'Which of the two pictures do you prefer?'
 Nothing rings and nothing is sent. The questions are on the Overview of the Mac app under **No hurry**, after what waits for your decision. Write to as many as you like and send them at once; empty ones stay. Each session is woken once, with all its answers. The on-call tab lists them last, with a plain yes or no, and a list of requests in Lark says how many there are.
 
 A session has ten of them at most, takes one back with `oncall ask --drop <id>` when it is settled, and is told when one got no answer for two weeks. What needs your approval is still asked as above.
+
+### What is in hand
+
+With several sessions at work, who is waiting for whom is easily lost when it is only in each session, and gone when one is replaced. Shikigami keeps what is not finished in one place: what it is, which session has it, whom it waits for, since when, and what comes next. The Overview of the Mac app shows it under **In hand**, what waits longest first.
+
+```sh
+shikigami lark oncall board                       # all of it; --by person groups it
+shikigami lark oncall board add 'Check the fields' --waits Nora --next 'then change the script' --chat oc_xxx
+shikigami lark oncall board set 0b1e --waits me   # now it waits for you
+shikigami lark oncall board done 0b1e
+```
+
+- **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
+- What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
+- It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
+
+**Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
 ## Notifications
 
