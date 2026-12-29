@@ -13,9 +13,32 @@ const REQUEST_PATTERNS: RegExp[] = [
   /\b(?:send|give|get|ping) (?:me|us)\b/gi,
 ];
 
+// "よろしくお願いします" and "お待ちください" ask for nothing.
+const WANTED_JA = "(?:確認|共有|連絡|修正|対応|提供|追加|変更|更新|送付|提出|調査|レビュー|マージ|デプロイ|設定|返信|回答|用意|準備|手配|転送|記入|実装|検証|作成|検討|教示)";
+const DONE_FOR_US_JA = "(?:(?:送っ|見|調べ|直し|教え|貼っ|出し|作っ|書い|渡し|上げ|試し|決め|見せ|知らせ|伝え|" + WANTED_JA + "し)て(?:おいて|みて)?)";
+const ASK_JA = "(?:ください|下さい|ほしい|欲しい|もらいたい|いただきたい|頂きたい|くれますか|くれませんか|もらえ(?:ます|ません)か|(?:いただけ|頂け)(?:ます|ません|る|ない)(?:か|でしょうか)|(?:いただけ|頂け)(?:れば|たら|ますと)|(?:くれる|くれない|もらえる|もらえない)(?:かな?)?\\s*[?？])";
+const REQUEST_JA: RegExp[] = [
+  DONE_FOR_US_JA + "[、\\s]*" + ASK_JA,
+  "(?:ご)?" + WANTED_JA + "(?:のほど|の程)?[、\\s]*(?:を|も|だけ)?[、\\s]*(?:ください|下さい|(?:いただけ|頂け)(?:ます|ません)か|(?:いただけ|頂け)(?:れば|ますと)|お願い(?:し|いたし|致し|でき)(?:ます|たい))",
+  "お(?:送り|知らせ|教え|伝え|見せ)(?:ください|下さい|(?:いただけ|頂け)(?:ます|ません|れば|ますと))",
+  DONE_FOR_US_JA + "[ねよ]?(?=\\s*(?:[。！!\\n]|$))",
+].map((s) => new RegExp(s, "gu"));
+// Spanish: "puede cambiar la contraseña" says what somebody can do. Only a question or "podrías" asks for it.
+const TO_US_ES = "(?:enviar|mandar|pasar|compartir|dar|revisar|comprobar|arreglar|corregir|añadir|agregar|mirar|confirmar|actualizar|cambiar|hacer|subir)(?:me|nos|les?)?(?:l[oa]s?)?";
+const DO_IT_ES = "(?:rev[ií]s[ae]|comprueb[ae]|mir[ae]|arregl[ae]|corrig[ea]|corrij[ae]|añad[ea]|agreg[ae]|agregue|actualiz[ae]|actualice|cambi[ae]|confirm[ae]|env[ií][ae]|mand[ae]|compart[ea]|sub[ea]|haz|haga)(?:l[oa]s?)?";
+const REQUEST_ES: RegExp[] = [
+  "(?<!\\p{L})(?:podr[ií]as|podr[ií]ais) (?:por favor )?(?:(?:me|nos) )?" + TO_US_ES + "(?!\\p{L})",
+  "(?<=^|[¿.,!\\n]\\s*)(?:puedes?|pod[eé]is|podr[ií]an?) (?:por favor )?(?:(?:me|nos) )?" + TO_US_ES + "(?!\\p{L})(?=[^.!\\n]*\\?)",
+  // "dame un momento" only says to wait.
+  "(?<!\\p{L})(?:env[ií][ae]|m[aá]nd[ae]|p[aá]s[ae]|comp[aá]rt[ea]|d[aáeé]|av[ií]s[ae]|conf[ií]rm[ae])(?:me|nos)(?:l[oa]s?)?(?!\\p{L})(?! un (?:momento|minuto|segundo|rato))",
+  "(?<!\\p{L})(?:por favor,? " + DO_IT_ES + "(?!\\p{L})|" + DO_IT_ES + "(?!\\p{L})[^.!?\\n]{0,40}por favor)",
+  "(?<!\\p{L})(?<!(?:si|cuando|que) )me (?:pasas|mandas|env[ií]as|compartes|das|confirmas|avisas|revisas|miras|echas)(?!\\p{L})",
+  "(?<!\\p{L})(?<!no )(?:necesito|necesitamos|quiero|quer[ií]a) que (?:(?:me|nos|l[oa]s?) )*(?:env[ií]es|mandes|pases|compartas|revises|arregles|cambies|confirmes|hagas|subas|actualices)(?!\\p{L})",
+].map((s) => new RegExp(s, "giu"));
+
 export function requestHits(text: string): string[] {
-  const hits: string[] = [];
-  for (const re of REQUEST_PATTERNS) for (const m of text.matchAll(re)) hits.push(m[0].trim());
+  const hits: string[] = [], whole = text.normalize("NFC");
+  for (const re of [...REQUEST_PATTERNS, ...REQUEST_JA, ...REQUEST_ES]) for (const m of whole.matchAll(re)) hits.push(m[0].trim());
   return [...new Set(hits)];
 }
 
@@ -53,7 +76,7 @@ export function haltHits(text: string): string[] {
 }
 
 /** A person the user answers to, going by what the user confirmed about them. */
-export const isSuperior = (role: string): boolean => /老板|上级|领导|总经理|创始人|董事|\b(?:boss|ceo|founder|my manager|supervisor)\b|上司|社長|jef[ea]/i.test(role);
+export const isSuperior = (role: string): boolean => /老板|上级|领导|总经理|创始人|董事|\b(?:boss|ceo|founder|my manager|supervisor)\b|上司|社長|部長|課長|取締役|jef[ea]|\bmi (?:director|gerente)/i.test(role);
 
 /** Production, deleting data, money, access and secrets: having it done, not asking how it stands. */
 const GRAVE = /发(?:布)?到?(?:生产|正式|线上)|上(?:生产|正式|线)|推(?:到|上)?(?:生产|正式|线上)|发版|部署|回滚|删|清(?:空|掉|库|表)|转账|打款|付款|付钱|退款|充值|汇款|权限|密钥|密码|令牌|验证码|\b(?:deploy|releas|ship|roll(?:ed|ing)? ?back|delet|drop|truncat|wip|refund|transfer|grant|revok)(?:e|s|es|ed|ped|ping|ing|ment|ments)?\b|\b(?:pay|pays|paid|wire|money|permissions?|access|passwords?|secrets?|tokens?|credentials|api keys?)\b/iu;

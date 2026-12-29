@@ -185,7 +185,7 @@ export function question(a: Asked, lang: Locale, day: string): string {
 // ---- the answer
 
 /** Health, pay and the like, which the AI was told to leave out. */
-const PRIVATE = /病|医院|住院|手术|抑郁|怀孕|离婚|工资|薪资|薪水|年终奖|绩效|身份证|住址|給料|病院|診断|\b(?:salary|payroll|illness|hospital|pregnan\w*|divorce|diagnos\w*|passport|salario|nómina|embaraz\w*|enferm\w*)\b/iu;
+const PRIVATE = /病|医院|住院|手术|抑郁|怀孕|离婚|工资|薪资|薪水|年终奖|绩效|身份证|住址|給料|給与|年収|賞与|病院|診断|入院|手術|妊娠|離婚|うつ病|住所|マイナンバー|\b(?:sueldo|divorci\w*|cirug[ií]a|depresi[oó]n|pasaporte|salary|payroll|illness|hospital|pregnan\w*|divorce|diagnos\w*|passport|salario|nómina|embaraz\w*|enferm\w*)\b/iu;
 /** A text that may be shown, or "" for one that has something in it that does not belong there. */
 export function clean(x: unknown, max: number): string {
   if (typeof x !== "string") return "";

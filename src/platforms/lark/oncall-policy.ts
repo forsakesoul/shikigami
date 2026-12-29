@@ -258,7 +258,7 @@ export function classify(
     return "unread";
   if (
     readable(m) &&
-    /^(?:好的?[了的]?|收到|谢谢|不用了|已解决|搞定了|thanks|resolved|fixed)[。！.! ]*$/i.test(
+    /^(?:好的?[了的]?|收到|谢谢|不用了|已解决|搞定了|ありがとう(?:ございます|ございました)?|了解(?:です|しました|いたしました)?|承知(?:です|しました|いたしました)|解決しました|thanks?(?: you| a lot)?|got it|resolved|fixed|(?:muchas )?gracias|entendido|resuelto|solucionado)[。！.! ]*$/i.test(
       m.content!.trim(),
     )
   )
