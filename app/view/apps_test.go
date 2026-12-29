@@ -77,9 +77,14 @@ func TestDingTalkRow(t *testing.T) {
 	b.has(w.Apps.DingTalkOff, w.Apps.Again)
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "signin", How: "dws?"})
 	b.has("dws?", w.Apps.Again)
-	for _, x := range []string{w.Apps.LarkOff, w.Apps.SignIn, w.Apps.Connect, w.FaultFix[desk.LarkOffline]} {
+	for _, x := range []string{w.Apps.LarkOff, w.FaultFix[desk.LarkOffline]} {
 		if b.tt.HasText(x) {
 			t.Errorf("shows %q", x)
+		}
+	}
+	for _, x := range []string{w.Apps.SignIn, w.Apps.Connect} {
+		if b.tt.Click(x+" "+w.Net.Apps["dingtalk"]) == nil {
+			t.Errorf("offers %q", x)
 		}
 	}
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})

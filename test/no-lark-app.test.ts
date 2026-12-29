@@ -45,7 +45,7 @@ test("everything shows without Lark, which is never asked, and is no fault", asy
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   await s.lookAtApps();
   await s.lookAtNames();
-  expect(state()).toMatchObject({ fault: "", paused: false, all: false, weChatReady: true, apps: [{ app: "lark", connected: false, state: "missing" }, { app: "wechat", connected: true, state: "ready" }], chats: [{ id: ZHOU, app: "wechat", state: "covered" }], delegates: [], learning: { on: false } });
+  expect(state()).toMatchObject({ fault: "", paused: false, all: false, weChatReady: true, apps: [{ app: "lark", connected: false, state: "missing" }, { app: "wechat", connected: true, state: "ready" }, { app: "dingtalk", connected: false }], chats: [{ id: ZHOU, app: "wechat", state: "covered" }], delegates: [], learning: { on: false } });
   expect(bar(desk, true)).toMatchObject({ state: "on", people: 1 });
   desk.set("heartbeat", 0);
   expect(state().fault).toBe("stopped");
