@@ -37,10 +37,14 @@
 </header>
 
 <main id="main">
-<section id="top" class="act hero" data-shape="fox" data-day="1" data-time="02:13" data-x="0.45" data-y="0.06" data-size="1.12">
+<section id="top" data-high class="act hero" data-shape="fox" data-day="1" data-time="02:13" data-x="0.45" data-y="0.06" data-size="1.12">
   <div class="col">
     <h1>{{h1}}</h1>
     <p class="lead">{{lead}}</p>
+    <div class="chat while">
+      <p class="bar"><b>{{whileH}}</b><span>{{whileNote}}</span></p>
+      <ul>{{#whiles}}</ul>
+    </div>
     <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
     <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
   </div>
@@ -109,6 +113,29 @@
       </ol>
     </div>
   </div></div>
+</section>
+
+<section id="ask" data-high class="act" data-shape="bubble" data-day="2" data-time="08:30" data-x="0.5" data-y="0.1" data-size="0.9">
+  <div class="col">
+    <h2>{{askH2}}</h2>
+    <p class="lead">{{askP}}</p>
+    <div class="screens" id="isle">
+      <div class="mac">
+        <p class="menu" aria-hidden="true"><i></i><i></i><i></i><i></i></p>
+        <div class="isle" aria-live="polite">
+          <p class="top"><img src="{{root}}assets/fox.webp" width="20" height="20" alt=""><span data-wait>{{isleWait}}</span></p>
+          <div class="body">
+            <p class="from"><b data-from>{{isleFrom}}</b><span data-ago>{{isleAgo}}</span><small>{{isleAct}}</small></p>
+            <p class="what" data-what>{{isleText}}</p>
+            <p class="keys"><button type="button" data-no>{{isleNo}}</button><button type="button" class="yes" data-yes>{{isleYes}}</button></p>
+            <p class="more" data-more>{{isleMore}}</p>
+          </div>
+        </div>
+      </div>
+      <div class="ios" aria-hidden="true"><div class="dyn"><img src="{{root}}assets/fox.webp" width="26" height="26" alt=""><time>08:30</time><b data-wait>{{isleWait}}</b><span data-names>{{isleNames}}</span></div></div>
+    </div>
+    <p class="small">{{askSmall}}</p>
+  </div>
 </section>
 
 <section id="session" class="act" data-shape="bubble" data-day="1" data-time="02:30" data-x="0.48" data-y="0.05" data-size="0.92">

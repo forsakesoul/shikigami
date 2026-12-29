@@ -31,7 +31,7 @@ function stage(jump) {
   const d = act.dataset, own = act.id === "cover" && covered !== null;
   const shape = opening ? "plane" : own ? (covered ? "fox" : "plane") : d.shape;
   const day = opening ? 0 : own ? (covered ? 1 : 2) : +d.day;
-  const place = narrow.matches ? { x: 0, y: 0.45, size: 0.5 * Math.min(1, d.size) } : { x: +d.x, y: +d.y, size: Math.min(+d.size, (+d.size * innerWidth) / innerHeight / 1.5) };
+  const place = narrow.matches ? "high" in d ? { x: 0, y: 0.6, size: 0.36 } : { x: 0, y: 0.45, size: 0.5 * Math.min(1, d.size) } : { x: +d.x, y: +d.y, size: Math.min(+d.size, (+d.size * innerWidth) / innerHeight / 1.5) };
   paper?.fold(shape);
   paper?.[jump ? "jump" : "aim"]({ day, ...place });
   body.classList.toggle("night", day < 1.5);
@@ -95,6 +95,38 @@ for (const b of $$("[data-pick]")) b.addEventListener("click", () => {
   if (!still) card.animate([{ transform: "perspective(900px) rotateX(-70deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
   paper?.burst();
 });
+
+/* ---------- what waits, at the top of a screen ---------- */
+
+{
+  const box = $("#isle"), isle = $(".isle", box), t = words.isle, no = $("[data-no]", box), yes = $("[data-yes]", box), what = $("[data-what]", box);
+  const n = (s, x) => s.replace("{n}", x);
+  let left = [...t.asks], sure = false;
+  function show() {
+    const a = left[0];
+    for (const x of $$("[data-wait]", box)) x.textContent = left.length ? n(t.wait, left.length) : t.done;
+    $("[data-names]", box).textContent = left.map((x) => x.from).join(" · ");
+    isle.classList.toggle("mark", !a);
+    box.classList.toggle("sure", sure);
+    if (!a) { no.hidden = true; yes.textContent = t.again; return; }
+    no.hidden = false;
+    $("[data-from]", box).textContent = a.from; $("[data-ago]", box).textContent = a.ago; what.textContent = a.text;
+    no.textContent = sure ? t.back : t.no; yes.textContent = a.big && !sure ? t.dots : t.yes;
+    $("[data-more]", box).textContent = left.length > 1 ? n(t.more, left.length - 1) : "";
+  }
+  function answer(said) {
+    left.shift(); sure = false;
+    what.textContent = said; no.disabled = yes.disabled = true;
+    setTimeout(() => { no.disabled = yes.disabled = false; show(); }, still ? 600 : 1100);
+  }
+  no.addEventListener("click", () => { if (sure) { sure = false; show(); } else answer(t.refused); });
+  yes.addEventListener("click", () => {
+    if (!left.length) { left = [...t.asks]; return show(); }
+    if (left[0].big && !sure) { sure = true; return show(); }
+    answer(t.agreed); paper?.burst();
+  });
+  show();
+}
 
 /* ---------- a chat with yourself ---------- */
 

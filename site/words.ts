@@ -8,9 +8,21 @@ export const zh = {
   description: "你不在时，式神用你自己的飞书和微信账号代答，说话像你，也知道对面是领导还是同事。背后是 Claude Code 或 Codex 会话，随时能接手。MIT 开源，跑在你自己的电脑上。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
-  h1: "随时有事<br>帮你顶一下", lead: "说话像你，也知道对面是领导还是同事。<br>你一开口，它就让开。",
+  h1: "随时有事<br>帮你顶一下", lead: "式神是你的 AI 秘书。它用你自己的飞书和微信账号回消息，接着办手上的事，要你定的才来问你。",
+  whileH: "你去开会的这一小时", whileNote: "示意",
+  whiles: [["小林问登录怎么报 500", "问清了，是连错环境", "回了"], ["阿青说过期时间改成 30 分钟", "代码跟着改完，测试过了", "办了"], ["新版要发到生产", "影响和撤回办法写好了", "等你点头"]],
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。值班代答需要一台不休眠的 Mac。",
+
+  askH2: "要你定的事<br>点一下就过", askP: "离了你办不下去的事，从屏幕顶上展开，不用切窗口。小事点一下，大事看完全文再点一次。",
+  askSmall: "上面是网页演示，点了试试。iPhone 上也能点，离开 App 后，灵动岛留着件数，长按能看到是谁在等。iPhone 版还在 TestFlight 内测，没有上架。",
+  isle: {
+    wait: "{n} 件事等你", more: "另外还有 {n} 件", act: "想做一件事", no: "不同意", yes: "同意", dots: "同意…", back: "返回", agreed: "已同意，会话会接着做", refused: "已告诉会话不要做", done: "都处理完了", again: "再看一遍",
+    asks: [
+      { from: "对账脚本", ago: "刚刚", text: "把测试环境重启一次，大约 1 分钟，不影响正式环境。" },
+      { from: "星图发布", ago: "6 分钟前", text: "把星图 v1.8.2 发到生产。\n会重启两台服务，每台约 10 秒，期间请求会自动重试。\n撤回：切回 v1.8.1，大约 1 分钟。", big: true },
+    ],
+  },
 
   voiceH: "读起来<br>就是你写的", voiceP: "没人想收到一段一看就是 AI 写的回复。",
   voiceAsk: "导出是不是又挂了", note: "示意",
@@ -105,9 +117,21 @@ export const en: typeof zh = {
   description: "Open source AI that answers Lark (Feishu) and WeChat from your own accounts while you are away. It sounds like you, and you can step into its session any time.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
-  h1: "Step away<br>It covers for you", lead: "It sounds like you and knows your boss from your teammate.<br>Say a word, and it steps aside.",
+  h1: "Step away<br>It covers for you", lead: "Shikigami is your AI secretary. It answers Lark and WeChat from your own accounts, carries on with your work, and asks only when you have to decide.",
+  whileH: "While you were in a meeting", whileNote: "Illustration",
+  whiles: [["Alex: why does login return 500?", "Asked back. It was the wrong environment", "Answered"], ["Nora: the token now lasts 30 minutes", "Changed the code to match, tests pass", "Done"], ["The new version is ready for production", "Impact and way back are written down", "Needs you"]],
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a Mac that stays awake.",
+
+  askH2: "What needs you<br>takes one click", askP: "What cannot go on without you comes down from the top of the screen, whatever window you are in. Small things take one click. For big ones you read it all and say yes twice.",
+  askSmall: "This is a demo on the page, try it. You can answer on the iPhone too. After you leave the app, the Dynamic Island keeps the number. Hold it to see who waits. The iPhone app is in TestFlight and not in the App Store yet.",
+  isle: {
+    wait: "{n} waiting for you", more: "{n} more", act: "wants to do something", no: "Refuse", yes: "Agree", dots: "Agree…", back: "Back", agreed: "Agreed. The session goes on", refused: "The session was told not to", done: "All done", again: "Show it again",
+    asks: [
+      { from: "Ledger script", ago: "now", text: "Restart the test environment once. It takes about a minute; production is not touched." },
+      { from: "Starmap release", ago: "6 min ago", text: "Release Starmap v1.8.2 to production.\nTwo services restart, about 10 seconds each. Requests retry by themselves.\nTo undo: back to v1.8.1, about 1 minute.", big: true },
+    ],
+  },
 
   voiceH: "It reads<br>as if you wrote it", voiceP: "Nobody wants a reply that is obviously AI.",
   voiceAsk: "is the export down again", note: "Illustration",
