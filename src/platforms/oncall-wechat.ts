@@ -324,7 +324,7 @@ export class WechatDesk extends Desk {
   }
   override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
   /** Start on standby; another account signed in starts over, so nobody is answered from the wrong one. */
-  ready(): void {
+  override ready(): void {
     const owner = this.api.identity(), p = this.plan();
     this.api.owner = owner;
     this.api.switched = false;

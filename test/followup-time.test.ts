@@ -38,7 +38,10 @@ test("a message to oneself is taken apart; other commands stay what they were", 
   expect(intent("式神 明早九点问下小林好了没？")).toEqual({ action: "follow", op: "add", when: "明早九点", rest: "小林好了没？" });
   expect(follow("Shikigami tomorrow 9am ask Karl if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Karl if it is done" });
   expect(follow("式神 明天上午十点在登录联调群里问下好了没")).toEqual({ op: "add", when: "明天上午十点", rest: "好了没", group: "登录联调群" });
-  expect(follow("式神 明早九点微信上问下小林好了没")).toMatchObject({ when: "明早九点", wechat: true });
+  expect(follow("式神 明早九点微信上问下小林好了没")).toMatchObject({ when: "明早九点", app: "wechat" });
+  expect(follow("式神 明早九点在钉钉上问下小林好了没")).toEqual({ op: "add", when: "明早九点", rest: "小林好了没", app: "dingtalk" });
+  expect(follow("Shikigami tomorrow 9am on Slack ask Karl if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Karl if it is done", app: "slack" });
+  expect(follow("式神 明早九点飞书上问下小林好了没")).toMatchObject({ when: "明早九点", app: "lark" });
   expect(follow("式神 问下小林好了没")).toMatchObject({ op: "add", when: "" });
   expect(follow("式神 跟进")).toEqual({ op: "list" });
   expect(follow("式神 取消跟进 3")).toEqual({ op: "cancel", id: "3" });
@@ -75,7 +78,7 @@ test("Japanese and Spanish messages to oneself", () => {
   expect(follow("Shikigami 明日9時に田中さんに終わったか聞いて")).toEqual({ op: "add", when: "明日9時", rest: "「田中」終わったか" });
   expect(follow("式神 明日 9時に、「Ana Ruiz」さんに進捗を確認してください。")).toEqual({ op: "add", when: "明日 9時", rest: "「Ana Ruiz」進捗" });
   expect(follow("Shikigami 平日の9時に開発グループで終わったか聞いて")).toEqual({ op: "add", when: "平日の9時", rest: "終わったか", group: "開発" });
-  expect(follow("Shikigami 30分後にWeChatで田中さんに届いたか聞いて")).toMatchObject({ when: "30分後", wechat: true });
+  expect(follow("Shikigami 30分後にWeChatで田中さんに届いたか聞いて")).toMatchObject({ when: "30分後", app: "wechat" });
   expect(follow("Shikigami 田中さんに終わったか聞いて")).toMatchObject({ op: "add", when: "" });
   expect(follow("Shikigami mañana a las 9 pregunta a Ana si ya está")).toEqual({ op: "add", when: "mañana a las 9", rest: "Ana si ya está" });
   expect(follow("Shikigami el lunes a las 10 pregúntale a Ana, por favor, si ya está")).toMatchObject({ when: "el lunes a las 10" });

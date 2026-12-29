@@ -10,8 +10,8 @@ import { DINGTALK_CHAT } from "./dingtalk/chat.ts";
 import { clear, tell } from "./lark/notify.ts";
 import { tellOrphans } from "./lark/orphans.ts";
 import { Desk, home } from "./lark/oncall.ts";
-import { SLACK_CHAT } from "./slack/chat.ts";
 import type { ChatPlatform } from "./types.ts";
+import { SLACK_CHAT } from "./slack/chat.ts";
 import { WECHAT_CHAT } from "./wechat/chat.ts";
 
 type Side = Exclude<ChatApp, "lark">;
