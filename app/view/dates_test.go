@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,10 +35,14 @@ func TestDatesAskFirst(t *testing.T) {
 // Nothing is asked: what is kept and what was called off can be taken back.
 func TestDates(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
-	b.has("新版首页评审", "聊预算", "看场地", "对方取消了，已去掉")
+	b.has("新版首页评审", "聊预算", "看场地", "对方取消了，已去掉", "小周休假")
+	// A leave shows its first and last day, and no words of theirs.
+	if l := b.m.dates().Made[3]; !strings.Contains(b.m.when(l.When), " – ") || b.tt.HasText("“”") {
+		t.Errorf("%q", b.m.when(l.When))
+	}
 	b.click("撤销 新版首页评审")
 	b.click("恢复 看场地")
-	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 3 || d.Made[2].Title != "看场地" {
+	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 4 || d.Made[3].Title != "看场地" {
 		t.Fatalf("%+v", d)
 	}
 	b.click("从消息里认出日程")

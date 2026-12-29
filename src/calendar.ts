@@ -48,7 +48,7 @@ const ours = (far: Far, got: Read): boolean => got.mark === far.mark || fits(got
 export function job(s: Dates, p: Plan, now: number): "drop" | "take" | "clear" | "leave" | "add" | "alter" | undefined {
   if (p.drop === "far" && p.far) return "drop";
   if (p.hands) return undefined;
-  if (p.state === "off") return p.far ? "take" : p.due && p.ref === undefined && !p.maybe && goes(s, p) === "far" ? "clear" : undefined;
+  if (p.state === "off") return p.far ? "take" : p.due && p.ref === undefined && !p.maybe && (p.leave !== undefined || goes(s, p) === "far") ? "clear" : undefined;
   if (p.state !== "on") return undefined;
   const far = goes(s, p) === "far";
   if (p.far) {
@@ -109,7 +109,7 @@ async function one(d: Deps, calendar: Calendar, s: Dates, p: Plan, what: NonNull
   const keep = (fn: (x: Plan, s: Dates) => void): void => change(d.env, d.now(), (all) => { const x = all.plans.find((y) => y.id === p.id); if (x) fn(x, all); });
   if (what === "clear") return keep((x) => { if (x.state === "off" && !x.far && x.ref === undefined) x.due = undefined; });
   if (what === "add") {
-    const e = wanted(d, p)!, met = p.ref === undefined ? await meets(calendar, s, p, e) : undefined;
+    const e = wanted(d, p)!, met = p.ref === undefined && !p.leave ? await meets(calendar, s, p, e) : undefined;
     if (met === "invited") return keep((x) => { if (same(x.time, p.time)) Object.assign(x, { invited: p.time, due: undefined }); });
     if (s.book === undefined) {
       const made = await calendar.make();
@@ -142,7 +142,7 @@ async function one(d: Deps, calendar: Calendar, s: Dates, p: Plan, what: NonNull
     const after = await calendar.read(book, far.id);
     if (after === undefined) return keep(theirs);
     keep((x) => { if (!x.far) return; x.far = { key: x.far.key, id: x.far.id, put: e, mark: after.mark }; if (x.state === "on" && alike(entryOf(x), e) && goes(all, x) === "far") x.due = undefined; });
-    if (again) { const met = await meets(calendar, all, now, e); if (met && met !== "invited") await say(d, p.id, now, met); }
+    if (again && !now.leave) { const met = await meets(calendar, all, now, e); if (met && met !== "invited") await say(d, p.id, now, met); }
     return;
   }
   if (what === "leave" && now.ref === undefined) {

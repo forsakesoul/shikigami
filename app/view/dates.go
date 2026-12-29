@@ -25,7 +25,11 @@ func (m *Model) when(w desk.When) string {
 		return m.T.Dates.Day(at) + " " + at.Format("15:04")
 	}
 	if day, err := time.Parse(time.DateOnly, w.Day); err == nil {
-		return m.T.Dates.Day(day)
+		text := m.T.Dates.Day(day)
+		if to, err := time.Parse(time.DateOnly, w.To); err == nil && to.After(day) {
+			text += " – " + m.T.Dates.Day(to)
+		}
+		return text
 	}
 	return ""
 }
@@ -139,7 +143,9 @@ func (m *Model) said(x desk.Plan) {
 	if where == x.Who {
 		where = ""
 	}
-	ui.Text("“"+x.Quote+"”").Style(small, s.MaxLines(2))
+	if x.Quote != "" { // of somebody's leave nothing is quoted
+		ui.Text("“"+x.Quote+"”").Style(small, s.MaxLines(2))
+	}
 	ui.Text(func() string { return dotted(x.Who, where, m.ago(x.Said)()) }).Style(small, oneLine)
 }
 
