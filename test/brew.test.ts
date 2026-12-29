@@ -1,7 +1,7 @@
 // Shikigami from Homebrew. Homebrew, its folders, git and the programs are made up; no real one is asked or changed.
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { receiverRunning } from "../src/platforms/lark/oncall.ts";
 import { updateCheck } from "../src/auto-update.ts";
@@ -39,7 +39,7 @@ const brews = () => readFileSync(join(home, "brews"), "utf8").trim().split("\n")
 beforeEach(() => {
   home = tempDir("brew-home-"); prefix = join(tempDir("brew-prefix-"), "homebrew"); said = [];
   // macOS leads /var elsewhere, and a program sees where it really is.
-  mkdirSync(prefix, { recursive: true }); prefix = spawnSync("pwd", ["-P"], { cwd: prefix, encoding: "utf8" }).stdout.trim();
+  mkdirSync(prefix, { recursive: true }); prefix = realpathSync(prefix);
   env = { HOME: home, PATH: join(prefix, "bin") + ":/usr/bin:/bin", SHIKIGAMI_NO_USUAL_PLACES: "1", SHIKIGAMI_UPGRADE_LATEST_URL: server.url.href, SHIKIGAMI_UPGRADE_INSTALLER: "/nowhere" };
 });
 const how = () => ({ env, log: (s: string) => { said.push(s); }, err: (s: string) => { said.push(s); }, lang: "en" as const, wait: 0 });
