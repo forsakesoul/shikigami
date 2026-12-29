@@ -175,7 +175,7 @@ func TestUpdateShots(t *testing.T) {
 	for _, tag := range words.Tags {
 		for _, dark := range []bool{false, true} {
 			for name, u := range map[string]Updates{
-				"ready": {Auto: true, Found: "0.22.0", Ready: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
+				"ready": {Auto: true, Found: "0.22.0", Ready: true, Brew: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
 			} {
 				b := open(t, demo.Normal, pageHome)
 				b.d.Speak(tag)
