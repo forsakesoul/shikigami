@@ -207,7 +207,7 @@ func (m *Model) signingIn() {
 		ui.Text(func() string { return t.SigningIn(now().Name) }).Style(strong)
 		ui.Text(t.SigningInSub).Style(small)
 		ui.Show(func() bool { return now().Trouble != "" }, func() {
-			ui.Text(func() string { return t.Because(now().Trouble) }).Style(small, s.TextColor(amber))
+			ui.Text(func() string { return m.ai(t.Because(now().Trouble)) }).Style(small, s.TextColor(amber))
 		})
 		ui.Row().Style(s.Gap(8), s.Margin(8, 0, 0, 0)).Children(func() {
 			busy := func() bool { return m.locked.Get() || now().Checking }
@@ -257,9 +257,9 @@ func (m *Model) account(id string) {
 				ui.Text(func() string {
 					a := now()
 					if a.Stopped {
-						return t.Stopped(t.Because(a.Trouble))
+						return t.Stopped(m.ai(t.Because(a.Trouble)))
 					}
-					return t.Because(a.Trouble)
+					return m.ai(t.Because(a.Trouble))
 				}).Style(small, s.TextColor(amber))
 			})
 			ui.Show(func() bool { a := now(); return a.On && !a.Stopped && !a.Next.IsZero() }, func() {
@@ -376,11 +376,11 @@ func (m *Model) comment(c desk.Comment) {
 							x := now()
 							switch {
 							case x.Trouble != "":
-								return t.NotSent(t.Because(x.Trouble))
+								return t.NotSent(m.ai(t.Because(x.Trouble)))
 							case x.Drafting:
 								return t.Drafting
 							}
-							return t.NoDraft[x.Why]
+							return m.ai(t.NoDraft[x.Why])
 						}).Style(small, s.TextColor(func() s.Color {
 							if now().Trouble != "" {
 								return amber

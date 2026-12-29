@@ -82,11 +82,11 @@ func (m *Model) findings() {
 		ui.Row().Style(s.Padding(12, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.Align(s.Start), s.NoShrink(true)).Children(func() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true), s.Margin(1, 0, 0, 0))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(8)).Children(func() {
-				ui.Text(t.Because(why)).Style(small, s.TextColor(s.Palette.Text))
+				ui.Text(func() string { return m.ai(t.Because(why)) }).Style(small, s.TextColor(s.Palette.Text))
 				if ask != "" {
 					ui.Row().Style(s.Gap(10)).Children(func() {
-						ui.Text(ask).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
-						button(t.CopyAsk, icons.Copy, plain, func() { m.copy(ask) })
+						ui.Text(func() string { return m.ai(ask) }).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
+						button(t.CopyAsk, icons.Copy, plain, func() { m.copy(ui.Untrack(func() string { return m.ai(ask) })) })
 					})
 				}
 			})

@@ -79,9 +79,11 @@ type Model struct {
 	look   context.CancelFunc
 
 	question *ui.Signal[*desk.Question]
-	sending  *ui.Signal[bool]
-	agreed   bool // the question closed because it was agreed to
-	finding  *command.State
+	// wanting is what waits for the user to choose an AI.
+	wanting *ui.Signal[*desk.Action]
+	sending *ui.Signal[bool]
+	agreed  bool // the question closed because it was agreed to
+	finding *command.State
 
 	// Look chosen in the settings: 0 the system's, 1 light, 2 dark.
 	Appearance *ui.Signal[int]
@@ -125,7 +127,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
-		question: ui.NewSignal[*desk.Question](nil), sending: ui.NewSignal(false), finding: command.NewState(),
+		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), sending: ui.NewSignal(false), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
@@ -312,6 +314,9 @@ func (m *Model) done(a desk.Action) {
 	fn := m.T.Done[a.Do]
 	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }
+	}
+	if a.Do == desk.UseAI {
+		fn = func(string) string { return m.T.AI.Changed }
 	}
 	if fn == nil {
 		return

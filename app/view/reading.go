@@ -40,10 +40,9 @@ func (w *webbing) reading() {
 	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		ui.DynamicOn(now, func(x stand) {
 			switch {
-			case !x.on:
-				w.readAll()
+			case !x.on: // meet() offers it
 			case x.trouble != "":
-				say(func() string { return t.Troubles[x.trouble] }, true)
+				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
 				if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
 					button(w.T.FaultFix[desk.Fault(x.trouble)], nil, plain, do(desk.Retry)).Disabled(w.locked)
 				} else {
@@ -62,9 +61,8 @@ func (w *webbing) reading() {
 				button(t.ReadOn, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 			}
 		})
+		ui.Show(func() bool {
+			return w.snap.Get().Learning.On && w.peopleTab.Get() != 4 && w.friendly() && len(w.studied()) == 0
+		}, func() { button(t.MeetWeChat, nil, plain, w.toLearning) })
 	})
-}
-
-func (w *webbing) readAll() {
-	button(w.T.Net.ReadAll, nil, primary, func() { w.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }).Disabled(w.locked)
 }

@@ -42,6 +42,7 @@ import { appOf, keyOf } from "./people.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
+import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, type FoundAi } from "../../ai.ts";
 import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
@@ -69,7 +70,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -116,6 +117,8 @@ export interface Deps {
   accounts?: Accounts;
   round?: MailRound;
   dates?: DatesPage;
+  /** The AIs on this computer. */
+  ais?: () => FoundAi[];
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -233,7 +236,7 @@ export class AppSession {
   }
   /** Looks for a few pictures, for the app's own window only. */
   async lookAtFaces(): Promise<void> {
-    if (!this.withPeople || !this.desk.plan() || !learning(this.desk).on || !(await this.deps.mayAct())) return;
+    if (!this.withPeople || !this.desk.plan() || !(await this.deps.mayAct())) return;
     const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
     const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { accounts: { key: string; name: string }[] }[];
     // Those the user talks to come first, as they are sorted.
@@ -241,7 +244,7 @@ export class AppSession {
     const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
-    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => learning(this.desk).on, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
+    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
@@ -257,7 +260,11 @@ export class AppSession {
   private async study(key: string, on: boolean): Promise<object> {
     const wechat = this.desk.others.find((d) => d.app === "wechat");
     if (!key.startsWith("wechat:") || (on && !wechat)) throw new Refused("gone");
-    const name = this.people.name(key), id = key.slice(7);
+    const id = key.slice(7);
+    let name: string | undefined;
+    // Not noted yet, but shown by find() in the app.
+    try { name = this.people.name(key); } catch { name = [...this.found].flatMap(([k, f]) => (k.startsWith("wechat person") ? f.items : [])).find((t) => t.chat === id)?.name; }
+    if (name === undefined) throw new Refused("gone");
     // Only the name is known: it has to be exactly one contact.
     let chat = id;
     if (on && id.startsWith("@")) try { chat = (await wechat!.api.resolve("person", name)).chat; } catch { throw new Refused("failed"); }
@@ -317,6 +324,8 @@ export class AppSession {
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
+      if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
@@ -332,6 +341,25 @@ export class AppSession {
       const { parts, name, detail } = this.parts(wish);
       return this.carryOut(parts, name, detail);
     });
+  }
+  private ais?: FoundAi[];
+  lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  /** Which AI there is, and which one gets the next text. */
+  private ai() {
+    if (!this.ais) return undefined;
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais);
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais };
+  }
+  /** The user names the AI. What rested because of the other one goes on. */
+  private async useAi(id: string, model: string): Promise<undefined> {
+    this.lookAtAis();
+    const to = this.ais?.find((x) => x.id === id && x.ready);
+    if (!to || (to.models && !to.models.includes(model))) throw new Refused("gone");
+    chooseAi(process.env, { id: to.id, ...(to.models ? { model } : {}) });
+    const k = learning(this.desk);
+    if (k.on && k.trouble) await this.carryOut([{ desk: this.desk, act: { do: "know", what: "again" } }]);
+    this.changed();
+    return undefined;
   }
   /** The user's own words to a question without hurry. They read all of it, so there is no second one. */
   private reply(id: string, said: string): undefined {
@@ -797,6 +825,7 @@ export class AppSession {
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
+      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
@@ -853,7 +882,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const desk = make(), s = new AppSession(desk, {
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates,
-    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(),
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
@@ -880,6 +909,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
       if (greeted) return push();
       greeted = true;
       await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {})]), Bun.sleep(5_000)]);
+      s.lookAtAis();
       try { s.state(); } catch { /* push() tells */ } // which sessions there are to look at
       const told = s.lookAtDoings();
       await Promise.race([told, Bun.sleep(1_500)]);

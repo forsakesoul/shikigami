@@ -1,0 +1,131 @@
+package view
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+// Nobody has to have Codex: the one that is there is asked, and before the
+// first learning the user chooses among them.
+func TestChooseAI(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	ai := func() *desk.AI { return b.m.snap.Peek().AI }
+	b.alter(func(x *desk.Snapshot) { x.Learning = desk.Learning{} })
+	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
+	b.settle()
+	b.has("从飞书聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
+	b.click("Ollama")
+	b.has("qwen3:14b")
+	b.click("开始学习")
+	if x := ai(); x.On != "ollama" || x.Model != "qwen3:14b" || !x.Chosen {
+		t.Errorf("%+v", x)
+	}
+	if !b.m.snap.Peek().Learning.On {
+		t.Error("does not learn")
+	}
+}
+
+// WeChat has no question of its own: the choice comes first, once.
+func TestChooseAIForWeChat(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.click(b.m.T.Net.Sources)
+	learns := func() int { return len(b.m.studied()) }
+	had := learns()
+	var off string
+	for _, k := range b.m.web().People {
+		for _, x := range k.Sides {
+			if x.Learn != nil && !x.Learn.On && off == "" {
+				off = x.Key
+			}
+		}
+	}
+	begin := func() { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: off, Text: "on"}); b.settle() }
+	begin()
+	b.has("用哪个 AI 来学习？")
+	b.click(b.m.T.Cancel)
+	if learns() != had {
+		t.Error("learns after a no")
+	}
+	begin()
+	b.click(b.m.T.AI.Use)
+	if x := b.m.snap.Peek().AI; learns() != had+1 || !x.Chosen || x.On != "claude" {
+		t.Error(learns(), x)
+	}
+	b.m.note(desk.Action{Do: desk.NoteLearn, ID: off, Text: "off"})
+	b.settle()
+	begin()
+	if b.tt.HasText("用哪个 AI 来学习？") || learns() != had+1 {
+		t.Error("asks twice")
+	}
+}
+
+func TestNoAI(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
+	b.settle()
+	b.alter(func(x *desk.Snapshot) { x.AI = &desk.AI{} })
+	b.settle()
+	b.has(b.m.T.AI.None, b.m.T.AI.Again)
+}
+
+// A name stands wherever a text has a place for one.
+func TestNamed(t *testing.T) {
+	for _, tag := range words.Tags {
+		w := words.For(tag)
+		for _, x := range []string{w.Net.Troubles["quota"], w.Round.Because("signin"), w.Dates.Because("quota"), w.Douyin.NoDraft["start"], w.Reasons[desk.ReasonQuota]} {
+			if !strings.Contains(x, "{AI}") || !strings.Contains(words.Named(x, "Pi"), "Pi") || strings.Contains(words.Named(x, ""), "{") {
+				t.Errorf("%s: %q", tag, x)
+			}
+		}
+	}
+}
+
+// TestAIShots draws the choice when SHOTS names a folder.
+func TestAIShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip("SHOTS is not set")
+	}
+	for _, x := range []struct {
+		name, lang, page string
+		dark             bool
+		do               func(b *bench)
+	}{
+		{"ai-lark", "zh-Hans", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
+		{"ai-wechat", "zh-Hans", pagePeople, true, func(b *bench) { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: "x", Text: "on"}) }},
+		{"ai-es", "es", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
+		{"ai-settings", "zh-Hans", pageSettings, false, func(b *bench) {}},
+	} {
+		b := open(t, demo.Normal, x.page)
+		b.d.Speak(x.lang)
+		b.m.Speak(words.For(x.lang))
+		b.settle()
+		b.tt = ui.NewTester(b.m.Main, 1080, 760)
+		b.tt.SetDark(x.dark)
+		x.do(b)
+		b.settle()
+		if x.name == "ai-lark" {
+			b.click("Ollama")
+		}
+		if x.page == pageSettings {
+			b.tt = ui.NewTester(b.m.Main, 1080, 2000)
+		}
+		b.tt.Advance(time.Second)
+		f, err := os.Create(filepath.Join(dir, x.name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = png.Encode(f, b.tt.Image())
+		_ = f.Close()
+	}
+}

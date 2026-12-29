@@ -202,6 +202,8 @@ while [ $# -gt 1 ]; do [ "$1" = --output-schema ] && cp "$2" "${dir}/schema"; sh
 echo '{"type":"item.completed","item":{"type":"agent_message","text":"hi"}}'
 echo '{"type":"turn.completed"}'
 `, { mode: 0o755 });
+  mkdirSync(join(dir, ".codex"), { recursive: true });
+  writeFileSync(join(dir, ".codex", "auth.json"), '{"made":"up"}');
   const own = { ...env, HOME: dir, CODEX_HOME: "", PATH: join(dir, "bin") + ":" + env.PATH }, runs = confinedRuns(() => own), ask = asking(runs);
   expect(await ask("the secret mail", { type: "object" }, new AbortController().signal)).toEqual({ ok: true, text: "hi" });
   const args = readFileSync(join(dir, "args"), "utf8");

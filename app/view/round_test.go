@@ -57,7 +57,7 @@ func TestRoundStops(t *testing.T) {
 // sentence to copy instead of a command to type.
 func TestRoundTroubles(t *testing.T) {
 	b := open(t, demo.Offline, pageMail)
-	b.has("Codex 的额度用完了。等额度恢复以后再点一次，看过的不会重看。")
+	b.has("Claude Code 的额度用完了。等额度恢复以后再点一次，看过的不会重看。")
 	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
 		w := words.For(lang).Round
 		for _, why := range []string{"no_cli", "no_account", "unread", "service", "cut", "start", "old", "signin", "model", "quota", "slow", "failed"} {
