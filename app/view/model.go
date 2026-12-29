@@ -33,6 +33,7 @@ const (
 	pageSessions = "sessions"
 	pageMail     = "mail"
 	pageDouyin   = "douyin"
+	pageWeCom    = "wecom"
 	pagePeople   = "people"
 	pageDates    = "dates"
 	pageHandover = "handover"

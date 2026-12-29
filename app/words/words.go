@@ -54,6 +54,7 @@ type Text struct {
 	Apps     Apps
 	First    First
 	Douyin   Site
+	WeCom    WeCom
 	Net      Net
 	AI       AI
 

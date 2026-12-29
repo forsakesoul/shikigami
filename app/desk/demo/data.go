@@ -36,6 +36,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		s.Apps[1].State = "missing"
 	}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
+	s.WeCom = wecom(now)
 	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
 	s.Tools = tools(scene, lang)
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}

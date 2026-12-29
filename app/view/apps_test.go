@@ -132,7 +132,7 @@ func TestAppOrder(t *testing.T) {
 			x.Apps = []desk.Connection{{App: "new"}, {App: desk.Lark}, {App: "slack"}, {App: desk.DingTalk}, {App: desk.WeChat}}
 		})
 		var got []string
-		for _, c := range b.m.listed() {
+		for _, c := range b.m.listed(false) {
 			got = append(got, string(c.App))
 		}
 		if strings.Join(got, " ") != want {

@@ -67,6 +67,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.mail()
 						case pageDouyin:
 							m.douyin()
+						case pageWeCom:
+							m.wecom()
 						case pagePeople:
 							m.people()
 						case pageDates:
@@ -135,6 +137,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 			ui.SidebarItem(pageSessions, icons.SquareTerminal, t.Sessions2)
 			ui.Show(func() bool { return m.snap.Get().Mail != nil }, func() { ui.SidebarItem(pageMail, icons.Mail, t.Mail) })
 			ui.Show(m.showsSite, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
+			ui.Show(m.showsRelay, func() { ui.SidebarItem(pageWeCom, icons.MessageCircle, t.WeCom.Name) })
 			ui.SidebarItem(pagePeople, icons.Users, t.People)
 			ui.Show(func() bool { return m.snap.Get().Dates != nil }, func() { ui.SidebarItem(pageDates, icons.CalendarDays, t.Dates.Title) })
 			ui.Show(func() bool { return m.snap.Get().Tools != nil }, func() { ui.SidebarItem(pageTools, icons.Blocks, t.Tools.Title) })
@@ -367,6 +370,9 @@ func (m *Model) palette() {
 		}
 		if x.Douyin != nil {
 			add("p7", t.Douyin.Name, "", func() { m.Go(pageDouyin) }, key(ui.Key6))
+		}
+		if x.WeCom != nil {
+			add("p12", m.wecomName(), "", func() { m.Go(pageWeCom) })
 		}
 		if x.Dates != nil {
 			add("p9", t.Dates.Title, "", func() { m.Go(pageDates) }, key(ui.Key8))

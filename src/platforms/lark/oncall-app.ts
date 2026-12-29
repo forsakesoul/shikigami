@@ -80,7 +80,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
-  "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
+  "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -162,6 +162,8 @@ export interface Deps {
   /** The sessions that Claude Code's own check stopped. */
   blocked?: () => Seen["blocked"];
   accounts?: Accounts;
+  /** What waits in WeCom, for the page of it. */
+  wecom?: Accounts;
   round?: MailRound;
   dates?: DatesPage;
   /** Where every chat app stands; asks their programs. */
@@ -497,7 +499,8 @@ export class AppSession {
       if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
       if (verb.startsWith("ho-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(await handoverAct(this.desk, verb, wish.id, text(a.text, 3_000), this.deps.now)); }
       if (verb.startsWith("dt-")) return this.date(verb, wish.id, text(a.text, 1_000));
-      if (verb.startsWith("dy-")) return this.account(verb, wish.id, text(a.text, 1_000));
+      if (verb.startsWith("dy-")) return this.account(this.deps.accounts, verb, wish.id, text(a.text, 1_000));
+      if (verb.startsWith("wc-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.wecom, verb, wish.id, "");
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
         this.changed();
@@ -656,8 +659,7 @@ export class AppSession {
       })),
     };
   }
-  private async account(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
-    const work = this.deps.accounts;
+  private async account(work: Accounts | undefined, verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!work) throw new Refused("unknown");
     return this.settle(await work.act(verb, id, words, () => this.changed()));
   }
@@ -1060,7 +1062,7 @@ export class AppSession {
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: a.message_for.title ?? this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
@@ -1111,7 +1113,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1124,7 +1126,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
     ...(box ? { tools: box } : {}), ...(join && !trying ? { join: join(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;

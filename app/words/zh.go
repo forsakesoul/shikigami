@@ -59,6 +59,7 @@ var zh = Text{
 	},
 	Open: "打开", OpenAgain: "重新打开", Follows: named("跟进「%s」"),
 	Douyin: douyinZh,
+	WeCom:  wecomZh,
 	Net:    netZh,
 	Round:  roundZh,
 	Board:  boardZh,

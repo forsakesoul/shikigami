@@ -59,6 +59,34 @@ WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat datab
 - A reply counts when it quotes your message. `--wide` takes every message in the chat.
 - There is no `reply` and no `watch` by id: history is read per chat.
 
+## WeCom
+
+Beta, for the Mac, and off until you turn it on. WeCom can pass on your messages to WeChat with its own WeChat plugin. Shikigami reads them there, reminds you and drafts a reply. **You send it yourself in WeCom.** Shikigami has no way to send there and never operates the WeCom app, since WeCom restricts accounts that are automated. This is a reminder with a draft and not on-call.
+
+You need wechat-use, set up as for [WeChat](#wechat), in a version that reads messages from WeCom. Follow your company's WeChat plugin with that WeChat, then set two switches:
+
+1. You: in WeCom's notification settings, turn off "Receive messages only in WeCom".
+2. Your company's admin: in the WeChat plugin settings of the admin console, allow members to receive chat messages in WeChat. With reminders only, there is no text to read.
+
+Turn it on in the Mac app under **Settings > Chat apps > WeCom**. Its page shows what waits, each with a draft that you can change. **Copy and open WeCom** puts it on the clipboard and shows WeCom; paste it and send. Or in a terminal:
+
+```sh
+shikigami wecom on                     # off stops it and deletes the messages kept here
+shikigami wecom groups
+shikigami wecom cover group "Build"    # drafts for this group; take back "Build" ends it
+shikigami wecom waiting                # what waits, with drafts
+shikigami wecom done 1
+```
+
+- All direct chats count. Groups are chosen one by one, and a group shows up only when somebody seems to need you.
+- WeChat may not show what you answered in WeCom, so something you have dealt with can still be listed. Press **Done**. What you copied goes away after an hour.
+- A draft passes the same checks as other drafts. Pictures and files are named, not read.
+- "Pause everything" stops this too. Messages and drafts stay on this Mac, in `wecom/waiting.json` of the `ocs` directory, for a week at most.
+- Company-wide groups of more than 2,000 people are not passed on by WeCom. Customers and external groups are not supported.
+- It is not on the paired phone yet, and the daily report leaves it out.
+
+**Not tried with a real account.** It was built and tested with made-up messages. Not known yet: how messages of the plugin can be told from others in WeChat, whether they arrive while WeCom is open on a computer, and whether your own answers show. Until wechat-use can recognise them it finds none. If both switches are set and nothing comes, please say so in [#221](https://github.com/leeguooooo/shikigami/issues/221), without any chat content.
+
 ## Slack
 
 Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats and, if you allow it, mentions in channels, as a beta.
