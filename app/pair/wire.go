@@ -77,6 +77,7 @@ func sift(line []byte) (on, answer []byte) {
 		Do       string          `json:"do"`
 		Protocol json.RawMessage `json:"protocol"`
 		Locale   string          `json:"locale"`
+		Apps     []string        `json:"apps"`
 		App      string          `json:"app"`
 		Scope    string          `json:"scope"`
 		Query    string          `json:"query"`
@@ -108,6 +109,9 @@ func sift(line []byte) (on, answer []byte) {
 		return nil, []byte(`{"event":"pong"}`)
 	case "hello":
 		out["protocol"], out["locale"] = m.Protocol, m.Locale
+		if m.Apps != nil {
+			out["apps"] = m.Apps // those the phone can show
+		}
 	case "find":
 		out["app"], out["scope"], out["query"] = m.App, m.Scope, m.Query
 	case "daily":
