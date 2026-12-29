@@ -58,6 +58,7 @@ export function cleanEnvironment(env: NodeJS.ProcessEnv, sender: string): NodeJS
 
 /** Text the shared commands print. Lark has its own (src/platforms/lark/i18n.ts); others use src/i18n-wake.ts. */
 export interface WakeText extends NoteText {
+  reaction: NonNullable<NoteText["reaction"]>;
   usage: string;
   windows: string;
   noCli: string;
@@ -120,6 +121,7 @@ export interface Ears {
 /** What a platform adds to the shared wake commands. */
 export interface WakeCli {
   platform: ChatPlatform;
+  allowReaction?: import("./wake.ts").PollDeps["allowReaction"];
   allowWatch?: import("./wake.ts").PollDeps["allowWatch"];
   patient?: import("./wake.ts").PollDeps["patient"];
   aside?: import("./wake.ts").PollDeps["aside"];
@@ -644,7 +646,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
-    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, reaction: L.reaction };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     let lastActive = Date.now();
     let idsAt = Date.now();
@@ -663,7 +665,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (began - idsAt > own.again) { own = knownIds(own.ids, await cli.selfIds(run)); idsAt = began; }
         try {
           const report = await pollOnce({
-            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), rest: ears && ((chat, read) => ears.rest(chat, read)), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
+            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, allowReaction: cli.allowReaction, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), rest: ears && ((chat, read) => ears.rest(chat, read)), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
             topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
             text,
             deliver,

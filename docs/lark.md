@@ -56,6 +56,16 @@ The agent decides; nobody has to tell it to.
 - **Stop.** Every wake ends with `shikigami lark unwatch <origin>` for when the agent has what it needed.
   `--once` (on `send`, `reply`, `watch`) ends the watch after the first reply is handed over, for a
   question one answer settles. Otherwise a watch ends 24 h after the last reply (at most 7 days).
+- **Reactions.** An emoji someone else puts on a watched message (DONE, for example) wakes you too, with who
+  and which emoji. It does not count as the reply: a `--once` watch stays, and the watch is not extended.
+  Reactions come with the message lookup the poller makes anyway (about every 20 s), so they add no calls;
+  one added and removed between two reads is never seen. Once a thread is known, the poller normally stops
+  fetching that message. A new or pending reaction can then only wake you if a later lookup returns the message
+  again, for example as the parent of another watched message. Replies in the thread wake you as before.
+  While a chat is paused or handed back on call, its reactions wait, within the same limit.
+  On a message sent as the bot, your own emoji wakes you too. When the watching session is closed and no
+  session takes it over, its reactions wait until it is back, as long as the watch is still valid and the emoji
+  still there; they do not go to its inbox and you are not told.
 
 Where the reminder comes from, per host:
 
@@ -200,8 +210,8 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
   a newer build replaces it with `launchctl kickstart -k` / `systemctl restart`, never by unloading the login item,
   and concurrent `shikigami lark` commands take turns doing so; `shikigami lark status` warns when the login item is not loaded)
   (`shikigami lark serve`, log in
-  `$OCS_HOME/lark/poller.log`). Each round it looks up registered messages with `+messages-mget`
-  (position and thread), lists each watched chat once with `+chat-messages-list` from the last seen
+  `$OCS_HOME/lark/poller.log`). Each round it looks up registered messages that lack a position or a thread
+  with `+messages-mget` (which also returns their reactions), lists each watched chat once with `+chat-messages-list` from the last seen
   `message_position`, and lists each thread with `+threads-messages-list`. Replies made "in thread"
   never show up in the main chat listing, so threads are read separately. When a listing has more
   pages than one round reads, the next round continues from the newest message read. It exits after 30 minutes
