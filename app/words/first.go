@@ -16,6 +16,8 @@ type First struct {
 	Speak, SpeakSub, Asleep, AsleepSub      string
 	Icon, IconSub, Here, HereSub            string
 	Back, Next, Skip, Later, Finish, Open   string
+	// AskTrial is said of a chat that is taken on while only drafts are written.
+	AskTrial string
 }
 
 var firstZh = First{
@@ -39,6 +41,7 @@ var firstZh = First{
 	Icon: "图标在屏幕右上角", IconSub: "在那里全部暂停，或者打开这个窗口",
 	Here: "人不在 Mac 前时收不到提醒", HereSub: "要你定的事会留着等你回来。连上飞书后，离开时会发到飞书",
 	Back: "上一步", Next: "下一步", Skip: "先跳过", Later: "以后再说", Finish: "完成", Open: "打开总览",
+	AskTrial: "现在是试写：新消息来了只写草稿给你看，不会发出去。",
 }
 
 var firstEn = First{
@@ -62,6 +65,7 @@ var firstEn = First{
 	Icon: "The icon is at the top right of the screen", IconSub: "Pause everything there, or open this window",
 	Here: "No reminders away from this Mac", HereSub: "What needs your decision waits for you. With Lark connected, it reaches you there",
 	Back: "Back", Next: "Next", Skip: "Skip", Later: "Later", Finish: "Finish", Open: "Open the overview",
+	AskTrial: "You are on trial: for new messages it only shows you a draft and sends nothing.",
 }
 
 var firstJa = First{
@@ -85,6 +89,7 @@ var firstJa = First{
 	Icon: "アイコンは画面の右上にあります", IconSub: "そこからすべて一時停止したり、このウィンドウを開いたりできます",
 	Here: "Mac から離れると通知は届きません", HereSub: "判断が必要なことは、戻るまで残ります。Lark を接続すると、離席中は Lark に届きます",
 	Back: "戻る", Next: "次へ", Skip: "スキップ", Later: "あとで", Finish: "完了", Open: "概要を開く",
+	AskTrial: "今は試し書き中です。新着には下書きを見せるだけで、送信しません。",
 }
 
 var firstEs = First{
@@ -108,4 +113,5 @@ var firstEs = First{
 	Icon: "El icono está arriba a la derecha", IconSub: "Páusalo todo desde ahí o abre esta ventana",
 	Here: "Lejos de este Mac no llegan avisos", HereSub: "Lo que debes decidir te espera. Con Lark conectado, te llega allí",
 	Back: "Atrás", Next: "Siguiente", Skip: "Omitir", Later: "Más tarde", Finish: "Terminar", Open: "Abrir el resumen",
+	AskTrial: "Estás en prueba: ante un mensaje nuevo solo te enseña un borrador y no envía nada.",
 }

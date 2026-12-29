@@ -54,11 +54,30 @@ func TestWeChatRisk(t *testing.T) {
 	w := b.m.T.First
 	b.click(w.Start)
 	b.settle()
-	see := b.tt.Click(b.m.T.Apps.See + " " + b.m.T.Net.Apps["wechat"])
-	if see == nil {
+	shut := func() bool {
+		x, ok := b.tt.AccessNamed(b.m.T.Apps.See + " " + b.m.T.Net.Apps["wechat"])
+		if !ok {
+			t.Fatal("no way to WeChat")
+		}
+		return x.Disabled
+	}
+	if !shut() {
 		t.Error("opens without the tick")
 	}
 	b.click(w.RiskYes)
+	if shut() {
+		t.Error("stays shut")
+	}
+}
+
+// While only drafts are written, nothing says that replies go out.
+func TestCoverOnTrial(t *testing.T) {
+	b := open(t, demo.Trial, pageChats)
+	b.click("接管 苏木")
+	b.has(b.m.T.First.AskTrial)
+	if x := b.m.T.Ask[desk.Cover].Body(desk.Lark); b.tt.HasText(x) {
+		t.Errorf("says %q", x)
+	}
 }
 
 // Nobody else sees any of it.

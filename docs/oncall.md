@@ -101,7 +101,7 @@ The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON
 
 On a Mac, installing Shikigami anew with the command brings the app too and opens it. `SHIKIGAMI_INSTALL_APP=0` leaves it out. Over ssh, in CI and with an upgrade it does not come. If on-call runs without the app, Shikigami mentions the app once. `shikigami app install` installs it at any time, and `shikigami app no` keeps it from being mentioned.
 
-**Settings > Chat apps** shows Lark and WeChat: whether each is connected and how many chats it covers. When Lark CLI is installed, one button signs in and the next click connects it. For what is missing it opens this page. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
+**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button installs its command line if it is missing and signs in, both in Terminal, and the next click connects it. For WeChat and DingTalk the button opens the guide. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
