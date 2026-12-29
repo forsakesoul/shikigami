@@ -2,7 +2,9 @@ package link
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"testing"
 	"time"
 
@@ -71,6 +73,9 @@ func TestBehindOnce(t *testing.T) {
 // The user's click runs shikigami's own upgrade. That another one is under way
 // is no failure.
 func TestUpdate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script plays shikigami")
+	}
 	dir := t.TempDir()
 	c := New()
 	for code, ok := range map[string]bool{"0": true, "75": true, "2": false} {
@@ -95,7 +100,7 @@ func TestHome(t *testing.T) {
 		t.Error(got)
 	}
 	c.Locate = func() (Command, error) { return Command{Env: []string{"PATH=/bin"}}, nil }
-	if home, _ := os.UserHomeDir(); c.Home() != home+"/.shikigami" {
+	if home, _ := os.UserHomeDir(); c.Home() != filepath.Join(home, ".shikigami") {
 		t.Error(c.Home())
 	}
 }

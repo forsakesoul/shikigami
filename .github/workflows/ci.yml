@@ -54,4 +54,4 @@ jobs:
       - run: bun test/windows/oncall.ts out 99.0.0
       - run: ./test/windows/standard-user.ps1 -Built out
       # Most other tests use shell scripts as doubles and run on Linux only.
-      - run: bun test test/oncall-task.test.ts
+      - run: bun test test/oncall-task.test.ts test/presence.test.ts

@@ -21,7 +21,7 @@ Sessions that stand at a permission prompt or a question of the agent come first
 | Is open in Rex | Rex switches to its tab. |
 | Is open in tmux or another terminal | You are told where, and the program comes to the front. It is never opened a second time. |
 | Is closed | It opens again as the same conversation, in the directory it was started in. The new tab goes into the Rex window that has a tab in the same directory, else in the same project, else into a new one with the project's name. |
-| Is closed, and there is no Rex | It opens in a window of a tmux you are attached to, else in Terminal. |
+| Is closed, and there is no Rex | It opens in a window of a tmux you are attached to, else in Terminal. On Windows in a new tab of Windows Terminal, else in a PowerShell window. |
 | Was started in a directory that is gone, such as a deleted worktree | Nothing opens, and you are told which directory it was. |
 
 A session starts with the options it had before, if Shikigami saw it running. If it did not, the session gets the usual options and you are told so. If one of its options is not known to this version, nothing opens until you add `--plain` for the usual options.
@@ -74,7 +74,7 @@ What is put away is in `~/.ocs/lark/put-away.json`; `put-away.log` beside it has
 
 ## Limits
 
-- macOS and Linux. Opening in a new tab needs Rex, tmux or the Mac's Terminal.
+- macOS, Linux and Windows. A new tab needs Rex, tmux, the Mac's own Terminal or a terminal of Windows. While any Codex is open on Windows, it cannot be told which conversation it has, so closed Codex sessions are not opened.
 - Codex does not tell whether a session is working, so the app always asks before it closes one. Shikigami does not store the full Codex command line.
 - When you reopen a group session in the Mac app or run `shikigami open`, Shikigami checks the permission profile recorded in the last Codex turn. It passes `-p <name>` only if the matching local `<name>.config.toml` defines that permission profile and makes it the default. Otherwise Codex resolves the saved permissions itself.
 - Sessions open in the Claude or Codex desktop app are listed. Close them there.

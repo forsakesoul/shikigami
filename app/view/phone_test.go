@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -87,6 +88,9 @@ func TestPhoneWaiting(t *testing.T) {
 }
 
 func TestPhoneSwitches(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no phone has its fonts, which move what is tapped here")
+	}
 	b := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
 	b.click("全部暂停")
 	if !b.m.snap.Peek().Paused {
