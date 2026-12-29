@@ -74,6 +74,8 @@ export abstract class TalkApi implements DeskApi {
   /** Fails where the user's own messages cannot be told from others yet. */
   protected async sureOfSelf(): Promise<void> {}
   protected abstract deliver(chat: string, peer: string, text: string, id: string, approved?: boolean): Promise<string | null>;
+  /** Is this a chat of two? Nothing goes to one without the person it is meant for. */
+  direct(_chat: string): boolean { return true; }
   /** What an app remembers of the last account besides the pages. */
   protected forget(): void {}
 
@@ -117,7 +119,7 @@ export abstract class TalkApi implements DeskApi {
 
   /** Chats in which the user wrote. */
   private known = new Map<string, true>();
-  private async talked(t: Target): Promise<boolean> {
+  async talked(t: Target): Promise<boolean> {
     if (!this.known.has(t.chat) && (await this.page(t.chat, t.peer)).messages.some((m) => m.sender?.id === this.owner)) this.known.set(t.chat, true);
     return this.known.has(t.chat);
   }
@@ -145,15 +147,15 @@ export abstract class TalkApi implements DeskApi {
     if (this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
   }
   async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<string | null> {
-    if (t.scope !== "person" || !t.peer) throw Error("Unknown recipient");
+    if (t.scope === "person" ? !t.peer : this.direct(t.chat)) throw Error("Unknown recipient");
     await guard();
     mark();
-    return this.deliver(t.chat, t.peer, body, id, approved);
+    return this.deliver(t.chat, t.peer ?? "", body, id, approved);
   }
   async say(chat: string, text: string, person?: string): Promise<void> {
-    if (!person) throw Error("Unknown recipient");
+    if (!person && this.direct(chat)) throw Error("Unknown recipient");
     if (!this.owner || this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
-    await this.deliver(chat, person, text, randomUUID());
+    await this.deliver(chat, person ?? "", text, randomUUID());
   }
   /** Something went out: the chat is read anew until it shows. */
   protected went(chat: string): void { this.hot.set(chat, this.now() + SENT_MS); }
@@ -195,34 +197,34 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   private met(): Target[] { return [...Object.values((this.plan()?.targets ?? {}) as Record<string, Target>), ...this.rooms().map((r) => r.target)]; }
   /** What on-call sent here in that time, by its own record: nothing is asked of the app, and the text is not in it. */
   counted(main: Desk, from: number, to: number): Word[] {
-    return this.went().filter((x) => x.at >= from && x.at < to).map((x) => ({ app: this.app, chat: x.chat, where: x.name, direct: true, id: x.id, at: x.at, who: keyOf(this.app, x.peer), name: x.name, text: "", mine: true, agent: true, ...this.circle(main, x.peer) }));
+    return this.went().filter((x) => x.at >= from && x.at < to).map((x) => ({ app: this.app, chat: x.chat, where: x.name, direct: this.api.direct(x.chat), id: x.id, at: x.at, who: this.api.direct(x.chat) ? keyOf(this.app, x.peer) : "", name: x.name, text: "", mine: true, agent: true, ...this.circle(main, x.peer) }));
   }
   private circle(main: Desk, peer: string): { life?: true } { return peer !== "" && circleOf(main, keyOf(this.app, peer)) === "life" ? { life: true } : {}; }
-  /** For the daily report: the direct chats in which an AI sent something in that time, whole; or just these, whoever wrote there. */
+  /** For the daily report: the chats in which an AI sent something in that time, whole; or just these, whoever wrote there. */
   async said(main: Desk, from: number, to: number, only?: readonly string[]): Promise<Word[]> {
     if ((this.get("paused") ?? null) !== null) return [];
     const chats = new Map<string, { name: string; peer: string }>(), out: Word[] = [];
     for (const w of this.wake().watches) if (w.p2p) chats.set(w.chat, { name: "", peer: "" });
     for (const chat of sentTo(process.env, this.app, from, to)) chats.set(chat, { name: "", peer: "" });
     for (const x of this.went()) if (only || (x.at >= from && x.at < to)) chats.set(x.chat, x);
-    for (const t of this.met()) if (t.scope === "person") chats.set(t.chat, { name: t.name, peer: t.peer ?? "" });
+    for (const t of this.met()) if (!this.byThread(t) && (t.scope === "person" || t.in)) chats.set(t.chat, { name: t.name, peer: t.peer ?? "" });
     if (only) for (const chat of chats.keys()) if (!only.includes(chat)) chats.delete(chat);
     if (chats.size === 0) return [];
     if (!this.api.owner) this.ready();
     const ids = new Set(this.went().map((x) => x.id)), sent = new Map(this.api.sent().map((x) => [x.id, x.text])), log = readSent(process.env), by = sentBy(process.env);
     for (const [chat, at] of chats) {
       const rows = await this.api.during(chat, from, to, at.peer || undefined), other = rows.find((m) => m.sender?.id && m.sender.id !== this.api.owner)?.sender;
-      const peer = at.peer || other?.id || "", name = at.name || other?.name || "";
+      const direct = this.api.direct(chat), peer = direct ? at.peer || other?.id || "" : "", name = at.name || (direct ? other?.name ?? "" : "");
       const words = rows.flatMap((m): Word[] => {
         const time = messageTime(m), id = String(m.message_id), mine = m.sender?.id === this.api.owner, text = m.content ?? "";
         if (time === null || time < from || time >= to || m.msg_type !== "text" || text === "") return [];
         const session = mine ? by(id, text, time) : "", agent = mine && (ids.has(id) || (m as { marked?: true }).marked === true || session !== "" || log.has(id, text, time));
-        return [{ app: this.app, chat, where: name, direct: true, id, at: time, who: keyOf(this.app, peer), name, text, mine, agent, ...(session ? { by: session } : {}), ...this.circle(main, peer) }];
+        return [{ app: this.app, chat, where: name, direct, id, at: time, who: direct ? keyOf(this.app, peer) : mine ? "" : keyOf(this.app, m.sender?.id ?? ""), name: direct ? name : mine ? "" : m.sender?.name ?? "", text, mine, agent, ...(session ? { by: session } : {}), ...this.circle(main, peer) }];
       });
       // Not in what was read, for example while the app allows little: what went out is known here.
       for (const x of this.went()) {
         const text = x.chat === chat && x.at >= from && x.at < to && !words.some((w) => w.id === x.id) ? sent.get(x.id) : undefined;
-        if (text) words.push({ app: this.app, chat, where: name, direct: true, id: x.id, at: x.at, who: keyOf(this.app, peer), name, text, mine: true, agent: true, ...this.circle(main, peer) });
+        if (text) words.push({ app: this.app, chat, where: name, direct, id: x.id, at: x.at, who: direct ? keyOf(this.app, peer) : "", name: direct ? name : "", text, mine: true, agent: true, ...this.circle(main, peer) });
       }
       if (only || words.some((w) => w.agent)) out.push(...words);
     }
@@ -246,7 +248,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (p?.owner === owner) return;
     this.account = undefined;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went')");
+    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went','looked')");
     this.set("trial", true);
     this.set("untried", true);
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });

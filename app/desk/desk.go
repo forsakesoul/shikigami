@@ -599,7 +599,9 @@ type Service interface {
 // where it is deleted.
 type Place struct {
 	Link, Page string
-	Live       bool // messages arrive at once
+	Live       bool   // messages arrive at once
+	Wide       string // makes one that may also read channels
+	Channels   bool   // the one that is connected may
 }
 
 // Joined is what came of it.

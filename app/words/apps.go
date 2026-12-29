@@ -30,7 +30,7 @@ var (
 
 var appsZh = Apps{
 	Order:    inChina,
-	SlackOff: "没有连接。用你自己的 Slack 应用连接，目前只能接管私聊，先只写草稿，不发出去", SlackOn: "目前只能接管私聊", Manage: "管理", Join: joinZh,
+	SlackOff: "没有连接。用你自己的 Slack 应用连接，能接管私聊和频道里 @ 你的，先只写草稿，不发出去", SlackOn: "频道在「管理」里设置", Manage: "管理", Join: joinZh,
 	Title: "聊天软件", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
 	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
 	SignedOut: "登录过期了，新消息暂时没有人回", LarkOff: "没有连接。连上以后，人不在 Mac 旁边时也能在飞书收到提醒",
@@ -45,7 +45,7 @@ var appsZh = Apps{
 
 var appsEn = Apps{
 	Order:    abroad,
-	SlackOff: "Not connected. It connects with a Slack app of your own. Only direct chats can be covered so far, and at first replies are only drafted, not sent", SlackOn: "Direct chats only so far", Manage: "Manage", Join: joinEn,
+	SlackOff: "Not connected. It connects with a Slack app of your own. It covers direct chats and mentions in channels, and at first replies are only drafted, not sent", SlackOn: "Channels are set under Manage", Manage: "Manage", Join: joinEn,
 	Title: "Chat apps", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
 	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
 	SignedOut: "Signed out, so nobody answers new messages for now", LarkOff: "Not connected. With Lark, reminders reach you away from this Mac too",
@@ -60,7 +60,7 @@ var appsEn = Apps{
 
 var appsJa = Apps{
 	Order:    abroad,
-	SlackOff: "未接続です。自分の Slack アプリで接続します。対応できるのは今のところ個人チャットだけです。最初は下書きだけで、送信しません", SlackOn: "今のところ個人チャットだけです", Manage: "設定", Join: joinJa,
+	SlackOff: "未接続です。自分の Slack アプリで接続します。個人チャットと、チャンネルでのメンションに対応します。最初は下書きだけで、送信しません", SlackOn: "チャンネルは「設定」から追加できます", Manage: "設定", Join: joinJa,
 	Title: "チャットアプリ", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
 	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
 	SignedOut: "ログインが切れています。新着には返信していません", LarkOff: "未接続です。接続すると、Mac を離れていても Lark に通知が届きます",
@@ -75,7 +75,7 @@ var appsJa = Apps{
 
 var appsEs = Apps{
 	Order:    abroad,
-	SlackOff: "Sin conectar. Se conecta con una app de Slack tuya. Por ahora solo cubre chats directos y al principio solo escribe borradores, no los envía", SlackOn: "Por ahora solo chats directos", Manage: "Gestionar", Join: joinEs,
+	SlackOff: "Sin conectar. Se conecta con una app de Slack tuya. Cubre chats directos y menciones en canales, y al principio solo escribe borradores, no los envía", SlackOn: "Los canales se ajustan en Gestionar", Manage: "Gestionar", Join: joinEs,
 	Title: "Apps de chat", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
 	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
 	SignedOut: "Sesión cerrada: por ahora nadie responde los mensajes nuevos", LarkOff: "Sin conectar. Con Lark, los avisos te llegan también lejos del Mac",

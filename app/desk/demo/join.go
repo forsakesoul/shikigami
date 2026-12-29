@@ -14,7 +14,7 @@ func (d *Service) Where(ctx context.Context, app desk.App) (desk.Place, error) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return desk.Place{Link: "https://api.slack.com/apps", Page: "https://api.slack.com/apps", Live: d.live}, nil
+	return desk.Place{Link: "https://api.slack.com/apps", Page: "https://api.slack.com/apps", Live: d.live, Wide: "https://api.slack.com/apps"}, nil
 }
 
 // Join takes anything that begins like the key of the field. It goes nowhere.

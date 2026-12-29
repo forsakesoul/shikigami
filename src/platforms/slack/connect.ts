@@ -7,21 +7,23 @@ import { dirname, join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import { slackTokenPath } from "./chat.ts";
 
-/** What on-call in direct chats needs. Nothing about channels is asked for. */
+/** What on-call in direct chats needs. Nothing about channels is asked for unless the user wants it there too. */
 export const DIRECT_SCOPES = ["im:history", "im:read", "im:write", "users:read", "chat:write"] as const;
+/** For answering in channels where the user is mentioned. Slack has no permission for the mentions alone. */
+export const CHANNEL_SCOPES = ["channels:history", "channels:read", "groups:history", "groups:read"] as const;
 export const APPS_PAGE = "https://api.slack.com/apps";
 
 /** Opens Slack's page for a new app with all of it filled in. */
-export function manifestLink(): string {
+export function manifestLink(channels = false): string {
   const manifest = {
     display_information: { name: "Shikigami", description: "Answers for me, from my own computer" },
-    oauth_config: { scopes: { user: [...DIRECT_SCOPES] } },
-    settings: { event_subscriptions: { user_events: ["message.im"] }, org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false },
+    oauth_config: { scopes: { user: [...DIRECT_SCOPES, ...(channels ? CHANNEL_SCOPES : [])] } },
+    settings: { event_subscriptions: { user_events: ["message.im", ...(channels ? ["message.channels", "message.groups"] : [])] }, org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false },
   };
   return APPS_PAGE + "?new_app=1&manifest_json=" + encodeURIComponent(JSON.stringify(manifest));
 }
 
-export interface SlackAccount { team: string; user: string; teamName: string; name: string; /** Of the token it was read with. */ print: string }
+export interface SlackAccount { team: string; user: string; teamName: string; name: string; /** It may read channels. */ channels?: true; /** Of the token it was read with. */ print: string }
 const printOf = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 16);
 const folder = (env: NodeJS.ProcessEnv) => join(env.HOME || homedir(), ".config", "shikigami");
 export const userTokenFile = (env: NodeJS.ProcessEnv): string => env.OCS_SLACK_TOKEN_FILE || join(folder(env), "slack-token");
@@ -117,7 +119,7 @@ async function ask(method: string, token: string, fetchImpl: Fetch): Promise<{ b
  * Takes what the user pasted: one token or both, in any order. want: the field it was pasted in.
  * Nothing is kept before Slack has accepted it.
  */
-export async function connectSlack(pasted: string, env: NodeJS.ProcessEnv = process.env, want?: "user" | "app", fetchImpl: Fetch = fetch): Promise<Connected> {
+export async function connectSlack(pasted: string, env: NodeJS.ProcessEnv = process.env, want?: "user" | "app", fetchImpl: Fetch = fetch, /** The user wants channels too. */ channels = false): Promise<Connected> {
   const tokens = pasted.split(/\s+/).filter(Boolean), kinds = tokens.map(kindOf);
   const no = (problem: Problem, missing?: string[]): Connected => ({ ok: false, problem, ...(missing ? { missing } : {}) });
   if (kinds.includes("bot")) return no("bot");
@@ -133,9 +135,9 @@ export async function connectSlack(pasted: string, env: NodeJS.ProcessEnv = proc
     const { team_id: team, user_id: id } = r.body;
     if (r.body.ok !== true || typeof team !== "string" || typeof id !== "string") return no("refused");
     const has = r.scopes?.split(",").map((s) => s.trim());
-    const missing = has ? DIRECT_SCOPES.filter((s) => !has.includes(s)) : [];
+    const missing = has ? [...DIRECT_SCOPES, ...(channels ? CHANNEL_SCOPES : [])].filter((s) => !has.includes(s)) : [];
     if (missing.length > 0) return no("scopes", missing);
-    account = { team, user: id, teamName: String(r.body.team ?? ""), name: String(r.body.user ?? ""), print: printOf(user) };
+    account = { team, user: id, teamName: String(r.body.team ?? ""), name: String(r.body.user ?? ""), ...(has && CHANNEL_SCOPES.every((s) => has.includes(s)) ? { channels: true as const } : {}), print: printOf(user) };
   }
   if (app !== undefined) {
     const r = await ask("apps.connections.open", app, fetchImpl);

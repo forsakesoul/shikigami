@@ -131,7 +131,7 @@ export class DingtalkApi extends TalkApi {
     throw Error("Search still has more");
   }
   /** The direct chats among them in which the other one wrote. */
-  private direct(groups: Json[], since: number): Target[] {
+  private twos(groups: Json[], since: number): Target[] {
     const out = new Map<string, Target>();
     for (const g of groups) {
       const chat = g.openConversationId, rows = listOf(g, ["messages"]).map(toMessage);
@@ -147,11 +147,11 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     if (!this.sure) throw new DingtalkTrouble((l) => texts[l].self);
   }
-  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.direct(await this.between(from, until), since); }
+  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.twos(await this.between(from, until), since); }
   async recent(scope: Target["scope"]): Promise<Target[]> {
     if (scope === "group") return [];
     await this.who();
-    return this.sure ? this.direct(await this.between(this.now() - RECENT_MS, this.now(), 5), 0) : [];
+    return this.sure ? this.twos(await this.between(this.now() - RECENT_MS, this.now(), 5), 0) : [];
   }
   /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
   private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {

@@ -22,9 +22,9 @@ export const privacyZh: Policy = {
       "Mac App 会到 GitHub 检查更新。",
     ]],
     ["Slack", [
-      "连接 Slack 用的是你在自己工作区里创建的应用，只给你自己用。它能读你的私聊、看成员名单，并以你的名义发私聊消息。",
+      "连接 Slack 用的是你在自己工作区里创建的应用，只给你自己用。它能读你的私聊、看成员名单，并以你的名义发消息。只有你选了接频道，它才能读你所在的频道。",
       "token 存在你自己的 Mac 上，只有你的用户账号能读。式神直接连接 Slack，中间没有我们的服务器。",
-      "你接管的私聊会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
+      "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
       "运行 <code>shikigami slack disconnect</code> 会删掉 token 并请 Slack 作废。应用本身在 <a href=\"https://api.slack.com/apps\">Slack 的应用页面</a>删除。",
     ]],
     ["删除数据", [
@@ -60,9 +60,9 @@ export const privacyEn: Policy = {
       "The Mac app looks for updates on GitHub.",
     ]],
     ["Slack", [
-      "Slack is connected with an app that you create in your own workspace, for yourself alone. It can read your direct chats, see the list of members, and write direct messages as you.",
+      "Slack is connected with an app that you create in your own workspace, for yourself alone. It can read your direct chats, see the list of members, and write messages as you. It can read the channels you are in only if you choose to have channels answered.",
       "The tokens are kept on your own Mac, where only your user account can read them. Shikigami talks to Slack directly, with no server of ours in between.",
-      "Direct chats that you hand over are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
+      "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
       "<code>shikigami slack disconnect</code> deletes the tokens and asks Slack to end them. The app itself is deleted on <a href=\"https://api.slack.com/apps\">Slack's page for apps</a>.",
     ]],
     ["Deleting data", [

@@ -12,7 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | [direct chats, beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats, beta](oncall.md#slack) | no | no | no |
+| [On call](oncall.md) | yes | [direct chats, beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | reading only  | public reads only |
 
@@ -61,7 +61,7 @@ WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat datab
 
 ## Slack
 
-Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats, as a beta.
+Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats and, if you allow it, mentions in channels, as a beta.
 
 Run `shikigami slack connect`. It leads you through these steps:
 
@@ -72,7 +72,9 @@ Run `shikigami slack connect`. It leads you through these steps:
 
 The tokens are kept in `~/.config/shikigami`, where only you can read them, and are never passed on the command line. `shikigami slack disconnect` stops on-call in Slack, deletes them and ends the user token at Slack. If Slack cannot be reached, they are deleted here all the same, and you delete the app at <https://api.slack.com/apps>. `OCS_SLACK_TOKEN_FILE` names another file for the wake commands; on-call uses only what `connect` saved.
 
-To send to or watch channels, add `channels:history`, `groups:history`, `mpim:history`, `channels:read`, `groups:read` and `mpim:read` under **User Token Scopes**, install the app again and connect with the new token.
+For on-call to answer mentions in channels, tick that in the window, or run `shikigami slack connect channels`. The link then also asks for `channels:history`, `channels:read`, `groups:history` and `groups:read`. With them the app can read every channel you are in; Slack has no permission for the mentions alone. If you have connected before, make a new app with that link and delete the old one, or add these scopes to the old one, with the events `message.channels` and `message.groups` on behalf of users, and install it again.
+
+To send to or watch channels and group messages from a session, add `channels:history`, `groups:history`, `mpim:history`, `channels:read`, `groups:read` and `mpim:read` under **User Token Scopes**, install the app again and connect with the new token.
 
 - A chat is a channel id (`C…`, `G…`, `D…`); a message id is `<channel>/<ts>`, because a ts is unique only within its channel.
 - `send -- --channel <id> --text …` posts to a channel; `--user <U…>` opens a direct message. `reply -- --reply-to <channel>/<ts> --text …` answers in that message's thread. Everything after `--` is read by Shikigami, not passed to another tool, and unknown flags are refused.

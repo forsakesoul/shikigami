@@ -132,9 +132,9 @@ type Live = { id: string; name: string; project?: string; busy: boolean; keys: s
 /** Connecting a chat app with a key that the user pastes. Handed in like the accounts. */
 export interface Joining {
   /** Where the app is made, where it is deleted, and whether messages arrive at once. */
-  where(): { link: string; page: string; live: boolean };
+  where(): { link: string; page: string; live: boolean; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
   /** text: what is wrong, or what else to know, for the user. */
-  connect(key: string, field: "user" | "app" | undefined, l: Locale): Promise<{ done: boolean; live?: boolean; text: string }>;
+  connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | undefined, l: Locale): Promise<{ done: boolean; live?: boolean; text: string }>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
 }
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
@@ -341,7 +341,7 @@ export class AppSession {
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     return this.inTurn(async () => {
       let got: object;
-      try { got = m.step === "connect" ? await to.connect(text(m.key, 2_000), m.field === "user" || m.field === "app" ? m.field : undefined, l) : await to.disconnect(l); } catch { throw new Refused("failed"); }
+      try { got = m.step === "connect" ? await to.connect(text(m.key, 2_000), m.field === "user" || m.field === "app" || m.field === "wide" ? m.field : undefined, l) : await to.disconnect(l); } catch { throw new Refused("failed"); }
       await this.lookAtApps();
       this.changed();
       return got;
