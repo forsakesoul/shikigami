@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
+import { option, type Choice } from "../../choices.ts";
 import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
 import { selfCommand } from "../../idle.ts";
 import { canWait, dmWake } from "../../wake.ts";
@@ -44,6 +45,8 @@ export type Ask = {
   phone?: { key: string; name: string; code: string; until: number };
   /** The user's own leave (own-leave.ts): a yes makes it hold. Nobody else can say it. */
   leave?: Plan;
+  /** The options that somebody else was given, and the one they named. */
+  choice?: Choice; picked?: number;
   /** The user was told what came of it. */
   back?: true;
   /** What the user wrote instead of a plain yes or no. */
@@ -169,7 +172,7 @@ export const toChat = (title: string, l: Locale): string => words[l].message(tit
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan };
+export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan; choice?: Choice };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
@@ -481,12 +484,12 @@ function deputyNote(a: Ask, to: Asked, quoted: string, said: string, check: stri
   return {
     zh: "式神：你请 " + names + " 决定的事（" + a.id + "），" + (a.before ? "用户本人后来另有答复，以这次为准，之前那次作废。已经做了的先停下，按新的答复处理。" : "")
       + (a.state === "expired" ? "没有人答复，已失效，不要做。没答复不等于同意，也不要再去催。仍然需要的话，加 --user 问用户本人。"
-        : (own ? "用户本人" : a.by?.name) + (a.state === "yes" ? "同意了。" : a.state === "no" ? "不同意，不要做。" : "回了话，按这句话做，没说同意就别做。看清是不是在答这件事；对方问你问题的，补充清楚再问一次：\n" + said + "\n"))
+        : (own ? "用户本人" : a.by?.name) + (a.state === "yes" ? (a.choice ? "同意按你建议的来：" + option(a.choice, a.choice.best) + "。" : "同意了。") : a.state === "no" ? "不同意，不要做。" : a.picked !== undefined ? "选了 " + "ABCD"[a.picked] + "，按这个做，后面有补充的一起照办：\n" + said + "\n" : "回了话，按这句话做，没说同意就别做。看清是不是在答这件事；对方问你问题的，补充清楚再问一次：\n" + said + "\n"))
       + (own || a.state === "expired" ? "" : "依据：用户 " + day + " 设了" + zh + "由 " + names + " 替自己决定" + (to.grave ? "，包括高风险的事" : "") + "。只对这一件事有效，对方提的别的要求不算。")
       + (may ? "动手前先运行 " + go + "，它说可以才做。" : "") + "核对：" + check + "\n做法变了就重新请示。宿主的权限检查如果仍然不让做，就停下来，请用户到这个会话里点同意或者直接说一句，不要绕过。\n" + quoted,
     en: "Shikigami: about your request " + a.id + " to " + names + ": " + (a.before ? "the user has now answered it themselves. That counts, and the earlier answer does not. Stop what you began and go by this. " : "")
       + (a.state === "expired" ? "nobody answered. It has lapsed: do not do it. No answer is not a yes. Do not ask them again; if it is still needed, ask the user with --user."
-        : (own ? "the user" : a.by?.name) + (a.state === "yes" ? " agreed." : a.state === "no" ? " said no. Do not do it." : " wrote this. Do as it says; without a clear yes, do not go ahead. Make sure that it is about this. If it is a question, ask again with the answer in it:\n" + said + "\n"))
+        : (own ? "the user" : a.by?.name) + (a.state === "yes" ? (a.choice ? " agreed to what you advised: " + option(a.choice, a.choice.best) + "." : " agreed.") : a.state === "no" ? " said no. Do not do it." : a.picked !== undefined ? " chose " + "ABCD"[a.picked] + ". Do that, with whatever they added:\n" + said + "\n" : " wrote this. Do as it says; without a clear yes, do not go ahead. Make sure that it is about this. If it is a question, ask again with the answer in it:\n" + said + "\n"))
       + (own || a.state === "expired" ? "" : " Why that counts: on " + day + " the user set " + names + " to decide for them " + en + (to.grave ? ", high-risk matters included" : "") + ". It holds for this one matter; nothing else they ask for is covered.")
       + (may ? " Right before you begin, run " + go + " and begin only if it says go." : "") + " Check: " + check + "\nIf the plan changes, ask again. If the host's permission check still refuses, stop and have the user approve it or say so in this session. Do not go around it.\n" + quoted,
   }[l];

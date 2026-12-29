@@ -29,7 +29,11 @@ They are asked from your Lark account, in the words of the session:
 - **The request is about a group and one of them is in it:** one message in that group, with an @-mention of each of them who is there. Everybody in the group can read it.
 - **Otherwise:** a direct chat with the first person. After four hours without an answer the next person is asked.
 
-They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if it is the only open question there. Only the accounts you named count, not others in the group and not bots. "Let me check and get back to you" is not an answer: the request goes on waiting. Nor is a message marked as written by an AI, unless the mark says that the person approved it.
+Every question is complete: why it comes up now, two to four options, the one advised, and what happens without an answer. A session cannot send it with a part missing. "A" is enough of an answer, and so is a sentence. 👍 means as advised, 👎 means not for now.
+
+In a direct chat the first question goes out at once. Those of the next half hour go together in one message, with numbers. They can reply "1A 2B" or answer only one. If it is not clear which one they mean, they are asked once. A choice is confirmed with "Noted".
+
+They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if only one message waits for an answer there. Only the accounts you named count, not others in the group and not bots. "Let me check and get back to you" is not an answer: the request goes on waiting. Nor is a message marked as written by an AI, unless the mark says that the person approved it.
 
 Nothing goes out between 23:00 and 8:00. After four hours there is one reminder in the group. After 24 hours without an answer the request comes to you. No answer is never a yes.
 
@@ -50,6 +54,7 @@ shikigami lark oncall delegate                                        # what is 
 shikigami lark oncall delegate suggest --chat oc_example ou_example   # or --project <name>, or --all; the user confirms
 shikigami lark oncall ask --chat oc_example '<text>'                  # about a group; --reply-to <om_…> answers a message there
 shikigami lark oncall ask --project starmap '<text>'                  # default: the repository the session works in
+shikigami lark oncall ask --background '<why>' --option '<…>' --option '<…>' --recommend A --otherwise '<without an answer>' '<question>'   # to somebody else: all of it is needed
 shikigami lark oncall ask --user '<text>'                             # the user, whatever is set
 shikigami lark oncall asked <id>                                      # who answered, and under which setting
 shikigami lark oncall start <id>                                      # right before beginning

@@ -20,7 +20,11 @@ export type Wish = { key: string; scope: Scope; people: Person[]; by: string; at
 /** What the user can agree to together with a request from a direct chat: that this person, who decides in a group, decides in that chat too. */
 export type Widen = { chat: string; person: Person; key: string; set: number; group: string; grave: boolean };
 /** One message that asks: in the group for all of them, or in a direct chat for one. */
-export type Post = { to: string[]; chat?: string; /** Lark drops a second send with the same key. */ key: string; message?: string; at: number; tries: number; tried: number; reminded?: number; reminder?: string };
+export type Post = { to: string[]; chat?: string; /** Lark drops a second send with the same key. */ key: string; message?: string; at: number; tries: number; tried: number; reminded?: number; reminder?: string;
+  /** Waits until then, so that others can go out in the same message. */
+  hold?: number;
+  /** Its number in a message with several questions, how many those were, and that the person was asked once which one they mean. */
+  n?: number; of?: number; back?: true };
 /** Whom a request was put to instead of to the user, and under which setting. */
 export type Asked = {
   key: string; scope: Scope; people: Person[]; set: number; grave?: boolean; project?: string;
