@@ -54,7 +54,7 @@ const before = (m: string, text: string): string => (/^(?:#{1,6} |[-*+>] |\d+[.)
 
 const DENIALS = [
   /(?:我|这边|这里|本人|对面|回你的)[^，。！？,.!?\n]{0,4}(?:不是|并非|哪是|怎么(?:会|可能)是)\s*(?:什么|一个|个)?\s*(?:AI|人工智能|机器人|自动回复|程序)(?![\p{L}\d])|^(?:不是|并非)\s*(?:AI|人工智能|机器人|自动回复)(?:[，。！!,.\s]|$)|(?:我|这边|这里)[^，。！？,.!?\n]{0,3}是(?:真人|活人|本人在)/iu,
-  /\b(?:I['’]?m|I am|this is|it['’]?s)\s+(?:definitely\s+|really\s+)?not?\s+(?:an?\s+)?(?:AI|bot|chatbot|robot|machine)\b|\b(?:I['’]?m|I am)\s+(?:a\s+)?(?:real\s+)?(?:human|(?:real|actual)\s+person)\b/i,
+  /\b(?:I['’]?m|I am|this is|it['’]?s)\s+(?:definitely\s+|really\s+)?not?\s+(?:an?\s+)?(?:AI|bot|chatbot|robot|machine)\b|\b(?:I['’]?m|I am)\s+(?:a\s+)?(?:real\s+)?(?:human|(?:real|actual)\s+person)\b|\b(?:I['’]?m|I am)\s+(?:very\s+|totally\s+|definitely\s+)?real\s*(?:$|[^\s\w'’-])|\b(?:real|actual)\s+(?:person|human)\s+here\b(?!\s*\?)/iu,
   /(?:AI|ボット|ロボット|機械)(?:じゃ|では)(?:ない|ありません)|(?:私|僕|俺)は人間/u,
   /\bno soy (?:una? )?(?:IA|bot|robot|máquina)(?!\p{L})|\bsoy (?:una persona real|humano|humana)(?!\p{L})/iu,
 ];

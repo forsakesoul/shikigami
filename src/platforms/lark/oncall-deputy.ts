@@ -71,6 +71,9 @@ export function textHits(text: string, names: string[], own: string[], l: Locale
     let slop: string[] | null = null;
     try { checkProfile(env); slop = slopHits(text, env, own, undefined, { locale: () => l }); } catch { /* said below */ }
     if (slop === null) hits.push(w.noSlop); else if (slop.length > 0) hits.push(w.slop + slop.join("\n"));
+  } else {
+    const tells = slopHits(text, env, own, undefined, { locale: () => l }) ?? [];
+    if (tells.length > 0) hits.push(w.slop + tells.join("\n"));
   }
   return hits;
 }
