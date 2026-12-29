@@ -301,3 +301,29 @@ test("a closed session can be opened without taking the screen", async () => {
   expect(started()).toHaveLength(1);
   expect(calls.some((c) => c.includes("session.select") || c.includes("focus"))).toBeFalse();
 });
+
+test("a closed Codex group resumes by its hashed OCS address with its matching local profile", async () => {
+  const { Database } = await import("bun:sqlite");
+  const dir = join(at.codex, "sessions");
+  mkdirSync(dir, { recursive: true });
+  const db = new Database(join(at.codex, "state_5.sqlite"), { create: true });
+  db.exec("create table threads(id,cwd,title,first_user_message,source,thread_source,archived,name)");
+  const context = (id: string) => JSON.stringify({ type: "turn_context", payload: { active_permission_profile: { id } } }) + "\n";
+  for (const id of [U(1), U(2), U(3)]) {
+    db.query("insert into threads values(?,?,?,?,?,?,?,?)").run(id, app, "Notes", "", "cli", "user", 0, null);
+    writeFileSync(join(dir, "rollout-" + id + ".jsonl"), context("old") + context(id === U(2) ? "../desk" : "desk") + JSON.stringify({ type: "event_msg", payload: "x".repeat(70000) }) + "\n");
+  }
+  db.close();
+  writeFileSync(join(at.codex, "desk.config.toml"), 'default_permissions = "desk"\n[permissions.desk.filesystem]\n":root" = "read"\n');
+  const s = new Sessions(deps); s.refresh();
+  expect(await trouble(s.open("codex-12222222"))).toBe("gone");
+  expect(s.one("codex-de08bff7").id).toBe(U(1));
+  expect(await s.open("codex-de08bff7")).toEqual({ how: "resumed" });
+  expect(started()[0]!.slice(-6)).toEqual(["--", "codex", "-p", "desk", "resume", U(1)]);
+  await s.open(U(2));
+  expect(started()[1]!.slice(-4)).toEqual(["--", "codex", "resume", U(2)]);
+  writeFileSync(join(at.codex, "desk.config.toml"), 'default_permissions = "other"\n[permissions.desk.filesystem]\n":root" = "read"\n');
+  await s.open(U(3));
+  expect(started()[2]!.slice(-4)).toEqual(["--", "codex", "resume", U(3)]);
+  s.history.close();
+});

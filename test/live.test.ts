@@ -98,3 +98,16 @@ test("a turn that is over is rest, also while a command it left in the backgroun
   expect(at("busy")).toBeNull();
   expect(at("waiting")).toBeNull();
 });
+
+test("Codex task addresses and process IDs work on fresh and cached rosters", async () => {
+  says({ kind: "codex-task", target: "codex-aaaa0001", livePid: process.pid },
+    { kind: "codex-task", target: "codex-aaaa0002", livePid: -1 },
+    { kind: "codex-task", target: "codex-aaaa0003@away", livePid: process.pid });
+  for (let i = 0; i < 2; i++) {
+    const entries = (await look())!.entries;
+    expect(entries[0]).toMatchObject({ kind: "codex", id: "codex-aaaa0001", pid: process.pid });
+    expect(entries[1]?.pid).toBeUndefined();
+    expect(entries[2]?.pid).toBeUndefined();
+  }
+  expect(asked).toBe(1);
+});

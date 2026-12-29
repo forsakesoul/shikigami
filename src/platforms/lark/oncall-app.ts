@@ -660,6 +660,10 @@ export class AppSession {
       await this.allowed();
       return show({ kind: "session", chat: w.id, name: this.nameOf(d, w.id) }, (chat, name) => sessionFor(d, chat, name, this.deps.run));
     }
+    if (w.do === "reopen" && member && /^codex-[0-9a-f]{8}$/i.test(address)) {
+      await this.deps.sessions().open(address);
+      return undefined;
+    }
     if (tab?.gone && reopenable(tab)) {
       await this.allowed();
       return show({ kind: "reopen", owner: address, name: tab.name ?? address });
