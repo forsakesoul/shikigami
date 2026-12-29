@@ -1,5 +1,5 @@
 // Nothing goes wrong silently in WeChat and DingTalk, for somebody who has never connected Lark.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatApp } from "../src/i18n.ts";
@@ -16,8 +16,11 @@ autoCleanupTempDirs();
 
 const SIDES = Object.keys(CHATS) as Exclude<ChatApp, "lark">[], NOW = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001";
 const before = process.env.OCS_HOME;
+/** Two chats and a message, as each app writes their ids. */
+const IDS: Record<typeof SIDES[number], [string, string, string]> = { wechat: ["wxid_zhou1", "wxid_lin01", "1000000001"], dingtalk: ["cidZhou0123456789==", "cidLin0123456789==", "msg0000001"] };
 let main: Desk;
 beforeEach(() => {
+  setSystemTime(NOW);
   process.env.OCS_HOME = tempDir("faults-ocs-");
   main = new Desk(undefined, tempDir("faults-main-"));
   main.api.identity = () => { throw Error("Lark was asked"); };
@@ -26,30 +29,31 @@ beforeEach(() => {
   main.present = async () => true;
   main.prepare();
 });
-afterEach(() => { main.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
+afterEach(() => { setSystemTime(); main.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 const sideDesk = (app: typeof SIDES[number]) => { const dir = join(tempDir("faults-side-"), app); mkdirSync(dir, { recursive: true }); const d = new Desk(undefined, dir) as Desk & { app: typeof app }; (d as any).app = app; main.others.push(d); return d; };
-const watch = (chat: string, owner = OWNER) => ({ id: "m1", chat, owner, as: "user", created: NOW, expires: NOW + 3_600_000, p2p: true }) as unknown as Watch;
+const watch = (app: typeof SIDES[number], chat: string, owner = OWNER) => ({ id: IDS[app][2], chat, owner, as: "user", created: NOW, expires: NOW + 3_600_000, p2p: true, replies: [] }) as unknown as Watch;
 
 for (const app of SIDES) {
+  const [c1, c2, m2] = IDS[app];
   test(app + ": an answer for a closed session is told, and on-call may see to the chat", async () => {
     updateState(process.env, CHATS[app], (s) => {
-      s.watches = [watch("c1"), watch("c2", "claude-bbbb0002")];
-      s.orphans = { c1: { owner: OWNER, name: "Zhou", from: "p1", p2p: true, since: NOW - 120_000, items: [{ id: "m2", at: NOW - 120_000, position: 1 }] } } as any;
+      s.watches = [watch(app, c1), watch(app, c2, "claude-bbbb0002")];
+      s.orphans = { [c1]: { owner: OWNER, name: "Zhou", from: "p1", p2p: true, since: NOW - 120_000, items: [{ id: m2, at: NOW - 120_000, position: 1 }] } } as any;
     });
-    expect(withoutClosed(readState(process.env, CHATS[app])).watches.map((w) => w.chat)).toEqual(["c2"]);
-    const told = () => tellOrphans(process.env, "en", NOW, { app, tell: (t, a) => tell(main, t, a, NOW), clear: () => {}, title: async () => null, log: () => {} });
+    expect(withoutClosed(readState(process.env, CHATS[app])).watches.map((w) => w.chat)).toEqual([c2]);
+    const told = () => tellOrphans(process.env, "en", NOW, { at: { app, P: CHATS[app] }, tell: (t, a) => tell(main, t, a, NOW), clear: () => {}, title: async () => null, log: () => {} });
     await told(); await told();
     const all = notices(main);
     expect(all).toHaveLength(1);
-    expect(all[0]).toMatchObject({ tier: "fault", open: { chat: "c1", app }, who: app + ":p1" });
+    expect(all[0]).toMatchObject({ tier: "fault", open: { chat: c1, app }, who: app + ":p1" });
     expect(all[0]!.text).toContain("Nobody has seen");
     expect(all[0]!.text).not.toContain("take over what"); // only Lark has that
   });
   test(app + ": stop following takes the watches of that chat away", () => {
-    updateState(process.env, CHATS[app], (s) => { s.watches = [watch("c1"), watch("c2")]; });
-    expect(stopWaiting(app, "c1")).toBeTrue();
-    expect(stopWaiting(app, "c1")).toBeFalse();
-    expect(readState(process.env, CHATS[app]).watches.map((w) => w.chat)).toEqual(["c2"]);
+    updateState(process.env, CHATS[app], (s) => { s.watches = [watch(app, c1), watch(app, c2)]; });
+    expect(stopWaiting(app, c1)).toBeTrue();
+    expect(stopWaiting(app, c1)).toBeFalse();
+    expect(readState(process.env, CHATS[app]).watches.map((w) => w.chat)).toEqual([c2]);
   });
   test(app + ": an app that cannot be read is said once, whatever the reason", async () => {
     const d = sideDesk(app), key = "alert:" + app + ":login";

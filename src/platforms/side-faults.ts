@@ -54,7 +54,7 @@ export const closedSessions = (app: Side, lang: Locale): Pick<WakeCli, "roster" 
         const side = existsSync(join(home(), app, "desk.sqlite")) ? new Desk(undefined, join(home(), app)) : undefined;
         try {
           const name = (chat: string) => side?.plan()?.targets[chat]?.name ?? side?.rooms().find((r) => r.target.chat === chat)?.target.name ?? null;
-          if (main.isSetUp()) await tellOrphans(c.env, lang, Date.now(), { app, tell: (text, about) => tell(main, text, about), clear: (id) => clear(main, id), title: async (chat) => name(chat), log: c.log });
+          if (main.isSetUp()) await tellOrphans(c.env, lang, Date.now(), { at: { app, P: CHATS[app] }, tell: (text, about) => tell(main, text, about), clear: (id) => clear(main, id), title: async (chat) => name(chat), log: c.log });
         } finally { side?.db.close(); }
       } finally { main.db.close(); }
     }

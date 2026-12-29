@@ -1,14 +1,11 @@
 // Answers for a session that is closed, and nobody took over: the user hears whose they are and since when they wait (#200).
 import type { ChatApp, Locale } from "../../i18n.ts";
-import { DINGTALK_CHAT } from "../dingtalk/chat.ts";
 import type { ChatPlatform } from "../types.ts";
-import { WECHAT_CHAT } from "../wechat/chat.ts";
 import { LARK_CHAT } from "./chat.ts";
 import type { Say } from "./notify.ts";
 import { keyOf } from "./people.ts";
 import { readState, updateState, type Orphans, type WakeState } from "../../wake.ts";
 
-const CHATS: Record<ChatApp, ChatPlatform> = { lark: LARK_CHAT, wechat: WECHAT_CHAT, dingtalk: DINGTALK_CHAT };
 /** Several messages in a row are told once. */
 export const GATHER_MS = 60_000;
 /** `lark status` shows one that nobody answered for this long; then it is dropped. */
@@ -36,8 +33,8 @@ const heads: Record<Locale, (x: Orphans, minutes: number) => { title: string; bo
 export const unseenId = (chat: string): string => "unseen:" + chat;
 
 /** Tells the user once for each chat, and takes it back when they answered or the session is there again. */
-export async function tellOrphans(env: NodeJS.ProcessEnv, lang: Locale, now: number, deps: { /** Where the messages are; Lark unless said. */ app?: ChatApp; tell: (text: string, about: Say) => Promise<void>; clear: (id: string) => void; title: (chat: string) => Promise<string | null>; log: (line: string) => void }): Promise<void> {
-  const app = deps.app ?? "lark", P = CHATS[app];
+export async function tellOrphans(env: NodeJS.ProcessEnv, lang: Locale, now: number, deps: { /** Where the messages are; Lark unless said. */ at?: { app: ChatApp; P: ChatPlatform }; tell: (text: string, about: Say) => Promise<void>; clear: (id: string) => void; title: (chat: string) => Promise<string | null>; log: (line: string) => void }): Promise<void> {
+  const { app, P } = deps.at ?? { app: "lark" as const, P: LARK_CHAT };
   const all = Object.entries(readState(env, P).orphans ?? {}), over = (x: Orphans) => x.items.length === 0 || now - x.items.at(-1)!.at >= KEEP_MS, gone = all.filter(([, x]) => over(x));
   if (gone.length > 0) {
     updateState(env, P, (s) => { for (const [chat, x] of Object.entries(s.orphans ?? {})) if (over(x)) delete s.orphans![chat]; });
