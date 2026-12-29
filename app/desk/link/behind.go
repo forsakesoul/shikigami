@@ -2,7 +2,11 @@ package link
 
 import (
 	"context"
-	"strconv"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,40 +24,10 @@ const (
 	renewAgain = 6 * time.Hour
 )
 
-// older compares versions such as 0.54.0. What is not one is not older.
-func older(v, than string) bool {
-	a, ok := numbers(v)
-	b, fine := numbers(than)
-	if !ok || !fine {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] < b[i]
-		}
-	}
-	return false
-}
-
-func numbers(v string) (n [3]int, ok bool) {
-	parts := strings.Split(strings.TrimPrefix(v, "v"), ".")
-	if len(parts) != 3 {
-		return n, false
-	}
-	for i, p := range parts {
-		x, err := strconv.Atoi(p)
-		if err != nil {
-			return n, false
-		}
-		n[i] = x
-	}
-	return n, true
-}
-
 // behind says how a snapshot of this version stands, and begins to renew an old
 // shikigami when that may happen without asking. c.mu is held.
 func (c *Client) behind(version string) desk.Behind {
-	if c.Dial != nil || !older(version, Wants) {
+	if c.Dial != nil || !desk.Older(version, Wants) {
 		return desk.UpToDate
 	}
 	if !c.renewing && c.Renews != nil && c.Renews() && time.Since(c.renewed) >= renewAgain {
@@ -96,6 +70,47 @@ func (c *Client) fetch(ctx context.Context) error {
 		}
 	})
 	return err
+}
+
+// Update installs the newest shikigami when there is one, as the user asked.
+// The child ends by itself once its program was replaced.
+func (c *Client) Update(ctx context.Context) error {
+	c.mu.Lock()
+	busy := c.renewing
+	c.mu.Unlock()
+	if busy {
+		return nil
+	}
+	how, err := c.Locate()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, renewWithin)
+	defer cancel()
+	err = how.command(ctx, "upgrade").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == otherRuns {
+		return nil // it is under way already
+	}
+	return err
+}
+
+// otherRuns is how shikigami ends while another update of it runs.
+const otherRuns = 75
+
+// Home is where shikigami keeps what the user chose.
+func (c *Client) Home() string {
+	how, err := c.Locate()
+	if err != nil {
+		how.Env = os.Environ()
+	}
+	for _, x := range slices.Backward(how.Env) { // the last one counts
+		if dir, ok := strings.CutPrefix(x, "SHIKIGAMI_HOME="); ok && dir != "" {
+			return dir
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".shikigami")
 }
 
 // mark puts it on what shows now. c.mu is held.

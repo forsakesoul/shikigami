@@ -312,6 +312,14 @@ const (
 	Old      Behind = "old"      // and that waits for the user, or failed
 )
 
+// Update is what shikigami found when it last looked for a newer version of
+// itself. It installs one without being asked, unless the user turned that off.
+type Update struct {
+	Latest  string
+	Checked time.Time
+	Failed  bool // several times in a row
+}
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	Version string
@@ -356,6 +364,9 @@ type Snapshot struct {
 	Net *Net `json:"people"`
 	// AI is nil when shikigami is too old to say, and on a phone.
 	AI *AI
+
+	// Update is nil when shikigami is too old to say.
+	Update *Update
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool

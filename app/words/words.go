@@ -45,6 +45,7 @@ type Text struct {
 	Calm   Calm
 	Daily  Daily
 	Year   Year
+	Update Update
 	Douyin Site
 	Net    Net
 	AI     AI

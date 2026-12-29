@@ -1,9 +1,10 @@
 // What an open session has to know after an update, one short line a version. Only what changes for an agent: the rest is
-// in docs/releases. A version without a line says nothing here.
+// in docs/releases. A version without a line says nothing here. "next" is a line whose version is not known yet: it gets
+// its number at the release, and is told to nobody before.
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  "0.79.0": {
+  next: {
     en: "Shikigami now updates itself, so you no longer ask the user whether to upgrade",
     zh: "式神以后会自己更新，不用再问用户要不要升级",
     ja: "式神は自動で更新されるようになりました。更新するかどうかをユーザーに尋ねる必要はありません",

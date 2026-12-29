@@ -17,7 +17,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -52,11 +51,9 @@ type app struct {
 	tray  *mygo.Tray
 	panel *mygo.Window
 	shown view.Glance
-	// updates: this build can update itself.
-	updates bool
-	// first: no choice about updates was made yet. renewed: how the window was
-	// before an update, else "".
-	first   bool
+	ui    *ui.Context // of the window
+	fresh *updates    // nil when this build cannot update itself
+	// renewed is how the window was before an update, else "".
 	renewed string
 }
 
@@ -64,7 +61,7 @@ func main() {
 	made := flag.Bool("demo", false, "show made-up data")
 	scene := flag.String("scene", string(demo.Normal), "with -demo: normal, paused, trial, offline, failed, loading or empty")
 	page := flag.String("page", "", "home, daily, chats, sessions, mail, people or settings")
-	renewed := flag.String("renewed", "", "after an update: open or closed, as the window was")
+	renewed := flag.String("renewed", "", "after an update: open, closed or front, for the window")
 	theme := flag.String("theme", "", "light or dark; the system's when empty")
 	flag.Parse()
 
@@ -99,17 +96,7 @@ func main() {
 	a.m.AppVersion = mygo.App.Version()
 	a.m.Picture = func() ([]byte, error) { return a.win.CapturePage() }
 	// Not a build of one's own, nor one that cannot be written to.
-	if a.updates = !*made && !quietly && mygo.Updater.Enabled(); a.updates {
-		mygo.Use(updater.New(updater.Options{ErrorDetail: func(err error) string {
-			log.Println("update:", err)
-			return ""
-		}}))
-		byVersion()
-		a.m.Update = updater.CheckForUpdates
-		if a.link != nil {
-			a.link.Renews = updater.AutomaticDownloads
-		}
-	}
+	updating := !*made && !quietly && mygo.Updater.Enabled()
 	if *page != "" {
 		a.m.Go(*page)
 	}
@@ -127,8 +114,12 @@ func main() {
 		// Not named after the app, whose name follows the language.
 		dir = filepath.Join(dir, "Shikigami")
 		mygo.App.SetPath(mygo.PathUserData, dir)
-		if a.first, err = keepIn(dir); err != nil {
+		first, err := keepIn(dir)
+		if err != nil {
 			log.Println("settings:", err)
+		} else if updating {
+			byVersion()
+			a.keepCurrent(dir, first)
 		}
 	}
 	if quietly {
@@ -153,7 +144,7 @@ func main() {
 func (a *app) ready() {
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: a.t.AppName, Width: size[0], Height: size[1], MinWidth: 860, MinHeight: 560,
-		StateKey: stateKey, Hidden: quietly || a.renewed != "",
+		StateKey: stateKey, Hidden: quietly || a.renewed == backOpen || a.renewed == backClosed,
 		TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: 52,
 		Vibrancy: mygo.VibrancySidebar,
 		Content:  ui.View(a.main),
@@ -162,11 +153,12 @@ func (a *app) ready() {
 		a.win.SetActiveAppearance(true)
 		a.win.ShowInactive()
 	}
-	if a.renewed == "open" {
+	if a.renewed == backOpen {
 		a.win.ShowInactive()
+		a.win.Blur() // behind what is in front now
 	}
-	if a.updates {
-		a.updating(a.first)
+	if a.fresh != nil {
+		a.win.OnFocus(a.fresh.soon)
 	}
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
@@ -189,9 +181,10 @@ func (a *app) ready() {
 		go a.phones()
 	}
 	a.m.Start()
-	if a.renewed == "closed" {
+	if a.renewed == backClosed {
 		mygo.App.Hide() // whatever was in front stays there
 	}
+	mygo.Updater.ConfirmStart() // also when its window stays closed
 	if panelSoon != nil {
 		panelSoon(a)
 	}
@@ -251,6 +244,7 @@ func (a *app) phones() {
 
 func (a *app) main() {
 	c := ui.Current()
+	a.ui = c
 	a.m.Main()
 	// The window outlives every other view, so what follows the state for
 	// the whole app is here.
@@ -259,7 +253,13 @@ func (a *app) main() {
 		mygo.Theme.SetSource([]mygo.ThemeSource{mygo.ThemeSystem, mygo.ThemeLight, mygo.ThemeDark}[v])
 	})
 	var tick func()
-	tick = func() { a.m.Tick(); c.After(10*time.Second, tick) }
+	tick = func() {
+		a.m.Tick()
+		if a.fresh != nil {
+			a.fresh.follow()
+		}
+		c.After(10*time.Second, tick)
+	}
 	c.After(10*time.Second, tick)
 }
 
@@ -304,9 +304,9 @@ func (a *app) menu() {
 		return &mygo.MenuItem{Label: label, Accelerator: key, Click: click(func() { a.m.Go(id); a.open() })}
 	}
 	own := &mygo.MenuItem{Role: mygo.RoleAppMenu}
-	if a.updates {
+	if a.fresh != nil {
 		own = &mygo.MenuItem{Label: t.AppName, Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleAbout}, updater.MenuItem(), mygo.Separator(),
+			{Role: mygo.RoleAbout}, {Label: t.CheckUpdates, Click: click(func() { a.m.Go("settings"); a.open(); a.fresh.Update() })}, mygo.Separator(),
 			{Role: mygo.RoleServices}, mygo.Separator(),
 			{Role: mygo.RoleHide}, {Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide}, mygo.Separator(),
 			{Role: mygo.RoleQuit},
