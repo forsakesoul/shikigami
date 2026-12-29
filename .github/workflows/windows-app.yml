@@ -3,6 +3,9 @@ on:
   pull_request:
     paths: ["app/**", "test/windows/app.ps1", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
+  # Tried here first: without a pull request no Mac is needed.
+  push:
+    branches: ["try/**"]
 concurrency:
   group: windows-app-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -17,7 +20,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-go@v5
         with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
-      - run: ./test/windows/app.ps1 -To out
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: ./test/windows/build.ps1 -To built
+      - run: ./test/windows/app.ps1 -To out -Real built
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "out/*.png", retention-days: 5 }

@@ -197,6 +197,14 @@ func (m *Model) mood() mood {
 	return mood{t.OnDuty, t.LookingAfter(m.covered()), toneGood, nil}
 }
 
+// besideButtons keeps the end of a row at the top of the window clear of the
+// buttons that Windows has there. The row ends that far
+// before the edge of the window.
+func besideButtons(gap func() float32) {
+	bar := ui.Current().TitleBar()
+	ui.Box().Style(s.NoShrink(true), s.Dynamic(func() s.Attr { return s.Width(max(0, bar.Get().Right-gap())) }))
+}
+
 // column is the top of a page, in the place of a title bar, in line with the
 // sheet below it.
 func column(title string, end func()) {
@@ -209,12 +217,15 @@ func column(title string, end func()) {
 		})
 		return
 	}
-	ui.Column().DragWindow().Style(s.Height(barHeight), s.NoShrink(true)).Children(func() {
+	top := ui.Column().DragWindow().Style(s.Height(barHeight), s.NoShrink(true))
+	size := top.Size()
+	top.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Height(barHeight), s.Padding(0, 24, 0, 28), s.Gap(8)).Children(func() {
 			ui.Text(title).Style(heading, s.NoWrap(true))
 			ui.Spacer()
 			if end != nil {
 				end()
+				besideButtons(func() float32 { return max(0, size.Get().Width-808)/2 + 24 })
 			}
 		})
 	})

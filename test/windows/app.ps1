@@ -1,6 +1,8 @@
 # Opens the app of this checkout with made-up data on Windows, page by page, and keeps a picture of the screen of each.
-#   ./test/windows/app.ps1 -To <folder for the program and the pictures>
-param([string]$To)
+# With -Real also with the real service, on standby without a chat app. That installs it: only for a computer that is
+# thrown away afterwards. The folder has what build.ps1 made.
+#   ./test/windows/app.ps1 -To <folder for the program and the pictures> [-Real <folder>]
+param([string]$To, [string]$Real = "")
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $To | Out-Null
 $To = (Resolve-Path $To).Path
@@ -11,13 +13,29 @@ try { go build -trimpath -ldflags "-H windowsgui -s -w" -o $Exe .; if ($LASTEXIT
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $env:MYGO_LOCALE = "en"
 $Failed = @()
-foreach ($Page in "home", "daily", "chats", "sessions", "mail", "people", "settings") {
-  $P = Start-Process $Exe -ArgumentList "-demo", "-theme", "light", "-page", $Page -PassThru -RedirectStandardError "$To/$Page.txt"
-  Start-Sleep 8
+$Runs = "home", "daily", "chats", "sessions", "mail", "people", "settings" | ForEach-Object { , @($_, "-demo", "-theme", "light", "-page", $_) }
+if ($Real) {
+  $Bin = Join-Path $HOME ".local\bin"
+  New-Item -ItemType Directory -Force $Bin | Out-Null
+  Copy-Item "$Real/shikigami.exe", "$Real/shikigami-service.exe" $Bin
+  & "$Bin\shikigami.exe" lark oncall prepare
+  if ($LASTEXITCODE) { throw "prepare failed" }
+  $Runs += , @("real-home", "-theme", "light", "-page", "home")
+  $Runs += , @("real-settings", "-theme", "light", "-page", "settings")
+}
+foreach ($Run in $Runs) {
+  $Page = $Run[0]
+  $P = Start-Process $Exe -ArgumentList $Run[1..9] -PassThru -RedirectStandardError "$To/$Page.txt"
+  Start-Sleep $(if ($Page -like "real-*") { 20 } else { 8 })
   $P.Refresh()
   if ($P.HasExited) { $Failed += "$Page ended with $($P.ExitCode)"; Get-Content "$To/$Page.txt" -Tail 40; continue }
   if ($P.MainWindowHandle -eq 0) { $Failed += "$Page has no window" }
   "$Page window '$($P.MainWindowTitle)' $([int]($P.WorkingSet64 / 1MB)) MB"
+  if ($Page -like "real-*") {
+    $Child = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($P.Id)" | Where-Object Name -eq "shikigami.exe")
+    if (!$Child) { $Failed += "$Page did not start shikigami"; Get-Content "$To/$Page.txt" -Tail 20 }
+    foreach ($C in $Child) { $C.CommandLine; if ((Get-Process -Id $C.ProcessId).MainWindowHandle -ne 0) { $Failed += "$Page opened a console" } }
+  }
   $Size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $Picture = New-Object Drawing.Bitmap $Size.Width, $Size.Height
   $Draw = [Drawing.Graphics]::FromImage($Picture)

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"runtime"
 	"sync"
 	"time"
 
@@ -684,6 +685,11 @@ func fetch(ctx context.Context) error {
 	const get = `set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh -o "$f"; /bin/sh "$f"`
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", get)
+	if runtime.GOOS == "windows" {
+		cmd = exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+			"irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex")
+		quietly(cmd)
+	}
 	cmd.Env = env("SHIKIGAMI_INSTALL_APP", "0", "SHIKIGAMI_INSTALL_DIR", "", "SHIKIGAMI_VERSION", "")
 	// Who has the app from Homebrew gets the command from there too.
 	if p := brewPrefix(); fromBrew(p) {
@@ -737,6 +743,7 @@ func (how Command) command(ctx context.Context, more ...string) *exec.Cmd {
 	args := append(append([]string{}, how.Args...), more...)
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir, cmd.Env = how.Dir, how.Env
+	quietly(cmd)
 	cmd.WaitDelay = 3 * time.Second
 	return cmd
 }
