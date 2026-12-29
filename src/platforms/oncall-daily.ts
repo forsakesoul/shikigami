@@ -1,0 +1,202 @@
+// Where the daily report (daily.ts) gets a day from, beside on-call: Lark chats in which an AI sent something for the user,
+// the WeChat chats they named or handed over, what they decided, and the sessions that worked. Read only.
+import { statSync } from "node:fs";
+import { asking } from "../confined.ts";
+import { clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
+import { History, projectOf } from "../sessions/history.ts";
+import { messageTime, readState } from "../wake.ts";
+import type { LarkMessage } from "./lark/chat.ts";
+import { friends } from "./lark/friends.ts";
+import { larkReader, type Reader } from "./lark/know.ts";
+import { gist, tell } from "./lark/notify.ts";
+import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
+import type { DailyPage } from "./lark/oncall-app.ts";
+import type { Desk } from "./lark/oncall.ts";
+import { circleOf, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
+import { readSent, sentBy } from "./lark/sent-log.ts";
+import { WechatDesk } from "./oncall-wechat.ts";
+import { localeOf, type Locale } from "../i18n.ts";
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PAGES = 60;
+/** Numbers of today are looked up so often, and what failed is tried again after so long. */
+const EVERY = 30 * MINUTE, AGAIN = 10 * MINUTE;
+/** From this hour on the user is told that yesterday's is there. */
+const MORNING = 8;
+
+type Own = LarkMessage & { chat_name?: string; chat_type?: string; chat_partner?: { open_id?: string } };
+const iso = (t: number) => new Date(t).toISOString().slice(0, 19) + "Z";
+
+/** What an AI sent in Lark under the user's name. */
+export async function larkSent(desk: Desk, from: number, to: number, signal: AbortSignal, reader: Reader = larkReader(desk), by = sentBy(process.env)): Promise<Word[]> {
+  const me = desk.plan().owner as string, self = desk.get("self"), names = new Map([...metIn(desk.db).map((m) => [m.who, m.name] as const), ...workNames(desk.db)]), out: Word[] = [];
+  for (let page = 0, token = ""; page < PAGES; page++) {
+    if (signal.aborted) return out;
+    const r = await desk.api.get("im", "+messages-search", "--sender", me, "--start", iso(from), "--end", iso(to), "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
+    if (!Array.isArray(r.messages)) throw Error("Invalid search page");
+    for (const m of r.messages as Own[]) {
+      const at = messageTime(m), chat = m.chat_id;
+      if (at === null || typeof chat !== "string" || chat === self || m.deleted || m.sender?.id !== me || !reader.agent(m)) continue;
+      const direct = m.chat_type === "p2p", who = direct ? m.chat_partner?.open_id ?? "" : "";
+      out.push({ app: "lark", chat, where: m.chat_name ?? "", direct, id: String(m.message_id), at, who, name: names.get(who) ?? (direct ? m.chat_name ?? "" : ""), text: m.content ?? "", mine: true, agent: true, by: by(String(m.message_id), m.content ?? "", at), ...(who && circleOf(desk, who) === "life" ? { life: true } : {}) });
+    }
+    token = r.has_more && r.page_token ? r.page_token : "";
+    if (!token) return out;
+  }
+  throw Error("Search overflow");
+}
+/** The whole of the chats in which it did. */
+export async function larkDay(desk: Desk, from: number, to: number, signal: AbortSignal, reader: Reader = larkReader(desk), by = sentBy(process.env)): Promise<Word[]> {
+  const sent = await larkSent(desk, from, to, signal, reader, by), me = desk.plan().owner as string, out: Word[] = [];
+  for (const chat of new Set(sent.map((w) => w.chat))) {
+    if (signal.aborted) return out;
+    const own = sent.filter((w) => w.chat === chat), like = own[0]!, rows = await reader.read(chat, from, to);
+    const partner = like.direct ? rows.find((m) => m.sender?.id && m.sender.id !== me)?.sender : undefined, who = like.who || partner?.id || "", name = partner?.name || like.name;
+    const seen = new Set<string>();
+    for (const m of rows) {
+      const at = messageTime(m), id = String(m.message_id), mine = m.sender?.id === me;
+      if (at === null || m.deleted || (m.msg_type !== "text" && m.msg_type !== "post") || !m.content?.trim()) continue;
+      const agent = mine && reader.agent(m), person = /^ou_\w+$/.test(m.sender?.id ?? "") && m.sender?.sender_type !== "app";
+      seen.add(id);
+      out.push({ ...like, id, at, who: mine ? (like.direct ? who : "") : person ? m.sender!.id! : "", name: mine ? name : m.sender?.name ?? "", where: like.where || name, text: m.content, mine, agent, by: agent ? by(id, m.content, at) : "" });
+    }
+    // More than one reading takes, or a kind without text: it still counts.
+    for (const w of own) if (!seen.has(w.id)) out.push({ ...w, who, name });
+  }
+  return out;
+}
+
+/** What the user answered themselves: not what a rule or somebody else did for them. */
+export function decisions(asks: readonly Ask[], from: number, to: number, nameOf: (owner: string) => string): Decision[] {
+  return asks.flatMap((a) => {
+    if (a.decided === undefined || a.decided < from || a.decided >= to || a.by || a.via === "standing" || a.phone || (a.state !== "yes" && a.state !== "no" && a.state !== "words")) return [];
+    const text = clean(a.short ?? gist(a.text, 60), 80), words = a.state === "words" ? clean(a.words, 60) : "";
+    return text === "" ? [] : [{ text, how: a.state, ...(words ? { words } : {}), at: a.decided, session: a.owner, name: nameOf(a.owner) }];
+  });
+}
+/** What waits when the report is made. */
+export function opens(asks: readonly Ask[], nameOf: (owner: string) => string): Open[] {
+  return asks.flatMap((a) => {
+    const text = clean(a.short ?? gist(a.text, 60), 80);
+    return a.phone || text === "" ? [] : [{ text, waits: a.to ? a.to.people.map((p) => p.name).join(", ") : "me", session: a.owner, name: nameOf(a.owner), since: a.at }];
+  }).slice(-12);
+}
+/** Sessions that somebody works in, and what they did last. */
+export function worked(history: History, from: number, to: number): Work[] {
+  history.glance();
+  return history.list().flatMap((p): Work[] => {
+    if (!p.worth) return [];
+    const path = history.path(p.id);
+    try { if (path === undefined || statSync(path).mtimeMs < from) return []; } catch { return []; }
+    const d = history.doing(p.id);
+    return d === undefined || d.text === "" || d.last < from || d.last >= to ? [] : [{ id: p.agent + "-" + p.id.slice(0, 8), name: flat(d.title, 60), project: projectOf(d.dir).name, text: d.text, at: d.last }];
+  });
+}
+/** Who is at a chat now, for what was sent before sends said by whom. */
+function atChat(desk: Desk): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of readState().watches) out.set(w.chat, w.owner);
+  for (const m of desk.party?.members() ?? []) out.set(m.chat, m.owner);
+  return out;
+}
+
+export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
+  const nameOf = (owner: string) => { try { return owner === "" ? "" : flat(history.doing(owner)?.title ?? "", 60); } catch { return ""; } };
+  const wechat = () => main.others.find((d): d is WechatDesk => d instanceof WechatDesk && d.plan() !== null && d.plan() !== undefined);
+  const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
+  return {
+    now: Date.now, ledger, ask: asking(), lang: () => localeOf(main.get("locale")), nameOf,
+    async gather(from, to, signal): Promise<Day | null> {
+      const lark = await larkDay(main, from, to, signal);
+      // WeChat may be closed: the rest is reported all the same.
+      const chats = await wechat()?.said(main, from, to).catch(() => []) ?? [];
+      ledger.worked(worked(history, from, to));
+      const asks = all(main), now = Date.now();
+      return { words: named([...lark, ...chats]), work: ledger.work(dayAt(from)), decided: decisions(asks, from, to, nameOf), open: now - to < DAY ? opens(openAsks(main), nameOf) : [] };
+    },
+    async sent(from, to, signal) {
+      const got = await larkSent(main, from, to, signal);
+      ledger.worked(worked(history, from, to));
+      return named(got);
+    },
+  };
+}
+
+const said: Record<Locale, { title: string; text: string }> = {
+  zh: { title: "日报好了", text: "昨天的式神日报好了，在式神 App 里看。" }, en: { title: "Your daily report is ready", text: "Yesterday's report is in the Shikigami app." },
+  ja: { title: "日報ができました", text: "昨日の日報は式神アプリで見られます。" }, es: { title: "Tu informe diario está listo", text: "El informe de ayer está en la app Shikigami." },
+};
+/** Since when there is a record of what an AI sent. */
+export function firstDay(ledger: Ledger, since: number | null, now: number): string {
+  const old = ledger.mark("first");
+  if (old !== undefined && isDay(old)) return old;
+  const first = dayAt(Math.max(since ?? now, now - 30 * DAY));
+  ledger.setMark("first", first);
+  return first;
+}
+/** One look: the numbers of today, a report that is due, and the word that it is there. Returns when to look again. */
+export async function dailyRound(d: Deps, first: string, state: { looked: number }, signal: AbortSignal, notify: (day: string) => Promise<void>): Promise<number> {
+  const now = d.now(), today = dayAt(now);
+  if (now - state.looked >= EVERY) {
+    state.looked = now;
+    const got = await d.sent(startOf(today), now, signal);
+    if (got) d.ledger.record(got);
+  }
+  const day = due(d.ledger, first, now) ?? (stale(d.ledger, now) ? today : undefined);
+  let wait = MINUTE;
+  if (day !== undefined && !signal.aborted) {
+    const made = await make(d, day, signal);
+    // Drafting answers uses the same allowance and comes first.
+    wait = made === null ? AGAIN : made.trouble ? HOUR : MINUTE;
+  }
+  const last = dayAt(startOf(today) - HOUR), r = d.ledger.report(last);
+  if (r && !r.partial && !empty(r) && !r.trouble && d.ledger.mark("told") !== last && new Date(d.now()).getHours() >= MORNING) {
+    d.ledger.setMark("told", last);
+    await notify(last);
+  }
+  return wait;
+}
+/** Runs beside the Lark receiver, which holds the service lock. */
+export async function followDaily(main: Desk): Promise<void> {
+  const over = new AbortController(), state = { looked: 0 };
+  let ledger: Ledger | undefined, deps: Deps | undefined;
+  for (let next = Date.now() + MINUTE; !main.stopping; await Bun.sleep(5_000)) {
+    // "Pause everything" holds for reading too.
+    if (Date.now() < next || !main.plan() || (main.get("paused") ?? null) !== null) continue;
+    try {
+      ledger ??= new Ledger(dailyPath(process.env));
+      deps ??= dailyDeps(main, ledger, new History());
+      const lang = deps.lang();
+      next = Date.now() + await dailyRound(deps, firstDay(ledger, readSent(process.env).since, Date.now()), state, over.signal,
+        (day) => tell(main, said[lang].text, { tier: "fyi", id: "daily:" + day, title: said[lang].title, body: "", open: { page: "daily" } }));
+    } catch (e) { console.error("daily report: " + (e instanceof Error ? e.message : String(e)).slice(0, 200)); next = Date.now() + AGAIN; }
+  }
+  over.abort();
+}
+
+const time = (ms: number) => new Date(ms).toISOString();
+const shown = (r: Report) => ({
+  headline: r.headline, trouble: r.trouble ?? "", made: time(r.made),
+  matters: r.matters.map((m) => ({ ...m, from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
+  decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, since: time(x.since) })),
+});
+/** The app's part of it, on the Mac and on a paired phone. */
+export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now): DailyPage {
+  let ledger: Ledger | undefined;
+  const at = () => (ledger ??= open());
+  return {
+    latest() { try { const r = at().db.query("select max(day) day, count(*) n from reports").get() as { day: string | null; n: number }; return { latest: r.day ?? "", count: r.n }; } catch { return undefined; } },
+    view(asked, far) {
+      const l = at(), today = dayAt(now()), days = l.days(), known = Object.keys(days).filter((d) => d < today).sort();
+      const day = isDay(asked) && asked <= today ? asked : known.at(-1) ?? today, r = l.report(day), c = l.counts(day), people = persons(desk().db);
+      const same = (who: string) => personOf(people, who)?.id ?? who;
+      const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
+      const got = {
+        day, today, first: l.mark("first") ?? today, days,
+        people: peopleOf(r, c, same).length, sent: c.sent, hours: c.hours, ready: r !== undefined, partial: r?.partial === true,
+        ...(r ? shown(r) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
+      };
+      // Nothing can be opened from a phone, so it is not told where things are.
+      return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "" })) } : got;
+    },
+  };
+}

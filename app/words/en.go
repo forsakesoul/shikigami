@@ -73,6 +73,7 @@ var en = Text{
 	Dates:  datesEn,
 	Notify: notifyEn,
 	Calm:   calmEn,
+	Daily:  dailyEn,
 	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",

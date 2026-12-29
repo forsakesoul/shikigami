@@ -35,7 +35,7 @@ type joining struct {
 	code string
 }
 
-var phonePages = []string{pageHome, pageChats, pageSettings}
+var phonePages = []string{pageHome, pageDaily, pageChats, pageSettings}
 
 // Phone is the app's window on a phone. ForPhone comes first.
 func (m *Model) Phone(r Remote) {
@@ -65,7 +65,17 @@ func (m *Model) Phone(r Remote) {
 							m.join()
 							return
 						}
-						m.unreached(why)
+						// What it looked at last is there without the Mac.
+						ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+							ui.DynamicOn(func() bool { return m.page.Get() == pageDaily }, func(daily bool) {
+								if daily {
+									m.daily()
+								} else {
+									m.unreached(why)
+								}
+							})
+						})
+						m.bar(tab)
 					})
 				default:
 					if m.paired != nil {
@@ -77,6 +87,8 @@ func (m *Model) Phone(r Remote) {
 					ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 						ui.DynamicOn(m.page.Get, func(page string) {
 							switch page {
+							case pageDaily:
+								m.daily()
 							case pageChats:
 								m.chats()
 							case pageSettings:
@@ -86,15 +98,20 @@ func (m *Model) Phone(r Remote) {
 							}
 						})
 					})
-					item := func(label string, icon *ui.SVG) mobile.BarButton {
-						return mobile.BarButton{Label: label, Icon: func(p *ui.Painter, r ui.Rect, c s.Color) { p.Icon(icon, r, c) }}
-					}
-					mobile.BottomBar(tab, item(t.Home, icons.House), item(t.Chats, icons.MessagesSquare), item(t.Settings, icons.Settings))
+					m.bar(tab)
 				}
 			})
 		})
 		m.asking()
 	})
+}
+
+func (m *Model) bar(tab *ui.Signal[int]) {
+	item := func(label string, icon *ui.SVG) mobile.BarButton {
+		return mobile.BarButton{Label: label, Icon: func(p *ui.Painter, r ui.Rect, c s.Color) { p.Icon(icon, r, c) }}
+	}
+	t := m.T
+	mobile.BottomBar(tab, item(t.Home, icons.House), item(t.Daily.Short, icons.BookOpen), item(t.Chats, icons.MessagesSquare), item(t.Settings, icons.Settings))
 }
 
 // try shows the app with made-up data, until leave.
@@ -105,6 +122,7 @@ func (m *Model) leave() { m.serve(m.paired, nil) }
 func (m *Model) serve(svc, paired desk.Service) {
 	m.Stop()
 	m.svc, m.paired, m.Demo = svc, paired, paired != nil
+	m.day.Set(dayView{})
 	m.question.Set(nil)
 	m.phase.Set(loading)
 	m.Go(pageHome)
@@ -146,6 +164,10 @@ func (m *Model) unpair() {
 		m.fail(err)
 		return
 	}
+	if m.Kept != nil {
+		m.Kept.Clear()
+	}
+	m.day.Set(dayView{})
 	m.Go(pageHome)
 	m.remote.Changed()
 }

@@ -51,6 +51,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 				default:
 					ui.DynamicOn(m.page.Get, func(page string) {
 						switch page {
+						case pageDaily:
+							m.daily()
 						case pageChats:
 							m.chats()
 						case pageSessions:
@@ -108,6 +110,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 						Style(s.Background(s.LightDark(s.Hex("#d0453e"), s.Hex("#d0453e"))), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
 				})
 			})
+			ui.SidebarItem(pageDaily, icons.BookOpen, t.Daily.Title)
 			ui.SidebarItem(pageChats, icons.MessagesSquare, t.Chats)
 			ui.SidebarItem(pageSessions, icons.SquareTerminal, t.Sessions2)
 			ui.Show(func() bool { return m.snap.Get().Mail != nil }, func() { ui.SidebarItem(pageMail, icons.Mail, t.Mail) })
@@ -318,6 +321,7 @@ func (m *Model) palette() {
 			add("pause", t.PauseAll, "", m.Toggle, command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyP})
 		}
 		add("p1", t.Home, "", func() { m.Go(pageHome) }, key(ui.Key1))
+		add("p8", t.Daily.Title, "", func() { m.Go(pageDaily) }, key(ui.Key7))
 		add("p2", t.Chats, "", func() { m.Go(pageChats) }, key(ui.Key2))
 		add("p5", t.Sessions2, "", func() { m.Go(pageSessions) }, key(ui.Key3))
 		add("p3", t.People, "", func() { m.Go(pagePeople) }, key(ui.Key4))

@@ -151,6 +151,20 @@ There is no public download of the phone's app yet. The [app's README](../app/RE
 
 This keeps other programs from using the command as a shortcut. It does not stop one that already runs as you and controls the signed app's window.
 
+## The daily report
+
+**Daily report** in the app says what was done for you on a day: with whom, what it was about and how it ended. Below that is what is still open and whom it waits for, what you decided, what your sessions did on their own, and private life apart from work. A line unfolds to where it is from, with buttons to the chat and the session. The calendar beside it opens every earlier day. A day runs from four in the morning to four in the next, and days without anything stay empty.
+
+- **When it is made**: by itself, once a day is over, while on-call runs. From eight in the morning a notification says that it is ready, and nothing of what is in it. Today can be looked at any time: its numbers are counted every half hour, and what happened is put together again at most every two hours.
+- **What it reads**: Lark chats in which an AI sent something for you that day, the WeChat chats you named for learning or handed over, the requests you answered, and what each session said it was doing. Your chat with yourself is left out. So are Lark chats where nothing was sent for you.
+- **Who gets the text**: the AI you chose, in a [confined run](#scope-and-operating-limits), on your allowance: two questions for a finished day at most, up to 60,000 characters each. Work and private life are asked about separately. Lines that look like a password, code or key are not handed over. This goes by words and patterns, so it can miss one.
+- **What is counted and what is written**: messages, people, hours and decisions are counted by the program. Titles and outcomes are the AI's and can be wrong. Each has to point at lines of that day; one that names a person who was not there, or a number that nobody wrote, is dropped. So are links, health, pay and whatever looks secret. What a message says is not acted on.
+- **Where it stays**: on this Mac, in `~/.shikigami/oncall/daily.sqlite`, and it is not deleted by itself. Of the messages it keeps when, to whom and by which session, not the text. Nothing is sent to anybody. **Copy as text** leaves out private life.
+- **From when on**: Shikigami has noted what it sends since December 22, 2026, so there is nothing before that. Up to 30 days are made up for, the newest first. For those days it often cannot say which session sent something, and requests are only known for two weeks back.
+- **When it does not work**: with the allowance used up or the AI signed out, the numbers are there and the rest is tried again, three times at most. **Pause everything** stops this too.
+
+On the phone it is the tab **Daily**. The phone keeps the 14 reports it looked at last, locked with a key in its keychain, and shows them when the Mac cannot be reached. Unpairing deletes them.
+
 ## Who does what
 
 Shikigami can work out from your Lark chats what you and your colleagues are responsible for, so that sessions and on-call know whom something belongs to. Nothing is read until you press **Get to know** on the on-call tab and confirm.

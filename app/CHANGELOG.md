@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Unreleased
+
+- **Daily report**: what was done for you each day, with whom and how it ended, what is still open and what you decided. It is made by itself, and the calendar opens every earlier day since December 22, 2026. On the iPhone too, where the last ones you looked at stay readable without the Mac.
+
 ## 0.17.2
 
 - The People page says whose chats are being read, and **What to read** beside it offers the choice: Lark, the people you name in WeChat, and Douyin comments.

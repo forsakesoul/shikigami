@@ -1,5 +1,6 @@
 // The phone's side of Shikigami: the switches of on-call on the Mac that it is
-// paired with. It keeps nothing but the key to that Mac.
+// paired with. It keeps the key to that Mac, and the daily reports it looked at
+// last, locked with a key of its own.
 //
 //	go tool mygo dev -platform ios ./phone
 package main
@@ -10,6 +11,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"github.com/egoist/mygo"
@@ -64,6 +66,9 @@ func main() {
 	}
 	m := view.NewModel(svc, t, mygo.RunOnMain)
 	m.Demo = made != ""
+	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
+		m.Kept = &keep.Days{Path: filepath.Join(dir, "days"), Key: keep.Secret("days")}
+	}
 	m.AppVersion = mygo.App.Version()
 	m.Language.Set(mygo.App.ChosenLocale())
 	m.Choose = mygo.App.SetLocale

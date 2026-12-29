@@ -56,6 +56,7 @@ var (
 	User              = lucide("user")
 	LogOut            = lucide("log-out")
 	ChevronDown       = lucide("chevron-down")
+	ChevronLeft       = lucide("chevron-left")
 	ChevronRight      = lucide("chevron-right")
 	Info              = lucide("info")
 	Power             = lucide("power")

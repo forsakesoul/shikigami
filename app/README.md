@@ -33,7 +33,7 @@ What the service says to the app, such as the text of a request, follows the app
 keeps its own for its tab and for Lark. The bundle is `Shikigami.app`; Finder calls it 式神 in Chinese and
 Japanese (`locales/`).
 
-With `-demo`, the Demo menu changes the scene. Cmd+1 to Cmd+6 and Cmd+, change the page, Cmd+K searches,
+With `-demo`, the Demo menu changes the scene. Cmd+1 to Cmd+7 and Cmd+, change the page, Cmd+K searches,
 Cmd+Shift+P pauses everything.
 
 ## Install and update

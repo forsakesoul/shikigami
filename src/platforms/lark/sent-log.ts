@@ -18,6 +18,12 @@ export function textHash(text: string): string {
   return createHash("sha256").update(plain).digest("hex").slice(0, 20);
 }
 
+/** The session that sends, by its address; none for on-call itself. */
+function sessionIn(env: NodeJS.ProcessEnv): string {
+  const claude = env.CLAUDE_CODE_SESSION_ID, codex = env.CODEX_THREAD_ID, id = claude || codex || "";
+  return /^[0-9a-f]{8}-/.test(id) ? (claude ? "claude-" : "codex-") + id.slice(0, 8) : "";
+}
+
 /** Never throws: losing a record must not turn a sent message into a failed send. */
 export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string[]; text?: string }, now = Date.now()): void {
   try {
@@ -25,7 +31,7 @@ export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string
     if (ids.length === 0 && !sent.text) return;
     if (process.env.NODE_ENV === "test" && !env.OCS_HOME) return; // bun test never writes to the real home
     mkdirSync(join(ocsHome(env), "lark"), { recursive: true, mode: 0o700 });
-    appendFileSync(logPath(env), JSON.stringify({ at: now, ...(ids.length > 0 ? { ids } : {}), ...(sent.text ? { h: textHash(sent.text) } : {}) }) + "\n", { mode: 0o600 });
+    appendFileSync(logPath(env), JSON.stringify({ at: now, ...(sessionIn(env) ? { by: sessionIn(env) } : {}), ...(ids.length > 0 ? { ids } : {}), ...(sent.text ? { h: textHash(sent.text) } : {}) }) + "\n", { mode: 0o600 });
   } catch { /* the message is out either way */ }
 }
 
@@ -56,6 +62,22 @@ export function recordCall(env: NodeJS.ProcessEnv, args: readonly string[], outp
 }
 
 export interface SentLog { since: number | null; has: (id: string, text: string, at: number | null) => boolean; /** An agent sent it, and it now says what no agent wrote: the user changed it. */ changed: (id: string, text: string) => boolean }
+
+/** Which session sent a message, for those sent since it is on record; else "". */
+export function sentBy(env: NodeJS.ProcessEnv): (id: string, text: string, at: number) => string {
+  const ids = new Map<string, string>(), hashes = new Map<string, { at: number; by: string }[]>();
+  let raw = "";
+  try { raw = readFileSync(logPath(env), "utf8"); } catch { /* nothing recorded yet */ }
+  for (const line of raw.split("\n")) {
+    try {
+      const r = JSON.parse(line) as { at: number; ids?: string[]; h?: string; by?: string };
+      if (!r.by) continue;
+      for (const id of r.ids ?? []) ids.set(id, r.by);
+      if (r.h !== undefined) hashes.set(r.h, [...(hashes.get(r.h) ?? []), { at: r.at, by: r.by }]);
+    } catch { /* blank or torn line */ }
+  }
+  return (id, text, at) => ids.get(id) ?? hashes.get(textHash(text))?.find((x) => Math.abs(x.at - at) < HASH_WINDOW_MS)?.by ?? "";
+}
 
 export function readSent(env: NodeJS.ProcessEnv): SentLog {
   const ids = new Set<string>();

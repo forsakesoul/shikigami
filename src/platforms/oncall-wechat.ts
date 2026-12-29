@@ -8,7 +8,8 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
-import { readState } from "../wake.ts";
+import type { Word } from "../daily.ts";
+import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
@@ -17,6 +18,7 @@ import { followup } from "./lark/followup.ts";
 import { befriended, friends, behindPrivately, privately, type FriendReader } from "./lark/friends.ts";
 import { learning } from "./lark/know.ts";
 import { memory } from "./lark/memory.ts";
+import { circleOf } from "./lark/people.ts";
 import { countPrivate, privateDue } from "./lark/talk.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
@@ -281,6 +283,24 @@ export class WechatDesk extends Desk {
     const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
     if (count) await countPrivate(main, reader, () => api.times()).catch(() => {});
     if (friends(main).length > 0) await befriended(main, reader);
+  }
+  /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
+  async said(main: Desk, from: number, to: number): Promise<Word[]> {
+    if ((this.get("paused") ?? null) !== null) return [];
+    if (!this.api.owner) this.ready();
+    const chats = new Map<string, string>(friends(main).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
+    for (const t of Object.values((this.plan()?.targets ?? {}) as Record<string, Target>)) chats.set(t.chat, t.name);
+    for (const [chat, name] of chats) {
+      const direct = !chat.endsWith("@chatroom"), rows = await this.api.past(chat, 300);
+      const words = rows.flatMap((m): Word[] => {
+        const at = messageTime(m), mine = m.sender?.id === this.api.owner, text = m.content ?? "";
+        if (at === null || at < from || at >= to || m.msg_type !== "text" || text === "") return [];
+        const who = direct ? "wechat:" + chat : mine ? "" : "wechat:" + (m.sender?.id ?? "");
+        return [{ app: "wechat", chat, where: name, direct, id: String(m.message_id), at, who, name: direct ? name : mine ? "" : m.sender?.name ?? "", text, mine, agent: mine && (m.marked === true || ours.has(print(text))), ...(circleOf(main, "wechat:" + chat) === "life" ? { life: true } : {}) }];
+      });
+      if (words.some((w) => w.agent)) out.push(...words);
+    }
+    return out;
   }
   override wake() { return readState(process.env, WECHAT_CHAT); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {

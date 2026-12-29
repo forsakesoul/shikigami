@@ -603,6 +603,14 @@ func (c *Client) Sessions(ctx context.Context, query string, all bool) (h desk.H
 	return h, err
 }
 
+func (c *Client) Daily(ctx context.Context, day string) (d desk.Daily, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "daily", "day": day})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &d)
+	}
+	return d, err
+}
+
 func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err error) {
 	got, err := c.call(ctx, map[string]any{"do": "act", "act": a})
 	if err == nil {
