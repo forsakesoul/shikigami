@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
 import { after, Ledger, make, startOf, type Deps, type Matter, type Open, type Report } from "../src/daily.ts";
-import { alike, check, choose, close, ends, loose, mark, question, quick, QUIET, revision, standings, take, worth, type Loose, type Proof } from "../src/daily-ends.ts";
+import { alike, carry, check, choose, close, ends, loose, mark, question, quick, QUIET, revision, standings, take, worth, type Loose, type Proof } from "../src/daily-ends.ts";
 import { dailyPage, overOf } from "../src/platforms/oncall-daily.ts";
 import { finish, items, put, unfinish } from "../src/platforms/lark/board.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -146,6 +146,63 @@ test("the board: what was ticked off is over in the report, and comes back when 
   expect(quick(deps({ over: (o) => overOf(desk, o, []) }))).toBe(1);
 });
 
+test("a matter keeps which one it is when the user changes their mind, and the year follows a long chain, also in a ring", () => {
+  report(DAY, "abcdefg".split("").map((id) => matter(id)));
+  for (const [id, same] of ["ab", "bc", "cd", "de", "ef", "fg"].map((x) => [x[0]!, x[1]!])) close(l, { id: id!, at: T + H, by: "report", source: "", why: "", same });
+  mark(l, "g", true, NOW);
+  const count = () => yearOf(l, 2026, NOW, (k) => k, () => true, []).matters;
+  expect(count()).toBe(1);
+  mark(l, "a", false, NOW); mark(l, "a", true, NOW + 1);
+  expect([ends(l).get("a")!.same, count()]).toEqual(["b", 1]);
+  close(l, { id: "g", at: NOW + 2, by: "report", source: "", why: "", same: "a" }, NOW + 2);
+  expect(count()).toBeGreaterThan(0);
+});
+
+test("a line from before a matter was last seen open shows nothing of it", () => {
+  const open: Loose[] = [{ root: "a", day: DAY, m: matter("a", { to: T + 3 * H }), last: T + 3 * H }], say = '{"over":[{"open":1,"line":1,"how":"Done"}]}';
+  expect(take(say, open, [proof("The export is out")])).toEqual([]);
+  expect(take(say, open, [proof("The export is out", { at: T + 3 * H })])).toHaveLength(1);
+});
+
+test("the daily look has 15 questions in all, and what it had no room for comes first the next day", async () => {
+  const many = (n: number, life: boolean) => Array.from({ length: n }, (_, i) => matter((life ? "l" : "w") + i, { life, session: "", chat: life ? "wx" : "oc_a" })), asked: string[] = [];
+  report(DAY, [...many(200, false), ...many(100, true)]);
+  let now = NOW;
+  const lines = [proof("The export", { by: "chat", chat: "oc_a", session: undefined, state: undefined }), proof("The export", { by: "chat", chat: "wx", life: true, session: undefined, state: undefined })];
+  const d = deps({ now: () => now, proofs: async () => lines, ask: async (q) => { asked.push(q); return says(); } });
+  await check(d, true, signal);
+  expect(asked).toHaveLength(15);
+  now += 24 * H;
+  await check(d, true, signal);
+  expect(asked).toHaveLength(15 + 2 + 9); // the 20 and the 100 that were left
+});
+
+test("made anew, a report hands a mark on only to the same matter, and does not close what the user opened again", () => {
+  const old: Report = { day: DAY, made: 1, headline: "", matters: [matter("a", { title: "Export pipeline", outcome: "" }), matter("c", { title: "Import pipeline", outcome: "", first: "b", session: "claude-9f8e7d6c" })], decided: [], open: [], tries: 1 };
+  l.put(old); mark(l, "a", true, NOW); mark(l, "b", true, NOW);
+  const other = matter("x", { title: "Sign-in page", outcome: "" }), again = matter("y", { title: "The import pipeline runs", outcome: "", session: "claude-9f8e7d6c" });
+  carry(l, old, [other, again]);
+  expect([other.id, again.id, again.first]).toEqual(["x", "c", "b"]);
+  mark(l, "a", false, NOW);
+  const early = matter("a", { state: "done", to: NOW - 1 }), late = matter("z", { first: "a", state: "done", to: NOW + 1 });
+  carry(l, undefined, [early, late]);
+  expect([early.state, late.state]).toEqual(["open", "done"]);
+});
+
+test("the board: news keeps an item from being quiet, an ID is given once, and what is gone there cannot be opened again", () => {
+  const item = put(desk, undefined, { what: "Check the fields", owner: "claude-1a2b3c4d", waits: "Mina" }, NOW - 5 * 24 * H), x: Open = { text: item.what, waits: "Mina", session: item.owner, name: "", since: item.since, id: item.id };
+  const quiet = (o: Open) => { const s = standings(l, NOW).item(o); return s.state !== "done" && s.quiet; };
+  expect([quiet(x), quiet({ ...x, last: NOW - H })]).toEqual([true, false]);
+  report(DAY, [], [x]);
+  finish(desk, item.id, NOW - 40 * 24 * H);
+  const two = put(desk, undefined, { what: "Another", owner: "" }, NOW);
+  finish(desk, two.id, NOW); // the first is not kept any longer
+  expect(desk.get<string[]>("board-used")).toEqual([item.id, two.id]);
+  const page = dailyPage(() => desk, () => l, () => NOW, () => []);
+  expect(page.mark("b:" + item.id, true)).toBe(true);
+  expect([page.mark("b:" + item.id, false), ends(l).get("b:" + item.id)!.over]).toEqual([false, true]);
+});
+
 test("a session: how it stands now, and what it said before", () => {
   const dir = tempDir("ends-history-"), id = "1a2b3c4d-0000-4000-8000-000000000000", folder = join(dir, "claude", "projects", "-x"), path = join(folder, id + ".jsonl");
   mkdirSync(folder, { recursive: true });
@@ -155,7 +212,7 @@ test("a session: how it stands now, and what it said before", () => {
   h.glance();
   expect(h.doing(id, NOW)?.stood).toEqual({ state: "done", text: "export is fast", at: T + 2 });
   expect(h.statuses(id)).toEqual([{ state: "", text: "The export is fast again.", at: T + 2 }, { state: "done", text: "export is fast", at: T + 2 }]);
-  appendFileSync(path, row("user", "and now the import", T + H));
+  appendFileSync(path, row("user", "and now the import", T + 500)); // at once
   expect(h.doing(id, NOW + H)?.stood).toBeUndefined();
   expect(h.statuses(id)).toHaveLength(2);
   h.close();
