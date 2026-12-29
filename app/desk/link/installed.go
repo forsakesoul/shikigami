@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -20,7 +21,10 @@ func Installed() (Command, error) {
 		return Command{}, err
 	}
 	places := []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"}
-	path := strings.Join(append([]string{os.Getenv("PATH")}, places...), ":")
+	if runtime.GOOS == "windows" {
+		places = places[:1]
+	}
+	path := strings.Join(append([]string{os.Getenv("PATH")}, places...), string(os.PathListSeparator))
 	// For working on shikigami itself.
 	if own := os.Getenv("SHIKIGAMI_BIN"); own != "" {
 		return Command{Args: []string{own}, Env: env("PATH", path)}, nil
@@ -34,6 +38,10 @@ func Installed() (Command, error) {
 		if f, err := exec.LookPath(filepath.Join(dir, "shikigami")); err == nil {
 			return Command{Args: []string{f}, Dir: home, Env: env("PATH", path)}, nil
 		}
+	}
+	// On Windows an app has the user's PATH, which the installer adds to.
+	if f, err := exec.LookPath("shikigami"); err == nil && runtime.GOOS == "windows" {
+		return Command{Args: []string{f}, Dir: home, Env: env("PATH", path)}, nil
 	}
 	return Command{}, errors.New("shikigami is not installed")
 }

@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.84.1": {
+    en: "On Windows, shikigami open now continues a closed conversation in Windows Terminal",
+    zh: "Windows 上也可以用 shikigami open，在 Windows 终端里接着关掉的对话",
+    ja: "Windows でも shikigami open で、閉じた会話を Windows ターミナルで続けられます",
+    es: "En Windows, shikigami open ya continúa una conversación cerrada en Windows Terminal",
+  },
   "0.84.0": {
     en: "On-call is now shikigami oncall; the old form still works. When it cannot answer, the chat hears nothing until the user decides",
     zh: "值班的命令改成 shikigami oncall，旧写法照样能用。值班答不了时不再先应一声，用户决定之前对方收不到消息",

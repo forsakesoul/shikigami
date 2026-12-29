@@ -20,7 +20,7 @@ func (m *Model) notify() desk.Notify {
 // noNotices says that macOS shows none, wherever that matters.
 func (m *Model) noNotices() {
 	t := m.T.Notify
-	ui.Show(func() bool { n := m.notify(); return !n.Allowed && n.Decide != desk.OnIsland }, func() {
+	ui.Show(func() bool { n := m.notify(); return !n.Allowed && (n.Decide != desk.OnIsland || m.NoIsland) }, func() {
 		ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.NoShrink(true)).Children(func() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -46,11 +46,17 @@ func (m *Model) noticeSection() {
 			set := func(what, value string) { m.Do(desk.Action{Do: desk.NoticeSet, ID: what, Text: value}) }
 			kind := func(id, title, about string, is func(desk.Notify) desk.How) {
 				ways := []string{string(desk.OnIsland), string(desk.Banner), string(desk.List), string(desk.Never)}
-				if id == "fyi" {
+				if id == "fyi" || m.NoIsland {
 					ways = ways[1:] // it can wait
 				}
+				now := func() string {
+					if how := is(m.notify()); how != desk.OnIsland || !m.NoIsland {
+						return string(how)
+					}
+					return string(desk.Banner)
+				}
 				setting(title, about, func() {
-					m.pick(title, ways, 150, func() string { return string(is(m.notify())) },
+					m.pick(title, ways, 150, now,
 						func(v string) string { return t.How[desk.How(v)] }, func(v string) { set(id, v) })
 				})
 				line()
@@ -89,10 +95,12 @@ func (m *Model) noticeSection() {
 				})
 			})
 			line()
-			setting(t.Stay, t.StaySub, func() {
-				button(t.OpenIt, nil, plain, func() { m.AllowNotices() })
-			})
-			line()
+			if !m.NoIsland {
+				setting(t.Stay, t.StaySub, func() {
+					button(t.OpenIt, nil, plain, func() { m.AllowNotices() })
+				})
+				line()
+			}
 			setting(t.Try, t.TrySub, func() {
 				button(t.TryIt, nil, plain, func() { m.Do(desk.Action{Do: desk.NoticeTest}) }).Disabled(m.locked)
 			})

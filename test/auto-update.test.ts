@@ -236,6 +236,17 @@ test("--json keeps both streams clean, and the line comes with the next command"
   expect(said).toHaveLength(1);
 });
 
+test("the hook, which no session hears, leaves the news for the session's next command", () => {
+  const e = { ...env, CLAUDE_CODE_SESSION_ID: "h" }, said: string[] = [], run = (v: string, ...args: string[]) => maybeNotice(v, args, e, NOW, (s) => said.push(s));
+  run("0.3.0", "lark", "hook"); // it was open before the update, though it had not used shikigami yet
+  run("0.4.0", "lark", "hook");
+  expect(said).toEqual([]);
+  run("0.4.0", "lark", "status");
+  run("0.4.0", "lark", "hook");
+  run("0.4.0", "lark", "status");
+  expect(said).toHaveLength(1);
+});
+
 test("the look runs in the background, once for everybody who comes in that hour", async () => {
   const mark = join(home, "started"), self = ["/bin/sh", "-c", 'echo "$0" >> "' + mark + '"'];
   expect(keepCurrent(env, NOW, self, process.execPath)).toBe(false); // from source

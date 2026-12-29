@@ -4,6 +4,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rea
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { enter, putOf } from "../../sessions/put-state.ts";
+import { processes, split } from "../../sessions/windows.ts";
 import { liveAddresses } from "../../wake-cli.ts";
 import { larkDir } from "./chat.ts";
 import type { Exec } from "./oncall-jump.ts";
@@ -52,6 +53,7 @@ export const envOf = async (pid: number): Promise<string[] | null> => (await sta
 async function started(pid: number): Promise<{ args: string[]; env: string[] } | null> {
   try {
     if (process.platform === "linux") { const read = (what: string) => readFileSync("/proc/" + pid + "/" + what, "utf8").split("\0").slice(0, -1); let env: string[] = []; try { env = read("environ"); } catch { /* another user's */ } return { args: read("cmdline"), env }; }
+    if (process.platform === "win32") { const line = processes()?.find((p) => p.pid === pid)?.line; return line ? { args: split(line), env: [] } : null; }
     if (process.platform !== "darwin") return null;
     if (sysctl === undefined) {
       const { dlopen, ptr } = await import("bun:ffi");
@@ -112,7 +114,7 @@ export async function startOf(pid: number, known?: Start, home = homedir()): Pro
   const s = sessionOf(pid, home);
   if (s === null) return null;
   const argv = await argvOf(pid), cwd = known?.id === s.id && known.args !== undefined ? known.cwd : folder(transcript(s.id, home), s.cwd);
-  const args = argv !== null && basename(argv[0] ?? "") === "claude" && cwd !== undefined ? keptArgs(argv.slice(1)) : undefined;
+  const args = argv !== null && basename(argv[0] ?? "").replace(/\.exe$/i, "") === "claude" && cwd !== undefined ? keptArgs(argv.slice(1)) : undefined;
   return { id: s.id, pid, cwd: cwd ?? s.cwd, ...(args === undefined ? {} : { args }) };
 }
 

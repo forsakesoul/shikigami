@@ -3,11 +3,15 @@ package link
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 )
 
 func TestBrew(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Homebrew there")
+	}
 	was := prefixes
 	t.Cleanup(func() { prefixes = was })
 	root := t.TempDir()

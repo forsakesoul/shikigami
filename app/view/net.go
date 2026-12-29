@@ -179,7 +179,11 @@ func (w *webbing) header() {
 		ui.SearchField(w.query).Placeholder(t.Search).Label(t.Search).Style(s.Height(30), s.Width(210))
 	}
 	line := func(parts ...func()) {
-		ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(10)).Children(func() {
+		r := ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(10))
+		if !onPhone && len(parts) > 1 { // the first
+			r.Style(besideButtons(0, 0, func() float32 { return 20 }))
+		}
+		r.Children(func() {
 			for _, part := range parts {
 				part()
 			}

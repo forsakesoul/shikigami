@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -72,6 +73,9 @@ func main() {
 	theme := flag.String("theme", "", "light or dark; the system's when empty")
 	flag.Parse()
 
+	if runtime.GOOS == "windows" {
+		words.Windows()
+	}
 	mygo.App.SetLanguages(words.Tags...)
 	if mygo.App.ChosenLocale() == "zh-CN" {
 		mygo.App.SetLocale("") // the prototype set it, not the user
@@ -100,6 +104,7 @@ func main() {
 		a.m.Phones = a.host
 	}
 	a.m.Demo = *made
+	a.m.NoIsland = runtime.GOOS != "darwin"
 	a.m.AppVersion = mygo.App.Version()
 	a.m.Picture = func() ([]byte, error) { return a.win.CapturePage() }
 	// Not a build of one's own, nor one that cannot be written to.

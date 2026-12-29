@@ -129,14 +129,15 @@ export function updateView(env: Env = process.env) {
 const SESSIONS = ["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "OCS_PI_SESSION_ID", "PI_SESSION_ID", "OPENCODE_SESSION_ID", "GROK_SESSION_ID", "HERMES_SESSION_ID"];
 const seenDir = (env: Env) => join(cacheDir(env), "sessions");
 
-/** The line for a session that used an older version before; "" for one that is new, was told, or is none. */
-export function newsFor(current: string, env: Env, lang: Locale = detectLang(), table = news): string {
+/** The line for a session that used an older version before; "" for one that is new, was told, or is none.
+ * heard: the session sees what is said now. Else only a new one is noted, and the line stays for later. */
+export function newsFor(current: string, env: Env, lang: Locale = detectLang(), table = news, heard = true): string {
   const key = SESSIONS.find((k) => env[k]);
   if (!key) return "";
   const dir = seenDir(env), at = join(dir, createHash("sha256").update(env[key]!).digest("hex").slice(0, 24));
   let had = "";
   try { had = readFileSync(at, "utf8").trim(); } catch { /* its first command */ }
-  if (had === current) return "";
+  if (had === current || (had && !heard)) return "";
   mkdirSync(dir, { recursive: true });
   writeFileSync(at, current + "\n");
   if (!older(had, current)) return "";
@@ -150,13 +151,17 @@ function forget(env: Env) {
   try { for (const f of readdirSync(seenDir(env))) { const at = join(seenDir(env), f); if (Date.now() - statSync(at).mtimeMs > 60 * DAY * 1000) unlinkSync(at); } } catch { /* none yet */ }
 }
 
+/** The hook of Claude Code and Codex, which runs after each of their commands. No session sees what it says on stderr. */
+export const isHook = (args: readonly string[]): boolean => args.length === 2 && args[0] === "lark" && args[1] === "hook";
+
 /** For every command: what a session has to know, on stderr, and a look for a new version when one is due. */
 export function maybeNotice(current: string, args: readonly string[], env: Env = process.env, now = Date.now() / 1000, say = (s: string) => { process.stderr.write(s + "\n"); }) {
   const [cmd, sub] = args;
   if (noticeDisabled(env, cmd) || sub?.startsWith("_")) return;
   try {
     // Some read both streams as one.
-    if (!args.some((a) => a === "--json" || a.startsWith("--format") || a === "--jq")) {
+    if (isHook(args)) newsFor(current, env, undefined, undefined, false);
+    else if (!args.some((a) => a === "--json" || a.startsWith("--format") || a === "--jq")) {
       const line = newsFor(current, env);
       if (line) say(line);
       const found = readFound(env), auto = autoUpdates(env), w = words[detectLang()];
