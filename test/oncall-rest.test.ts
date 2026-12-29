@@ -35,7 +35,7 @@ function start(): Desk {
     if (a[0] === "cancel") return {};
     const id = a[0] === "result" || a[0] === "status" ? a[1]! : a[a.indexOf("--run-id") + 1]!;
     if (a[0] === "spawn" || a[0] === "resume") { prompts.push(a.at(-1)!); runs.set(id, "Answer " + prompts.length); return { id }; }
-    return { id, host: "codex", session: "s", state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify({ reply: runs.get(id) }) };
+    return { id, host: "codex", session: "s", state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify({ reply: runs.get(id), decide: false }) };
   };
   d.exec = async (...c) => { woken.push(c.at(-1)!); return live ? JSON.stringify({ v: 1, stored: true, wake: "sent" }) : null; };
   return d;

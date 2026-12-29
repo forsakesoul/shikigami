@@ -451,11 +451,12 @@ Sessions start in the directory on-call was installed from. To use another proje
 
 ## When on-call is not sure
 
-In a direct chat some things only you can say: a permission, your opinion, your plans. On-call does not leave the other person waiting. It sends a short line such as "Let me check and get back to you", and tells you in Lark what they want and why it left that to you. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+In a direct chat some things only you can say: something they want from you, your opinion, your plans. On-call does not leave the other person waiting. It sends a short line such as "Let me check and get back to you", and tells you in Lark what they want and why it left that to you. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
 - Between 23:00 and 8:00 the question waits for the morning.
+- **Requests for a decision are yours alone.** When a direct message asks you to decide or approve something that work waits for, on-call says nothing, not even that you will get back to them, and tells you. A colleague's AI may have sent it, and would take any answer for yours. A message that is marked as written by an AI goes to you without a draft. Most are not marked: then the model that writes the drafts judges, and leaves it to you when in doubt. It can be wrong. Until you write there, for a day at most, later messages in that chat are left to you too.
 - When somebody seriously asks whether an AI is writing, or sends a picture, on-call says nothing and tells you.
 
 ## When a group's agent is gone

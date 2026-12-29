@@ -48,7 +48,7 @@ import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
 import { openAsks, pollAsks, standing } from "./oncall-ask.ts";
-import { carry, clear, notices, tell, toSelf } from "./notify.ts";
+import { noticeOf, carry, clear, notices, tell, toSelf } from "./notify.ts";
 import { ONLY, settings, wishes } from "./oncall-delegate.ts";
 import { pollDelegates } from "./oncall-deputy.ts";
 import { freeHand, given } from "./oncall-mandate.ts";
@@ -111,9 +111,19 @@ type State = {
   asked?: string;
   /** The user's own last message here (`handoff`): on-call goes on REST_MS after it. */
   spoke?: { id: string; at: number };
+  /** When somebody's request for a decision was left to the user. Until they write here or a day is over, nothing is answered. */
+  request?: number;
   /** Go on now, after the last message from this account: the user pressed Resume. */
   again?: boolean;
 };
+/** As long as a colleague's session waits for an answer (LAPSE_MS in oncall-deputy.ts). */
+const REQUEST_MS = 24 * 3_600_000;
+/** In front of a draft in a direct chat. A request that a colleague's AI put in their name mostly has no mark. */
+const DECIDES =
+  'First of all: do the new messages ask the owner to decide or approve something that others then act on, such as whether to go ahead, which option to take, a yes or no that work waits for? A colleague\'s AI may have sent that in their name without saying so, and anything you write could be taken for the owner\'s decision. ' +
+  'Then add "decide":true to the JSON and use null for the reply, whatever is said below about agreeing or about a short line that the owner will get back to them. Not sure: also "decide":true. Otherwise always add "decide":false, such as for a question about a fact, small talk, or when the owner is asked to do or send something.\n';
+/** Is it left to the user? A draft that does not say counts as not sure. */
+const forUser = (reply: unknown, decide: unknown): boolean => decide === true || (typeof reply === "string" && decide !== false);
 /** A direct chat the user paused, which is read but never answered. */
 type Hold = {
   /** Messages from here on count. */
@@ -198,7 +208,7 @@ export class Progress {
 /** Said by the supervisor about a receiver that says nothing itself. */
 export const OVERDUE = "Heartbeat overdue", NO_ROUND = "No round finished";
 /** On-call cannot go on in this chat without the user. */
-const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || (status === "unread" && scope === "person");
+const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || why === "request" || (status === "unread" && scope === "person");
 /** So many looks without Lark, some two minutes, before the user hears of it. */
 const CUT_OFF = 27;
 
@@ -714,8 +724,10 @@ export class Desk {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
     }
-    const chat = row.k.slice(6), why = reasons[lang][a.why as Reason], look = a.why === "unread" || a.why === "open" || a.why === "look" || a.why === "paused";
+    const chat = row.k.slice(6), why = reasons[lang][a.why as Reason], look = a.why === "unread" || a.why === "request" || a.why === "open" || a.why === "look" || a.why === "paused";
     const { desk, id } = this.whose(chat);
+    // Another request after one that the user was told of is told as well; a reminder of the same one is not.
+    if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request ?? 0)) clear(this, "chat:" + chat);
     await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : ""), {
       ...(a.why === "paused" ? { tier: "fyi" } : { id: "chat:" + chat, tier: "fault" }), title: a.name, body: typeof a.text === "string" ? a.text : why || copy[lang].alert,
       group: "chat:" + chat, open: chat === "wechat:login" ? { page: "home" } : { chat: id, app: desk.app },
@@ -966,7 +978,10 @@ export class Desk {
           .filter((x) => x.sender?.id === p.owner && said.includes(textHash(x.content || "")))
           .map((x) => x.message_id!)
       : [];
-    const action = classify(fresh, p.owner, t, [...r.own, ...own]);
+    const kind = classify(fresh, p.owner, t, [...r.own, ...own]);
+    // "Did you see this?" after a request is about the request.
+    const waits = r.request !== undefined && now() - r.request < REQUEST_MS && (kind === "draft" || kind === "unread");
+    const action = waits ? "request" : kind;
     if (action === "handoff" && !assignment) {
       if (r.run) stopRun(r.run);
       r.run = r.previous = r.ready = undefined;
@@ -974,7 +989,9 @@ export class Desk {
       return this.save(p, r, this.rests(p, r, messages) ? "handoff" : "discovered");
     }
     const told = assignment ? undefined : this.told(t.chat);
-    if (told) return this.relay(p, r, t, messages, told);
+    // What the user said was about something earlier: it must not become the answer to this.
+    if (told && action === "request") this.set("told:" + t.chat, { ...told, end: "failed" } satisfies Told);
+    else if (told) return this.relay(p, r, t, messages, told);
     if (!m && !r.run) {
       if (r.status === "discovered") this.save(p, r, "idle");
       return;
@@ -1005,6 +1022,7 @@ export class Desk {
       }
       r.ready = undefined; // the chat went on: write a new one
     }
+    if (action === "request") return this.leave(p, r, m, !waits);
     if (action === "unread") {
       // The cursor stays, so that the next text is read together with what came before it.
       if (r.status === "unread" && r.fingerprint === fingerprint) return;
@@ -1049,7 +1067,7 @@ export class Desk {
       if (!told) r.styled = print || undefined;
       const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
       if (!this.available(p, t)) return;
-      const prompt = (hint ? hint + "\n" : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, told ? "" : style);
+      const prompt = (hint ? hint + "\n" : "") + (t.scope === "person" ? DECIDES : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, told ? "" : style);
       r.run = id;
       r.pending = m.message_id;
       r.fingerprint = fingerprint;
@@ -1099,9 +1117,9 @@ export class Desk {
       r.run = undefined;
       return this.save(p, r, "review", whyRun(result.trouble));
     }
-    let reply: unknown, why: unknown, waiting: unknown, look: unknown;
+    let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown;
     try {
-      ({ reply, why, waiting, look } = JSON.parse(result.reply));
+      ({ reply, why, waiting, look, decide } = JSON.parse(result.reply));
     } catch {}
     if (typeof reply === "string") reply = this.proper(t, reply, fresh.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
     r.look = look === true && typeof reply === "string" ? true : undefined;
@@ -1109,6 +1127,7 @@ export class Desk {
     r.previous = outcome === "ready" ? r.run : undefined;
     r.run = undefined;
     r.turns++;
+    if (t.scope === "person" && forUser(reply, decide)) return this.leave(p, r, m, true);
     if (led && (typeof reply === "string" || waiting === true) && (await this.hand(p, r, t, m, fresh))) return;
     r.wants = { asked: asked([...fresh].reverse()).slice(0, 300), ...(typeof why === "string" && why.trim() ? { why: why.trim().slice(0, 160) } : {}) };
     if (reply === null) {
@@ -1125,6 +1144,13 @@ export class Desk {
       return this.save(p, r, "review", "draft");
     if (this.careful(p, t, fresh, reply)) return this.save(p, r, "review", "tag");
     return this.reply(p, r, t, m, reply, runId, fresh.length, messages);
+  }
+  /** Leaves a request for a decision to the user: nothing is said, and no session is woken to say it. */
+  private leave(p: Plan, r: State, m: LarkMessage, fresh: boolean) {
+    r.cursor = m.message_id;
+    if (fresh) r.request = now();
+    r.relay = r.ready = r.look = r.wants = r.quiet = undefined;
+    this.save(p, r, "silent", "request");
   }
   /** The user's word on what to answer here, until it is out. */
   private told(chat: string): Told | undefined {
@@ -1230,7 +1256,7 @@ export class Desk {
   /** The next answer is to what came after the last message from this account, whoever wrote that one. */
   private afterOwn(p: Plan, r: State, messages: LarkMessage[]) {
     r.cursor = messages.find((x) => x.sender?.id === p.owner)?.message_id ?? r.cursor;
-    r.spoke = undefined;
+    r.spoke = r.request = undefined;
   }
   /** The user wrote here: is the chat still theirs? Every message of theirs starts the time anew. False: on-call goes on. */
   private rests(p: Plan, r: State, messages: LarkMessage[]): boolean {
@@ -1382,8 +1408,9 @@ export class Desk {
     if (r.run) {
       const result = this.agent("result", r.run), outcome = draftState(result, r.run);
       if (outcome === "wait") return;
-      let reply: unknown, why: unknown;
-      try { ({ reply, why } = JSON.parse(result.reply)); } catch {}
+      let reply: unknown, why: unknown, decide: unknown;
+      try { ({ reply, why, decide } = JSON.parse(result.reply)); } catch {}
+      if (t.scope === "person" && forUser(reply, decide)) { reply = null; why = reasons[localeOf(this.get("locale"))].request; }
       if (typeof reply === "string") reply = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
       const usable = outcome !== "review" && (reply === null || typeof reply === "string");
       if (usable) {
@@ -1426,7 +1453,7 @@ export class Desk {
       const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
       if (!this.available(p, t)) return;
       // Always a new conversation: an earlier one would take its unsent draft for something the user said.
-      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes));
+      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + (t.scope === "person" ? DECIDES : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes));
       if (job.id !== r.run) throw Error("Run mismatch");
     } catch {
       r.run = undefined;

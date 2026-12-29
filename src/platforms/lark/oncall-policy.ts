@@ -1,5 +1,6 @@
 import type { LarkMessage } from "./chat.ts";
 import { detectLang, type Locale } from "../../i18n.ts";
+import { unmark } from "../../mark.ts";
 
 export type Scope = "person" | "group" | "all";
 export type Intent =
@@ -205,7 +206,15 @@ export const readable = (m: LarkMessage) =>
   !m.deleted &&
   (m.msg_type === "text" || m.msg_type === "post") &&
   !!m.content?.trim();
-/** `unread`: nothing but pictures, files and the like is waiting. That says nothing about the next message. */
+/** Written by an AI in somebody else's name, as far as the message shows it: by the mark in front, or by Lark. */
+const byAi = (m: LarkMessage, owner: string) =>
+  !m.deleted &&
+  m.sender?.sender_type === "user" &&
+  m.sender.id !== owner &&
+  ((m.sender as { is_agent?: boolean }).is_agent === true ||
+    (readable(m) && unmark(m.content!) !== m.content));
+/** `unread`: nothing but pictures, files and the like is waiting. That says nothing about the next message.
+ * `request`: a colleague's AI wrote in a direct chat. It may be asking the user to decide, so no AI answers it. */
 export function classify(
   fresh: LarkMessage[],
   owner: string,
@@ -218,6 +227,7 @@ export function classify(
     )
   )
     return "handoff";
+  if (t.scope === "person" && fresh.some((x) => byAi(x, owner))) return "request";
   const m = fresh[0];
   if (
     !m ||

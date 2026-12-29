@@ -32,7 +32,7 @@ beforeEach(async () => {
   main.others.push(desk);
   let id = "";
   desk.agent = (...args: string[]) => {
-    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(answer) };
+    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ decide: false, ...answer }) };
     if (args[0] === "spawn" || args[0] === "resume") { prompts.push(args[0] + " " + args.at(-1)!); id = args[args.indexOf("--run-id") + 1]!; return { id }; }
     if (args[0] === "cancel") stopped.push(args[1]!);
     return {};
@@ -62,6 +62,13 @@ test("a draft is kept, the user's answer goes beside it, and the chat stays cove
   expect(prompts[1]!.endsWith('["And the export?"]')).toBeTrue();
   expect(desk.status().trial).toEqual({ drafts: 2, both: 1, mine: 0, theirs: 1 });
   expect(desk.db.query("select * from local where k like 'alert:%'").all()).toEqual([]);
+});
+
+test("a request for a decision is shown as left to the user", async () => {
+  answer = { reply: "Yes, go ahead", why: "", decide: true };
+  write(row(1, "Can we take the old one down?"));
+  await round(3);
+  expect(rows()).toMatchObject([{ draft: null, refused: false, why: expect.stringContaining("nswer") }]);
 });
 
 test("an answer that comes before the draft still counts, also when both are the same", async () => {
