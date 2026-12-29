@@ -267,6 +267,28 @@ test("it listens while somebody is covered, and ends that before the service exi
   } finally { own.db.close(); }
 });
 
+test("a draft that reads like an assistant is written once more, and then it is the user's to answer", async () => {
+  await live();
+  const reads = "Great question! It is back since noon";
+  let second = "it's back since noon";
+  const agent = desk.agent;
+  desk.agent = (...args: string[]) => { if (args[0] === "resume") answer = { reply: second, why: "" }; return agent(...args); };
+  answer = { reply: reads, why: "" };
+  add("Is login back?");
+  await rounds(6);
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toContain("Great question");
+  expect(sends()).toHaveLength(1);
+  expect(sends()[0]!.join(" ")).toContain("it's back since noon");
+  second = "I'd be happy to help! It is back";
+  answer = { reply: reads, why: "" };
+  add("And the export?");
+  await rounds(6);
+  expect(prompts).toHaveLength(4);
+  expect(sends()).toHaveLength(1);
+  expect(room()).toMatchObject({ status: "review", why: "draft" });
+});
+
 // Follow-ups
 const later = async (seconds = 5) => { setSystemTime(Date.now() + seconds * 1000); await desk.round(main); await followups(main, desk, Date.now()); };
 const noted = (id = "1") => desk.get<Followup>("follow:" + id)!;

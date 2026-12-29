@@ -4,6 +4,7 @@ import { sendMessages } from "../../i18n-send.ts";
 import { outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import type { Goes } from "../oncall-gate.ts";
 import type { CliRun } from "../types.ts";
 import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_MESSAGE_RE, SLACK_TS_RE, SLACK_USER_RE, slackChatSource, slackId, slackJson, slackRunner, slackTokenPath, splitSlackId, tsPosition } from "./chat.ts";
 
@@ -46,6 +47,17 @@ export function sendFlags(args: string[], T = sendMessages(detectLang())): { ok:
     i++;
   }
   return { ok: true, flags, dryRun };
+}
+
+/** Where a send or a reply goes, without sending. A direct chat that is not there yet is not made. */
+export async function goes(run: CliRun, kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const parsed = sendFlags([...args]), flags = parsed.ok ? parsed.flags : new Map<string, string>(), text = flags.get("text") ?? "";
+  if (kind === "reply") { const to = splitSlackId(flags.get("reply-to") ?? ""); return { ...(to ? { chat: to.chat } : {}), text }; }
+  const chat = flags.get("channel"), person = flags.get("user");
+  if (chat !== undefined) return { chat, text };
+  if (person === undefined || !SLACK_USER_RE.test(person)) return { text };
+  const r = slackJson(await run(["conversations.open", "users=" + person, "prevent_creation=true", "return_im=true"])), id = r.ok ? (r.value.channel as { id?: unknown } | undefined)?.id : undefined;
+  return { person, ...(typeof id === "string" && SLACK_CHAT_RE.test(id) ? { chat: id } : {}), text };
 }
 
 /**
@@ -112,6 +124,7 @@ export function slackWake(lang: Locale): WakeCli {
     binary: (env) => slackTokenPath(env),
     runner: (tokenFile) => slackRunner(tokenFile),
     selfIds,
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: SLACK_CHAT, lang, me: async () => { const { user } = await selfIds(c.run); return user ? [user] : []; } }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }

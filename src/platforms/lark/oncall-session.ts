@@ -30,7 +30,7 @@ const READ: Record<ChatApp, (chat: string, self: string) => string> = {
   slack: (chat, self) => self + " slack read " + chat,
 };
 /** Where a session can read the pictures of a chat. The commands of the others give their names only. */
-const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false };
+const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false, slack: false };
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false): string {
   const say = self + " " + app + " oncall say " + chat + " '<text>'";
   const wish = self + " " + app + " oncall note " + chat + " '<text>'";
