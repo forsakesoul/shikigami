@@ -25,6 +25,7 @@ import { covers, end, FREE, given, HOURS, isFree, note as noteStep } from "./onc
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
 import { away } from "./away.ts";
+import { leave } from "./own-leave-cli.ts";
 import { know } from "./know.ts";
 import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
@@ -212,6 +213,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "phone") return phone(desk, rest, { now: Date.now, sleep: Bun.sleep, start: () => desk.exec("open", "-g", "-b", "com.leeguooooo.shikigami.app"), running: receiverRunning });
   if (op === "followup") return followup(desk, rest, receiverRunning, session);
   if (op === "away") return away(desk, rest, receiverRunning, session);
+  if (op === "leave") return leave(desk, rest, receiverRunning, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {

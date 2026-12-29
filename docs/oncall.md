@@ -397,6 +397,18 @@ Until they are back:
 
 The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. This is for colleagues in Lark. For agents: `shikigami lark oncall away`.
 
+## When you are on leave yourself
+
+Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me". You get a card with the days, who decides what, what waits for you, and the mark on messages. It holds once you react with 👍, or agree in the app or on the on-call tab. To change something, write the whole sentence again. If a person, group or project is not recognised, nothing is set and you are told which part was unclear. You can also tell a session: it fills in the card, and the yes is still yours.
+
+While you are on leave:
+
+- **The people on the card decide for you**, on top of your usual [settings](delegates.md). What the card does not name stays as it is. A group counts before a project, and a project before "everything". What cannot be undone, production releases, spending, deleting data, access and secrets are not theirs to decide: those wait for you.
+- **Other requests come to you together, once a day at 10:00**, and do not lapse. After your return they stay open for three more days. Pairing a phone and follow-ups that you noted yourself still ask at once.
+- **Messages sent for you start with "[on leave · AI reply]"**. Where Lark says that a chat is inside your company it is "[on leave until Jan 5 · AI reply]". People and chats that you set to no mark stay without one, and a text you approved still says so. Add "no mark" to the sentence if you do not want it.
+
+It ends by itself after the last day, and your usual settings are as before. If you are back earlier, write "I'm back" to yourself or press **End leave** on the on-call tab. Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami lark oncall leave`.
+
 ## People you trust
 
 By default nobody gets a promise in your name: a draft that commits you is held back, and sessions ask you before they take anything on. For a colleague where that is not needed, press **Trust** beside a chat on the on-call tab and confirm. **Stop trusting** undoes it. Lark and WeChat have separate lists.

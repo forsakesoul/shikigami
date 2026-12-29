@@ -38,6 +38,7 @@ that is not shown here.
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami lark oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
 | Somebody is on leave ("Karl is off until January 5") | `shikigami lark oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
+| Their own leave ("I'm off until January 5, ask Tess about Atlas") | `shikigami lark oncall leave suggest <first day> <last day> …`, see [below](#the-users-own-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
 | What a closed session was waiting for ("take over what claude-… watched") | `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
@@ -209,6 +210,18 @@ shikigami lark oncall away 'Karl' off                               # back early
 - A send refused because somebody is on leave: keep the matter with `later` and go on, or find somebody else who can answer.
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
+
+## The user's own leave
+
+```sh
+shikigami lark oncall leave suggest 2026-12-29 2027-01-05 --project atlas <ou_person> --chat <oc_chat> <ou_a>,<ou_b> --all wait
+shikigami lark oncall leave            # what holds
+shikigami lark oncall leave off        # they say that they are back
+```
+
+- Only with days and people that they named. `wait`: it waits for them. `--no-mark`: messages do not mention the leave.
+- It puts a card to the user. Nothing holds before their own yes. Never agree to it for them.
+- During the leave, requests that nobody else may decide reach them once a day at 10:00. Plan other work until then.
 
 ## What is in hand
 
