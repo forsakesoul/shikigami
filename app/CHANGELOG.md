@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.21.0
+
+- **What cannot go on without you comes down from the top of the screen**, around the notch if there is one: requests of sessions, also those that cannot be undone, a session that was stopped by a permission check, and on-call that stopped. You can answer right there. Small things that can be taken back need one click; for the rest you read all of it first and say yes a second time. After eight seconds it closes, and a mark with the number stays until everything is settled. Nothing shows on a locked screen, and no card opens during a film, a talk or a shared screen. **Notifications** in Settings has the old way.
+- **Daily reports follow what happened later.** What was finished on a later day says when, and shows how that is known. What nobody has mentioned for three days says so instead of "in progress". You can mark something as done, or take that back, also on the iPhone. The year in review counts only what is done, so its numbers are lower.
+- **Always the newest version, by itself.** The app looks for a new one every hour, and when it starts, wakes up or comes to the front. Shikigami itself is kept current too. A new version that is installed says so in the sidebar and in the menu bar, with a button that reopens the app on the same page. If you leave it, the app reopens by itself when nobody uses it, never over an open question or a text you have not sent.
+- **Updates** in Settings: one switch for both, both versions, and one button that checks and updates both. **Skip This Version** is gone. Whoever had automatic updates off still has them off.
+- Needs shikigami 0.79.0.
+
 ## 0.20.0
 
 - **Your year in review**, on the Daily report from December 20 until the end of January, also on the iPhone: what you and Shikigami got done and with whom, the busiest day, the latest night, and your sessions and projects. Everything is counted, and every page says how. The last page can be saved as a picture without anybody's name in it.
