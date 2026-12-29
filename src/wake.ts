@@ -12,6 +12,7 @@ import { conversationBrief } from "./conversation-brief.ts";
 // runs; exit 0/2/3 or a timeout counts as handed over and is never resent; only exit 1 (nothing
 // stored) or a failed spawn is retried, at most MAX_ATTEMPTS times. What a poller that was ended left in
 // flight is looked up in the channels of ocs and goes out again unless it arrived (unsettled.ts).
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock, ocsHome } from "./store.ts";
@@ -19,7 +20,7 @@ import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
 import type { LateRead } from "./late.ts";
-import { handing, landed, markOut, told as repeated } from "./unsettled.ts";
+import { DM_MS, handing, landed, markOut, stored, told as repeated } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -101,7 +102,13 @@ export interface Watch {
    * writes there. `peer`: the other person. It ends with the watch. */
   sole?: Sole;
   /** Reactions on the registered message: older than `since` are ignored, `seen` ("<by>:<emoji>") are not told again. */
-  reactions?: { since: number; seen: string[]; tries?: Record<string, number> };
+  reactions?: {
+    since: number; seen: string[]; tries?: Record<string, number>;
+    /** The batch whose dm has not ended: still here after a restart, the poller was ended during it. */
+    sending?: { keys: string[]; at: number; owner: string; mark: string };
+    /** Keys that may have arrived already and go out once more, saying so. */
+    again?: string[];
+  };
 }
 /** `gone`: the session is not running, so the chat is nobody's until it is back (platforms/lark/absent-holder.ts). */
 export interface Sole {
@@ -547,11 +554,21 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
   ].join("\n");
 }
 
+type ReactionLedger = NonNullable<Watch["reactions"]>;
+/** These are over: handed over, or given up on. */
+function reactionsDone(ledger: ReactionLedger, keys: readonly string[]): void {
+  ledger.seen = [...new Set([...ledger.seen, ...keys])];
+  for (const key of keys) delete ledger.tries?.[key];
+  if (ledger.again !== undefined) ledger.again = ledger.again.filter((x) => !keys.includes(x));
+}
+/** Marks of the reaction dms this process is running: their outcome is still to come. */
+const delivering = new Set<string>();
+
 /**
  * The wake for new reactions on a watched message, and the keys it actually names: the rest wait for the next round.
  * Reacting never ends a watch, also not a --once one, so the way to stop is always shown.
  */
-export function reactionNote(fresh: readonly Reaction[], names: ReadonlyMap<string, string>, watch: Watch, T: NoteText & Required<Pick<NoteText, "reaction">>, platform: ChatPlatform = defaultChatPlatform()): { text: string; keys: string[] } {
+export function reactionNote(fresh: readonly Reaction[], names: ReadonlyMap<string, string>, watch: Watch, T: NoteText & Required<Pick<NoteText, "reaction">>, platform: ChatPlatform = defaultChatPlatform(), mark = "", again: readonly string[] = []): { text: string; keys: string[] } {
   const lines: string[] = [], keys: string[] = [];
   let bytes = 0;
   for (const r of fresh.slice(0, REACTIONS_PER_NOTE)) {
@@ -564,6 +581,9 @@ export function reactionNote(fresh: readonly Reaction[], names: ReadonlyMap<stri
   }
   const text = [
     T.reaction.title(watch.id, watch.chat),
+    // How a later poller finds this very batch in the channels of ocs.
+    ...(mark !== "" ? ["[" + mark + "]"] : []),
+    ...(T.again !== undefined && keys.some((k) => again.includes(k)) ? [T.again] : []),
     T.replyHint + " " + platform.replyCommand({ message_id: watch.id }, watch.thread !== null),
     watch.sole !== undefined && T.whole !== undefined ? T.whole(watch.chat) : T.stop(watch.id),
     T.onlyLark,
@@ -1034,15 +1054,34 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const due = (state: WakeState, { watch, reactions }: Candidate) => {
     const w = state.watches.find((x) => x.id === watch.id && x.created === watch.created && x.chat === watch.chat && x.as === watch.as);
     if (w === undefined || w.reactions === undefined || w.expires <= now() || deps.allowReaction?.(state, w, deps.selfIds) === false) return null;
-    const { since, seen } = w.reactions, self = ([] as Array<string | undefined>).concat(deps.selfIds[w.as]);
+    const { since, seen, sending, again } = w.reactions, self = ([] as Array<string | undefined>).concat(deps.selfIds[w.as]);
     const fresh = new Map(reactions.filter((r) => r.at >= since - CLOCK_SLACK_MS && !self.includes(r.by) && !seen.includes(reactionKey(r)))
       .map((r) => [reactionKey(r), r]));
-    if (fresh.size === 0) return null;
+    // A batch whose outcome is not known yet holds back the next one.
+    if (fresh.size === 0 || sending !== undefined) return null;
     // A chat that was handed over as a whole: only its session, and only while it is there.
     const whole = handedTo(state, w.chat, now()), sole = whole?.sole;
     if (whole !== undefined && (whole.owner !== w.owner || sole!.gone !== undefined || ((sole!.misses ?? 0) > 0 && now() - (sole!.looked ?? 0) < LOOK_MS))) return null;
-    return { w, since, seen, fresh: [...fresh.values()], whole: whole !== undefined };
+    return { w, since, again, fresh: [...fresh.values()], whole: whole !== undefined };
   };
+  // A poller that was ended during a dm left its batch noted. The channels of ocs tell whether it arrived.
+  for (const { watch } of reacted.values()) {
+    const ledgerIn = (state: WakeState) => state.watches.find((w) => w.id === watch.id && w.created === watch.created && w.chat === watch.chat && w.as === watch.as)?.reactions;
+    const sending = ledgerIn(readState(env, platform))?.sending;
+    if (sending === undefined || delivering.has(sending.mark)) continue;
+    const there = stored(env, platform.id, sending.mark, sending.at);
+    if (there !== true && now() - sending.at < DM_MS) continue;
+    // Another computer's channels cannot be read from here.
+    const unsure = there === null || (there === false && sending.owner.includes("@"));
+    updateState(env, platform, (state) => {
+      const ledger = ledgerIn(state);
+      if (ledger?.sending?.mark !== sending.mark) return;
+      delete ledger.sending;
+      if (there === true) reactionsDone(ledger, sending.keys);
+      else if (unsure) ledger.again = [...new Set([...(ledger.again ?? []), ...sending.keys])];
+    });
+    deps.log("reaction wake for " + watch.id + " from a previous run: " + (there === true ? "it had arrived" : unsure ? "outcome unknown, it goes out again and says so" : "it had not arrived and goes out again"));
+  }
   // One at a time per owner, as their dms are: a watch is checked and marked when its turn comes, not while it waits.
   const byOwner = new Map<string, Candidate[]>(), atNow = readState(env, platform);
   for (const r of reacted.values()) {
@@ -1069,28 +1108,32 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
         continue;
       }
     }
-    // Marked as told before the dm runs: after a crash or an unknown outcome it is not sent again.
+    // Noted before the dm runs, so that a poller ended during it leaves what was on its way.
+    const mark = "rx-" + randomUUID();
     const claimed = updateState(env, platform, (state) => {
       const d = mine(state);
       // Handed back since the first look, and nobody asked whether the session runs: next round.
       if (d === null || (!d.whole && deps.roster !== undefined && roster === undefined)) return null;
-      const note = reactionNote(d.fresh, names, d.w, { ...deps.text, reaction }, platform);
-      d.seen.push(...note.keys);
+      const note = reactionNote(d.fresh, names, d.w, { ...deps.text, reaction }, platform, mark, d.again);
+      d.w.reactions!.sending = { keys: note.keys, at: now(), owner, mark };
       return { created: d.w.created, since: d.since, ...note };
     });
     if (claimed === null) continue;
-    const code = await deps.deliver(owner, claimed.text, false);
+    let code: Delivered;
+    delivering.add(mark);
+    try { code = await deps.deliver(owner, claimed.text, false); } finally { delivering.delete(mark); }
     const retry = code === null || code === 1;
     updateState(env, platform, (state) => {
       // The same record even if the watch was handed to another owner meanwhile, so that owner is told;
       // not one that was removed and registered again.
       const ledger = state.watches.find((w) => w.id === item.watch.id && w.created === claimed.created && w.reactions?.since === claimed.since)?.reactions;
-      if (ledger === undefined) return;
+      if (ledger?.sending?.mark !== mark) return;
+      delete ledger.sending;
+      if (!retry) return reactionsDone(ledger, claimed.keys);
       for (const key of claimed.keys) {
-        const tries = retry ? (ledger.tries?.[key] ?? 0) + 1 : 0;
-        if (tries > 0) (ledger.tries ??= {})[key] = tries;
-        else delete ledger.tries?.[key];
-        if (retry && tries < MAX_ATTEMPTS) ledger.seen = ledger.seen.filter((x) => x !== key);
+        const tries = (ledger.tries?.[key] ?? 0) + 1;
+        if (tries < MAX_ATTEMPTS) (ledger.tries ??= {})[key] = tries;
+        else reactionsDone(ledger, [key]);
       }
     });
     if (retry) report.failed++;
