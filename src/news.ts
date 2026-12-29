@@ -4,11 +4,11 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  next: {
-    en: "On-call with Lark can also be installed on Windows, as a trial version: shikigami lark oncall install",
-    zh: "飞书值班也能装在 Windows 上了，先是试用版：shikigami lark oncall install",
-    ja: "Lark の当番を Windows にもインストールできるようになりました（試験版）: shikigami lark oncall install",
-    es: "La guardia con Lark también se puede instalar en Windows, en versión de prueba: shikigami lark oncall install",
+  "0.81.0": {
+    en: "To ask a colleague for the user, oncall ask now needs --background, two to four --option, --recommend and --otherwise; without them it is refused",
+    zh: "替用户问同事时，oncall ask 现在要写全 --background、2 到 4 个 --option、--recommend 和 --otherwise，缺一样会被挡下",
+    ja: "ユーザーの代わりに同僚へ尋ねるとき、oncall ask には --background、2〜4 個の --option、--recommend、--otherwise がすべて必要になりました。欠けると拒否されます",
+    es: "Para preguntar a un compañero por el usuario, oncall ask ahora exige --background, de dos a cuatro --option, --recommend y --otherwise; si falta algo, se rechaza",
   },
   "0.80.0": {
     en: "Somebody's emoji on a Lark message you watch now wakes you too; it may mean done or only seen, so check the chat first",
