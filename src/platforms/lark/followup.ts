@@ -1,3 +1,4 @@
+import { conversationBrief } from "../../conversation-brief.ts";
 // Follow-ups: the user says once "ask Lin tomorrow at nine whether it is done". When the time comes the on-call
 // service looks at the chat first, asks only if there is still something to ask, and wakes the session that noted it
 // when the answer is there. Asking people is all it does: it runs no other jobs and starts no process of its own.
@@ -476,7 +477,9 @@ async function begin(main: Desk, desk: Desk, f: Followup, at: number): Promise<v
   const run = randomUUID(), next: Followup = { ...f, state: "drafting", run, until: at + RUN, seen: messages[0]?.message_id ?? "" };
   put(desk, next);
   try {
-    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", prompt(desk, f, messages, at));
+    const hint = await conversationBrief({chat:f.chat, me:desk.plan().owner, group:f.scope==="group",
+      history:messages.slice().reverse(), proactive:true});
+    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", (hint ? hint + "\n" : "") + prompt(desk, f, messages, at));
     if (job.id !== run) throw Error("Run mismatch");
   } catch (error) { return again(main, desk, next, "run", at, troubleOf(error)); }
 }

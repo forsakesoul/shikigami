@@ -306,3 +306,9 @@ For a trusted external contact, opt in with `--external "Exact display name"`. T
 For Chinese text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. A missing detector or non-Chinese text returns `checked: false`. Preview checks wording only, not the recipient or delivery permissions.
 
 Ordinary sends and replies also run the local check on inline text and print suggestions to stderr. Suggestions alone require no retry. In Party, the parent message is taken only from the same chat's recent messages. Existing checks for commitments, permissions and repeated messages still apply. Use stop-slop v1.27.0 or later for advice on repeated confirmations, pronouns and assignments.
+
+## Before a draft
+
+For Chinese Lark wakes and draft jobs Shikigami runs the local command `stop-slop brief --conversation -` before handing a prompt to the agent. It uses up to 32 recent text messages available in that turn, in order, with owner and peer labels. No extra chat fetch or persistent brief log. The input goes through stdin. Only use a trusted local detector. A missing or old CLI, a timeout or an unsupported message leaves the normal wake intact. `OCS_STOP_SLOP` selects the binary.
+
+This is a suggestion, not an approval or an automatic mute. It can suggest continuing a task without another acknowledgment. Follow-ups and draft jobs receive guidance when they start. A standalone send command already has its text and cannot retroactively guide the first draft.
