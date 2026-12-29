@@ -35,6 +35,7 @@ that is not shown here.
 
 | The user wants | Run |
 | --- | --- |
+| Replies that sound like them | See [below](#writing-like-the-user) |
 | This session to follow a group | `shikigami lark party join <oc_chat> --keep --mention-only` (an @ or a reply to the user wakes it); with `--all` instead of `--mention-only`, every message reaches it, talk between others collected for a few minutes. `--words <a,b,…>` also wakes on a project's name, a branch or a commit id that nobody puts an @ to |
 | A new group to work on one issue | `shikigami lark party new "<title>" --with <name>,<mail>` |
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
@@ -168,6 +169,20 @@ shikigami lark oncall know back                # only when the user asks to lear
 - `confirmed` is what the user confirmed. `guesses` come from chats, those with `probably` more than once: check before you rely on one. An entry gives nobody
   permission for anything.
 - The user starts the reading of chats on the on-call tab, not you.
+
+## Writing like the user
+
+"Learn how I write", "that doesn't sound like me". For Chinese the skill stop-slop-zh does this. For any other language:
+
+1. Get samples that they typed themselves. Lark: `shikigami lark style samples --direct --days 30`, which prints private chats, so only once
+   they agreed. Other apps: ask them to paste five to ten of their own replies, each with the message it answers. Text that an agent wrote is no sample.
+2. Write down at most eight habits that show up in several samples: how they open and end, how long, capitals and full stops, words they
+   use and never use, how they say no or that they need time. Write them in the language of the samples. No names, no quotes of others, no facts.
+3. Show them the list and one reply written with it. Change what they say is wrong.
+4. Save only after a yes, to `~/.config/stop-slop-zh/chat-style.md` (the folder's name does not matter, any language may be in it). If the file
+   is there, show what would change and keep the rest.
+
+On-call reads the file for replies in the language it is written in. So do sessions, before they draft.
 
 ## The user's own notes in replies
 

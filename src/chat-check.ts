@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isChinese, type Around } from "./chinese.ts";
+import { englishHits, isEnglish } from "./english.ts";
 import { detectLang } from "./i18n.ts";
 export function checkProfile(env: NodeJS.ProcessEnv): void {
   const path = join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md");
@@ -27,10 +28,22 @@ export const LINK = /\bhttps?:\/\/[^\s\p{Script=Han}，。；！？、）】」]
 export const needsCheck = (text: string, env: NodeJS.ProcessEnv, history: readonly string[] = [], around: Around = {}): boolean =>
   isChinese(text, { near: [...(around.near ?? []), ...history.toReversed()], locale: around.locale ?? (() => detectLang(env)) });
 
+/** What gives an English text away. null: it is not English, or the check of the style is switched off. */
+const englishCheck = (text: string, env: NodeJS.ProcessEnv): string[] | null => {
+  if (stopSlop(env) === "") return null;
+  const hits = englishHits(text);
+  return hits.length > 0 || isEnglish(text) ? hits : null;
+};
+
 type Item = { id: string; level: string; name: string; flagged: boolean; count?: number; advice: string; hits?: { line: number; excerpt: string; whole?: boolean }[] };
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = [],
   review?: { question?: string; notes: string[]; adviceOnly?: boolean }, around?: Around): string[] | null {
-  if (!needsCheck(text, env, history, around)) return null;
+  if (!needsCheck(text, env, history, around)) {
+    const hits = englishCheck(text, env);
+    if (hits === null || !review?.adviceOnly) return hits;
+    review.notes.push(...hits);
+    return [];
+  }
   const bin = stopSlop(env);
   if (!bin) return null;
   const dir = mkdtempSync(join(tmpdir(), "party-draft-"));
@@ -74,7 +87,7 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
 }
 
 export function passesChatCheck(text: string, history: string[], env = process.env, around?: Around): boolean {
-  if (!needsCheck(text, env, history, around)) return true;
+  if (!needsCheck(text, env, history, around)) return (englishCheck(text, env) ?? []).length === 0;
   try {
     checkProfile(env);
     return slopHits(text, env, history, undefined, around)?.length === 0;
