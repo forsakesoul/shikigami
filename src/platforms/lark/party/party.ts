@@ -1,3 +1,4 @@
+import { conversationBrief } from "../../../conversation-brief.ts";
 import { investigationHint } from "../investigation.ts";
 import { isAck } from "./acks.ts";
 import { isQuestion, isResult } from "./results.ts";
@@ -442,7 +443,7 @@ export interface PartyPollDeps {
   run: LarkRun;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   /** Wakes the session that sent the quoted message, when it is not the one that follows the group. */
-  toSender?: (message: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport) => Promise<"done" | "retry">;
+  toSender?: (message: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport, history: readonly LarkMessage[]) => Promise<"done" | "retry">;
   roster?: PollDeps["roster"];
   now: () => number;
   log: (line: string) => void;
@@ -474,7 +475,7 @@ const claimed = (deps: PartyPollDeps, member: PartyMember, ids: ReadonlyArray<st
 };
 const ownClaim = (deps: PartyPollDeps, member: PartyMember, id: string): boolean => claimOf(readState(deps.env), member.chat, [id], deps.now())?.owner.toLowerCase() === member.owner.toLowerCase();
 /** "group": the message is for the group's session after all, because the sender is closed (or is that very session). */
-async function wakeSender(deps: PartyPollDeps, member: PartyMember, m: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport): Promise<"done" | "retry" | "group" | "gone"> {
+async function wakeSender(deps: PartyPollDeps, member: PartyMember, m: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport, history: readonly LarkMessage[]): Promise<"done" | "retry" | "group" | "gone"> {
   const { env, now } = deps, state = readState(env), id = String(m.message_id), key = "p:" + id + "@" + member.chat;
   const why = heldBy(state, member.chat, deps.selfUser!, now());
   if (why !== undefined) return why === "rest" ? "retry" : "done";
@@ -482,7 +483,7 @@ async function wakeSender(deps: PartyPollDeps, member: PartyMember, m: LarkMessa
   const live = await deps.roster?.([claim.owner, member.owner]) ?? null;
   if (sameSession(claim.owner, member.owner, live)) return "group";
   const at = whereIs(env, claim, live, now());
-  return at === "hold" ? "retry" : at === "gone" ? "gone" : deps.toSender!(m, claim, inThread, report);
+  return at === "hold" ? "retry" : at === "gone" ? "gone" : deps.toSender!(m, claim, inThread, report, history);
 }
 /** The message as the group's session gets it when the sender of what it quotes is closed. */
 const orphan = (m: LarkMessage, claim: Claim, went: "group" | "gone"): LarkMessage => (went === "gone" ? { ...m, sender_gone: claim.owner } : m);
@@ -599,7 +600,7 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
     const current = party(readState(env)).members.find((x) => x.chat === chat);
     let again: number | undefined;
     for (const { message, kind, claim, before } of theirs) {
-      const went = current === undefined ? "done" : await wakeSender(deps, current, message, claim, false, report);
+      const went = current === undefined ? "done" : await wakeSender(deps, current, message, claim, false, report, listed);
       if (went === "retry") again = Math.min(again ?? before, before);
       if (went !== "group" && went !== "gone") continue;
       beforeBatch = batch.length === 0 ? before : Math.min(beforeBatch, before);
@@ -748,7 +749,7 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
       const kind = skipsAck(readState(env), chat, m) ? null : wakesUs(ours ? { ...m, reply_to: id } : m, member, self, new Set([...mine, ...own, ...(ours ? [id] : [])]), deps.selfBot);
       countTurn(m, chat, kind === "mention" || kind === "reply", env);
       // In a topic: the one it quotes, else the session under whose message the topic hangs, else the one that wrote there last.
-      const claim = kind === null ? undefined : claimed(deps, member, [m.reply_to, root?.message_id, said.at(-1)?.message_id]), went = claim === undefined ? "group" : await wakeSender(deps, member, m, claim, true, report);
+      const claim = kind === null ? undefined : claimed(deps, member, [m.reply_to, root?.message_id, said.at(-1)?.message_id]), went = claim === undefined ? "group" : await wakeSender(deps, member, m, claim, true, report, replies);
       if (went === "retry") again = true;
       if (went === "retry" || went === "done") continue;
       if (kind !== null) { batch.push({ message: { ...(claim === undefined ? m : orphan(m, claim, went)), content: (deps.text.topic?.(about) ?? "") + (m.content ?? ""), ...(m.reply_to === root?.message_id ? { origin: "" } : {}) }, kind, words: plainText(m) }); all.push(...replies); }
@@ -948,7 +949,9 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = wornNow(party(readState(deps.env)).shapes?.[member.chat], member.chat, said);
   tells.push(...tired.tells);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
+    history: listed, current: items.at(-1)!.message}, deps.env);
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
   // A long batch leaves older messages out of the note, never the last.

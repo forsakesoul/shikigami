@@ -1,3 +1,4 @@
+import { conversationBrief } from "../../conversation-brief.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
@@ -1008,7 +1009,9 @@ export class Desk {
       // Said once in a conversation, and again when it has changed.
       const style = chineseStyle(text + earlier), print = style && hash(style), told = resumed && (print === "" || r.styled === print);
       if (!told) r.styled = print || undefined;
-      const prompt = this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, told ? "" : style);
+      const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
+      if (!this.available(p, t)) return;
+      const prompt = (hint ? hint + "\n" : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, told ? "" : style);
       r.run = id;
       r.pending = m.message_id;
       r.fingerprint = fingerprint;
@@ -1277,8 +1280,10 @@ export class Desk {
     r.until = now() + 180000;
     this.save(p, r, "drafting");
     try {
+      const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
+      if (!this.available(p, t)) return;
       // Always a new conversation: an earlier one would take its unsent draft for something the user said.
-      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes));
+      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes));
       if (job.id !== r.run) throw Error("Run mismatch");
     } catch {
       r.run = undefined;

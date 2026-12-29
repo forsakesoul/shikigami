@@ -1,3 +1,4 @@
+import { conversationBrief } from "./conversation-brief.ts";
 // Message wake: wake the agent that sent a chat message when someone answers it (docs/lark.md, docs/platforms.md).
 //
 // No event subscription: a Lark app allows one event connection across all machines, and the
@@ -536,6 +537,7 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
 }
 
 export interface PollDeps {
+  historyFor?: (m: Message) => readonly Message[] | undefined;
   /** false: leave out what can wait for a later round (threads newly opened under a watched message). */
   full?: boolean;
   /** Which quiet chats can be left out because nothing came there. */
@@ -624,7 +626,11 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   return handing(env, platform, [id], deps.log, async () => {
   const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said, watch);
   const near = gone === undefined && why === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
-  const extra = [readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
+  const hint = platform.id === "lark" ? await conversationBrief({
+    chat: watch.chat, group: watch.p2p !== true, me: deps.selfIds[watch.as],
+    history: deps.historyFor?.(message) ?? [], current: message,
+  }, env) : "";
+  const extra = [hint || undefined, readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
   const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}),
     ...(deps.text.wrote !== undefined && watch.p2p === true && !inThread && !message.reply_to ? { replied: (name: string, _origin: string, chat: string) => deps.text.wrote!(name, chat) } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
@@ -824,7 +830,12 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     });
     return went;
   };
+  // Routing can change the receiving session, not the history of this message.
+  const pages = new WeakMap<Message, readonly Message[]>();
+  const supplied = deps.historyFor;
+  deps = {...deps, historyFor: message => pages.get(message) ?? supplied?.(message)};
   const deliverOne = async (m: Message, all: readonly Watch[], routed: Watch | null, inThread: boolean, listed: readonly Message[] = []): Promise<"done" | "retry" | null> => {
+    if (listed.length) pages.set(m, listed);
     const chat = all[0]!.chat, state = readState(env, platform);
     let claim = claimOf(state, chat, [m.reply_to], now());
     if (claim === undefined && deps.topic !== undefined && routed !== null && routed.p2p === true && !inThread && handedTo(state, chat, now()) === undefined && loose(routed, m, false)) {
@@ -937,7 +948,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
         // The topic under the message we answered was there before: only what came after our answer is for us.
         const at = messageTime(m), open = watches.filter((w) => w.thread === thread || (at !== null && at + 59_999 >= w.created));
         const target = (replyTo !== null && newest(open.filter((w) => w.id === replyTo || w.replies.includes(replyTo)))) || newest(open);
-        if ((await deliverOne(m, watches, target, true)) === "retry") break;
+        if ((await deliverOne(m, watches, target, true, parsed.value)) === "retry") break;
       }
       reached = num(m.thread_message_position)!;
     }

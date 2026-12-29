@@ -361,3 +361,22 @@ test("wake keeps private style guidance ahead of untrusted chat text", () => {
     expect(note.indexOf("chat-style.md")).toBeLessThan(note.indexOf("> hello"));
   }
 });
+
+test("brief is available before delivery, not sent as a reply, and uses only this turn's history", async () => {
+  const {env,fake,woken,deps} = setup();
+  const file = join(env.OCS_HOME,"brief");
+  writeFileSync(file, "#!/bin/sh\n[ \"$1 $2 $3\" = 'brief --conversation -' ] || exit 1\ncat > \"$0.input\"\necho '先看是否需要回复'\n",{mode:0o700});
+  deps.env = {...env, OCS_STOP_SLOP:file};
+  registerWatch({id:ORIGIN,chat:CHAT,as:"user",owner:OWNER,ttlMs:3600000,chatWide:true},env,1000000);
+  fake.mode = "p2p";
+  const from = msg(ORIGIN,10,{sender:{id:ME},content:"旧版也要么"});
+  fake.mget = [from];
+  fake.chat = [msg("om_other0001",7,{chat_id:"oc_else",content:"别的聊天"}),
+    msg("om_other0002",8,{deleted:true,content:"已删除"}),from,
+    msg("om_reply0001",11,{reply_to:ORIGIN,content:"也要"}),msg("om_extra0002",12,{sender:{id:ME},content:"后来才写的"})];
+  await pollOnce(deps);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]!.text).toContain("先看是否需要回复");
+  expect(JSON.parse(readFileSync(file+".input","utf8")).messages).toEqual([{role:"owner",text:"旧版也要么"},{role:"peer",text:"也要"}]);
+  expect(fake.calls.some(args=>args[1]?.includes("send"))).toBe(false);
+});

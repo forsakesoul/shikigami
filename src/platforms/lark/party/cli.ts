@@ -1,3 +1,4 @@
+import { afterAcknowledgment } from "../../../conversation-brief.ts";
 import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "../routing.ts";
 // `shikigami lark party …` (docs/party.md): the agent party commands.
 //
@@ -514,6 +515,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       : L.partySent(id, converted.mentioned.map((u) => u.name).join(", ")));
     if (!trusted && sendLimit(member) !== Infinity) console.log(L.partyLoopLeft(sendCount(party(readState(env)), member!), sendLimit(member), hourlyGuard(member)));
     const { mine, total } = await recentLookup;
+    await afterAcknowledgment(body, env);
     if (total >= 10 && (mine + 1) * 3 >= total) console.log(L.partyShare(mine + 1, total + 1));
     if (parsed.flags.has("ask")) {
       const owner = party(readState(env)).members.find((m) => m.chat === chat)?.owner;

@@ -1,3 +1,4 @@
+import { afterAcknowledgment } from "../../conversation-brief.ts";
 import { slopHits } from "../../chat-check.ts";
 import { inlineText } from "./sent-log.ts";
 import { investigation } from "./investigation.ts";
@@ -90,9 +91,9 @@ function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang
 
 /** Wakes the session that sent what a message in a group answers, though another session follows the group. */
 export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliver" | "ids" | "text"> & { now: () => number }, lang: Locale): NonNullable<PartyPollDeps["toSender"]> {
-  return (m, claim, inThread, counts) => {
+  return (m, claim, inThread, counts, history) => {
     const s = readState(c.env), follows = party(s).members.find((x) => x.chat === claim.chat)?.owner ?? "";
-    return wakeFor({ env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
+    return wakeFor({ historyFor: () => history, env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
       // With the checks, the label and the count of the group.
       platform: { ...LARK_CHAT, replyCommand: (x) => "shikigami lark party send " + claim.chat + " --reply-to " + String(x.message_id) + " -- '…'" },
       text: { ...c.text, onlyLark: larkMessages(lang).viaGroup(follows) } }, counts, m, claimWatch(s, claim, "user"), inThread);
@@ -536,6 +537,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   overlap(chat);
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
+  if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
 }
 
 /** Does a direct message propose a way to meet that does not fit where the other side works, call them what the user only calls them to others, send them to somebody who left, or disturb somebody on leave? Looks something up only when it might. */
