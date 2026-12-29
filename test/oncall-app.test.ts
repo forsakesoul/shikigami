@@ -542,6 +542,28 @@ test("a person's WeChat is read only where the user switches it on, and never wi
   } finally { desk.others.pop(); }
 });
 
+test("somebody found in WeChat by name can be named to be read, and then shows among the people", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const other = { app: "wechat", plan: () => undefined, api: {} };
+  desk.others.push(other as never);
+  try {
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ error: "gone" });
+    (s as any).found.set("wechat person 沈青", { at: now, items: [{ chat: "wxid_new", name: "沈青", scope: "person" }] });
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ ok: {} });
+    expect((s.state() as any).people.people.find((p: any) => p.name === "沈青").sides[0].learn).toEqual({ on: true });
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "off" })).toMatchObject({ ok: {} });
+  } finally { desk.others.pop(); }
+});
+
+test("pictures come without the learning from chats", async () => {
+  desk.set("know", { on: false, at: 0, total: 0, queue: [] });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const asked: string[] = [], was = desk.api.get;
+  (desk.api as any).get = async (...args: string[]) => { asked.push(args[1]!); return {}; };
+  try { await s.lookAtFaces(); } finally { (desk.api as any).get = was; }
+  expect(asked).toContain("+get-user");
+});
+
 test("a message that waits can go back to its session, to be written by what is noted now", async () => {
   desk.set("ask:m1", { id: "m1", owner: "claude-a", text: "To send in 小林:\n\n明天来我办公室聊", at: now, state: "open", message_for: { chat: "oc_lin", hash: "h" } });
   desk.set("ask:x1", { id: "x1", owner: "claude-a", text: "发布", at: now, state: "open" });
@@ -611,4 +633,23 @@ test("sessions go by their title and say what they do, for the window on this Ma
   const x = s.state() as any;
   expect(x.asks[0].from).toBe("八月对账");
   expect(x.people.web.sessions.find((w: any) => w.id === "claude-a")).toMatchObject({ name: "八月对账", code: "ledger-a9", doing: "差三笔，等补单", since: expect.any(String), last: expect.any(String) });
+});
+
+test("the user chooses among the AIs that are there, and what rested goes on", async () => {
+  const home = process.env.SHIKIGAMI_HOME;
+  process.env.SHIKIGAMI_HOME = tempDir("oncall-app-ai-");
+  try {
+    deps.ais = () => [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }];
+    const ai = () => (s.state() as any).ai;
+    await send({ id: 1, do: "hello", protocol: PROTOCOL });
+    await act("ai-look");
+    expect(ai()).toBeUndefined(); // a phone
+    await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+    expect(ai()).toMatchObject({ on: "claude", name: "Claude Code", model: "", chosen: false });
+    for (const [id, text] of [["pi", ""], ["codex", ""], ["ollama", ""], ["ollama", "c"]] as const) expect(await act("ai-set", { id, text })).toMatchObject({ error: "gone" });
+    expect(await act("ai-set", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "ollama", name: "Ollama", model: "b", chosen: true });
+    may = false;
+    expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
+  } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
 });

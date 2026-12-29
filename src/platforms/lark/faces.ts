@@ -1,6 +1,6 @@
 // The pictures people chose for themselves, for the app's own window: from Lark for colleagues and groups, from the comments on
-// Douyin for those who write there, from WeChat's own contacts. Files on this Mac that only the user can read. No model and no phone gets them. They come
-// with the learning about people and go with it.
+// Douyin for those who write there, from WeChat's own contacts. Files on this Mac that only the user can read. No model and no phone gets them. They need
+// no learning from chats: only the names and IDs that are here anyway are asked for.
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -64,7 +64,7 @@ export interface Source {
   wechat?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   fetch: typeof fetch;
   now(): number;
-  /** Is the learning about people on? Asked again before anything is kept. */
+  /** May they still be kept? Asked again before anything is. */
   on(): boolean;
   rest(): Promise<unknown>;
 }

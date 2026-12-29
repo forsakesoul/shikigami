@@ -78,6 +78,9 @@ func (m *Model) net() {
 		size := body.Size()
 		body.Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Show(func() bool { return w.strangers() && w.peopleTab.Get() != 3 }, func() {
+					ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(w.meet)
+				})
 				w.asks()
 				w.nicks()
 				ui.DynamicOn(m.peopleTab.Get, func(tab int) {
@@ -87,11 +90,7 @@ func (m *Model) net() {
 					}
 					none := func() {
 						if ui.Untrack(func() bool { return len(m.web().People) == 0 }) {
-							nothing(icons.Users, m.T.Net.None, m.T.Net.NoneSub, func() {
-								if !ui.Untrack(m.snap.Get).Learning.On {
-									w.readAll()
-								}
-							})
+							nothing(icons.Users, m.T.Net.None, m.T.Net.NoneSub, nil)
 						} else {
 							nothing(icons.Users, m.T.NoMatch, "", nil)
 						}
@@ -423,7 +422,7 @@ func (w *webbing) state() string {
 		known, all := w.progress()
 		return dotted(t.Progress(known, all), w.T.Reading(l.Done, l.Total))
 	}
-	if !n.Whole && !n.Back.IsZero() {
+	if l.On && !n.Whole && !n.Back.IsZero() {
 		return t.Back(n.Back)
 	}
 	return t.Calm

@@ -39,7 +39,7 @@ func (m *Model) under(c desk.Chat) string {
 	t, kind := m.T, m.T.Kind(c.App, c.Scope)
 	switch c.State {
 	case desk.Stuck:
-		return kind + " · " + t.Reasons[c.Reason]
+		return kind + " · " + m.ai(t.Reasons[c.Reason])
 	case desk.Yours:
 		if c.Until.IsZero() {
 			return kind + " · " + t.Yours

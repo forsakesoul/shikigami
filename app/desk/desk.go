@@ -316,6 +316,8 @@ type Snapshot struct {
 	Notify *Notify
 	// Net is nil when shikigami is too old to say.
 	Net *Net `json:"people"`
+	// AI is nil when shikigami is too old to say, and on a phone.
+	AI *AI
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool

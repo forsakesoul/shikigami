@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.17.0
+
+- Choose which AI reads and writes for you: Codex, Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, whichever is on this Mac. You are asked before the first learning; later it is under Which AI in Settings. Needs shikigami 0.71.0.
+- The Overview and the page of people offer to learn from Lark and WeChat until it has begun. WeChat friends are found by name and chosen with one click.
+- Colleagues and groups have their pictures without the learning too.
+
 ## 0.16.0
 
 - Dates no longer ask you anything. What is agreed on is noted, a new time moves it, and what others call off is removed; you can undo each. What is not settled waits until the chat settles it. Its switch is in Settings once it is on. Needs shikigami 0.69.0.

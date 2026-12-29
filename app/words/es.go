@@ -10,6 +10,7 @@ import (
 const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos siguen dependiendo de ti."
 
 var es = Text{
+	AI:     aiEs,
 	Locale: "es", Space: " ", AppName: "Shikigami",
 	AllTab: "Todos", Covered: "Añadidos", NotCovered: "Otros chats", SomeChats: "Chats sueltos", Trusted: "Puede aceptar por ti", TrustIt: "Confiar en lo que pida",
 	Sessions2: "Sesiones", SearchSessions: "Buscar por título, carpeta o contenido", NoSessions: "No hay sesiones", NoSessionsSub: "Aquí aparecen las sesiones de Claude Code y Codex usadas en este Mac",
@@ -138,7 +139,7 @@ var es = Text{
 	YoursUntil:    func(t time.Time) string { return "escribiste allí, sigue a las " + clock(t) },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("en pausa, %d sin responder", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Se agotó tu cuota de Codex, no se escribió nada", desk.ReasonModel: "Codex no puede usar su modelo actual, no se escribió nada", desk.ReasonSignIn: "Codex no tiene la sesión iniciada, no se escribió nada", desk.ReasonStart: "Codex no arranca, no se escribió nada", desk.ReasonOld: "Codex es demasiado antiguo para ejecutarse restringido, actualízalo primero",
+		desk.ReasonQuota: "Se agotó tu cuota de {AI}, no se escribió nada", desk.ReasonModel: "{AI} no puede usar su modelo actual, no se escribió nada", desk.ReasonSignIn: "{AI} no tiene la sesión iniciada, no se escribió nada", desk.ReasonStart: "{AI} no arranca, no se escribió nada", desk.ReasonOld: "{AI} es demasiado antiguo para ejecutarse restringido, actualízalo primero",
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
 		desk.ReasonUnsure: "No es seguro que la respuesta llegara", desk.ReasonOffline: "Su sesión está cerrada",
 		desk.ReasonGap: "Demasiados mensajes para leerlos todos", desk.ReasonRun: "No se generó el borrador", desk.ReasonSender: "Remitente sin confirmar",
@@ -238,8 +239,8 @@ var es = Text{
 
 	Cancel: "Cancelar", Undo: "Deshacer",
 	Ask: map[desk.Verb]Question{
-		desk.DatesOn:   {Title: fixed("¿Buscar fechas en tus mensajes?"), Body: body("A partir de ahora mira lo nuevo en los sitios de abajo: Lark cada 10 minutos y el correo cada media hora. Los mensajes con fecha, y unas líneas anteriores, van a tu propio Codex; los que tratan de contraseñas o códigos, no. Lo acordado se anota, y se ajusta si lo cambian o lo cancelan; todo se puede deshacer. Lo que no está decidido se deja, sin preguntarte. Si lo permites, lo anotado pasa a Calendario y Recordatorios: qué, cuándo y de dónde viene, no lo que se escribió. No responde a nadie ni cambia nada en tu buzón."), Yes: "Activar"},
-		desk.MailRound: {Title: fixed("¿Que la IA revise tu correo?"), Body: body("Lee lo que recibieron estos buzones en los últimos 7 días. El texto va a tu propio Codex y el resultado se queda en este Mac. El texto de los correos sobre contraseñas o códigos no se entrega. No se envía nada ni se cambia nada en los buzones. No se vuelve a preguntar, salvo que haya un buzón nuevo."), Yes: "Empezar"},
+		desk.DatesOn:   {Title: fixed("¿Buscar fechas en tus mensajes?"), Body: body("A partir de ahora mira lo nuevo en los sitios de abajo: Lark cada 10 minutos y el correo cada media hora. Los mensajes con fecha, y unas líneas anteriores, van a la IA que elijas; los que tratan de contraseñas o códigos, no. Lo acordado se anota, y se ajusta si lo cambian o lo cancelan; todo se puede deshacer. Lo que no está decidido se deja, sin preguntarte. Si lo permites, lo anotado pasa a Calendario y Recordatorios: qué, cuándo y de dónde viene, no lo que se escribió. No responde a nadie ni cambia nada en tu buzón."), Yes: "Activar"},
+		desk.MailRound: {Title: fixed("¿Que la IA revise tu correo?"), Body: body("Lee lo que recibieron estos buzones en los últimos 7 días. El texto va a la IA que elijas y el resultado se queda en este Mac. El texto de los correos sobre contraseñas o códigos no se entrega. No se envía nada ni se cambia nada en los buzones. No se vuelve a preguntar, salvo que haya un buzón nuevo."), Yes: "Empezar"},
 		desk.HandOver: {Title: named("¿Pasar «%s» a otra sesión?"), Body: func(desk.App) string {
 			return "Los mensajes nuevos avisarán a la sesión de abajo y ya no a la actual. La confianza que diste a la actual en un grupo no se traspasa."
 		}, Yes: "Pasar"},
@@ -260,7 +261,7 @@ var es = Text{
 		desk.Appoint:       {Title: fixed("¿Que decidan por ti?"), Body: body("Comprueba quién es y qué decidiría."), Yes: "De acuerdo"},
 		desk.Grave:         {Title: fixed("¿Que decidan también lo de alto riesgo?"), Body: body("Si no, siempre se te pregunta a ti."), Yes: "Que decidan", Danger: true},
 		desk.TrustAll:      {Title: fixed("¿Confiar en todos los colegas?"), Body: body("La IA podrá aceptar lo que pidan los de tu organización en Lark y hacerlo sin preguntarte. Los de fuera no cuentan." + stillAsksEs), Yes: "Confiar en todos"},
-		desk.Learn:         {Title: fixed("¿Aprender de los chats de Lark?"), Body: body("Lee los chats en los que escribiste en los últimos 30 días, 40 como máximo. El texto va a tu propio Codex y gasta tu cuota. El resultado se queda en este Mac."), Yes: "Empezar a aprender"},
+		desk.Learn:         {Title: fixed("¿Aprender de los chats de Lark?"), Body: body("Lee los chats en los que escribiste en los últimos 30 días, 40 como máximo. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac."), Yes: "Empezar a aprender"},
 		desk.Forget:        {Title: fixed("¿Olvidar quién hace qué?"), Body: body("Se borra todo lo anotado y se deja de aprender. No se puede deshacer."), Yes: "Olvidar todo", Danger: true},
 		desk.AccountOn:     {Title: named("¿Cubrir los comentarios de Douyin de «%s»?"), Body: body("Douyin puede restringir las cuentas que se manejan de forma automática, y ese riesgo no se puede descartar. Shikigami mirará los comentarios nuevos de vez en cuando y te mostrará respuestas en borrador. Nunca envía ninguna por su cuenta."), Yes: "Cubrir"},
 		desk.AccountRemove: {Title: named("¿Quitar «%s»?"), Body: body("Aquí se borran sus comentarios y borradores. La sesión de Chrome y lo que hay en Douyin no cambian, y puedes añadirla de nuevo."), Yes: "Quitar"},

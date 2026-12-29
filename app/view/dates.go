@@ -69,7 +69,7 @@ func (m *Model) planned() {
 
 func (m *Model) datesSub() string {
 	if x := m.dates(); x.On && x.Trouble != "" {
-		return m.T.Dates.Because(x.Trouble)
+		return m.ai(m.T.Dates.Because(x.Trouble))
 	}
 	return m.T.Dates.SwitchSub
 }

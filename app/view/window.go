@@ -72,6 +72,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 		})
 	})
 	m.asking()
+	m.choosing()
 	m.pairing()
 	m.palette()
 }
@@ -258,6 +259,11 @@ func (m *Model) asking() {
 			about = m.T.CloseWhy(q.Why, q.Detail) + m.T.Space + about
 		}
 		ui.Text(about).Style(normal, s.TextColor(s.Palette.TextMuted))
+		var pick *ui.Signal[picked]
+		if takes(q.Action.Do) && ui.Untrack(m.snap.Get).AI != nil {
+			pick = m.newPick()
+			m.chooser(pick)
+		}
 		if q.Detail != "" && q.Action.Do != desk.Close {
 			ui.ScrollView().Style(s.MaxHeight(260), s.Margin(8, 0, 0, 0), s.Padding(12, 14), s.Radius(10), s.Background(quiet)).Children(func() {
 				ui.Text(q.Detail).Style(normal).Selectable()
@@ -265,7 +271,13 @@ func (m *Model) asking() {
 		}
 		ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(12, 0, 0, 0)).Children(func() {
 			no := button(m.T.Cancel, nil, plain, m.dismiss)
-			yes := button(w.Yes, nil, primary, func() { m.confirm(q) }).Disabled(m.sending)
+			yes := button(w.Yes, nil, primary, func() {
+				if pick == nil {
+					m.confirm(q)
+					return
+				}
+				m.use(pick.Peek(), func() { m.confirm(q) })
+			}).Disabled(func() bool { return m.sending.Get() || pick != nil && pick.Get().id == "" })
 			if w.Danger {
 				yes.Style(s.Background(s.Hex("#c93a34")), s.Hover(s.Background(s.Hex("#b5322d"))), s.TextColor(s.RGB(255, 255, 255)))
 			}
