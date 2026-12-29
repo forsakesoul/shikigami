@@ -1,8 +1,9 @@
 # Shikigami for Mac
 
-## Unreleased
+## 0.20.0
 
 - **Your year in review**, on the Daily report from December 20 until the end of January, also on the iPhone: what you and Shikigami got done and with whom, the busiest day, the latest night, and your sessions and projects. Everything is counted, and every page says how. The last page can be saved as a picture without anybody's name in it.
+- Needs shikigami 0.78.0.
 
 ## 0.19.0
 
