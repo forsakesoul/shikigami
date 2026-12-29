@@ -38,7 +38,8 @@ type Net struct {
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, MeetWeChat, FindFriend, LearnThem string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
-	ReadAll, ReadOn, Halt, TryAgain, SoonRead                                                                                                                                                                                                          string
+	ReadAll, ReadOn, Halt, TryAgain, SoonRead, ReadWhat, NotRead                                                                                                                                                                                       string
+	Picked                                                                                                                                                                                                                                             func(n int) string
 	LastRead                                                                                                                                                                                                                                           func(ago string) string
 	Troubles                                                                                                                                                                                                                                           map[string]string
 	Progress                                                                                                                                                                                                                                           func(known, all int) string
@@ -108,6 +109,13 @@ var netZh = Net{
 	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向 TA 汇报",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
 	MeetWeChat: "从微信挑人", FindFriend: "搜一个微信好友", LearnThem: "学习 TA",
+	ReadWhat: "读什么", NotRead: "还不能读",
+	Picked: func(n int) string {
+		if n == 0 {
+			return "选人"
+		}
+		return fmt.Sprintf("已选 %d 人", n)
+	},
 	ReadAll: "从飞书开始", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
 	LastRead:   func(ago string) string { return "上次 " + ago },
 	Troubles:   map[string]string{"quota": "{AI} 额度用完了", "model": "{AI} 现在的模型用不了", "signin": "{AI} 没有登录", "start": "{AI} 打不开", "old": "{AI} 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
@@ -245,6 +253,13 @@ var netEn = Net{
 	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
 	MeetWeChat: "Choose from WeChat", FindFriend: "Find somebody in WeChat", LearnThem: "Learn",
+	ReadWhat: "What to read", NotRead: "not possible yet",
+	Picked: func(n int) string {
+		if n == 0 {
+			return "choose people"
+		}
+		return fmt.Sprintf("%d chosen", n)
+	},
 	ReadAll: "Start with Lark", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
 	LastRead:   func(ago string) string { return "Last read " + ago },
 	Troubles:   map[string]string{"quota": "Your {AI} allowance is used up", "model": "{AI} cannot use its current model", "signin": "{AI} is not signed in", "start": "{AI} does not start", "old": "{AI} is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
@@ -380,6 +395,13 @@ var netJa = Net{
 	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
 	MeetWeChat: "WeChat から選ぶ", FindFriend: "WeChat の友だちを検索", LearnThem: "この人を学ぶ",
+	ReadWhat: "読む対象", NotRead: "まだ読めません",
+	Picked: func(n int) string {
+		if n == 0 {
+			return "人を選ぶ"
+		}
+		return fmt.Sprintf("%d 人を選択中", n)
+	},
 	ReadAll: "Lark から始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
 	LastRead:   func(ago string) string { return "前回：" + ago },
 	Troubles:   map[string]string{"quota": "{AI} の利用枠を使い切りました", "model": "{AI} の今のモデルが使えません", "signin": "{AI} にログインしていません", "start": "{AI} を起動できません", "old": "{AI} が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
@@ -519,6 +541,13 @@ var netEs = Net{
 	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
 	MeetWeChat: "Elegir de WeChat", FindFriend: "Buscar a alguien en WeChat", LearnThem: "Aprender",
+	ReadWhat: "Qué leer", NotRead: "aún no es posible",
+	Picked: func(n int) string {
+		if n == 0 {
+			return "elegir personas"
+		}
+		return fmt.Sprintf("%d elegidas", n)
+	},
 	ReadAll: "Empezar con Lark", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
 	LastRead:   func(ago string) string { return "Última lectura: " + ago },
 	Troubles:   map[string]string{"quota": "Se agotó tu cuota de {AI}", "model": "{AI} no puede usar su modelo actual", "signin": "{AI} no tiene la sesión iniciada", "start": "{AI} no arranca", "old": "{AI} es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},

@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
 )
 
 // reading is where the reading of chats stands, always in the same place: a
@@ -51,18 +52,37 @@ func (w *webbing) reading() {
 			case x.busy, x.soon:
 				say(func() string {
 					if x.soon {
-						return t.SoonRead
+						return dotted(t.Apps["lark"], t.SoonRead)
 					}
-					return t.Progress(w.progress())
+					return dotted(t.Apps["lark"], t.Progress(w.progress()))
 				}, false)
 				button(t.Halt, nil, plain, do(desk.StopRead)).Disabled(w.locked)
 			default:
-				say(func() string { return t.LastRead(w.ago(w.snap.Get().Learning.Last)()) }, false)
+				say(func() string { return dotted(t.Apps["lark"], t.LastRead(w.ago(w.snap.Get().Learning.Last)())) }, false)
 				button(t.ReadOn, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 			}
 		})
-		ui.Show(func() bool {
-			return w.snap.Get().Learning.On && w.peopleTab.Get() != 4 && w.friendly() && len(w.studied()) == 0
-		}, func() { button(t.MeetWeChat, nil, plain, w.toLearning) })
+		if !onPhone {
+			button(t.ReadWhat, icons.ChevronDown, plain, nil).Disabled(w.locked).Menu(func(menu *ui.Menu) { ui.Untrack(func() bool { w.readWhat(menu); return true }) })
+		}
 	})
+}
+
+// readWhat lists every place that can be read, with what is on. For WeChat it
+// leads to where the people are named: nobody else there is read.
+func (w *webbing) readWhat(menu *ui.Menu) {
+	t, x := w.T.Net, w.snap.Get()
+	lark := desk.Learn
+	if x.Learning.On {
+		lark = desk.StopRead
+	}
+	menu.Item(t.Apps["lark"]).Checked(x.Learning.On).OnClick(func() { w.Do(desk.Action{Do: lark, App: desk.Lark}) })
+	if w.friendly() {
+		n := len(w.studied())
+		menu.Item(dotted(t.Apps["wechat"], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)
+	}
+	if x.Douyin != nil {
+		menu.Item(t.FansFrom).Checked(true).OnClick(w.toLearning)
+	}
+	menu.Item(dotted(t.Apps["mail"], t.NotRead)).Disabled(true)
 }
