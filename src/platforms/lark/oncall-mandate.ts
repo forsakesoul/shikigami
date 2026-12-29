@@ -115,7 +115,7 @@ export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Pr
   // In Lark wherever the user is: they answer it there. The Mac only mentions it.
   const message = desk.plan() ? await toSelf(desk, lines.join("\n")) : undefined;
   if (message !== undefined) desk.set("digest-message", message);
-  await tell(desk, lines[0]!, { id: "digest", tier: "fyi", title: "Shikigami", body: lines[0]!, open: { page: "home" } }, at);
+  await tell(desk, lines[0]!, { id: "digest", tier: "fyi", title: desk.plan() ? "Shikigami" : lines[0]!, body: desk.plan() ? lines[0]! : items.map((d) => short(d.what)).join(" · "), open: { page: "home" } }, at);
   desk.db.transaction(() => {
     for (const { id } of due) {
       const m = desk.get<Mandate>("mandate:" + id)!;

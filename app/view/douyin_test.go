@@ -192,3 +192,26 @@ func TestDouyinToday(t *testing.T) {
 		t.Error("an older service has no numbers")
 	}
 }
+
+// Somebody without an account does not see the page, and still gets to it.
+func TestDouyinHidden(t *testing.T) {
+	shown := func(b *bench) bool { return strings.Contains(strings.Join(b.tt.Texts(), " "), b.m.T.Douyin.Name) }
+	b := open(t, demo.Empty, pageHome)
+	b.has(b.m.T.Douyin.Name) // offered on the overview to those who read Chinese
+	b.speak("en")
+	if shown(b) {
+		t.Error("a page for nobody")
+	}
+	b.m.Go(pageDouyin)
+	b.settle()
+	b.has(b.m.T.Douyin.None)
+	b.m.Go(pageHome)
+	b.settle()
+	if shown(b) {
+		t.Error("still there after a look")
+	}
+	b.alter(func(x *desk.Snapshot) { x.Douyin.Accounts = []desk.Account{{ID: "y1", Name: "X"}} })
+	if !shown(b) {
+		t.Error("an account, and no way to it")
+	}
+}

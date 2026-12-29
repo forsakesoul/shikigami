@@ -1,7 +1,8 @@
 // The app's side of notify.ts: hands the app what to show, takes away what is no longer so, and notes what the app says
 // about it. Runs in the app's child, for the window on this Mac only, never for a phone.
 import { openAsks, decide, noticeText, yesAtOnce, type Ask } from "./oncall-ask.ts";
-import { amend, asleep, attach, carry, choice, clear, forgetNotice, noticeOf, notices, plain, raise, tell, type Notice, type Where } from "./notify.ts";
+import { amend, asleep, attach, awayOn, carry, choice, clear, forgetNotice, noticeOf, notices, plain, raise, tell, type How, type Notice, type Where } from "./notify.ts";
+import { ownName } from "../own-chat.ts";
 import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 
@@ -65,6 +66,8 @@ export class Notices {
       else if (n.to === "mac" && !n.sent) rest.push(n);
     }
     const fresh = waiting.filter((x) => !x.n.sent), count = desk.get<number | null>(COUNT) ?? null;
+    // macOS shows none, and there is nowhere else to say it: the island is a window of the app and always comes up.
+    const only = desk.get("notify-allowed") === false && !how.lark, top = (h: How) => h === "island" || (only && h === "banner");
     let dark: boolean | undefined;
     const locked = async () => (dark ??= await deps.locked().catch(() => true));
     if (waiting.length === 0) { if (count !== null) { desk.set(COUNT, null); away.push(ASKS); } }
@@ -74,19 +77,19 @@ export class Notices {
         desk.set(COUNT, waiting.length);
         const names = [...new Set(waiting.map((x) => deps.name(x.a.owner)))];
         // Once it was opened it does not come back only because one was answered.
-        if (fresh.length > 0 || waiting.some((x) => !x.n.seen)) this.put(ASKS, w.asks(waiting.length), (await locked()) ? "" : plain(names.join(l === "zh" || l === "ja" ? "、" : ", ")), { list: how.decide === "list", island: how.decide === "island", sound: fresh.length > 0 });
+        if (fresh.length > 0 || waiting.some((x) => !x.n.seen)) this.put(ASKS, w.asks(waiting.length), (await locked()) ? "" : plain(names.join(l === "zh" || l === "ja" ? "、" : ", ")), { list: how.decide === "list", island: top(how.decide), sound: fresh.length > 0 });
       }
     } else for (const { n, a } of fresh) {
       const t = noticeText(a, deps.name(a.owner), l), who = deps.person(a), bare = await locked();
       amend(desk, n.id, { sent: now });
-      this.put(n.id, bare ? w.asks(1) : t.title, bare ? "" : t.text, { list: how.decide === "list", island: how.decide === "island", sound: true, group: a.owner, who: bare ? undefined : who, buttons: !bare && yesAtOnce(a) });
+      this.put(n.id, bare ? w.asks(1) : t.title, bare ? "" : t.text, { list: how.decide === "list", island: top(how.decide), sound: true, group: a.owner, who: bare ? undefined : who, buttons: !bare && yesAtOnce(a) });
     }
     for (const n of rest) {
       if (n.id !== TRIAL && how[n.tier] === "off") { forgetNotice(desk, n.id); continue; }
       const bare = await locked(), list = n.id !== TRIAL && how[n.tier] === "list";
       if (bare && n.tier === "fyi") continue; // it can wait until the user is back
       amend(desk, n.id, { sent: now });
-      this.put(n.id, bare ? w.look : plain(n.title, 60), bare ? "" : plain(n.body ?? n.text, 120), { list, island: n.id === TRIAL ? how.decide === "island" : n.id === STOPPED && how.fault === "island", sound: !list && !asleep(now, desk), group: n.group, who: bare ? undefined : n.who });
+      this.put(n.id, bare ? w.look : plain(n.title, 60), bare ? "" : plain(n.body ?? n.text, 120), { list, island: n.id === TRIAL ? how.decide === "island" : n.tier === "fault" && (n.id === STOPPED || only) && top(how.fault), sound: !list && !asleep(now, desk), group: n.group, who: bare ? undefined : n.who });
     }
     if (away.length > 0) deps.say({ event: "unnotify", ids: away });
   }
@@ -100,7 +103,9 @@ export class Notices {
     const { desk } = this, at = this.deps.now();
     // The island is a window of the app: macOS has no say in it, and tells nothing about notifications by it.
     if (how === "shown" || how === "denied") desk.set("notify-allowed", how === "shown");
-    const seen = how === "shown" || how === "island";
+    const seen = how === "shown" || how === "island", n = noticeOf(desk, id);
+    // The first one that macOS refuses comes again, on the island.
+    if (how === "denied" && !choice(desk).lark && n && n.tier !== "fyi" && n.id !== TRIAL && n.failed === undefined && choice(desk)[n.tier] !== "list") return void amend(desk, id, { failed: how, sent: undefined });
     for (const n of id === ASKS ? notices(desk).filter((x) => x.merged && !x.shown) : [noticeOf(desk, id)]) if (n) amend(desk, n.id, seen ? { shown: at, failed: undefined } : { failed: how });
   }
   /** The user clicked one: what to open. */
@@ -119,5 +124,5 @@ export class Notices {
     const at = this.deps.now(), w = noticeWords[this.deps.locale()];
     raise(this.desk, { id: TRIAL, tier: "fault", title: w.trial, text: w.works, at, larked: at, open: { page: "settings" } });
   }
-  view() { return { ...choice(this.desk), allowed: this.desk.get<boolean | null>("notify-allowed") !== false }; }
+  view() { const app = ownName(this.desk); return { ...choice(this.desk), ...(app === undefined ? {} : { lark: awayOn(this.desk), app }), allowed: this.desk.get<boolean | null>("notify-allowed") !== false }; }
 }

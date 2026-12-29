@@ -30,6 +30,8 @@ export type How = "island" | "banner" | "list" | "off";
 export type Choice = Record<Tier, How> & { /** Away from the Mac, requests and faults go to Lark. */ lark: boolean; /** Quiet from this hour to that one; the same twice is never. */ from: number; to: number };
 const USUAL: Choice = { decide: "island", fault: "island", fyi: "list", lark: true, from: 23, to: 8 };
 export const choice = (desk: Desk): Choice => { const c = { ...USUAL, ...desk.get<Partial<Choice> | null>("notify") }; return desk.plan() ? c : { ...c, lark: false }; };
+/** Away from the Mac, does what cannot wait go to a chat? Without Lark that is the user's own chat in another app (own-chat.ts). */
+export const awayOn = (desk: Desk): boolean => desk.get<Partial<Choice> | null>("notify")?.lark !== false;
 /** Changes one of them; false for nonsense. */
 export function choose(desk: Desk, what: string, value: string): boolean {
   const hour = /^(?:1?\d|2[0-3])$/.test(value) ? Number(value) : undefined;

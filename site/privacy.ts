@@ -3,7 +3,7 @@ const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; other: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", other: "English", date: "2026 年 12 月 29 日起生效",
+  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", other: "English", date: "2026 年 12 月 30 日起生效",
   lead: "式神没有自己的服务器，也不用注册账号。开发者收不到你的消息、联系人或使用记录。App 里没有广告，也没有统计和跟踪。",
   parts: [
     ["iPhone App", [
@@ -21,6 +21,12 @@ export const privacyZh: Policy = {
       "拟回复、认日程这些事要用 AI：相关的消息会交给你自己安装并登录的 Codex 或 Claude Code，由 OpenAI 或 Anthropic 按你和它们的约定处理。这些功能要你先打开。",
       "Mac App 会到 GitHub 检查更新。",
     ]],
+    ["Slack", [
+      "连接 Slack 用的是你在自己工作区里创建的应用，只给你自己用。它能读你的私聊、看成员名单，并以你的名义发消息。只有你选了接频道，它才能读你所在的频道。",
+      "token 存在你自己的 Mac 上，只有你的用户账号能读。式神直接连接 Slack，中间没有我们的服务器。",
+      "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
+      "运行 <code>shikigami slack disconnect</code> 会删掉 token 并请 Slack 作废。应用本身在 <a href=\"https://api.slack.com/apps\">Slack 的应用页面</a>删除。",
+    ]],
     ["删除数据", [
       "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 手机」里也可以移除这台手机。",
       "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，删掉这两个文件夹就没有了。",
@@ -35,7 +41,7 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", other: "中文", date: "In effect since December 29, 2026",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", other: "中文", date: "In effect since December 30, 2026",
   lead: "Shikigami has no server of its own and needs no account. Its developer receives none of your messages, contacts or usage. The apps have no ads, no analytics and no tracking.",
   parts: [
     ["The iPhone app", [
@@ -52,6 +58,12 @@ export const privacyEn: Policy = {
       "Messages, drafts and settings are kept on your own Mac. Messages are read and sent with your own Lark, WeChat and mail accounts, which those services handle under their own terms.",
       "Drafting replies and finding dates use AI: the messages concerned go to the Codex or Claude Code that you installed and signed in to, and OpenAI or Anthropic handle them under your agreement with them. You turn these features on yourself.",
       "The Mac app looks for updates on GitHub.",
+    ]],
+    ["Slack", [
+      "Slack is connected with an app that you create in your own workspace, for yourself alone. It can read your direct chats, see the list of members, and write messages as you. It can read the channels you are in only if you choose to have channels answered.",
+      "The tokens are kept on your own Mac, where only your user account can read them. Shikigami talks to Slack directly, with no server of ours in between.",
+      "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
+      "<code>shikigami slack disconnect</code> deletes the tokens and asks Slack to end them. The app itself is deleted on <a href=\"https://api.slack.com/apps\">Slack's page for apps</a>.",
     ]],
     ["Deleting data", [
       "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Phone.",

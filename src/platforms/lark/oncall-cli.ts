@@ -39,6 +39,7 @@ import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touc
 import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
+import { joining } from "../oncall-join.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
@@ -106,7 +107,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts()));
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts()), joining);
   const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
@@ -299,7 +300,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (a.to) return console.log("Asked " + waitsFor(a.to) + (a.to.chat ? " in the group " + a.to.title : " in a direct chat") + " instead of the user (" + a.id + "), who set that they decide here." + (a.to.posts.some((p) => p.message) ? "" : (a.to.posts.at(-1)!.hold ? " It goes out within half an hour, together with others for them." : " It goes out as soon as it can, not at night.")) + " The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes. Do not ask or remind them yourself.");
     const instead_ = "why" in put && put.why ? { nobody: "", grave: " It went to the user: high-risk matters stay with them.", blocked: " It went to the user: only they can lift a check of your host.", shown: " It went to the user: they want to see first what goes out there.", held: " It went to the user: that chat is paused, or on-call only tries out replies.", gone: " It went to the user: the people set for this could not be reached there." }[put.why] : "";
     if (a.via === "standing") return console.log("Agreed (" + a.id + "): the user lets this session do read-only work without asking, and sees this record. Only read: no writing, deleting, messages, releases, spending or values of secrets. It lifts no check of your host: if that refuses, stop and tell the user in this session.");
-    if (a.left) return console.log("Not done, and the user is not asked (" + a.id + "): they do not want questions. It is in their next summary, at 9:00 or 21:00. Look for a way that can be undone and reaches the same: switch off instead of delete, copy first, add the new key before the old one goes. Then oncall act and do it. If there is none, leave it and go on with the rest. Do not do it before they say so; if they do, that wakes " + a.owner + ".");
+    if (a.left) return console.log("Not done, and the user is not asked (" + a.id + "): they do not want questions. " + (desk.plan() ? "It is in their next summary, at 9:00 or 21:00." : "It is listed for them in the Shikigami app.") + " Look for a way that can be undone and reaches the same: switch off instead of delete, copy first, add the new key before the old one goes. Then oncall act and do it. If there is none, leave it and go on with the rest. Do not do it before they say so; if they do, that wakes " + a.owner + ".");
     return console.log("Asked the user (" + a.id + "). The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes." + (a.pooled ? " It is listed with others in the next message, not at night. Go on with other work." : "") + instead_);
   }
   if (op === "act") {
@@ -314,7 +315,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (rest[0] === "end" && rest.length === 2) { if (!end(desk, rest[1]!)) throw Error("No such mandate, or it is over"); return console.log("Ended"); }
     if (rest.length > 0) throw Error("mandate [end <id>]");
     const me = (() => { try { return session?.(); } catch { return undefined; } })(), mine = new Set(me ? covers(desk, me).map((m) => m.id) : []);
-    if (isFree(desk)) return console.log(JSON.stringify([{ id: FREE, yours: true, text: "The user lets every session do what can be undone. Before each step: oncall act. What cannot be undone is left undone: note it with oncall ask --final, it is in their summary." }]));
+    if (isFree(desk)) return console.log(JSON.stringify([{ id: FREE, yours: true, text: "The user lets every session do what can be undone. Before each step: oncall act. What cannot be undone is left undone: note it with oncall ask --final, " + (desk.plan() ? "it is in their summary" : "it is listed for them in the Shikigami app") + "." }]));
     return console.log(JSON.stringify(given(desk).map((m) => ({ ...m, until: new Date(m.until).toLocaleString("sv-SE"), yours: mine.has(m.id) }))));
   }
   if (op === "trial") {

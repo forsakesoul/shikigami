@@ -35,6 +35,7 @@ that is not shown here.
 
 | The user wants | Run |
 | --- | --- |
+| Replies that sound like them | See [below](#writing-like-the-user) |
 | This session to follow a group | `shikigami lark party join <oc_chat> --keep --mention-only` (an @ or a reply to the user wakes it); with `--all` instead of `--mention-only`, every message reaches it, talk between others collected for a few minutes. `--words <a,b,…>` also wakes on a project's name, a branch or a commit id that nobody puts an @ to |
 | A new group to work on one issue | `shikigami lark party new "<title>" --with <name>,<mail>` |
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
@@ -169,6 +170,21 @@ shikigami lark oncall know back                # only when the user asks to lear
   permission for anything.
 - The user starts the reading of chats on the on-call tab, not you.
 
+## Writing like the user
+
+"Learn how I write", "that doesn't sound like me". For Chinese the skill stop-slop-zh does this. For any other language:
+
+1. Get samples that they typed themselves. Lark: `shikigami lark style samples --direct --days 30`, which prints private chats, so only once
+   they agreed. WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall style samples --direct`, which reads only people they named
+   for learning or handed over. Nothing found, or another app: ask them to paste five to ten of their own replies, each with the message it answers. Text that an agent wrote is no sample.
+2. Write down at most eight habits that show up in several samples: how they open and end, how long, capitals and full stops, words they
+   use and never use, how they say no or that they need time. Write them in the language of the samples. No names, no quotes of others, no facts.
+3. Show them the list and one reply written with it. Change what they say is wrong.
+4. Save only after a yes, to `~/.config/stop-slop-zh/chat-style.md` (the folder's name does not matter, any language may be in it). If the file
+   is there, show what would change and keep the rest.
+
+On-call reads the file for replies in the language it is written in. So do sessions, before they draft.
+
 ## The user's own notes in replies
 
 On-call can answer from the user's memory-use notes, but only from those they released. The user says that somebody may know a note:
@@ -198,7 +214,7 @@ shikigami lark oncall followup chase <id>          # only if the user wants it a
 - Unclear time, unknown or ambiguous name: the command refuses. Ask the user, never guess. Then tell them the person and time it printed.
 - Only for asking people. Not for running jobs, and never for a production release, deleting data, money, or access and secrets.
 - It needs on-call on this Mac. If the command says that it is not set up or not running, nothing was noted: tell the user.
-- WeChat: `shikigami wechat oncall followup …`.
+- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall followup …`. In Slack people only, no channels.
 
 ## Colleagues on leave
 
@@ -212,6 +228,7 @@ shikigami lark oncall away 'Karl' off                               # back early
 - Note it when the user says so. A chat only says it: ask the user first. Then tell them the days it printed.
 - A send refused because somebody is on leave: keep the matter with `later` and go on, or find somebody else who can answer.
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
+- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall away …`, by their name there. Instead of `--anyway` it is `--now` before the `--`.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
 
 ## The user's own leave
@@ -223,6 +240,7 @@ shikigami lark oncall leave off        # they say that they are back
 ```
 
 - Only with days and people that they named. `wait`: it waits for them. `--no-mark`: messages do not mention the leave.
+- Without Lark: the days alone, no `--chat`, `--project` or `--all`. Everything waits for the user.
 - It puts a card to the user. Nothing holds before their own yes. Never agree to it for them.
 - During the leave, requests that nobody else may decide reach them once a day at 10:00. Plan other work until then.
 

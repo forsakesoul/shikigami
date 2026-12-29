@@ -23,6 +23,12 @@ func (m *Model) site() desk.Site {
 	return desk.Site{}
 }
 
+// showsSite: an account is there or being added, or the user went to the page.
+func (m *Model) showsSite() bool {
+	x := m.snap.Get().Douyin
+	return x != nil && (len(x.Accounts) > 0 || x.Adding != nil || m.page.Get() == pageDouyin)
+}
+
 func (m *Model) press(v desk.Verb, id, name string) func() {
 	return func() { m.Do(desk.Action{Do: v, ID: id, Name: name}) }
 }

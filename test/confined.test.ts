@@ -1,9 +1,9 @@
 // Runs on what other people wrote get their prompt and nothing else. All names and texts here are made up.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { chosen, confined, confinedArgs, readRun, whyNot } from "../src/confined.ts";
-import { chineseStyle } from "../src/reply-style.ts";
+import { styleFor } from "../src/reply-style.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { followups, note } from "../src/platforms/lark/followup.ts";
 import { befriend, befriended } from "../src/platforms/lark/friends.ts";
@@ -210,13 +210,28 @@ test("Codex cannot run: the chat waits for the user, who is told why", async () 
   d.db.close();
 });
 
+test("the owner's notes count for the language they are written in", () => {
+  const file = join(root, "home/.config/stop-slop-zh/chat-style.md"), had = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  try {
+    writeFileSync(file, "- all lower case, no full stop at the end\n- never says sorry, says what is next\n");
+    expect(styleFor("Is it out?")).toStartWith("Only for replies in English: How the owner writes");
+    expect(styleFor("Is it out?")).toContain("lower case");
+    // With Chinese in the chat both are told, each for its own language.
+    expect(styleFor("发了吗")).toStartWith("Only for Chinese replies: ");
+    expect(styleFor("发了吗")).toContain("Only for replies in English: ");
+    writeFileSync(file, "- 句末不打标点\n");
+    expect(styleFor("Is it out?")).toBe("");
+    expect(styleFor("发了吗")).toContain("句末不打标点");
+  } finally { if (had === undefined) rmSync(file, { force: true }); else writeFileSync(file, had); }
+});
+
 test("the owner's way of writing comes along for Chinese only, cut to a size", () => {
   const file = join(root, "home/.config/stop-slop-zh/chat-style.md");
-  expect(chineseStyle("Is it out?")).toBe("");
-  expect(chineseStyle("ビルドは出ましたか")).toBe("");
-  expect(chineseStyle("发了吗")).toContain("像同事打字");
+  expect(styleFor("Is it out?")).toBe("");
+  expect(styleFor("ビルドは出ましたか")).toBe("");
+  expect(styleFor("发了吗")).toContain("像同事打字");
   writeFileSync(file, "常说：好嘞\n");
-  expect(chineseStyle("发了吗")).toContain("好嘞");
+  expect(styleFor("发了吗")).toContain("好嘞");
   writeFileSync(file, "一行习惯\n".repeat(5000));
-  expect(chineseStyle("发了吗").length).toBeLessThan(5500);
+  expect(styleFor("发了吗").length).toBeLessThan(5500);
 });

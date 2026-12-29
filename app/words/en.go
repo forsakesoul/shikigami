@@ -170,10 +170,10 @@ var en = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "no session", desk.Idle: "idle", desk.Waiting: "waits for you", desk.Working: "working", desk.Closed: "closed"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)"}[app] + map[desk.Scope]string{desk.Person: " direct chat", desk.Group: " group"}[scope]
+		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)"}[app] + map[desk.Scope]string{desk.Person: " direct chat", desk.Group: " group"}[scope]
 	},
 	OpenSession: "Open the session", Reopen: "Reopen the session",
-	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk"},
+	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack"},
 	Resume:   "Resume", TurnOff: "Turn off", Leave: "Stop following…", Cover: "Cover",
 
 	Review:      "Show me first",
@@ -260,7 +260,7 @@ var en = Text{
 	Cancel: "Cancel", Undo: "Undo",
 	Ask: map[desk.Verb]Question{
 		desk.HandSend:  {Title: named("Send the handover note to %s?"), Body: body("It goes out from your Lark, in your direct chat. This is all of it. It cannot be changed here afterwards."), Yes: "Send"},
-		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: Lark every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to the AI you choose; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. When colleagues say themselves which days they are on leave, that is noted without the reason, sessions leave them alone, and you are told. What has an hour goes into a calendar of its own in Lark, made with the first entry, that only you can see; without Lark, into the macOS calendar. What has only a day goes into Reminders. It says what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
+		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: chats every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to the AI you choose; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. When colleagues say themselves which days they are on leave, that is noted without the reason, sessions leave them alone, and you are told. What has an hour goes into a calendar of its own in Lark, made with the first entry, that only you can see; without Lark, into the macOS calendar. What has only a day goes into Reminders. It says what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
 		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to the AI you choose, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
 		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {
 			return "New messages there will wake the session below, and no longer the one that has it now. Trust that the old session was given in a group does not go with it."

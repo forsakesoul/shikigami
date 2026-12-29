@@ -381,10 +381,10 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       process.exitCode = 4;
       return;
     }
-    if (needsCheck(body, env, recent.map(m => m.content!), around)) {
-      const notes: string[] = [];
-      slop = slopHits(body, env, recent.map(m => m.content!), {question, notes}, around);
-      if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
+    const notes: string[] = [], said = recent.map(m => m.content!);
+    slop = slopHits(body, env, said, {question, notes}, around);
+    if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
+    if (needsCheck(body, env, said, around)) {
       if (slop === null) throw new Error("Chinese messages require stop-slop >= 1.12.0 with --chat --history");
     }
   } catch (error) {

@@ -5,12 +5,13 @@ import { conversationBrief } from "../../conversation-brief.ts";
 import { randomUUID } from "node:crypto";
 import type { LarkMessage } from "./chat.ts";
 import type { Desk } from "./oncall.ts";
-import { APPS, localeOf, promptLocale, type Locale } from "../../i18n.ts";
+import { APPS, localeOf, promptLocale, type ChatApp, type Locale } from "../../i18n.ts";
+import { AppTrouble } from "../app-trouble.ts";
 import { NotSent, Several } from "./oncall-api.ts";
 import { appropriateLanguage, draftState, readable, type Follow, type Target } from "./oncall-policy.ts";
 import { ask, type Ask } from "./oncall-ask.ts";
 import { tell, type Say } from "./notify.ts";
-import { keyOf } from "./people.ts";
+import { appOf, keyOf } from "./people.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
@@ -24,7 +25,7 @@ import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
-import { chineseStyle, draftStyle } from "../../reply-style.ts";
+import { styleFor, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfCommand } from "../../idle.ts";
@@ -32,7 +33,7 @@ import { reaches } from "../../sessions/put-state.ts";
 import { messageTime, updateState } from "../../wake.ts";
 
 /** How it ended, or why one time was left out. */
-export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front" | "left";
+export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front" | "unsent" | "left";
 export type Followup = {
   id: string;
   /** The account it goes out from. */
@@ -107,6 +108,11 @@ const MOST = 50, WISH = 300, LONGEST = 300, MESSAGES = 40, BACK = 14 * DAY;
 
 const all = (desk: Desk): Followup[] => (desk.db.query("select v from local where k like 'follow:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Followup).sort((a, b) => a.due - b.due);
 const open = (f: Followup) => f.state !== "done";
+/** Chats in which one is due or waits for an answer. Their app has to be reachable, whether or not anybody is covered there. */
+export const pressing = (desk: Desk, at = Date.now()): string[] => all(desk).filter((f) => open(f) && (f.state !== "set" || f.due <= at)).map((f) => f.chat);
+const PREFIX: Record<ChatApp, string> = { lark: "", wechat: "w", dingtalk: "d", slack: "s" };
+/** Its number, as the user writes it. Every app counts for itself. */
+const numbered = (desk: Desk, f: Pick<Followup, "id">): string => PREFIX[desk.app] + f.id;
 class Changed extends Error {}
 /** Keep the service's own progress, unless the user changed the follow-up meanwhile. */
 function put(desk: Desk, f: Followup): void {
@@ -121,9 +127,11 @@ export function whoLeft(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">
   return f.scope === "person" ? leftIn(desk.db).get(f.peer ?? "")?.name : absent(desk.db).find((a) => comesUp(f.wish, a))?.name;
 }
 /** Whom it would reach on leave at that time. In a group: somebody the wish names. */
-function onLeave(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">, at: number): Leave | undefined {
-  if (desk.app !== "lark") return undefined;
-  return f.scope === "person" ? awayAt(desk.db, at).get(f.peer ?? "") : namedAway(desk.db, f.wish, at)[0];
+function onLeave(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish" | "chat">, at: number): Leave | undefined {
+  // People are kept on the main desk.
+  const main = desk.app === "lark" ? desk : (desk as { main?: Desk }).main;
+  if (!main) return undefined;
+  return f.scope === "person" ? awayAt(main.db, at).get(keyOf(desk.app, f.peer ?? f.chat)) : namedAway(main.db, f.wish, at, desk.app).find((l) => appOf(l.who) === desk.app);
 }
 /** The same follow-up at the time it has now that they are on leave, or no longer. Undefined: nothing changes. */
 function putOff(desk: Desk, f: Followup, now: number): Followup | undefined {
@@ -152,7 +160,7 @@ function change(desk: Desk, id: string, to: (f: Followup) => Followup): Followup
 /** Said by the user: ask again when nobody answers. */
 const CHASE = /[没不](?:有)?(?:人)?(?:回|答)(?:复|应)?[我你]?(?:的话)?[，,\s]*(?:就|则)?(?:再|继续|接着)(?:追|催|问)|追到.{0,6}[回答]|\bchase\b|\buntil (?:he|she|they) (?:answers?|repl(?:y|ies))\b|\bask again if\b|返(?:事|信|答)が(?:なければ|ないなら|なかったら|来なければ|来るまで)|(?<!\p{L})(?:si no (?:me |te )?(?:contesta|responde)|hasta que (?:me |te )?(?:conteste|responda))/iu;
 
-export class Refused extends Error { constructor(public why: "who" | "several" | "what" | "grave" | "self" | "drill" | "many" | "long", message: string) { super(message); } }
+export class Refused extends Error { constructor(public why: "app" | "who" | "several" | "what" | "grave" | "self" | "drill" | "many" | "long", message: string) { super(message); } }
 
 export function note(desk: Desk, o: { target: Target; time: string; wish: string; owner?: string }, now = Date.now()): Followup {
   const p = desk.plan(), wish = o.wish.replace(/\s+/g, " ").trim(), t = o.target;
@@ -199,8 +207,8 @@ export function chase(desk: Desk, id: string, on: boolean): Followup {
 /** The same clock time on the next day. */
 const dayAfter = (due: number, from: number): number => { const t = new Date(due), d = new Date(from); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, t.getHours(), t.getMinutes()).getTime(); };
 
-/** Stopped along with everything else. Only looks at what the user switched. */
-export const halted = (desk: Desk, main: Desk = desk): boolean => [desk, main].some((d) => !!d.get("paused")) || desk.trial() || desk.get("followHalt") === true;
+/** Stopped along with everything else. Only looks at what the user switched: on the trial that a new account starts with, every text is shown first instead. */
+export const halted = (desk: Desk, main: Desk = desk): boolean => [desk, main].some((d) => !!d.get("paused")) || (desk.trial() && !desk.untried()) || desk.get("followHalt") === true;
 /** For the tab, the status command and the app: those that are open, and those that ended within a day. */
 export function followList(desk: Desk, now = Date.now()) {
   return {
@@ -230,56 +238,56 @@ type Words = {
   every: string; workdays: string; until: string; noted: (n: string, time: string, wish: string, id: string) => string; chased: string; doubt: Record<Doubt, string>;
   no: Record<Refused["why"], string>; form: string; none: string; list: string; gone: string; cancelled: (n: string) => string; moved: (n: string, time: string) => string;
   late: (n: string, time: string, wish: string) => string; show: (n: string) => string; because: string; skip: (n: string) => string; fail: (n: string) => string; result: Record<Result, string>;
-  quiet: (n: string, text: string) => string; came: (n: string) => string; opened: string; over: (n: string) => string; halted: string;
+  quiet: (n: string, text: string) => string; came: (n: string) => string; opened: string; over: (n: string) => string; halted: string; untried: string;
 };
 export const words: Record<Locale, Words> = {
   zh: {
     every: "每天", workdays: "工作日", until: "到", chased: "没回就隔天再问，最多再问 " + CHASES + " 次",
     noted: (n, time, wish, id) => "记下了（" + id + "）：" + time + " 问「" + n + "」" + wish + "\n到点先看聊天，对方已经说了就不问。\n要改：式神 跟进 " + id + " 改到 明天上午十点\n不要了：式神 取消跟进 " + id,
     doubt: { none: "几点问？", words: "时间没看懂。", half: "是上午还是下午？", past: "这个时间已经过了。", far: "太远了，最多 180 天。", night: "那时候是晚上或清早。真要那个点，请写明几点。", day: "是哪一天？请写日期。" },
-    no: { who: "没找到叫这个名字的人或群，名字要写全。", several: "有好几个同名的，不知道是哪一个。请在电脑上跟会话说。", what: "要问什么？", grave: "发生产、删数据、花钱、给权限或密钥，不能靠跟进去办，请直接跟会话说。", self: "这是你自己的聊天，跟进只问别人。", drill: "演练期间只能问测试账号。", many: "跟进太多了，先取消几个。", long: "太长了，写短一点。" },
+    no: { app: "这个软件还没有连上值班。", who: "没找到叫这个名字的人或群，名字要写全。", several: "有好几个同名的，不知道是哪一个。请在电脑上跟会话说。", what: "要问什么？", grave: "发生产、删数据、花钱、给权限或密钥，不能靠跟进去办，请直接跟会话说。", self: "这是你自己的聊天，跟进只问别人。", drill: "演练期间只能问测试账号。", many: "跟进太多了，先取消几个。", long: "太长了，写短一点。" },
     form: "没有记下。这样写：式神 明天上午九点问下小林好了没", none: "现在没有跟进", list: "跟进", gone: "没有这个跟进。发「式神 跟进」看有哪些。",
     cancelled: (n) => "已取消对「" + n + "」的跟进", moved: (n, time) => "对「" + n + "」的跟进改到 " + time,
     late: (n, time, wish) => "本来 " + time + " 要问「" + n + "」：" + wish + "\n当时没问成（Mac 没醒着，或者值班停着）。现在还问吗？", show: (n) => "跟进，要发给「" + n + "」：", because: "先给你看：",
     skip: (n) => "没问「" + n + "」：", fail: (n) => "跟进「" + n + "」没发，要你自己来：",
-    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去", left: "TA 已离职，不再问了" },
-    quiet: (n, text) => "「" + n + "」还没回你问的：" + text + "\n不会自动再问。", came: (n) => "「" + n + "」回了：", opened: "原来的会话不在了，已经另开一个来处理。", over: (n) => "对「" + n + "」的重复跟进到期了，不再问。", halted: "已暂停，恢复后再问",
+    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", front: "微信窗口一直在最前面，发不出去", unsent: "试了半小时都没发出去", left: "TA 已离职，不再问了" },
+    quiet: (n, text) => "「" + n + "」还没回你问的：" + text + "\n不会自动再问。", came: (n) => "「" + n + "」回了：", opened: "原来的会话不在了，已经另开一个来处理。", over: (n) => "对「" + n + "」的重复跟进到期了，不再问。", halted: "已暂停，恢复后再问", untried: "这个软件还在试写，写好先给你看，你同意才发。",
   },
   en: {
     every: "Every day", workdays: "Weekdays", until: "until", chased: "without an answer it asks again the next day, at most " + CHASES + " more times",
     noted: (n, time, wish, id) => "Noted (" + id + "): " + time + ", ask " + n + ": " + wish + "\nIt looks at the chat first and does not ask what they already said.\nChange: Shikigami move follow-up " + id + " to tomorrow 10am\nDrop: Shikigami cancel follow-up " + id,
     doubt: { none: "At what time?", words: "I did not understand the time.", half: "Morning or afternoon?", past: "That time is over.", far: "Too far ahead: 180 days at most.", night: "That is early in the morning or at night. If you mean it, give the clock time.", day: "Which day? Please give the date." },
-    no: { who: "Nobody and no group of exactly that name.", several: "Several have that name. Tell a session on the Mac which one.", what: "What should I ask?", grave: "Production releases, deleting data, money, and access or secrets do not go through a follow-up. Tell a session.", self: "That is your own chat. Follow-ups go to others.", drill: "During a drill only the test account can be asked.", many: "Too many follow-ups. Cancel some first.", long: "Too long." },
+    no: { app: "On-call is not connected to that app.", who: "Nobody and no group of exactly that name.", several: "Several have that name. Tell a session on the Mac which one.", what: "What should I ask?", grave: "Production releases, deleting data, money, and access or secrets do not go through a follow-up. Tell a session.", self: "That is your own chat. Follow-ups go to others.", drill: "During a drill only the test account can be asked.", many: "Too many follow-ups. Cancel some first.", long: "Too long." },
     form: "Nothing noted. Write it like this: Shikigami tomorrow 9am ask Karl if it is done", none: "No follow-ups", list: "Follow-ups", gone: "No such follow-up. Send “Shikigami follow-ups” to see them.",
     cancelled: (n) => "Follow-up with " + n + " cancelled", moved: (n, time) => "Follow-up with " + n + " moved to " + time,
     late: (n, time, wish) => "At " + time + " " + n + " was to be asked: " + wish + "\nThat was missed (the Mac was asleep, or on-call stopped). Ask now?", show: (n) => "Follow-up, to send to " + n + ":", because: "You see it first: ",
     skip: (n) => "Did not ask " + n + ": ", fail: (n) => "The follow-up with " + n + " was not sent and needs you: ",
-    result: { ...troubleText.en, answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front", left: "they left the company, it is not asked any more" },
-    quiet: (n, text) => n + " has not answered yet: " + text + "\nIt is not asked again by itself.", came: (n) => n + " answered:", opened: "The session that asked is gone. Another one was opened for it.", over: (n) => "The repeated follow-up with " + n + " has run out.", halted: "Paused. Goes on when you resume",
+    result: { ...troubleText.en, answered: "they answered already", settled: "it is settled", asked: "you asked yourself", you: "you went on with it yourself", quiet: "no answer came", no: "you said no", lapsed: "you did not decide in time", cancelled: "cancelled", account: "another account is signed in", check: "the text failed the writing checks", run: "no draft came back", grave: "it touches a release, deleting data, money or access", sent: "not sure that it went out, please look in the chat", front: "the WeChat window stayed in front", unsent: "it could not be sent for half an hour", left: "they left the company, it is not asked any more" },
+    quiet: (n, text) => n + " has not answered yet: " + text + "\nIt is not asked again by itself.", came: (n) => n + " answered:", opened: "The session that asked is gone. Another one was opened for it.", over: (n) => "The repeated follow-up with " + n + " has run out.", halted: "Paused. Goes on when you resume", untried: "This app is still on trial: you see the text first, and it goes out once you agree.",
   },
   ja: {
     every: "毎日", workdays: "平日", until: "まで:", chased: "返事がなければ翌日にまた聞きます（あと最大 " + CHASES + " 回）",
     noted: (n, time, wish, id) => "登録しました（" + id + "）: " + time + "「" + n + "」に確認: " + wish + "\n先にチャットを読み、すでに返事があれば聞きません。\n変更: Shikigami フォロー " + id + " を明日10時に変更\n取消: Shikigami フォロー " + id + " を取消",
     doubt: { none: "何時に聞きますか？", words: "時刻を読み取れませんでした。", half: "午前ですか、午後ですか？", past: "その時刻は過ぎています。", far: "180日以内にしてください。", night: "夜間か早朝になります。その時刻でよければ時刻を書いてください。", day: "何日ですか？日付を書いてください。" },
-    no: { who: "その名前の人やグループが見つかりません。", several: "同じ名前が複数あります。Mac のセッションで指定してください。", what: "何を聞きますか？", grave: "本番リリース、データ削除、お金、権限や秘密情報はフォローでは扱えません。", self: "自分のチャットです。フォローはほかの人に送ります。", drill: "テスト中はテスト用アカウントだけです。", many: "フォローが多すぎます。先に取り消してください。", long: "長すぎます。" },
+    no: { app: "当番はそのアプリにつながっていません。", who: "その名前の人やグループが見つかりません。", several: "同じ名前が複数あります。Mac のセッションで指定してください。", what: "何を聞きますか？", grave: "本番リリース、データ削除、お金、権限や秘密情報はフォローでは扱えません。", self: "自分のチャットです。フォローはほかの人に送ります。", drill: "テスト中はテスト用アカウントだけです。", many: "フォローが多すぎます。先に取り消してください。", long: "長すぎます。" },
     form: "登録していません。例: Shikigami 明日9時に「田中」に終わったか聞いて", none: "フォローはありません", list: "フォロー", gone: "そのフォローはありません。",
     cancelled: (n) => "「" + n + "」へのフォローを取り消しました", moved: (n, time) => "「" + n + "」へのフォローを " + time + " に変更しました",
     late: (n, time, wish) => time + " に「" + n + "」へ聞く予定でした: " + wish + "\nMac のスリープか当番の停止で聞けませんでした。今から聞きますか？", show: (n) => "フォロー。「" + n + "」に送る内容:", because: "先に見せる理由: ",
     skip: (n) => "「" + n + "」には聞きませんでした: ", fail: (n) => "「" + n + "」へのフォローは送信していません。ご自身で対応してください: ",
-    result: { ...troubleText.ja, answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした", left: "退職しているため、もう聞きません" },
-    quiet: (n, text) => "「" + n + "」からまだ返事がありません: " + text + "\n自動では聞き直しません。", came: (n) => "「" + n + "」から返事:", opened: "元のセッションがないため、別のセッションを開きました。", over: (n) => "「" + n + "」への定期フォローは期限になりました。", halted: "一時停止中。再開後に聞きます",
+    result: { ...troubleText.ja, answered: "すでに返事があります", settled: "もう済んでいます", asked: "ご自身で聞いています", you: "ご自身で続けています", quiet: "返事がありません", no: "聞かないとの回答", lapsed: "判断がないまま期限切れ", cancelled: "取消済み", account: "別のアカウントです", check: "文章が確認を通りませんでした", run: "文章を作成できませんでした", grave: "本番リリース、データ削除、お金、権限に関わります", sent: "送信できたか不明です。チャットをご確認ください", front: "WeChat が前面のままで送信できませんでした", unsent: "30分試しましたが送信できませんでした", left: "退職しているため、もう聞きません" },
+    quiet: (n, text) => "「" + n + "」からまだ返事がありません: " + text + "\n自動では聞き直しません。", came: (n) => "「" + n + "」から返事:", opened: "元のセッションがないため、別のセッションを開きました。", over: (n) => "「" + n + "」への定期フォローは期限になりました。", halted: "一時停止中。再開後に聞きます", untried: "このアプリはまだ試し書き中です。文面を先に見せ、承認後に送ります。",
   },
   es: {
     every: "Cada día", workdays: "De lunes a viernes", until: "hasta", chased: "sin respuesta vuelve a preguntar al día siguiente, " + CHASES + " veces más como máximo",
     noted: (n, time, wish, id) => "Anotado (" + id + "): " + time + ", preguntar a " + n + ": " + wish + "\nAntes mira el chat y no pregunta lo que ya han dicho.\nCambiar: Shikigami cambia seguimiento " + id + " a mañana a las 10\nQuitar: Shikigami cancela seguimiento " + id,
     doubt: { none: "¿A qué hora?", words: "No entendí la hora.", half: "¿Mañana o tarde?", past: "Esa hora ya pasó.", far: "Demasiado lejos: 180 días como máximo.", night: "Sería de noche o de madrugada. Si es lo que quieres, indica la hora.", day: "¿Qué día? Indica la fecha." },
-    no: { who: "No hay ninguna persona ni grupo con ese nombre exacto.", several: "Hay varios con ese nombre. Dile a una sesión en el Mac cuál es.", what: "¿Qué pregunto?", grave: "Despliegues, borrar datos, dinero y accesos o secretos no van por un seguimiento.", self: "Es tu propio chat. Los seguimientos son para otros.", drill: "En la prueba solo vale la cuenta de prueba.", many: "Hay demasiados seguimientos. Cancela alguno.", long: "Demasiado largo." },
+    no: { app: "La guardia no está conectada a esa aplicación.", who: "No hay ninguna persona ni grupo con ese nombre exacto.", several: "Hay varios con ese nombre. Dile a una sesión en el Mac cuál es.", what: "¿Qué pregunto?", grave: "Despliegues, borrar datos, dinero y accesos o secretos no van por un seguimiento.", self: "Es tu propio chat. Los seguimientos son para otros.", drill: "En la prueba solo vale la cuenta de prueba.", many: "Hay demasiados seguimientos. Cancela alguno.", long: "Demasiado largo." },
     form: "No se anotó nada. Escríbelo así: Shikigami mañana a las 9 pregunta a Ana si ya está", none: "No hay seguimientos", list: "Seguimientos", gone: "No existe ese seguimiento.",
     cancelled: (n) => "Seguimiento con " + n + " cancelado", moved: (n, time) => "Seguimiento con " + n + " cambiado a " + time,
     late: (n, time, wish) => time + ": había que preguntar a " + n + ": " + wish + "\nNo se hizo (el Mac dormía o la guardia estaba parada). ¿Pregunto ahora?", show: (n) => "Seguimiento, para enviar a " + n + ":", because: "Lo ves antes: ",
     skip: (n) => "No se preguntó a " + n + ": ", fail: (n) => "El seguimiento con " + n + " no se envió y te toca a ti: ",
-    result: { ...troubleText.es, answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano", left: "ya no está en la empresa, no se pregunta más" },
-    quiet: (n, text) => n + " aún no ha respondido: " + text + "\nNo se vuelve a preguntar solo.", came: (n) => n + " respondió:", opened: "La sesión que preguntó ya no está. Se abrió otra.", over: (n) => "El seguimiento repetido con " + n + " ha terminado.", halted: "En pausa. Sigue al reanudar",
+    result: { ...troubleText.es, answered: "ya respondieron", settled: "ya está resuelto", asked: "ya preguntaste tú", you: "seguiste tú", quiet: "sin respuesta", no: "dijiste que no", lapsed: "no decidiste a tiempo", cancelled: "cancelado", account: "hay otra cuenta", check: "el texto no pasó la revisión", run: "no se generó el texto", grave: "afecta a un despliegue, borrado de datos, dinero o accesos", sent: "no es seguro que se enviara, mira el chat", front: "la ventana de WeChat siguió en primer plano", unsent: "no se pudo enviar durante media hora", left: "ya no está en la empresa, no se pregunta más" },
+    quiet: (n, text) => n + " aún no ha respondido: " + text + "\nNo se vuelve a preguntar solo.", came: (n) => n + " respondió:", opened: "La sesión que preguntó ya no está. Se abrió otra.", over: (n) => "El seguimiento repetido con " + n + " ha terminado.", halted: "En pausa. Sigue al reanudar", untried: "Esta aplicación sigue en prueba: verás el texto antes y se enviará cuando aceptes.",
   },
 };
 export const clockText = (at: number, l: Locale): string => new Date(at).toLocaleString(l, { month: l === "zh" || l === "ja" ? "numeric" : "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -299,16 +307,16 @@ const offWords: Record<Locale, { off: (who: string, to: string, n: string, was: 
 /** `was`: how it stood before; none when it was only just noted. */
 function putOffText(desk: Desk, f: Followup, l: Locale, was: Followup = f): string {
   const w = offWords[l], who = f.before === undefined ? undefined : onLeave(desk, f, f.before);
-  return who === undefined ? w.on(f.name, clockText(f.due, l)) : w.off(who.name, dayText(who.to, l), f.name, clockText(was === f ? f.before! : was.due, l), clockText(f.due, l), (desk.app === "wechat" ? "w" : "") + f.id);
+  return who === undefined ? w.on(f.name, clockText(f.due, l)) : w.off(who.name, dayText(who.to, l), f.name, clockText(was === f ? f.before! : was.due, l), clockText(f.due, l), numbered(desk, f));
 }
-const notedText = (f: Followup, l: Locale) => words[l].noted(f.name + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, f.id) + (f.chase ? "\n" + words[l].chased : "");
+const notedText = (desk: Desk, f: Followup, l: Locale) => words[l].noted(f.name + (desk.app === "lark" ? "" : " · " + APPS[desk.app][l]) + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, numbered(desk, f)) + (f.chase ? "\n" + words[l].chased : "") + (desk.untried() ? "\n" + words[l].untried : "");
 
 // ---- noted in Lark, or by a session ----
 
 /** Who is meant at the start of "小林好了没" or "Karl if it is done"? Tried against the contacts, never guessed. */
 async function whom(desk: Desk, follow: Extract<Follow, { op: "add" }>, now: number): Promise<{ target: Target; wish: string }> {
   const find = async (scope: Target["scope"], name: string): Promise<Target | "several" | null> => {
-    try { return { ...(await desk.api.resolve(scope, name)), since: now }; } catch (error) { return error instanceof Several ? "several" : null; }
+    try { return { ...(await desk.api.resolve(scope, name)), since: now }; } catch (error) { if (error instanceof AppTrouble) throw error; return error instanceof Several ? "several" : null; }
   };
   const no = (why: "who" | "several"): never => { throw new Refused(why, "Which chat?"); };
   if (follow.group !== undefined) {
@@ -332,29 +340,41 @@ async function whom(desk: Desk, follow: Extract<Follow, { op: "add" }>, now: num
   return { target: hits[0]!.t as Target, wish: after(hits[0]!.name) };
 }
 
+/** Where to ask, and whom. Not said: in Lark, else in the one app that knows the name. */
+async function where(main: Desk, desks: Desk[], follow: Extract<Follow, { op: "add" }>, now: number): Promise<{ desk: Desk; target: Target; wish: string }> {
+  const from = desks.filter((d) => d.plan() && (follow.app ? d.app === follow.app : d === main || !main.plan()));
+  if (from.length === 0) throw new Refused("app", "Not connected");
+  const found = await Promise.all(from.map(async (desk) => { try { desk.ready(); return { desk, ...(await whom(desk, follow, now)) }; } catch (e) { if (e instanceof Refused || e instanceof AppTrouble) return e; throw e; } }));
+  const hits = found.filter((x): x is Exclude<typeof x, Error> => !(x instanceof Error)), no = found.filter((x) => x instanceof Error);
+  if (hits.length > 1) throw new Refused("several", "Which app?");
+  // One app that could not be asked may know them as well: that is said rather than guessed.
+  const unsure = no.find((e) => e instanceof AppTrouble) ?? no.find((e) => e instanceof Refused && e.why === "several");
+  if (unsure || hits.length === 0) throw unsure ?? no[0]!;
+  return hits[0]!;
+}
+
 /** What the user sent themselves about follow-ups; the answer to send back. */
 export async function byMessage(main: Desk, follow: Follow, l: Locale, now = Date.now(), owner?: string): Promise<string> {
   const w = words[l], desks = [main, ...main.others.filter((d) => d.plan())];
-  const line = (f: Followup) => f.id + " · " + (f.state === "waiting" && !f.then ? "✓ " : "") + timeText({ ...f, due: f.then ?? f.due }, l) + " · " + f.name + ": " + f.wish;
-  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : APPS[d.app][l] + " ") + line(f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
+  const line = (d: Desk, f: Followup) => numbered(d, f) + " · " + (f.state === "waiting" && !f.then ? "✓ " : "") + timeText({ ...f, due: f.then ?? f.due }, l) + " · " + f.name + ": " + f.wish;
+  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : APPS[d.app][l] + " ") + line(d, f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
   if (follow.op !== "add") {
-    const [app, id] = /^w(\d+)$/i.exec(follow.id) ? ["wechat", follow.id.slice(1)] : [undefined, follow.id];
-    const hits = desks.filter((d) => app === undefined || d.app === app).flatMap((d) => all(d).filter((f) => open(f) && (f.id === id || f.name === id)).map((f) => ({ d, f })));
-    if (hits.length !== 1) return w.gone + (hits.length ? "\n" + hits.map((x) => (x.d === main ? "" : "w") + line(x.f)).join("\n") : "");
+    const of = /^([a-z])(\d+)$/i.exec(follow.id), app = of ? of[1]!.toLowerCase() : undefined, id = of ? of[2]! : follow.id;
+    const hits = desks.filter((d) => app === undefined || PREFIX[d.app] === app).flatMap((d) => all(d).filter((f) => open(f) && (f.id === id || f.name === id)).map((f) => ({ d, f })));
+    if (hits.length !== 1) return w.gone + (hits.length ? "\n" + hits.map((x) => line(x.d, x.f)).join("\n") : "");
     const { d, f } = hits[0]!;
     if (follow.op === "cancel") { cancel(d, f.id, now); return w.cancelled(f.name); }
     try { const next = move(d, f.id, follow.when, now); return w.moved(f.name, timeText(next, l)); } catch (e) { if (e instanceof Unclear) return w.doubt[e.why]; throw e; }
   }
   try {
     when(follow.when, now); // the time first: it needs no lookup
-    const desk = follow.wechat ? desks.find((d) => d.app === "wechat") : main;
-    if (!desk) throw new Refused("who", "WeChat is not set up");
-    const { target, wish } = await whom(desk, follow, now);
+    const { desk, target, wish } = await where(main, desks, follow, now);
     const f = note(desk, { target, time: follow.when, wish, owner }, now);
-    return notedText(f, l) + (f.before === undefined ? "" : "\n" + putOffText(desk, f, l));
+    return notedText(desk, f, l) + (f.before === undefined ? "" : "\n" + putOffText(desk, f, l));
   } catch (e) {
     if (e instanceof Unclear) return w.doubt[e.why] + "\n" + w.form;
     if (e instanceof Refused) return w.no[e.why] + "\n" + w.form;
+    if (e instanceof AppTrouble) return e.text(l) + "\n" + w.form;
     throw e;
   }
 }
@@ -375,6 +395,7 @@ async function chatOf(desk: Desk, who: string, now: number): Promise<Target> {
   try {
     return { ...(await desk.api.resolve(group ? "group" : "person", group ? who.slice(group[0].length).trim() : id)), since: now };
   } catch (error) {
+    if (error instanceof AppTrouble) throw error;
     throw Error((error instanceof Several ? "Several chats have that name" : "No chat found under exactly that name") + ". Do not guess: ask the user who is meant, or give the chat id");
   }
 }
@@ -397,7 +418,7 @@ export async function followup(desk: Desk, args: string[], running: () => boolea
   const f = note(desk, { target: await chatOf(desk, rest[0]!, now), time: rest[1]!, wish: rest[2]!, owner }, now);
   said(f);
   if (f.before !== undefined) console.log(putOffText(desk, f, l) + "\nTell the user. Only if they want it asked during the leave all the same: followup move " + f.id + " '<time>'.");
-  console.log("Tell the user this person and time. It asks by itself then, if there is still something to ask. The answer wakes " + owner + (halted(desk) ? ". Everything is paused now, so it waits until they resume" : ""));
+  console.log("Tell the user this person and time. It asks by itself then, if there is still something to ask. The answer wakes " + owner + (halted(desk) ? ". Everything is paused now, so it waits until they resume" : "") + (desk.untried() ? ". " + APPS[desk.app].en + " is still on trial: they see the text first and it goes out once they agree" : ""));
 }
 
 // ---- the service's part ----
@@ -424,6 +445,7 @@ export async function followups(main: Desk, desk: Desk = main, at = Date.now()):
       else if (gone !== undefined) { if (f.run) desk.set("cancel:" + f.run, true); await fail(main, desk, f, "left", at); }
       else {
         const other = putOff(desk, f, at);
+        if (other === undefined && desk.api.owner === "" && (f.state !== "set" || at >= f.due)) desk.ready(); // nobody is covered there
         if (other === undefined) { await step(main, desk, f, at); continue; }
         put(desk, other);
         await tell(main, putOffText(desk, other, lang(main), f), about(desk, f, "fyi"), at);
@@ -499,7 +521,7 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     text: readable(m) ? m.content!.slice(0, 300) : "[" + m.msg_type + ", not visible to you]",
   }));
   return "Some time ago the owner asked for a follow-up with somebody in a chat. It is due now. Decide from the chat whether it still has to be asked, and if so write the one message. Only read the text below. No actions, sends, shell commands or changes. " +
-    draftStyle.rules + " " + chineseStyle(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
+    draftStyle.rules + " " + styleFor(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
     "answered: the other side has already said what the owner wants to know. settled: it is done or no longer matters" + (f.words ? ", or the owner added that it should not be asked" : "") + ". asked: the owner asked this themselves after noting the follow-up" + (f.sent ? "; lines sent by this follow-up do not count, since the owner wants it asked again" : "") +
     ". ask: it is still open. unsure: you cannot tell, for example because it depends on a picture or file. Then give a text too. " +
     '"why" tells the owner in at most 20 words, in ' + { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[lang(desk)] + ", with what was said and when. " +
@@ -527,7 +549,7 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   if (out.decision === "answered" || out.decision === "settled" || out.decision === "asked") {
     settle(main, desk, f, out.decision, at, why, out.over === true);
     await tell(main, words[lang(main)].skip(f.name) + reason(main, out.decision, why), about(desk, f, "fyi"), at);
-    if (f.owner && out.decision !== "asked") await wake(desk, f.owner, answerNote(f, "", why, lang(main)));
+    if (f.owner && out.decision !== "asked") await wake(desk, f.owner, answerNote({ ...f, id: numbered(desk, f) }, "", why, lang(main)));
     return;
   }
   if ((out.decision !== "ask" && out.decision !== "unsure") || text === "") return again(main, desk, f, "run", at);
@@ -539,15 +561,16 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
   if (!agreed && (text.length > LONGEST || history.includes(text) || !appropriateLanguage(messages.find((m) => m.sender?.id !== me && readable(m))?.content || f.wish, text) || !passesChatCheck(text, history, process.env, { near: [...messages.filter((m) => m.sender?.id !== me && readable(m)).map((m) => m.content!), f.wish], locale: () => lang(main) }) || (desk.app === "lark" && f.peer !== undefined && misfits(text, nearHere(desk, f.peer, at), [f.wish, ...[f.words ?? ""].flat(), ...messages.filter((m) => m.sender?.id !== me).slice(0, 5).map((m) => m.content ?? "")]).length > 0))) return again(main, desk, f, "check", at);
   if (!agreed && (await strays(desk, f.chat, text, () => [f.wish, ...[f.words ?? ""].flat(), ...messages.map((m) => m.content ?? ""), desk.knows({ scope: f.scope, chat: f.chat, name: f.name, peer: f.peer, since: 0 }, new Set(f.peer ? [f.peer] : []), text, at)].join("\n"), at))) return again(main, desk, f, "check", at);
   const next: Followup = { ...f, run: undefined, tries: undefined, text, key: randomUUID() };
-  if (!agreed && (f.show || out.decision === "unsure" || out.beyond !== false || commitmentHits(text).length > 0 || careful(desk, f, text)))
+  if (!agreed && (f.show || desk.untried() || out.decision === "unsure" || out.beyond !== false || commitmentHits(text).length > 0 || careful(desk, f, text)))
     return put2user(main, desk, { ...next, state: "ready", refused: undefined, approved: "-" }, "show", words[lang(main)].show(f.name) + "\n\n" + text + (out.decision === "unsure" && why ? "\n\n" + words[lang(main)].because + why : ""), at);
   put(desk, { ...next, state: "ready" });
   return deliver(main, desk, { ...next, state: "ready" }, at);
 }
 /** Does the user want to see what goes to this chat or person first? */
 function careful(desk: Desk, f: Followup, text: string): boolean {
-  if (desk.app !== "lark") return false;
   if (reviewed(desk).includes(f.chat)) return true;
+  // People have no tags there. In a chat that the user paused, a session may not write either (oncall-gate.ts).
+  if (desk.app !== "lark") return (desk.get("hold:" + f.chat) ?? null) !== null;
   const { first, superiors } = careOf(desk), names = new Map(facts(desk).map((x) => [x.who, x.name]));
   // In a group: somebody it names.
   const to = (people: ReadonlySet<string>) => (f.peer ? people.has(f.peer) : [...people].some((id) => names.get(id) && (text + "\n" + f.wish).includes(names.get(id)!)));
@@ -585,6 +608,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
   const text = f.text!, to = target(f, at - BACK);
   let next = f, out: string | null;
   const guard = async () => {
+    if (desk.app !== "lark") await desk.api.membership(to); // what is read next is read anew
     const latest = await desk.api.read(to);
     if (halted(desk, main) || main.stopping || desk.api.identity() !== f.account) throw new Changed();
     if ((latest.messages[0]?.message_id ?? "") !== f.seen) throw new Moved();
@@ -602,7 +626,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
     if (error instanceof Moved) return put(desk, { ...f, state: "set", go: at }); // somebody wrote: look again
     if (error instanceof NotSent) {
       const refused = f.refused ?? at;
-      return at - refused > FRONT ? fail(main, desk, next, "front", at) : put(desk, { ...next, state: "ready", sending: undefined, refused, tried: at, key: randomUUID() });
+      return at - refused > FRONT ? fail(main, desk, next, desk.app === "wechat" ? "front" : "unsent", at) : put(desk, { ...next, state: "ready", sending: undefined, refused, tried: at, key: randomUUID() });
     }
     throw error; // before sending: the next look tries again. After: the next look searches the chat for it
   }
@@ -661,7 +685,7 @@ async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessag
     // It follows this chat itself and was woken by the message already.
     const state = desk.wake(), ids = answers.map((m) => m.message_id ?? "");
     if (binding(state, f.chat)?.owner === f.owner && ids.some((id) => state.handled.includes(id))) return;
-    const note = answerNote(f, body, "", l), own = desk.get<{ id?: string } | null>("session:" + f.chat)?.id;
+    const note = answerNote({ ...f, id: numbered(desk, f) }, body, "", l), own = desk.get<{ id?: string } | null>("session:" + f.chat)?.id;
     if (await wake(desk, f.owner, note)) return;
     if (own && addressOf(own) !== f.owner && (await wake(desk, addressOf(own), note))) return;
   }

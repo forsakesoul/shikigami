@@ -3,6 +3,7 @@
 // by one, because a WeChat account is in many groups that expect nothing from its owner.
 import { APPS, detectLang, localeOf, type Locale } from "../i18n.ts";
 import { sendMessages } from "../i18n-send.ts";
+import { away } from "./lark/away.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -15,19 +16,23 @@ import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
-import { befriended, friends, behindPrivately, privately, type FriendReader } from "./lark/friends.ts";
-import { learning } from "./lark/know.ts";
+import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
-import { countPrivate, privateDue } from "./lark/talk.ts";
+import { sideStyle, sideStyleCommand } from "./side-style.ts";
+import { study, STUDY_MS } from "./study.ts";
+import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
+import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
+const OWN = "filehelper";
 const PAGE = 50;
 /** last_msg_type of links and cards: all that an official account sends. */
 const LINK = 49;
@@ -121,6 +126,11 @@ export class WechatApi implements DeskApi {
   }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
+  /** The chats and groups that were used since then. */
+  async lately(since: number): Promise<Set<string>> {
+    const all = [...(await this.sessions("person")), ...(await this.sessions("group"))];
+    return new Set(all.filter((s) => s.at === 0 || s.at * (s.at < 1e11 ? 1000 : 1) >= since).map((s) => s.chat));
+  }
   /** Those to choose from. Older official accounts have ids like people; they send links and never get an answer. */
   async recent(scope: Target["scope"]): Promise<Target[]> {
     const all = await this.sessions(scope), out: (Target | null)[] = all.map(({ at: _at, type: _type, ...t }) => t);
@@ -213,6 +223,15 @@ export class WechatApi implements DeskApi {
     this.check(chat);
     await this.deliver(chat, text, randomUUID());
   }
+  /** The File Transfer chat. Only to write there: WeChat does not tell what a session wrote with wechat-use from what the user
+   * wrote, and nothing on this computer does either, so no words there may count as theirs. */
+  async ownChat(): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    return { send: async (text, id) => {
+      try { this.check(OWN); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat is closed"); }
+      await this.deliver(OWN, text, id, true);
+    } };
+  }
   private check(chat: string): void {
     const to = this.rehearse(chat);
     if (!WECHAT_CHAT_RE.test(chat) || !this.owner || to.expected_account !== this.owner || to.resolved_wxid !== chat) { this.switched = true; throw Error("WeChat account or recipient changed"); }
@@ -266,23 +285,22 @@ export class WechatDesk extends Desk {
     super(api, dir);
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
+  readonly hears = false;
+  own(): Promise<OwnChat | null> { return this.api.ownChat(); }
+  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.ours().includes(print(m.content ?? "")); }
   private ours(): string[] { return this.get<string[] | null>("ours") ?? []; }
   /** Where people are noted; without it a draft knows nothing about them. */
   main?: Desk;
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
   override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
-  private counts = 0;
   /** Reads the chats of those the user named for it, beside the answers. */
-  async study(main: Desk): Promise<void> {
-    // "Pause everything" holds for reading too.
-    const count = learning(main).on && Date.now() >= this.counts && privateDue(main);
-    if ((main.get("paused") ?? null) !== null || (this.get("paused") ?? null) !== null || (friends(main).length === 0 && !count)) return;
-    if (count) this.counts = Date.now() + 10 * 60_000; // WeChat may be closed: not again at once
-    if (!this.api.owner) this.ready();
-    const api = this.api, reader: FriendReader = { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
-    if (count) await countPrivate(main, reader, () => api.times()).catch(() => {});
-    if (friends(main).length > 0) await befriended(main, reader);
+  study(main: Desk): Promise<void> {
+    return study(this, main, () => {
+      if (!this.api.owner) this.ready();
+      const api = this.api;
+      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
+    }, () => this.api.times());
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
@@ -302,14 +320,20 @@ export class WechatDesk extends Desk {
     }
     return out;
   }
-  override wake() { return readState(process.env, WECHAT_CHAT); }
+  /** What the user typed themselves in the chats they named, for `style`. */
+  style(main: Desk): StyleSource {
+    const ours = new Set(this.ours());
+    return sideStyle(this, main, { isChat: (id) => WECHAT_CHAT_RE.test(id), ours: (m) => ours.has(print(m.content ?? "")), past: async (chat, since) => { const messages = await this.api.past(chat, 500); return { messages, complete: messages.length < 500 || messages.some((m) => (messageTime(m) ?? since) < since) }; } });
+  }
+  override wake() { return withoutClosed(readState(process.env, WECHAT_CHAT)); }
+  override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
   }
   override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
   /** Start on standby; another account signed in starts over, so nobody is answered from the wrong one. */
-  ready(): void {
+  override ready(): void {
     const owner = this.api.identity(), p = this.plan();
     this.api.owner = owner;
     this.api.switched = false;
@@ -385,6 +409,8 @@ export class WechatDesk extends Desk {
       this.set("failing", since);
       if (e instanceof WechatTrouble && e.closed) text = (await this.revive(main, since).catch(() => undefined)) ?? text;
       if (!BUSY.test(text) || Date.now() - since > BUSY_MS) this.set("error", text);
+      const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
+      if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
@@ -397,7 +423,7 @@ export class WechatDesk extends Desk {
   }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(20_000); } })();
+    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
     while (!main.stopping) {
       await this.round(main);
       await Bun.sleep(this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500);
@@ -418,10 +444,12 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
   if (desk === null) throw Error(sendMessages(detectLang()).wechatOncall);
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
-  if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
+  if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }
   if (op === "say") {
     const agreed = rest[2] === "--agreed";
     if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");

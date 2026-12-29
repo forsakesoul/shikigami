@@ -162,10 +162,10 @@ var es = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "sin sesión", desk.Idle: "libre", desk.Waiting: "te espera", desk.Working: "trabajando", desk.Closed: "cerrada"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)"}[app]
+		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)"}[app]
 	},
 	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
-	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk"},
+	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack"},
 	Resume:   "Reanudar", TurnOff: "Desactivar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 
 	Review:      "Enséñamelo antes",
@@ -252,7 +252,7 @@ var es = Text{
 	Cancel: "Cancelar", Undo: "Deshacer",
 	Ask: map[desk.Verb]Question{
 		desk.HandSend:  {Title: named("¿Enviar la nota de traspaso a %s?"), Body: body("Sale desde tu Lark, en el chat directo. Este es el texto completo. Después no se puede cambiar aquí."), Yes: "Enviar"},
-		desk.DatesOn:   {Title: fixed("¿Buscar fechas en tus mensajes?"), Body: body("A partir de ahora mira lo nuevo en los sitios de abajo: Lark cada 10 minutos y el correo cada media hora. Los mensajes con fecha, y unas líneas anteriores, van a la IA que elijas; los que tratan de contraseñas o códigos, no. Lo acordado se anota, y se ajusta si lo cambian o lo cancelan; todo se puede deshacer. Lo que no está decidido se deja, sin preguntarte. Si un compañero dice qué días está de vacaciones, se anota sin el motivo, las sesiones no le escriben y se te avisa. Lo que tiene hora va a un calendario propio en Lark, que se crea con la primera cita y solo ves tú; sin Lark, al de macOS. Lo que solo tiene día va a Recordatorios. Se escribe qué, cuándo y de dónde viene, no lo que se dijo. No responde a nadie ni cambia nada en tu buzón."), Yes: "Activar"},
+		desk.DatesOn:   {Title: fixed("¿Buscar fechas en tus mensajes?"), Body: body("A partir de ahora mira lo nuevo en los sitios de abajo: los chats cada 10 minutos y el correo cada media hora. Los mensajes con fecha, y unas líneas anteriores, van a la IA que elijas; los que tratan de contraseñas o códigos, no. Lo acordado se anota, y se ajusta si lo cambian o lo cancelan; todo se puede deshacer. Lo que no está decidido se deja, sin preguntarte. Si un compañero dice qué días está de vacaciones, se anota sin el motivo, las sesiones no le escriben y se te avisa. Lo que tiene hora va a un calendario propio en Lark, que se crea con la primera cita y solo ves tú; sin Lark, al de macOS. Lo que solo tiene día va a Recordatorios. Se escribe qué, cuándo y de dónde viene, no lo que se dijo. No responde a nadie ni cambia nada en tu buzón."), Yes: "Activar"},
 		desk.MailRound: {Title: fixed("¿Que la IA revise tu correo?"), Body: body("Lee lo que recibieron estos buzones en los últimos 7 días. El texto va a la IA que elijas y el resultado se queda en este Mac. El texto de los correos sobre contraseñas o códigos no se entrega. No se envía nada ni se cambia nada en los buzones. No se vuelve a preguntar, salvo que haya un buzón nuevo."), Yes: "Empezar"},
 		desk.HandOver: {Title: named("¿Pasar «%s» a otra sesión?"), Body: func(desk.App) string {
 			return "Los mensajes nuevos avisarán a la sesión de abajo y ya no a la actual. La confianza que diste a la actual en un grupo no se traspasa."

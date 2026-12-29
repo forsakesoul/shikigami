@@ -24,7 +24,7 @@ func TestMeet(t *testing.T) {
 		}
 		b.alter(func(s *desk.Snapshot) { s.Learning = desk.Learning{} })
 		b.settle()
-		b.has(w.Meet, w.MeetWeChat)
+		b.has(w.Meet, w.MeetFrom("微信"))
 		b.click(w.ReadAll)
 		if b.m.question.Peek() == nil {
 			t.Error(page, "starts without asking")
@@ -32,7 +32,7 @@ func TestMeet(t *testing.T) {
 		b.click(b.m.T.Cancel)
 		b.alter(func(s *desk.Snapshot) { s.Learning = desk.Learning{} })
 		b.settle()
-		b.click(w.MeetWeChat)
+		b.click(w.MeetFrom("微信"))
 		b.has(w.From)
 		if b.m.page.Peek() != pagePeople {
 			t.Error(b.m.page.Peek())
@@ -57,6 +57,27 @@ func TestFindFriend(t *testing.T) {
 	b.click(b.m.T.AI.Use)
 	if l := find(b.m.web().People, func(k desk.Known) bool { return k.Side(other.Key).Key != "" }).Side(other.Key).Learn; l == nil || !l.On {
 		t.Fatal(l)
+	}
+}
+
+// Whoever uses DingTalk and no Lark or WeChat can name somebody there.
+func TestLearnInDingTalk(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.alter(func(s *desk.Snapshot) {
+		s.WeChatReady = false
+		s.Apps = []desk.Connection{{App: desk.Lark, State: "missing"}, {App: desk.DingTalk, Connected: true, State: "ready"}, {App: desk.Slack, State: "missing"}}
+		for i := range s.Net.People {
+			for j := range s.Net.People[i].Sides {
+				s.Net.People[i].Sides[j].Learn = nil
+			}
+		}
+	})
+	b.m.toLearning()
+	b.settle()
+	w := b.m.T.Net
+	b.has(w.Study("钉钉"), w.FindFriend("钉钉"))
+	if b.tt.HasText(w.Study("微信")) || b.tt.HasText(w.Study("Slack")) {
+		t.Error("offered in an app that is not connected")
 	}
 }
 

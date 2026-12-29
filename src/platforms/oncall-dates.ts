@@ -1,9 +1,11 @@
-// Where dates are looked for (dates.ts), beside on-call: Lark and the mailboxes that the user said yes to. Read only.
+// Where dates are looked for (dates.ts), beside on-call: Lark, the chats covered in other apps, and the mailboxes that the user said yes to. Read only.
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
 import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
-import type { Locale } from "../i18n.ts";
+import { APPS, CHAT_APPS, type Locale } from "../i18n.ts";
+import { AppTrouble } from "./app-trouble.ts";
+import { wroteHere } from "./oncall-gate.ts";
 import { heardDays, heardLeaves } from "./lark/away.ts";
 import { larkCalendar } from "./lark/calendar.ts";
 import type { LarkMessage } from "./lark/chat.ts";
@@ -11,7 +13,8 @@ import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { DatesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
-import { metIn, persons } from "./lark/people.ts";
+import { readable, type Target } from "./lark/oncall-policy.ts";
+import { appOf, circleOf, keyOf, metIn, personOf, persons } from "./lark/people.ts";
 import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
@@ -50,6 +53,50 @@ export function larkSource(desk: Desk, reader: Reader = larkReader(desk)): Sourc
       return { source: "lark", chat: m.chat_id!, id: String(m.message_id), at: messageTime(m)!, who: m.sender!.name ?? "", ...(mine || !/^ou_\w+$/.test(id) ? {} : { by: id }), where: m.chat_name || (direct && !mine ? m.sender!.name ?? "" : ""), text: m.content!, mine, direct,
         known: friends.has(id) || known.has(id), ...(mine && reader.agent(m) ? { aside: true as const } : {}) };
     });
+  } };
+}
+
+/** Of the other apps only the chats that on-call covers: nothing is asked of all chats at once. Paused, none. */
+function covered(main: Desk, desk: Desk): Target[] {
+  const p = desk.plan();
+  if (!p || [main, desk].some((d) => (d.get("paused") ?? null) !== null)) return [];
+  const all = p.allSince > 0 ? desk.rooms().map((r) => r.target).filter((t) => desk.available(p, t)) : [];
+  return [...new Map([...all, ...(Object.values(p.targets) as Target[])].map((t) => [t.chat, t])).values()];
+}
+export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = process.env): Source {
+  /** Chats that could not be read, and from when they are read the next time. */
+  const behind = new Map<string, number>();
+  return { name: desk.app, every: 10 * 60_000, async read(since, signal) {
+    const chats = covered(main, desk);
+    if (chats.length === 0) return [];
+    if (!desk.api.owner) desk.ready();
+    const me = desk.api.owner, out: Said[] = [], lately = await desk.api.lately?.(Math.min(since, ...behind.values()));
+    const known = new Set([...metIn(main.db).filter((m) => m.direct).map((m) => m.who), ...persons(main.db).flatMap((p) => p.accounts.map((a) => a.key))]);
+    const folk = persons(main.db);
+    let read = 0, failed = 0;
+    // Those left over come first: where an app rations, the first chat would take the one page every time.
+    for (const t of chats.toSorted((a, b) => Number(behind.has(b.chat)) - Number(behind.has(a.chat)))) {
+      if (signal.aborted) return null;
+      if (lately && !lately.has(t.chat)) continue;
+      const late = behind.has(t.chat), from = Math.max(Math.min(since, behind.get(t.chat) ?? since), Date.now() - 3 * DAY);
+      let rows: LarkMessage[];
+      try { rows = desk.api.past ? await desk.api.past(t.chat, 100) : (await desk.api.read({ ...t, since: from })).messages; } catch (e) {
+        if (e instanceof AppTrouble && e.login) throw e;
+        behind.set(t.chat, from); failed++; continue; // one chat does not hold up the others
+      }
+      if (desk.api.owner !== me) return null; // another account
+      behind.delete(t.chat); read++;
+      for (const m of rows) {
+        const at = messageTime(m), id = m.sender?.id, mine = id === me, direct = t.scope === "person";
+        if (at === null || at < from || !id || m.deleted || !readable(m) || !m.content?.trim() || !["user", undefined].includes(m.sender?.sender_type)) continue;
+        // A leave is noted for those the user works with, under their Lark account if they have one.
+        const key = keyOf(desk.app, direct ? t.peer ?? id : id), by = personOf(folk, key)?.accounts.find((a) => appOf(a.key) === "lark")?.key ?? key;
+        // Whoever is covered in private is somebody the user picked, or has written to.
+        out.push({ source: desk.app, chat: t.chat, id: String(m.message_id), at, who: mine ? "" : direct ? t.name : m.sender?.name ?? "", where: t.name, text: m.content, mine, direct, known: !mine && (direct || known.has(key)), ...(!mine && circleOf(main, by) === "work" ? { by } : {}),
+          ...(late ? { late: true as const } : {}), ...(mine && (desk.fromHere(t.chat, m) || wroteHere(env, desk.app, m.content)) ? { aside: true as const } : {}) });
+      }
+    }
+    return read === 0 && failed > 0 ? null : out;
   } };
 }
 
@@ -99,7 +146,7 @@ async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
 }
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), mailSource(main)], days: heardDays }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
@@ -143,6 +190,9 @@ function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number)
   wrote(env, { id, state: x.off === true ? "off" : "on", title: text(x.title), ...(time ? { time } : {}) }, got, now);
   return true;
 }
+const placeWords: Record<Locale, { mail: string; covered: string; short: string }> = {
+  zh: { mail: "邮件", covered: "只看式神接管的聊天", short: "（只看接管的）" }, en: { mail: "Mail", covered: "only chats that Shikigami covers", short: " (covered chats only)" }, ja: { mail: "メール", covered: "式神が担当するチャットだけ", short: "（担当するチャットのみ）" }, es: { mail: "Correo", covered: "solo los chats que cubre Shikigami", short: " (solo los chats que cubre)" },
+};
 const SHOWN = 8;
 const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day, ...(t.to ? { to: t.to } : {}) } : { at: new Date(t.at).toISOString() });
 const shownIn = (s: Dates) => (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true && !(p.leave && s.place !== "far"), ...(p.invited && !p.due ? { invited: true } : {}), who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
@@ -154,7 +204,7 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
         const s = look(env, now()), shown = shownIn(s), today = new Date(now()).setHours(0, 0, 0, 0);
         const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date((p.time.to ?? p.time.day) + "T23:59").getTime());
         return {
-          on: s.on !== undefined, trouble: s.trouble?.why ?? "",
+          on: s.on !== undefined, reads: (s.on?.sources ?? []).map((x) => { const app = CHAT_APPS.find((a) => a === x), l = s.on!.locale; return app ? APPS[app][l] + (app === "lark" ? "" : placeWords[l].short) : placeWords[l].mail; }), trouble: s.trouble?.why ?? "",
           asks: [], // for apps up to 0.15.0, which list what the user has to decide
           // Called off by them, until its day is over: the user may see it differently.
           gone: s.plans.filter((p) => p.gone && !p.hands && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map((p) => ({ ...shown(p), who: p.gone!.who, quote: p.gone!.quote, said: new Date(p.gone!.at).toISOString() })),
@@ -167,7 +217,7 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
-    async act(verb, id, words, locale) {
+    async act(verb, id, words, locale, apps = []) {
       if (verb === "dt-off") { turnOff(env, now()); return undefined; }
       if (verb === "dt-wrote") return written(env, id, words, now()) ? undefined : "gone";
       if (verb === "dt-place") { if (words !== "far" && words !== "mac") return "gone"; choose(env, words, now()); return undefined; }
@@ -176,7 +226,9 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
       if (verb !== "dt-on") return "gone";
       const run = mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [];
       // Asked every time: it says what is read from now on.
-      return { name: "", detail: ["Lark", ...boxes.map((a) => a.email || a.id)].join("\n"), do: async () => { turnOn(env, boxes.length > 0 ? ["lark", "mail"] : ["lark"], locale, now(), boxes.map((a) => a.id)); return undefined; } };
+      const sources = [...apps, ...(boxes.length > 0 ? ["mail"] : [])];
+      if (sources.length === 0) return "gone";
+      return { name: "", detail: [...apps.map((a) => APPS[a][locale] + (a === "lark" ? "" : " · " + placeWords[locale].covered)), ...boxes.map((a) => a.email || a.id)].join("\n"), do: async () => { turnOn(env, sources, locale, now(), boxes.map((a) => a.id)); return undefined; } };
     },
   };
 }

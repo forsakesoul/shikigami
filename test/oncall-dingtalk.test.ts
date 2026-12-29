@@ -1,14 +1,25 @@
 // On-call in DingTalk with a dws that is made up. What a real account does is listed in docs/platforms.md.
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { away, leaves, setLeave } from "../src/platforms/lark/away.ts";
+import { byMessage, followList, followups, note, words, type Followup } from "../src/platforms/lark/followup.ts";
+import { setReview } from "../src/platforms/lark/know.ts";
+import { follow } from "../src/platforms/lark/oncall-policy.ts";
+import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { link } from "../src/platforms/lark/people.ts";
+import { deskSource } from "../src/platforms/oncall-dates.ts";
+import { listenDingtalk } from "../src/platforms/dingtalk/events.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import type { Watch } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const CORP = "dingcorp1", ME = "0123456789", OPEN = "openMe0001", LIN = "openLin001", CHAT = "cidLin0123456789==", NEW = "cidNew0123456789==";
+const CORP = "dingcorp1", ME = "0123456789", OPEN = "openMe0001", LIN = "openLin001", CHAT = "cidLin0123456789==", NEW = "cidNew0123456789==", TEAM = "cidTeam123456789==";
 const before = process.env.OCS_HOME;
 interface Row { messageId: string; conversationId: string; senderId?: string; senderName?: string; text: string; messageType: string; createTime: number; messageAiSendFlag?: string }
 let rows: Row[], calls: string[][], account: string, signedIn: boolean, contacts: object[], answer: object | null, prompts: string[], onSend: (args: string[]) => CliResult, main: Desk, desk: DingtalkDesk;
@@ -23,8 +34,9 @@ const run = async (args: readonly string[]): Promise<CliResult> => {
   if (what === "contact user get-self") return ok({ result: { userId: ME, orgUserName: "Me" } });
   if (what === "contact user search") return ok({ result: value(args, "--query") === "Me" ? [{ userId: ME, openDingTalkId: OPEN, name: "Me" }] : contacts });
   if (args[1] === "conversation-info") return ok({ result: { conversationInfo: { openConversationId: value(args, "--open-dingtalk-id") === LIN ? CHAT : NEW } } });
-  if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group")).toReversed() });
+  if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group") && !(Number(r.createTime) < Date.parse(value(args, "--start") ?? "")) && !(Number(r.createTime) >= Date.parse(value(args, "--end") ?? ""))).toReversed() });
   if (what === "chat message list-all") return ok({ result: { hasMore: false, conversationMessagesList: [...new Set(rows.map((r) => r.conversationId))].map((c) => ({ openConversationId: c, title: c === CHAT ? "Lin" : "Kai", singleChat: true, messages: rows.filter((r) => r.conversationId === c) })) } });
+  if (args[1] === "+chat-list" || args[1] === "+chat-search") return ok({ chats: [{ openConversationId: TEAM, title: "Team", conversationType: "group" }], hasMore: false });
   if (args[1] === "+messages-send") return onSend([...args]);
   return refuse("validation", "unexpected");
 };
@@ -39,7 +51,7 @@ beforeEach(async () => {
   rows = []; calls = []; prompts = []; account = ME; signedIn = true; n = 0;
   contacts = [{ userId: "77", openDingTalkId: LIN, name: "Lin" }];
   answer = { reply: "Yes, it is back", why: "" };
-  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN), openConversationId: CHAT, status: "delivered" });
+  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN, { conversationId: args.includes("--group") ? value(args, "--group")! : CHAT }), openConversationId: CHAT, status: "delivered" });
   const api = new OncallApi("ou_me");
   api.identity = () => "ou_me";
   main = new Desk(api, tempDir("ding-main-"));
@@ -207,8 +219,66 @@ test("covering everything takes direct chats in which the user wrote before", as
   expect(prompts).toHaveLength(1);
 });
 
-test("groups are refused, and a name that two people have is not guessed", async () => {
-  await expect(desk.command("cover group Team")).rejects.toThrow("direct chats only");
+test("a group is covered by its name, and answered in the group", async () => {
+  await expect(desk.command("cover group Tea")).rejects.toThrow("exact");
+  await desk.command("cover group Team");
+  expect(desk.plan().targets).toEqual({ [TEAM]: { scope: "group", chat: TEAM, name: "Team", since: Date.now() } } as never);
+  desk.setTrial(false);
+  add("my own words", OPEN, { conversationId: TEAM });
+  await rounds(3);
+  expect(prompts).toEqual([]);
+  // The user spoke there: it leaves the group to them for a while.
+  setSystemTime(Date.now() + 60 * 60_000);
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  await rounds(4);
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("Group conversation");
+  expect(sends()).toHaveLength(1);
+  expect(value(sends()[0]!, "--group")).toBe(TEAM);
+  expect(sends()[0]).not.toContain("--open-dingtalk-id");
+  // Found by a part of its name, and listed. "Cover all" leaves groups out.
+  expect((await desk.search("group", "tea")).map((t) => t.chat)).toEqual([TEAM]);
+  expect((await desk.candidates("group", undefined, true)).items.map((t) => t.name)).toEqual(["Team"]);
+  const w = (desk as any).watched() as Watch[];
+  expect(w.map((x) => [x.chat, x.p2p])).toEqual([[TEAM, false]]);
+});
+
+test("a group that was answered is in the daily report, under the group's name", async () => {
+  await desk.command("cover group Team");
+  desk.setTrial(false);
+  const from = Date.now();
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  await rounds(4);
+  expect((await desk.said(main, from, Date.now())).map((w) => [w.where, w.direct, w.name, w.who, w.agent]).reverse()).toEqual([["Team", false, "Lin", "dingtalk:" + LIN, false], ["Team", false, "", "", true]]);
+  expect(desk.counted(main, from, Date.now())).toMatchObject([{ where: "Team", direct: false, who: "", name: "" }]);
+});
+
+test("a covered group whose stream brings no events, as with groups of other companies, is still read every minute", async () => {
+  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, kill: () => true }) as unknown as ChildProcess;
+  await desk.command("cover group Team");
+  desk.setTrial(false);
+  await rounds();
+  const ears = listenDingtalk({ bin: "/x/dws", env: {}, log: () => {}, ring: () => {}, start: (() => child) as never });
+  ears.follow((desk as any).watched() as Watch[]);
+  child.stderr!.emit("data", Buffer.from("[event] ready\n"));
+  desk.api.ears = ears;
+  await rounds();
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  const reads = of("+chat-messages").length;
+  await rounds(3);
+  expect(of("+chat-messages")).toHaveLength(reads); // the stream looks fine
+  await rounds(8);
+  expect(sends().map((c) => value(c, "--group"))).toEqual([TEAM]);
+});
+
+test("a group is not covered while the user's own messages cannot be told", async () => {
+  const usual = (desk.api as any).run;
+  (desk.api as any).run = async (args: string[]) => (args[0] === "contact" ? ok({ result: args[2] === "get-self" ? { userId: ME, orgUserName: "Me" } : [] }) : usual(args));
+  await expect(desk.command("cover group Team")).rejects.toThrow();
+  expect(desk.plan().targets).toEqual({});
+});
+
+test("a name that two people have is not guessed", async () => {
   contacts = [...contacts, { userId: "78", openDingTalkId: "openLin002", name: "Lin" }];
   await expect(desk.command("cover Lin")).rejects.toThrow("exact");
   contacts = [];
@@ -262,4 +332,210 @@ test("it listens while somebody is covered, and ends that before the service exi
     await own.round(main); // the last round starts nothing again
     expect(heard).toHaveLength(2);
   } finally { own.db.close(); }
+});
+
+test("a draft that reads like an assistant is written once more, and then it is the user's to answer", async () => {
+  await live();
+  const reads = "Great question! It is back since noon";
+  let second = "it's back since noon";
+  const agent = desk.agent;
+  desk.agent = (...args: string[]) => { if (args[0] === "resume") answer = { reply: second, why: "" }; return agent(...args); };
+  answer = { reply: reads, why: "" };
+  add("Is login back?");
+  await rounds(6);
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toContain("Great question");
+  expect(sends()).toHaveLength(1);
+  expect(sends()[0]!.join(" ")).toContain("it's back since noon");
+  second = "I'd be happy to help! It is back";
+  answer = { reply: reads, why: "" };
+  add("And the export?");
+  await rounds(6);
+  expect(prompts).toHaveLength(4);
+  expect(sends()).toHaveLength(1);
+  expect(room()).toMatchObject({ status: "review", why: "draft" });
+});
+
+// Follow-ups
+const later = async (seconds = 5) => { setSystemTime(Date.now() + seconds * 1000); await desk.round(main); await followups(main, desk, Date.now()); };
+const noted = (id = "1") => desk.get<Followup>("follow:" + id)!;
+const asking = (over: object = {}) => { answer = { decision: "ask", why: "", text: "Is the login fix done?", beyond: false, over: false, ...over }; };
+let woken: string[] = [];
+const byDay = () => {
+  setSystemTime(new Date(2026, 11, 29, 10));
+  woken = [];
+  main.set("choice", null);
+  main.exec = async () => "";
+  desk.exec = async (...c) => { if (c[0] === "ocs") { woken.push(c.at(-1)!); return '{"v":1,"wake":"delivered"}'; } return ""; };
+  asking();
+};
+const wish = (owner?: string) => note(desk, { target: { chat: CHAT, scope: "person", peer: LIN, name: "Lin", since: 0 }, time: "in 10 minutes", wish: "is the login fix done", ...(owner ? { owner } : {}) });
+
+test("somebody nobody covers is asked at the time, and the answer wakes the session", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  add("I will look at the login fix");
+  wish("claude-aaaa0001");
+  await later(60);
+  expect(calls).toEqual([]); // until then DingTalk is left alone
+  await later(600); await later(); await later();
+  expect(sends().map((c) => value(c, "--text"))).toEqual(["Is the login fix done?"]);
+  expect(noted()).toMatchObject({ state: "waiting", sent: { text: "Is the login fix done?" } });
+  await later(120);
+  expect(woken).toEqual([]); // its own question is not taken for an answer, nor for the user
+  add("Yes, merged");
+  await later(120);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]).toContain("follow-up d1");
+  expect(woken[0]).toContain("> Yes, merged");
+  expect(sends()).toHaveLength(1);
+  expect(room()).toBeUndefined(); // asking somebody covers nobody
+});
+
+test("on the trial that an account starts with, the text is shown first; on one the user chose, nothing is asked", async () => {
+  byDay();
+  desk.ready();
+  wish();
+  await later(601); await later(); await later();
+  expect(sends()).toEqual([]);
+  const a = openAsks(main)[0]!;
+  expect(a.text).toContain("Is the login fix done?");
+  await decide(main, a.id, "yes");
+  await later();
+  expect(sends()).toHaveLength(1);
+  expect(desk.untried()).toBeTrue(); // the yes was for this text alone
+  desk.setTrial(true);
+  expect(followList(desk).halted).toBeTrue();
+});
+
+for (const [what, set] of [["set to show me first", () => setReview(desk, CHAT, true)], ["that the user paused", () => desk.set("hold:" + CHAT, { at: 1 })]] as const) test("in a chat " + what + ", a follow-up is shown before it goes out", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  set();
+  wish();
+  await later(601); await later(); await later();
+  expect(sends()).toEqual([]);
+  const a = openAsks(main)[0]!;
+  expect(a.text).toContain("Is the login fix done?");
+  await decide(main, a.id, "yes");
+  await later();
+  expect(sends()).toHaveLength(1);
+});
+
+test("a message that comes while it is written stops the question", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  wish();
+  await later(601);
+  add("By the way, it is done");
+  await later(2);
+  expect(sends()).toEqual([]);
+  expect(noted().state).toBe("set");
+});
+
+test("signed out when it is due: it waits, and the user is told", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  wish();
+  signedIn = false;
+  for (let i = 0; i < 4; i++) await later(i ? 100 : 601);
+  expect(sends()).toEqual([]);
+  expect(main.get<{ text: string }>("alert:dingtalk:login")?.text).toContain("dws auth login");
+  signedIn = true;
+  await later(); await later(); await later();
+  expect(sends()).toHaveLength(1);
+});
+
+test("the user notes it in a line: the app is named, or the only one that knows the name", async () => {
+  byDay();
+  desk.ready();
+  const now = Date.now(), say = (line: string) => byMessage(main, follow(line)!, "en", now);
+  const text = await say("Shikigami tomorrow 9am on DingTalk ask Lin if it is done");
+  expect(text).toContain("Noted (d1)");
+  expect(text).toContain("Lin · DingTalk");
+  expect(text).toContain(words.en.untried);
+  expect(await say("Shikigami tomorrow 9am on Slack ask Lin if it is done")).toContain(words.en.no.app);
+  main.api.resolve = async () => { throw Error("nobody"); };
+  expect(await say("Shikigami tomorrow 9am ask Lin if it is done")).toContain(words.en.no.who); // Lark is where the user meant
+  main.set("plan", null);
+  expect(await say("Shikigami tomorrow 10am ask Lin if it is done")).toContain("Noted (d2)");
+  expect(await say("Shikigami follow-ups")).toContain("DingTalk d2 · ");
+  expect(await say("Shikigami tomorrow 9am in the group \"QA\" ask if it is done")).toContain("no group of exactly that name");
+  expect(await say("Shikigami tomorrow 9am in the group \"Team\" ask if it is done")).toContain("Noted (d3)");
+  signedIn = false;
+  expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
+  expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");
+  expect(noted("2").state).toBe("done");
+});
+
+test("the daily report has the chats where something was sent for the user, for the time it asks about", async () => {
+  await live();
+  const from = Date.now();
+  add("Is login back?");
+  await rounds(6);
+  add("thank you");
+  const to = Date.now() + 1000;
+  setSystemTime(to + 60_000);
+  add("the next day");
+  expect((await desk.said(main, from, to)).map((w) => [w.app, w.text, w.agent, w.name, w.who]).reverse()).toEqual([["dingtalk", "Is login back?", false, "Lin", "dingtalk:" + LIN], ["dingtalk", "Yes, it is back", true, "Lin", "dingtalk:" + LIN], ["dingtalk", "thank you", false, "Lin", "dingtalk:" + LIN]]);
+  const c = calls.at(-1)!;
+  expect([value(c, "--group"), value(c, "--start"), value(c, "--page-limit"), c.includes("--page-all")]).toEqual([CHAT, "2026-12-29T10:00:00+08:00", "10", true]);
+  expect(desk.counted(main, from, to)).toMatchObject([{ app: "dingtalk", chat: CHAT, name: "Lin", text: "" }]);
+  const n = calls.length;
+  expect(await desk.said(main, 0, from)).toEqual([]); // nothing went out then; the chat that is covered is looked at all the same
+  expect(calls.length).toBe(n + 1);
+});
+
+test("for dates only covered chats are read, and what went out from here is told from the user's own words", async () => {
+  await live();
+  const source = deskSource(main, desk), since = Date.now() - 3_600_000, stop = new AbortController().signal, read = () => source.read(since, stop, []);
+  add("Friday at three?"); add("picture", LIN, { text: "[图片消息](x)" });
+  add("Friday sale", "openNew001", { conversationId: NEW });
+  await rounds(6);
+  expect(sends()).toHaveLength(1);
+  add("ok", OPEN);
+  const got = (await read())!;
+  expect(got.map((m) => [m.text, m.who, m.mine, m.known, m.aside ?? false])).toEqual([["ok", "", true, false, false], ["Yes, it is back", "", true, false, true], ["Friday at three?", "Lin", false, true, false]]);
+  expect(got.every((m) => m.source === "dingtalk" && m.chat === CHAT && m.direct && m.where === "Lin")).toBeTrue();
+  main.set("paused", { at: 1 });
+  expect(await read()).toEqual([]);
+  main.set("paused", null);
+  // One that could not be read is read again from where it stopped, and marked.
+  signedIn = true;
+  const load = desk.api.read;
+  desk.api.read = async () => { throw Error("busy"); };
+  expect(await read()).toBeNull();
+  desk.api.read = load;
+  expect((await source.read(Date.now(), stop, []))!.every((m) => m.late === true)).toBeTrue();
+  await desk.command("take back Lin");
+  calls = [];
+  expect(await read()).toEqual([]);
+  expect(calls).toEqual([]);
+});
+
+test("somebody on leave is noted by name, also under a linked account, and a question to them waits until they are back", async () => {
+  byDay();
+  desk.main = main;
+  desk.ready(); desk.setTrial(false);
+  const log = console.log, out: string[] = [];
+  console.log = (x: string) => { out.push(x); };
+  try {
+    contacts = [{ userId: "u1", openDingTalkId: LIN, name: "Lin" }];
+    await away(main, ["Lin", "2026-12-29", "2027-01-05"], () => true, undefined, Date.now(), desk);
+    await away(main, ["Lin", "later", "who signs the invoice"], () => true, undefined, Date.now(), desk);
+  } finally { console.log = log; }
+  expect(out[0]).toContain("back on 2027-01-06");
+  expect(leaves(main.db)).toMatchObject([{ who: "dingtalk:" + LIN, name: "Lin", items: [{ text: "who signs the invoice" }] }]);
+  wish();
+  await later(60);
+  expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
+  main.db.run("delete from local where k like 'away:%'");
+  await later(5);
+  expect(noted().due).toBe(new Date(2026, 11, 29, 10, 10).getTime());
+  // Noted in Lark, and the user said that both accounts are one person.
+  link(main, { key: "ou_lin", app: "lark", name: "Lin" }, { key: "dingtalk:" + LIN, app: "dingtalk", name: "Lin" }, "said");
+  setLeave(main, "ou_lin", "Lin", { from: "2026-12-29", to: "2027-01-05" });
+  await later(5);
+  expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
+  expect(sends()).toEqual([]);
 });

@@ -30,7 +30,10 @@ export async function phone(desk: Desk, args: string[], around: Around): Promise
         return console.log(JSON.stringify({ link: PAIR_PAGE + "#" + w.link.slice(SCHEME.length), until: new Date(w.until ?? 0).toISOString(), agree: lark ? ["lark", "mac"] : ["mac"],
           note: "For the user's own phone only: they open it there, compare the six digits with those in " + (lark ? "their Lark or on the Mac" : "the Mac app") + ", and agree there. Never agree for them." }));
       }
-      if (!w.seen && !started && around.now() - began >= START_MS) { started = true; await around.start(); }
+      if (!w.seen && !started && around.now() - began >= START_MS) {
+        started = true;
+        if ((await around.start()) === null) throw Error("The Mac app is not on this computer. Tell the user; once they agree, run: shikigami app install");
+      }
       await around.sleep(300);
     }
     throw Error(desk.get<Want | null>(WANT)?.seen ? "The Mac app got no connection. Check the network and try again" : "The Mac app did not answer. It has to be installed, signed by the author and up to date (docs/oncall.md, \"The Mac app\")");

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { version } from "../package.json";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
@@ -22,12 +22,14 @@ import { cmdSessions } from "./sessions/index.ts";
 import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
 import { RUN_COMMAND, runConfined } from "./run-windows.ts";
 
-const text: Record<Locale, { user: string; config: string; worker: string; active: string; run: string; restarted: string; unknown(cmd: string): string; words: string }> = {
-  en: { user: "User identity only", config: "Invalid configuration", worker: "No configured worker", active: "No active run", run: "Missing run id", restarted: "upgraded binary found; serve restarted with it", unknown: (cmd) => "Unknown command: " + cmd, words: "words" },
-  zh: { user: "只能用用户身份", config: "配置不对", worker: "没有配置 worker", active: "没有正在运行的任务", run: "缺少任务编号", restarted: "发现新装的版本，serve 已用它重新启动", unknown: (cmd) => "没有这个命令：" + cmd, words: "关键词" },
-  ja: { user: "使えるのはユーザー本人の権限だけです", config: "設定が正しくありません", worker: "worker が設定されていません", active: "実行中のタスクはありません", run: "タスクの ID を指定してください", restarted: "新しいバイナリが見つかったため、serve を起動し直しました", unknown: (cmd) => "そのコマンドはありません: " + cmd, words: "語句" },
-  es: { user: "Solo se admite la identidad del usuario", config: "La configuración no es válida", worker: "No hay ningún worker configurado", active: "No hay ninguna tarea en curso", run: "Falta el identificador de la tarea", restarted: "se encontró el programa actualizado; serve se reinició con él", unknown: (cmd) => "No existe el comando " + cmd, words: "palabras" },
+const text: Record<Locale, { user: string; config: string; none: string; worker: string; active: string; run: string; restarted: string; unknown(cmd: string): string; words: string }> = {
+  en: { user: "User identity only", config: "Invalid configuration", none: "Not set up here. It belongs to the task worker, which needs ~/.shikigami/config.json (docs/configuration.md). For on-call run: shikigami lark oncall status", worker: "No configured worker", active: "No active run", run: "Missing run id", restarted: "upgraded binary found; serve restarted with it", unknown: (cmd) => "Unknown command: " + cmd, words: "words" },
+  zh: { user: "只能用用户身份", config: "配置不对", none: "这台电脑没有配置任务执行（需要 ~/.shikigami/config.json，见 docs/configuration.zh-CN.md）。想看值班状态，运行：shikigami lark oncall status", worker: "没有配置 worker", active: "没有正在运行的任务", run: "缺少任务编号", restarted: "发现新装的版本，serve 已用它重新启动", unknown: (cmd) => "没有这个命令：" + cmd, words: "关键词" },
+  ja: { user: "使えるのはユーザー本人の権限だけです", config: "設定が正しくありません", none: "このパソコンではタスクの実行が設定されていません（~/.shikigami/config.json が必要です。docs/configuration.md を参照）。当番の状態は shikigami lark oncall status で確認できます", worker: "worker が設定されていません", active: "実行中のタスクはありません", run: "タスクの ID を指定してください", restarted: "新しいバイナリが見つかったため、serve を起動し直しました", unknown: (cmd) => "そのコマンドはありません: " + cmd, words: "語句" },
+  es: { user: "Solo se admite la identidad del usuario", config: "La configuración no es válida", none: "Aquí no está configurada la ejecución de tareas, que necesita ~/.shikigami/config.json (docs/configuration.md). Para ver la guardia: shikigami lark oncall status", worker: "No hay ningún worker configurado", active: "No hay ninguna tarea en curso", run: "Falta el identificador de la tarea", restarted: "se encontró el programa actualizado; serve se reinició con él", unknown: (cmd) => "No existe el comando " + cmd, words: "palabras" },
 };
+/** What is left for the task worker (docs/configuration.md): it has a configuration, which on-call does not need. */
+const TASKS = new Set(["check-model", "doctor", "status", "runs", "pause", "resume", "attend", "background", "cancel", "stop-all", "serve", "once"]);
 /** What Bun's parser refuses, in the user's language. */
 function flagError(error: unknown, lang: Locale): unknown {
   const { code, message = "" } = error as { code?: string; message?: string }, flag = /'(-[^' ]*)/.exec(message)?.[1];
@@ -111,9 +113,11 @@ async function main() {
     );
     return;
   }
+  if (!TASKS.has(cmd)) throw Error(text[detectLang()].unknown(cmd) + "\nshikigami --help");
   process.umask(0o077);
   const home = process.env.SHIKIGAMI_HOME ?? join(homedir(), ".shikigami");
   mkdirSync(home, { recursive: true, mode: 0o700 });
+  if (!existsSync(join(home, "config.json"))) throw Error(text[detectLang()].none);
   const cfg = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   const needsRouting = ["doctor", "serve", "once"].includes(cmd);
   if (needsRouting && cfg.projectRules)

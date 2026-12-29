@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestNoLark(t *testing.T) {
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
 		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
-		pageDaily:    {w.Daily.Failed, w.Daily.QuietToday},
+		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Net.Meet},
 	} {
 		b.m.Go(page)
@@ -32,9 +33,6 @@ func TestNoLark(t *testing.T) {
 			}
 		}
 	}
-	b.m.Go(pageDaily)
-	b.settle()
-	b.has(w.Apps.Daily, w.Apps.DailySub)
 	b.m.Go(pagePeople)
 	b.settle()
 	b.has(w.Apps.Who)
@@ -122,5 +120,23 @@ func TestAppShots(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = f.Close()
+	}
+}
+
+// The apps come in the order of the language, and one that nobody ranked last.
+func TestAppOrder(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	for tag, want := range map[string]string{"zh-Hans": "lark wechat dingtalk slack new", "en": "slack lark wechat dingtalk new", "ja": "slack lark wechat dingtalk new", "es": "slack lark wechat dingtalk new"} {
+		b.speak(tag)
+		b.alter(func(x *desk.Snapshot) {
+			x.Apps = []desk.Connection{{App: "new"}, {App: desk.Lark}, {App: "slack"}, {App: desk.DingTalk}, {App: desk.WeChat}}
+		})
+		var got []string
+		for _, c := range b.m.listed() {
+			got = append(got, string(c.App))
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %q", tag, got)
+		}
 	}
 }

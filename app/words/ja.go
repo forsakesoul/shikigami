@@ -156,10 +156,10 @@ var ja = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "セッションなし", desk.Idle: "待機中", desk.Waiting: "返答待ち", desk.Working: "作業中", desk.Closed: "終了"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk（試用版）"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
+		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk（試用版）", desk.Slack: "Slack（試用版）"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
 	},
 	OpenSession: "セッションを開く", Reopen: "セッションを開き直す",
-	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く"},
+	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く", desk.Slack: "Slack を開く"},
 	Resume:   "再開", TurnOff: "対応を終了", Leave: "担当を終了…", Cover: "対応",
 
 	Review:      "先に見せて",
@@ -248,7 +248,7 @@ var ja = Text{
 	Cancel: "キャンセル", Undo: "取り消す",
 	Ask: map[desk.Verb]Question{
 		desk.HandSend:  {Title: named("%s さんに引き継ぎメモを送りますか？"), Body: body("あなたの Lark から個別チャットに送ります。以下が全文です。送信後はここで変更できません。"), Yes: "送信"},
-		desk.DatesOn:   {Title: fixed("メッセージから予定を見つけますか？"), Body: body("オンにすると、下の場所の新着を自動で確認します。Lark は 10 分ごと、メールは 30 分ごとです。日付を含むメッセージとその直前の数行を選んだ AI に渡します。パスワードや認証コードに関わるものは渡しません。決まった予定はそのまま記録し、変更や中止にも合わせます。どれも元に戻せます。決まっていないものは記録せず、確認もしません。同僚が自分で休暇の日を伝えたときも、理由は残さずに記録し、その間セッションは連絡せず、あなたに知らせます。時刻のあるものは Lark の専用カレンダー「式神」に書き込みます。最初の予定を書くときに作り、見られるのは自分だけです。Lark がなければ macOS のカレンダーに書きます。日付だけのものはリマインダーに入ります。書くのは用件、日時、出どころだけで、元の文面は書きません。返信はせず、メールボックスも変更しません。"), Yes: "オンにする"},
+		desk.DatesOn:   {Title: fixed("メッセージから予定を見つけますか？"), Body: body("オンにすると、下の場所の新着を自動で確認します。チャットは 10 分ごと、メールは 30 分ごとです。日付を含むメッセージとその直前の数行を選んだ AI に渡します。パスワードや認証コードに関わるものは渡しません。決まった予定はそのまま記録し、変更や中止にも合わせます。どれも元に戻せます。決まっていないものは記録せず、確認もしません。同僚が自分で休暇の日を伝えたときも、理由は残さずに記録し、その間セッションは連絡せず、あなたに知らせます。時刻のあるものは Lark の専用カレンダー「式神」に書き込みます。最初の予定を書くときに作り、見られるのは自分だけです。Lark がなければ macOS のカレンダーに書きます。日付だけのものはリマインダーに入ります。書くのは用件、日時、出どころだけで、元の文面は書きません。返信はせず、メールボックスも変更しません。"), Yes: "オンにする"},
 		desk.MailRound: {Title: fixed("AI にメールへ目を通してもらいますか？"), Body: body("下のメールボックスに直近 7 日間に届いたメールを読みます。内容は選んだ AI に渡し、結果はこの Mac にだけ残ります。パスワードや認証コードに関わるメールの本文は渡しません。送信はせず、メールボックスも変更しません。メールボックスが増えない限り、次回からは確認しません。"), Yes: "始める"},
 		desk.HandOver: {Title: named("「%s」を別のセッションに渡しますか？"), Body: func(desk.App) string {
 			return "今後の新しいメッセージは下のセッションに届き、今のセッションには届きません。グループで今のセッションに与えた信頼は引き継がれません。"

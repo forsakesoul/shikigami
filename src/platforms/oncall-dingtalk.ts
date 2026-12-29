@@ -18,6 +18,7 @@ import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
 
 type Json = Record<string, unknown>;
@@ -25,11 +26,11 @@ const PAGE = 50;
 /** How far back somebody to choose from may have written. */
 const RECENT_MS = 3 * 24 * 60 * 60_000;
 
-const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; groups: string; self: string; missing: string }> = {
-  en: { login: "DingTalk is not signed in: dws auth login", tool: (w) => "dws failed: " + w, limit: "DingTalk asks for fewer requests. On-call goes on by itself in a few minutes", groups: "On-call in DingTalk covers direct chats only so far", self: "Cannot tell yet which DingTalk messages are your own. Name the person instead: cover <name>", missing: "DingTalk on-call needs dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  zh: { login: "钉钉没有登录：dws auth login", tool: (w) => "dws 出错：" + w, limit: "钉钉提示操作太频繁，过几分钟值班会自动接着跑", groups: "钉钉值班目前只接管私聊，群还不行", self: "还认不出钉钉里哪些消息是你自己发的，请点名接管：cover <名字>", missing: "钉钉值班需要 dws：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  ja: { login: "DingTalk にログインしていません: dws auth login", tool: (w) => "dws のエラー: " + w, limit: "DingTalk からリクエストが多すぎると返されました。数分後に自動で再開します", groups: "DingTalk の当番は今のところ個人チャットだけです", self: "DingTalk のどのメッセージがあなたのものかまだ判別できません。相手を指定してください: cover <名前>", missing: "DingTalk の当番には dws が必要です: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  es: { login: "DingTalk no tiene la sesión iniciada: dws auth login", tool: (w) => "dws falló: " + w, limit: "DingTalk pide menos solicitudes. La guardia sigue sola en unos minutos", groups: "Por ahora la guardia de DingTalk solo cubre chats directos", self: "Aún no se sabe qué mensajes de DingTalk son tuyos. Indica la persona: cover <nombre>", missing: "La guardia de DingTalk necesita dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; self: string; missing: string }> = {
+  en: { login: "DingTalk is not signed in: dws auth login", tool: (w) => "dws failed: " + w, limit: "DingTalk asks for fewer requests. On-call goes on by itself in a few minutes", self: "Cannot tell yet which DingTalk messages are your own. Name the person instead: cover <name>", missing: "DingTalk on-call needs dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  zh: { login: "钉钉没有登录：dws auth login", tool: (w) => "dws 出错：" + w, limit: "钉钉提示操作太频繁，过几分钟值班会自动接着跑", self: "还认不出钉钉里哪些消息是你自己发的，请点名接管：cover <名字>", missing: "钉钉值班需要 dws：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  ja: { login: "DingTalk にログインしていません: dws auth login", tool: (w) => "dws のエラー: " + w, limit: "DingTalk からリクエストが多すぎると返されました。数分後に自動で再開します", self: "DingTalk のどのメッセージがあなたのものかまだ判別できません。相手を指定してください: cover <名前>", missing: "DingTalk の当番には dws が必要です: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  es: { login: "DingTalk no tiene la sesión iniciada: dws auth login", tool: (w) => "dws falló: " + w, limit: "DingTalk pide menos solicitudes. La guardia sigue sola en unos minutos", self: "Aún no se sabe qué mensajes de DingTalk son tuyos. Indica la persona: cover <nombre>", missing: "La guardia de DingTalk necesita dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
 };
 export class DingtalkTrouble extends AppTrouble {}
 const trouble = (e: ChatError): DingtalkTrouble =>
@@ -45,6 +46,7 @@ const clock = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0
 
 export class DingtalkApi extends TalkApi {
   protected title = "DingTalk";
+  protected override groups = true;
   /** The owner is corpId:userId. Every call names it, so that nothing is read or sent from another account signed in to dws. */
   constructor(private run: CliRun, /** Reads the accounts on this computer, without the network. */ private accounts: () => CliResult, now?: () => number) { super(now); }
 
@@ -55,7 +57,7 @@ export class DingtalkApi extends TalkApi {
     if (typeof me?.corpId !== "string" || typeof me.userId !== "string" || me.corpId === "" || me.userId === "" || me.status === "revoked") throw new DingtalkTrouble((l) => texts[l].login, true);
     return me.corpId + ":" + me.userId;
   }
-  protected override forget(): void { this.mine.clear(); this.sure = false; this.asked = 0; }
+  protected override forget(): void { this.room = undefined; this.mine.clear(); this.sure = false; this.asked = 0; }
 
   private async call(...args: string[]): Promise<Json> {
     if (!this.owner) throw new DingtalkTrouble((l) => texts[l].login, true);
@@ -92,7 +94,13 @@ export class DingtalkApi extends TalkApi {
   protected async load(chat: string, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
+    if (peer === undefined) await this.sureOfSelf();
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]), chat, peer);
+  }
+  async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+    if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
+    await this.who();
+    return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);
   }
   /** Newest first, with the user's own messages under the owner. */
   private turned(rows: Json[], chat: string, peer?: string): LarkMessage[] {
@@ -126,7 +134,7 @@ export class DingtalkApi extends TalkApi {
     throw Error("Search still has more");
   }
   /** The direct chats among them in which the other one wrote. */
-  private direct(groups: Json[], since: number): Target[] {
+  private twos(groups: Json[], since: number): Target[] {
     const out = new Map<string, Target>();
     for (const g of groups) {
       const chat = g.openConversationId, rows = listOf(g, ["messages"]).map(toMessage);
@@ -142,11 +150,20 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     if (!this.sure) throw new DingtalkTrouble((l) => texts[l].self);
   }
-  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.direct(await this.between(from, until), since); }
+  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.twos(await this.between(from, until), since); }
   async recent(scope: Target["scope"]): Promise<Target[]> {
-    if (scope === "group") return [];
+    if (scope === "group") return this.inGroups("+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "50");
     await this.who();
-    return this.sure ? this.direct(await this.between(this.now() - RECENT_MS, this.now(), 5), 0) : [];
+    return this.sure ? this.twos(await this.between(this.now() - RECENT_MS, this.now(), 5), 0) : [];
+  }
+  /** Groups the user is in. */
+  private async inGroups(...args: string[]): Promise<Target[]> {
+    const rows = listOf(await this.call("chat", ...args), ["chats", "conversations", "groups", "items", "list", "result"]);
+    return rows.flatMap((g) => {
+      const chat = g.openConversationId ?? g.conversationId ?? g.chatId, name = [g.title, g.name, g.conversationTitle, g.groupName, g.chatName].find((x): x is string => typeof x === "string" && x !== "");
+      if (typeof chat !== "string" || !DINGTALK_CHAT_RE.test(chat) || name === undefined || g.singleChat === true || g.conversationType === "direct") return [];
+      return [{ scope: "group" as const, chat, name, since: 0 }];
+    });
   }
   /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
   private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
@@ -166,14 +183,21 @@ export class DingtalkApi extends TalkApi {
   }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
     const q = query.trim().toLowerCase(), fits = (n: string) => n.toLowerCase().includes(q);
-    if (scope === "group" || q === "") return [];
+    if (q === "") return [];
+    if (scope === "group") return (await this.inGroups("+chat-search", "--query=" + query.trim(), "--limit", "50")).filter((t) => fits(t.name));
     const recent = (await this.recent(scope)).filter((t) => fits(t.name)), more = await this.people(query.trim(), fits);
     return [...new Map([...more, ...recent].filter((t) => t.chat !== "").map((t) => [t.chat, t])).values()];
   }
   async resolve(scope: Target["scope"], name: string): Promise<Target> {
     const l = detectLang();
-    if (scope === "group") throw new DingtalkTrouble((x) => texts[x].groups);
     await this.who();
+    if (scope === "group") {
+      // Without this the user's own words there would be answered as somebody else's.
+      await this.sureOfSelf();
+      const hits = new Map((await this.search(scope, name)).filter((t) => t.name === name).map((t) => [t.chat, t]));
+      if (hits.size !== 1) throw new (hits.size > 0 ? Several : Error)(setup[l].exact);
+      return { ...[...hits.values()][0]!, since: this.now() };
+    }
     const known = await this.people(name, (n) => n === name), recent = (await this.recent(scope)).filter((t) => t.name === name);
     const hits = new Map([...known, ...recent].map((t) => [t.peer!, t]));
     if (hits.size !== 1) throw new (hits.size > 0 ? Several : Error)(setup[l].exact);
@@ -182,12 +206,38 @@ export class DingtalkApi extends TalkApi {
     return { ...t, since: this.now() };
   }
 
+  /** Which id of theirs a chat takes is found out once; where DingTalk names no chat for it, nothing can be read back. */
+  private room?: { peer: string; chat?: string };
+  itself(chat: string, peer: string): boolean { return this.mine.has(peer) || (chat !== "" && chat === this.room?.chat); }
+  async ownChat(): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    await this.who();
+    if (!this.room) for (const peer of [...this.mine].reverse()) {
+      if (!DINGTALK_USER_RE.test(peer) || peer === this.owner.split(":")[1]) continue; // the user id is no openDingTalkId
+      const chat = deepFind(await this.call("chat", "conversation-info", "--open-dingtalk-id", peer).catch(() => ({})), ["openConversationId", "conversationId"]);
+      if (typeof chat === "string" && DINGTALK_CHAT_RE.test(chat)) { this.room = { peer, chat }; break; }
+      this.room ??= { peer };
+    }
+    const to = this.room;
+    if (!to) return null;
+    return {
+      send: async (text, id) => { await this.deliver(to.chat ?? "", to.peer, text, id, true); },
+      ...(to.chat === undefined ? {} : { read: async (since: number) => {
+        const sent = new Set(this.sent().map((x) => x.id)), rows = listOf(await this.call("chat", "+chat-messages", "--group", to.chat!, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]);
+        return rows.flatMap((raw) => {
+          const m = toMessage(raw), at = Number((m as { time?: number } | null)?.time);
+          // What a program sent carries DingTalk's own sign for that.
+          return m === null || !(at >= Math.floor(since / 1000) * 1000) || sent.has(m.message_id!) || !this.mine.has(m.sender?.id ?? "") || (typeof raw.messageAiSendFlag === "string" && raw.messageAiSendFlag !== "") ? [] : [{ id: m.message_id!, at, text: (m.content ?? "").trim() }];
+        });
+      } }),
+    };
+  }
   /** id makes a repeated send harmless: DingTalk takes each only once. */
-  protected async deliver(chat: string, peer: string, text: string, id: string, approved = false): Promise<string | null> {
-    if (!DINGTALK_USER_RE.test(peer)) throw Error("Unknown recipient");
+  protected async deliver(chat: string, peer: string | undefined, text: string, id: string, approved = false): Promise<string | null> {
+    if (peer === undefined ? !DINGTALK_CHAT_RE.test(chat) : !DINGTALK_USER_RE.test(peer)) throw Error("Unknown recipient");
     if (this.resting) throw new NotSent("Not sent: " + texts.en.limit);
-    const to = { chat, person: "dingtalk:" + peer, approved };
-    const r = parseDws(await this.run(["chat", "+messages-send", "--open-dingtalk-id", peer, "--text=" + outgoing(text, to), "--uuid", id, "--ai-tag=" + isMarked(to), "--wait-delivery", "--yes", "--profile", this.owner, "--format", "json"]));
+    const to = { chat, person: peer === undefined ? undefined : "dingtalk:" + peer, approved };
+    const r = parseDws(await this.run(["chat", "+messages-send", ...(peer === undefined ? ["--group", chat] : ["--open-dingtalk-id", peer]), "--text=" + outgoing(text, to), "--uuid", id, "--ai-tag=" + isMarked(to), "--wait-delivery", "--yes", "--profile", this.owner, "--format", "json"]));
     this.went(chat);
     if (!r.ok) {
       const why = r.error.subtype || r.error.type;
@@ -197,13 +247,15 @@ export class DingtalkApi extends TalkApi {
     }
     const message = deepFind(r.value, ["openMessageId", "messageId"]);
     if (typeof message !== "string" || !DINGTALK_MESSAGE_RE.test(message)) return null; // the history is compared by its text
-    this.wrote({ id: message, text: unmark(text) });
+    this.wrote({ id: message, text: unmark(text) }, chat, peer);
     return message;
   }
 }
 
 export class DingtalkDesk extends TalkDesk<DingtalkApi> {
   override app = "dingtalk" as const;
+  /** Off until the record of dws tells what it sent: a session can leave out the sign that a program wrote. ownChat() reads already. */
+  readonly hears = false;
   protected platform = DINGTALK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check dws", named: /(整个|全部|所有|全|all\s+)?\s*(?:钉钉|dingtalk)$/i };
   constructor(api: DingtalkApi, dir = join(home(), "dingtalk"), listen?: Listen) { super(api, dir, listen); }

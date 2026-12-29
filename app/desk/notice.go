@@ -37,6 +37,9 @@ type Notify struct {
 	Decide, Fault, FYI How
 	// Lark: away from the Mac, what cannot wait goes there.
 	Lark bool
+	// App is the chat app that stands in for Lark, by its name; empty with Lark
+	// and where there is none.
+	App string
 	// From and To are the hours between which it stays quiet; the same twice
 	// is never.
 	From, To int

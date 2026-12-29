@@ -49,8 +49,10 @@ test("mail: only the mailboxes that were agreed to, nothing with a code, nothing
 
 test("the page: turning it on names what is read, what is made and called off is shown, and nothing is asked", async () => {
   const env = { ...process.env, OCS_HOME: tempDir("dates-page-") }, now = new Date(2026, 11, 23, 14).getTime(), page = datesPage(env, () => null, () => now);
-  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], gone: [], write: [], move: [], clash: [], place: "", reach: false, stuck: "", made: [] });
-  const q = await page.act("dt-on", "", "", "en");
+  expect(page.view()).toEqual({ on: false, reads: [], trouble: "", asks: [], gone: [], write: [], move: [], clash: [], place: "", reach: false, stuck: "", made: [] });
+  expect(await page.act("dt-on", "", "", "en", [])).toBe("gone"); // nothing to read
+  expect(await page.act("dt-on", "", "", "zh", ["wechat"])).toMatchObject({ detail: "微信 · 只看式神接管的聊天" }); // no word of Lark without it
+  const q = await page.act("dt-on", "", "", "en", ["lark"]);
   expect(q).toMatchObject({ detail: "Lark" });
   expect(look(env, now).on).toBeUndefined();
   await (q as { do: () => Promise<unknown> }).do();

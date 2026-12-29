@@ -39,7 +39,7 @@ func TestChooseAI(t *testing.T) {
 func TestChooseAIForWeChat(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.click(b.m.T.Net.Sources)
-	learns := func() int { return len(b.m.studied()) }
+	learns := func() int { return len(b.m.studied(desk.WeChat)) }
 	had := learns()
 	var off string
 	for _, k := range b.m.web().People {

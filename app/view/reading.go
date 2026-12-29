@@ -68,8 +68,8 @@ func (w *webbing) reading() {
 	})
 }
 
-// readWhat lists every place that can be read, with what is on. For WeChat it
-// leads to where the people are named: nobody else there is read.
+// readWhat lists every place that can be read, with what is on. For the other
+// chat apps it leads to where the people are named: nobody else there is read.
 func (w *webbing) readWhat(menu *ui.Menu) {
 	t, x := w.T.Net, w.snap.Get()
 	lark := desk.Learn
@@ -77,9 +77,9 @@ func (w *webbing) readWhat(menu *ui.Menu) {
 		lark = desk.StopRead
 	}
 	menu.Item(t.Apps["lark"]).Checked(x.Learning.On).Disabled(x.NoLark()).OnClick(func() { w.Do(desk.Action{Do: lark, App: desk.Lark}) })
-	if w.friendly() {
-		n := len(w.studied())
-		menu.Item(dotted(t.Apps["wechat"], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)
+	for _, a := range w.learnApps() {
+		n := len(w.studied(a))
+		menu.Item(dotted(t.Apps[string(a)], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)
 	}
 	if x.Douyin != nil {
 		menu.Item(t.FansFrom).Checked(true).OnClick(w.toLearning)

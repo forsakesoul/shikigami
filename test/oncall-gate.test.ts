@@ -1,12 +1,14 @@
 // What the user set for a chat holds for sessions that write there with `shikigami wechat|dingtalk send`, with Lark never connected.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { setReview } from "../src/platforms/lark/know.ts";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DINGTALK_CHAT } from "../src/platforms/dingtalk/chat.ts";
 import { gate } from "../src/platforms/oncall-gate.ts";
+import { SLACK_CHAT } from "../src/platforms/slack/chat.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { WECHAT_CHAT, WECHAT_SELF } from "../src/platforms/wechat/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -14,27 +16,35 @@ autoCleanupTempDirs();
 
 const NOW = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001";
 const ok = (x: unknown): CliResult => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
-let own: { text: string; at: number }[], known: boolean, calls: string[];
+let own: { text: string; at: number }[], sender: string | undefined, known: boolean, calls: string[];
 /** Each app with a program that is made up: the same rules, read from its own flags. */
 const APPS = [
   { app: "wechat", P: WECHAT_CHAT, chat: "wxid_zhou1", me: WECHAT_SELF, args: (text: string) => ["--text", text, "--recipient", "小周"], run: async (a: readonly string[]) => {
     calls.push(a.join(" "));
     if (a[0] === "send") return a.includes("--dry-run") ? ok(known ? { resolved_wxid: "wxid_zhou1" } : {}) : { code: 1, stdout: "", stderr: "must not send" };
-    return ok({ rows: own.map((m, i) => ({ server_id: String(1000 + i), create_time: m.at / 1000, sender_is_self: true, message_content: m.text, message_kind: "text" })) });
+    return ok({ rows: own.map((m, i) => ({ server_id: String(1000 + i), create_time: m.at / 1000, sender_is_self: sender === undefined, sender_wxid: sender, message_content: m.text, message_kind: "text" })) });
   } },
   { app: "dingtalk", P: DINGTALK_CHAT, chat: "cidLin0123456789==", me: "openMe0001", args: (text: string) => ["--open-dingtalk-id", "openLin001", "--text", text], run: async (a: readonly string[]) => {
     calls.push(a.join(" "));
     if (a[1] === "conversation-info") return ok(known ? { result: { conversationInfo: { openConversationId: "cidLin0123456789==" } } } : { result: {} });
-    if (a[1] === "+chat-messages") return ok({ messages: own.map((m, i) => ({ messageId: "msg00000" + i, conversationId: "cidLin0123456789==", senderId: "openMe0001", text: m.text, messageType: "text", createTime: m.at })) });
+    if (a[1] === "+chat-messages") return ok({ messages: own.map((m, i) => ({ messageId: "msg00000" + i, conversationId: "cidLin0123456789==", senderId: sender ?? "openMe0001", text: m.text, messageType: "text", createTime: m.at })) });
+    return { code: 1, stdout: "", stderr: "must not send" };
+  } },
+  { app: "slack", P: SLACK_CHAT, chat: "D0FAKEZHOU", me: "U0FAKEME01", args: (text: string) => ["--user", "U0FAKEZHOU", "--text", text], run: async (a: readonly string[]) => {
+    calls.push(a.join(" "));
+    if (a[0] === "conversations.open") return a.includes("prevent_creation=true") ? ok(known ? { ok: true, channel: { id: "D0FAKEZHOU" } } : { ok: false, error: "channel_not_found" }) : { code: 1, stdout: "", stderr: "must not open" };
+    if (a[0] === "conversations.history") return ok({ ok: true, messages: own.map((m, i) => ({ type: "message", ts: (m.at / 1000).toFixed(3) + "00" + i, user: sender ?? "U0FAKEME01", text: m.text })), has_more: false });
+    if (a[0] === "users.info") return ok({ ok: true, user: { id: "U0FAKEME01", name: "me" } });
     return { code: 1, stdout: "", stderr: "must not send" };
   } },
 ] as const;
 const kept = { home: process.env.SHIKIGAMI_HOME, ocs: process.env.OCS_HOME };
 let main: Desk, side: Desk;
 beforeEach(() => {
+  setSystemTime(NOW);
   process.env.SHIKIGAMI_HOME = tempDir("gate-home-");
   process.env.OCS_HOME = tempDir("gate-ocs-");
-  own = []; known = true; calls = [];
+  own = []; sender = undefined; known = true; calls = [];
   main = new Desk();
   main.set("locale", "en");
   main.exec = async () => "";
@@ -42,6 +52,7 @@ beforeEach(() => {
   main.prepare();
 });
 afterEach(() => {
+  setSystemTime();
   main.db.close();
   for (const [k, v] of [["SHIKIGAMI_HOME", kept.home], ["OCS_HOME", kept.ocs]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
 });
@@ -108,6 +119,18 @@ for (const x of APPS) {
     setReview(side, x.chat, true);
     expect(await go()).toContain("Give the chat by its id");
     expect(await go("x", { args: [...x.args("x"), "--dry-run"] })).toBeUndefined();
+    side.db.close();
+  });
+  test(x.app + ": somebody on leave is left alone, unless they write themselves or the user says now", async () => {
+    setUp();
+    const id = { wechat: "wxid_zhou1", dingtalk: "openLin001", slack: "U0FAKEZHOU" }[x.app];
+    setLeave(main, x.app + ":" + id, "Zhou", { from: "2026-12-29", to: "2027-01-05" }, "", NOW);
+    expect(await go()).toContain("oncall away 'Zhou' later");
+    expect(await go("Hello", { now: true })).toBeUndefined();
+    sender = id; own = [{ text: "Quick one from the beach", at: NOW - 3_600_000 }];
+    expect(await go()).toBeUndefined();
+    setSystemTime(new Date(2027, 0, 6, 12)); own = [];
+    expect(await go()).toBeUndefined();
     side.db.close();
   });
 }

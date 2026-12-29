@@ -8,6 +8,7 @@ import { Desk, receiverRunning } from "./oncall.ts";
 import { asleep, dropDrafts, heldDrafts, hold, tellStop } from "./oncall-ask.ts";
 import { clear, tell } from "./notify.ts";
 import { exec } from "./oncall-jump.ts";
+import { copy } from "./oncall-view.ts";
 import { fresh, freshMessages, openClaude, type FreshDeps } from "./fresh.ts";
 import { clearDesks, deskMessages, lay as layDesk, plan as planDesk, tellGrown, trusted } from "./desk.ts";
 import { startOf } from "./reopen.ts";
@@ -31,7 +32,7 @@ import {
 import { inRex, nameRexSession } from "../../rex.ts";
 import { readTabs, refreshTabs, rexBlockOf } from "./tabs.ts";
 import { recordSent } from "./sent-log.ts";
-import { styleCommand } from "./style.ts";
+import { larkStyle, styleCommand } from "./style.ts";
 import { installLarkHook, larkHookCommand, larkHookTargets, uninstallLarkHook } from "./hooks.ts";
 import { restedSince } from "../../live.ts";
 import type { AutostartPlan } from "../../lan-autostart.ts";
@@ -234,7 +235,9 @@ export function larkWake(lang: Locale): WakeCli {
 }
 
 export function larkHelp(words: string[], lang: Locale): string {
-  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : larkMessages(lang).usage;
+  const L = larkMessages(lang).usage;
+  if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami lark oncall "))!.trim() + "\n\n" + copy[lang].help;
+  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
 }
 
 export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -435,7 +438,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // An own message in the wake state got there by being registered, which only an agent's send does.
     const state = readState(env);
     const known = new Set([...party(state).sent, ...state.handled, ...state.watches.map((w) => w.id)]);
-    console.log(JSON.stringify(await styleCommand(rest, parsed.flags, lang, env, run, (await selfIds(run)).user, known), null, 1));
+    const me = (await selfIds(run)).user;
+    console.log(JSON.stringify(await styleCommand(rest, parsed.flags, lang, env, me === undefined ? undefined : larkStyle(run, me), known), null, 1));
     return;
   }
   if (sub === "handoff") {

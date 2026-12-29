@@ -33,6 +33,8 @@ export interface Said {
   direct: boolean;
   /** Only to understand the others by: an agent wrote it. */
   aside?: true;
+  /** It could not be read when its turn was. */
+  late?: true;
   /** Who it is in that chat app, if it is a colleague whose leave can be noted. */
   by?: string;
 }
@@ -506,7 +508,7 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
   const open = new Set(s.plans.filter((p) => (p.ask?.why === "open" || p.ask?.why === "moved") && start - p.ask.from.at < OPEN).map((p) => p.chat));
   const planned = new Set(s.plans.filter((p) => p.state !== "off" && !p.hands && !(p.time && over(p.time, start))).map((p) => p.chat));
   const worth = (m: Said) => { const chat = m.source + ":" + m.chat; return dated(m.text) || open.has(chat) || (planned.has(chat) && CHANGED.test(m.text)); };
-  const fresh = all.filter((m) => m.at > to - LATE && !m.aside && s.seen[key(m)] === undefined && !secretive(m.text) && worth(m));
+  const fresh = all.filter((m) => (m.late || m.at > to - LATE) && !m.aside && s.seen[key(m)] === undefined && !secretive(m.text) && worth(m));
   for (let i = 0; i < fresh.length; i += AT_ONCE) {
     const part = fresh.slice(i, i + AT_ONCE), today = dayOf(d.now()), state = look(env, d.now());
     if (state.asked?.day === today && state.asked.n >= A_DAY) { mine((x) => looked(x, (fresh[i]!.at) - 1)); return; }
