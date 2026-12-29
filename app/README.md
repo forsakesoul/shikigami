@@ -36,6 +36,17 @@ Japanese (`locales/`).
 With `-demo`, the Demo menu changes the scene. Cmd+1 to Cmd+7 and Cmd+, change the page, Cmd+K searches,
 Cmd+Shift+P pauses everything.
 
+## Windows
+
+The app also runs on Windows 10 and 11. There is no download yet: nothing signs it, so it can look at on-call and not
+change it. It has no island at the top of the screen, no calendar and no updates of its own.
+
+```powershell
+go build -ldflags "-H windowsgui" -o Shikigami.exe .
+```
+
+`test/windows/app.ps1` opens every page on GitHub's Windows computer and keeps pictures of them.
+
 ## Install and update
 
 ```sh

@@ -6,20 +6,22 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { running, Sessions, systemDeps } from "../../src/sessions/index.ts";
+import { startOf } from "../../src/platforms/lark/reopen.ts";
 
-const root = realpathSync.native(mkdtempSync(join(tmpdir(), "式神 sessions "))), claude = join(root, "claude"), dir = join(root, "it's a 项目; one"), id = "12222222-2222-4222-8222-222222222222";
-for (const d of [dir, join(claude, "projects", "x"), join(root, "home")]) mkdirSync(d, { recursive: true });
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "式神 sessions "))), claude = join(root, ".claude"), dir = join(root, "it's a 项目; one"), id = "12222222-2222-4222-8222-222222222222";
+const talks = join(claude, "projects", dir.replace(/[^a-zA-Z0-9]/g, "-"));
+for (const d of [dir, talks, join(root, "home")]) mkdirSync(d, { recursive: true });
 const ps = (s: string, env: Record<string, string> = {}) => spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", s], { env: { ...process.env, ...env }, encoding: "utf8" });
 const built = spawnSync("bun", ["build", "--compile", "test/windows/fake-session.ts", "--outfile", join(root, "claude.exe")], { encoding: "utf8" });
 if (built.status !== 0) throw Error(built.stderr);
 const line = (type: string, content: string) => JSON.stringify({ type, message: { role: type, content }, timestamp: new Date().toISOString(), cwd: dir, entrypoint: "cli", origin: { kind: "human" }, promptSource: "typed" }) + "\n";
-writeFileSync(join(claude, "projects", "x", id + ".jsonl"), line("user", "Fix the login") + line("user", "Once more"));
+writeFileSync(join(talks, id + ".jsonl"), line("user", "Fix the login") + line("user", "Once more"));
 
 const was = ps("[Environment]::GetEnvironmentVariable('Path','User')").stdout.trim();
 const setPath = (v: string) => ps("[Environment]::SetEnvironmentVariable('Path',$env:V,'User')", { V: v });
 setPath(root + ";" + was);
 process.env.PATH = root + ";" + process.env.PATH;
-const env = { ...process.env, OCS_HOME: join(root, "ocs") }, deps = { ...systemDeps(env), roots: { claude, codex: join(root, "none"), db: join(root, "home", "sessions.sqlite") } };
+const env = { ...process.env, OCS_HOME: join(root, "ocs") }, deps = { ...systemDeps(env), start: (pid: number) => startOf(pid, undefined, root), roots: { claude, codex: join(root, "none"), db: join(root, "home", "sessions.sqlite") } };
 const check = (what: string, ok: boolean, more?: unknown) => { if (!ok) { console.log(more); throw Error("Wrong: " + what); } console.log("ok", what); };
 const note = join(root, "started.json"), started = async () => {
   for (let i = 0; i < 120; i++) { if (existsSync(note)) { await Bun.sleep(300); const x = JSON.parse(readFileSync(note, "utf8")); rmSync(note); return x as { args: string[]; cwd: string; tty: boolean }; } await Bun.sleep(500); }
