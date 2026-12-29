@@ -109,6 +109,8 @@ type State = {
   notes?: string;
   /** Which words on how to write Chinese that conversation has been given. */
   styled?: string;
+  /** The messages whose draft was sent back once because of how it reads. */
+  rewrote?: string;
   /** A finished reply that the app refused to send for now, and since when. */
   ready?: { text: string; since: number };
   /** In a trial: the finished draft and the newest message it answers. */
@@ -1212,8 +1214,27 @@ export class Desk {
         ? this.save(p, r, "unread", "unread")
         : this.save(p, r, "silent", open ? "open" : undefined);
     }
-    if (!this.sound(p, t.chat, reply, messages, fresh))
-      return this.save(p, r, "review", "draft");
+    if (!this.sound(p, t.chat, reply, messages, fresh)) {
+      // Only the way it reads is wrong: it may write it once more. What is still not right then is the user's to answer.
+      const tells = typeof reply === "string" && r.previous && r.rewrote !== fingerprint && this.available(p, t) && this.sound(p, t.chat, reply, messages, fresh, false, false)
+        ? slopHits(reply, process.env, this.mine(p, messages), undefined, this.around(p, messages)) ?? [] : [];
+      if (tells.length === 0) return this.save(p, r, "review", "draft");
+      const id = randomUUID();
+      r.rewrote = fingerprint;
+      r.run = id;
+      r.until = now() + 180000;
+      this.save(p, r, "starting");
+      try {
+        const job = this.agent("resume", r.previous!, "--via", "headless", "--run-id", id, "--",
+          "That reply does not read like a person typing in a chat. Write it anew with the same facts, nothing added and no condition lost, and return the same JSON. What gave it away:\n" + tells.join("\n"));
+        if (job.id !== id) throw Error("Run mismatch");
+        this.save(p, r, "drafting");
+      } catch {
+        r.run = undefined;
+        this.save(p, r, "review", "draft");
+      }
+      return;
+    }
     if (this.careful(p, t, fresh, reply)) return this.save(p, r, "review", "tag");
     return this.reply(p, r, t, m, reply, runId, fresh.length, messages);
   }
@@ -1437,13 +1458,13 @@ export class Desk {
   private around(p: Plan, messages: LarkMessage[]) {
     return { near: messages.filter((x) => x.sender?.id !== p.owner && readable(x)).map((x) => x.content!), locale: () => localeOf(this.get("locale")) };
   }
-  /** Good enough to send? */
-  private sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[], agreed = false): reply is string {
-    const history = messages
-      .filter((x) => x.sender?.id === p.owner && readable(x))
-      .slice(0, 10)
-      .reverse()
-      .map((x) => x.content!);
+  /** The user's own last messages in this chat, oldest first. */
+  private mine(p: Plan, messages: LarkMessage[]): string[] {
+    return messages.filter((x) => x.sender?.id === p.owner && readable(x)).slice(0, 10).reverse().map((x) => x.content!);
+  }
+  /** Good enough to send? style: also by how it reads. */
+  private sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[], agreed = false, style = true): reply is string {
+    const history = this.mine(p, messages);
     return (
       typeof reply === "string" &&
       reply.trim() !== "" &&
@@ -1454,7 +1475,7 @@ export class Desk {
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
       fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
       (this.app !== "lark" || strands(reply, absent(this.db), fresh.map((x) => x.sender?.id)).length === 0) &&
-      passesChatCheck(reply, history, process.env, this.around(p, messages)) &&
+      (!style || passesChatCheck(reply, history, process.env, this.around(p, messages))) &&
       this.meets(p, reply, messages, fresh)
     );
   }

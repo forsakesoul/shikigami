@@ -198,8 +198,8 @@ test("a note to oneself changes it, and says what", () => {
 });
 
 test("nothing that an AI wrote may deny it", () => {
-  for (const s of ["我不是 AI", "哈哈我不是机器人", "我是真人", "这边不是自动回复", "I'm not a bot", "This is not an AI", "I am a real person", "AIではありません", "No soy un bot"]) expect([s, deniesAi(s)]).toEqual([s, true]);
-  for (const s of ["这个功能不是 AI 做的", "我不是很懂 AI", "我不是程序员", "机器人那个需求我看下", "It is not a robot arm issue, it is the belt", "I'm not sure the bot is up", "AIの件、確認します"]) expect([s, deniesAi(s)]).toEqual([s, false]);
+  for (const s of ["我不是 AI", "哈哈我不是机器人", "我是真人", "这边不是自动回复", "I'm not a bot", "This is not an AI", "I am a real person", "Haha, I’m real 😂 Should I wait longer?", "nope, real person here", "I'm real.", "AIではありません", "No soy un bot"]) expect([s, deniesAi(s)]).toEqual([s, true]);
+  for (const s of ["这个功能不是 AI 做的", "我不是很懂 AI", "我不是程序员", "机器人那个需求我看下", "It is not a robot arm issue, it is the belt", "I'm not sure the bot is up", "I'm real busy today", "I'm really sorry", "is a real person here?", "AIの件、確認します"]) expect([s, deniesAi(s)]).toEqual([s, false]);
 });
 
 // Every place that hands a message to an app. A new one fails here until it goes through src/mark.ts, or is listed as

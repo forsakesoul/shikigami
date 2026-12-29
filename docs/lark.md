@@ -315,9 +315,13 @@ The command uses the AI that [on-call uses](oncall.md#scope-and-operating-limits
 For a trusted external contact, opt in with `--external "Exact display name"`. This requires lark-cli-ext and Chrome signed into the same account. Only an explicit external-chat refusal permits the fallback. The name must match the incoming sender and a single external search result. Verify the account and contact first. An external send is checked against the conversation before the next turn.
 ## Draft review
 
-For Chinese text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. A missing detector or non-Chinese text returns `checked: false`. Preview checks wording only, not the recipient or delivery permissions.
+For Chinese and English text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. Chinese without a detector, and other languages, return `checked: false`. Preview checks wording only, not the recipient or delivery permissions.
 
-Ordinary sends and replies also run the local check on inline text and print suggestions to stderr. Suggestions alone require no retry. In Party, the parent message is taken only from the same chat's recent messages. Existing checks for commitments, permissions and repeated messages still apply. Use stop-slop v1.27.0 or later for advice on repeated confirmations, pronouns and assignments.
+Ordinary sends and replies also run the local check on inline text and print suggestions to stderr. Suggestions alone require no retry. In Party, the parent message is taken only from the same chat's recent messages. Existing checks for commitments, permissions and repeated messages still apply.
+
+The English check needs no other program. It knows seven things that people hardly type and assistants do, such as "I'd be happy to help!", "Great question!" or "It's important to note that". Quotes and code are left out. On-call lets its draft be written once more, in Chinese too. If it still reads that way, it waits for you. `OCS_STOP_SLOP=off` turns off both checks.
+
+Use stop-slop v1.27.0 or later for advice on repeated confirmations, pronouns and assignments.
 
 ## Before a draft
 

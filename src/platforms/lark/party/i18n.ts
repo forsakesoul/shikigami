@@ -163,7 +163,7 @@ const en = {
   partyCommit: (hits: string) => "shikigami lark: not sent, this commits the user (taking on work, a time, a position or someone's plan). That is theirs to decide: send the plan with --ask and wait for their 👍; plain facts go out directly.\n" + hits,
   partyDenies: "shikigami lark: not sent, it says that no AI is writing. Never deny that. If they seriously ask, send nothing and tell the user in this session, so that they answer themselves.",
   partyThirdPerson: (names: string) => "shikigami lark: not sent, it names the user (" + names + "). You are the user in this group: write in the first person, and not \"after " + names + " confirms\" (to wait for them, send with --ask).",
-  partySlop: (hits: string) => "shikigami lark: not sent, this reads as AI-written (stop-slop). Rewrite it the way you would type in a chat and send again.\n" + hits,
+  partySlop: (hits: string) => "shikigami lark: not sent, this reads as AI-written. Rewrite it the way you would type in a chat and send again.\n" + hits,
   partyWrote: (speaker: string, group: string) => "[lark party] " + speaker + " wrote in Lark group " + group + " (you joined it with --all):",
   partyAllMentionOnly: "shikigami lark: --all and --mention-only contradict each other; pick one",
   partyAllMode: "every message",
