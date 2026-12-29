@@ -456,6 +456,8 @@ In a direct chat some things only you can say: a permission, your opinion, your 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
 - Between 23:00 and 8:00 the question waits for the morning.
+- **What a colleague's AI writes in a direct chat is yours alone.** When the message is marked, or Lark says that an AI sent it, on-call says nothing and tells you: anything it wrote could be taken for your decision. This is only about those messages. What the person writes after them is answered as always.
+- **Requests without a mark** are judged by the model that writes the drafts. Where you are asked to agree or to choose, on-call says at most that you will get back to them. It never agrees or chooses for you. The model can be wrong. People you trust are the exception: on-call may still agree with them.
 - When somebody seriously asks whether an AI is writing, or sends a picture, on-call says nothing and tells you.
 
 ## When a group's agent is gone

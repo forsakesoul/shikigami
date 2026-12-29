@@ -29,7 +29,7 @@ They are asked from your Lark account, in the words of the session:
 - **The request is about a group and one of them is in it:** one message in that group, with an @-mention of each of them who is there. Everybody in the group can read it.
 - **Otherwise:** a direct chat with the first person. After four hours without an answer the next person is asked.
 
-They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if it is the only open question there. Only the accounts you named count, not others in the group and not bots.
+They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if it is the only open question there. Only the accounts you named count, not others in the group and not bots. "Let me check and get back to you" is not an answer: the request goes on waiting. Nor is a message marked as written by an AI, unless the mark says that the person approved it.
 
 Nothing goes out between 23:00 and 8:00. After four hours there is one reminder in the group. After 24 hours without an answer the request comes to you. No answer is never a yes.
 

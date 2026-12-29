@@ -32,6 +32,8 @@ export function unmark(body: string): string {
   while (FRONT.test(out)) out = out.replace(FRONT, "$1");
   return out;
 }
+/** Does the mark in front say that the person themselves agreed to the message? */
+export const isApproved = (body: string): boolean => FRONT.test(body) && Object.values(MARKS).some(([, yes]) => body.replace(/^\s*(?:<p>)?\s*/, "").startsWith(yes.trim()));
 /** `approved`: the user agreed to this message. Marking twice changes nothing. */
 export function mark(body: string, approved = false): string {
   const text = unmark(body);

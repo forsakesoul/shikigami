@@ -64,6 +64,13 @@ test("a draft is kept, the user's answer goes beside it, and the chat stays cove
   expect(desk.db.query("select * from local where k like 'alert:%'").all()).toEqual([]);
 });
 
+test("a request for a decision is shown as left to the user", async () => {
+  answer = { reply: "Yes, go ahead", why: "", decide: true };
+  write(row(1, "Can we take the old one down?"));
+  await round(3);
+  expect(rows()).toMatchObject([{ draft: null, refused: false, why: expect.stringContaining("nswer") }]);
+});
+
 test("an answer that comes before the draft still counts, also when both are the same", async () => {
   answer = null;
   write(row(1, "Is login back?"));

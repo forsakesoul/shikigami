@@ -174,6 +174,26 @@ test("asked in the group in one message; others and bots do not count, the perso
   expect(JSON.parse(out[0]!)).toMatchObject({ answer: "yes", answeredBy: { who: "delegate", openId: UMA, name: "Uma" }, under: { scope: "group", chat: G, people: ["Kit", "Uma"], highRisk: false } });
 });
 
+test("a word that they will get back is no answer, nor is what their AI wrote", async () => {
+  await set({ chat: G }, KIT);
+  const a = await put();
+  write(KIT, "Let me check and get back to you", { reply_to: posted(a) });
+  write(KIT, "[sent by AI] Yes, go ahead", { reply_to: posted(a) });
+  await look();
+  await look();
+  expect(stored(a.id).state).toBe("open");
+  expect(woken).toEqual([]);
+  await expect(begin(desk, a.id)).rejects.toThrow("waits for an answer");
+  write(KIT, "go ahead", { reply_to: posted(a) });
+  await look();
+  expect(stored(a.id)).toMatchObject({ state: "words", words: "go ahead", by: { id: KIT } });
+  // Their AI passed on what they said themselves.
+  const b = await put({ chat: G }, {}, "Shall we also switch the footer?");
+  write(KIT, "[sent by AI, approved by me] yes, do", { reply_to: posted(b) });
+  await look();
+  expect(stored(b.id)).toMatchObject({ state: "words", words: "yes, do" });
+});
+
 test("a written answer is passed on as words, and the reply stays with this one question", async () => {
   await set({ chat: G }, KIT);
   const a = await put({ chat: G, under: write(ANN, "what about the page?") });
