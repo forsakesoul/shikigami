@@ -90,7 +90,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`, `slack`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
 On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
 
@@ -511,6 +511,17 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 - **When you write yourself, it stands back** for five minutes. Its own messages are told from yours by the id DingTalk gave them, and by their text when no id came back.
 - **Before each reply** it checks that you are still signed in with the same account and reads the chat again. With another account it starts over on standby and on trial. When dws gives no answer to a send, the chat's history decides, and nothing is sent a second time.
 - What needs you is told as for WeChat. Signed out while somebody is covered, you hear of it once.
+
+## Slack
+
+**Beta: this has not run with a real Slack workspace yet.** [Connect Slack](platforms.md#slack) with `shikigami slack connect`, using an app that you create in your own workspace for yourself alone. The on-call tab then has a part for Slack, with its own coverage. An error there does not touch the other chat apps.
+
+- **It starts on trial**, as in DingTalk: drafts are shown and nothing is sent until you choose **Answer for real** in that part, or run `shikigami slack oncall trial off`.
+- **Direct chats only.** `shikigami slack oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Channels are not there yet, and replies inside a thread are not seen.
+- **When you write yourself, it stands back** for five minutes. Messages that a program writes in the other person's name are left to you, and bots are not covered.
+- **Before each reply** it reads the chat again. When Slack gives no answer to a send, the chat's history decides, and nothing is sent a second time. With another account it starts over on standby and on trial.
+- **If Slack rations reading** to 15 messages a minute, answers can take some minutes. It reads back to where it stopped before it answers. If that is too far, it tells you to look at the chat yourself.
+- Messages of covered chats go to the AI that writes the replies, as in every chat app. Ask your workspace's admin if you are not sure that this is allowed.
 
 ## On-call in the Claude Code status bar
 
