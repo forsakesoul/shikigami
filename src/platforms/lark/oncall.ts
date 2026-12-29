@@ -1520,7 +1520,7 @@ export class Desk {
       let reply: unknown, why: unknown, decide: unknown;
       try { ({ reply, why, decide } = JSON.parse(result.reply)); } catch {}
       if (decide === true && typeof reply === "string" && this.decides(p, t, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending)))) !== "") { reply = null; why = reasons[localeOf(this.get("locale"))].request; }
-      if (this.empty(p, t, reply, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending))))) reply = null;
+      if (this.empty(p, t, reply, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending))))) { reply = null; why ||= reasons[localeOf(this.get("locale"))].open; }
       if (typeof reply === "string") reply = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
       const usable = outcome !== "review" && (reply === null || typeof reply === "string");
       if (usable) {
