@@ -1,3 +1,4 @@
+import { afterAcknowledgment } from "../../conversation-brief.ts";
 import { slopHits } from "../../chat-check.ts";
 import { inlineText } from "./sent-log.ts";
 import { investigation } from "./investigation.ts";
@@ -536,6 +537,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   overlap(chat);
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
+  if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
 }
 
 /** Does a direct message propose a way to meet that does not fit where the other side works, call them what the user only calls them to others, send them to somebody who left, or disturb somebody on leave? Looks something up only when it might. */

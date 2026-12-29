@@ -47,3 +47,15 @@ export async function conversationBrief(input: Input, env: NodeJS.ProcessEnv = p
     });
   } catch { return ""; }
 }
+
+// A short acknowledgment often starts work within this very turn. There will
+// be no incoming wake before the result. Keep the reminder out of chat/stdout.
+export async function afterAcknowledgment(text: string, env: NodeJS.ProcessEnv): Promise<void> {
+  const body = text.replace(/^(?:@\S+\s+)*/u,"").trim();
+  if (body.length > 48 || /[？?吗么]/u.test(body)) return;
+  const prefix = /^(?:(?:行|好的?|嗯+|收到)[，,\s]*)?我(?:先|来|去|再|这边|现在)*(?:看|查|核对|确认|排查|处理)(?:一下|下|看|查)/u.exec(body);
+  if (!prefix) return;
+  const note = await conversationBrief({chat:"",me:"owner",group:false,proactive:true,
+    history:[{content:prefix[0],sender:{id:"owner"}}]},env);
+  if (note) console.error(note);
+}
