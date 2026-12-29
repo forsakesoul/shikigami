@@ -18,7 +18,7 @@ if ($Real) {
   $Bin = Join-Path $HOME ".local\bin"
   New-Item -ItemType Directory -Force $Bin | Out-Null
   Copy-Item "$Real/shikigami.exe", "$Real/shikigami-service.exe" $Bin
-  & "$Bin\shikigami.exe" lark oncall prepare
+  & "$Bin\shikigami.exe" oncall prepare
   if ($LASTEXITCODE) { throw "prepare failed" }
   $Runs += , @("real-home", "-theme", "light", "-page", "home")
   $Runs += , @("real-settings", "-theme", "light", "-page", "settings")
