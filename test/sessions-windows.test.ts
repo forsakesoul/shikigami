@@ -57,6 +57,7 @@ test("a closed session opens once; one that runs is found and never opened twice
   procs = null;
   await expect(s.open(B)).rejects.toMatchObject({ code: "unsure" });
   expect(opened).toHaveLength(1);
+  s.history.close(); // Windows deletes no file that is open
 });
 
 test("a process without a known window has no place", () => {
