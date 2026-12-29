@@ -218,6 +218,19 @@ test("each chat app has its own switches; pausing takes both", async () => {
   expect(s.state()).toMatchObject({ paused: true, weChatAll: true });
 });
 
+test("an app on its first trial goes live only when it is the only one on trial", async () => {
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 5, targets: {}, excluded: [] });
+  wechat.set("trial", true);
+  wechat.untried = () => true;
+  desk.others = [wechat];
+  const live = async () => confirm((await act("live")).ask!.question);
+  desk.setTrial(true);
+  await live();
+  expect([desk.trial(), wechat.trial()]).toEqual([false, true]);
+  await live();
+  expect(wechat.trial()).toBeFalse();
+});
+
 test("one chat app that fails does not keep the other from pausing", async () => {
   wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 5, targets: {}, excluded: [] });
   desk.others = [wechat];

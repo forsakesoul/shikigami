@@ -6,7 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
-import { localeOf, type Locale } from "../../i18n.ts";
+import { APPS, localeOf, type Locale } from "../../i18n.ts";
 import { SECRETS } from "../../secretive.ts";
 import type { Desk } from "./oncall.ts";
 import { ask, type Ask } from "./oncall-ask.ts";
@@ -218,7 +218,7 @@ const usage = "memory | memory allow <note.md[#heading]> colleagues|person <name
 const named = (r: Pick<Release, "path" | "heading">) => r.path + (r.heading === undefined ? "" : "#" + r.heading);
 async function audience(desk: Desk, [kind, name, ...more]: string[]): Promise<Audience> {
   if (kind === "colleagues" && name === undefined) {
-    if (desk.app !== "lark") throw Error("In WeChat a note is released for one person or group, not for everybody");
+    if (desk.app !== "lark") throw Error("In " + APPS[desk.app].en + " a note is released for one person or group, not for everybody");
     return "colleagues";
   }
   if ((kind !== "person" && kind !== "group") || !name?.trim() || more.length > 0) throw Error(usage);

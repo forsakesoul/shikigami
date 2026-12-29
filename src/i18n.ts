@@ -35,6 +35,7 @@ export const promptLocale = (lang: Locale): PromptLocale => (lang === "zh" ? "zh
 export const APPS = {
   lark: { en: "Lark", zh: "飞书", ja: "Lark", es: "Lark" },
   wechat: { en: "WeChat", zh: "微信", ja: "WeChat", es: "WeChat" },
+  dingtalk: { en: "DingTalk", zh: "钉钉", ja: "DingTalk", es: "DingTalk" },
 } satisfies Record<string, Record<Locale, string>>;
 /** The chat apps that on-call can answer in. One more starts here; the type check then names what else it needs. */
 export type ChatApp = keyof typeof APPS;

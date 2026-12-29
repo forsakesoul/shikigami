@@ -6,7 +6,7 @@ import type { Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { isMarked, noMark, outgoingArgs } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
-import { WAKE_SPEC, stamp, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { WAKE_SPEC, stamp, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { platformDir } from "../../wake.ts";
 import type { CliRun } from "../types.ts";
 import { DINGTALK_CHAT, DINGTALK_CHAT_RE, DINGTALK_MESSAGE_RE } from "./chat.ts";
@@ -41,23 +41,26 @@ function noteSent(id: string, env: NodeJS.ProcessEnv): void {
 
 /** get-self only promises the userId, while messages carry the openDingTalkId of whoever wrote them. That one comes from
  * a message of ours, or else from the directory. */
-export async function selfIds(run: CliRun, env: NodeJS.ProcessEnv) {
+export async function selfIds(run: CliRun, env: NodeJS.ProcessEnv, log: (line: string) => void = stamp): Promise<{ user?: string[]; /** One of them is an openDingTalkId. */ open?: true }> {
   const r = parseDws(await run(["contact", "user", "get-self", "--format", "json"]));
-  if (!r.ok) { stamp("dws contact user get-self failed: " + (r.error.message || r.error.type)); return {}; }
+  if (!r.ok) { log("dws contact user get-self failed: " + (r.error.message || r.error.type)); return {}; }
   const ids = ["userId", "openDingTalkId", "unionId"].map((k) => deepFind(r.value, [k])).filter((v) => v !== undefined).map(String);
+  let known = deepFind(r.value, ["openDingTalkId"]) !== undefined;
   const sent = sentIds(env);
   if (sent.length > 0) {
     const ours = parseDws(await run(["chat", "+messages-mget", "--msg-ids", sent.join(","), "--no-reactions", "--no-threads", "--format", "json"]));
-    if (ours.ok) ids.push(...listOf(ours.value, ["messages", "items", "list"]).map(toMessage).flatMap((m) => (m !== null && sent.includes(String(m.message_id)) && m.sender?.id ? [m.sender.id] : [])));
+    const from = ours.ok ? listOf(ours.value, ["messages", "items", "list"]).map(toMessage).flatMap((m) => (m !== null && sent.includes(String(m.message_id)) && m.sender?.id ? [m.sender.id] : [])) : [];
+    ids.push(...from);
+    known ||= from.length > 0;
   }
   const userId = deepFind(r.value, ["userId"]), name = deepFind(r.value, ["orgUserName", "name", "nick"]);
   if (userId !== undefined && typeof name === "string" && ids.every((id) => id === String(userId) || id === String(deepFind(r.value, ["unionId"])))) {
     const found = parseDws(await run(["contact", "user", "search", "--query", name, "--format", "json"]));
     const open = found.ok ? openIdOf(found.value, String(userId)) : undefined;
-    if (open !== undefined) ids.push(open);
-    else stamp("dws does not say under which id your own messages appear; until you send one with shikigami dingtalk send, what you type yourself may wake a session");
+    if (open !== undefined) { ids.push(open); known = true; }
+    else log("dws does not say under which id your own messages appear; until you send one with shikigami dingtalk send, what you type yourself may wake a session");
   }
-  return { user: [...new Set(ids)] };
+  return { user: [...new Set(ids)], ...(known ? { open: true as const } : {}) };
 }
 /** The openDingTalkId in the entry of exactly this user. */
 function openIdOf(v: unknown, userId: string): string | undefined {
@@ -123,12 +126,13 @@ export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env)
     L: wakeMessages(lang, names),
     binary: (env) => dwsPath(env),
     runner: (bin, env) => dwsRunner(bin, env),
-    selfIds: (run) => selfIds(run, env),
+    selfIds: async (run) => ({ user: (await selfIds(run, env)).user }),
     listen: listenDingtalk,
     send: (run, kind, args) => send(run, kind, args, lang, env),
   };
 }
 
-export function cmdDingtalk(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+export async function cmdDingtalk(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (parsed.positional[0] === "oncall" && parsed.flags.size === 0) return (await import("../oncall-dingtalk.ts")).dingtalkOncall(parsed.positional.slice(1), (explicit) => { const cli = dingtalkWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
   return wakeCommand(dingtalkWake(lang, env), parsed, env);
 }

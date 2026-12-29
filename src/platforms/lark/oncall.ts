@@ -282,6 +282,8 @@ export class Desk {
   trial(): boolean {
     return this.get("trial") === true;
   }
+  /** On trial from the start, and not yet let go by the user. */
+  untried(): boolean { return false; }
   /** Start or end the trial. The same chats stay covered, from now on. */
   setTrial(on: boolean) {
     const at = now();

@@ -1,6 +1,7 @@
 // The chat apps besides Lark that on-call answers in. The service, the App and the tab take them from here.
 import type { ChatApp } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
+import { dingtalkDesk } from "./oncall-dingtalk.ts";
 import { wechatDesk } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
@@ -11,7 +12,7 @@ export type SideDesk = Desk & {
   follow(main: Desk): Promise<void>;
 };
 /** Each gives its desk, or null where its program is not installed. */
-const SIDE: Record<Exclude<ChatApp, "lark">, () => SideDesk | null> = { wechat: wechatDesk };
+const SIDE: Record<Exclude<ChatApp, "lark">, () => SideDesk | null> = { wechat: wechatDesk, dingtalk: dingtalkDesk };
 
 /** The main desk with those of the other chat apps beside it. */
 export function withApps(main: Desk, side: Record<string, () => SideDesk | null> = SIDE): Desk {

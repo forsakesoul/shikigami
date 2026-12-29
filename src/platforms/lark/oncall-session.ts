@@ -26,6 +26,7 @@ const KEEP = 20;
 const READ: Record<ChatApp, (chat: string) => string> = {
   lark: (chat) => "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions",
   wechat: (chat) => "wechat-use history " + chat + " --brief --full --strip-xml --no-images -n 30",
+  dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
 };
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false): string {
   const say = self + " " + app + " oncall say " + chat + " '<text>'";

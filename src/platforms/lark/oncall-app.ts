@@ -592,7 +592,8 @@ export class AppSession {
       case "pause": return each({ do: "pause" }, (d) => !paused(d) && (d === lark || d.status().coverage.mode !== "standby"));
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
-      case "live": return each({ do: "live" }, (d) => d.trial());
+      // An app still on its first trial goes live only when nothing else is meant.
+      case "live": { const proven = all.some((d) => d.trial() && !d.untried()); return each({ do: "live" }, (d) => d.trial() && !(proven && d.untried())); }
       case "all": case "unall": return { parts: [{ desk: this.on(w.app), act: { do: w.do } }] };
       case "trustall": return { parts: [{ desk: lark, act: { do: "trust", id: EVERYBODY, name: "" } }] };
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };
@@ -676,6 +677,7 @@ export class AppSession {
     };
     if (w.do === "chat") {
       if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
+      if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
       return show({ kind: "chat", chat: w.id });
     }
     if (!this.deps.hasRex()) throw new Refused("gone", "Rex is not installed");

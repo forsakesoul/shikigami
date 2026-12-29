@@ -20,12 +20,16 @@ const AGAIN_MS = [60_000, 300_000, 3_600_000];
 const STEADY_MS = 60_000;
 
 const DIRECT = "direct";
+/** Stands for every direct chat, those that nobody named too. */
+export const ANY = "*";
+/** `every`: listen to all direct chats, for rest(ANY, …). */
+export type DingtalkEars = Omit<Ears, "follow"> & { follow(watches: readonly Watch[], every?: boolean): void };
 interface Stream { child?: ChildProcess; ready?: number; nextAt: number; failures: number }
 
 /** Without a name of its own, two computers with one account take events from each other. */
 export const sourceId = (host = hostname()): string => "shikigami-" + createHash("sha256").update(host).digest("hex").slice(0, 10);
 
-export function listenDingtalk(c: { bin: string; env: NodeJS.ProcessEnv; log: (line: string) => void; ring: () => void; now?: () => number; start?: typeof spawn }): Ears {
+export function listenDingtalk(c: { bin: string; env: NodeJS.ProcessEnv; log: (line: string) => void; ring: () => void; /** The dws account to listen for, else the current one. */ profile?: string; now?: () => number; start?: typeof spawn }): DingtalkEars {
   const now = c.now ?? Date.now, start = c.start ?? spawn;
   const env = { ...childEnv(c.bin, c.env), DWS_STREAM_SOURCE_ID: c.env.DWS_STREAM_SOURCE_ID || sourceId() };
   const streams = new Map<string, Stream>(), heard = new Map<string, number>(), timers = new Set<ReturnType<typeof setTimeout>>();
@@ -36,14 +40,15 @@ export function listenDingtalk(c: { bin: string; env: NodeJS.ProcessEnv; log: (l
   const event = (line: string) => {
     let chat: unknown;
     try { chat = deepFind(JSON.parse(line), ["conversation_id", "openConversationId", "conversationId"]); } catch { return; }
-    if (typeof chat !== "string" || !covers.has(chat)) return;
-    heard.set(chat, now());
+    if (typeof chat !== "string" || !(covers.has(chat) || covers.has(ANY))) return;
+    if (covers.has(chat)) heard.set(chat, now());
+    if (covers.has(ANY)) heard.set(ANY, now());
     if (timers.size === 0) { ringIn(500); ringIn(LAG_MS + 500); }
   };
   const open = (key: string, s: Stream) => {
     const target = key === DIRECT ? ["--kind", "all-direct"] : ["--kind", "group", "--chat-id", key];
     // dws ends by itself when its standard input closes, so it never outlives the poller.
-    const child = start(c.bin, ["event", "+listen-im", ...target], { env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = start(c.bin, ["event", "+listen-im", ...target, ...(c.profile ? ["--profile", c.profile] : [])], { env, stdio: ["pipe", "pipe", "pipe"] });
     s.child = child;
     let out = "", err = "", ended = false;
     child.stdin!.on("error", () => { /* it is gone */ });
@@ -77,11 +82,12 @@ export function listenDingtalk(c: { bin: string; env: NodeJS.ProcessEnv; log: (l
   });
 
   return {
-    follow(watches: readonly Watch[]) {
+    follow(watches: readonly Watch[], every = false) {
       if (stopped) return;
       const mine = watches.filter((w) => w.as === "user" && DINGTALK_CHAT_RE.test(w.chat));
       const groups = [...new Set(mine.filter((w) => w.p2p === false).sort((a, b) => b.created - a.created).map((w) => w.chat))].slice(0, MAX_GROUPS);
       covers = new Map([...mine.filter((w) => w.p2p === true).map((w) => [w.chat, DIRECT] as const), ...groups.map((g) => [g, g] as const)]);
+      if (every) covers.set(ANY, DIRECT);
       const wanted = new Set(covers.values());
       for (const chat of heard.keys()) if (!covers.has(chat)) heard.delete(chat);
       for (const [key, s] of streams) if (!wanted.has(key)) { streams.delete(key); void close(s); }
