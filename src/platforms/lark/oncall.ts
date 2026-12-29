@@ -45,6 +45,7 @@ import {
 } from "./oncall-policy.ts";
 import { commitmentHits } from "./commitment.ts";
 import { leaveView, welcome } from "./leave-back.ts";
+import { askingView, noteAsking } from "./asked-of-me.ts";
 import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { holds } from "./holding.ts";
 import { unmark } from "./mark.ts";
@@ -437,6 +438,7 @@ export class Desk {
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
+      asking: this.app === "lark" && this.plan() ? askingView(this) : [],
       leave: this.app === "lark" && this.plan() ? leaveView(this, localeOf(this.get("locale"))) ?? null : null,
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.isSetUp() ? given(this) : [],
@@ -953,6 +955,7 @@ export class Desk {
     // written meanwhile is in there, so that reading is also the last check before sending.
     if (this.api.slow && r.run && r.status === "drafting" && now() <= (r.until || 0) && this.pending(r.run)) return;
     const { messages, has_more } = await this.api.read(r.target);
+    if (t.scope === "person" && this.app === "lark" && !this.trial()) await noteAsking(this, { chat: t.chat, name: t.name }, messages, now()).catch(() => {});
     const assignment = t.assignment;
     if (
       assignment &&

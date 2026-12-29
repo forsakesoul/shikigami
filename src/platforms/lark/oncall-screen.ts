@@ -19,6 +19,8 @@ import { freeWords, mandateWords } from "./oncall-mandate.ts";
 import { order, type Fact, type Rule } from "./know.ts";
 import { dayText, spanText } from "./away.ts";
 import { words as ownWords } from "./own-leave.ts";
+import { askingWords } from "./asked-of-me.ts";
+import { LETTERS } from "../../choices.ts";
 import { clockText, timeText, words as followText, type Followed } from "./followup.ts";
 import { AREAS, areaName, clean, key, phrase, projectKey, type Duty, type Part } from "./duty.ts";
 import { clicks, exec, hit, jump, type Button, type Outcome, type Target } from "./oncall-jump.ts";
@@ -316,6 +318,13 @@ function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "
       to: over ? [] : [[f.move, act({ do: "follow", what: "times", id: x.id })], [f.cancel, act({ do: "follow", what: "cancel", id: x.id })], [w.session, block === undefined ? undefined : { kind: "pane", block }], [w.lark, app ? undefined : { kind: "chat", chat: x.chat }]] as To };
   }));
   if (!app && follow.list.length === 0) lines.push(f.title + "  " + f.hint);
+  if (!app) for (const name of new Set(s.asking.map((x) => x.name))) {
+    const m = askingWords[lang];
+    for (const x of s.asking.filter((y) => y.name === name)) {
+      list(m.title(safe(name)), [{ text: safe(x.question), to: [[m.drop, act({ do: "decide-not", id: x.id })]] as To }, { text: "  " + safe(x.background.slice(0, 160)), to: [] as unknown as To },
+        ...x.options.map((o, i) => ({ text: "  " + LETTERS[i] + ". " + safe(o) + (i === x.best ? m.best : ""), to: [[m.pick, act({ do: "decide-for", id: x.id, at: i })]] as To })), { text: "  " + m.otherwise + safe(x.otherwise), to: [] as unknown as To }]);
+    }
+  }
   if (s.leave) {
     const m = ownWords[lang], none = [] as unknown as To, x = s.leave;
     list(x.on ? m.list : m.backTitle, [{ text: x.days, to: [x.on ? [m.end, act({ do: "back" })] : [m.seen, act({ do: "seen" })]] as To }, ...x.rules.map((r) => ({ text: "  " + safe(r), to: none })),

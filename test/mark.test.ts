@@ -206,7 +206,7 @@ test("nothing that an AI wrote may deny it", () => {
 // one that only writes to the user. A session that calls lark-cli by itself is beyond this.
 const SENDS = /"\+messages-(?:send|reply)"|"send-(?:chat|person)"|"chat\.postMessage|"message", "send"|run\(\["(?:send|reply)"|\["email", kind|\.sendText\(|="send"\]/;
 const MARKED: Record<string, number> = {
-  "platforms/dingtalk/cli.ts": 1, "platforms/dingtalk/tasks.ts": 1, "platforms/douyin/desk.ts": 1, "platforms/lark/cli.ts": 1, "platforms/lark/cover.ts": 2, "platforms/lark/oncall-api.ts": 4,
+  "platforms/dingtalk/cli.ts": 1, "platforms/dingtalk/tasks.ts": 1, "platforms/douyin/desk.ts": 1, "platforms/lark/cli.ts": 1, "platforms/lark/cover.ts": 2, "platforms/lark/asked-of-me.ts": 1, "platforms/lark/oncall-api.ts": 4,
   "platforms/lark/oncall-deputy.ts": 1, "platforms/lark/party/cli.ts": 6, "platforms/lark/tasks.ts": 1, "platforms/mail/cli.ts": 1, "platforms/oncall-wechat.ts": 1, "platforms/slack/cli.ts": 3,
   "platforms/telegram/cli.ts": 1, "platforms/wechat/cli.ts": 1, "platforms/x/cli.ts": 1,
 };

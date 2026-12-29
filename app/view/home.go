@@ -27,6 +27,7 @@ func (m *Model) home() {
 		m.behind()
 		m.noNotices()
 		m.meet()
+		m.decideFor()
 		m.forYou()
 		m.away()
 		m.whenFree()

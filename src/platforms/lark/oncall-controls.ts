@@ -12,6 +12,7 @@ import { amend, facts, again, forget, judge, noted, projectNames, projects, same
 import { areaName, key, projectKey, type Part } from "./duty.ts";
 import { leftIn } from "./left.ts";
 import { changeMind, seen } from "./leave-back.ts";
+import { answerAsking, dropAsking } from "./asked-of-me.ts";
 import { endOwn } from "./own-leave.ts";
 import { dayKey, endLeave, leaves, plus, setLeave } from "./away.ts";
 
@@ -43,6 +44,9 @@ export type Act =
   /** What somebody decided for them meanwhile becomes a no; or they have seen it all. */
   | { do: "mind"; id: string }
   | { do: "seen" }
+  /** Somebody else's session asked the user (asked-of-me.ts): the option they pick goes out from their account. Or it leaves the list. */
+  | { do: "decide-for"; id: string; at: number }
+  | { do: "decide-not"; id: string }
   /** People who decide for the user: agree to a suggestion (`at`: when it was made), or not; end a setting or take one person off it; high-risk matters too (`at`: when it was set). */
   | { do: "delegate"; key: string; at: number }
   | { do: "nodelegate"; key: string }
@@ -182,6 +186,8 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       return undefined;
     case "mind": if (!changeMind(desk, act.id, now)) throw Error("Changed"); return undefined;
     case "seen": seen(desk); return undefined;
+    case "decide-for": if (!(await answerAsking(desk, act.id, { pick: act.at }, now))) throw Error("Changed"); return undefined;
+    case "decide-not": if (!dropAsking(desk, act.id, now)) throw Error("Changed"); return undefined;
     case "back": if (!endOwn(desk, now)) throw Error("Changed"); return undefined;
     case "delegate":
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined) throw Error("Expired");
