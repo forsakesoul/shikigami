@@ -296,6 +296,8 @@ export class Desk {
   }
   /** On trial from the start, and not yet let go by the user. */
   untried(): boolean { return false; }
+  /** For the desks of the other apps: takes the account that is signed in, or says why there is none. */
+  ready(): void {}
   /** Start or end the trial. The same chats stay covered, from now on. */
   setTrial(on: boolean) {
     const at = now();

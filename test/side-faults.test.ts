@@ -73,7 +73,7 @@ for (const app of SIDES) {
       const p = handoverPrompt("c1", "Zhou", lang, "shikigami", app), lark = handoverPrompt("oc_1", "Zhou", lang, "shikigami", "lark");
       expect(p).not.toMatch(/图片存到|Keep images/);
       expect(lark).toMatch(/图片存到|Keep images/);
-      expect(p.includes("oncall followup add")).toBe(app !== "dingtalk");
+      expect(p).toContain("oncall followup add");
       expect(lark).toContain("oncall followup add");
       expect(p).not.toContain("\n\n-");
     }
