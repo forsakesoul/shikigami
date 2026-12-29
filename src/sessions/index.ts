@@ -10,6 +10,7 @@ import { spawnDetached } from "../detach.ts";
 import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
 import { MARK, readTabs, REX_APP, UNNAMED } from "../platforms/lark/tabs.ts";
+import { sessionAddress } from "./address.ts";
 import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { readState } from "../wake.ts";
 
@@ -84,14 +85,14 @@ export function running(deps: Deps): Running[] {
 }
 
 const quote = (s: string) => (/^[\w./=-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'");
-const commandOf = (p: Past, args: string[] = []) => (p.agent === "claude" ? ["claude", ...args, "--resume", p.id] : ["codex", "resume", p.id]);
+const commandOf = (p: Past, args: string[] = []) => (p.agent === "claude" ? ["claude", ...args, "--resume", p.id] : ["codex", ...args, "resume", p.id]);
 export const typed = (p: Past, args?: string[]) => "cd " + quote(p.dir) + " && " + commandOf(p, args).map(quote).join(" ");
 
-/** The group a session follows, by the first part of its ID. */
+/** The group a session follows, by its OCS address. */
 export function follows(env: NodeJS.ProcessEnv): Map<string, string> {
   try { return new Map(((readState(env) as { party?: { members?: { chat: string; owner: string; title?: string }[] } }).party?.members ?? []).map((m) => [m.owner.toLowerCase(), m.title || m.chat])); } catch { return new Map(); }
 }
-const addressOf = (p: { id: string; agent: Agent }) => p.agent + "-" + p.id.slice(0, 8);
+const addressOf = (p: { id: string; agent: Agent }) => sessionAddress(p.agent, p.id);
 
 export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; background: boolean; app: string; chat: string; project: string; missing: boolean }
 
@@ -210,12 +211,14 @@ export class Sessions {
   async open(ref: string, plain = false, behind = false): Promise<Where> {
     const p = this.one(ref), l = this.live(p);
     if (l) return behind ? { how: "shown" } : this.visit(l);
-    if (this.history.path(p.id) === undefined) throw new Trouble("gone", "Its transcript is gone");
+    const path = this.history.path(p.id);
+    if (path === undefined) throw new Trouble("gone", "Its transcript is gone");
     const tab = Object.values(readTabs(this.deps.env)).find((t) => t.start?.id === p.id)?.start, start = tab?.args ? tab : this.history.start(p.id) ?? tab;
     const dir = start?.cwd || p.dir;
     if (!dir || !existsSync(dir)) throw new Trouble("moved", dir);
     if (start !== undefined && start.args === undefined && !plain && p.agent === "claude") throw new Trouble("args");
-    const command = commandOf(p, plain ? [] : start?.args), rex = this.deps.has("rex");
+    const args = plain ? [] : p.agent === "codex" ? this.history.codexArgs(path) : start?.args;
+    const command = commandOf(p, args), rex = this.deps.has("rex");
     let resumed = false;
     const where = await once(p.id, this.deps.env, this.deps.now(), async (made) => {
       // Started by hand while we looked.

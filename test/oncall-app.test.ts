@@ -710,3 +710,24 @@ test("the button beside a fault ends a receiver that stands still; signing in wo
     expect(ran.map((c) => c[0])).toEqual(["rex", "open"]);
   } finally { if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });
+
+test("a live Codex task overrides a stale closed tab; reopen uses the group's owner, never a caller's guess", async () => {
+  const owner = "codex-de08bff7";
+  updateState(process.env, x => { (x as any).party.members[0].owner = owner; });
+  deps.tabs = () => ({ [owner]: { gone: true, misses: 3 } });
+  deps.run = async () => JSON.stringify({ entries: [{ kind: "codex-task", target: owner, livePid: process.pid, capabilities: { wake: "available" } }] });
+  const opened: string[] = [];
+  let got: object = { how: "resumed" };
+  past = { open: async (id: string) => { opened.push(id); return got; } };
+  expect(chat("oc_g")?.state).toBe("stuck");
+  may = false;
+  expect(await act("reopen", { id: "oc_g" })).toMatchObject({ error: "readonly" });
+  may = true;
+  expect(await act("reopen", { id: owner })).toMatchObject({ error: "gone" });
+  expect(await act("reopen", { id: "oc_g" })).not.toHaveProperty("error");
+  got = { how: "elsewhere", app: "tmux", tty: "ttys009" };
+  expect(await act("reopen", { id: "oc_g" })).toMatchObject({ ok: { app: "tmux", tty: "ttys009" } });
+  expect(opened).toEqual([owner, owner]);
+  await s.lookAtSessions();
+  expect(chat("oc_g")).toMatchObject({ state: "covered", session: "idle" });
+});

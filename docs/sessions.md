@@ -48,6 +48,7 @@ One that Claude Code's own permission check stopped is marked as waiting for you
 ## Limits
 
 - macOS and Linux. Opening in a new tab needs Rex, tmux or the Mac's Terminal.
-- Codex does not tell whether a session is working, so the app always asks before it closes one. The options a Codex session was started with are not kept.
+- Codex does not tell whether a session is working, so the app always asks before it closes one. Shikigami does not store the full Codex command line.
+- When you reopen a group session in the Mac app or run `shikigami open`, Shikigami checks the permission profile recorded in the last Codex turn. It passes `-p <name>` only if the matching local `<name>.config.toml` defines that permission profile and makes it the default. Otherwise Codex resolves the saved permissions itself.
 - Sessions open in the Claude or Codex desktop app are listed. Close them there.
 - Sessions on other computers are not listed.

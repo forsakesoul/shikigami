@@ -32,7 +32,7 @@ test("a send says which session made it, and the service itself says nothing", (
   recordSent({ ...env, CODEX_THREAD_ID: id }, { text: "two" }, NOW);
   recordSent(env, { ids: ["om_3"], text: "three" }, NOW);
   const by = sentBy(env);
-  expect([by("om_1", "", NOW), by("om_x", "two", NOW + 1000), by("om_y", "two", NOW + 3_600_000), by("om_3", "three", NOW)]).toEqual(["claude-1a2b3c4d", "codex-1a2b3c4d", "", ""]);
+  expect([by("om_1", "", NOW), by("om_x", "two", NOW + 1000), by("om_y", "two", NOW + 3_600_000), by("om_3", "three", NOW)]).toEqual(["claude-1a2b3c4d", "codex-3d68c345", "", ""]);
 });
 
 test("decided is what the user answered, and open is what waits, without what is secret", () => {

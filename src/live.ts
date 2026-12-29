@@ -12,6 +12,13 @@ const MISSING_MS = 20_000;
 export const ADDRESS_KEYS = ["id", "name", "workspaceAlias", "address", "target", "threadId"] as const;
 
 type Entry = Record<string, unknown>;
+// OCS names local Codex CLI tasks differently from Claude and Pi sessions.
+function session(e: Entry): Entry {
+  if (e.kind !== "codex-task" || typeof e.target !== "string" || !/^codex-[0-9a-f]{8}$/i.test(e.target)
+    || typeof e.livePid !== "number" || !Number.isSafeInteger(e.livePid) || e.livePid <= 0) return e;
+  return { ...e, kind: "codex", id: e.target, pid: e.livePid };
+}
+
 type Shared = { at: number; signs: string; data: { entries: Entry[] } };
 const path = (env: NodeJS.ProcessEnv) => join(ocsHome(env), "lark", "who.json");
 const alive = (pid: unknown): boolean => { try { process.kill(pid as number, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
@@ -75,7 +82,7 @@ export async function who(env: NodeJS.ProcessEnv, ask: () => Promise<string | nu
     const known = new Set(old.data.entries.flatMap((e) => ADDRESS_KEYS.flatMap((k) => (typeof e[k] === "string" ? [(e[k] as string).toLowerCase()] : []))));
     // A Claude session by its id is in the signs. Of the others a new one may have been missed.
     if ((!shared!.sure && age < MISSING_MS) || shared!.need.every((a) => known.has(a.toLowerCase()) || /^claude-[0-9a-f]{8}$/i.test(a)))
-      return { entries: old.data.entries.map((e) => (e.kind === "claude" && status.has(e.pid as number) ? { ...e, status: status.get(e.pid as number) } : e)) };
+      return { entries: old.data.entries.map((e) => (e.kind === "claude" && status.has(e.pid as number) ? { ...e, status: status.get(e.pid as number) } : session(e))) };
   }
   const out = await ask();
   if (out === null) return null;
@@ -83,6 +90,6 @@ export async function who(env: NodeJS.ProcessEnv, ask: () => Promise<string | nu
     const data = JSON.parse(out) as { entries?: Entry[] };
     if (!Array.isArray(data.entries)) return null;
     keep(env, { at: now, signs, data: { entries: data.entries } });
-    return { entries: data.entries };
+    return { entries: data.entries.map(session) };
   } catch { return null; }
 }

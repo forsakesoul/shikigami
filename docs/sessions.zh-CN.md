@@ -48,6 +48,7 @@ shikigami open 5d9ec432         # 回到那个会话
 ## 限制
 
 - 支持 macOS 和 Linux。开新标签需要 Rex、tmux 或 Mac 自带的「终端」。
-- Codex 不说明会话是不是正在干活，所以 App 关它之前都会先问。Codex 会话原来的启动参数也没有保留。
+- Codex 不说明会话是不是正在干活，所以 App 关它之前都会先问。式神不会保存 Codex 的全部启动参数。
+- 从 Mac App 重开群会话或用 `shikigami open` 恢复时，式神会检查 Codex 最后一轮记录的权限配置。只有同名的 `<名称>.config.toml` 定义了这组权限并将它设为默认值，才会加上 `-p <名称>`。否则由 Codex 自行解析原权限。
 - 开在 Claude 或 Codex 桌面版里的会话会列出来，要关请到那边关。
 - 不含其他电脑上的会话。

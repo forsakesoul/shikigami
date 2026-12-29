@@ -648,7 +648,7 @@ export class AppSession {
   }
 
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
-  private async open(w: Wish): Promise<undefined> {
+  private async open(w: Wish): Promise<Asked | { app: string; tty: string } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
@@ -666,6 +666,10 @@ export class AppSession {
     if (d && !member && this.target(d, w.id)) {
       await this.allowed();
       return show({ kind: "session", chat: w.id, name: this.nameOf(d, w.id) }, (chat, name) => sessionFor(d, chat, name, this.deps.run));
+    }
+    if (w.do === "reopen" && member && /^codex-[0-9a-f]{8}$/i.test(address)) {
+      await this.allowed();
+      return this.resume(address);
     }
     if (tab?.gone && reopenable(tab)) {
       await this.allowed();

@@ -8,6 +8,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ocsHome } from "../../store.ts";
 import { unmark } from "../../mark.ts";
+import { sessionAddress } from "../../sessions/address.ts";
 
 const HASH_WINDOW_MS = 10 * 60_000;
 const logPath = (env: NodeJS.ProcessEnv) => join(ocsHome(env), "lark", "agent-sent.jsonl");
@@ -21,7 +22,7 @@ export function textHash(text: string): string {
 /** The session that sends, by its address; none for on-call itself. */
 function sessionIn(env: NodeJS.ProcessEnv): string {
   const claude = env.CLAUDE_CODE_SESSION_ID, codex = env.CODEX_THREAD_ID, id = claude || codex || "";
-  return /^[0-9a-f]{8}-/.test(id) ? (claude ? "claude-" : "codex-") + id.slice(0, 8) : "";
+  return /^[0-9a-f]{8}-/.test(id) ? sessionAddress(claude ? "claude" : "codex", id) : "";
 }
 
 /** Never throws: losing a record must not turn a sent message into a failed send. */
