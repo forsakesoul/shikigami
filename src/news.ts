@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.83.0": {
+    en: "If the user wants Homebrew to keep Shikigami up to date, run shikigami upgrade --brew; settings and covered chats stay",
+    zh: "用户想让 Homebrew 来更新式神时，运行 shikigami upgrade --brew，设置和接管范围不变",
+    ja: "Homebrew で式神を更新したいと言われたら shikigami upgrade --brew。設定と対応範囲はそのままです",
+    es: "Si el usuario quiere que Homebrew actualice Shikigami, shikigami upgrade --brew; los ajustes y los chats cubiertos no cambian",
+  },
   "0.82.0": {
     en: "If the user finds idle sessions heavy, shikigami put-away on closes those that only wait for a message; a message opens them again",
     zh: "用户嫌空闲会话占内存时，可以用 shikigami put-away on 收起只在等消息的会话，来消息会自动打开",

@@ -16,6 +16,19 @@ shikigami lark oncall install
 
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
+## Homebrew
+
+```sh
+brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+This installs the command and the Mac app. On Linux leave out the second name. Name both: Homebrew trusts only what you name from a tap that is not its own.
+
+- **Updates.** Shikigami keeps itself up to date through Homebrew: only this package, without questions or a password. The tap follows a release within about an hour; until then nothing is reported as failed. `brew pin shikigami` or `shikigami upgrade --auto off` stops it. If you run `brew upgrade` yourself, the services move to the new version within a few minutes. The app updates itself.
+- **Moving from the installer.** Run `shikigami upgrade --brew`, or press the button under Updates in the app's settings. Homebrew's copy is installed and checked first. Then `~/.local/bin/shikigami` becomes a link to it, so login items and hooks stay right, and on-call restarts once. Settings and covered chats are not touched. If a step fails, the program you had goes on. Nobody has to move.
+- **Two copies.** On-call runs the one in its login item, and the app uses the same one. Each updates in its own way. Shikigami mentions it once.
+- **Uninstalling.** First `shikigami lark oncall uninstall`, then `brew uninstall --cask shikigami-app` and `brew uninstall --formula shikigami`. If you forget the first, on-call notices after ten minutes, tells you, and removes its login item and hooks. If the Mac was off all that time, a login item that starts nothing stays in `~/Library/LaunchAgents`; it can be deleted. Chats, records and settings stay in `~/.shikigami` and `~/.ocs/lark`, also with `--zap`, which removes only what the app stored. After installing again, `shikigami lark oncall prepare` goes on where it stopped.
+
 ## Windows
 
 A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
@@ -137,6 +150,14 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 WeChat and other channels are not read for dates yet. Phones do not show them.
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
+
+Its **Tools** page lists what else your AI could do with the programs of the [use family](https://github.com/leeguooooo/plugins): work in your own Chrome, operate your phone, search your mail and more. Everything goes through their manager, `use`, which also supplies the list and the texts. The page is there with a Shikigami that knows it, and phones do not have it.
+
+- **Installed is not usable.** Each tool says whether it works now or which step is missing, such as the Chrome extension or an account. **Set it up** opens the page of the store for that extension, and otherwise a session that takes you through it. You type passwords and codes yourself.
+- **Before it installs** it says where the tool comes from, what is installed and what it can see, and waits for your yes. If `use` is missing or too old it is installed with the first tool, and that is said too. The tool's plugin is added to Claude Code and Codex if they are on this Mac. What gets to see passwords, personal details or chats has to be opened before it can be installed.
+- **Uninstall** first lists what is removed, what stays and where, and which parts of Shikigami stop without it. Your accounts, notes and settings are kept.
+- **Try it** opens a new session that really does an example, on your own AI allowance. How it ended shows on the page.
+- **Updates** follow **Update automatically** in the settings: once a day `use upgrade` brings the installed tools up to date, not while on-call writes or sends. If you set up `use auto` yourself, that schedule stays as it is and Shikigami adds nothing.
 
 Its **People** page shows whom you know. To begin, click **Have AI read it** beside the title: Shikigami reads the Lark chats you wrote in during the last 30 days and sorts out the people, on your allowance with the AI you chose. You see how far it is and can stop it. Later, **Read again** reads what is new at once instead of at the next round. **What to read** beside it lists the places: a click starts or stops Lark, WeChat leads to where you choose people (nobody else there is read), and comments are listed once a Douyin account is connected. Mail cannot be read yet. If Codex has no allowance left, is not signed in or cannot use its model, it says so here.
 

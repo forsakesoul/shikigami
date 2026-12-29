@@ -12,6 +12,10 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
+import { brewed } from "../../brew.ts";
+import { startable, watchProgram } from "../../brew-watch.ts";
+import { cmdSkill } from "../../skill.ts";
+import { packUp } from "./pack-up.ts";
 import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
@@ -36,6 +40,7 @@ import { endTask, installTask, removeTask, serviceRecord, startTask } from "./on
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
+import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
@@ -101,7 +106,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts()));
   const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
@@ -134,9 +139,11 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "oncall",
       "serve",
     ];
-    const changed = watchBar(desk);
+    const changed = watchBar(desk), program = watchProgram();
     while (true) {
       changed();
+      if (program() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
+      if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
       if (!receiverRunning()) {
         const sessions = JSON.parse(
@@ -208,6 +215,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (op === "prepare") {
       // One that is installed keeps its file, with the folder and the PATH it was set up with.
       desk.prepare();
+      if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") cmdSkill(["install"], detectLang()); // install.sh does it elsewhere
       if (existsSync(plist)) {
         if (!receiverRunning()) try { launch("bootstrap", domain, plist); } catch { launch("kickstart", domain + "/" + label); }
         return console.log(t.prepared);

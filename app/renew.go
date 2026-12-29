@@ -87,6 +87,11 @@ func (a *app) keepCurrent(dir string, first bool) {
 	a.m.Updater = u
 	a.m.Updates.Set(view.Updates{Auto: u.choice.On(), Fresh: became(filepath.Join(dir, "version"), a.m.AppVersion, first)})
 	a.link.Renews = u.choice.On
+	go func() {
+		if a.link.CanBrew() {
+			u.show(func(x *view.Updates) { x.Brew = true })
+		}
+	}()
 	mygo.Power.OnResume(u.soon)
 	go u.keep()
 }
@@ -209,6 +214,22 @@ func (u *updates) SetAuto(on bool) {
 	if on {
 		u.soon()
 	}
+}
+
+// Brew is the user's word to leave the updates to Homebrew.
+func (u *updates) Brew() {
+	if u.a.m.Updates.Peek().Brewing {
+		return
+	}
+	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Brewing = true; return x })
+	go func() {
+		err := u.a.link.Brew(context.Background())
+		can := u.a.link.CanBrew()
+		if err != nil {
+			log.Println("update:", err)
+		}
+		u.show(func(x *view.Updates) { x.Brewing, x.Brew, x.Failed = false, can, err != nil })
+	}()
 }
 
 // follow shows the choice, which the command may have changed.

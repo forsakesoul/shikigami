@@ -48,6 +48,10 @@ func (m *Model) douyin() {
 		})
 		ui.Show(func() bool { return !at().Installed }, func() {
 			notice(t.NoTool, func() {
+				if ui.Untrack(m.snap.Get).Tools != nil {
+					button(t.GetTool, nil, plain, func() { m.Go(pageTools); m.showTool("chrome-use") })
+					return
+				}
 				button(t.GetTool, icons.ExternalLink, plain, m.press(desk.ToolInstall, "", "")).Disabled(m.locked)
 			})
 		})

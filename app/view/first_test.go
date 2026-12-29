@@ -42,7 +42,7 @@ func TestFirstUse(t *testing.T) {
 	next()
 	b.click(w.Finish)
 	b.settle()
-	b.has(w.Done, w.DoneNone)
+	b.has(w.Done, w.DoneNone, b.m.T.Tools.Want)
 	b.click(w.Open)
 	b.settle()
 	b.has(b.m.T.Trying)

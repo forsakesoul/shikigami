@@ -73,6 +73,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.planned()
 						case pageHandover:
 							m.handover()
+						case pageTools:
+							m.tools()
 						case pageSettings:
 							m.settings()
 						default:
@@ -134,6 +136,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 			ui.Show(func() bool { return m.snap.Get().Douyin != nil }, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
 			ui.SidebarItem(pagePeople, icons.Users, t.People)
 			ui.Show(func() bool { return m.snap.Get().Dates != nil }, func() { ui.SidebarItem(pageDates, icons.CalendarDays, t.Dates.Title) })
+			ui.Show(func() bool { return m.snap.Get().Tools != nil }, func() { ui.SidebarItem(pageTools, icons.Blocks, t.Tools.Title) })
 			ui.SidebarItem(pageSettings, icons.Settings, t.Settings)
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
 		m.newer()
@@ -355,6 +358,9 @@ func (m *Model) palette() {
 		}
 		if x.Dates != nil {
 			add("p9", t.Dates.Title, "", func() { m.Go(pageDates) }, key(ui.Key8))
+		}
+		if x.Tools != nil {
+			add("p10", t.Tools.Title, "", func() { m.Go(pageTools) }, key(ui.Key9))
 		}
 		add("p4", t.Settings, "", func() { m.Go(pageSettings) }, key(ui.KeyComma))
 		for _, x := range m.past.Get().Items {

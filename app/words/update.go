@@ -10,13 +10,15 @@ type Update struct {
 	Check, Checking          string
 	Ready, Found, Updated    func(version string) string
 	Restart, Do, Close       string
+	// Brew is said where Homebrew could look after the updates.
+	Brew, BrewSub, Brewing string
 	// News is what a version of the app brought, in a sentence or two. What is
 	// merged before its version is known stands under "next".
 	News map[string]string
 }
 
 var updateEn = Update{
-	Title: "Updates", Auto: "Update automatically", AutoSub: "New versions of the app and of Shikigami are installed by themselves, when nothing is being written or sent.",
+	Title: "Updates", Auto: "Update automatically", AutoSub: "New versions of the app, of Shikigami and of what you installed under Tools are installed by themselves, when nothing is being written or sent.",
 	App: "App", Latest: "up to date", Renewing: "being updated",
 	IsOut: func(v string) string { return v + " is out" }, Waits: func(v string) string { return v + " is installed and starts when the app reopens" },
 	Stuck:     "could not update itself; Check now tries again",
@@ -24,14 +26,16 @@ var updateEn = Update{
 	Check: "Check now", Checking: "Checking and updating…",
 	Ready: func(v string) string { return v + " is installed" }, Found: func(v string) string { return v + " is out" }, Updated: func(v string) string { return "Updated to " + v },
 	Restart: "Reopen", Do: "Update", Close: "Close",
+	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…",
 	News: map[string]string{
+		"0.25.0": "A new Tools page shows what else your AI can learn, such as using your own Chrome, your phone or your mail. It says what comes with a tool, what it can see and which step is missing, and removes it again. Homebrew can keep Shikigami and the app up to date.",
 		"0.24.0": "Before a leave you get a handover note that you check and send. Meetings from your chats go into a private Lark calendar, and colleagues' leave is noted. Sessions that only wait can be put away to free memory. New users start in the app with one press.",
 		"0.23.0": "What cannot go on without you now comes down from the top of the screen. You can go on leave and name who decides meanwhile. It works without Lark too. The app and Shikigami keep themselves up to date.",
 	},
 }
 
 var updateZh = Update{
-	Title: "更新", Auto: "自动更新", AutoSub: "App 和式神有新版就自己装好，会避开正在写稿和发消息的时候。",
+	Title: "更新", Auto: "自动更新", AutoSub: "App、式神和工具页里装的工具有新版就自己装好，会避开正在写稿和发消息的时候。",
 	App: "App", Latest: "已是最新", Renewing: "正在更新",
 	IsOut: func(v string) string { return "有新版 " + v }, Waits: func(v string) string { return "新版 " + v + " 已装好，重新打开后生效" },
 	Stuck:     "自动更新没成功，点「检查更新」再试一次",
@@ -39,14 +43,16 @@ var updateZh = Update{
 	Check: "检查更新", Checking: "正在检查和更新…",
 	Ready: func(v string) string { return "新版 " + v + " 已装好" }, Found: func(v string) string { return "有新版 " + v }, Updated: func(v string) string { return "已更新到 " + v },
 	Restart: "重新打开", Do: "更新", Close: "关闭",
+	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…",
 	News: map[string]string{
+		"0.25.0": "新的「工具」页列出你的 AI 还能多会些什么，比如用你自己的 Chrome 办事、操作手机、查邮件。装之前说清会装什么、能看到什么，装好了告诉你还差哪一步，不要了也能在这里卸载。也可以改由 Homebrew 更新式神和 App。",
 		"0.24.0": "休假前会写好交接单，你看过、点发送才发出去。聊天里定下的会自动记进飞书日历，只有你看得到。同事说了哪天休假也会记下来。只在等消息的会话可以收起，省内存。新用户装好 App 点一下就能开始。",
 		"0.23.0": "要你定的事会从屏幕顶上展开。休假时可以指定谁替你定，回来能看到都定了什么。不用飞书也能用了。App 和式神以后自己保持最新。",
 	},
 }
 
 var updateJa = Update{
-	Title: "アップデート", Auto: "自動アップデート", AutoSub: "アプリと式神の新しい版を自動で入れます。返信の作成中や送信中は避けます。",
+	Title: "アップデート", Auto: "自動アップデート", AutoSub: "アプリ、式神、「ツール」で入れたものの新しい版を自動で入れます。返信の作成中や送信中は避けます。",
 	App: "アプリ", Latest: "最新です", Renewing: "更新しています",
 	IsOut: func(v string) string { return v + " が出ています" }, Waits: func(v string) string {
 		return v + " をインストール済み。開き直すと切り替わります"
@@ -56,14 +62,16 @@ var updateJa = Update{
 	Check: "今すぐ確認", Checking: "確認して更新しています…",
 	Ready: func(v string) string { return v + " インストール済み" }, Found: func(v string) string { return v + " が出ています" }, Updated: func(v string) string { return v + " に更新しました" },
 	Restart: "開き直す", Do: "アップデート", Close: "閉じる",
+	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…",
 	News: map[string]string{
+		"0.25.0": "新しい「ツール」ページで、AI にできることを増やせます。いつもの Chrome、スマホ、メールなどです。何が入り、何が見えるかを先に示し、足りない手順も伝えます。不要になればここで削除できます。式神とアプリの更新は Homebrew にも任せられます。",
 		"0.24.0": "休暇前に引き継ぎメモを用意し、確認して送信を押すまで送りません。チャットで決まった予定は自分だけの Lark カレンダーに入ります。同僚の休暇も記録します。メッセージ待ちのセッションは閉じてメモリを空けられます。初めての方はアプリから始められます。",
 		"0.23.0": "あなたの判断が要ることは画面の上端に出ます。休暇中に代わりに決める人を指定できます。Lark がなくても使えます。アプリと式神は自動で最新に保たれます。",
 	},
 }
 
 var updateEs = Update{
-	Title: "Actualizaciones", Auto: "Actualizar automáticamente", AutoSub: "Las versiones nuevas de la app y de Shikigami se instalan solas, cuando no se está escribiendo ni enviando nada.",
+	Title: "Actualizaciones", Auto: "Actualizar automáticamente", AutoSub: "Las versiones nuevas de la app, de Shikigami y de lo que instalaste en Herramientas se instalan solas, cuando no se está escribiendo ni enviando nada.",
 	App: "App", Latest: "al día", Renewing: "actualizándose",
 	IsOut: func(v string) string { return "ya salió la " + v }, Waits: func(v string) string { return "la " + v + " está instalada y empieza al reabrir la app" },
 	Stuck:     "no se pudo actualizar solo; Buscar ahora lo intenta otra vez",
@@ -71,7 +79,9 @@ var updateEs = Update{
 	Check: "Buscar ahora", Checking: "Buscando y actualizando…",
 	Ready: func(v string) string { return "La " + v + " está instalada" }, Found: func(v string) string { return "Ya salió la " + v }, Updated: func(v string) string { return "Actualizada a la " + v },
 	Restart: "Reabrir", Do: "Actualizar", Close: "Cerrar",
+	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…",
 	News: map[string]string{
+		"0.25.0": "La nueva página Herramientas muestra qué más puede aprender tu IA, como usar tu Chrome, tu móvil o tu correo. Dice qué se instala, qué puede ver y qué paso falta, y también lo desinstala. Homebrew puede mantener al día Shikigami y la app.",
 		"0.24.0": "Antes de unas vacaciones tienes una nota de traspaso que revisas y envías tú. Las reuniones de tus chats van a un calendario privado de Lark, y se anotan las ausencias de colegas. Las sesiones que solo esperan se pueden cerrar para liberar memoria. Quien empieza lo hace desde la app.",
 		"0.23.0": "Lo que no puede seguir sin ti baja desde el borde superior de la pantalla. En vacaciones puedes indicar quién decide por ti. También funciona sin Lark. La app y Shikigami se mantienen al día por su cuenta.",
 	},

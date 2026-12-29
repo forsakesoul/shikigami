@@ -19,6 +19,7 @@ type fakeUpdater struct{ did []string }
 
 func (f *fakeUpdater) Update()  { f.did = append(f.did, "update") }
 func (f *fakeUpdater) Restart() { f.did = append(f.did, "restart") }
+func (f *fakeUpdater) Brew()    { f.did = append(f.did, "brew") }
 func (f *fakeUpdater) SetAuto(on bool) {
 	f.did = append(f.did, map[bool]string{true: "on", false: "off"}[on])
 }
@@ -101,6 +102,37 @@ func TestNewer(t *testing.T) {
 	}
 }
 
+// Homebrew is offered only where it is, and not while it takes over.
+func TestBrew(t *testing.T) {
+	for _, tag := range words.Tags {
+		b, f := open(t, demo.Normal, pageHome), &fakeUpdater{}
+		b.speak(tag)
+		b.m.Updater = f
+		b.tt = ui.NewTester(b.m.Main, 1080, 3000)
+		show := func(u Updates) {
+			b.m.page.Set(pageHome)
+			b.settle()
+			b.m.Updates.Set(u)
+			b.m.page.Set(pageSettings)
+			b.settle()
+		}
+		w := b.m.T.Update
+		show(Updates{Auto: true})
+		if b.tt.HasText(w.BrewSub) {
+			t.Errorf("%s: offered without Homebrew", tag)
+		}
+		show(Updates{Auto: true, Brew: true})
+		b.has(w.BrewSub)
+		b.click(w.Brew)
+		if !slices.Equal(f.did, []string{"brew"}) {
+			t.Errorf("%s: did %q", tag, f.did)
+		}
+		b.m.Updates.Set(Updates{Auto: true, Brew: true, Brewing: true})
+		b.settle()
+		b.has(w.Brewing)
+	}
+}
+
 func TestUnsaved(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	if b.m.Unsaved() {
@@ -143,7 +175,7 @@ func TestUpdateShots(t *testing.T) {
 	for _, tag := range words.Tags {
 		for _, dark := range []bool{false, true} {
 			for name, u := range map[string]Updates{
-				"ready": {Auto: true, Found: "0.22.0", Ready: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
+				"ready": {Auto: true, Found: "0.22.0", Ready: true, Brew: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
 			} {
 				b := open(t, demo.Normal, pageHome)
 				b.d.Speak(tag)

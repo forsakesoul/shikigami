@@ -1,5 +1,14 @@
 # Shikigami for Mac
 
+## 0.25.0
+
+- **Tools**, a page of its own. It lists what else your AI can learn from the use family: your own Chrome, your phone, your mail and more. Before something is installed you see where it comes from, what is installed and what it can see. Afterwards the page says whether it works and which step is missing, with a button for that step. Uninstalling first lists what goes and what stays; your own data stays.
+- chrome-use has a comparison with other ways of doing the same, and says when those are the better choice. "Try it" opens a new session that really does it, after asking.
+- **The switch "Update automatically" now also covers these tools**, once a day, including the ones you installed yourself earlier. If you do not want that, switch it off; it also stops updates of Shikigami and the app. Tools you set up with `use auto` yourself stay as they are.
+- The first use ends with up to two suggestions. You can pass them by.
+- **Homebrew** can keep Shikigami and the app up to date. Where it is on the Mac, Settings has a button that switches over. An app that came from Homebrew also gets the command from there.
+- Needs shikigami 0.83.0.
+
 ## 0.24.0
 
 - **A handover note before a leave.** Once your leave is set and names somebody, an AI puts together what is open, sorted by who decides it meanwhile: how far it is and what may have to be decided. You can change it, leave things out or give them to somebody else. Each person's part goes out only when you press send and agree to the whole text. What only you decide says that it waits for you.

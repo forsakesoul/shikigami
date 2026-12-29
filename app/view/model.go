@@ -36,6 +36,7 @@ const (
 	pagePeople   = "people"
 	pageDates    = "dates"
 	pageHandover = "handover"
+	pageTools    = "tools"
 	pageSettings = "settings"
 )
 
@@ -65,7 +66,9 @@ type Model struct {
 	// answers is what the user is writing to questions without hurry, by ID.
 	answers map[string]*ui.Signal[string]
 
-	page      *ui.Signal[string]
+	page *ui.Signal[string]
+	// toolOn is the ID of the tool whose page is open, empty for all.
+	toolOn    *ui.Signal[string]
 	peopleTab *ui.Signal[int]
 	// told is the last change on the page of people.
 	told *ui.Signal[told]
@@ -143,7 +146,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 	return &Model{
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
@@ -378,6 +381,7 @@ func (m *Model) Fail(err error) { m.fail(err) }
 // Go shows a page.
 func (m *Model) Go(page string) {
 	m.yearOn.Set(0)
+	m.toolOn.Set("")
 	m.page.Set(page)
 }
 

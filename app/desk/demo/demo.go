@@ -181,7 +181,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	if c.Mail != nil {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
-	c.Douyin = cloneSite(c.Douyin)
+	c.Douyin, c.Tools = cloneSite(c.Douyin), cloneTools(c.Tools)
 	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
 	if c.AI != nil {
 		x := *c.AI
@@ -246,6 +246,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return mailbox, d.s.Mail.Round.Last.IsZero()
 	case desk.HandSend:
 		return d.noteOf(a.ID), true
+	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
+		return d.toolDetail(a), true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
 	case desk.Cover:
@@ -634,6 +636,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Net = x
 	case desk.BrowserList, desk.BrowserConnect, desk.SignInOpen, desk.SignInCheck, desk.SignInCancel, desk.AccountLook, desk.AccountOn, desk.AccountOff, desk.AccountRemove, desk.AccountOpen, desk.CommentReply, desk.CommentDismiss, desk.CommentVisit, desk.ToolInstall:
 		return d.site(a)
+	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
+		return d.tool(a)
 	case desk.OpenSession, desk.OpenChat:
 		// Nothing to open in a made-up service.
 	}

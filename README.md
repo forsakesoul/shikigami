@@ -97,7 +97,15 @@ Set `RUN_ID` to the ID of an active run. The Rex console supports pause, continu
 
 ## Quick start
 
-Install on macOS or Linux. The installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
+Install with [Homebrew](https://brew.sh). On a Mac this brings the command and the [Mac app](app/README.md); on Linux leave out the second name.
+
+```sh
+brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+Then open Shikigami and press Start. It goes through the rest with you, and [Homebrew keeps it current](docs/oncall.md#homebrew) without your doing anything. If you installed it before in another way, nothing changes; `shikigami upgrade --brew` moves it over.
+
+Without Homebrew, on macOS or Linux, the installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
@@ -119,7 +127,7 @@ To find a closed Claude Code or Codex session and carry on with it, see [Go back
 
 For [on-call coverage](docs/oncall.md) on macOS or [Windows](docs/oncall.md#windows), use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](docs/oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami lark oncall install` from a trusted Git checkout. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
 
-Shikigami keeps itself current. While you use it or one of its services runs, it looks for a new version about once an hour and installs it when nothing is being written or sent. Running services move to it, and the chats that are looked after stay the same. `shikigami upgrade --auto off` turns this off, as does the switch in the Mac app. `shikigami upgrade` updates at once, and `--check` only looks. In CI, with `SHIKIGAMI_NO_UPDATE_CHECK=1` and from source nothing is updated. Versions before 0.2.0 have no `upgrade`: rerun the install line once. The other tools you installed are kept current by the [use manager](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md).
+Shikigami keeps itself current. While you use it or one of its services runs, it looks for a new version about once an hour and installs it when nothing is being written or sent. Running services move to it, and the chats that are looked after stay the same. `shikigami upgrade --auto off` turns this off, as does the switch in the Mac app. `shikigami upgrade` updates at once, and `--check` only looks. In CI, with `SHIKIGAMI_NO_UPDATE_CHECK=1` and from source nothing is updated. Versions before 0.2.0 have no `upgrade`: rerun the installer once. The other tools you installed are kept current by the [use manager](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md).
 
 Already using `ocs lark`? [Move the poller](docs/lark.md#migrate-from-ocs-lark) while keeping your existing watches and group memberships.
 

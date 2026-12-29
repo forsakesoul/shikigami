@@ -45,7 +45,7 @@
       <p class="bar"><b>{{whileH}}</b><span>{{whileNote}}</span></p>
       <ul>{{#whiles}}</ul>
     </div>
-    <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+    <div class="cmd"><code tabindex="0">brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app</code><button type="button" data-copy>{{copy}}</button></div>
     <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
   </div>
   <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
@@ -191,6 +191,9 @@
     <div>
       <h2>{{getH}}</h2>
       <p class="lead">{{getP}}</p>
+      <h3>{{brew}}</h3>
+      <div class="cmd"><code tabindex="0">brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app</code><button type="button" data-copy>{{copy}}</button></div>
+      <p class="small">{{brewNote}}</p>
       <h3>{{unix}}</h3>
       <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
       <h3>{{win}}</h3>
@@ -205,7 +208,7 @@
   <section class="app">
     <h2>{{appH}}</h2>
     <p class="lead">{{appP}}</p>
-    <div class="cmd"><code tabindex="0">curl -fsSL https://github.com/leeguooooo/shikigami/releases/download/app-v0.2.0/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+    <div class="cmd"><code tabindex="0">brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app</code><button type="button" data-copy>{{copy}}</button></div>
     <figure><img src="{{root}}assets/{{appShot}}" width="1080" height="720" loading="lazy" alt="{{appAlt}}"><figcaption>{{appNote}}</figcaption></figure>
   </section>
 

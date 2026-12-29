@@ -77,6 +77,9 @@ var (
 	RotateCcw         = lucide("rotate-ccw")
 	CirclePause       = lucide("circle-pause")
 	Mail              = lucide("mail")
+	Blocks            = lucide("blocks")
+	Download          = lucide("download")
+	ArrowLeftRight    = lucide("arrow-left-right")
 )
 
 // Fox is the project's artwork (docs/assets/shikigami.png), made smaller by

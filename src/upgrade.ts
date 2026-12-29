@@ -4,40 +4,51 @@
 // from; companions (ocs, lark-cli-ext, …) are upgraded by the use manager, not here. Mostly nobody runs it by hand:
 // auto-update.ts does.
 import { spawnSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { existsSync, linkSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { skillPlaces } from "./skill.ts";
 import { detectLang, type Locale } from "./i18n.ts";
-import { alone, autoUpdates, chooseAuto, noteFound, type Env } from "./update-state.ts";
+import { brewed, CASK, findBrew, FORMULA, hasCask, hasFormula, MOVED_FROM, offered, refreshTap, runBrew, type Brewed } from "./brew.ts";
+import { appPath } from "./mac-app.ts";
+import { alone, autoUpdates, chooseAuto, noteFound, shikigamiHome, type Env } from "./update-state.ts";
 
 interface Words {
   unchecked(why: string): string; current(v: string): string; source: string; serve: string; failed(exit: string): string; other(bin: string, got: string): string; done(v: string): string;
+  later(v: string): string; pinned: string; tap: string; brewFailed(v: string): string; noBrew: string; already: string; moved(v: string): string; older(have: string, tap: string): string; kept(why: string): string; app: string;
   busy: string; still: string; on: string; off: string; usage: string;
 }
 const words: Record<Locale, Words> = {
   en: {
+    later: (v) => v + " is not in Homebrew yet; it is tried again later", pinned: "Homebrew holds this version (brew pin); it is not updated", tap: "could not fetch leeguooooo/tap for Homebrew", brewFailed: (v) => "Homebrew could not install " + v + "; the installed version still works",
+    noBrew: "Homebrew is not on this computer; nothing was changed", already: "already comes from Homebrew", moved: (v) => "Homebrew looks after Shikigami now (" + v + "). Settings and covered chats are as they were", older: (have, tap) => "Homebrew has " + tap + ", older than " + have + "; nothing was changed, try again later", kept: (why) => "not moved to Homebrew (" + why + "); the program you had goes on", app: "the app stays as it is; Homebrew does not know it yet",
     unchecked: (why) => "could not check the latest release (" + why + ")", current: (v) => v + " is up to date", source: "running from source; update it with git pull",
     serve: "a running shikigami serve switches to the new version once no task is running", failed: (exit) => "upgrade failed (installer exit " + exit + "); the installed binary is unchanged",
     other: (bin, got) => "installer finished but " + bin + " reports " + (got || "nothing"), done: (v) => "upgraded to " + v,
-    busy: "another update is running; waiting for it", still: "another update is still running; try again later", on: "updates itself from now on", off: "does not update itself any more; run shikigami upgrade when you want a new version", usage: "usage: shikigami upgrade [--check | --json | --auto on|off]",
+    busy: "another update is running; waiting for it", still: "another update is still running; try again later", on: "updates itself from now on", off: "does not update itself any more; run shikigami upgrade when you want a new version", usage: "usage: shikigami upgrade [--check | --json | --auto on|off | --brew]",
   },
   zh: {
+    later: (v) => "Homebrew 那边还没有 " + v + "，过会儿再试", pinned: "Homebrew 里固定了这个版本（brew pin），不更新", tap: "没能更新 Homebrew 里的 leeguooooo/tap", brewFailed: (v) => "Homebrew 没装上 " + v + "，现在的版本照常能用",
+    noBrew: "这台电脑没有 Homebrew，什么都没动", already: "本来就是 Homebrew 装的", moved: (v) => "以后由 Homebrew 更新式神（" + v + "）。设置和接管范围都没变", older: (have, tap) => "Homebrew 里是 " + tap + "，比现在的 " + have + " 旧，什么都没动，过会儿再试", kept: (why) => "没换到 Homebrew（" + why + "），原来的程序照常运行", app: "App 保持原样，Homebrew 还没接管它",
     unchecked: (why) => "查不到最新版本（" + why + "）", current: (v) => v + " 已是最新", source: "现在是从源码运行，用 git pull 更新",
     serve: "正在运行的 shikigami serve 会在没有任务时换到新版本", failed: (exit) => "升级失败（安装脚本退出码 " + exit + "），原来的程序没动",
     other: (bin, got) => "安装脚本跑完了，但 " + bin + " 报的版本是 " + (got || "空的"), done: (v) => "已升级到 " + v,
-    busy: "已经有一个更新在进行，等它完成", still: "另一个更新还没完成，过会儿再试", on: "以后会自动更新", off: "以后不自动更新了，想更新时运行 shikigami upgrade", usage: "用法: shikigami upgrade [--check | --json | --auto on|off]",
+    busy: "已经有一个更新在进行，等它完成", still: "另一个更新还没完成，过会儿再试", on: "以后会自动更新", off: "以后不自动更新了，想更新时运行 shikigami upgrade", usage: "用法: shikigami upgrade [--check | --json | --auto on|off | --brew]",
   },
   ja: {
+    later: (v) => v + " はまだ Homebrew にありません。後でもう一度試します", pinned: "Homebrew でこの版が固定されています（brew pin）。更新しません", tap: "Homebrew の leeguooooo/tap を取得できませんでした", brewFailed: (v) => "Homebrew で " + v + " を入れられませんでした。今の版はそのまま使えます",
+    noBrew: "このパソコンに Homebrew がありません。何も変更していません", already: "すでに Homebrew から入れたものです", moved: (v) => "今後は Homebrew が式神を更新します（" + v + "）。設定と対応範囲はそのままです", older: (have, tap) => "Homebrew の版は " + tap + " で、今の " + have + " より古いため、何も変更していません。後でお試しください", kept: (why) => "Homebrew に移せませんでした（" + why + "）。元のプログラムがそのまま動きます", app: "アプリはそのままです。Homebrew の管理には入っていません",
     unchecked: (why) => "最新リリースを確認できませんでした（" + why + "）", current: (v) => v + " は最新です", source: "ソースから実行中です。git pull で更新してください",
     serve: "動作中の shikigami serve は、実行中のタスクがなくなった時点で新しい版に切り替わります", failed: (exit) => "アップグレードに失敗しました（インストーラーの終了コード " + exit + "）。元のバイナリはそのままです",
     other: (bin, got) => "インストーラーは完了しましたが、" + bin + " のバージョンは " + (got || "不明") + " です", done: (v) => v + " にアップグレードしました",
-    busy: "別の更新が進行中です。完了を待っています", still: "別の更新がまだ終わっていません。後でもう一度お試しください", on: "今後は自動で更新します", off: "今後は自動で更新しません。更新するときは shikigami upgrade を実行してください", usage: "使い方: shikigami upgrade [--check | --json | --auto on|off]",
+    busy: "別の更新が進行中です。完了を待っています", still: "別の更新がまだ終わっていません。後でもう一度お試しください", on: "今後は自動で更新します", off: "今後は自動で更新しません。更新するときは shikigami upgrade を実行してください", usage: "使い方: shikigami upgrade [--check | --json | --auto on|off | --brew]",
   },
   es: {
+    later: (v) => "la " + v + " aún no está en Homebrew; se intentará más tarde", pinned: "Homebrew mantiene fija esta versión (brew pin); no se actualiza", tap: "no se pudo actualizar leeguooooo/tap de Homebrew", brewFailed: (v) => "Homebrew no pudo instalar la " + v + "; la versión instalada sigue funcionando",
+    noBrew: "no hay Homebrew en este ordenador; no se cambió nada", already: "ya viene de Homebrew", moved: (v) => "ahora Homebrew se encarga de Shikigami (" + v + "). Los ajustes y los chats cubiertos siguen igual", older: (have, tap) => "Homebrew tiene la " + tap + ", anterior a la " + have + "; no se cambió nada, inténtalo más tarde", kept: (why) => "no se pasó a Homebrew (" + why + "); el programa que tenías sigue en marcha", app: "la app queda como está; Homebrew aún no la gestiona",
     unchecked: (why) => "no se pudo consultar la última versión (" + why + ")", current: (v) => v + " está al día", source: "se ejecuta desde el código fuente; actualízalo con git pull",
     serve: "un shikigami serve en marcha pasa a la versión nueva cuando no haya tareas en curso", failed: (exit) => "falló la actualización (salida del instalador: " + exit + "); el programa instalado no cambió",
     other: (bin, got) => "el instalador terminó, pero " + bin + " indica " + (got || "nada"), done: (v) => "actualizado a " + v,
-    busy: "ya hay otra actualización en marcha; esperando a que termine", still: "la otra actualización aún no ha terminado; inténtalo más tarde", on: "a partir de ahora se actualiza por su cuenta", off: "ya no se actualiza por su cuenta; ejecuta shikigami upgrade cuando quieras una versión nueva", usage: "uso: shikigami upgrade [--check | --json | --auto on|off]",
+    busy: "ya hay otra actualización en marcha; esperando a que termine", still: "la otra actualización aún no ha terminado; inténtalo más tarde", on: "a partir de ahora se actualiza por su cuenta", off: "ya no se actualiza por su cuenta; ejecuta shikigami upgrade cuando quieras una versión nueva", usage: "uso: shikigami upgrade [--check | --json | --auto on|off | --brew]",
   },
 };
 
@@ -89,8 +100,10 @@ export async function fetchLatest(env: Env = process.env, timeoutMs = 6000): Pro
   } finally { clearTimeout(timer); }
 }
 
-/** The installed binary to replace; null when running from source under bun (upgrade with git pull). */
+/** The installed binary to replace; null when running from source under bun (upgrade with git pull). For Homebrew it is the link that stays. */
 export function installedBinary(execPath = process.execPath): string | null {
+  const b = brewed(execPath);
+  if (b) return b.bin;
   let p = execPath;
   try { p = realpathSync(execPath); } catch {}
   return /^bun(\.exe)?$/i.test(basename(p)) ? null : p;
@@ -139,6 +152,8 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
     // Whoever had the lock may have installed it already.
     const there = parseVersion(versionOf(bin, env));
     if (there && compareVersions(there, lat!) >= 0) { log(NAME + " " + w.done(there.join("."))); return 0; }
+    const b = brewed(deps.execPath);
+    if (b) return withBrew(b, there ? there.join(".") : current, latestV!, { env, w, log, err });
     log(NAME + ": " + w.serve);
     log(`${NAME} ${current} -> ${latestV}`);
     const local = env[INSTALLER_ENV];
@@ -159,6 +174,86 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
   if (code === null) { err(NAME + ": " + w.still); return OTHER_RUNS; }
   if (code === 0) noteFound(env, { fails: 0, error: "", waits: 0 });
   return code;
+}
+
+// ---- Homebrew -------------------------------------------------------------------------------------------------
+
+interface Say { env: Env; w: Words; log: (s: string) => void; err: (s: string) => void }
+const quiet = (env: Env) => ({ ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" });
+/** The new version sees to the services and the skill, as after install.sh. */
+const takeOver = (bin: string, env: Env): boolean => spawnSync(bin, ["lark", "_refresh"], { stdio: ["ignore", "inherit", "inherit"], timeout: 10 * 60_000, windowsHide: true, env: quiet(env) }).status === 0;
+
+/** An upgrade by Homebrew, of this one package. OTHER_RUNS while the tap does not have the version yet. */
+function withBrew(b: Brewed, have: string, latest: string, { env, w, log, err }: Say): number {
+  if (!refreshTap(b, env)) { err(NAME + ": " + w.tap); return 2; }
+  const there = offered(b, env), v = there && parseVersion(there.version);
+  if (!there || !v) { err(NAME + ": " + w.tap); return 2; }
+  if (there.pinned) { log(NAME + ": " + w.pinned); return 0; }
+  if (compareVersions(parseVersion(have) ?? [0, 0, 0], v) >= 0) { log(NAME + ": " + w.later(latest)); return OTHER_RUNS; }
+  log(NAME + ": " + w.serve);
+  log(`${NAME} ${have} -> ${there.version}`);
+  const run = runBrew(b, ["upgrade", "--formula", FORMULA], env);
+  if (run.status !== 0 || versionOf(b.bin, env) !== there.version) { err(NAME + ": " + w.brewFailed(there.version)); return 2; }
+  takeOver(b.bin, env); // it says itself what did not start
+  runBrew(b, ["cleanup", FORMULA], env, false); // the old version goes only now that nothing starts from it
+  log(NAME + " " + w.done(there.version));
+  return 0;
+}
+
+/** `shikigami upgrade --brew`: from the installer's place to Homebrew. Until the new program has taken over, the old one can come back at any step. */
+export async function cmdToBrew(current: string, deps: UpgradeDeps & { app?: () => boolean } = {}): Promise<number> {
+  const env = deps.env ?? process.env, w = words[deps.lang ?? detectLang()];
+  const log = deps.log ?? ((s) => process.stdout.write(s + "\n")), err = deps.err ?? ((s) => process.stderr.write(s + "\n"));
+  if (brewed(deps.execPath)) { log(NAME + " " + w.already); return 0; }
+  const bin = installedBinary(deps.execPath), b = findBrew(env);
+  if (!bin) { err(NAME + ": " + w.source); return 2; }
+  if (!b || process.platform === "win32") { err(NAME + ": " + w.noBrew); return 2; }
+  const code = await alone(env, deps.wait ?? 10 * 60_000, () => log(NAME + ": " + w.busy), async () => {
+    const fail = (why: string) => { err(NAME + ": " + w.kept(why)); return 2; };
+    if (hasFormula(b)) { if (!refreshTap(b, env)) return fail(w.tap); runBrew(b, ["upgrade", "--formula", FORMULA], env); }
+    else if (runBrew(b, ["install", "--formula", FORMULA], env).status !== 0) return fail("brew install");
+    const got = versionOf(b.bin, env), v = parseVersion(got), have = parseVersion(versionOf(bin, env)) ?? parseVersion(current);
+    if (!v) return fail("shikigami --version");
+    if (have && compareVersions(v, have) < 0) { err(NAME + ": " + w.older(have.join("."), got)); return 2; }
+    // The place always holds a program that runs: the link comes in one step, and the old program stays beside it until the end.
+    const old = bin + ".before-brew", link = bin + ".to-brew";
+    try {
+      rmSync(old, { force: true }); rmSync(link, { force: true });
+      linkSync(bin, old);
+      symlinkSync(b.bin, link);
+      renameSync(link, bin);
+    } catch (e) { for (const f of [link, old]) try { rmSync(f, { force: true }); } catch { /* it does no harm */ } return fail(e instanceof Error ? e.message : String(e)); }
+    if (!takeOver(b.bin, env)) {
+      renameSync(old, bin);
+      takeOver(bin, { ...env, [MOVED_FROM]: b.bin });
+      return fail("shikigami lark _refresh");
+    }
+    try { rmSync(old, { force: true }); } catch { /* it does no harm */ }
+    log(NAME + ": " + w.moved(got));
+    if ((deps.app ?? (() => appPath() !== undefined))() && !hasCask(b) && runBrew(b, ["install", "--cask", "--adopt", CASK], env).status !== 0) log(NAME + ": " + w.app);
+    return 0;
+  });
+  if (code === null) { err(NAME + ": " + w.still); return OTHER_RUNS; }
+  return code;
+}
+
+const two: Record<Locale, (bin: string) => string> = {
+  en: (b) => "Shikigami is on this computer twice: this one, and " + b + " from Homebrew. To keep only that one, with settings and covered chats as they are: shikigami upgrade --brew. This is said only once.",
+  zh: (b) => "这台电脑上有两份式神：现在这份，和 Homebrew 装的 " + b + "。只留 Homebrew 那份就运行 shikigami upgrade --brew，设置和接管范围不变。这句话只说一次。",
+  ja: (b) => "このパソコンには式神が 2 つあります。今のものと、Homebrew の " + b + " です。Homebrew の方だけにするには shikigami upgrade --brew を実行してください。設定と対応範囲はそのままです。この案内は一度だけです。",
+  es: (b) => "Shikigami está dos veces en este ordenador: este y " + b + ", de Homebrew. Para quedarte solo con ese, sin cambiar ajustes ni chats cubiertos: shikigami upgrade --brew. Solo se dice una vez.",
+};
+/** Says once that there are two of them. Both keep themselves current, and the login item decides which one runs. */
+export function tellTwo(cmd: string | undefined, env: Env = process.env, execPath = process.execPath, say = (s: string) => { process.stderr.write(s + "\n"); }): void {
+  if (env.CI || env.SHIKIGAMI_NO_UPDATE_CHECK || cmd === undefined || cmd.startsWith("_") || ["serve", "once", "version", "help", "--version", "--help"].includes(cmd)) return;
+  try {
+    if (!installedBinary(execPath) || brewed(execPath)) return;
+    const b = findBrew(env), mark = join(shikigamiHome(env), "brew-offered");
+    if (!b || !hasFormula(b) || existsSync(mark)) return;
+    mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 });
+    writeFileSync(mark, new Date().toISOString() + "\n", { mode: 0o600 });
+    say(two[detectLang()](b.bin));
+  } catch { /* no reason to fail a command */ }
 }
 
 // ---- serve picks up an upgraded binary ------------------------------------------------------------------------

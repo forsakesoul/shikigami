@@ -41,6 +41,7 @@ type Text struct {
 	Round    Round
 	Board    Board
 	Dates    Dates
+	Tools    Tools
 	Notify   Notify
 	Calm     Calm
 	Away     Away
