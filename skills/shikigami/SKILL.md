@@ -62,7 +62,8 @@ Find an `oc_…` id with `lark-cli im +chat-search --query "<name>" --as user`. 
 On-call has to be set up once, on a Mac that stays awake: `shikigami lark oncall install`, run in a git checkout the
 user trusts. It starts on standby and answers nobody until a chat is covered. After that the user can do
 everything without you: send themselves `式神` or `Shikigami` in Lark and tap a reaction, or click the buttons in the on-call
-tab in Rex.
+tab in Rex. Somebody who uses WeChat and not Lark runs `shikigami lark oncall prepare` instead: it needs no account, and
+the Mac app tells them what needs them. `shikigami lark oncall apps` says which chat apps are installed and signed in.
 
 DingTalk, WeChat, Slack, Telegram and mail have `send`, `watch`, `status` and `stop` too: `shikigami dingtalk --help` and so on.
 

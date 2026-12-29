@@ -65,6 +65,7 @@ var ja = Text{
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa,
+	Apps:   appsJa,
 	Mail:   "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
 	NoMail: "待っているメールはありません", NoMailSub: "セッションに「メールで聞いて、返信が来たら続けて」\nなどと頼むと、ここに並びます",
 	NoSubject: "メール", MailStopped: "新着メールを確認していません。返信が届いてもセッションは再開しません。", MailStart: "確認を始める",
@@ -289,7 +290,7 @@ var ja = Text{
 		}
 		return "式神: " + state
 	},
-	Scenes: map[string]string{"normal": "通常", "paused": "一時停止中", "trial": "試し書き中", "offline": "Lark のログイン切れ", "failed": "サービスにつながらない", "loading": "読み込み中", "empty": "インストール直後"},
+	Scenes: map[string]string{"normal": "通常", "paused": "一時停止中", "trial": "試し書き中", "offline": "Lark のログイン切れ", "failed": "サービスにつながらない", "loading": "読み込み中", "empty": "インストール直後", "nolark": "WeChat のみ"},
 	ToChat: named("「%s」に送る内容:"),
 
 	Ago: func(d time.Duration) string {

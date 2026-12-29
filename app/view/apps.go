@@ -1,0 +1,142 @@
+package view
+
+import (
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
+)
+
+var appsGuide = map[desk.App]string{
+	desk.Lark: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md", desk.WeChat: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md",
+	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+}
+
+// noLark tells that Lark was never connected here.
+func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
+
+// appSection has the chat apps, with what is next for one that is not
+// connected.
+func (m *Model) appSection() {
+	t := m.T.Apps
+	ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
+		section(t.Title, func() {
+			ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+				between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
+				m.appRow(c.App)
+			})
+		})
+	})
+}
+
+// appName is what the user calls it, with a word for one that is new.
+func (m *Model) appName(app desk.App) string {
+	if app == desk.DingTalk {
+		return m.T.Net.Apps[string(app)] + m.T.Apps.Beta
+	}
+	return m.T.Net.Apps[string(app)]
+}
+
+func (m *Model) appRow(app desk.App) {
+	t := m.T.Apps
+	now := func() desk.Connection {
+		return find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
+	}
+	about := func() string {
+		c, x := now(), m.snap.Get()
+		switch {
+		case c.Connected && c.State == "signin":
+			if app != desk.Lark && c.How != "" {
+				return c.How
+			}
+			return t.SignedOut
+		case c.Connected && (app == desk.Lark && x.All || app == desk.WeChat && x.WeChatAll):
+			return t.OnAll
+		case c.Connected:
+			n := 0
+			for _, k := range x.Chats {
+				if k.App == app && k.State == desk.Covered {
+					n++
+				}
+			}
+			on := t.OnN(n)
+			if n == 0 {
+				on = t.On
+			}
+			if app == desk.DingTalk {
+				return dotted(on, t.DingTalkOn)
+			}
+			return on
+		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
+			return c.How
+		case c.State == "unclear":
+			return t.Unclear
+		case app == desk.WeChat:
+			return t.WeChatOff
+		case app == desk.DingTalk:
+			return t.DingTalkOff
+		}
+		return t.LarkOff
+	}
+	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, App: app}) } }
+	ui.Row().Style(row, s.Gap(12)).Children(func() {
+		ui.DynamicOn(func() bool { return now().Connected }, func(on bool) {
+			if on {
+				glyph(icons.Check, toneGood, 32)
+			} else {
+				glyph(icons.Plus, toneQuiet, 32)
+			}
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(m.appName(app)).Style(strong)
+			ui.Text(about).Style(small)
+		})
+		ui.DynamicOn(func() string {
+			c := now()
+			switch {
+			case c.Connected && c.State != "signin":
+				return ""
+			case c.Connected && app == desk.Lark:
+				return "retry"
+			case c.State == "missing" || c.State == "approval":
+				return "see"
+			case app == desk.Lark && c.State == "signin":
+				return "signin"
+			case app == desk.Lark && c.State == "ready":
+				return "connect"
+			}
+			return "again"
+		}, func(k string) {
+			label := m.T.Net.Apps[string(app)]
+			switch k {
+			case "retry":
+				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
+			case "see":
+				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide[app]) }).Label(t.See + " " + label)
+			case "signin":
+				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)
+			case "connect":
+				button(t.Connect, nil, primary, do(desk.Connect)).Label(t.Connect + " " + label).Disabled(m.locked)
+			case "again":
+				button(t.Again, nil, plain, do(desk.Connect)).Label(t.Again + " " + label).Disabled(m.locked)
+			}
+		})
+	})
+}
+
+// needsLark says in the place of something that it works only with Lark: it is
+// not empty, and nothing is broken.
+func (m *Model) needsLark(title, sub string) {
+	ui.Row().Style(card, s.Padding(16, 18), s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		glyph(icons.MessagesSquare, toneAccent, 40)
+		ui.Column().Style(s.Grow(1), s.Basis(300), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(heading)
+			ui.Text(sub).Style(small)
+		})
+		if !onPhone { // it is connected on the Mac
+			button(m.T.Apps.GoConnect, nil, plain, func() { m.Go(pageSettings) })
+		}
+	})
+}

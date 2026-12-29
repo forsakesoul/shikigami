@@ -38,6 +38,8 @@ func (w *webbing) sources() {
 		setting(m.T.KeepLearning, func() string {
 			l := at().Learning
 			switch {
+			case m.noLark():
+				return m.T.Apps.LearnOnly
 			case !l.On:
 				return m.T.LearnOff
 			case l.Total > 0:
@@ -47,7 +49,9 @@ func (w *webbing) sources() {
 			}
 			return m.T.Learned(m.ago(l.Last)())
 		}, func() {
-			m.toggle(m.T.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
+			ui.Show(func() bool { return !m.noLark() }, func() {
+				m.toggle(m.T.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
+			})
 		})
 		line()
 		setting(t.Book, t.BookSub, func() {})

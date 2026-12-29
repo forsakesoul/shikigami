@@ -33,7 +33,7 @@ const processes = (): { ProcessId: number; ParentProcessId: number; Name: string
   const r = ps("@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:ROOT) } | Select-Object ProcessId,ParentProcessId,Name,CommandLine) | ConvertTo-Json -Compress", { ROOT: root });
   const x = JSON.parse(r.stdout.trim() || "[]"); return Array.isArray(x) ? x : [x];
 };
-const local = <T>(k: string): T | null => { const db = new Database(join(home, "oncall", "desk.sqlite"), { readonly: true }); try { return JSON.parse((db.query("select v from local where k=?").get(k) as { v: string } | null)?.v ?? "null"); } finally { db.close(); } };
+const local = <T>(k: string): T | null => { const db = new Database(join(home, "oncall", "desk.sqlite"), { readonly: true }); try { db.exec("pragma busy_timeout=5000"); return JSON.parse((db.query("select v from local where k=?").get(k) as { v: string } | null)?.v ?? "null"); } finally { db.close(); } };
 const read = (f: string) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
 const chat = () => read(join(state, "chat.jsonl")).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const sent = () => chat().filter((m) => m.sender.id === "ou_owner0001").map((m) => m.content as string);

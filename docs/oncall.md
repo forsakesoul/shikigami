@@ -12,6 +12,8 @@ After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollam
 shikigami lark oncall install
 ```
 
+**WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami lark oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you; away from the Mac you hear nothing. To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami lark oncall apps` lists each chat app and whether it is installed and signed in.
+
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Windows
@@ -89,6 +91,8 @@ Switching to a tab in another Rex session needs Remote Control, in Rex Settings 
 The [app](../app/README.md) has the switches of the on-call tab in a window and in the menu bar. It is a second way in: the service and the tab work without it. It needs macOS 13. [Install it](../app/README.md#install-and-update) apart from `shikigami`; it then updates itself.
 
 The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON per line. Shikigami decides what needs your yes. It hands the app a question with an ID, and does nothing until the app returns that ID. The ID works once and for two minutes. It is void when anything else changes the coverage, when another question is asked, or when Shikigami is upgraded. The app also says which language it speaks, and what Shikigami tells it follows that; the on-call tab and Lark keep their own.
+
+**Settings > Chat apps** shows Lark and WeChat: whether each is connected and how many chats it covers. When Lark CLI is installed, one button signs in and the next click connects it. For what is missing it opens this page. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
