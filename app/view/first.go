@@ -169,9 +169,9 @@ func (m *Model) path(at string) {
 }
 
 func (m *Model) stepApp() {
-	t, risk := m.T.First, ui.NewSignal(false)
+	t, r := m.T.First, &risk{asked: ui.NewSignal(false), known: ui.NewSignal(false)}
 	titled(t.Which, t.WhichSub)
-	ui.Column().Style(card).Children(func() { m.appRows(risk) })
+	ui.Column().Style(card).Children(func() { m.appRows(r) })
 	open := func(app desk.App) func() bool {
 		return func() bool {
 			c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
@@ -179,9 +179,10 @@ func (m *Model) stepApp() {
 		}
 	}
 	ui.Show(open(desk.Lark), func() { hint(icons.Info, toneQuiet, t.Browser) })
-	ui.Show(open(desk.WeChat), func() {
+	wechat := open(desk.WeChat)
+	ui.Show(func() bool { return r.asked.Get() && wechat() }, func() {
 		hint(icons.CircleAlert, toneWait, t.Risk)
-		ui.Row().Style(s.Padding(0, 4)).Children(func() { ui.Checkbox(risk, t.RiskYes) })
+		ui.Row().Style(s.Padding(0, 4)).Children(func() { ui.Checkbox(r.known, t.RiskYes) })
 	})
 }
 
