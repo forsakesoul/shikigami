@@ -20,7 +20,7 @@ func (m *Model) notify() desk.Notify {
 // noNotices says that macOS shows none, wherever that matters.
 func (m *Model) noNotices() {
 	t := m.T.Notify
-	ui.Show(func() bool { return !m.notify().Allowed }, func() {
+	ui.Show(func() bool { n := m.notify(); return !n.Allowed && n.Decide != desk.OnIsland }, func() {
 		ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.NoShrink(true)).Children(func() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -40,8 +40,12 @@ func (m *Model) noticeSection() {
 		section(t.Title, func() {
 			set := func(what, value string) { m.Do(desk.Action{Do: desk.NoticeSet, ID: what, Text: value}) }
 			kind := func(id, title, about string, is func(desk.Notify) desk.How) {
+				ways := []string{string(desk.OnIsland), string(desk.Banner), string(desk.List), string(desk.Never)}
+				if id == "fyi" {
+					ways = ways[1:] // it can wait
+				}
 				setting(title, about, func() {
-					m.pick(title, []string{string(desk.Banner), string(desk.List), string(desk.Never)}, 150, func() string { return string(is(m.notify())) },
+					m.pick(title, ways, 150, func() string { return string(is(m.notify())) },
 						func(v string) string { return t.How[desk.How(v)] }, func(v string) { set(id, v) })
 				})
 				line()

@@ -126,6 +126,11 @@ type Ask struct {
 	Left bool
 	// Calm: a question without hurry. It is answered with Reply.
 	Calm bool
+	// Once: one yes is enough where all of Text shows. The service decides
+	// that, and again when the yes comes.
+	Once bool
+	// Final is what of it cannot be undone, in the session's words.
+	Final string
 }
 
 // Rule is what a tag does to messages for the people who have it.
@@ -396,10 +401,12 @@ const (
 	Direct   Verb = "direct"
 	Reopen   Verb = "reopen"
 
-	Agree  Verb = "agree"
-	Refuse Verb = "refuse"
-	Later  Verb = "later" // asks again in the morning
-	Reply  Verb = "reply" // answers a Calm one with Text
+	Agree Verb = "agree"
+	// AgreeOnce agrees without a second question to an Ask with Once.
+	AgreeOnce Verb = "agree-once"
+	Refuse    Verb = "refuse"
+	Later     Verb = "later" // asks again in the morning
+	Reply     Verb = "reply" // answers a Calm one with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"

@@ -15,7 +15,7 @@ autoCleanupTempDirs();
 
 const ME = "ou_me", A = "claude-aaaa0001", B = "claude-bbbb0002", SEC = 1_000, MIN = 60 * SEC, HOUR = 60 * MIN;
 const SMALL = "把测试环境重启一次，约 1 分钟，可以撤回";
-type Shown = { id: string; title: string; text: string; list: boolean; sound: boolean; group?: string; image?: string; buttons?: boolean };
+type Shown = { id: string; title: string; text: string; list: boolean; sound: boolean; island?: boolean; group?: string; image?: string; buttons?: boolean };
 let desk: Desk, n: Notices, now: number, here: boolean, lark: boolean, dark: boolean, stopped: boolean, sent: { text: string; key: string }[], said: { event: string; notice?: Shown; ids?: string[] }[], ran: string[][];
 const shown = () => said.filter((m) => m.event === "notify").map((m) => m.notice!), gone = () => said.flatMap((m) => m.ids ?? []);
 const make = (dir: string) => {
@@ -351,4 +351,52 @@ test("the app: a click opens what it is about, and only our app gets to act", as
   expect((await act("nt-yes", { id: "ask:" + a.id })).ok).toEqual({});
   expect(await act("nt-no", { id: "ask:" + a.id })).toMatchObject({ error: "gone" });
   amend(desk, "nothing", { seen: true });
+});
+
+test("the island takes what cannot go on without the user, and the app says so without a word about macOS", async () => {
+  await ask(desk, A, SMALL, now);
+  await tell(desk, "没发出去", { id: "f", tier: "fault", title: "小林" });
+  await tell(desk, "值班停了", { id: "stopped", tier: "fault", title: "值班停了" });
+  stopped = true;
+  await n.look();
+  expect(shown().map((x) => [x.id.split(":")[0], x.island === true])).toEqual([["ask", true], ["f", false], ["stopped", true]]);
+  n.told("f", "denied"); n.told("stopped", "island"); n.told(shown()[0]!.id, "island");
+  expect(n.view().allowed).toBe(false);
+  expect(notices(desk).filter((x) => x.shown).length).toBe(2);
+});
+
+test("the island is a choice, and not one for what only informs", async () => {
+  expect(choose(desk, "decide", "banner")).toBe(true);
+  expect(choose(desk, "fyi", "island")).toBe(false);
+  await ask(desk, A, SMALL, now);
+  await n.look();
+  expect(shown()).toHaveLength(1);
+  expect(shown()[0]!.island).toBeUndefined();
+  expect(choose(desk, "decide", "island")).toBe(true);
+  expect(choice(desk).decide).toBe("island");
+});
+
+test("one yes on the island: only at this Mac, unlocked, signed, and for what is small and shows whole", async () => {
+  let may = true, screen = "";
+  const s = new AppSession(desk, { now: () => now, mayAct: async () => may, run: async (...c) => (c[0] === "ocs" ? "" : screen), running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => ({}) as never });
+  const yes = (id: string) => s.handle(JSON.stringify({ id: 1, do: "act", act: { do: "agree-once", id } })) as Promise<{ ok?: object; error?: string }>;
+  const small = await ask(desk, A, SMALL, now), grave = await ask(desk, A, "清掉旧数据", now, undefined, { final: "删了就找不回来" });
+  expect(await yes(small.id)).toMatchObject({ error: "unknown" }); // a phone
+  s.notices = n;
+  await s.handle(JSON.stringify({ id: 1, do: "hello", protocol: 1, people: true }));
+  const asks = (s.state() as { asks: { id: string; once?: boolean; final?: string }[] }).asks;
+  expect(asks.find((x) => x.id === small.id)).toMatchObject({ once: true });
+  expect(asks.find((x) => x.id === grave.id)).toMatchObject({ final: "删了就找不回来" });
+  expect(asks.find((x) => x.id === grave.id)!.once).toBeUndefined();
+  may = false;
+  expect(await yes(small.id)).toMatchObject({ error: "readonly" });
+  may = true;
+  screen = "<key>CGSSessionScreenIsLocked</key><true/>";
+  expect(await yes(small.id)).toMatchObject({ error: "failed" });
+  screen = "";
+  expect(await yes(grave.id)).toMatchObject({ error: "expired" });
+  expect(openAsks(desk)).toHaveLength(2);
+  expect((await yes(small.id)).ok).toEqual({});
+  expect(openAsks(desk).map((x) => x.id)).toEqual([grave.id]);
+  expect(await yes(small.id)).toMatchObject({ error: "gone" });
 });

@@ -318,11 +318,19 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 
 | | On the Mac | When you are away |
 | --- | --- | --- |
-| **Your decision**: a session waits for a yes | comes up with a sound, and is taken away once you answered | Lark |
+| **Your decision**: a session waits for a yes | on the island, with a sound, until you answered | Lark |
 | **Something broke**: on-call stopped, a sign-in expired, a message did not go out, a Douyin account has to sign in again, a reply came for a session that is closed | comes up with a sound, once, and is taken away when it works again | Lark |
 | **For your information**: somebody answered, a follow-up ended, a session went on with a group you had paused | only in Notification Center, without a sound | nothing |
 
-- **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
+**The island.** What cannot go on without you opens at the top of the screen, around the notch if there is one: a request, a session that its permission check stopped, and on-call itself when it does not run. After eight seconds only a small mark with the number stays, for as long as something waits; point at it to open it again. Whatever nobody answered opens again after ten minutes and after another hour, not more often.
+
+- It never takes the keyboard. While it is open it covers the middle of the menu bar.
+- **One click agrees** only to what is small, can be undone and shows whole, by the same rule as on a notification. Everything else opens the whole text first, and its yes works once you are at the end of it.
+- It shows nothing on a locked screen. During a film, a talk or screen sharing no card opens; next to a notch the number stays. New cards wait during the quiet hours, unless a session asks you something while you are at the Mac.
+- With several displays it is on the one you work on. Over a window that fills a screen without a notch, the mark is a thin line.
+- Other faults come as notifications. So does everything while the screen is locked, or if you choose that under **Settings > Notifications**. The same thing never comes both ways at once.
+
+- **A click** on a notification opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
 - macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
 - Questions without hurry never make a notification, see below.

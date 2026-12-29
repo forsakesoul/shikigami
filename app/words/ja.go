@@ -60,7 +60,7 @@ var ja = Text{
 	Board:  boardJa,
 	Dates:  datesJa,
 	Notify: notifyJa,
-	Calm:   calmJa,
+	Calm:   calmJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa,

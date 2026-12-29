@@ -32,6 +32,9 @@ func (a *app) notices() {
 		Show: func(n desk.Notice) { mygo.RunOnMain(func() { a.notify(n) }) },
 		Take: func(ids []string) {
 			mygo.RunOnMain(func() {
+				if a.isle != nil {
+					a.isle.Take(ids)
+				}
 				for _, id := range ids {
 					mygo.NewNotification(mygo.NotificationOptions{ID: ours + id}).Close()
 				}
@@ -58,6 +61,12 @@ func (a *app) notices() {
 const identifier = "com.leeguooooo.shikigami.app"
 
 func (a *app) notify(n desk.Notice) {
+	if a.onIsland(n) {
+		return
+	}
+	if n.Island && a.isle != nil && a.isle.Film() {
+		n.List = true // without a word while a film or a talk is on
+	}
 	o := mygo.NotificationOptions{ID: ours + n.ID, Title: n.Title, Body: n.Text, Silent: !n.Sound, Group: n.Group}
 	if n.List {
 		o.Level = mygo.NotificationPassive

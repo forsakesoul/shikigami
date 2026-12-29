@@ -64,7 +64,7 @@ var zh = Text{
 	Board:  boardZh,
 	Dates:  datesZh,
 	Notify: notifyZh,
-	Calm:   calmZh,
+	Calm:   calmZh, Island: islandZh,
 	Daily:  dailyZh,
 	Year:   yearZh,
 	Update: updateZh,

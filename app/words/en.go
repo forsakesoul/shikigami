@@ -73,7 +73,7 @@ var en = Text{
 	Board:  boardEn,
 	Dates:  datesEn,
 	Notify: notifyEn,
-	Calm:   calmEn,
+	Calm:   calmEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn,

@@ -65,7 +65,7 @@ var es = Text{
 	Board:  boardEs,
 	Dates:  datesEs,
 	Notify: notifyEs,
-	Calm:   calmEs,
+	Calm:   calmEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,
 	Update: updateEs,

@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -22,6 +23,8 @@ func init() {
 	if v := os.Getenv("SHIKIGAMI_SIZE"); v != "" {
 		_, _ = fmt.Sscanf(v, "%dx%d", &size[0], &size[1])
 	}
+	islandSoon = os.Getenv("SHIKIGAMI_ISLAND") != ""
+	islandOn, _ = strconv.Atoi(os.Getenv("SHIKIGAMI_ISLAND"))
 	if os.Getenv("SHIKIGAMI_PANEL") != "" {
 		// Nothing but a click on the icon opens the panel otherwise.
 		panelSoon = func(a *app) {

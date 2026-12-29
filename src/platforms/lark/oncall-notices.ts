@@ -6,7 +6,7 @@ import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 
 /** So many requests that wait make one notification, with this ID. */
-const MANY = 3, ASKS = "asks", TRIAL = "trial";
+const MANY = 3, ASKS = "asks", TRIAL = "trial", STOPPED = "stopped";
 /** The service has to be away for so many looks in a row, of a second each. */
 const GONE = 120;
 /** The number the common notification says; null while each has its own. */
@@ -74,32 +74,34 @@ export class Notices {
         desk.set(COUNT, waiting.length);
         const names = [...new Set(waiting.map((x) => deps.name(x.a.owner)))];
         // Once it was opened it does not come back only because one was answered.
-        if (fresh.length > 0 || waiting.some((x) => !x.n.seen)) this.put(ASKS, w.asks(waiting.length), (await locked()) ? "" : plain(names.join(l === "zh" || l === "ja" ? "、" : ", ")), { list: how.decide === "list", sound: fresh.length > 0 });
+        if (fresh.length > 0 || waiting.some((x) => !x.n.seen)) this.put(ASKS, w.asks(waiting.length), (await locked()) ? "" : plain(names.join(l === "zh" || l === "ja" ? "、" : ", ")), { list: how.decide === "list", island: how.decide === "island", sound: fresh.length > 0 });
       }
     } else for (const { n, a } of fresh) {
       const t = noticeText(a, deps.name(a.owner), l), who = deps.person(a), bare = await locked();
       amend(desk, n.id, { sent: now });
-      this.put(n.id, bare ? w.asks(1) : t.title, bare ? "" : t.text, { list: how.decide === "list", sound: true, group: a.owner, who: bare ? undefined : who, buttons: !bare && yesAtOnce(a) });
+      this.put(n.id, bare ? w.asks(1) : t.title, bare ? "" : t.text, { list: how.decide === "list", island: how.decide === "island", sound: true, group: a.owner, who: bare ? undefined : who, buttons: !bare && yesAtOnce(a) });
     }
     for (const n of rest) {
       if (n.id !== TRIAL && how[n.tier] === "off") { forgetNotice(desk, n.id); continue; }
       const bare = await locked(), list = n.id !== TRIAL && how[n.tier] === "list";
       if (bare && n.tier === "fyi") continue; // it can wait until the user is back
       amend(desk, n.id, { sent: now });
-      this.put(n.id, bare ? w.look : plain(n.title, 60), bare ? "" : plain(n.body ?? n.text, 120), { list, sound: !list && !asleep(now, desk), group: n.group, who: bare ? undefined : n.who });
+      this.put(n.id, bare ? w.look : plain(n.title, 60), bare ? "" : plain(n.body ?? n.text, 120), { list, island: n.id === TRIAL ? how.decide === "island" : n.id === STOPPED && how.fault === "island", sound: !list && !asleep(now, desk), group: n.group, who: bare ? undefined : n.who });
     }
     if (away.length > 0) deps.say({ event: "unnotify", ids: away });
   }
-  private put(id: string, title: string, text: string, more: { list: boolean; sound: boolean; group?: string; who?: string; buttons?: boolean }): void {
-    const { list, sound, group, who, buttons } = more, face = who === undefined ? undefined : this.deps.face(who);
-    this.deps.say({ event: "notify", notice: { id, title, text, list, sound: sound && !list, ...(group ? { group } : {}), ...(face ? { image: face } : {}), ...(buttons ? { buttons: true } : {}) } });
+  private put(id: string, title: string, text: string, more: { list: boolean; island?: boolean; sound: boolean; group?: string; who?: string; buttons?: boolean }): void {
+    const { list, island, sound, group, who, buttons } = more, face = who === undefined ? undefined : this.deps.face(who);
+    this.deps.say({ event: "notify", notice: { id, title, text, list, sound: sound && !list, ...(island ? { island } : {}), ...(group ? { group } : {}), ...(face ? { image: face } : {}), ...(buttons ? { buttons: true } : {}) } });
   }
   /** What the app says became of one. */
   told(id: unknown, how: unknown): void {
-    if (typeof id !== "string" || (how !== "shown" && how !== "denied" && how !== "failed")) return;
+    if (typeof id !== "string" || (how !== "shown" && how !== "island" && how !== "denied" && how !== "failed")) return;
     const { desk } = this, at = this.deps.now();
-    if (how !== "failed") desk.set("notify-allowed", how === "shown");
-    for (const n of id === ASKS ? notices(desk).filter((x) => x.merged && !x.shown) : [noticeOf(desk, id)]) if (n) amend(desk, n.id, how === "shown" ? { shown: at, failed: undefined } : { failed: how });
+    // The island is a window of the app: macOS has no say in it, and tells nothing about notifications by it.
+    if (how === "shown" || how === "denied") desk.set("notify-allowed", how === "shown");
+    const seen = how === "shown" || how === "island";
+    for (const n of id === ASKS ? notices(desk).filter((x) => x.merged && !x.shown) : [noticeOf(desk, id)]) if (n) amend(desk, n.id, seen ? { shown: at, failed: undefined } : { failed: how });
   }
   /** The user clicked one: what to open. */
   opened(id: string): Where {
