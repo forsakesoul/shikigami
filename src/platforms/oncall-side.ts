@@ -178,7 +178,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
   }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
-  readonly hears: boolean = true;
+  abstract readonly hears: boolean;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {

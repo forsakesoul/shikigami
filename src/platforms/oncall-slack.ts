@@ -342,6 +342,7 @@ const next = (r: Json): string => (isObject(r.response_metadata) ? text(r.respon
 
 export class SlackDesk extends TalkDesk<SlackApi> {
   override app = "slack" as const;
+  readonly hears = true;
   protected platform = SLACK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check Slack", named: /(整个|全部|所有|全|all\s+)?\s*slack$/i };
   constructor(api: SlackApi, dir = join(home(), "slack"), listen?: Listen) { super(api, dir, listen); }

@@ -230,6 +230,8 @@ export class DingtalkApi extends TalkApi {
 
 export class DingtalkDesk extends TalkDesk<DingtalkApi> {
   override app = "dingtalk" as const;
+  /** Off until the record of dws tells what it sent: a session can leave out the sign that a program wrote. ownChat() reads already. */
+  readonly hears = false;
   protected platform = DINGTALK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check dws", named: /(整个|全部|所有|全|all\s+)?\s*(?:钉钉|dingtalk)$/i };
   constructor(api: DingtalkApi, dir = join(home(), "dingtalk"), listen?: Listen) { super(api, dir, listen); }

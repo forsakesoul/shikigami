@@ -18,7 +18,7 @@ autoCleanupTempDirs();
 
 const NOON = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001", before = process.env.OCS_HOME;
 type Row = { id: number; at: number; text: string; ai: boolean };
-let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broken: boolean, readable: boolean;
+let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broken: boolean, readable: boolean, asShipped: boolean;
 const add = (text: string, ai = false) => { rows.push({ id: rows.length + 1, at: Date.now(), text, ai }); return rows.length; };
 const value = (args: readonly string[], flag: string) => args.find((a) => a.startsWith(flag + "="))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1]!;
 const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
@@ -50,13 +50,13 @@ const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }
   }, () => ({ team: "T01", user: "U0ME00001", print: "p" }) as never), join(tempDir("own-"), "slack")) },
 };
 const ts = (r: Row) => (r.at / 1000).toFixed(3) + String(r.id).padStart(3, "0");
-/** Where an answer counts. */
+/** Where an answer can be read. DingTalk has it switched off for now; its tests switch it on. */
 const HEARS = Object.keys(MAKE).filter((a) => a !== "wechat") as (keyof typeof MAKE)[];
 const APPS = Object.keys(MAKE) as (keyof typeof MAKE)[];
 beforeEach(() => {
   setSystemTime(NOON);
   process.env.OCS_HOME = tempDir("own-ocs-");
-  rows = []; here = false; reads = 0; broken = false; readable = true;
+  rows = []; asShipped = false; here = false; reads = 0; broken = false; readable = true;
   main = new Desk(undefined, tempDir("own-main-"));
   main.api.identity = () => { throw Error("Lark was asked"); };
   main.api.get = async () => { throw Error("Lark was asked"); };
@@ -72,6 +72,7 @@ const use = (app: keyof typeof MAKE, inUse = true) => {
   side.set("plan", { owner, epoch: "e", allSince: inUse ? 1 : 0, targets: {}, excluded: [] });
   if (!inUse) { side.set("trial", true); side.set("untried", true); }
   (side.api as { owner: string }).owner = owner;
+  if (HEARS.includes(app) && !asShipped) Object.assign(side, { hears: true });
   main.others.push(side);
 };
 const pass = async (ms = 61_000) => { setSystemTime(Date.now() + ms); await ownRound(main); };
@@ -224,8 +225,9 @@ for (const app of HEARS) test(app + ": the user can note there what to ask later
   await pass(); await pass();
   expect(rows).toHaveLength(4);
 });
-test("in WeChat, where a session's words look like the user's, nothing counts and nothing is read", async () => {
-  use("wechat");
+for (const app of ["wechat", "dingtalk"] as const) test(app + ": as shipped it only tells, because a session's words may look like the user's: nothing counts and nothing is read", async () => {
+  asShipped = true;
+  use(app);
   const a = await request("Rename the draft page");
   await pass();
   expect(last()).toContain("Replies here do not count");
@@ -233,13 +235,15 @@ test("in WeChat, where a session's words look like the user's, nothing counts an
   add("yes"); add("yes #1");
   await pass(); await pass();
   expect(state(a).state).toBe("open");
-  expect(rows).toHaveLength(3);
+  expect([rows.length, reads]).toEqual([3, 0]);
+  expect(await userWords(main, NOON)).toBeUndefined();
 });
 test("an app where the user can answer comes first", async () => {
+  asShipped = true;
   use("wechat");
   const wechat = side;
-  use("dingtalk");
-  expect(await toUser(main, "hello")).toBe("dingtalk");
+  use("slack");
+  expect(await toUser(main, "hello")).toBe("slack");
   wechat.db.close();
 });
 test("where replies cannot be read back, the message says where to answer", async () => {

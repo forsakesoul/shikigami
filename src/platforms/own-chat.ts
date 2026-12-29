@@ -23,7 +23,7 @@ export interface OwnChat {
   read?(since: number): Promise<OwnWord[]>;
 }
 /** A desk that can say where that is; null: the app cannot write to the user. */
-export type WithOwn = { own(): Promise<OwnChat | null>; /** Can the user answer there? An app where they can is taken first. */ readonly hears: boolean };
+export type WithOwn = { own(): Promise<OwnChat | null>; /** Do words there count as the user's? Only where nothing a session can do looks the same. Such an app is taken first. */ readonly hears: boolean };
 type Side = Exclude<ChatApp, "lark">;
 
 const MAC_MS = 5 * 60_000, BETWEEN_MS = 10 * 60_000, AGAIN_MS = 60_000, TRIES = 5, AT_ONCE = 5, OLD_MS = 12 * 3_600_000, READ_MS = 15_000, NOTES_MS = 60_000, NOTES_BACK_MS = 60 * 60_000, HEARD = 100;
@@ -55,7 +55,10 @@ export const answerable = (a: Ask): boolean =>
 
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
 const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (d.get<string[]>("held-chats") ?? []).length > 0 || d.rooms().length > 0); };
-const ownOf = async (d: Desk): Promise<OwnChat | null> => (await (d as Desk & Partial<WithOwn>).own?.().catch(() => null)) ?? null;
+const ownOf = async (d: Desk): Promise<OwnChat | null> => {
+  const own = d as Desk & Partial<WithOwn>, chat = (await own.own?.().catch(() => null)) ?? null;
+  return chat && !own.hears ? { send: chat.send } : chat;
+};
 /** The apps in use, those first where the user can answer. */
 const inUse = (main: Desk): Desk[] => main.others.filter(used).sort((a, b) => Number((b as Desk & Partial<WithOwn>).hears === true) - Number((a as Desk & Partial<WithOwn>).hears === true));
 /** The first of them that works and can write to the user. */
