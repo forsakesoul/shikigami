@@ -20,7 +20,7 @@ Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and sen
 
 A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
-You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`: without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
+You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe` ([download](https://github.com/leeguooooo/stop-slop-zh/releases/latest) the Windows package and put it on your PATH): without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami lark oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
