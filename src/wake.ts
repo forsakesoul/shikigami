@@ -542,6 +542,8 @@ export interface PollDeps {
   full?: boolean;
   /** Which quiet chats can be left out because nothing came there. */
   activity?: Activity;
+  /** Something else says when a chat has news, and it has had none since this read. */
+  rest?: (chat: string, read: number) => boolean;
   allowWatch?: (state:WakeState,watch:Watch,message:Message,ids:PollDeps["selfIds"])=>boolean;
   /** Which sessions run; `need`: the addresses that matter. Without it every sender counts as running. */
   roster?: (need: readonly string[]) => Promise<Roster>;
@@ -877,7 +879,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   // The list of chats may say that nothing came. It says nothing about threads: a chat with one is read as before.
   const listed = (watches: Watch[]) => watches.every((w) => w.as === "user" && w.thread === null && w.aside === undefined);
   const readAt = (key: string, watches: Watch[]) => { const read = snapshot.polled[key] ?? 0; return listed(watches) ? deps.activity?.quietAt(watches[0]!.chat, read) ?? read : read; };
-  const waiting = () => new Set([...groups].filter(([key, watches]) => canWait(now(), heard(key, watches), readAt(key, watches))).map(([key]) => key));
+  // A watch or a message that is newer than the last read needs one more.
+  const covered = (key: string, watches: Watch[]) => { const read = snapshot.polled[key]; return read !== undefined && listed(watches) && heard(key, watches) <= read && deps.rest?.(watches[0]!.chat, read) === true; };
+  const waiting = () => new Set([...groups].filter(([key, watches]) => canWait(now(), heard(key, watches), readAt(key, watches)) || covered(key, watches)).map(([key]) => key));
   let rests = waiting();
   if (deps.activity && [...groups].some(([key, watches]) => !rests.has(key) && listed(watches) && isQuiet(now(), heard(key, watches)))) {
     await deps.activity.look(deps.run, now());
