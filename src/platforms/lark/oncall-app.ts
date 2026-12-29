@@ -8,6 +8,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { version } from "../../../package.json";
 import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
+import { ensureKeeper } from "../../sessions/put-away.ts";
+import { changePuts, readPuts } from "../../sessions/put-state.ts";
 import type { Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
@@ -77,7 +79,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -389,6 +391,7 @@ export class AppSession {
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
@@ -610,8 +613,9 @@ export class AppSession {
     const s = this.deps.sessions();
     s.refresh();
     const { items, hidden, reading } = await s.list(query, all);
-    return { hidden, reading, more: Math.max(0, items.length - LISTED), items: items.slice(0, LISTED).map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
-      pinned: p.pinned, missing: p.missing, ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
+    const put = readPuts(process.env);
+    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more: Math.max(0, items.length - LISTED), items: items.slice(0, LISTED).map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
+      pinned: p.pinned, missing: p.missing, ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
   }
 
   private done(): void { this.deps.touched(); this.changed(); }
@@ -1052,7 +1056,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
   every(PUSH_MS, () => { if (process.ppid !== parent || self() !== began) process.exit(0); push(); });
-  if (!trying) every(60_000, () => keepCurrent());
+  if (!trying) every(60_000, () => { keepCurrent(); ensureKeeper(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
   every(ROSTER_MS, () => greeted && s.lookAtSessions());
@@ -1060,7 +1064,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   let ran = "";
   every(RUN_MS, () => {
     if (past === undefined) return;
-    const next = running(sys).map((r) => r.id + r.busy + r.waits + r.background).sort().join() + past.reading();
+    const next = running(sys).map((r) => r.id + r.busy + r.waits + r.background + (r.put !== undefined)).sort().join() + past.reading();
     if (next !== ran) { ran = next; say({ event: "sessions" }); }
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());

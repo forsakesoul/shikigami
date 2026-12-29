@@ -38,6 +38,33 @@ A session is called what its Rex tab was called when it was last seen, else by i
 
 One that Claude Code's own permission check stopped is marked as waiting for you, with what it wants to do. It waits for your words in its tab.
 
+## Put away
+
+A session that only waits for a message keeps its memory. Shikigami can close such a session and open it again when a message comes. This is off at first. Switch it on in the app under Sessions, ask any agent session, or run:
+
+```sh
+shikigami put-away on               # after an hour without work; --after 90m for another time
+shikigami put-away off              # those already put away go on listening
+shikigami put-away status
+shikigami put-away now 5d9ec432     # this one, now
+```
+
+Its tab stays, with one line that says it is listening, and the lists show it as listening. A message from a chat or from another session opens it in the same tab, as the same conversation with the same options, and is handed over with the name of its sender. So does Return in the tab, or `shikigami open`. If it does not open you are told, and the message is kept.
+
+Only Claude Code sessions in Rex on this Mac are put away, and only when all of this can be told for sure:
+
+- It is idle: no work, no question to you, no command or subagent running, and it never set a timer.
+- Its input box is empty, and its tab is not the one in front.
+- No other session waits for it, and it waits for none.
+- You did not pin it, and messages did not open it three times in the last six hours.
+- It can be started again as it was: its options are known, and a new shell has the same Claude settings.
+
+When many messages come at once, two sessions open at a time, those where a person waits first. A message marked as information waits up to five minutes.
+
+After an hour the model's prompt cache is gone in any case, so the first answer reads the whole conversation again whether the session was put away or not.
+
+What is put away is in `~/.ocs/lark/put-away.json`; `put-away.log` beside it has one line for each time a session was put away or opened, without titles or messages.
+
 ## What is read and kept
 
 - The transcripts of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) are read and never changed or deleted.

@@ -7,7 +7,8 @@ import type { LarkMessage } from "./chat.ts";
 import { option, type Choice } from "../../choices.ts";
 import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
 import { selfCommand } from "../../idle.ts";
-import { canWait, dmWake } from "../../wake.ts";
+import { reaches } from "../../sessions/put-state.ts";
+import { canWait } from "../../wake.ts";
 import { verdict } from "./verdict.ts";
 import { ME } from "./card.ts";
 import { textHash } from "./sent-log.ts";
@@ -567,12 +568,12 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", a.owner, answerNote(a, lang(desk)));
     if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", other, answerNote(a, lang(desk)));
-    save(desk, { ...a, tries: (a.tries ?? 0) + 1, tried: at, told: out !== null && dmWake(out) !== "parked" });
+    save(desk, { ...a, tries: (a.tries ?? 0) + 1, tried: at, told: reaches(out, a.owner) });
   }
   // Questions without hurry are answered several at a time: one message for a session, not one each.
   for (const [owner, some] of calm) {
     const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", owner, some.map((a) => answerNote(a, lang(desk))).join("\n\n"));
-    for (const a of some) save(desk, { ...a, tries: (a.tries ?? 0) + 1, tried: at, told: out !== null && dmWake(out) !== "parked" });
+    for (const a of some) save(desk, { ...a, tries: (a.tries ?? 0) + 1, tried: at, told: reaches(out, owner) });
   }
 }
 

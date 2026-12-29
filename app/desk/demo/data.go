@@ -168,6 +168,7 @@ func threads(scene Scene, now time.Time, n names) []desk.Thread {
 		t("s12", n["s11"], "ledger", "ledger", 29*60),
 		t("s13", n["s13"], "starmap", "starmap", 4*day),
 	}
+	out[2].Listening = true
 	out[3].Chat, out[5].Pinned, out[6].Agent, out[8].Missing = n["c8"], true, "codex", true
 	return out
 }

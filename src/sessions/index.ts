@@ -12,10 +12,11 @@ import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
 import { MARK, readTabs, REX_APP, UNNAMED } from "../platforms/lark/tabs.ts";
 import { sessionAddress } from "./address.ts";
 import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
+import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
 
 /** A session that runs, and what it runs in. */
-export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; host: string }
+export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
 export type Where = { how: "shown" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
 /** `gone`: no such session. `moved`: its directory is gone. `args`: started with an option not known here.
  * `unsure`: cannot tell whether it runs. `blocked`: Rex does not let itself be controlled. */
@@ -66,14 +67,18 @@ export function running(deps: Deps): Running[] {
       if (id && !seen.has(id)) { seen.add(id); found.push({ id, agent: "codex", pid, cwd: "", busy: false }); }
     }
   }
+  const puts = new Map(listening(deps.env).filter((p) => p.holder > 0 && !found.some((f) => f.id === p.id)).map((p) => [p.holder, p]));
+  for (const p of puts.values()) found.push({ id: p.id, agent: "claude", pid: p.holder, cwd: p.dir, busy: false });
   if (found.length === 0) return [];
   const ps = deps.look("/bin/ps", "eww", "-o", "pid=,ppid=,tty=,command=", "-p", [...new Set(found.map((f) => f.pid))].join(","));
   if (ps === null) throw new Trouble("unsure");
   const by = new Map(ps.split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter((m) => m !== null).map((m) => [Number(m[1]), m]));
   return found.flatMap((f) => {
     const m = by.get(f.pid);
+    const put = puts.get(f.pid);
     // The note of one that crashed; its number may belong to another program by now.
-    if (m === undefined || !m[4]!.toLowerCase().includes(f.agent)) return [];
+    if (m === undefined || !m[4]!.toLowerCase().includes(put ? put.id : f.agent)) return [];
+    if (put?.id === f.id) return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: false, waits: false, background: false, ppid: Number(m[2]), tty: m[3]!, block: put.block, host: "", put }];
     // The environment comes after the arguments, and those can hold anything.
     const env = (name: string) => [...m[4]!.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
     const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("TERM_PROGRAM");
@@ -94,7 +99,7 @@ export function follows(env: NodeJS.ProcessEnv): Map<string, string> {
 }
 const addressOf = (p: { id: string; agent: Agent }) => sessionAddress(p.agent, p.id);
 
-export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; background: boolean; app: string; chat: string; project: string; missing: boolean }
+export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; background: boolean; /** Put away until a message comes. */ listening: boolean; app: string; chat: string; project: string; missing: boolean }
 
 export class Sessions {
   readonly history: History;
@@ -148,19 +153,19 @@ export class Sessions {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
     // How one was started can only be seen while it runs.
-    for (const l of live) if (l.agent === "claude" && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
+    for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
     const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
     const items = this.history.list(query).map((p): Shown => {
       const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
-      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !existsSync(p.dir) };
+      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !existsSync(p.dir) };
     });
     // Asked for by name it is shown, whatever it is.
     const shown = all || query.trim() !== "" ? items : items.filter((p) => p.worth || p.pinned || p.state !== "closed" || p.chat !== "");
     return { items: shown, hidden: items.length - shown.length, reading: this.reading() };
   }
 
-  private stopped(l: Running): { text: string; at: number } | undefined { return l.agent === "claude" && !l.busy ? this.history.blocked(l.id, this.deps.now()) : undefined; }
+  private stopped(l: Running): { text: string; at: number } | undefined { return l.agent === "claude" && !l.busy && !l.put ? this.history.blocked(l.id, this.deps.now()) : undefined; }
   /** The open sessions that Claude Code's own check stopped and that wait for the user's words in their tab. */
   blocked(): { id: string; title: string; text: string; at: number }[] {
     return running(this.deps).flatMap((l) => { const b = this.stopped(l), p = b && this.history.find(l.id)[0]; return p ? [{ id: l.id, title: p.title, ...b! }] : []; });
@@ -210,6 +215,7 @@ export class Sessions {
   /** `plain`: with the usual options, when those it had are not known here. `behind`: what the user looks at stays in front. */
   async open(ref: string, plain = false, behind = false): Promise<Where> {
     const p = this.one(ref), l = this.live(p);
+    if (l?.put) { if (!(await enter(l.put, this.deps.env, this.deps.run, this.deps.now()))) throw new Trouble("failed"); if (!behind) await this.show(l.put.block); return { how: "resumed" }; }
     if (l) return behind ? { how: "shown" } : this.visit(l);
     const path = this.history.path(p.id);
     if (path === undefined) throw new Trouble("gone", "Its transcript is gone");
@@ -269,7 +275,8 @@ export class Sessions {
   async close(ref: string): Promise<void> {
     const p = this.one(ref), l = running(this.deps).find((x) => x.id === p.id);
     if (l === undefined) return;
-    if (p.agent === "claude") { const s = await this.deps.start(l.pid); if (s?.id === p.id) this.history.remember(p.id, s.cwd, s.args); }
+    if (l.put) forgetPut(this.deps.env, p.id); // before it ends, so that nothing opens it again
+    if (p.agent === "claude" && !l.put) { const s = await this.deps.start(l.pid); if (s?.id === p.id) this.history.remember(p.id, s.cwd, s.args); }
     this.deps.kill(l.pid);
     for (let i = 0; running(this.deps).some((x) => x.id === p.id && x.pid === l.pid); i++) { if (i >= 40) throw new Trouble("failed", "It does not end"); await this.deps.sleep(250); }
     if (!l.block) return;
@@ -280,22 +287,22 @@ export class Sessions {
 }
 
 const en = {
-  none: "Nothing found.", hidden: (n: number) => n + " more are hidden: run by scripts, or hardly used. Search for them, or add --all.", older: (n: number) => "  … " + n + " older ones: add --all", state: { working: "working", idle: "open", closed: "" }, waits: "waits for you", denied: (x: string) => "Claude Code did not let it: " + x, background: "a command of it still runs", reading: "Reading the sessions on this Mac for the first time. This takes about a minute.",
+  none: "Nothing found.", hidden: (n: number) => n + " more are hidden: run by scripts, or hardly used. Search for them, or add --all.", older: (n: number) => "  … " + n + " older ones: add --all", state: { working: "working", idle: "open", closed: "", listening: "listening" }, waits: "waits for you", denied: (x: string) => "Claude Code did not let it: " + x, background: "a command of it still runs", reading: "Reading the sessions on this Mac for the first time. This takes about a minute.",
     shown: "Switched to its tab.", resumed: "Opened again, as the same conversation.", plain: " Its options were not known, so it has the usual ones.", elsewhere: (app: string, tty: string) => "It is already open in " + (app || "another program") + (tty ? " (" + tty + ")" : "") + ". It was not opened a second time.",
     gone: "No such session. Find it with: shikigami sessions <words>", moved: (d: string) => "Its directory is gone: " + (d || "unknown") + ". A session can only be opened where it was started.", args: "It was started with an option this version does not know. To open it with the usual options add --plain.",
     unsure: "Cannot tell whether it is open already, so it was not opened.", blocked: "It is open, but Rex does not let itself be switched. Turn on Remote Control in Rex: Settings > General > Client Info.", failed: "That did not work", pinned: "pinned", follows: (c: string) => (/^oc_/.test(c) ? "follows a chat" : "follows " + c), tabGone: "the tab is gone",
 };
 const TEXT: Record<Locale, typeof en> = {
   en,
-  zh: { none: "没有找到。", hidden: (n: number) => "还有 " + n + " 个没列出：脚本跑的，或者几乎没内容。搜得到，加 --all 也能看。", older: (n: number) => "  … 更早的 " + n + " 个，加 --all 看", state: { working: "正在干活", idle: "开着", closed: "" }, waits: "在等你", denied: (x: string) => "被 Claude Code 拦下：" + x, background: "还有命令在后台跑", reading: "第一次读这台 Mac 上的会话记录，大约一分钟。",
+  zh: { none: "没有找到。", hidden: (n: number) => "还有 " + n + " 个没列出：脚本跑的，或者几乎没内容。搜得到，加 --all 也能看。", older: (n: number) => "  … 更早的 " + n + " 个，加 --all 看", state: { working: "正在干活", idle: "开着", closed: "", listening: "监听中" }, waits: "在等你", denied: (x: string) => "被 Claude Code 拦下：" + x, background: "还有命令在后台跑", reading: "第一次读这台 Mac 上的会话记录，大约一分钟。",
     shown: "已经跳到它的标签。", resumed: "已经打开，接着原来的对话。", plain: "启动参数没有记录，用的是默认参数。", elsewhere: (app: string, tty: string) => "它已经开在" + (app ? " " + app + " 里" : "别的程序里") + (tty ? "（" + tty + "）" : "") + "，没有再开第二个。",
     gone: "没有这个会话。先查：shikigami sessions <词>", moved: (d: string) => "它的目录已经不在了：" + (d || "未知") + "。会话只能在原来的目录里打开。", args: "它启动时带了这个版本不认识的参数。要用默认参数打开，加 --plain。",
     unsure: "判断不了它是不是已经开着，所以没有打开。", blocked: "它开着，但 Rex 不让切换。请在 Rex 的 Settings > General > Client Info 打开 Remote Control。", failed: "没有成功", pinned: "置顶", follows: (c: string) => (/^oc_/.test(c) ? "跟进一个聊天" : "跟进「" + c + "」"), tabGone: "标签已经不在了" },
-  ja: { none: "見つかりません。", hidden: (n: number) => "ほかに " + n + " 件を表示していません（スクリプトが実行したもの、ほとんど使っていないもの）。検索するか --all を付けてください。", older: (n: number) => "  … 以前のもの " + n + " 件: --all を付けてください", state: { working: "作業中", idle: "開いています", closed: "" }, waits: "あなたの返答待ち", denied: (x: string) => "Claude Code に止められました: " + x, background: "コマンドが実行中", reading: "この Mac のセッションを初めて読み込んでいます。1 分ほどかかります。",
+  ja: { none: "見つかりません。", hidden: (n: number) => "ほかに " + n + " 件を表示していません（スクリプトが実行したもの、ほとんど使っていないもの）。検索するか --all を付けてください。", older: (n: number) => "  … 以前のもの " + n + " 件: --all を付けてください", state: { working: "作業中", idle: "開いています", closed: "", listening: "メッセージ待ち" }, waits: "あなたの返答待ち", denied: (x: string) => "Claude Code に止められました: " + x, background: "コマンドが実行中", reading: "この Mac のセッションを初めて読み込んでいます。1 分ほどかかります。",
     shown: "そのタブに切り替えました。", resumed: "同じ会話の続きとして開きました。", plain: " 起動オプションの記録がないため、標準のオプションを使いました。", elsewhere: (app: string, tty: string) => "すでに" + (app ? " " + app : "別のプログラム") + (tty ? "（" + tty + "）" : "") + " で開いています。二重には開いていません。",
     gone: "そのセッションはありません。検索: shikigami sessions <語句>", moved: (d: string) => "ディレクトリがなくなっています: " + (d || "不明") + "。セッションは開始した場所でしか開けません。", args: "このバージョンが知らないオプションで起動されていました。標準のオプションで開くには --plain を付けてください。",
     unsure: "すでに開いているか確認できないため、開いていません。", blocked: "開いていますが、Rex が外部からの切り替えを許可していません。Rex の Settings > General > Client Info で Remote Control をオンにしてください。", failed: "うまくいきませんでした", pinned: "固定", follows: (c: string) => (/^oc_/.test(c) ? "チャットを担当中" : "「" + c + "」を担当中"), tabGone: "タブがなくなっています" },
-  es: { none: "No se encontró nada.", hidden: (n: number) => "Hay " + n + " más sin mostrar: las ejecutó un script o apenas se usaron. Búscalas o añade --all.", older: (n: number) => "  … " + n + " más antiguas: añade --all", state: { working: "trabajando", idle: "abierta", closed: "" }, waits: "te espera", denied: (x: string) => "Claude Code no se lo permitió: " + x, background: "un comando sigue en marcha", reading: "Leyendo por primera vez las sesiones de este Mac. Tarda alrededor de un minuto.",
+  es: { none: "No se encontró nada.", hidden: (n: number) => "Hay " + n + " más sin mostrar: las ejecutó un script o apenas se usaron. Búscalas o añade --all.", older: (n: number) => "  … " + n + " más antiguas: añade --all", state: { working: "trabajando", idle: "abierta", closed: "", listening: "a la escucha" }, waits: "te espera", denied: (x: string) => "Claude Code no se lo permitió: " + x, background: "un comando sigue en marcha", reading: "Leyendo por primera vez las sesiones de este Mac. Tarda alrededor de un minuto.",
     shown: "Se cambió a su pestaña.", resumed: "Abierta de nuevo, con la misma conversación.", plain: " No se conocían sus opciones, así que lleva las habituales.", elsewhere: (app: string, tty: string) => "Ya está abierta en " + (app || "otro programa") + (tty ? " (" + tty + ")" : "") + ". No se abrió otra vez.",
     gone: "No existe esa sesión. Búscala con: shikigami sessions <palabras>", moved: (d: string) => "Su carpeta ya no está: " + (d || "desconocida") + ". Una sesión solo se puede abrir donde empezó.", args: "Se inició con una opción que esta versión no conoce. Para abrirla con las opciones habituales añade --plain.",
     unsure: "No se sabe si ya está abierta, así que no se abrió.", blocked: "Está abierta, pero Rex no deja que lo controlen. Activa Remote Control en Rex: Settings > General > Client Info.", failed: "No funcionó", pinned: "fijada", follows: (c: string) => (/^oc_/.test(c) ? "sigue un chat" : "sigue a " + c), tabGone: "la pestaña ya no está" },
@@ -334,7 +341,7 @@ export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang
     const recent = all || rest.length > 0 ? list.slice(0, all ? undefined : 30) : list.filter((p) => p.pinned || p.state !== "closed" || Date.now() - p.last < WEEK);
     if (recent.length === 0) continue;
     console.log(project);
-    for (const p of recent) console.log("  " + p.id.slice(0, 8) + "  " + new Date(p.last).toLocaleString("sv").slice(5, 16) + "  " + [p.title, p.agent === "codex" ? "Codex" : "", p.waits ? p.project : t.state[p.state], p.background ? t.background : "", p.pinned ? t.pinned : "", p.chat && t.follows(p.chat), p.denied && t.denied(p.denied.slice(0, 120))].filter(Boolean).join(" · "));
+    for (const p of recent) console.log("  " + p.id.slice(0, 8) + "  " + new Date(p.last).toLocaleString("sv").slice(5, 16) + "  " + [p.title, p.agent === "codex" ? "Codex" : "", p.waits ? p.project : p.listening ? t.state.listening : t.state[p.state], p.background ? t.background : "", p.pinned ? t.pinned : "", p.chat && t.follows(p.chat), p.denied && t.denied(p.denied.slice(0, 120))].filter(Boolean).join(" · "));
     if (list.length > recent.length) console.log(t.older(list.length - recent.length));
   }
   if (hidden > 0) console.log("\n" + t.hidden(hidden));

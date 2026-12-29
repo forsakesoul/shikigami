@@ -174,6 +174,9 @@ type Thread struct {
 	Denied string
 	// Background: its turn is over, and a command of it still runs.
 	Background bool
+	// Listening: it is put away, and a message opens it. The service calls such
+	// a session idle, for apps that do not know this.
+	Listening bool
 	// Missing: its directory is gone, and it can only be opened there.
 	Missing bool
 	// Command opens it by hand.
@@ -188,6 +191,14 @@ type History struct {
 	Hidden, More int
 	// Reading: the transcripts are still being read, and there will be more.
 	Reading bool
+	// PutAway is nil where the service cannot do it.
+	PutAway *PutAway
+}
+
+// PutAway closes sessions that only waited for so long, until a message comes.
+type PutAway struct {
+	On      bool
+	Minutes int
 }
 
 // Halted is an open session that the AI's own check stopped. Only what the user
@@ -489,6 +500,9 @@ const (
 	Close Verb = "close" // ends a session; it can be opened again
 	Pin   Verb = "pin"
 	Unpin Verb = "unpin"
+	// Sessions that only wait are put away, or stay open.
+	PutAwayOn  Verb = "pa-on"
+	PutAwayOff Verb = "pa-off"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it

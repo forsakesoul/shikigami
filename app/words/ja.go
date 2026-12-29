@@ -129,6 +129,10 @@ var ja = Text{
 		return fmt.Sprintf("%sが「%s」に送信しようとしています", who, chat)
 	},
 	Refuse: "却下", AgreeDots: "承認…", AskTomorrow: "明日の朝に確認", WaitForYou: "返答待ちのセッション", InBackground: "コマンドが実行中",
+	Listening: "メッセージ待ち", PutAway: "待つだけのセッションを閉じておく",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("Rex の Claude セッションは %d 分使わないと閉じてメモリを空けます。メッセージが届くと開きます", n)
+	},
 	AsksAgain: func(t time.Time) string { return since("ja", t) + " にもう一度確認" },
 	Look:      "要確認",
 
