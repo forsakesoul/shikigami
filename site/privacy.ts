@@ -66,7 +66,7 @@ export const privacyEn: Policy = {
   ],
 };
 
-export const privacyPage = (p: Policy, lang: string, home: string, other: string): string => `<!doctype html>
+export const privacyPage = (p: Policy, lang: string, home: string, other: string, pick: string): string => `<!doctype html>
 <html lang="${lang}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -82,7 +82,7 @@ h1{font-size:2rem;line-height:1.25;margin:2rem 0 .25rem}h2{font-size:1.25rem;mar
 a{color:inherit;text-underline-offset:.25em}ul{padding-left:1.2em;margin:0}li{margin:.5rem 0}small{opacity:.75}code{font-size:.9em}
 </style>
 <main>
-<nav><a href="${home}">${p.home}</a><a href="${other}">${p.other}</a></nav>
+<nav><a href="${home}">${p.home}</a><a href="${other}" onclick="${pick}">${p.other}</a></nav>
 <h1>${p.title.split(" · ")[0]}</h1>
 <small>${p.date}</small>
 <p>${p.lead}</p>

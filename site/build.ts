@@ -37,6 +37,8 @@ if (!js.success) throw new AggregateError(js.logs);
 await put("page.js", await js.outputs[0]!.text());
 await put("style.css", link(css));
 
+/** The link to the other language is remembered: worker.ts and the page for wrong addresses look at it. */
+const pick = (lang: string) => `document.cookie='lang=${lang};path=/;max-age=31536000;samesite=lax'`;
 const tabs = (names: string[]) => names.map((n, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === 0}">${n}</button>`).join("");
 const rows = (list: string[][]) => list.map(([a, b, c], i) => `<li><b>${a}</b><span>${b}</span><em${i === list.length - 1 ? ' class="you"' : ""}>${c}</em></li>`).join("");
 const table = (head: string[], list: string[][]) => `<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${list.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`;
@@ -51,7 +53,7 @@ for (const w of [zh, en]) {
     foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
   };
   const values: Record<string, unknown> = {
-    ...w, lang2: w === zh ? "zh" : "en", dailyAlt0: w.dailyAlt[0], dailyAlt1: w.dailyAlt[1], dailyAlt2: w.dailyAlt[2],
+    ...w, pick: pick(w === zh ? "en" : "zh"), lang2: w === zh ? "zh" : "en", dailyAlt0: w.dailyAlt[0], dailyAlt1: w.dailyAlt[1], dailyAlt2: w.dailyAlt[2],
     isleWait: w.isle.wait.replace("{n}", String(w.isle.asks.length)), isleMore: w.isle.more.replace("{n}", String(w.isle.asks.length - 1)), isleFrom: w.isle.asks[0]!.from, isleAgo: w.isle.asks[0]!.ago,
     isleAct: w.isle.act, isleText: w.isle.asks[0]!.text, isleNo: w.isle.no, isleYes: w.isle.yes, isleNames: w.isle.asks.map((a) => a.from).join(" · "), base: BASE, locale: w === zh ? "zh_CN" : "en_US", ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
     ld: JSON.stringify({ "@context": "https://schema.org", "@graph": [{
@@ -71,8 +73,8 @@ for (const w of [zh, en]) {
   });
   await Bun.write(`${dist}/${w.path}index.html`, link(html));
 }
-await Bun.write(dist + "/privacy/index.html", privacyPage(privacyZh, zh.lang, "../", "../en/privacy/"));
-await Bun.write(dist + "/en/privacy/index.html", privacyPage(privacyEn, en.lang, "../", "../../privacy/"));
+await Bun.write(dist + "/privacy/index.html", privacyPage(privacyZh, zh.lang, "../", "../en/privacy/", pick("en")));
+await Bun.write(dist + "/en/privacy/index.html", privacyPage(privacyEn, en.lang, "../", "../../privacy/", pick("zh")));
 const both = [zh, en].map((w) => `<xhtml:link rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}"/>`).join("");
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -85,7 +87,9 @@ ${[zh, en].map((w) => `<url><loc>${BASE}${w.path}</loc>${both}</url>`).join("\n"
 const KEY = "048a20ce8beb90ba10d36fca0a5cd469";
 await Bun.write(`${dist}/${KEY}.txt`, KEY);
 await Bun.write(dist + "/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${BASE}sitemap.xml\n`);
-await Bun.write(dist + "/404.html", `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>404 · Shikigami</title><body style="background:#050d2e;color:#fff6e3;font:18px/1.7 system-ui;display:grid;place-content:center;min-height:90vh;text-align:center"><p>这里没有东西。<a style="color:inherit" href="/">回首页</a></p><p lang="en">Nothing here. <a style="color:inherit" href="/en/">Home</a></p></body></html>`);
+// Both without a script. With one, only the language that was picked, or that the browser likes better.
+const other = `var l=(document.cookie.match(/(?:^|; )lang=(zh|en)/)||[])[1]||((navigator.languages||[navigator.language]).find(function(x){return/^(zh|en)\\b/i.test(x)})||"en").slice(0,2).toLowerCase();document.documentElement.lang=l=="zh"?"zh-CN":"en";document.getElementById(l=="zh"?"en":"zh").hidden=true`;
+await Bun.write(dist + "/404.html", `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>404 · Shikigami</title><body style="background:#050d2e;color:#fff6e3;font:18px/1.7 system-ui;display:grid;place-content:center;min-height:90vh;text-align:center"><p id="zh">这里没有东西。<a style="color:inherit" href="/">回首页</a></p><p id="en" lang="en">Nothing here. <a style="color:inherit" href="/en/">Home</a></p><script>${other}</script></body></html>`);
 
 // For language models: the same words as the page, without the page.
 const plain = (s: string) => s.replaceAll("<br>", " ").replace(/<a href="([^"]*)">(.*?)<\/a>/g, "[$2]($1)").replace(/<[^>]+>/g, "");
