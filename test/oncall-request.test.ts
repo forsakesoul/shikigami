@@ -90,6 +90,18 @@ test("without a mark: no yes and no choice for the user, and no empty word that 
   expect(sent).toEqual(["It gives 50. I'll check the limit"]);
 });
 
+test("a note can ask for such a line in one chat: it goes out, the user still hears of it, and the choice stays theirs", async () => {
+  desk.set("note:oc_lin", "Say first that I will get back to them");
+  answer = { reply: "Take 100", why: "", decide: true };
+  await hears(msg("50 or 100?"));
+  expect(prompts.at(-1)).toContain("asks for a short line first");
+  expect(sent).toEqual([]);
+  answer = { reply: "Let me check and get back to you", why: "", decide: true };
+  await hears(msg("So which one?"));
+  expect(sent).toEqual(["Let me check and get back to you"]);
+  expect(room()).toMatchObject({ look: true });
+});
+
 test("only what the AI wrote is left alone: the person who writes next is answered, and the user's notice stays", async () => {
   answer = { reply: "Hot pot sounds good", why: "" };
   await hears(msg("[AI 代发] " + ASK), msg("Hot pot or barbecue tonight?"));

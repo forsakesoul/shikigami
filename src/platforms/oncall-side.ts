@@ -5,6 +5,7 @@ import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { readState, type Watch } from "../wake.ts";
 import { AppTrouble } from "./app-trouble.ts";
+import { away } from "./lark/away.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { followup, pressing } from "./lark/followup.ts";
 import { memory } from "./lark/memory.ts";
@@ -312,7 +313,8 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
-  if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "say") {

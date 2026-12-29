@@ -3,6 +3,7 @@
 // by one, because a WeChat account is in many groups that expect nothing from its owner.
 import { APPS, detectLang, localeOf, type Locale } from "../i18n.ts";
 import { sendMessages } from "../i18n-send.ts";
+import { away } from "./lark/away.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -436,7 +437,8 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
   if (desk === null) throw Error(sendMessages(detectLang()).wechatOncall);
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
-  if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }

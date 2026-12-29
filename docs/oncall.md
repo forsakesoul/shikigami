@@ -2,9 +2,13 @@
 
 English · [简体中文](oncall.zh-CN.md)
 
-Use v0.4.0 or later for priority routing and offline fallback. For a [new installation](../README.md#quick-start), run the installer first. From v0.2.0 or v0.3.0 run `shikigami upgrade`. For earlier versions, rerun the installer. Verify the version with `shikigami --version`.
+On-call answers your chats from your own account while you are away. Until you choose a chat it only stands by and answers nobody.
 
-If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes.
+**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal.
+
+## Set it up from a terminal
+
+If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
 After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
@@ -109,14 +113,14 @@ The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON
 
 **The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. It downloads the command, checks it, puts it into `~/.local/bin` and has the service run in the background. Then you choose a chat app, an AI and the chats, and on-call begins.
 
-- Lark is installed and signed in to in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
-- For WeChat the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
+- Lark is set up in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
+- If you choose WeChat, the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
 - New users get drafts first: a chat app that was just connected only writes drafts and sends nothing. After you switch to **Answer for me**, your choice stays.
 - You can close the window halfway and go on from there. Whoever set on-call up with the command sees none of this, and their trial switch is left alone.
 
 On a Mac, installing Shikigami anew with the command brings the app too and opens it. `SHIKIGAMI_INSTALL_APP=0` leaves it out. Over ssh, in CI and with an upgrade it does not come. If on-call runs without the app, Shikigami mentions the app once. `shikigami app install` installs it at any time, and `shikigami app no` keeps it from being mentioned.
 
-**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button installs its command line if it is missing and signs in, both in Terminal, and the next click connects it. For WeChat and DingTalk the button opens the guide. **Connect** at Slack opens a window that leads through it and takes the tokens; **Manage** adds the App-Level Token later or disconnects. Without Lark the app covers WeChat, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
+**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button opens Terminal, installs its command line if it is missing and signs you in. The next click connects it. For WeChat and DingTalk the button opens the guide. **Connect** at Slack opens a window that leads you through it and takes the tokens. **Manage** adds the App-Level Token later or disconnects. Without Lark the app covers chats in WeChat, DingTalk and Slack, answers requests, pauses and resumes. The daily report and who does what are made from Lark chats, so those pages say that they need Lark.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
@@ -138,7 +142,7 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **What is noted by itself**: something that concerns you, is agreed on and has a clear time, also from people you do not know, such as an appointment or a delivery. A plain "ok" in the same chat settles a proposal, and "make it four" moves the entry on the same day.
 - **When others change their mind**: a new time agreed on in the same chat moves the entry. When they clearly call it off, it is removed; the list shows it until that day, and you can bring it back. A time in another time zone is converted to yours.
 - **You are not asked**: a proposal, "some time next week" or a time zone that could be several is neither noted nor brought up. It is noted once the chat settles it.
-- **Colleagues on leave**: when somebody writes in Lark that they themselves are on leave, with clear days, it is noted and you are told once. It counts like a [leave that you note](#colleagues-on-leave): sessions leave them alone until they are back. The reason and their words are not kept. What others say about them, a maybe, a question, half a day or a leave without an end is not noted. If they change the days or do not go after all, that is followed. It goes into the calendar in Lark as whole days, and not into the macOS calendar. **Undo** takes it back in both places. A leave that you noted yourself is not changed.
+- **Colleagues on leave**: when somebody writes in Lark, or in a chat that on-call covers in DingTalk or Slack, that they themselves are on leave, with clear days, it is noted and you are told once. It counts like a [leave that you note](#colleagues-on-leave): sessions leave them alone until they are back. The reason and their words are not kept. What others say about them, a maybe, a question, half a day or a leave without an end is not noted. If they change the days or do not go after all, that is followed. It goes into the calendar in Lark as whole days, and not into the macOS calendar. **Undo** takes it back in both places. A leave that you noted yourself is not changed.
 - **Where it goes**: a meeting with an hour goes into a calendar of its own in Lark, named Shikigami. Only you can see it, and it does not show others that you are busy. It lasts an hour, rings nowhere, invites nobody and notifies nobody. A deadline with only a day goes into Reminders on the Mac. The entry says what, when, who and which chat, never what was written. On-call writes to Lark, also while the app is closed. The app writes Reminders: the first time you press **Allow** and macOS asks twice.
 - **When the calendar is made**: with the first meeting to write, or the first one that moves over from the macOS calendar. While the switch is off, none is made. If you delete the whole calendar, it is not made again by itself; the page asks where to write.
 - **Without Lark** meetings go into the macOS calendar as before, and also if your Lark login may not write calendars; the page says so. If the login has expired they wait, and are not written elsewhere. You can change the place at any time.
@@ -441,12 +445,12 @@ Tell any session "Karl is on leave until January 5", or write it to yourself in 
 
 Until they are back:
 
-- **No session writes to them or mentions them with @.** The command refuses and says until when they are away. It goes out if you say so all the same, if you approved exactly that text, or if they wrote there themselves in the last 24 hours. Requests that you let them decide go to the next person, or to you.
+- **No session writes to them or mentions them with @.** The command refuses and says until when they are away. It goes out if you say so all the same, if you approved exactly that text, or if they wrote there themselves in the last 24 hours. In WeChat, DingTalk and Slack an approved text is stopped too: the session sends it again once you told it to send now. Requests that you let them decide go to the next person, or to you.
 - **Follow-ups wait** until the day they are back, at the same time of day, and you are told. If you move one into the leave yourself, that counts.
 - **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
 - **What they write still reaches you** as usual.
 
-The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. This is for colleagues in Lark. For agents: `shikigami lark oncall away`.
+The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk and Slack. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack oncall away`.
 
 ## When you are on leave yourself
 
@@ -554,7 +558,7 @@ Sessions start in the directory on-call was installed from. To use another proje
 
 ## When on-call is not sure
 
-In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami lark oncall note <chat> 'Say first that I will get back to them'` (`wechat`, `dingtalk` or `slack` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
@@ -599,7 +603,7 @@ Nothing changes until you tap. An unanswered reminder comes back after a day. Th
 
 Chinese examples include `式神 接管小林`, `式神 接管群 登录联调`, `式神 接管整个 IM`, `式神 接管状态` and `式神 我回来了`. The same phrases work after `shikigami lark oncall` in a terminal. Only commands from your own private self-chat control the receiver. Wait for confirmation before leaving: it takes a few seconds, or about 20 when that chat was quiet for an hour. A tap on a menu older than an hour takes as long.
 
-Send an ordinary message in a covered conversation to reclaim just that conversation. The receiver checks for new activity before sending, cancels a pending draft when you step in and leaves the chat on hold until explicitly covered again. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
+Write in a covered conversation yourself and on-call keeps quiet in just that one. The receiver checks for new activity before sending, cancels a pending draft when you step in and goes on five minutes after your last message. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
 
 ## Say that an AI wrote it
 
