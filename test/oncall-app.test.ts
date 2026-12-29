@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, symlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -248,7 +248,10 @@ test("trust is asked for by name and taken back at once", async () => {
 test("what is wrong with the service", () => {
   expect(s.state()).toMatchObject({ fault: "" });
   desk.set("lastPoll", now - 120_000);
+  desk.set("error", "Lark login changed");
   expect(s.state()).toMatchObject({ fault: "lark" });
+  // No round ends and nothing says why: that is not an expired sign-in (#232).
+  for (const e of [null, "Heartbeat overdue", "No round finished"]) { desk.set("error", e); expect(s.state()).toMatchObject({ fault: "stopped" }); }
   desk.set("heartbeat", now - 120_000);
   expect(s.state()).toMatchObject({ fault: "stopped" });
   desk.set("plan", null);
@@ -681,4 +684,29 @@ test("what a session cannot do without the user, and what is open, are in the st
   expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
   expect(items(desk)).toEqual([]);
   expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });
+});
+
+test("the button beside a fault ends a receiver that stands still; signing in works without Rex", async () => {
+  const old = process.env.SHIKIGAMI_HOME;
+  process.env.SHIKIGAMI_HOME = tempDir("oncall-app-home-");
+  mkdirSync(join(process.env.SHIKIGAMI_HOME, "oncall"));
+  try {
+    desk.set("lastPoll", now - 120_000);
+    desk.set("pid", 4711);
+    expect((await act("retry")).error).toBeUndefined();
+    expect(desk.get("pid")).toBe(0);
+    desk.set("error", "Lark login changed");
+    const file = join(process.env.SHIKIGAMI_HOME, "oncall", "lark-login.command");
+    for (const rex of [false, true]) {
+      ran = [];
+      s = new AppSession(desk, { ...deps, hasRex: () => rex, run: async (...c) => { ran.push(c); return c[0] === "rex" ? null : ""; } });
+      expect((await act("retry")).error).toBeUndefined();
+      expect(ran.at(-1)).toEqual(["open", "-a", "Terminal", file]);
+      expect(readFileSync(file, "utf8")).toContain("exec lark-cli auth login");
+    }
+    s = new AppSession(desk, { ...deps, run: async (...c) => { ran.push(c); return ""; } });
+    ran = [];
+    await act("retry");
+    expect(ran.map((c) => c[0])).toEqual(["rex", "open"]);
+  } finally { if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });

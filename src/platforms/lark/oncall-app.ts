@@ -2,7 +2,7 @@
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import { randomUUID } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -661,12 +661,25 @@ export class AppSession {
   /** The button beside a fault: start the service again, or sign in to Lark in a new tab. */
   private async retry(): Promise<undefined> {
     const fault = this.fault();
+    if (fault === "stopped" && !this.away() && this.desk.standsStill()) { this.desk.restartReceiver(); return undefined; }
     const got = fault === "stopped" && !this.away() ? await this.desk.restartPoller()
       : fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
-      : fault === "lark" && this.deps.hasRex() ? await this.deps.run("rex", "run", "--focus=true", "--interactive", "--", "lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user") : null;
+      : fault === "lark" ? await this.signIn() : null;
     if (got === null && fault !== "") throw new Refused("failed");
-    if (fault === "lark") await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
     return undefined;
+  }
+  /** In a tab of Rex, else in Terminal, which every Mac has (#233). */
+  private async signIn(): Promise<string | null> {
+    const login = ["lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
+    if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", "--", ...login)) !== null) {
+      await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
+      return "";
+    }
+    // Terminal opens a file of this kind without asking to control it.
+    const path = join(home(), "lark-login.command"), quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+    writeFileSync(path, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + login.join(" ") + "\n", { mode: 0o700 });
+    chmodSync(path, 0o700);
+    return this.deps.run("open", "-a", "Terminal", path);
   }
 
   /** Chats by name, for covering one: the recent ones, and whatever the app itself finds. A covered one is only named when it goes by another name there. */
@@ -749,7 +762,7 @@ export class AppSession {
   private fault(): string {
     const p = this.desk.plan();
     if (!p) return "setup";
-    return this.away() ? "stopped" : this.desk.status().online ? "" : this.hung() ? "stopped" : "lark";
+    return this.away() ? "stopped" : this.desk.status().online ? "" : this.hung() || this.desk.standsStill() ? "stopped" : "lark";
   }
   /** The service itself does not run. */
   private away(): boolean { return this.deps.now() - (this.desk.get<number>("heartbeat") ?? 0) > 60_000; }

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { receiverRunning } from "../src/platforms/lark/oncall.ts";
+import { Progress, receiverRunning } from "../src/platforms/lark/oncall.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -51,3 +51,11 @@ test("a receiver that is no longer the registered one stops", async () => {
   expect(await first.exited).toBe(0);
   db.close();
 }, 20_000);
+
+test("a round that does not move is seen, once and with the step it stands at", () => {
+  const p = new Progress(3);
+  p.at("search");
+  expect([p.look(), p.look()]).toEqual([undefined, undefined]);
+  p.at("chats");
+  expect([p.look(), p.look(), p.look(), p.look()]).toEqual([undefined, undefined, "chats", undefined]);
+});
