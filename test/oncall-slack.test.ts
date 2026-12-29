@@ -1,8 +1,12 @@
 // On-call in Slack against a Slack that is made up (slack-server.ts).
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { followups, note, type Followup } from "../src/platforms/lark/followup.ts";
+import { Ledger } from "../src/daily.ts";
+import { dailyDeps } from "../src/platforms/oncall-daily.ts";
+import { move } from "../src/platforms/lark/people.ts";
+import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -397,4 +401,60 @@ test("a follow-up asks in the direct chat, and the answer ends it", async () => 
   await look(120_000);
   expect(f()).toMatchObject({ state: "done", result: "answered" });
   expect(sends()).toHaveLength(1);
+});
+
+test("the daily report has the chats where something was sent for the user, whole, and waits for Slack a little", async () => {
+  await live();
+  slack.add("Is login back?");
+  await rounds(6);
+  slack.add("thanks", ANN);
+  slack.add("typed by hand", ME, DM2);
+  main.others.push(desk);
+  main.api.get = (async () => ({ messages: [] })) as never;
+  const ledger = new Ledger(":memory:"), history = { glance() {}, list: () => [], doing: () => undefined, statuses: () => [], path: () => undefined } as never;
+  const deps = dailyDeps(main, ledger, history), signal = new AbortController().signal, end = Date.now() + 1000;
+  // Counted without a word to Slack.
+  const asked = slack.calls.length;
+  expect(await deps.sent(T0, end, signal)).toMatchObject([{ app: "slack", chat: DM, who: "slack:" + ANN, name: "Ann", text: "", agent: true }]);
+  expect(slack.calls).toHaveLength(asked);
+  const words = async () => (await deps.gather(T0, end, signal))!.words;
+  expect((await words()).map((w) => [w.text, w.mine, w.agent, w.name, w.who]).reverse()).toEqual([["Is login back?", false, false, "Ann", "slack:" + ANN], ["Yes, it is back", true, true, "Ann", "slack:" + ANN], ["thanks", false, false, "Ann", "slack:" + ANN]]);
+  // The same message is counted once.
+  ledger.record((await deps.sent(T0, end, signal))!); ledger.record(await words());
+  expect(ledger.db.query("select count(*) n from sent").get()).toEqual({ n: 1 });
+  expect(await desk.said(main, T0 - 60_000, T0 - 1)).toEqual([]);
+  // For what is still open, just the chats asked for, whoever wrote.
+  expect((await desk.said(main, end - 60_000, end, [DM])).map((w) => w.text)).not.toBeEmpty();
+  expect(await desk.said(main, T0, end, ["oc_other"])).toEqual([]);
+  // What a session sent on record is told apart from what the user typed.
+  await desk.command("cover Bob");
+  expect((await words()).some((w) => w.chat === DM2)).toBeFalse();
+  mkdirSync(join(process.env.OCS_HOME!, "lark"), { recursive: true });
+  writeFileSync(join(process.env.OCS_HOME!, "lark", "agent-sent.jsonl"), JSON.stringify({ at: Date.now(), by: "claude-1a2b3c4d", h: textHash("typed by hand") }) + "\n");
+  expect((await words()).find((w) => w.chat === DM2)).toMatchObject({ agent: true, by: "claude-1a2b3c4d", name: "Bob" });
+  // Private life is where the user put it.
+  move(main, "slack:" + ANN, "life");
+  expect((await words()).filter((w) => w.life).map((w) => w.chat)).toEqual([DM, DM, DM]);
+  // Slack is not there: the day waits, but not for long.
+  slack.down = true;
+  later(2 * 60_000);
+  expect(await deps.gather(T0, end, signal)).toBeNull();
+  later(3 * 3_600_000);
+  expect((await deps.gather(T0, end, signal))!.words).toEqual([]);
+  slack.down = false;
+  desk.set("paused", Date.now());
+  expect(await desk.said(main, T0, end)).toEqual([]);
+  ledger.close();
+});
+
+test("rationed, the daily report takes no page away from on-call", async () => {
+  slack.rationed = true;
+  await live();
+  slack.add("Is login back?");
+  await rounds(20);
+  expect(sends()).toHaveLength(1);
+  const pages = slack.of("conversations.history").length;
+  const got = await desk.said(main, T0, Date.now()).catch((e: Error) => e.message);
+  expect(slack.of("conversations.history")).toHaveLength(pages);
+  expect((got as { text: string; agent: boolean }[]).map((w) => [w.text, w.agent]).sort()).toEqual([["Is login back?", false], ["Yes, it is back", true]]);
 });

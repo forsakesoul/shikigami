@@ -1,9 +1,10 @@
 // What the on-call of every chat app beside Lark and WeChat shares: reading chats without asking too often, the trial that
 // every new account starts with, and the rounds. An app adds how it reads, sends and listens (oncall-dingtalk.ts).
 import { randomUUID } from "node:crypto";
+import type { Word } from "../daily.ts";
 import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
-import { readState, type Watch } from "../wake.ts";
+import { messageTime, readState, type Watch } from "../wake.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { followup, pressing } from "./lark/followup.ts";
@@ -13,6 +14,8 @@ import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
+import { circleOf, keyOf } from "./lark/people.ts";
+import { readSent, sentBy } from "./lark/sent-log.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -26,6 +29,8 @@ const LIMIT_MS = [60_000, 10 * 60_000] as const;
 const LOGIN_MS = 2 * 60_000;
 export const WHO_MS = 10 * 60_000;
 const KEEP = 200;
+/** For the daily report: so long, and so many at most. Made-up days and what is still open go back no further. */
+const WENT_MS = 30 * 86_400_000, WENT = 5_000;
 
 /** Starts to listen for this account. */
 export type Listen = (owner: string, ring: () => void) => TalkEars;
@@ -34,6 +39,8 @@ export { AppTrouble };
 
 interface Page { at: number; messages: LarkMessage[] }
 export interface Sent { id: string; text: string }
+/** Where and when something went out from here. No text. */
+interface Went { id: string; chat: string; peer: string; name: string; at: number }
 
 export abstract class TalkApi implements DeskApi {
   /** The account. Nothing is read or sent from another one. */
@@ -46,7 +53,7 @@ export abstract class TalkApi implements DeskApi {
   sent: () => Sent[] = () => [];
   /** Since when everybody is covered, 0 when not. Nothing older is answered. */
   began: () => number = () => 0;
-  wrote: (m: Sent) => void = () => {};
+  wrote: (m: Sent, chat: string, peer: string) => void = () => {};
   /** The app's name in errors. */
   protected abstract title: string;
   constructor(protected now: () => number = Date.now) {}
@@ -58,6 +65,8 @@ export abstract class TalkApi implements DeskApi {
   abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;
   /** The newest messages of a chat, newest first, with the user's own under the owner. */
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
+  /** What was written in a chat in that time, for the daily report. What on-call read last stays as it is. */
+  abstract past(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
   /** How many of them at most. */
   protected abstract size: number;
   /** Direct chats in which the other one wrote in that time. */
@@ -175,7 +184,48 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     super(api, dir);
     api.began = () => (this.plan() as ReturnType<Desk["plan"]> | undefined)?.allSince ?? 0;
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
-    api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
+    api.wrote = (m, chat, peer) => {
+      this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP));
+      const now = Date.now(), name = this.met().find((t) => t.chat === chat)?.name ?? "";
+      this.set("went", [...this.went().filter((x) => x.id !== m.id && x.at > now - WENT_MS), { id: m.id, chat, peer, name, at: now }].slice(-WENT));
+    };
+  }
+  private went(): Went[] { return this.get<Went[] | null>("went") ?? []; }
+  /** Those handed over, and those who were answered. */
+  private met(): Target[] { return [...Object.values((this.plan()?.targets ?? {}) as Record<string, Target>), ...this.rooms().map((r) => r.target)]; }
+  /** What on-call sent here in that time, by its own record: nothing is asked of the app, and the text is not in it. */
+  counted(main: Desk, from: number, to: number): Word[] {
+    return this.went().filter((x) => x.at >= from && x.at < to).map((x) => ({ app: this.app, chat: x.chat, where: x.name, direct: true, id: x.id, at: x.at, who: keyOf(this.app, x.peer), name: x.name, text: "", mine: true, agent: true, ...this.circle(main, x.peer) }));
+  }
+  private circle(main: Desk, peer: string): { life?: true } { return peer !== "" && circleOf(main, keyOf(this.app, peer)) === "life" ? { life: true } : {}; }
+  /** For the daily report: the direct chats in which an AI sent something in that time, whole; or just these, whoever wrote there. */
+  async said(main: Desk, from: number, to: number, only?: readonly string[]): Promise<Word[]> {
+    if ((this.get("paused") ?? null) !== null) return [];
+    const chats = new Map<string, { name: string; peer: string }>(), out: Word[] = [];
+    for (const w of this.wake().watches) if (w.p2p) chats.set(w.chat, { name: "", peer: "" });
+    for (const x of this.went()) if (only || (x.at >= from && x.at < to)) chats.set(x.chat, x);
+    for (const t of this.met()) if (t.scope === "person") chats.set(t.chat, { name: t.name, peer: t.peer ?? "" });
+    if (only) for (const chat of chats.keys()) if (!only.includes(chat)) chats.delete(chat);
+    if (chats.size === 0) return [];
+    if (!this.api.owner) this.ready();
+    const ids = new Set(this.went().map((x) => x.id)), sent = new Map(this.api.sent().map((x) => [x.id, x.text])), log = readSent(process.env), by = sentBy(process.env);
+    for (const [chat, at] of chats) {
+      const rows = await this.api.past(chat, from, to, at.peer || undefined), other = rows.find((m) => m.sender?.id && m.sender.id !== this.api.owner)?.sender;
+      const peer = at.peer || other?.id || "", name = at.name || other?.name || "";
+      const words = rows.flatMap((m): Word[] => {
+        const time = messageTime(m), id = String(m.message_id), mine = m.sender?.id === this.api.owner, text = m.content ?? "";
+        if (time === null || time < from || time >= to || m.msg_type !== "text" || text === "") return [];
+        const session = mine ? by(id, text, time) : "", agent = mine && (ids.has(id) || (m as { marked?: true }).marked === true || session !== "" || log.has(id, text, time));
+        return [{ app: this.app, chat, where: name, direct: true, id, at: time, who: keyOf(this.app, peer), name, text, mine, agent, ...(session ? { by: session } : {}), ...this.circle(main, peer) }];
+      });
+      // Not in what was read, for example while the app allows little: what went out is known here.
+      for (const x of this.went()) {
+        const text = x.chat === chat && x.at >= from && x.at < to && !words.some((w) => w.id === x.id) ? sent.get(x.id) : undefined;
+        if (text) words.push({ app: this.app, chat, where: name, direct: true, id: x.id, at: x.at, who: keyOf(this.app, peer), name, text, mine: true, agent: true, ...this.circle(main, peer) });
+      }
+      if (only || words.some((w) => w.agent)) out.push(...words);
+    }
+    return out;
   }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
@@ -194,7 +244,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (p?.owner === owner) return;
     this.account = undefined;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent')");
+    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went')");
     this.set("trial", true);
     this.set("untried", true);
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });

@@ -63,7 +63,7 @@ export class FakeSlack {
       if (this.rationed) { if (this.now() - this.page < 60_000) return 429; this.page = this.now(); }
       const all = this.rows[a.channel!];
       if (!all) return no("channel_not_found");
-      const from = Number(a.cursor || 0), size = Math.min(Number(a.limit), this.rationed ? 15 : 1000), top = all.filter((m) => !m.thread_ts || m.thread_ts === m.ts).toReversed();
+      const from = Number(a.cursor || 0), size = Math.min(Number(a.limit), this.rationed ? 15 : 1000), top = all.filter((m) => (!m.thread_ts || m.thread_ts === m.ts) && !(Number(m.ts) < Number(a.oldest ?? 0)) && !(Number(m.ts) > Number(a.latest ?? Infinity))).toReversed();
       const more = from + size < top.length;
       return ok({ messages: top.slice(from, from + size), has_more: more, response_metadata: { next_cursor: more ? String(from + size) : "" } });
     }
