@@ -121,6 +121,10 @@ export interface Ears {
   rest(chat: string, read: number): boolean | undefined;
   stop(): Promise<void>;
 }
+/** Stands for every direct chat, those that nobody named too. */
+export const ANY = "*";
+/** For on-call. every: listen to all direct chats, for rest(ANY, …). */
+export type TalkEars = Omit<Ears, "follow"> & { follow(watches: readonly Watch[], every?: boolean): void };
 
 /** What a platform adds to the shared wake commands. */
 export interface WakeCli {

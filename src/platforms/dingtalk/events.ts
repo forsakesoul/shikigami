@@ -5,10 +5,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import type { Watch } from "../../wake.ts";
-import type { Ears } from "../../wake-cli.ts";
+import { ANY, type TalkEars } from "../../wake-cli.ts";
 import { DINGTALK_CHAT_RE } from "./chat.ts";
 import { childEnv, deepFind } from "./dws.ts";
-
 /** A chat with a working stream is still read this often, for what the stream missed. */
 const READ_MS = 60_000;
 /** The history may show a message a little later than its event. */
@@ -20,10 +19,8 @@ const AGAIN_MS = [60_000, 300_000, 3_600_000];
 const STEADY_MS = 60_000;
 
 const DIRECT = "direct";
-/** Stands for every direct chat, those that nobody named too. */
-export const ANY = "*";
-/** `every`: listen to all direct chats, for rest(ANY, …). */
-export type DingtalkEars = Omit<Ears, "follow"> & { follow(watches: readonly Watch[], every?: boolean): void };
+export { ANY };
+export type DingtalkEars = TalkEars;
 interface Stream { child?: ChildProcess; ready?: number; nextAt: number; failures: number }
 
 /** Without a name of its own, two computers with one account take events from each other. */

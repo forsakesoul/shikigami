@@ -1,0 +1,296 @@
+// What the on-call of every chat app beside Lark and WeChat shares: reading chats without asking too often, the trial that
+// every new account starts with, and the rounds. An app adds how it reads, sends and listens (oncall-dingtalk.ts).
+import { randomUUID } from "node:crypto";
+import { APPS, detectLang, localeOf, type ChatApp, type Locale } from "../i18n.ts";
+import { ANY, type TalkEars } from "../wake-cli.ts";
+import { readState, type Watch } from "../wake.ts";
+import type { LarkMessage } from "./lark/chat.ts";
+import { memory } from "./lark/memory.ts";
+import type { DeskApi } from "./lark/oncall-api.ts";
+import type { Hit } from "./lark/oncall-menu.ts";
+import type { Target } from "./lark/oncall-policy.ts";
+import { note, say, trial, trusted } from "./lark/oncall-session.ts";
+import { Desk } from "./lark/oncall.ts";
+import type { ChatPlatform } from "./types.ts";
+
+/** Without events a chat is read this often, and right after a send until the message shows. */
+const PLAIN_MS = 10_000;
+const SENT_MS = 60_000;
+/** All chats at once, without events. */
+const LOOK_MS = 15_000;
+/** After the app said that this is too often. Doubles up to the last. */
+const LIMIT_MS = [60_000, 10 * 60_000] as const;
+const LOGIN_MS = 2 * 60_000;
+export const WHO_MS = 10 * 60_000;
+const KEEP = 200;
+
+/** Starts to listen for this account. */
+export type Listen = (owner: string, ring: () => void) => TalkEars;
+
+/** Why the app gave up, in the language of whoever reads it. login: the user has to sign in. */
+export class AppTrouble extends Error {
+  constructor(readonly text: (l: Locale) => string, readonly login = false) { super(text(detectLang())); }
+}
+
+interface Page { at: number; messages: LarkMessage[] }
+export interface Sent { id: string; text: string }
+
+export abstract class TalkApi implements DeskApi {
+  /** The account. Nothing is read or sent from another one. */
+  owner = "";
+  slow = false;
+  /** Another account was seen: the next round starts over. */
+  switched = false;
+  ears?: Pick<TalkEars, "rest">;
+  /** What went out from here, with the id the app gave it. Kept by the desk. */
+  sent: () => Sent[] = () => [];
+  wrote: (m: Sent) => void = () => {};
+  /** The app's name in errors. */
+  protected abstract title: string;
+  constructor(protected now: () => number = Date.now) {}
+
+  /** The account that is signed in. Quick: the whole service waits for it. */
+  abstract identity(): string;
+  abstract resolve(scope: Target["scope"], name: string): Promise<Target>;
+  abstract recent(scope: Target["scope"]): Promise<Target[]>;
+  abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;
+  /** The newest messages of a chat, newest first, with the user's own under the owner. */
+  protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
+  /** How many of them at most. */
+  protected abstract size: number;
+  /** Direct chats in which the other one wrote in that time. */
+  protected abstract wroteIn(from: number, until: number, since: number): Promise<Target[]>;
+  /** Fails where the user's own messages cannot be told from others yet. */
+  protected async sureOfSelf(): Promise<void> {}
+  protected abstract deliver(chat: string, peer: string, text: string, id: string, approved?: boolean): Promise<string | null>;
+  /** What an app remembers of the last account besides the pages. */
+  protected forget(): void {}
+
+  /** Another account: nothing known about the last one holds. */
+  begin(owner: string): void {
+    if (owner !== this.owner) { this.pages.clear(); this.known.clear(); this.hot.clear(); this.looked = 0; this.from = undefined; this.forget(); }
+    this.owner = owner;
+    this.switched = false;
+  }
+
+  private quiet = { until: 0, times: 0 };
+  protected get resting(): boolean { return this.now() < this.quiet.until; }
+  protected answered(): void { this.quiet.times = 0; }
+  /** The app asked for fewer requests: nothing is asked for a while. */
+  protected rest(): void { this.quiet.until = this.now() + Math.min(LIMIT_MS[0] * 2 ** this.quiet.times++, LIMIT_MS[1]); }
+
+  private pages = new Map<string, Page>();
+  /** Chats to read anew: until when. */
+  private hot = new Map<string, number>();
+  private fresh(chat: string, page: Page): boolean {
+    if (this.now() < (this.hot.get(chat) ?? 0)) return false;
+    return this.ears?.rest(chat, page.at) ?? this.now() - page.at < PLAIN_MS;
+  }
+  private async page(chat: string, peer: string | undefined, seen = false): Promise<Page> {
+    const had = this.pages.get(chat);
+    if (had && (seen || this.fresh(chat, had))) return had;
+    const at = this.now(), owner = this.owner, messages = await this.load(chat, peer);
+    if (owner !== this.owner) throw Error(this.title + " account changed");
+    if (messages.some((m) => m.chat_id !== chat)) throw Error("Invalid chat response");
+    const page = { at, messages };
+    this.pages.delete(chat);
+    this.pages.set(chat, page);
+    if (this.pages.size > 100) this.pages.delete(this.pages.keys().next().value!);
+    return page;
+  }
+  async read(t: Target, seen = false): Promise<{ messages: LarkMessage[]; has_more: boolean }> {
+    const { messages } = await this.page(t.chat, t.peer, seen), from = Math.floor(t.since / 1000) * 1000;
+    const since = messages.filter((m) => !(Number((m as { time?: number }).time) < from));
+    return { messages: since, has_more: since.length >= this.size };
+  }
+
+  /** Chats in which the user wrote. */
+  private known = new Map<string, true>();
+  private async talked(t: Target): Promise<boolean> {
+    if (!this.known.has(t.chat) && (await this.page(t.chat, t.peer)).messages.some((m) => m.sender?.id === this.owner)) this.known.set(t.chat, true);
+    return this.known.has(t.chat);
+  }
+  private looked = 0;
+  private from?: number;
+  /** Under "cover all": direct chats with something new, where the user has written before. */
+  async discover(since: number, until = this.now()): Promise<Target[]> {
+    await this.sureOfSelf();
+    // While events say that nothing came, nothing is asked. What was left out then is looked at the next time.
+    this.from = Math.min(this.from ?? since, since);
+    const behind = until < this.now() - LOOK_MS;
+    if (!behind && (this.ears?.rest(ANY, this.looked) ?? this.now() - this.looked < LOOK_MS)) return [];
+    const at = this.now(), out: Target[] = [];
+    for (const t of await this.wroteIn(this.from, until, since)) if (await this.talked(t)) out.push(t);
+    this.looked = at;
+    this.from = undefined;
+    return out;
+  }
+
+  /** Before a draft is written and before it is sent: still the same account? What is read next is read anew. */
+  async membership(t: Target): Promise<void> {
+    this.pages.delete(t.chat);
+    if (this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
+  }
+  async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<string | null> {
+    if (t.scope !== "person" || !t.peer) throw Error("Unknown recipient");
+    await guard();
+    mark();
+    return this.deliver(t.chat, t.peer, body, id, approved);
+  }
+  async say(chat: string, text: string, person?: string): Promise<void> {
+    if (!person) throw Error("Unknown recipient");
+    if (!this.owner || this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
+    await this.deliver(chat, person, text, randomUUID());
+  }
+  /** Something went out: the chat is read anew until it shows. */
+  protected went(chat: string): void { this.hot.set(chat, this.now() + SENT_MS); }
+  async get(): Promise<never> { throw Error("Not available in " + this.title); }
+  async self(): Promise<never> { throw Error("Not available in " + this.title); }
+}
+
+/** What differs between the apps, for the desk. */
+export interface TalkTexts {
+  /** Said once when somebody is covered and the app is signed out. */
+  login(l: Locale): string;
+  /** Said when a round failed for a reason that has no words of its own. */
+  check: string;
+  /** How the user may call the app in "cover all …". */
+  named: RegExp;
+}
+
+export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
+  abstract override app: Exclude<ChatApp, "lark">;
+  protected abstract words: TalkTexts;
+  /** Whose ids tell which session waits for an answer. */
+  protected abstract platform: ChatPlatform;
+  main?: Desk;
+  private ears?: TalkEars;
+  private bell: () => void = () => {};
+  constructor(public override api: A, dir: string,
+    private listen?: Listen) {
+    super(api, dir);
+    api.sent = () => this.get<Sent[] | null>("sent") ?? [];
+    api.wrote = (m) => { this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP)); };
+  }
+  override wake() { return readState(process.env, this.platform); }
+  override async candidates(scope: Target["scope"], _token?: string, every = false) {
+    const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
+    return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
+  }
+  override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
+  /** Is this the trial that every account starts with? It ends only where the user names this app. */
+  override untried(): boolean { return this.trial() && this.get("untried") === true; }
+  override setTrial(on: boolean): void { super.setTrial(on); this.set("untried", null); }
+  /** Start on standby and on trial; another account starts over, so nobody is answered from the wrong one. */
+  ready(): void {
+    const owner = this.api.identity(), p = this.plan();
+    this.api.begin(owner);
+    if (p?.owner === owner) return;
+    this.account = undefined;
+    for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
+    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent')");
+    this.set("trial", true);
+    this.set("untried", true);
+    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
+  }
+  /** The status, also while the app is signed out: error then says why. */
+  checked() {
+    try { this.ready(); } catch (e) { return { ...this.status(), error: this.reason(e, localeOf(this.get("locale"))) }; }
+    return this.status();
+  }
+  private reason(e: unknown, l: Locale): string { return e instanceof AppTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 160) : this.words.check; }
+  override async command(line: string) {
+    this.ready();
+    return super.command(line.replace(this.words.named, "$1IM"));
+  }
+  /** The chats to listen to: covered, or paused with somebody waiting. */
+  private watched(): Watch[] {
+    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat)]);
+    return [...chats].map((chat) => ({ chat, p2p: true, as: "user", created: 0 }) as Watch);
+  }
+  private heard = "";
+  private async hear(on: boolean): Promise<void> {
+    const owner = this.plan()?.owner;
+    if (this.ears && (!on || this.heard !== owner)) { const old = this.ears; this.ears = this.api.ears = undefined; await old.stop(); }
+    if (!on || !owner || !this.listen || this.stopped) return;
+    if (!this.ears) { this.heard = owner; this.ears = this.api.ears = this.listen(owner, () => this.bell()); }
+    this.ears.follow(this.watched(), this.plan().allSince > 0);
+  }
+  private stopped = false;
+  override async stop(): Promise<void> {
+    this.stopped = true;
+    this.bell();
+    await this.ears?.stop();
+  }
+  private tried = 0;
+  /** One round. Alerts go to the user through the main desk. */
+  async round(main: Desk): Promise<void> {
+    this.set("heartbeat", Date.now());
+    this.set("locale", localeOf(main.get("locale")));
+    const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
+    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) ||
+      this.db.query("select 1 from local where k like 'cancel:%' limit 1").get() !== null);
+    if (!busy) {
+      // Nobody covered: the app is left alone, and being signed out is no trouble.
+      if (!p && Date.now() - this.tried > WHO_MS) { this.tried = Date.now(); try { this.ready(); } catch { /* not signed in */ } }
+      await this.hear(false);
+      for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
+      this.set("lastPoll", Date.now());
+      return;
+    }
+    try {
+      if (this.api.switched) this.account = undefined;
+      if (this.signedIn()) this.api.begin(this.plan().owner);
+      else this.ready();
+      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0);
+      await this.tick();
+      for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
+    } catch (e) {
+      this.account = undefined;
+      const lang = localeOf(main.get("locale")), since = this.get<number>("failing") ?? Date.now(), owner = main.me();
+      this.set("failing", since);
+      this.set("error", this.reason(e, lang));
+      if (e instanceof AppTrouble && e.login && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
+        this.set("asked-login", true);
+        main.set("alert:" + this.app + ":login", { text: this.words.login(lang), name: APPS[this.app][lang], id: randomUUID(), owner });
+      }
+    }
+    this.observe(!this.get("error"));
+    for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
+      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
+      const settled = await this.settled(k.slice(6), a);
+      if (!settled) { main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      this.db.run("delete from local where k=? and v=?", [k, v]);
+    }
+    this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
+  }
+  async follow(main: Desk): Promise<void> {
+    while (!main.stopping && !this.stopped) {
+      let rung = false, wake = () => {};
+      this.bell = () => { rung = true; wake(); };
+      await this.round(main).catch((e) => { this.set("error", this.reason(e, localeOf(main.get("locale")))); });
+      const ms = this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500;
+      // An event ends the wait. One that came during the round starts the next at once.
+      if (!rung) await new Promise<void>((done) => { const t = setTimeout(done, ms); wake = () => { clearTimeout(t); done(); }; });
+    }
+  }
+}
+
+/** shikigami <app> oncall …; missing: said where the app is not set up. */
+export async function talkOncall(desk: TalkDesk | null, missing: string, args: string[], session?: (explicit?: string) => string): Promise<void> {
+  process.umask(0o077);
+  if (desk === null) throw Error(missing);
+  const [op, ...rest] = args;
+  if (op === "note") return note(desk, rest);
+  if (op === "trusted") return trusted(desk, rest);
+  if (op === "followup") throw Error("Follow-ups are not available in " + APPS[desk.app].en + " yet");
+  if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
+  if (op === "trial") { desk.ready(); return trial(desk, rest); }
+  if (op === "say") {
+    const agreed = rest[2] === "--agreed";
+    if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
+    return say(desk, rest[0]!, rest[1]!, agreed);
+  }
+  if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
+  console.log(JSON.stringify(await desk.command(args.join(" "))));
+}
