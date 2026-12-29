@@ -81,3 +81,14 @@ test("telling somebody to stop or delete something needs a word on who uses it",
   await s.send("you can turn off the cron now", { checked: "no calls in 30 days of logs, not in the code" });
   expect(s.sent()).toHaveLength(1);
 });
+
+test("somebody else's answer stops a reply; a session it was passed to may still answer", async () => {
+  const s = setup(), taken = (...by: string[]) => updateState(s.env, (x) => { x.handled = ["answered:om_q000001", ...by.map((b) => "answered:om_q000001@" + b)]; });
+  taken("claude-bbbb0002");
+  await s.send("the token is in auth.ts", { "reply-to": "om_q000001" });
+  expect(s.sent()).toEqual([]);
+  process.exitCode = 0;
+  taken("claude-bbbb0002", "claude-aaaa0001");
+  await s.send("the token is in auth.ts", { "reply-to": "om_q000001" });
+  expect(s.sent()).toHaveLength(1);
+});
