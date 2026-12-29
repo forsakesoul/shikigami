@@ -30,6 +30,7 @@ func (m *Model) home() {
 		m.decideFor()
 		m.forYou()
 		m.away()
+		m.handing()
 		m.whenFree()
 		m.board()
 		m.switches()

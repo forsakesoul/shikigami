@@ -35,6 +35,7 @@ const (
 	pageDouyin   = "douyin"
 	pagePeople   = "people"
 	pageDates    = "dates"
+	pageHandover = "handover"
 	pageSettings = "settings"
 )
 

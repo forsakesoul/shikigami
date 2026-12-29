@@ -56,7 +56,7 @@ afterEach(() => { setSystemTime(); desk.db.close(); });
 test("nobody else sends to the user or shows a notification", () => {
   const root = join(import.meta.dir, "..", "src"), files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts"));
   // These send to other people, by their ID.
-  const others = ["platforms/lark/cover.ts", "platforms/lark/oncall-deputy.ts", "platforms/lark/tasks.ts"];
+  const others = ["platforms/lark/cover.ts", "platforms/lark/handover.ts", "platforms/lark/oncall-deputy.ts", "platforms/lark/tasks.ts"];
   const sends = files.filter((f) => /\+messages-send[\s\S]{0,160}?--user-id/.test(readFileSync(join(root, f), "utf8")));
   expect(sends.sort()).toEqual([...others, "platforms/lark/notify.ts"].sort());
   expect(files.filter((f) => /display notification|terminal-notifier|display alert/.test(readFileSync(join(root, f), "utf8")))).toEqual([]);

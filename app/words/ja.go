@@ -60,7 +60,7 @@ var ja = Text{
 	Board:  boardJa,
 	Dates:  datesJa,
 	Notify: notifyJa,
-	Away:   awayJa, Decide: decideJa,
+	Away:   awayJa, Handover: handoverJa, Decide: decideJa,
 	Calm: calmJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,
@@ -242,6 +242,7 @@ var ja = Text{
 
 	Cancel: "キャンセル", Undo: "取り消す",
 	Ask: map[desk.Verb]Question{
+		desk.HandSend:  {Title: named("%s さんに引き継ぎメモを送りますか？"), Body: body("あなたの Lark から個別チャットに送ります。以下が全文です。送信後はここで変更できません。"), Yes: "送信"},
 		desk.DatesOn:   {Title: fixed("メッセージから予定を見つけますか？"), Body: body("オンにすると、下の場所の新着を自動で確認します。Lark は 10 分ごと、メールは 30 分ごとです。日付を含むメッセージとその直前の数行を選んだ AI に渡します。パスワードや認証コードに関わるものは渡しません。決まった予定はそのまま記録し、変更や中止にも合わせます。どれも元に戻せます。決まっていないものは記録せず、確認もしません。同僚が自分で休暇の日を伝えたときも、理由は残さずに記録し、その間セッションは連絡せず、あなたに知らせます。時刻のあるものは Lark の専用カレンダー「式神」に書き込みます。最初の予定を書くときに作り、見られるのは自分だけです。Lark がなければ macOS のカレンダーに書きます。日付だけのものはリマインダーに入ります。書くのは用件、日時、出どころだけで、元の文面は書きません。返信はせず、メールボックスも変更しません。"), Yes: "オンにする"},
 		desk.MailRound: {Title: fixed("AI にメールへ目を通してもらいますか？"), Body: body("下のメールボックスに直近 7 日間に届いたメールを読みます。内容は選んだ AI に渡し、結果はこの Mac にだけ残ります。パスワードや認証コードに関わるメールの本文は渡しません。送信はせず、メールボックスも変更しません。メールボックスが増えない限り、次回からは確認しません。"), Yes: "始める"},
 		desk.HandOver: {Title: named("「%s」を別のセッションに渡しますか？"), Body: func(desk.App) string {
@@ -275,6 +276,7 @@ var ja = Text{
 		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.MarkDone: fixed(dailyJa.Finished), desk.MarkOpen: fixed(dailyJa.NotFinished), desk.Reply: fixed(calmJa.Told), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
 		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),
 		desk.PickFor: fixed("相手に返信しました"), desk.SayFor: fixed("相手に返信しました"), desk.DropFor: fixed("片付けました。返信はしていません"),
+		desk.HandSend: fixed("引き継ぎメモを送りました"), desk.HandMake: fixed("作り直しています"),
 		desk.EndAway: fixed("休暇を終えました"), desk.Unsettle: fixed("却下に変えました。セッションに伝えます"), desk.SeenAway: fixed("片付けました"),
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.MailStart: fixed("新着メールの確認を始めました"),

@@ -38,21 +38,22 @@ type Text struct {
 	MailCame                                                           func(n int, ago string) string
 	MailLeft                                                           func(d time.Duration) string
 
-	Round  Round
-	Board  Board
-	Dates  Dates
-	Notify Notify
-	Calm   Calm
-	Away   Away
-	Decide Decide
-	Island Island
-	Daily  Daily
-	Year   Year
-	Update Update
-	Apps   Apps
-	Douyin Site
-	Net    Net
-	AI     AI
+	Round    Round
+	Board    Board
+	Dates    Dates
+	Notify   Notify
+	Calm     Calm
+	Away     Away
+	Handover Handover
+	Decide   Decide
+	Island   Island
+	Daily    Daily
+	Year     Year
+	Update   Update
+	Apps     Apps
+	Douyin   Site
+	Net      Net
+	AI       AI
 
 	// Pages.
 	Home, Chats, People, Settings string

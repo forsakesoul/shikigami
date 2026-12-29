@@ -56,8 +56,11 @@ export const settings = (desk: Desk): Setting[] => ranked(saved(desk).list);
 const inForce = (desk: Desk): Record<string, Setting> => withLeave(saved(desk).list, leaveNow(desk), keyOf);
 export const settingOf = (desk: Desk, key: string): Setting | undefined => { const { list } = saved(desk); return Object.hasOwn(list, key) ? list[key] : undefined; };
 /** The closest one counts: the group's, then the project's, then the one for everything. */
-export function settingFor(desk: Desk, at: { chat?: string; project?: string }): Setting | undefined {
-  const all = ranked(inForce(desk)), k = projectKey(at.project);
+export const settingFor = (desk: Desk, at: { chat?: string; project?: string }): Setting | undefined => settingIn(ranked(inForce(desk)), at);
+/** What will hold during this leave, the closest ones first. */
+export const during = (desk: Desk, l: OwnLeave): Setting[] => ranked(withLeave(saved(desk).list, l, keyOf));
+export function settingIn(all: readonly Setting[], at: { chat?: string; project?: string }): Setting | undefined {
+  const k = projectKey(at.project);
   return all.find((s) => s.scope.kind === "group" && s.scope.chat === at.chat)
     ?? (k === "" ? undefined : all.find((s) => s.scope.kind === "project" && [s.scope.project, ...s.scope.names].some((n) => projectKey(n) === k)))
     ?? all.find((s) => s.scope.kind === "all");

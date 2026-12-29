@@ -73,7 +73,7 @@ var en = Text{
 	Board:  boardEn,
 	Dates:  datesEn,
 	Notify: notifyEn,
-	Away:   awayEn, Decide: decideEn,
+	Away:   awayEn, Handover: handoverEn, Decide: decideEn,
 	Calm: calmEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
@@ -254,6 +254,7 @@ var en = Text{
 
 	Cancel: "Cancel", Undo: "Undo",
 	Ask: map[desk.Verb]Question{
+		desk.HandSend:  {Title: named("Send the handover note to %s?"), Body: body("It goes out from your Lark, in your direct chat. This is all of it. It cannot be changed here afterwards."), Yes: "Send"},
 		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: Lark every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to the AI you choose; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. When colleagues say themselves which days they are on leave, that is noted without the reason, sessions leave them alone, and you are told. What has an hour goes into a calendar of its own in Lark, made with the first entry, that only you can see; without Lark, into the macOS calendar. What has only a day goes into Reminders. It says what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
 		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to the AI you choose, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
 		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {
@@ -287,6 +288,7 @@ var en = Text{
 		desk.Agree: fixed("Agreed. The session goes on"), desk.Refuse: fixed("The session was told not to"), desk.NoticeTest: fixed(notifyEn.Tried), desk.MarkDone: fixed(dailyEn.Finished), desk.MarkOpen: fixed(dailyEn.NotFinished), desk.Reply: fixed(calmEn.Told), desk.Later: fixed("You are asked again at 9:00"),
 		desk.Cover: named("Covering “%s”"), desk.Hold: named("Paused “%s”"), desk.TurnOff: named("Turned off “%s”"), desk.Leave: named("No longer following “%s”"),
 		desk.PickFor: fixed("Sent to them"), desk.SayFor: fixed("Sent to them"), desk.DropFor: fixed("Put away, nothing was sent"),
+		desk.HandSend: fixed("The handover note is sent"), desk.HandMake: fixed("It is being written again"),
 		desk.EndAway: fixed("Your leave is over"), desk.Unsettle: fixed("Changed to no. The session is told"), desk.SeenAway: fixed("Put away"),
 		desk.Appoint: fixed("Set"), desk.Unappoint: fixed("Ended"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.MailStart: fixed("Looking for new mail"),
