@@ -520,7 +520,7 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 **Beta: this has not run with a real Slack workspace yet.** [Connect Slack](platforms.md#slack) with `shikigami slack connect`, using an app that you create in your own workspace for yourself alone. The on-call tab then has a part for Slack, with its own coverage. An error there does not touch the other chat apps.
 
 - **It starts on trial**, as in DingTalk: drafts are shown and nothing is sent until you choose **Answer for real** in that part, or run `shikigami slack oncall trial off`.
-- **Direct chats only.** `shikigami slack oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Channels are not there yet, and replies inside a thread are not seen.
+- **Direct chats only.** `shikigami slack oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Channels are not there yet, and replies inside a thread are not seen, also when they answer a follow-up.
 - **When you write yourself, it stands back** for five minutes. Messages that a program writes in the other person's name are left to you, and bots are not covered.
 - **Before each reply** it reads the chat again. When Slack gives no answer to a send, the chat's history decides, and nothing is sent a second time. With another account it starts over on standby and on trial.
 - **If Slack rations reading** to 15 messages a minute, answers can take some minutes. It reads back to where it stopped before it answers. If that is too far, it tells you to look at the chat yourself.
