@@ -5,10 +5,10 @@ import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
   next: {
-    en: "On-call with Lark can also be installed on Windows, as an early version: shikigami lark oncall install",
-    zh: "飞书值班也能装在 Windows 上了，先是实验版：shikigami lark oncall install",
+    en: "On-call with Lark can also be installed on Windows, as a trial version: shikigami lark oncall install",
+    zh: "飞书值班也能装在 Windows 上了，先是试用版：shikigami lark oncall install",
     ja: "Lark の当番を Windows にもインストールできるようになりました（試験版）: shikigami lark oncall install",
-    es: "La guardia con Lark también se puede instalar en Windows, en versión preliminar: shikigami lark oncall install",
+    es: "La guardia con Lark también se puede instalar en Windows, en versión de prueba: shikigami lark oncall install",
   },
   "0.79.0": {
     en: "Shikigami now updates itself, so you no longer ask the user whether to upgrade",

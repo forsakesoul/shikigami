@@ -14,7 +14,7 @@ run them yourself and tell them the result in their language.
 ```sh
 shikigami --version
 shikigami lark status --json          # groups and messages that wake a session, and sessions that are gone
-shikigami lark oncall status          # on-call: what is covered, what waits for the user (macOS, and Windows as an early version)
+shikigami lark oncall status          # on-call: what is covered, what waits for the user (macOS, and Windows as a trial version)
 ```
 
 If the command is missing, install it: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.

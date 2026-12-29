@@ -16,7 +16,7 @@ Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and sen
 
 ## Windows
 
-An early version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
+A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
 You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`: without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
 

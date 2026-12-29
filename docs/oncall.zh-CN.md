@@ -25,7 +25,7 @@ Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的
 
 ## Windows
 
-目前是实验版，只管飞书。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。
+目前是试用版，只管飞书。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。
 
 先准备好 `lark-cli.exe` 和 Claude Code，两个都要登录。用 Ollama、LM Studio 或 magpie 也行。中文回复还需要 `stop-slop.exe`，没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami lark oncall install`，不在项目目录里也可以，不需要管理员权限。
 
