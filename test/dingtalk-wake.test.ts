@@ -99,12 +99,12 @@ test("an event only rings; a covered chat rests until one comes, for a minute at
   ears.follow([w(CHAT, true), w(GROUP, false)]);
   expect(f.all.map((s) => s.args.slice(2))).toEqual([["--kind", "all-direct"], ["--kind", "group", "--chat-id", GROUP]]);
   expect(f.all[0]!.env.DWS_STREAM_SOURCE_ID).toBe(sourceId());
-  expect(ears.rest(CHAT, now)).toBeFalse(); // not ready yet
+  expect(ears.rest(CHAT, now)).not.toBeTrue(); // not ready yet
   f.all[0]!.child.stderr.write("[event] ready event_key=x\n");
   await tick();
-  expect(ears.rest(CHAT, now - 1)).toBeFalse(); // what came before the stream began is unknown
+  expect(ears.rest(CHAT, now - 1)).not.toBeTrue(); // what came before the stream began is unknown
   expect(ears.rest(CHAT, now)).toBeTrue();
-  expect(ears.rest(GROUP, now)).toBeFalse(); // its own stream is not ready
+  expect(ears.rest(GROUP, now)).not.toBeTrue(); // its own stream is not ready
   const read = now;
   now += 30_000;
   expect(ears.rest(CHAT, read)).toBeTrue();
@@ -113,14 +113,14 @@ test("an event only rings; a covered chat rests until one comes, for a minute at
   expect(ears.rest(CHAT, read)).toBeTrue();
   f.all[0]!.child.stdout.write(JSON.stringify({ conversation_id: CHAT, content: "secret" }).slice(20) + "\n");
   await tick();
-  expect(ears.rest(CHAT, read)).toBeFalse();
-  expect(ears.rest(CHAT, now + 1000)).toBeFalse(); // the history may lag behind the event
+  expect(ears.rest(CHAT, read)).not.toBeTrue();
+  expect(ears.rest(CHAT, now + 1000)).toBe(false); // the history may lag behind the event
   await new Promise((r) => setTimeout(r, 600));
   expect(rings).toBe(1);
   now += 10_000;
   expect(ears.rest(CHAT, now)).toBeTrue();
   now += 60_000;
-  expect(ears.rest(CHAT, now - 60_000)).toBeFalse();
+  expect(ears.rest(CHAT, now - 60_000)).not.toBeTrue();
   expect(logs.join()).not.toMatch(/secret|private/);
   await ears.stop();
   expect(f.all.map((s) => s.signals)).toEqual([["SIGTERM"], ["SIGTERM"]]);
@@ -134,7 +134,7 @@ test("a stream that ends is opened again later, and later still when it never wo
   expect(at(0)).toBe(1);
   expect(f.all[0]!.env.DWS_STREAM_SOURCE_ID).toBe("mine");
   f.all[0]!.child.emit("close", 1);
-  expect(ears.rest(CHAT, 0)).toBeFalse();
+  expect(ears.rest(CHAT, 0)).not.toBeTrue();
   expect([at(59_000), at(60_000)]).toEqual([1, 2]);
   f.all[1]!.child.emit("close", 1);
   expect([at(300_000), at(360_000)]).toEqual([2, 3]);
@@ -145,7 +145,7 @@ test("a stream that ends is opened again later, and later still when it never wo
 
 test("the poller leaves a resting chat out, reads it when it rings, and reads it for a new watch", async () => {
   const env = { OCS_HOME: tempDir("ding-poll-") };
-  let now = Date.parse("2026-12-01T02:00:00Z"), reads = 0, rests = true;
+  let now = Date.parse("2026-12-01T02:00:00Z"), reads = 0, rests: boolean | undefined = true;
   const deps: PollDeps = {
     env, platform: DINGTALK_CHAT, now: () => now, log: () => {}, selfIds: { user: [OPEN] }, deliver: async () => 0, rest: () => rests,
     text: { replied: () => "", replyHint: "", quoted: "", onlyLark: "", stop: () => "", ended: "" },
@@ -168,6 +168,14 @@ test("the poller leaves a resting chat out, reads it when it rings, and reads it
   updateState(env, DINGTALK_CHAT, (s) => { s.watches[0]!.thread = "thread0001"; });
   now += 5000; await pollOnce(deps);
   expect(reads).toBe(4); // events do not tell about threads
+  // Quiet for hours and read a moment ago: news is read all the same.
+  updateState(env, DINGTALK_CHAT, (s) => { s.watches[0]!.thread = null; s.watches = s.watches.map((x) => ({ ...x, expires: now + 1e9 })); });
+  now += 3 * 3_600_000; rests = undefined; await pollOnce(deps);
+  expect(reads).toBe(5);
+  now += 1000; await pollOnce(deps);
+  expect(reads).toBe(5);
+  rests = false; await pollOnce(deps);
+  expect(reads).toBe(6);
 });
 
 test("\"too often\" from DingTalk makes the poller wait", () => {

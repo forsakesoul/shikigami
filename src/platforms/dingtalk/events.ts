@@ -92,9 +92,10 @@ export function listenDingtalk(c: { bin: string; env: NodeJS.ProcessEnv; log: (l
       }
     },
     rest(chat, read) {
+      if ((heard.get(chat) ?? -Infinity) + LAG_MS > read) return false;
       const ready = streams.get(covers.get(chat) ?? "")?.ready;
-      // Read since the stream began, not long ago, and nothing came after that.
-      return ready !== undefined && read >= ready && now() - read < READ_MS && (heard.get(chat) ?? -Infinity) + LAG_MS <= read;
+      // Read since the stream began, and not long ago.
+      return ready !== undefined && read >= ready && now() - read < READ_MS ? true : undefined;
     },
     async stop() {
       stopped = true;

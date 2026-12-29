@@ -542,8 +542,8 @@ export interface PollDeps {
   full?: boolean;
   /** Which quiet chats can be left out because nothing came there. */
   activity?: Activity;
-  /** Something else says when a chat has news, and it has had none since this read. */
-  rest?: (chat: string, read: number) => boolean;
+  /** Something else says when a chat has news. true: none since this read; false: there is some; undefined: it cannot tell. */
+  rest?: (chat: string, read: number) => boolean | undefined;
   allowWatch?: (state:WakeState,watch:Watch,message:Message,ids:PollDeps["selfIds"])=>boolean;
   /** Which sessions run; `need`: the addresses that matter. Without it every sender counts as running. */
   roster?: (need: readonly string[]) => Promise<Roster>;
@@ -880,8 +880,11 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const listed = (watches: Watch[]) => watches.every((w) => w.as === "user" && w.thread === null && w.aside === undefined);
   const readAt = (key: string, watches: Watch[]) => { const read = snapshot.polled[key] ?? 0; return listed(watches) ? deps.activity?.quietAt(watches[0]!.chat, read) ?? read : read; };
   // A watch or a message that is newer than the last read needs one more.
-  const covered = (key: string, watches: Watch[]) => { const read = snapshot.polled[key]; return read !== undefined && listed(watches) && heard(key, watches) <= read && deps.rest?.(watches[0]!.chat, read) === true; };
-  const waiting = () => new Set([...groups].filter(([key, watches]) => canWait(now(), heard(key, watches), readAt(key, watches)) || covered(key, watches)).map(([key]) => key));
+  const idle = (key: string, watches: Watch[]) => {
+    const read = snapshot.polled[key], news = read !== undefined && listed(watches) ? deps.rest?.(watches[0]!.chat, read) : undefined;
+    return news !== false && (canWait(now(), heard(key, watches), readAt(key, watches)) || (news === true && heard(key, watches) <= read!));
+  };
+  const waiting = () => new Set([...groups].filter(([key, watches]) => idle(key, watches)).map(([key]) => key));
   let rests = waiting();
   if (deps.activity && [...groups].some(([key, watches]) => !rests.has(key) && listed(watches) && isQuiet(now(), heard(key, watches)))) {
     await deps.activity.look(deps.run, now());

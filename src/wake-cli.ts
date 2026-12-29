@@ -112,8 +112,8 @@ export interface RoundContext {
 export interface Ears {
   /** After every round: what is watched now. */
   follow(watches: readonly Watch[]): void;
-  /** Nothing came in this chat since it was read, and that was not long ago. */
-  rest(chat: string, read: number): boolean;
+  /** true: nothing came in this chat since it was read, and that was not long ago. false: something came. */
+  rest(chat: string, read: number): boolean | undefined;
   stop(): Promise<void>;
 }
 
