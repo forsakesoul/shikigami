@@ -10,7 +10,8 @@ import { spawnDetached } from "../detach.ts";
 import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
 import { MARK, readTabs, REX_APP, UNNAMED } from "../platforms/lark/tabs.ts";
-import { codexAddress, History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
+import { sessionAddress } from "./address.ts";
+import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { readState } from "../wake.ts";
 
 /** A session that runs, and what it runs in. */
@@ -91,7 +92,7 @@ export const typed = (p: Past, args?: string[]) => "cd " + quote(p.dir) + " && "
 export function follows(env: NodeJS.ProcessEnv): Map<string, string> {
   try { return new Map(((readState(env) as { party?: { members?: { chat: string; owner: string; title?: string }[] } }).party?.members ?? []).map((m) => [m.owner.toLowerCase(), m.title || m.chat])); } catch { return new Map(); }
 }
-const addressOf = (p: { id: string; agent: Agent }) => p.agent === "codex" ? codexAddress(p.id) : "claude-" + p.id.slice(0, 8);
+const addressOf = (p: { id: string; agent: Agent }) => sessionAddress(p.agent, p.id);
 
 export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; background: boolean; app: string; chat: string; project: string; missing: boolean }
 

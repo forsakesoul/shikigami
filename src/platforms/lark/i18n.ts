@@ -7,8 +7,8 @@ const also = (others: readonly AlsoHere[]): string => others.map((x) => x.owner 
 /** Sessions a message could be for, and what each works on: as in its own list, cut short. */
 const maybe = (others: Topic["others"]): string => others.map((x) => x.owner + " (" + x.project + (x.doing ? ": " + [...x.doing.replace(/\s+/g, " ").trim()].slice(0, 60).join("") : "") + ")").join("; ");
 const inside = (others: Topic["others"], text: string): string => (others.some((x) => x.doing) ? text : "");
-/** `shikigami open` takes the bare id, and knows Claude Code and Codex. */
-const reopen = (owner: string): string | undefined => /^(?:claude|codex)-([0-9a-f]{8})$/i.exec(owner)?.[1];
+/** What `shikigami open` takes: the bare id for Claude Code, the whole address for Codex, which has no part of the id in it. */
+const reopen = (owner: string): string | undefined => /^(?:claude-(?=[0-9a-f]{8}$)|(?=codex-))((?:codex-)?[0-9a-f]{8})$/i.exec(owner)?.[1];
 const en = {
   usage: "usage: shikigami lark send|reply [--to <address>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply flags>\n" +
     "       shikigami lark oncall install | status | uninstall | followup add <name> '<time>' '<what to ask>' | away <name> <first day> <last day> | <command>\n" +

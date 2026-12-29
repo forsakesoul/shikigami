@@ -327,3 +327,9 @@ test("a closed Codex group resumes by its hashed OCS address with its matching l
   expect(started()[2]!.slice(-4)).toEqual(["--", "codex", "resume", U(3)]);
   s.history.close();
 });
+
+test("a closed Codex session is offered by the address that opens it", async () => {
+  const { larkMessages } = await import("../src/platforms/lark/i18n.ts");
+  const says = (owner: string) => /shikigami open (\S+)/.exec(larkMessages("en").senderGone(owner))?.[1];
+  expect([says("codex-de08bff7"), says("claude-1a2b3c4d"), says("hermes-1a2b3c4d")]).toEqual(["codex-de08bff7", "1a2b3c4d", undefined]);
+});

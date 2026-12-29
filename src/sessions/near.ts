@@ -2,6 +2,7 @@
 // tabs beside the first, and tells the session of a chat whom it can ask (docs/oncall.md). Nothing here leaves this Mac.
 import { homedir } from "node:os";
 import { redact } from "../report.ts";
+import { sessionAddress } from "./address.ts";
 import { projectOf, type Past } from "./history.ts";
 import { running, Sessions, systemDeps, type Deps } from "./index.ts";
 
@@ -39,7 +40,7 @@ export async function knowers(about: string, skip: readonly string[] = [], deps:
   await sessions.tabs();
   const { history } = sessions, live = running(deps), now = deps.now();
   const one = (p: Past, work: string): One => ({ p, project: terms(place(p)), name: terms(p.title + " " + place(p)), work: terms(work) });
-  const say = (p: Past, closed: boolean): Knower => ({ address: p.agent + "-" + p.id.slice(0, 8), title: redact(p.title).text, ...(closed ? { closed: true as const } : {}) });
+  const say = (p: Past, closed: boolean): Knower => ({ address: sessionAddress(p.agent, p.id), title: redact(p.title).text, ...(closed ? { closed: true as const } : {}) });
   const ok = (p: Past) => (p.worth || p.pinned) && !skip.includes(p.id);
   history.glance();
   const past = history.list().filter((p) => p.worth || p.pinned), where = new Map<string, Set<string>>();

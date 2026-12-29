@@ -4,6 +4,7 @@ import { statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { asking } from "../confined.ts";
 import { clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
+import { sessionAddress } from "../sessions/address.ts";
 import { History, projectOf } from "../sessions/history.ts";
 import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
@@ -94,7 +95,7 @@ export function worked(history: History, from: number, to: number): Work[] {
     const path = history.path(p.id);
     try { if (path === undefined || statSync(path).mtimeMs < from) return []; } catch { return []; }
     const d = history.doing(p.id);
-    return d === undefined || d.text === "" || d.last < from || d.last >= to ? [] : [{ id: p.agent + "-" + p.id.slice(0, 8), name: flat(d.title, 60), project: projectOf(d.dir).name, text: d.text, at: d.last }];
+    return d === undefined || d.text === "" || d.last < from || d.last >= to ? [] : [{ id: sessionAddress(p.agent, p.id), name: flat(d.title, 60), project: projectOf(d.dir).name, text: d.text, at: d.last }];
   });
 }
 /** Who is at a chat now, for what was sent before sends said by whom. */

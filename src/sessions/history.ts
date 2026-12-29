@@ -1,16 +1,14 @@
 // Every Claude Code and Codex conversation on this Mac, to find one again (docs/sessions.md). The transcripts are only
 // read. What is needed from them is kept in a database beside them that never leaves this Mac: the list comes from
 // there, and only what was added to a transcript since the last look is read.
-import { createHash } from "node:crypto";
 import { constants, Database } from "bun:sqlite";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { redact } from "../report.ts";
+import { codexAddress } from "./address.ts";
 
 export type Agent = "claude" | "codex";
-// OCS hashes Codex thread IDs. The first eight digits of a time-ordered UUID are not its address.
-export const codexAddress = (id: string) => "codex-" + createHash("sha256").update(id).digest("hex").slice(0, 8);
 
 export interface Past {
   id: string; agent: Agent; title: string;
