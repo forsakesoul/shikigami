@@ -1,0 +1,265 @@
+// On-call in DingTalk with a dws that is made up. What a real account does is listed in docs/platforms.md.
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
+import type { CliResult } from "../src/platforms/types.ts";
+import type { Watch } from "../src/wake.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const CORP = "dingcorp1", ME = "0123456789", OPEN = "openMe0001", LIN = "openLin001", CHAT = "cidLin0123456789==", NEW = "cidNew0123456789==";
+const before = process.env.OCS_HOME;
+interface Row { messageId: string; conversationId: string; senderId?: string; senderName?: string; text: string; messageType: string; createTime: number; messageAiSendFlag?: string }
+let rows: Row[], calls: string[][], account: string, signedIn: boolean, contacts: object[], answer: object | null, prompts: string[], onSend: (args: string[]) => CliResult, main: Desk, desk: DingtalkDesk;
+const ok = (x: unknown): CliResult => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
+const refuse = (category: string, reason: string, code: number | null = 3): CliResult => ({ code, stdout: JSON.stringify({ error: { category, reason } }), stderr: "" });
+const value = (args: readonly string[], flag: string) => args.find((a) => a.startsWith(flag + "="))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1];
+let n = 0;
+const add = (text: string, from = LIN, more: Partial<Row> = {}) => { const m = { messageId: "msg" + String(++n).padStart(6, "0"), conversationId: CHAT, senderId: from, senderName: from === LIN ? "Lin" : "Me", text, messageType: "markdown", createTime: Date.now(), ...more }; rows.push(m); return m.messageId; };
+const run = async (args: readonly string[]): Promise<CliResult> => {
+  calls.push([...args]);
+  const what = args.slice(0, 3).join(" ");
+  if (what === "contact user get-self") return ok({ result: { userId: ME, orgUserName: "Me" } });
+  if (what === "contact user search") return ok({ result: value(args, "--query") === "Me" ? [{ userId: ME, openDingTalkId: OPEN, name: "Me" }] : contacts });
+  if (args[1] === "conversation-info") return ok({ result: { conversationInfo: { openConversationId: value(args, "--open-dingtalk-id") === LIN ? CHAT : NEW } } });
+  if (args[1] === "+chat-messages") return ok({ messages: rows.filter((r) => r.conversationId === value(args, "--group")).toReversed() });
+  if (what === "chat message list-all") return ok({ result: { hasMore: false, conversationMessagesList: [...new Set(rows.map((r) => r.conversationId))].map((c) => ({ openConversationId: c, title: c === CHAT ? "Lin" : "Kai", singleChat: true, messages: rows.filter((r) => r.conversationId === c) })) } });
+  if (args[1] === "+messages-send") return onSend([...args]);
+  return refuse("validation", "unexpected");
+};
+const of = (command: string) => calls.filter((c) => c[1] === command);
+const sends = () => of("+messages-send");
+const room = () => desk.rooms().find((r) => r.target.chat === CHAT);
+const rounds = async (k = 1) => { for (let i = 0; i < k; i++) { await desk.round(main); setSystemTime(Date.now() + 11_000); } };
+
+beforeEach(async () => {
+  process.env.OCS_HOME = tempDir("ding-ocs-");
+  setSystemTime(new Date("2026-12-29T02:00:00Z"));
+  rows = []; calls = []; prompts = []; account = ME; signedIn = true; n = 0;
+  contacts = [{ userId: "77", openDingTalkId: LIN, name: "Lin" }];
+  answer = { reply: "Yes, it is back", why: "" };
+  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN), openConversationId: CHAT, status: "delivered" });
+  const api = new OncallApi("ou_me");
+  api.identity = () => "ou_me";
+  main = new Desk(api, tempDir("ding-main-"));
+  main.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: {}, excluded: [] });
+  main.set("locale", "en");
+  desk = new DingtalkDesk(new DingtalkApi(run, () => (signedIn ? ok({ success: true, profiles: [{ corpId: "other", userId: "1", isCurrent: false }, { corpId: CORP, userId: account, isCurrent: true, status: "expired" }] }) : ok({ success: true, profiles: [] }))), tempDir("ding-"));
+  main.others.push(desk);
+  let id = "";
+  desk.agent = (...args: string[]) => {
+    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(answer) };
+    if (args[0] === "spawn" || args[0] === "resume") { prompts.push(args.at(-1)!); id = args[args.indexOf("--run-id") + 1]!; return { id }; }
+    return {};
+  };
+});
+afterEach(() => {
+  setSystemTime();
+  main.db.close(); desk.db.close();
+  if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before;
+});
+const live = async () => { await desk.command("cover Lin"); desk.setTrial(false); };
+
+test("an account starts on standby and on trial, and dws is left alone until somebody is covered", async () => {
+  await rounds(3);
+  expect(calls).toEqual([]);
+  expect(desk.status().coverage.mode).toBe("standby");
+  expect(desk.trial()).toBeTrue();
+  expect(main.trial()).toBeFalse();
+  await desk.command("cover Lin");
+  expect(desk.plan()).toMatchObject({ owner: CORP + ":" + ME, targets: { [CHAT]: { peer: LIN, name: "Lin", scope: "person" } } });
+  desk.setTrial(false);
+  expect(desk.untried()).toBeFalse();
+  // Another account: nobody is answered from it, and it has a trial of its own.
+  account = "9876543210";
+  setSystemTime(Date.now() + 61_000);
+  await rounds();
+  expect(desk.plan()).toMatchObject({ owner: CORP + ":9876543210", targets: {} });
+  expect([desk.trial(), desk.untried()]).toEqual([true, true]);
+});
+
+test("on trial a reply is written and shown beside the user's own, and nothing is sent", async () => {
+  await desk.command("cover Lin");
+  add("Is login back?");
+  await rounds(4);
+  expect(prompts).toHaveLength(1);
+  add("yep, since noon", OPEN);
+  await rounds(2);
+  expect(desk.trials.list()).toMatchObject([{ asked: "Is login back?", draft: "Yes, it is back", own: "yep, since noon" }]);
+  expect(prompts).toHaveLength(1); // the user's own message is nothing to answer
+  expect(sends()).toEqual([]);
+});
+
+test("after the trial one reply goes out, once, and is known by its id although DingTalk shows it otherwise", async () => {
+  await live();
+  onSend = () => ok({ openMessageId: add("**Yes**, it is back", OPEN), openConversationId: CHAT });
+  add("Is login back?");
+  await rounds(6);
+  expect(sends()).toHaveLength(1);
+  expect(sends()[0]).toEqual(["chat", "+messages-send", "--open-dingtalk-id", LIN, "--text=Yes, it is back", "--uuid", expect.stringMatching(/^[0-9a-f-]{36}$/), "--ai-tag=false", "--wait-delivery", "--yes", "--profile", CORP + ":" + ME, "--format", "json"]);
+  expect(room()).toMatchObject({ status: "delivered", own: [rows.at(-1)!.messageId] });
+  // It is not taken for the user's word: the next message is answered.
+  answer = { reply: "The export is next", why: "" };
+  add("And the export?");
+  await rounds(6);
+  expect(sends()).toHaveLength(2);
+  expect(calls.every((c) => value(c, "--profile") === CORP + ":" + ME)).toBeTrue();
+});
+
+test("once the user writes, by hand or with another program, on-call stands back", async () => {
+  await live();
+  answer = null;
+  add("Is login back?");
+  await rounds(2);
+  expect(prompts).toHaveLength(1);
+  add("let me look", OPEN, { messageAiSendFlag: "DWS" });
+  answer = { reply: "Yes, it is back", why: "" };
+  await rounds(3);
+  expect(room()!.status).toBe("handoff");
+  add("thank you, and the export?");
+  await rounds(3);
+  expect(sends()).toEqual([]);
+});
+
+test("a message that came while the reply was written stops it", async () => {
+  await live();
+  add("Is login back?");
+  await rounds();
+  const page = of("+chat-messages").length;
+  // The check right before the send reads anew, whatever was read moments ago.
+  desk.api.ears = { rest: () => true };
+  add("never mind, let me look", OPEN);
+  await desk.round(main);
+  expect(of("+chat-messages").length).toBeGreaterThan(page);
+  expect(sends()).toEqual([]);
+});
+
+test("no answer from dws: the history decides, and nothing is sent again", async () => {
+  await live();
+  onSend = (args) => { add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN); return { code: null, stdout: "", stderr: "" }; };
+  add("Is login back?");
+  await rounds(6);
+  expect(sends()).toHaveLength(1);
+  expect(room()!.status).toBe("delivered");
+  // Not in the history either: the user is asked, and still nothing goes out twice.
+  onSend = () => ({ code: null, stdout: "", stderr: "" });
+  answer = { reply: "The export is next", why: "" };
+  add("And the export?");
+  await rounds(9);
+  expect(sends()).toHaveLength(2);
+  expect(room()).toMatchObject({ status: "review", why: "sent" });
+});
+
+test("a message that dws refused is tried again", async () => {
+  await live();
+  onSend = () => refuse("validation", "bad_flag");
+  add("Is login back?");
+  await rounds(3);
+  expect(sends()).toHaveLength(1);
+  expect(room()!.status).toBe("waiting");
+  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN) });
+  await rounds(12);
+  expect(sends()).toHaveLength(2);
+  expect(room()!.status).toBe("delivered");
+});
+
+test("another account right before the send: nothing goes out", async () => {
+  await live();
+  add("Is login back?");
+  await rounds();
+  account = "9876543210";
+  await rounds(3);
+  expect(sends()).toEqual([]);
+  expect(desk.plan().targets).toEqual({});
+});
+
+test("what another AI wrote is left to the user", async () => {
+  await live();
+  add("May we take the old one down?", LIN, { messageAiSendFlag: "DWS" });
+  await rounds(4);
+  expect(prompts).toEqual([]);
+  expect(sends()).toEqual([]);
+});
+
+test("a covered chat is read when an event came, not in every round", async () => {
+  await desk.command("cover Lin");
+  let rest: boolean | undefined = true;
+  await desk.round(main);
+  desk.api.ears = { rest: () => rest };
+  const read = of("+chat-messages").length;
+  await rounds(3);
+  expect(of("+chat-messages")).toHaveLength(read);
+  rest = false;
+  await rounds();
+  expect(of("+chat-messages")).toHaveLength(read + 1);
+});
+
+test("covering everything takes direct chats in which the user wrote before", async () => {
+  desk.ready();
+  desk.coverAll();
+  setSystemTime(Date.now() + 9_000);
+  add("hello from yesterday", OPEN, { createTime: Date.now() - 86_400_000 });
+  add("Is login back?");
+  add("cheap loans", "openSpam01", { conversationId: NEW, senderName: "Kai" });
+  await rounds(3);
+  expect(desk.rooms().map((r) => r.target.chat)).toEqual([CHAT]);
+  expect(prompts).toHaveLength(1);
+});
+
+test("groups are refused, and a name that two people have is not guessed", async () => {
+  await expect(desk.command("cover group Team")).rejects.toThrow("direct chats only");
+  contacts = [...contacts, { userId: "78", openDingTalkId: "openLin002", name: "Lin" }];
+  await expect(desk.command("cover Lin")).rejects.toThrow("exact");
+  contacts = [];
+  await expect(desk.command("cover Nobody")).rejects.toThrow("exact");
+  expect(desk.plan().targets).toEqual({});
+});
+
+test("too many requests: no more are made for a while", async () => {
+  await desk.command("cover Lin");
+  const usual = calls.length;
+  (desk.api as any).run = async (args: string[]) => { calls.push(args); return refuse("api", "430104", 1); };
+  await rounds(3);
+  expect(calls.length - usual).toBe(1);
+  expect(desk.get<string>("error")).toBeTruthy();
+});
+
+test("signed out while somebody is covered: said once, through the main desk", async () => {
+  await desk.command("cover Lin");
+  signedIn = false;
+  setSystemTime(Date.now() + 61_000);
+  await rounds(15);
+  expect(desk.checked().error).toContain("dws auth login");
+  expect(main.get<{ text: string }>("alert:dingtalk:login")!.text).toContain("dws auth login");
+  main.set("alert:dingtalk:login", null);
+  await rounds(5);
+  expect(main.get("alert:dingtalk:login")).toBeNull();
+});
+
+test("it listens while somebody is covered, and ends that before the service exits", async () => {
+  const heard: { owner: string; follows: { chats: string[]; every: boolean }[]; stopped: number }[] = [];
+  const own = new DingtalkDesk(desk.api, tempDir("ding-ears-"), (owner) => {
+    const x = { owner, follows: [] as { chats: string[]; every: boolean }[], stopped: 0 };
+    heard.push(x);
+    return { follow: (w: readonly Watch[], every = false) => { x.follows.push({ chats: w.map((y) => y.chat), every }); }, rest: () => undefined, stop: async () => { x.stopped++; } };
+  });
+  try {
+    await own.round(main);
+    expect(heard).toEqual([]);
+    await own.command("cover Lin");
+    await own.round(main);
+    expect(heard).toEqual([{ owner: CORP + ":" + ME, follows: [{ chats: [CHAT], every: false }], stopped: 0 }]);
+    await own.command("take back");
+    await own.round(main);
+    expect(heard[0]!.stopped).toBe(1);
+    await own.command("cover Lin");
+    await own.round(main);
+    main.others.splice(0, 1, own);
+    let gone = 0;
+    await main.shutDown(() => { gone++; });
+    expect([heard[1]!.stopped, gone]).toEqual([1, 1]);
+    await own.round(main); // the last round starts nothing again
+    expect(heard).toHaveLength(2);
+  } finally { own.db.close(); }
+});

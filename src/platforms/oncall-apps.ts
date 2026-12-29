@@ -3,6 +3,7 @@ import { detectLang, type ChatApp } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
+import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
 import { WechatTrouble, wechatDesk } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
@@ -25,24 +26,34 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
   } },
+  dingtalk: { make: dingtalkDesk, async standing(desk) {
+    if (!desk) return { state: "missing" };
+    try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof DingtalkTrouble && e.login) return { state: "signin", how: e.message }; throw e; }
+  } },
 };
+const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
 async function larkStanding(main: Desk): Promise<Standing> {
   if (!larkCliPath()) return { state: "missing" };
   const how = setup[detectLang()].login;
   try { main.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof Error && e.message === how) return { state: "signin", how }; throw e; }
 }
 
-/** The main desk with those of the other chat apps beside it. */
+/** The main desk with those of the other chat apps beside it. One that cannot be opened is left out. */
 export function withApps(main: Desk, side: Record<string, Pick<SideApp, "make">> = SIDE): Desk {
-  for (const { make } of Object.values(side)) {
-    const desk = make();
-    if (desk) { desk.main = main; main.others.push(desk); }
+  for (const [app, { make }] of Object.entries(side)) {
+    try {
+      const desk = make();
+      if (desk) { desk.main = main; main.others.push(desk); }
+    } catch (e) { report(app, e); }
   }
   return main;
 }
 /** Starts all of them; what one does never holds up another. */
-export function followApps(main: Desk): void {
-  for (const desk of main.others) void (desk as SideDesk).follow(main);
+export function followApps(main: Desk, again = 30_000): void {
+  for (const desk of main.others) void (async () => {
+    // An error nobody caught would end the service, and with it every other app.
+    while (!main.stopping) try { return await (desk as SideDesk).follow(main); } catch (e) { report(desk.app, e); await Bun.sleep(again); }
+  })();
 }
 
 /** Every chat app and where it stands. When that is unclear the last answer holds: a hiccup signs nobody out. */

@@ -17,9 +17,19 @@ function Expand-ShikiBinary([string]$Path, [string]$Name, [string]$Destination) 
   $ZipFile = [IO.Compression.ZipFile]::OpenRead($Path)
   try {
     $Entry = $ZipFile.GetEntry($Name)
-    if (!$Entry) { throw "Missing $Name in archive" }
+    if (!$Entry) { return $false }
     [IO.Compression.ZipFileExtensions]::ExtractToFile($Entry, $Destination, $false)
+    return $true
   } finally { $ZipFile.Dispose() }
+}
+# Windows does not overwrite a program that runs, but lets it be renamed.
+function Set-ShikiBinary([string]$New, [string]$Target) {
+  $Backup = "$Target.old-$([guid]::NewGuid())"
+  if (Test-Path -LiteralPath $Target) { Move-Item -LiteralPath $Target -Destination $Backup }
+  try { Move-Item -LiteralPath $New -Destination $Target } catch {
+    if (Test-Path -LiteralPath $Backup) { Move-Item -LiteralPath $Backup -Destination $Target }
+    throw
+  }
 }
 
 $Repo = "leeguooooo/shikigami"
@@ -47,18 +57,27 @@ try {
   $Expected = ((Get-Content "$Zip.sha256" -Raw).Trim() -split "\s+")[0]
   if ((Get-ShikiArchiveHash $Zip) -ne $Expected) { throw "Invalid Shikigami checksum" }
   $Binary = Join-Path $Temp "shikigami.exe"
-  Expand-ShikiBinary $Zip "shikigami.exe" $Binary
+  if (!(Expand-ShikiBinary $Zip "shikigami.exe" $Binary)) { throw "Missing shikigami.exe in archive" }
+  # Releases before on-call came to Windows have none.
+  $Service = Join-Path $Temp "shikigami-service.exe"
+  $HasService = Expand-ShikiBinary $Zip "shikigami-service.exe" $Service
   $Version = & $Binary --version
   if ($LASTEXITCODE -ne 0 -or $Version -ne "shikigami $($Tag.Substring(1))") { throw "Version mismatch" }
   New-Item -ItemType Directory -Path $Dir -Force | Out-Null
   $Target = Join-Path $Dir "shikigami.exe"
-  $Backup = "$Target.old-$([guid]::NewGuid())"
-  if (Test-Path $Target) { Move-Item -LiteralPath $Target -Destination $Backup }
-  try { Move-Item -LiteralPath $Binary -Destination $Target } catch {
-    if (Test-Path $Backup) { Move-Item -LiteralPath $Backup -Destination $Target }
-    throw
+  $Upgrading = Test-Path -LiteralPath $Target
+  if ($HasService) { Set-ShikiBinary $Service (Join-Path $Dir "shikigami-service.exe") }
+  Set-ShikiBinary $Binary $Target
+  if ($Upgrading -and $env:SHIKIGAMI_REFRESH -ne "0") {
+    $Quiet = $env:SHIKIGAMI_NO_UPDATE_CHECK
+    $env:SHIKIGAMI_NO_UPDATE_CHECK = "1"
+    & $Target lark _refresh
+    if ($LASTEXITCODE -ne 0) { Write-Host "Installed. Check on-call with shikigami lark oncall status" }
+    $env:SHIKIGAMI_NO_UPDATE_CHECK = $Quiet
+    $global:LASTEXITCODE = 0
   }
-  if (Test-Path $Backup) { Remove-Item -LiteralPath $Backup -ErrorAction SilentlyContinue }
+  # Old programs that still run, such as the one that installs this update, go with the next one.
+  Get-ChildItem -LiteralPath $Dir -Filter "shikigami*.exe.old-*" | Remove-Item -Force -ErrorAction SilentlyContinue
   $UserPath = [string][Environment]::GetEnvironmentVariable("Path", "User")
   if (($UserPath -split ";") -notcontains $Dir) {
     [Environment]::SetEnvironmentVariable("Path", (($UserPath.TrimEnd(";") + ";" + $Dir).TrimStart(";")), "User")

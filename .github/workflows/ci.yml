@@ -22,3 +22,19 @@ jobs:
       - run: bun test
       - run: bun build --compile --minify --trim src/cli.ts --outfile shikigami
       - run: sh test/install.sh "$PWD/shikigami"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: windows/service/go.mod, cache: false }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: ./test/windows/build.ps1 -To out -Next 99.0.0
+      - run: bun test/windows/oncall.ts out 99.0.0
+      - run: ./test/windows/standard-user.ps1 -Built out
+      # Most other tests use shell scripts as doubles and run on Linux only.
+      - run: bun test test/oncall-task.test.ts

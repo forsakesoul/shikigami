@@ -1,5 +1,5 @@
 // What the on-call tab shows: the service works through Lark and would otherwise leave an empty terminal.
-import { APPS, localeOf, type ChatApp } from "../../i18n.ts";
+import { APPS, localeOf, type ChatApp, TRYOUT } from "../../i18n.ts";
 import { version } from "../../../package.json";
 import type { Desk } from "./oncall.ts";
 import type { Trial } from "./oncall-trial.ts";
@@ -97,7 +97,7 @@ export function screen(s: Status, lang: Locale, links: Links, more: { s: Status;
   const buttons: Button[] = [];
   for (const part of [{ s, links, app: undefined }, ...more]) {
     const app = part.app;
-    if (more.length > 0 && !part.links.bare) lines.push("", "━━ " + APPS[app ?? "lark"][lang] + " ━━");
+    if (more.length > 0 && !part.links.bare) lines.push("", "━━ " + APPS[app ?? "lark"][lang] + (TRYOUT[app ?? "lark"]?.[lang] ?? "") + " ━━");
     if (app && part.s.error) lines.push("🔴 " + c.error + ": " + safe(String(part.s.error)));
     const at = lines.length, made = section(part.s, lang, part.links, app);
     lines.push(...made.lines);

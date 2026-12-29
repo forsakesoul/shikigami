@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { setMark } from "../src/mark.ts";
 import { selfIds, send } from "../src/platforms/dingtalk/cli.ts";
 import { DINGTALK_CHAT } from "../src/platforms/dingtalk/chat.ts";
-import { listenDingtalk, sourceId } from "../src/platforms/dingtalk/events.ts";
+import { ANY, listenDingtalk, sourceId } from "../src/platforms/dingtalk/events.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { pause } from "../src/wake-cli.ts";
 import { pollOnce, registerWatch, updateState, type PollDeps, type Watch } from "../src/wake.ts";
@@ -68,13 +68,13 @@ test("our own id comes from a message we sent, else from the directory entry of 
     if (key === "chat +messages-mget --msg-ids") return ok({ messages: [{ messageId: "msgSent0001", conversationId: CHAT, senderId: OPEN }, { messageId: "msgOther001", conversationId: CHAT, senderId: "openOther" }] });
     return ok({ openMessageId: "msgSent0001", openConversationId: CHAT });
   };
-  expect((await quietly(() => selfIds(run, env))).got).toEqual({ user: [ME, OPEN] });
+  expect((await quietly(() => selfIds(run, env))).got).toEqual({ user: [ME, OPEN], open: true });
   // Somebody of the same name is not the user.
   people = [{ userId: "77", openDingTalkId: "openOther" }];
   expect((await quietly(() => selfIds(run, env))).got).toEqual({ user: [ME] });
   await quietly(() => send(run, "send", ["--group", CHAT, "--text", "hi"], "en", env));
   asked.length = 0;
-  expect((await quietly(() => selfIds(run, env))).got).toEqual({ user: [ME, OPEN] });
+  expect((await quietly(() => selfIds(run, env))).got).toEqual({ user: [ME, OPEN], open: true });
   expect(asked).not.toContain("contact user search");
 });
 
@@ -91,6 +91,23 @@ function fakeStreams() {
 }
 const w = (chat: string, p2p: boolean, created = 0) => ({ chat, p2p, created, as: "user" }) as Watch;
 const tick = () => new Promise((r) => setTimeout(r, 5));
+
+test("listening to everybody: an event of any chat counts, for the account that was named", async () => {
+  const f = fakeStreams();
+  let now = 1_000_000;
+  const ears = listenDingtalk({ bin: "/x/dws", env: {}, profile: "corp:me", log: () => {}, ring: () => {}, now: () => now, start: f.start });
+  ears.follow([], true);
+  expect(f.all.map((s) => s.args.slice(2))).toEqual([["--kind", "all-direct", "--profile", "corp:me"]]);
+  f.all[0]!.child.stderr.write("[event] ready event_key=x\n");
+  await tick();
+  expect(ears.rest(ANY, now)).toBeTrue();
+  now += 10_000;
+  f.all[0]!.child.stdout.write(JSON.stringify({ data: { conversation_id: GROUP } }) + "\n");
+  await tick();
+  expect(ears.rest(ANY, now)).toBeFalse();
+  await ears.stop();
+  expect(f.all[0]!.signals).toEqual(["SIGTERM"]);
+});
 
 test("an event only rings; a covered chat rests until one comes, for a minute at most", async () => {
   const f = fakeStreams(), logs: string[] = [];

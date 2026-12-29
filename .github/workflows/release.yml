@@ -126,6 +126,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.5.0 }
       - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/setup-go@v5
+        with: { go-version-file: windows/service/go.mod, cache: false }
+      - run: go build -trimpath -ldflags "-H windowsgui -s -w" -o ../../shikigami-service.exe .
+        working-directory: windows/service
       - run: bun build --compile --minify --trim --target=bun-windows-x64 src/cli.ts --outfile shikigami.exe
       - run: bun build --compile test/fixtures/lark-native.ts --outfile lark-cli.exe
       - name: Check native Windows state migration and CLI
@@ -147,7 +151,7 @@ jobs:
           .\shikigami.exe lark oncall status
           if ($LASTEXITCODE) { throw 'status failed' }
           $zip = 'shikigami-windows-x64.zip'
-          Compress-Archive -Path shikigami.exe -DestinationPath $zip
+          Compress-Archive -Path shikigami.exe, shikigami-service.exe -DestinationPath $zip
           "$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())  $zip" | Set-Content -Encoding ascii "$zip.sha256"
       - uses: actions/upload-artifact@v4
         with:

@@ -29,6 +29,7 @@ import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
+import { schtasks, taskName } from "./oncall-task.ts";
 import type { Hit } from "./oncall-menu.ts";
 import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
@@ -637,7 +638,8 @@ export class AppSession {
       case "pause": return each({ do: "pause" }, (d) => !paused(d) && (d === lark || d.status().coverage.mode !== "standby"));
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
-      case "live": return each({ do: "live" }, (d) => d.trial());
+      // An app still on its first trial goes live only when nothing else is meant.
+      case "live": { const proven = all.some((d) => d.trial() && !d.untried()); return each({ do: "live" }, (d) => d.trial() && !(proven && d.untried())); }
       case "all": case "unall": return { parts: [{ desk: this.on(w.app), act: { do: w.do } }] };
       case "trustall": return { parts: [{ desk: lark, act: { do: "trust", id: EVERYBODY, name: "" } }] };
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };
@@ -724,6 +726,7 @@ export class AppSession {
     };
     if (w.do === "chat") {
       if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
+      if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
       return show({ kind: "chat", chat: w.id });
     }
     if (!this.deps.hasRex()) throw new Refused("gone", "Rex is not installed");
@@ -751,6 +754,7 @@ export class AppSession {
     const fault = this.fault();
     if (fault === "stopped" && !this.away() && (this.desk.standsStill() || !this.desk.plan())) { this.desk.restartReceiver(); return undefined; }
     const got = fault === "stopped" && !this.away() ? await this.desk.restartPoller()
+      : fault === "stopped" && process.platform === "win32" ? await this.deps.run(schtasks, "/Run", "/TN", taskName())
       : fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
       : fault === "lark" ? await this.signIn() : null;
     if (got === null && fault !== "") throw new Refused("failed");

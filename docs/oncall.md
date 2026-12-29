@@ -16,6 +16,16 @@ shikigami lark oncall install
 
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
+## Windows
+
+A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
+
+You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`: without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
+
+It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami lark oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
+
+Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, the app and its notifications, WeChat, and messages to external groups. Requests of sessions come to you in Lark.
+
 ## Tap to choose
 
 Send yourself `Shikigami` or `式神` once. Use the reactions immediately **below the newest menu message**. The symbols in its text are a legend. Tap an existing reaction once to remove it. The receiver reads the change and posts the next step. Wait for the reactions to load before choosing.
@@ -65,7 +75,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
 On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
 
@@ -446,6 +456,16 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
+
+## DingTalk
+
+**Beta: this has not run with a real DingTalk account yet.** With [dws](platforms.md#dingtalk) installed and signed in, the on-call tab has a part for DingTalk, with its own coverage. An error there does not touch Lark or WeChat.
+
+- **It starts on trial**: replies are written and shown on the tab, and nothing is sent. Watch it for some days. `shikigami dingtalk oncall trial` prints the drafts beside your own answers. **Answer for real** in that part, or `shikigami dingtalk oncall trial off`, ends the trial. Ending a trial of Lark or WeChat in the app does not end this one.
+- **Direct chats only.** `shikigami dingtalk oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Groups and follow-ups are not there yet.
+- **When you write yourself, it stands back** for five minutes. Its own messages are told from yours by the id DingTalk gave them, and by their text when no id came back.
+- **Before each reply** it checks that you are still signed in with the same account and reads the chat again. With another account it starts over on standby and on trial. When dws gives no answer to a send, the chat's history decides, and nothing is sent a second time.
+- What needs you is told as for WeChat. Signed out while somebody is covered, you hear of it once.
 
 ## On-call in the Claude Code status bar
 

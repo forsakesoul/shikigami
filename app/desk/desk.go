@@ -14,8 +14,9 @@ import (
 type App string
 
 const (
-	Lark   App = "lark"
-	WeChat App = "wechat"
+	Lark     App = "lark"
+	WeChat   App = "wechat"
+	DingTalk App = "dingtalk"
 )
 
 type Scope string

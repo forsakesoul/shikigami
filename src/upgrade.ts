@@ -100,7 +100,7 @@ export interface UpgradeDeps { env?: Env; execPath?: string; log?: (s: string) =
 
 /** The version that the program on disk says, "" when it says none. */
 function versionOf(bin: string, env: Env): string {
-  const r = spawnSync(bin, ["--version"], { encoding: "utf8", env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
+  const r = spawnSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
   return /^shikigami (\S+)/.exec(String(r.stdout ?? "").trim())?.[1] ?? "";
 }
 
@@ -142,10 +142,10 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
     log(NAME + ": " + w.serve);
     log(`${NAME} ${current} -> ${latestV}`);
     const local = env[INSTALLER_ENV];
-    const windows = process.platform === "win32" && !local;
+    const windows = process.platform === "win32" && (!local || local.endsWith(".ps1"));
     const run = spawnSync(windows?"powershell.exe":"sh", windows ?
-      ["-NoProfile","-NonInteractive","-Command",`irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex`] : local ? [local] : ["-c", 'curl -fsSL "$1" | sh', "sh", INSTALL_URL], {
-      stdio: ["ignore", "inherit", "inherit"],
+      local ? ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", local] : ["-NoProfile","-NonInteractive","-Command",`irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex`] : local ? [local] : ["-c", 'curl -fsSL "$1" | sh', "sh", INSTALL_URL], {
+      stdio: ["ignore", "inherit", "inherit"], windowsHide: true,
       // The installer is the one on main. Whatever else it sets up for a new user, an update in the background must not.
       env: { ...env, SHIKIGAMI_VERSION: latest.tag, SHIKIGAMI_INSTALL_DIR: dirname(bin), SHIKIGAMI_INSTALL_APP: "0" },
     });
