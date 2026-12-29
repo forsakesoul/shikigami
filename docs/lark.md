@@ -301,3 +301,9 @@ This foreground command **sends replies as your signed-in user**. It covers one 
 The command uses Codex in a [confined run](oncall.md#scope-and-operating-limits), without your project, tools or settings. It does not need the isolated task worker. Incoming text goes to your model for drafting. Use only with trusted contacts. Chinese drafts require stop-slop 1.12 or later. The model can return silence, and uncertain delivery stops the command without resending. To deliberately include a specific unanswered message at startup, add `--reply-to om_example`. It must still be the most recent message from that contact, with a prior message available as a cursor.
 
 For a trusted external contact, opt in with `--external "Exact display name"`. This requires lark-cli-ext and Chrome signed into the same account. Only an explicit external-chat refusal permits the fallback. The name must match the incoming sender and a single external search result. Verify the account and contact first. An external send is checked against the conversation before the next turn.
+
+## Draft review
+
+For Chinese text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. A missing detector or non-Chinese text returns `checked: false`. Preview checks wording only, not the recipient or delivery permissions.
+
+Ordinary sends and replies also run the local check on inline text and print suggestions to stderr. Suggestions alone require no retry. In Party, the parent message is taken only from the same chat's recent messages. Existing checks for commitments, permissions and repeated messages still apply. Use stop-slop v1.27.0 or later for advice on repeated confirmations, pronouns and assignments.

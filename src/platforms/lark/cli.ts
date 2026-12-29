@@ -1,3 +1,5 @@
+import { slopHits } from "../../chat-check.ts";
+import { sendingText } from "./sent-log.ts";
 import { investigation } from "./investigation.ts";
 import {refresh} from "./refresh.ts";
 import {oncall} from "./oncall-cli.ts";
@@ -245,13 +247,21 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
     migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
     party: [],
   };
   if (sub === undefined || allowed[sub] === undefined) throw new Error(L.usage);
   // `party` checks its own (PARTY_FLAGS): a second list here once refused --checked, which the check of a draft asks for.
   if (sub !== "party") for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
+  if ((sub === "send" || sub === "reply") && (parsed.flags.has("check") || rest.includes("--check"))) {
+    const text = sendingText(["im", "+messages-send", ...rest]);
+    if (!text) throw new Error("Use --check -- --text <draft> or --markdown <draft>");
+    const notes: string[] = [];
+    const hits = slopHits(text, env, [], {notes, adviceOnly: true});
+    console.log(JSON.stringify({sent: false, checked: hits !== null, notes}));
+    return;
+  }
   if (sub === "cover" && rest.length === 1) return cover(rest[0]!, flag("for"), flag("reply-to"), flag("external"));
   if (sub === "hook") return hook(rest, L, env);
   if (process.platform === "win32" && sub==="migrate") {
@@ -492,6 +502,12 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const now = readState(env), before = party(now).members.flatMap((m) => m.former ?? []);
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
+    const draft = sendingText(["im", sub === "send" ? "+messages-send" : "+messages-reply", ...args]);
+    if (draft && /\p{Script=Han}/u.test(draft)) {
+      const notes: string[] = [];
+      slopHits(draft, env, [], {notes, adviceOnly: true});
+      if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
+    }
     const wrong = await unfit(args, at.chat, run, env, lang, (flag("need")?.trim().length ?? 0) >= 8, parsed.flags.has("anyway")).catch(() => null);
     if (wrong !== null) { console.error(wrong); process.exitCode = 4; return; }
   }
