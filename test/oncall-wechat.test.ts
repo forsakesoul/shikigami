@@ -278,7 +278,7 @@ function drafts(answer: () => object) {
   const prompts: string[] = [];
   let id = "";
   wechat.agent = (...args: string[]) => {
-    if (args[0] === "result") return { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ decide: false, ...answer() }) };
+    if (args[0] === "result") return { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(answer()) };
     if (args[0] === "spawn" || args[0] === "resume") { prompts.push(args.at(-1)!); id = args[args.indexOf("--run-id") + 1]!; return { id }; }
     return {};
   };
@@ -430,14 +430,14 @@ test("WeChat is read once before a draft and once before sending; what came mean
   await scan(); await scan();
   expect(reads()).toBe(1); // nothing is read while the draft is written
   // Someone wrote during the draft: it is dropped and a new one covers both messages.
-  answer = '{"reply":"Yes, it works again","decide":false}';
+  answer = '{"reply":"Yes, it works again"}';
   history = [row(84, "And the export?"), ...history];
   await scan();
   expect(calls.some((c) => c[0] === "send")).toBeFalse();
   expect(prompts).toHaveLength(2);
   expect(prompts[1]!.endsWith('["Is login back?","And the export?"]')).toBeTrue();
   // The answer counts although the process has not ended.
-  answer = '{"reply":"Both work again","decide":false}';
+  answer = '{"reply":"Both work again"}';
   calls = [];
   await scan();
   expect(calls.map((c) => c[0])).toEqual(["history", "send"]);

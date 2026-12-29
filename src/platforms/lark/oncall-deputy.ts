@@ -9,6 +9,9 @@ import { redact } from "../../report.ts";
 import { canWait, messageTime, readState } from "../../wake.ts";
 import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tellLate, type About, type Ask } from "./oncall-ask.ts";
 import { delegateWords, isGrave, lookUp, members, offered, settingFor, still, toWiden, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
+import { holds } from "./holding.ts";
+import { isApproved, unmark } from "../../mark.ts";
+import { byAi } from "./oncall-policy.ts";
 import { isFree } from "./oncall-mandate.ts";
 import { leftIn } from "./left.ts";
 import { awayAt } from "./away.ts";
@@ -268,7 +271,11 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
           const stop = after.findIndex((m) => m.sender?.id === me);
           if (all(desk).filter((x) => x.state === "open" && x.to?.posts.some((q) => q.message && q.chat === chat)).length <= 1) replies.push(...(stop < 0 ? after : after.slice(0, stop)));
         }
-        for (const m of new Map(replies.filter(real).map((m) => [m.message_id, m])).values()) if (m.sender?.id !== me || typed(m)) found.push({ by: m.sender?.id ?? "", at: messageTime(m) ?? at, kind: "words", text: m.content!.trim(), ref: m.message_id! });
+        for (const m of new Map(replies.filter(real).map((m) => [m.message_id, m])).values()) {
+          // What their AI wrote is not their answer, unless its mark says that they agreed to it.
+          if (m.sender?.id === me ? !typed(m) : byAi(m, me) && !isApproved(m.content!)) continue;
+          found.push({ by: m.sender?.id ?? "", at: messageTime(m) ?? at, kind: "words", text: unmark(m.content!).trim(), ref: m.message_id! });
+        }
         for (const id of ours) {
           const items = ((await desk.api.get("im", "reactions", "list", "--params", JSON.stringify({ message_id: id, page_size: 50 }))).items ?? []) as { reaction_type?: { emoji_type?: string }; operator?: { operator_id?: string; operator_type?: string }; action_time?: string }[];
           const given = items.filter((i) => i.operator?.operator_type !== "app").map((i) => ({ emoji: i.reaction_type?.emoji_type, by: i.operator?.operator_id, at: Number(i.action_time) || at }));
@@ -299,6 +306,10 @@ async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said
   if (theirs.length === 0) return true;
   let rest = theirs;
   if (a.state === "open") {
+    // "Let me check and get back to you" is no answer: go on waiting. Their on-call may have sent it.
+    const first = theirs.findIndex((x) => !x.text || !holds(x.text));
+    if (first < 0) return true;
+    theirs = theirs.slice(first);
     // The first answer counts, with all that this person wrote.
     const who = theirs[0]!.by, { state, said } = sum(theirs.filter((x) => x.by === who));
     if (!decide(desk, a.id, state, "lark", said, at, false, by(who))) return false;

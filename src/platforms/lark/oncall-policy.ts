@@ -207,14 +207,14 @@ export const readable = (m: LarkMessage) =>
   (m.msg_type === "text" || m.msg_type === "post") &&
   !!m.content?.trim();
 /** Written by an AI in somebody else's name, as far as the message shows it: by the mark in front, or by Lark. */
-const byAi = (m: LarkMessage, owner: string) =>
+export const byAi = (m: LarkMessage, owner: string): boolean =>
   !m.deleted &&
   m.sender?.sender_type === "user" &&
   m.sender.id !== owner &&
   ((m.sender as { is_agent?: boolean }).is_agent === true ||
     (readable(m) && unmark(m.content!) !== m.content));
 /** `unread`: nothing but pictures, files and the like is waiting. That says nothing about the next message.
- * `request`: a colleague's AI wrote in a direct chat. It may be asking the user to decide, so no AI answers it. */
+ * `request`: a colleague's AI wrote in a direct chat. It may be asking the user to decide, so no AI answers that message. */
 export function classify(
   fresh: LarkMessage[],
   owner: string,

@@ -44,7 +44,7 @@ beforeEach(() => {
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: { oc_lin: direct }, excluded: [] });
   desk.agent = (...a) => {
     if (a[0] === "spawn" || a[0] === "resume") { prompts.push(a.at(-1)!); runs.push(a[0]); return { id: a[a.indexOf("--run-id") + 1] }; }
-    return { id: a[1], state: "ended", code: 0, residual: false, reply: JSON.stringify({ decide: false, ...reply }) };
+    return { id: a[1], state: "ended", code: 0, residual: false, reply: JSON.stringify(reply) };
   };
 });
 afterEach(() => { desk.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });

@@ -32,7 +32,7 @@ beforeEach(async () => {
   main.others.push(desk);
   let id = "";
   desk.agent = (...args: string[]) => {
-    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ decide: false, ...answer }) };
+    if (args[0] === "result") return answer === null ? { id, state: "running" } : { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(answer) };
     if (args[0] === "spawn" || args[0] === "resume") { prompts.push(args[0] + " " + args.at(-1)!); id = args[args.indexOf("--run-id") + 1]!; return { id }; }
     if (args[0] === "cancel") stopped.push(args[1]!);
     return {};

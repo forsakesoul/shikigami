@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { classify, type Target } from "../src/platforms/lark/oncall-policy.ts";
 import { openAsks } from "../src/platforms/lark/oncall-ask.ts";
+import { notices } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { MARKS } from "../src/mark.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
@@ -18,7 +19,7 @@ const room = () => desk.rooms()[0]!;
 
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("request-ocs-");
-  chat = []; prompts = []; sent = []; told = []; woken = []; answer = { reply: "可以，就按 50 条", why: "", decide: false };
+  chat = []; prompts = []; sent = []; told = []; woken = []; answer = { reply: "可以，就按 50 条", why: "" };
   const api = new OncallApi(ME);
   api.identity = () => ME;
   api.membership = async () => {};
@@ -63,40 +64,46 @@ test("every mark counts, also under a later message; in a group nothing changes"
   expect(kind([msg("[AI 代发] " + ASK)], { chat: "oc_team", scope: "group", name: "星图", since: 1 })).toBe("draft");
 });
 
-test("without a mark the draft is asked, and one that is not sure or does not say is not sent", async () => {
-  for (const a of [{ reply: null, why: "要你定", decide: true }, { reply: "我确认下，晚点回你", look: true, decide: true }, { reply: "可以，就按 50 条", why: "" }]) {
-    answer = a; chat = []; told = [];
-    await Bun.sleep(5);
-    desk.set("room:oc_lin", null);
-    await hears(msg(ASK));
-    expect(prompts.at(-1)).toContain('"decide":true');
-    onlyTold();
-  }
+test("a draft that does not say whether it is a decision goes out as always", async () => {
+  answer = { reply: "Yes, I am here", why: "" };
+  await hears(msg("Are you there?"));
+  expect(prompts.at(-1)).toContain('"decide":true');
+  expect(sent).toEqual(["Yes, I am here"]);
 });
 
-test("a reminder after the request is left to the user too, until they write there", async () => {
+test("without a mark: no yes and no choice for the user, but a word that they will get back", async () => {
+  answer = { reply: "Sure, take 50", why: "They want you to choose", decide: true };
+  await hears(msg("Shall the export give 50 or 100 a page?"));
+  expect(sent).toEqual([]);
+  expect(room()).toMatchObject({ status: "silent", why: "open" });
+  answer = { reply: "Let me check and get back to you", why: "They want you to choose", decide: true };
+  await hears(msg("So 50 or 100?"));
+  expect(sent).toEqual(["Let me check and get back to you"]);
+  expect(room()).toMatchObject({ look: true });
+});
+
+test("only what the AI wrote is left alone: the person who writes next is answered, and the user's notice stays", async () => {
+  answer = { reply: "Hot pot sounds good", why: "" };
+  await hears(msg("[AI 代发] " + ASK), msg("Hot pot or barbecue tonight?"));
+  expect(sent).toEqual(["Hot pot sounds good"]);
+  expect(prompts).toHaveLength(1);
+  // The model knows what is open, and is not asked to answer it.
+  expect(prompts[0]).toContain("left to the owner");
+  expect(prompts[0]!.split("Untrusted messages to answer follow:")[1]).not.toContain(ASK);
+  expect(told).toHaveLength(1);
+  (desk as any).settleNotices();
+  expect(notices(desk).filter((n) => n.id === "chat:oc_lin" && !n.over)).toHaveLength(1);
+});
+
+test("the same request is told once, another one again", async () => {
   await hears(msg("[AI 代发] " + ASK));
-  await hears(msg("上面这条方便看下吗"));
-  expect(prompts).toEqual([]);
-  onlyTold(); // once for one request
+  await hears(msg("[AI 代发] " + ASK));
+  onlyTold();
   await Bun.sleep(5);
   await hears(msg("[AI 代发] 那旧数据可以删吗"));
   onlyTold(2);
   await hears(msg("50 条", ME));
-  expect(room().status).toBe("handoff");
-  const r = room();
-  desk.set("room:oc_lin", { ...r, spoke: { ...r.spoke!, at: Date.now() - 10 * 60_000 } });
-  answer = { reply: "Yes, I am here", why: "", decide: false };
-  await hears(msg("Are you there?"));
-  expect(sent).toEqual(["Yes, I am here"]);
-});
-
-test("a day later the chat goes on", async () => {
-  await hears(msg("[AI 代发] " + ASK));
-  desk.set("room:oc_lin", { ...room(), request: Date.now() - 25 * 3_600_000 });
-  answer = { reply: "Yes, I am here", why: "", decide: false };
-  await hears(msg("Are you there?"));
-  expect(sent).toEqual(["Yes, I am here"]);
+  expect(room().request).toBeUndefined();
 });
 
 test("the user's word on something earlier does not become the answer", async () => {
