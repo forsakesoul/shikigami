@@ -5,6 +5,7 @@
 // every place that sends to this.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isChinese } from "./chinese.ts";
 import type { Locale } from "./i18n.ts";
 import { ocsHome } from "./store.ts";
 
@@ -28,8 +29,7 @@ const SPANISH = /[¿¡]|(?<!\p{L})(?:hola|gracias|está|están|qué|también|ma�
 const COMMON = /\b(?:el|la|los|las|que|de|del|para|por|con|una|pero|ya|lo|te|se|en|es)\b/gi;
 /** The language of a message, as far as the mark needs it. */
 export function tongue(text: string): Locale {
-  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return "ja";
-  if (/\p{Script=Han}/u.test(text)) return "zh";
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return isChinese(text) ? "zh" : "ja";
   return SPANISH.test(text) || new Set((text.match(COMMON) ?? []).map((w) => w.toLowerCase())).size >= 3 ? "es" : "en";
 }
 

@@ -1,6 +1,7 @@
 // What the check of a draft will hold against it, told with the wake, so that the first draft can already be right.
 // The check itself (stop-slop's IM10: the same shape as our last messages) stays what decides.
 import { LINK } from "../../../chat-check.ts";
+import { isChinese } from "../../../chinese.ts";
 import { unmark } from "../mark.ts";
 import type { LarkMessage } from "../chat.ts";
 
@@ -30,7 +31,7 @@ export function shapeOf(m: LarkMessage): Shape | null {
   // A link first is where it belongs, not a way of writing (#148).
   const text = unmark(m.content).replace(LINK, ""), letters = (s: string) => [...s.replace(/[^\p{L}\p{N}]/gu, "")];
   const said = text.trim().replace(/^(?:@\S+\s+)+/, "");
-  if (letters(said).length < LONG || !/\p{Script=Han}/u.test(text)) return { id: m.message_id, open: "", close: "", many: false };
+  if (letters(said).length < LONG || !isChinese(text)) return { id: m.message_id, open: "", close: "", many: false };
   return { id: m.message_id, open: edge(said, false), close: edge(text, true), many: text.split("\n").filter((l) => l.trim() !== "").length >= 3 };
 }
 

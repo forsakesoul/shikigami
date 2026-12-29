@@ -1,5 +1,5 @@
 import { copy, language } from "./oncall-view.ts";
-import { detectLang } from "../../i18n.ts";
+import { detectLang, localeOf } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -22,7 +22,7 @@ import { note, project, say, setProject, trial, trusted } from "./oncall-session
 import { ask, asked, drop, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
 import { board } from "./board.ts";
 import { delegate } from "./oncall-delegate.ts";
-import { askThem, begin, goesTo } from "./oncall-deputy.ts";
+import { askThem, begin, goesTo, speaks } from "./oncall-deputy.ts";
 import { choiceFrom, lacks, whole } from "../../choices.ts";
 import { keepPlace } from "../../place.ts";
 import { projectOf } from "../../sessions/history.ts";
@@ -295,7 +295,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       const a = await ask(desk, owner, plain[0]!, undefined, undefined, { mandate: { hours: Number(hours), with: [...new Set((others ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => session(x)))].filter((x) => x !== owner) } });
       return console.log("Asked the user for a mandate (" + a.id + "). The answer wakes " + a.owner + " and the other sessions. Until then it allows nothing. Go on with work that needs no yes.");
     }
-    const put = flag("--user") || !desk.plan() ? { ask: await ask(desk, owner, some ? whole(plain[0]!, about.choice!, /\p{Script=Han}/u.test(plain[0]!) ? "zh" : "en") : plain[0]!, undefined, undefined, about) } : await askThem(desk, owner, plain[0]!, place, about, detectLang()), a = put.ask;
+    const put = flag("--user") || !desk.plan() ? { ask: await ask(desk, owner, some ? whole(plain[0]!, about.choice!, speaks(plain[0]!, localeOf(desk.get("locale")))) : plain[0]!, undefined, undefined, about) } : await askThem(desk, owner, plain[0]!, place, about, detectLang()), a = put.ask;
     if (a.to) return console.log("Asked " + waitsFor(a.to) + (a.to.chat ? " in the group " + a.to.title : " in a direct chat") + " instead of the user (" + a.id + "), who set that they decide here." + (a.to.posts.some((p) => p.message) ? "" : (a.to.posts.at(-1)!.hold ? " It goes out within half an hour, together with others for them." : " It goes out as soon as it can, not at night.")) + " The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes. Do not ask or remind them yourself.");
     const instead_ = "why" in put && put.why ? { nobody: "", grave: " It went to the user: high-risk matters stay with them.", blocked: " It went to the user: only they can lift a check of your host.", shown: " It went to the user: they want to see first what goes out there.", held: " It went to the user: that chat is paused, or on-call only tries out replies.", gone: " It went to the user: the people set for this could not be reached there." }[put.why] : "";
     if (a.via === "standing") return console.log("Agreed (" + a.id + "): the user lets this session do read-only work without asking, and sees this record. Only read: no writing, deleting, messages, releases, spending or values of secrets. It lifts no check of your host: if that refuses, stop and tell the user in this session.");

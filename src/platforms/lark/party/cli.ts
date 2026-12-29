@@ -6,6 +6,7 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 // lark-cli, state and polling primitives, ../lan-autostart.ts for the login item) and never imports the
 // core command layer (../cli.ts); what it needs from there comes in as PartyCore.
 import { deniesAi } from "../../../mark.ts";
+import { isChinese } from "../../../chinese.ts";
 import { isMarked, larkOut, setChatMark } from "../mark.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
 import { absentAll, awayAll, behindAll, caution, nearOf } from "../know.ts";
@@ -14,7 +15,7 @@ import { leaveText, wroteLately, type Leave } from "../away.ts";
 import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
-import { checkProfile, outOfScale, recentTexts, sameWords, slopHits } from "./check.ts";
+import { checkProfile, needsCheck, outOfScale, recentTexts, sameWords, slopHits } from "./check.ts";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { LOCALES, type Locale } from "../../../i18n.ts";
 import { reportMessages } from "../../../report.ts";
@@ -374,15 +375,15 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   let slop: string[] | null = null;
   try {
     checkProfile(env);
-    const recent = (await recentLookup).own;
+    const { own: recent, others, question } = await recentLookup, around = { near: [...(question ? [question] : []), ...others], locale: () => L.locale };
     if (replyTo && recent.some(m => m.reply_to === replyTo && m.content?.trim() === body.trim())) {
       console.error("shikigami lark: already replied with this text");
       process.exitCode = 4;
       return;
     }
-    if (/\p{Script=Han}/u.test(body)) {
+    if (needsCheck(body, env, recent.map(m => m.content!), around)) {
       const notes: string[] = [];
-      slop = slopHits(body, env, recent.map(m => m.content!), {question: (await recentLookup).question, notes});
+      slop = slopHits(body, env, recent.map(m => m.content!), {question, notes}, around);
       if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
       if (slop === null) throw new Error("Chinese messages require stop-slop >= 1.12.0 with --chat --history");
     }
@@ -553,8 +554,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
 
 /** The group's title tells its language; one that fits several goes by the user's. */
 export function guideLanguage(title: string, lang: Locale): Locale {
-  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title)) return "ja";
-  if (/\p{Script=Han}/u.test(title)) return lang === "ja" ? "ja" : "zh";
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title)) return isChinese(title, { locale: () => lang }) ? "zh" : "ja";
   return lang === "es" ? "es" : "en";
 }
 /** How to take part: the group announcement (one text block per line; the page block id is the chat id).

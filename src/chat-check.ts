@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { isChinese, type Around } from "./chinese.ts";
+import { detectLang } from "./i18n.ts";
 export function checkProfile(env: NodeJS.ProcessEnv): void {
   const path = join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md");
   try {
@@ -21,10 +23,14 @@ export function stopSlop(env: NodeJS.ProcessEnv): string {
 /** An address and what follows it up to the next space or Chinese character. */
 export const LINK = /\bhttps?:\/\/[^\s\p{Script=Han}，。；！？、）】」]+/giu;
 
+/** Does the check for Chinese go for this text? `history`: the user's own latest messages, oldest first. `around`: what the others wrote, newest first. */
+export const needsCheck = (text: string, env: NodeJS.ProcessEnv, history: readonly string[] = [], around: Around = {}): boolean =>
+  isChinese(text, { near: [...(around.near ?? []), ...history.toReversed()], locale: around.locale ?? (() => detectLang(env)) });
+
 type Item = { id: string; level: string; name: string; flagged: boolean; count?: number; advice: string; hits?: { line: number; excerpt: string; whole?: boolean }[] };
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = [],
-  review?: { question?: string; notes: string[]; adviceOnly?: boolean }): string[] | null {
-  if (!/\p{Script=Han}/u.test(text)) return null;
+  review?: { question?: string; notes: string[]; adviceOnly?: boolean }, around?: Around): string[] | null {
+  if (!needsCheck(text, env, history, around)) return null;
   const bin = stopSlop(env);
   if (!bin) return null;
   const dir = mkdtempSync(join(tmpdir(), "party-draft-"));
@@ -67,11 +73,11 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
   finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export function passesChatCheck(text: string, history: string[], env = process.env): boolean {
-  if (!/\p{Script=Han}/u.test(text)) return true;
+export function passesChatCheck(text: string, history: string[], env = process.env, around?: Around): boolean {
+  if (!needsCheck(text, env, history, around)) return true;
   try {
     checkProfile(env);
-    return slopHits(text, env, history)?.length === 0;
+    return slopHits(text, env, history, undefined, around)?.length === 0;
   } catch {
     return false;
   }

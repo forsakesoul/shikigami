@@ -234,7 +234,7 @@ export async function cover(
         history.includes(reply) ||
         commitmentHits(reply).length ||
         deniesAi(reply) ||
-        !passesChatCheck(reply, history)
+        !passesChatCheck(reply, history, process.env, { near: latest.filter((m) => m.sender?.id === peer && !m.deleted && m.content).map((m) => m.content!) })
       )
         throw Error("Review draft");
       const check = await read();

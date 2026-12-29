@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
-import { checkProfile, slopHits } from "../../chat-check.ts";
+import { checkProfile, needsCheck, slopHits } from "../../chat-check.ts";
+import { isChinese } from "../../chinese.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { redact } from "../../report.ts";
 import { canWait, messageTime, readState } from "../../wake.ts";
@@ -66,9 +67,9 @@ export function textHits(text: string, names: string[], own: string[], l: Locale
   if (robot.test(bare)) hits.push(w.robot);
   if (selfNameHits(text, names).length > 0) hits.push(w.name);
   if (direct.some((d) => repeats(text, d))) hits.push(w.direct);
-  if (/\p{Script=Han}/u.test(text)) {
+  if (needsCheck(text, env, own, { locale: () => l })) {
     let slop: string[] | null = null;
-    try { checkProfile(env); slop = slopHits(text, env, own); } catch { /* said below */ }
+    try { checkProfile(env); slop = slopHits(text, env, own, undefined, { locale: () => l }); } catch { /* said below */ }
     if (slop === null) hits.push(w.noSlop); else if (slop.length > 0) hits.push(w.slop + slop.join("\n"));
   }
   return hits;
@@ -205,7 +206,7 @@ function toUser(desk: Desk, id: string): void {
     save(desk, { ...rest, pooled: true, moved: { names: to.people.map((p) => p.name).join(", ") } });
   }).immediate();
 }
-const speaks = (text: string, l: Locale): Locale => (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "ja" : /\p{Script=Han}/u.test(text) ? "zh" : l === "es" ? "es" : "en");
+export const speaks = (text: string, l: Locale): Locale => (isChinese(text, { locale: () => l }) ? "zh" : /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "ja" : l === "es" ? "es" : "en");
 
 /** One look: send what waited for the morning, remind or ask the next one, let lapse, and read the answers. */
 export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> {
