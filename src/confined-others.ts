@@ -1,0 +1,139 @@
+// How the AIs other than Codex are held to answering: no tools at all, so that nothing somebody else wrote can make them do
+// something. Each is started without the user's instructions, hooks, skills and MCP servers, and an answer after any use of
+// a tool is not used. An AI for which that cannot be had is not here: Grok Build and Gemini CLI, which bring the user's MCP
+// servers along or could not be tried. They can be reached through magpie, where a request has no tools.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { opencodeSettings, placeOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import type { Told } from "./confined.ts";
+
+type Env = NodeJS.ProcessEnv;
+export interface Other {
+  /** The arguments and the environment; null when this version cannot be confined. */
+  ready(bin: string, env: Env, ai: Ai): { args: string[]; env: Env } | null;
+  /** What goes in, when it is not the prompt itself. */
+  body?(prompt: string, ai: Ai): string;
+  read(out: string): Told;
+}
+
+/** Without what tells a program that it runs inside another session. */
+const bare = (env: Env, more: Env = {}): Env => ({ ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^(?:CLAUDECODE$|CLAUDE_CODE_(?:ENTRYPOINT|SSE_PORT|SESSION|CHILD|REMOTE)|AGENT_|OCS_|REX_)/.test(k))), ...more });
+const helps = new Map<string, string>();
+/** Its own help, asked once for each version of it. */
+function help(bin: string, env: Env, ...args: string[]): string {
+  const s = statSync(bin), key = [realpathSync(bin), s.size, s.mtimeMs, ...args].join(" "), had = helps.get(key);
+  if (had !== undefined) return had;
+  const r = spawnSync(bin, args, { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }), got = r.status === 0 ? r.stdout + r.stderr : "";
+  if (got !== "") helps.set(key, got);
+  return got;
+}
+const knows = (text: string, flags: readonly string[]) => flags.every((f) => new RegExp("(?:^|[\\s,])" + f + "(?![\\w-])", "m").test(text));
+const nothing = (): Told => ({ reply: "", done: false, acted: false, errors: "" });
+const lines = (out: string): any[] => out.split("\n").flatMap((l) => { try { const x = JSON.parse(l); return x !== null && typeof x === "object" ? [x] : []; } catch { return []; } });
+/** Other models like to think aloud and to put JSON in a block. */
+export function plainReply(text: string): string {
+  const t = text.replace(/^\s*<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/i, "").trim();
+  return /^```(?:json)?[^\S\n]*\n([\s\S]*?)\n?```$/i.exec(t)?.[1]?.trim() ?? t;
+}
+const words = (x: unknown): string => (typeof x === "string" ? x : JSON.stringify(x ?? "")).replaceAll("\\", "");
+
+const CLAUDE = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome"];
+const claude: Other = {
+  ready(bin, env) {
+    const own = bare(env);
+    if (!knows(help(bin, own, "--help"), [...CLAUDE, "--tools", "--output-format"])) return null;
+    return { args: ["-p", ...CLAUDE, "--tools", "", "--output-format", "stream-json", "--verbose"], env: own };
+  },
+  read(out) {
+    const t = nothing();
+    let told = false;
+    for (const e of lines(out)) {
+      // It says itself what it was given.
+      if (e.type === "system" && e.subtype === "init") { told = true; if (!Array.isArray(e.tools) || e.tools.length > 0 || (e.mcp_servers?.length ?? 0) > 0) t.acted = true; }
+      if (e.type === "assistant" && Array.isArray(e.message?.content) && e.message.content.some((c: any) => /tool_use/.test(String(c?.type)))) t.acted = true;
+      if (e.type === "result") {
+        if (e.is_error === false && e.subtype === "success" && typeof e.result === "string") { t.reply = plainReply(e.result); t.done = told; }
+        else t.errors += words(e.result ?? e.errors ?? e.subtype) + "\n";
+      }
+    }
+    return t;
+  },
+};
+
+const PI = ["--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-session"];
+const pi: Other = {
+  ready(bin, env) {
+    const own = bare(env), text = help(bin, own, "--help");
+    if (!knows(text, [...PI, "--mode"])) return null;
+    // Versions without MCP and without trusted projects have nothing to switch off there.
+    return { args: ["-p", "--mode", "json", ...PI, ...["--no-mcp", "--no-approve"].filter((f) => knows(text, [f]))], env: own };
+  },
+  read(out) {
+    const t = nothing();
+    for (const e of lines(out)) {
+      if (/^tool_/.test(String(e.type))) t.acted = true;
+      if (e.type !== "message_end" || e.message?.role !== "assistant") continue;
+      const parts = (Array.isArray(e.message.content) ? e.message.content : []) as any[];
+      if (parts.some((c) => /tool/i.test(String(c?.type)))) t.acted = true;
+      if (e.message.stopReason === "stop") { t.reply = plainReply(parts.filter((c) => c?.type === "text").map((c) => c.text).join("")); t.done = true; }
+      else t.errors += words(e.message.errorMessage ?? e.message.stopReason) + "\n";
+    }
+    return t;
+  },
+};
+
+const NOTHING = { "*": "deny" };
+/** Of the user's settings only the model and where it is. */
+export function opencodeOwn(texts: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const text of texts) {
+    let all: any;
+    try { all = Bun.JSONC.parse(text); } catch { continue; }
+    if (all === null || typeof all !== "object") continue;
+    for (const k of ["model", "small_model", "provider", "providers", "disabled_providers", "enabled_providers"]) if (all[k] !== undefined) out[k] = all[k];
+  }
+  return { ...out, permission: NOTHING, share: "disabled", autoupdate: false };
+}
+const opencode: Other = {
+  ready(bin, env) {
+    // An older one shares a server with the user's own settings.
+    if (!knows(help(bin, bare(env), "run", "--help"), ["--standalone", "--format", "--archived"])) return null;
+    const home = join(placeOf(env), "opencode"), dir = join(home, "opencode"), at = join(dir, "opencode.json"), part = at + "." + process.pid + ".part";
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(part, JSON.stringify(opencodeOwn(opencodeSettings(env).flatMap((f) => { try { return [readFileSync(f, "utf8")]; } catch { return []; } }))), { mode: 0o600 });
+    renameSync(part, at);
+    const own = Object.fromEntries(Object.entries(bare(env)).filter(([k]) => !k.startsWith("OPENCODE_") || k === "OPENCODE_API_KEY"));
+    return { args: ["run", "--standalone", "--archived", "--format", "json"], env: { ...own, XDG_CONFIG_HOME: home, OPENCODE_DISABLE_CLAUDE_CODE: "1" } };
+  },
+  read(out) {
+    const t = nothing();
+    for (const e of lines(out)) {
+      if (/tool/.test(String(e.type)) || /tool/.test(String(e.part?.type)) || e.part?.reason === "tool-calls") t.acted = true;
+      if (e.type === "text" && typeof e.part?.text === "string") t.reply += e.part.text;
+      if (e.type === "step_finish" && e.part?.reason === "stop") t.done = true;
+      if (e.type === "error") t.errors += words(e.error) + "\n";
+    }
+    t.reply = plainReply(t.reply);
+    return t;
+  },
+};
+
+/** A server on this Mac. curl posts the text and nothing else; there is no tool in the request that could be used. */
+const server = (id: AiId): Other => ({
+  ready: (_, env) => ({ args: ["-sS", "--noproxy", "*", "--max-time", "590", "-H", "content-type: application/json", "--data-binary", "@-", SERVED[id]!.at + SERVED[id]!.ask], env: bare(env) }),
+  // Ollama cuts a long text off without a word unless it is given the room.
+  body: (prompt, ai) => JSON.stringify({ model: ai.model, stream: false, messages: [{ role: "user", content: prompt }], ...(id === "ollama" ? { options: { num_ctx: 32_768 } } : {}) }),
+  read(out) {
+    const t = nothing();
+    let x: any;
+    try { x = JSON.parse(out); } catch { return t; }
+    const m = x?.message ?? x?.choices?.[0]?.message;
+    if (m?.tool_calls?.length > 0) t.acted = true;
+    if (typeof m?.content === "string") { t.reply = plainReply(m.content); t.done = x.done === true || x.choices?.[0]?.finish_reason === "stop"; }
+    if (x?.error) t.errors = words(x.error);
+    return t;
+  },
+});
+
+export const OTHERS: Record<Exclude<AiId, "codex">, Other> = { claude, pi, opencode, ollama: server("ollama"), lmstudio: server("lmstudio"), magpie: server("magpie") };

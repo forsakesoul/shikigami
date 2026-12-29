@@ -95,7 +95,7 @@ var douyinZh = Site{
 	Picture: "（图片或表情）", Drafting: "正在拟回复…", Write: "写回复",
 	Send: "发送", Skip: "不用回", Visit: "打开作品", TooLong: "最多 500 字", Sending: "正在发送，要一两分钟", Sent: "已发出",
 	Unsure: "不明：不确定有没有发出去。请打开作品看一眼，式神不会重发。", GotIt: "知道了",
-	NoDraft: map[string]string{"quota": "Codex 额度用完了，没有写", "model": "Codex 现在的模型用不了，没有写", "signin": "Codex 没有登录，没有写", "start": "Codex 打不开，没有写", "old": "Codex 版本太旧，不支持受限运行，请先升级", "care": "这条请你亲自看。式神不替你拟，对方可能需要帮助。", "run": "草稿没写出来，请自己写", "checks": "草稿没通过检查，请自己写", "quiet": "看起来不用回，或者要你来答"},
+	NoDraft: map[string]string{"quota": "{AI} 额度用完了，没有写", "model": "{AI} 现在的模型用不了，没有写", "signin": "{AI} 没有登录，没有写", "start": "{AI} 打不开，没有写", "old": "{AI} 版本太旧，不支持受限运行，请先升级", "care": "这条请你亲自看。式神不替你拟，对方可能需要帮助。", "run": "草稿没写出来，请自己写", "checks": "草稿没通过检查，请自己写", "quiet": "看起来不用回，或者要你来答"},
 	Troubles: map[string]string{
 		"no_cli": "没找到 chrome-use，请先安装。", "closed": "这个 Chrome 用户没打开，或者扩展没连上。打开它，或者点「连接」。", "open": "chrome-use 打不开抖音的页面，请稍后再试。",
 		"signed_out": "抖音没有登录。在这个 Chrome 用户里重新登录，再回来试。", "challenge": "抖音要求验证，或者限制了账号。请自己打开创作者中心处理，先停一段时间。",
@@ -152,7 +152,7 @@ var douyinEn = Site{
 	Picture: "(a picture or sticker)", Drafting: "Drafting a reply…", Write: "Write a reply",
 	Send: "Send", Skip: "No reply", Visit: "Open post", TooLong: "500 characters at most", Sending: "Sending, this takes a minute or two", Sent: "Sent",
 	Unsure: "Not known whether it went out. Open the post and look; Shikigami will not send it again.", GotIt: "Got it",
-	NoDraft: map[string]string{"quota": "Your Codex allowance is used up, nothing was written", "model": "Codex cannot use its current model, nothing was written", "signin": "Codex is not signed in, nothing was written", "start": "Codex does not start, nothing was written", "old": "Codex is too old to run confined, upgrade it first", "care": "Please read this one yourself. Shikigami drafts nothing here: this person may need help.", "run": "No draft came back, please write it yourself", "checks": "The draft failed the checks, please write it yourself", "quiet": "Seems to need no reply, or only you can answer"},
+	NoDraft: map[string]string{"quota": "Your {AI} allowance is used up, nothing was written", "model": "{AI} cannot use its current model, nothing was written", "signin": "{AI} is not signed in, nothing was written", "start": "{AI} does not start, nothing was written", "old": "{AI} is too old to run confined, upgrade it first", "care": "Please read this one yourself. Shikigami drafts nothing here: this person may need help.", "run": "No draft came back, please write it yourself", "checks": "The draft failed the checks, please write it yourself", "quiet": "Seems to need no reply, or only you can answer"},
 	Troubles: map[string]string{
 		"no_cli": "chrome-use was not found. Install it first.", "closed": "This Chrome user is not open, or its extension is not connected. Open it, or press Connect.", "open": "chrome-use could not open Douyin. Try again later.",
 		"signed_out": "Nobody is signed in to Douyin. Sign in again in this Chrome user, then try again.", "challenge": "Douyin asks for a verification or has restricted the account. Open the creator site and see to it yourself, and leave this alone for a while.",
@@ -209,7 +209,7 @@ var douyinJa = Site{
 	Picture: "（画像またはスタンプ）", Drafting: "返信を下書き中…", Write: "返信を書く",
 	Send: "送信", Skip: "返信しない", Visit: "作品を開く", TooLong: "500 文字までです", Sending: "送信中です。1、2 分かかります", Sent: "送信済み",
 	Unsure: "送信できたか分かりません。作品を開いて確かめてください。式神が送り直すことはありません。", GotIt: "了解",
-	NoDraft: map[string]string{"quota": "Codex の利用枠を使い切ったため、作成していません", "model": "Codex の今のモデルが使えないため、作成していません", "signin": "Codex にログインしていないため、作成していません", "start": "Codex を起動できないため、作成していません", "old": "Codex が古く、制限付きで実行できません。先に更新してください", "care": "これはご自身で読んでください。助けが必要な人かもしれないので、式神は下書きしません。", "run": "下書きができませんでした。自分で書いてください", "checks": "下書きが確認を通りませんでした。自分で書いてください", "quiet": "返信は不要か、本人しか答えられない内容のようです"},
+	NoDraft: map[string]string{"quota": "{AI} の利用枠を使い切ったため、作成していません", "model": "{AI} の今のモデルが使えないため、作成していません", "signin": "{AI} にログインしていないため、作成していません", "start": "{AI} を起動できないため、作成していません", "old": "{AI} が古く、制限付きで実行できません。先に更新してください", "care": "これはご自身で読んでください。助けが必要な人かもしれないので、式神は下書きしません。", "run": "下書きができませんでした。自分で書いてください", "checks": "下書きが確認を通りませんでした。自分で書いてください", "quiet": "返信は不要か、本人しか答えられない内容のようです"},
 	Troubles: map[string]string{
 		"no_cli": "chrome-use が見つかりません。先に入れてください。", "closed": "この Chrome ユーザーが開いていないか、拡張機能が接続されていません。開くか、「接続」を押してください。", "open": "chrome-use が Douyin のページを開けませんでした。後でもう一度試してください。",
 		"signed_out": "Douyin にログインしていません。この Chrome ユーザーでログインし直してから試してください。", "challenge": "Douyin が確認を求めているか、アカウントが制限されています。自分でクリエイターページを開いて対応し、しばらく使わないでください。",
@@ -266,7 +266,7 @@ var douyinEs = Site{
 	Picture: "(una imagen o pegatina)", Drafting: "Preparando una respuesta…", Write: "Escribe una respuesta",
 	Send: "Enviar", Skip: "No responder", Visit: "Abrir publicación", TooLong: "500 caracteres como máximo", Sending: "Enviando, tarda un minuto o dos", Sent: "Enviada",
 	Unsure: "No se sabe si salió. Abre la publicación y compruébalo; Shikigami no la enviará otra vez.", GotIt: "Entendido",
-	NoDraft: map[string]string{"quota": "Se agotó tu cuota de Codex, no se escribió nada", "model": "Codex no puede usar su modelo actual, no se escribió nada", "signin": "Codex no tiene la sesión iniciada, no se escribió nada", "start": "Codex no arranca, no se escribió nada", "old": "Codex es demasiado antiguo para ejecutarse restringido, actualízalo primero", "care": "Lee este tú mismo. Shikigami no propone respuesta: puede que esta persona necesite ayuda.", "run": "No llegó ningún borrador; escríbela tú", "checks": "El borrador no pasó las comprobaciones; escríbela tú", "quiet": "Parece que no necesita respuesta, o solo tú puedes darla"},
+	NoDraft: map[string]string{"quota": "Se agotó tu cuota de {AI}, no se escribió nada", "model": "{AI} no puede usar su modelo actual, no se escribió nada", "signin": "{AI} no tiene la sesión iniciada, no se escribió nada", "start": "{AI} no arranca, no se escribió nada", "old": "{AI} es demasiado antiguo para ejecutarse restringido, actualízalo primero", "care": "Lee este tú mismo. Shikigami no propone respuesta: puede que esta persona necesite ayuda.", "run": "No llegó ningún borrador; escríbela tú", "checks": "El borrador no pasó las comprobaciones; escríbela tú", "quiet": "Parece que no necesita respuesta, o solo tú puedes darla"},
 	Troubles: map[string]string{
 		"no_cli": "No se encontró chrome-use. Instálalo primero.", "closed": "Este usuario de Chrome no está abierto o su extensión no está conectada. Ábrelo o pulsa Conectar.", "open": "chrome-use no pudo abrir Douyin. Prueba más tarde.",
 		"signed_out": "No hay ninguna sesión de Douyin. Vuelve a entrar con este usuario de Chrome y prueba otra vez.", "challenge": "Douyin pide una verificación o ha restringido la cuenta. Abre tú el sitio de creadores y no uses esto durante un tiempo.",

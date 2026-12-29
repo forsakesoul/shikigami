@@ -19,7 +19,12 @@ func (w *webbing) study(now func() desk.Side) {
 		if on {
 			text = "on"
 		}
-		w.note(desk.Action{Do: desk.NoteLearn, ID: x.Key, Text: text})
+		a := desk.Action{Do: desk.NoteLearn, ID: x.Key, Text: text}
+		if on {
+			w.learnWith(a)
+		} else {
+			w.note(a)
+		}
 	})
 }
 
@@ -174,7 +179,7 @@ func (w *webbing) findFriend() {
 	ui.For(of, func(c desk.Contact) string { return c.ID }, func(c desk.Contact) {
 		w.friend(c.ID, func() string { return c.Name }, func() string { return t.Never }, func() {
 			button(t.LearnThem, nil, plain, func() {
-				w.note(desk.Action{Do: desk.NoteLearn, ID: c.ID, Name: c.Name, Text: "on"})
+				w.learnWith(desk.Action{Do: desk.NoteLearn, ID: c.ID, Name: c.Name, Text: "on"})
 			}).Label(t.LearnThem + " " + c.Name).Disabled(w.locked)
 		})
 	})

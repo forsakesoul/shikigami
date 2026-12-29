@@ -74,6 +74,7 @@ func TestStudy(t *testing.T) {
 	b.click("林知夏")
 	b.has("从微信聊天里学习", "只读你和 TA 的私聊")
 	b.click("从微信聊天里学习 林知夏")
+	b.click(b.m.T.AI.Use)
 	if !on("wechat:p1w") {
 		t.Error("not on")
 	}

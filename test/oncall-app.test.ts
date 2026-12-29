@@ -634,3 +634,22 @@ test("sessions go by their title and say what they do, for the window on this Ma
   expect(x.asks[0].from).toBe("八月对账");
   expect(x.people.web.sessions.find((w: any) => w.id === "claude-a")).toMatchObject({ name: "八月对账", code: "ledger-a9", doing: "差三笔，等补单", since: expect.any(String), last: expect.any(String) });
 });
+
+test("the user chooses among the AIs that are there, and what rested goes on", async () => {
+  const home = process.env.SHIKIGAMI_HOME;
+  process.env.SHIKIGAMI_HOME = tempDir("oncall-app-ai-");
+  try {
+    deps.ais = () => [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }];
+    const ai = () => (s.state() as any).ai;
+    await send({ id: 1, do: "hello", protocol: PROTOCOL });
+    await act("ai-look");
+    expect(ai()).toBeUndefined(); // a phone
+    await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+    expect(ai()).toMatchObject({ on: "claude", name: "Claude Code", model: "", chosen: false });
+    for (const [id, text] of [["pi", ""], ["codex", ""], ["ollama", ""], ["ollama", "c"]] as const) expect(await act("ai-set", { id, text })).toMatchObject({ error: "gone" });
+    expect(await act("ai-set", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "ollama", name: "Ollama", model: "b", chosen: true });
+    may = false;
+    expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
+  } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
+});

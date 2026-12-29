@@ -3,7 +3,9 @@ package view
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/leeguooooo/shikigami/app/desk"
+
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/words"
 )
@@ -35,6 +37,7 @@ func TestDates(t *testing.T) {
 	}
 	// On, its switch is in the settings only.
 	b.m.Go(pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400)
 	b.settle()
 	b.click("从消息里认出日程")
 	if b.m.dates().On {

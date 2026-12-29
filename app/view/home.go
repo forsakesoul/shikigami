@@ -287,7 +287,7 @@ func (m *Model) stuck() {
 						})
 						ui.Row().Style(s.Gap(5)).Children(func() {
 							ui.Icon(icons.CircleAlert).Style(s.Width(13), s.Height(13), s.TextColor(amber))
-							ui.Text(func() string { return dotted(t.Reasons[c.Reason], m.ago(c.Last)()) }).Style(small, oneLine)
+							ui.Text(func() string { return dotted(m.ai(t.Reasons[c.Reason]), m.ago(c.Last)()) }).Style(small, oneLine)
 						})
 					})
 					m.fix(c, plain)

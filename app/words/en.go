@@ -18,6 +18,7 @@ func count(n int, one, more string) string {
 const stillAsksEn = " Production releases, deleting data, money, and access or secrets still need you."
 
 var en = Text{
+	AI:     aiEn,
 	Locale: "en", Space: " ", AppName: "Shikigami",
 	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "May agree for you", TrustIt: "Trust what they ask for",
 	Sessions2: "Sessions", SearchSessions: "Search titles, folders and what was said", NoSessions: "No sessions", NoSessionsSub: "Claude Code and Codex sessions used on this Mac show up here",
@@ -146,7 +147,7 @@ var en = Text{
 	YoursUntil:    func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("paused, %d unanswered", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Your Codex allowance is used up, nothing was written", desk.ReasonModel: "Codex cannot use its current model, nothing was written", desk.ReasonSignIn: "Codex is not signed in, nothing was written", desk.ReasonStart: "Codex does not start, nothing was written", desk.ReasonOld: "Codex is too old to run confined, upgrade it first",
+		desk.ReasonQuota: "Your {AI} allowance is used up, nothing was written", desk.ReasonModel: "{AI} cannot use its current model, nothing was written", desk.ReasonSignIn: "{AI} is not signed in, nothing was written", desk.ReasonStart: "{AI} does not start, nothing was written", desk.ReasonOld: "{AI} is too old to run confined, upgrade it first",
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
 		desk.ReasonUnsure: "Not sure the reply arrived", desk.ReasonOffline: "Its session is closed",
 		desk.ReasonGap: "Too many messages at once to read them all", desk.ReasonRun: "No draft came back", desk.ReasonSender: "Not sure who wrote it",
@@ -246,8 +247,8 @@ var en = Text{
 
 	Cancel: "Cancel", Undo: "Undo",
 	Ask: map[desk.Verb]Question{
-		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: Lark every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to your own Codex; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. Once you allow it, what is noted goes into Calendar and Reminders: what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
-		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to your own Codex, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
+		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: Lark every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to the AI you choose; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. Once you allow it, what is noted goes into Calendar and Reminders: what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
+		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to the AI you choose, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
 		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {
 			return "New messages there will wake the session below, and no longer the one that has it now. Trust that the old session was given in a group does not go with it."
 		}, Yes: "Hand over"},
@@ -268,7 +269,7 @@ var en = Text{
 		desk.Appoint:       {Title: fixed("Let them decide for you?"), Body: body("Check who it is, and what they would decide."), Yes: "Agree"},
 		desk.Grave:         {Title: fixed("Let them decide high-risk matters too?"), Body: body("Otherwise these always come to you."), Yes: "Let them decide", Danger: true},
 		desk.TrustAll:      {Title: fixed("Trust all colleagues?"), Body: body("The AI may agree to what anybody of your organisation in Lark asks and do it without asking you. People from outside are not included." + stillAsksEn), Yes: "Trust all colleagues"},
-		desk.Learn:         {Title: fixed("Learn from Lark chats?"), Body: body("Reads the chats you wrote in during the last 30 days, at most 40. The text goes to your own Codex and counts against your allowance. The result stays on this Mac."), Yes: "Start learning"},
+		desk.Learn:         {Title: fixed("Learn from Lark chats?"), Body: body("Reads the chats you wrote in during the last 30 days, at most 40. The text goes to the AI you choose and counts against your allowance there. The result stays on this Mac."), Yes: "Start learning"},
 		desk.Forget:        {Title: fixed("Forget who does what?"), Body: body("Everything noted is deleted, and learning stops. This cannot be undone."), Yes: "Forget everything", Danger: true},
 		desk.AccountOn:     {Title: named("Cover the Douyin comments of “%s”?"), Body: body("Douyin may restrict accounts that are operated automatically, and this risk cannot be ruled out. Shikigami will look for new comments from time to time and show you drafted replies. It never sends one by itself."), Yes: "Cover"},
 		desk.AccountRemove: {Title: named("Remove “%s”?"), Body: body("Its comments and drafts are deleted here. The sign-in in Chrome and everything on Douyin stay as they are, and you can add it again."), Yes: "Remove"},

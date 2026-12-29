@@ -44,6 +44,7 @@ type Text struct {
 	Calm   Calm
 	Douyin Site
 	Net    Net
+	AI     AI
 
 	// Pages.
 	Home, Chats, People, Settings string

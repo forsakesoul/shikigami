@@ -56,6 +56,7 @@ func (m *Model) settings() {
 		ui.Show(func() bool { return at().Marks != nil }, m.markSection)
 		m.delegateSection()
 		section(t.LearnSection, func() {
+			m.aiSetting()
 			setting(t.KeepLearning, func() string {
 				l := at().Learning
 				switch {

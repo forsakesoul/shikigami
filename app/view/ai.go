@@ -1,0 +1,244 @@
+package view
+
+import (
+	"context"
+	"slices"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+// ai puts the name of the AI in use where a text speaks of it.
+func (m *Model) ai(text string) string {
+	name := ""
+	if x := m.snap.Get().AI; x != nil {
+		name = x.Name
+	}
+	return words.Named(text, name)
+}
+
+// picked is an AI that the user is about to choose.
+type picked struct{ id, model string }
+
+// takes tells whether a question is about handing texts to the AI, so that it
+// is chosen there.
+func takes(v desk.Verb) bool { return v == desk.Learn || v == desk.DatesOn || v == desk.MailRound }
+
+// newPick begins with the AI in use, and looks again for what is there.
+func (m *Model) newPick() *ui.Signal[picked] {
+	p := ui.NewSignal(picked{})
+	ui.Watch(func() *desk.AI { return m.snap.Get().AI }, func(x, _ *desk.AI) {
+		if now, ok := x.Of(p.Peek().id); !ok || !now.Ready {
+			p.Set(started(x))
+		}
+	})
+	p.Set(started(ui.Untrack(m.snap.Get).AI))
+	go func() { _, _ = m.svc.Do(context.Background(), desk.Action{Do: desk.LookAI}) }()
+	return p
+}
+
+func started(x *desk.AI) picked {
+	if now, ok := x.Of(on(x)); ok && now.Ready {
+		return picked{now.ID, x.Model}
+	}
+	if x != nil {
+		for _, y := range x.Found {
+			if y.Ready {
+				return picked{y.ID, first(y.Models)}
+			}
+		}
+	}
+	return picked{}
+}
+
+func on(x *desk.AI) string {
+	if x == nil {
+		return ""
+	}
+	return x.On
+}
+
+func first(of []string) string {
+	if len(of) == 0 {
+		return ""
+	}
+	return of[0]
+}
+
+// chooser lists the AIs on this Mac, with the model where one has to be named.
+func (m *Model) chooser(p *ui.Signal[picked]) {
+	t := m.T.AI
+	found := func() []desk.FoundAI {
+		if x := m.snap.Get().AI; x != nil {
+			return x.Found
+		}
+		return nil
+	}
+	ui.Column().Style(s.Gap(6), s.Margin(8, 0, 0, 0)).Children(func() {
+		ui.For(found, func(x desk.FoundAI) string { return x.ID }, func(was desk.FoundAI) {
+			now := func() desk.FoundAI { x, _ := m.snap.Get().AI.Of(was.ID); return x }
+			chosen := func() bool { return p.Get().id == was.ID }
+			ui.Button("").Label(was.Name).Disabled(func() bool { return !now().Ready }).
+				OnClick(func() {
+					if p.Peek().id != was.ID {
+						p.Set(picked{was.ID, first(ui.Untrack(now).Models)})
+					}
+				}).
+				Style(s.Width(s.Fill), s.Padding(10, 12), s.Radius(10), s.Justify(s.Start), s.Background(quiet), s.BorderWidth(1.5), s.BorderColor(func() s.Color {
+					if chosen() {
+						return accent
+					}
+					return s.Transparent
+				})).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
+					ui.Text(was.Name).Style(strong, oneLine)
+					ui.Text(func() string {
+						switch x := now(); {
+						case !x.Ready:
+							return t.SignedOut
+						case x.ID == "magpie":
+							return t.Relay
+						case x.Models != nil:
+							return t.Here
+						}
+						return t.Ready
+					}).Style(small, oneLine)
+				})
+			})
+		})
+		ui.DynamicOn(func() string { return p.Get().id }, func(id string) {
+			x, _ := ui.Untrack(m.snap.Get).AI.Of(id)
+			if len(x.Models) == 0 {
+				return
+			}
+			model := ui.NewSignal(p.Peek().model)
+			if !slices.Contains(x.Models, model.Peek()) {
+				model.Set(x.Models[0])
+				p.Set(picked{id, x.Models[0]})
+			}
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(4, 12, 0, 12)).Children(func() {
+				ui.Text(t.Model).Style(small, s.Grow(1))
+				ui.Select(model, x.Models).Label(t.Model).Style(s.Width(250)).OnChange(func() { p.Set(picked{id, model.Peek()}) })
+			})
+		})
+		ui.Show(func() bool { return p.Get().id == "" }, func() {
+			ui.Text(t.None).Style(strong)
+			ui.Text(t.NoneSub).Style(small)
+			ui.Row().Children(func() {
+				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+			})
+		})
+	})
+}
+
+// use has an AI read and write from now on, and then goes on.
+func (m *Model) use(p picked, then func()) {
+	if x := m.snap.Peek().AI; x == nil || x.Chosen && x.On == p.id && x.Model == p.model {
+		then()
+		return
+	}
+	go func() {
+		_, err := m.svc.Do(context.Background(), desk.Action{Do: desk.UseAI, ID: p.id, Text: p.model})
+		m.post(func() {
+			if err != nil {
+				m.fail(err)
+				return
+			}
+			then()
+		})
+	}()
+}
+
+// learnWith does what hands somebody's chat to the AI, once the user has
+// chosen one.
+func (m *Model) learnWith(a desk.Action) {
+	if x := m.snap.Peek().AI; x == nil || x.Chosen || m.locked.Peek() {
+		m.note(a)
+		return
+	}
+	m.wanting.Set(&a)
+}
+
+// choosing is the dialog for that.
+func (m *Model) choosing() {
+	t, went := m.T.AI, false
+	ui.DialogFor(m.wanting, func(a *desk.Action, panel ui.Element) {
+		went = false
+		panel.Label(t.Which).Style(s.Width(440), s.Padding(24), s.Gap(8), s.Radius(14))
+		ui.Text(t.Which).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.LineHeight(1.45))
+		ui.Text(t.Sub).Style(normal, s.TextColor(s.Palette.TextMuted))
+		p := m.newPick()
+		m.chooser(p)
+		ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(12, 0, 0, 0)).Children(func() {
+			button(m.T.Cancel, nil, plain, func() { m.wanting.Set(nil) }).Focus()
+			button(t.Use, nil, primary, func() {
+				went = true
+				m.wanting.Set(nil)
+				m.use(p.Peek(), func() { m.note(*a) })
+			}).Disabled(func() bool { return p.Get().id == "" })
+		})
+	})
+	ui.Watch(func() bool { return m.wanting.Get() != nil }, func(open, was bool) {
+		if was && !open && !went {
+			m.undone.Update(func(n int) int { return n + 1 }) // the switch goes back
+		}
+	})
+}
+
+// aiSetting is where the AI is changed later.
+func (m *Model) aiSetting() {
+	t := m.T.AI
+	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil }, func() {
+		setting(t.Setting, t.SettingSub, func() {
+			// Made anew with what is there.
+			ui.DynamicOn(func() string {
+				x, key := m.snap.Get().AI, ""
+				if x == nil {
+					return key
+				}
+				for _, y := range x.Found {
+					if y.Ready {
+						key += y.ID + " "
+					}
+				}
+				return key + x.On + " " + x.Model
+			}, func(string) {
+				x := ui.Untrack(m.snap.Get).AI
+				if x == nil {
+					return
+				}
+				var ids []string
+				for _, y := range x.Found {
+					if y.Ready || y.ID == x.On {
+						ids = append(ids, y.ID)
+					}
+				}
+				if len(ids) == 0 {
+					button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+					return
+				}
+				set := func(id, model string) { m.Do(desk.Action{Do: desk.UseAI, ID: id, Text: model}) }
+				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+					now, _ := x.Of(x.On)
+					if len(now.Models) > 0 {
+						m.pick(t.Model, now.Models, 200, func() string { return x.Model }, func(v string) string { return v }, func(v string) { set(x.On, v) })
+					}
+					if !slices.Contains(ids, x.On) {
+						ids = append([]string{x.On}, ids...)
+					}
+					m.pick(t.Setting, ids, 140, func() string { return x.On }, func(id string) string {
+						y, ok := x.Of(id)
+						if !ok {
+							return x.Name
+						}
+						return y.Name
+					}, func(id string) { y, _ := x.Of(id); set(id, first(y.Models)) })
+				})
+			})
+		})
+		line()
+	})
+}

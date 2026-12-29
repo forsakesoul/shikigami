@@ -10,6 +10,7 @@ import (
 const stillAsksJa = "本番リリース、データ削除、お金、権限や秘密情報は引き続き確認します。"
 
 var ja = Text{
+	AI:     aiJa,
 	Locale: "ja", AppName: "式神",
 	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",
@@ -132,7 +133,7 @@ var ja = Text{
 	},
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("一時停止中、未返信 %d 件", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Codex の利用枠を使い切ったため、作成していません", desk.ReasonModel: "Codex の今のモデルが使えないため、作成していません", desk.ReasonSignIn: "Codex にログインしていないため、作成していません", desk.ReasonStart: "Codex を起動できないため、作成していません", desk.ReasonOld: "Codex が古く、制限付きで実行できません。先に更新してください",
+		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",
@@ -234,8 +235,8 @@ var ja = Text{
 
 	Cancel: "キャンセル", Undo: "取り消す",
 	Ask: map[desk.Verb]Question{
-		desk.DatesOn:   {Title: fixed("メッセージから予定を見つけますか？"), Body: body("オンにすると、下の場所の新着を自動で確認します。Lark は 10 分ごと、メールは 30 分ごとです。日付を含むメッセージとその直前の数行をご自身の Codex に渡します。パスワードや認証コードに関わるものは渡しません。決まった予定はそのまま記録し、変更や中止にも合わせます。どれも元に戻せます。決まっていないものは記録せず、確認もしません。許可すると、記録した予定をカレンダーとリマインダーに書き込みます。書くのは用件、日時、出どころだけで、元の文面は書きません。返信はせず、メールボックスも変更しません。"), Yes: "オンにする"},
-		desk.MailRound: {Title: fixed("AI にメールへ目を通してもらいますか？"), Body: body("下のメールボックスに直近 7 日間に届いたメールを読みます。内容はご自身の Codex に渡し、結果はこの Mac にだけ残ります。パスワードや認証コードに関わるメールの本文は渡しません。送信はせず、メールボックスも変更しません。メールボックスが増えない限り、次回からは確認しません。"), Yes: "始める"},
+		desk.DatesOn:   {Title: fixed("メッセージから予定を見つけますか？"), Body: body("オンにすると、下の場所の新着を自動で確認します。Lark は 10 分ごと、メールは 30 分ごとです。日付を含むメッセージとその直前の数行を選んだ AI に渡します。パスワードや認証コードに関わるものは渡しません。決まった予定はそのまま記録し、変更や中止にも合わせます。どれも元に戻せます。決まっていないものは記録せず、確認もしません。許可すると、記録した予定をカレンダーとリマインダーに書き込みます。書くのは用件、日時、出どころだけで、元の文面は書きません。返信はせず、メールボックスも変更しません。"), Yes: "オンにする"},
+		desk.MailRound: {Title: fixed("AI にメールへ目を通してもらいますか？"), Body: body("下のメールボックスに直近 7 日間に届いたメールを読みます。内容は選んだ AI に渡し、結果はこの Mac にだけ残ります。パスワードや認証コードに関わるメールの本文は渡しません。送信はせず、メールボックスも変更しません。メールボックスが増えない限り、次回からは確認しません。"), Yes: "始める"},
 		desk.HandOver: {Title: named("「%s」を別のセッションに渡しますか？"), Body: func(desk.App) string {
 			return "今後の新しいメッセージは下のセッションに届き、今のセッションには届きません。グループで今のセッションに与えた信頼は引き継がれません。"
 		}, Yes: "渡す"},
@@ -256,7 +257,7 @@ var ja = Text{
 		desk.Appoint:       {Title: fixed("この人に決めてもらいますか？"), Body: body("誰が、何を決めるのかを確認してください。"), Yes: "同意する"},
 		desk.Grave:         {Title: fixed("高リスクのことも任せますか？"), Body: body("ふだんは必ずあなたに確認します。"), Yes: "任せる", Danger: true},
 		desk.TrustAll:      {Title: fixed("同僚全員を信頼しますか？"), Body: body("Lark の自社の同僚から頼まれたことを、AI が確認なしで引き受けて実行できます。社外の人は含みません。" + stillAsksJa), Yes: "同僚全員を信頼"},
-		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容はあなたの Codex に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
+		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
 		desk.Forget:        {Title: fixed("担当の記録をすべて忘れますか？"), Body: body("記録をすべて消し、学習を停止します。元に戻せません。"), Yes: "すべて忘れる", Danger: true},
 		desk.AccountOn:     {Title: named("「%s」の Douyin コメントに対応しますか？"), Body: body("自動で操作されるアカウントは Douyin に制限されることがあり、この危険はなくせません。オンにすると、式神がときどき新しいコメントを確認し、返信の下書きを見せます。勝手に送信することはありません。"), Yes: "対応する"},
 		desk.AccountRemove: {Title: named("「%s」を削除しますか？"), Body: body("ここにあるコメントと下書きも消えます。Chrome のログインと Douyin 上の内容は変わらず、後でもう一度追加できます。"), Yes: "削除"},

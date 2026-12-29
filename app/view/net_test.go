@@ -122,7 +122,7 @@ func TestReading(t *testing.T) {
 	set(desk.Learning{}, desk.NoFault)
 	b.has(w.ReadAll)
 	b.click(w.ReadAll)
-	b.has("Codex")
+	b.has("Claude Code")
 	set(desk.Learning{On: true}, desk.NoFault)
 	b.has(w.SoonRead, w.Halt)
 	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
@@ -131,7 +131,7 @@ func TestReading(t *testing.T) {
 	b.has("上次", w.ReadOn)
 	for _, x := range []string{"quota", "model", "signin", "start", "old", "failed"} {
 		set(desk.Learning{On: true, Done: 3, Total: 9, Trouble: x}, desk.NoFault)
-		b.has(w.Troubles[x], w.TryAgain)
+		b.has(words.Named(w.Troubles[x], "Claude Code"), w.TryAgain)
 	}
 	set(desk.Learning{On: true, Last: now}, desk.LarkOffline)
 	b.has(w.Troubles["lark"], b.m.T.FaultFix[desk.LarkOffline])

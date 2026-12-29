@@ -30,6 +30,8 @@ func TestMeet(t *testing.T) {
 			t.Error(page, "starts without asking")
 		}
 		b.click(b.m.T.Cancel)
+		b.alter(func(s *desk.Snapshot) { s.Learning = desk.Learning{} })
+		b.settle()
 		b.click(w.MeetWeChat)
 		b.has(w.From)
 		if b.m.page.Peek() != pagePeople {
@@ -52,6 +54,7 @@ func TestFindFriend(t *testing.T) {
 		}
 	}
 	b.click(b.m.T.Net.LearnThem + " " + other.Name)
+	b.click(b.m.T.AI.Use)
 	if l := find(b.m.web().People, func(k desk.Known) bool { return k.Side(other.Key).Key != "" }).Side(other.Key).Learn; l == nil || !l.On {
 		t.Fatal(l)
 	}

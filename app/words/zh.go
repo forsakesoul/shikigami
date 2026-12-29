@@ -16,6 +16,7 @@ func named(format string) func(string) string {
 const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然先问你。"
 
 var zh = Text{
+	AI:     aiZh,
 	Locale: "zh-Hans", AppName: "式神",
 	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "可替你答应", TrustIt: "信任对方托的事",
 	Sessions2: "会话", SearchSessions: "搜标题、目录或聊过的内容", NoSessions: "没有会话", NoSessionsSub: "在这台 Mac 上用过的 Claude Code 和 Codex 会话会列在这里",
@@ -132,7 +133,7 @@ var zh = Text{
 	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Codex 额度用完了，没有写", desk.ReasonModel: "Codex 现在的模型用不了，没有写", desk.ReasonSignIn: "Codex 没有登录，没有写", desk.ReasonStart: "Codex 打不开，没有写", desk.ReasonOld: "Codex 版本太旧，不支持受限运行，请先升级",
+		desk.ReasonQuota: "{AI} 额度用完了，没有写", desk.ReasonModel: "{AI} 现在的模型用不了，没有写", desk.ReasonSignIn: "{AI} 没有登录，没有写", desk.ReasonStart: "{AI} 打不开，没有写", desk.ReasonOld: "{AI} 版本太旧，不支持受限运行，请先升级",
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",
@@ -232,8 +233,8 @@ var zh = Text{
 
 	Cancel: "取消", Undo: "撤销",
 	Ask: map[desk.Verb]Question{
-		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：飞书每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你自己的 Codex，涉及密码和验证码的不交。说定了的直接记下，对方改期或取消也跟着变，每一条都能撤销。没说定的不记，也不来问你。你允许以后，记下的会写进日历和提醒事项，只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
-		desk.MailRound: {Title: fixed("让 AI 过一遍邮件？"), Body: body("会读下面这些邮箱最近 7 天的收件，内容交给你自己的 Codex 处理，结果只留在这台 Mac。涉及密码和验证码的信，正文不交出去。不发送，也不改邮箱里的任何东西。以后再点就不问了，除非多了邮箱。"), Yes: "开始"},
+		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：飞书每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你选的 AI，涉及密码和验证码的不交。说定了的直接记下，对方改期或取消也跟着变，每一条都能撤销。没说定的不记，也不来问你。你允许以后，记下的会写进日历和提醒事项，只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
+		desk.MailRound: {Title: fixed("让 AI 过一遍邮件？"), Body: body("会读下面这些邮箱最近 7 天的收件，内容交给你选的 AI 处理，结果只留在这台 Mac。涉及密码和验证码的信，正文不交出去。不发送，也不改邮箱里的任何东西。以后再点就不问了，除非多了邮箱。"), Yes: "开始"},
 		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
 			return "以后这里的新消息会叫醒下面这个会话，原来的会话不再收到。原来会话在这个群里得到的信任不会带过去。"
 		}, Yes: "交过去"},
@@ -254,7 +255,7 @@ var zh = Text{
 		desk.Appoint:       {Title: fixed("由 TA 替你决定？"), Body: body("看清下面写的是哪些人、管哪些事。"), Yes: "同意"},
 		desk.Grave:         {Title: fixed("高风险的也由 TA 定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给 TA", Danger: true},
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
-		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你自己的 Codex 处理，用的是你的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
+		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
 		desk.Forget:        {Title: fixed("忘掉所有分工？"), Body: body("记住的内容会删掉，学习也会停。这一步不能撤销。"), Yes: "全部忘掉", Danger: true},
 		desk.AccountOn:     {Title: named("接管「%s」的抖音评论？"), Body: body("抖音可能限制自动操作的账号，风险不能排除。打开后式神会不定时看新评论，拟好回复给你看，不会自己发送。"), Yes: "接管"},
 		desk.AccountRemove: {Title: named("移除「%s」？"), Body: body("这里的评论和草稿会一起删掉。Chrome 里的登录和抖音上的内容不动，以后可以再添加。"), Yes: "移除"},
