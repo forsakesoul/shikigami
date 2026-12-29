@@ -103,6 +103,7 @@ func main() {
 			log.Println("update:", err)
 			return ""
 		}}))
+		byVersion()
 		a.m.Update = updater.CheckForUpdates
 	}
 	if *page != "" {

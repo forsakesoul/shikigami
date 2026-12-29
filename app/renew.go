@@ -73,6 +73,12 @@ func keepIn(dir string) (first bool, err error) {
 	return errors.Is(err, fs.ErrNotExist), nil
 }
 
+// byVersion makes a check take the highest version. Without it mygo takes the
+// first release that GitHub lists, and GitHub sorts those of one day by the
+// text of their tags: 0.8.0 before 0.15.0. This also offers prereleases, which
+// this app has only as a mark on old versions that stood in the way.
+func byVersion() { mygo.Updater.SetPrereleases(true) }
+
 // updating installs new versions without asking, unless the user chose
 // otherwise in the update window.
 func (a *app) updating(first bool) {

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo"
 )
 
 func TestMayRenew(t *testing.T) {
@@ -33,6 +35,16 @@ func TestRenewArgs(t *testing.T) {
 	}
 	if got := renewArgs("home", false); got[1] != "closed" {
 		t.Error(got)
+	}
+}
+
+// GitHub lists 0.8.0 before 0.15.0 when both came out on one day. Whoever had
+// 0.8.0 was told that there was nothing newer.
+func TestByVersion(t *testing.T) {
+	t.Cleanup(func() { mygo.Updater.SetPrereleases(false) })
+	byVersion()
+	if !mygo.Updater.Prereleases() {
+		t.Error("a check takes the first release of the list, not the highest version")
 	}
 }
 
