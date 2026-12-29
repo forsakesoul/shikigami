@@ -9,6 +9,7 @@
   "ios": {
     "distribution": "unsigned",
     "team": "6ZPXG4KVVS",
+    "extensions": [{ "path": "build/Island.appex" }],
     "infoPlist": {
       "NSCameraUsageDescription": "Scans the code that your Mac shows, to pair with it.",
       "LSApplicationCategoryType": "public.app-category.productivity",

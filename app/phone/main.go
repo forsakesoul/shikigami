@@ -13,9 +13,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/plugins/background"
 	"github.com/egoist/mygo/plugins/camera"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -26,6 +28,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales"
 	"github.com/leeguooooo/shikigami/app/pair"
+	"github.com/leeguooooo/shikigami/app/phone/island"
 	"github.com/leeguooooo/shikigami/app/view"
 	"github.com/leeguooooo/shikigami/app/words"
 )
@@ -83,7 +86,38 @@ func main() {
 	})
 	// A link from a mail, a chat or the camera. It may also be what starts the app.
 	mygo.App.OnOpenURL(m.Invite)
+	// Every now and then iOS lets the app look while nobody has it open, so that
+	// the number in the Dynamic Island is not of this morning.
+	background.Handle("look", func(ctx context.Context) error {
+		if _, paired := mac.Name(); !paired {
+			return nil
+		}
+		heard := make(chan struct{}, 1)
+		defer client.Watch(func() {
+			select {
+			case heard <- struct{}{}:
+			default:
+			}
+		})()
+		mac.Wake()
+		client.Wake()
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		select {
+		case <-heard:
+			time.Sleep(2 * time.Second) // for the view and the island to have it
+		case <-ctx.Done():
+		}
+		return nil
+	})
 	mygo.App.WhenReady(func() {
+		if made == "" {
+			go func() {
+				if err := background.Schedule(context.Background(), "look", background.Options{Every: 15 * time.Minute}); err != nil {
+					log.Println("background:", err) // the simulator has none
+				}
+			}()
+		}
 		var win *mygo.Window
 		remote := view.Remote{
 			Pair: func(ctx context.Context, link string, code func(string)) error {
@@ -101,6 +135,26 @@ func main() {
 		m.Picture = func() ([]byte, error) { return win.CapturePage() }
 		win = mygo.NewWindow(mygo.WindowOptions{Title: t.AppName, Width: 390, Height: 844, Content: ui.View(func() {
 			m.Phone(remote)
+			type now struct {
+				w     view.Waiting
+				title string
+				ok    bool
+			}
+			ui.WatchFunc(func() now {
+				w, ok := m.Waiting()
+				return now{w, m.WaitingTitle(len(w.IDs)), ok}
+			}, func(x, _ now) {
+				if !x.ok {
+					return
+				}
+				go func() {
+					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+					defer cancel()
+					if err := island.Show(ctx, x.title, x.w); err != nil {
+						log.Println("island:", err)
+					}
+				}()
+			}, func(a, b now) bool { return a.ok == b.ok && a.title == b.title && a.w.Equal(b.w) })
 			ui.Watch(m.Appearance.Get, func(v, _ int) {
 				mygo.Theme.SetSource([]mygo.ThemeSource{mygo.ThemeSystem, mygo.ThemeLight, mygo.ThemeDark}[v])
 			})
