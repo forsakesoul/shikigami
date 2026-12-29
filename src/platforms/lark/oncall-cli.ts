@@ -36,6 +36,7 @@ import { endTask, installTask, removeTask, serviceRecord, startTask } from "./on
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
+import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
@@ -101,7 +102,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts()));
   const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {

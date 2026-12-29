@@ -13,6 +13,7 @@ import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdUpgrade } from "./upgrade.ts";
 import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdSkill } from "./skill.ts";
+import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
 import { cmdApp, offerApp } from "./mac-app.ts";
@@ -41,7 +42,7 @@ async function main() {
     return;
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
-  if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
+  if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off]"); return; } // asking must not install
