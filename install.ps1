@@ -77,8 +77,10 @@ $Temp = Join-Path ([IO.Path]::GetTempPath()) ("shiki-" + [guid]::NewGuid())
 New-Item -ItemType Directory $Temp | Out-Null
 try {
   $Zip = Join-Path $Temp "shikigami.zip"
-  Invoke-WebRequest $Url -UseBasicParsing -OutFile $Zip
-  Invoke-WebRequest "$Url.sha256" -UseBasicParsing -OutFile "$Zip.sha256"
+  try {
+    Invoke-WebRequest $Url -UseBasicParsing -OutFile $Zip
+    Invoke-WebRequest "$Url.sha256" -UseBasicParsing -OutFile "$Zip.sha256"
+  } catch { throw "Shikigami $Tag could not be downloaded; it may have been taken back. Nothing was changed. ($($_.Exception.Message))" }
   $Expected = ((Get-Content "$Zip.sha256" -Raw).Trim() -split "\s+")[0]
   if ((Get-ShikiArchiveHash $Zip) -ne $Expected) { throw "Invalid Shikigami checksum" }
   $Binary = Join-Path $Temp "shikigami.exe"

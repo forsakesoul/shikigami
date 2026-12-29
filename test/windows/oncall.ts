@@ -99,7 +99,7 @@ try {
   release("new.zip", next);
   copyFileSync(join(built, slop + ".sha256"), join(releases, slop + ".sha256"));
   const found = join(homedir(), ".cache", "shikigami", "update-check.json");
-  writeFileSync(found, JSON.stringify({ ...JSON.parse(read(found)), next_at: 0 }));
+  writeFileSync(found, JSON.stringify({ ...JSON.parse(read(found)), next_at: 0, behind_at: 1 })); // behind for long: it does not wait for its turn
   await until("the new version", () => run("--version").stdout.trim() === "shikigami " + next, 180_000);
   await until("the receiver of the new version", () => { const pid = local<number>("pid"); return !!pid && pid !== before && serving().some((p) => p.ProcessId === pid); }, 60_000);
   await until("the end of the update", () => !processes().some((p) => /_update-check|_refresh/.test(p.CommandLine)), 150_000);

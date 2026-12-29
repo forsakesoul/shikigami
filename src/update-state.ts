@@ -1,7 +1,7 @@
 // What the parts that update shikigami share: whether it may update itself, what the last look found, and the lock that
 // lets only one of them install. The command line, the services and the Mac app all come here.
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -30,10 +30,15 @@ export function autoUpdates(env: Env = process.env, platform: NodeJS.Platform = 
   const old = oldChoicePath(env);
   return platform !== "darwin" || !existsSync(old) || read(old)?.automaticDownloads === true;
 }
-export function chooseAuto(on: boolean, env: Env = process.env) {
+export function chooseAuto(on: boolean, env: Env = process.env, first = false) {
   mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 });
   put(choicePath(env), { auto: on });
+  if (first) writeFileSync(firstPath(env), ""); else rmSync(firstPath(env), { force: true });
 }
+/** A file of its own: the app writes the other one anew. */
+const firstPath = (env: Env) => join(shikigamiHome(env), "update-first");
+/** Does this computer install a new version without waiting for its turn? For whoever publishes them. */
+export const goesFirst = (env: Env = process.env): boolean => existsSync(firstPath(env));
 
 // ---- what the last look found ---------------------------------------------------------------------------------
 
@@ -49,11 +54,15 @@ export interface Found {
   fails?: number; error?: string;
   /** Since when an update waits for work to end. */
   waits?: number;
+  /** The newer version seen last and since when, and since when there has been any. */
+  first?: string; first_at?: number; behind_at?: number;
+  /** The version here when the newest one published was older: it was taken back. */
+  withdrawn?: string;
 }
 const foundPath = (env: Env) => join(cacheDir(env), "update-check.json");
 export function readFound(env: Env = process.env): Found {
   const x = read(foundPath(env)) ?? {}, number = (k: string) => (typeof x[k] === "number" ? { [k]: x[k] } : {}), text = (k: string) => (typeof x[k] === "string" ? { [k]: x[k] } : {});
-  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits") };
+  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits"), ...text("first"), ...number("first_at"), ...number("behind_at"), ...text("withdrawn") };
 }
 export function noteFound(env: Env, change: Partial<Found>) {
   mkdirSync(cacheDir(env), { recursive: true });

@@ -6,14 +6,15 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { keepCurrent, maybeNotice, newsFor, updateCheck, working } from "../src/auto-update.ts";
 import { news } from "../src/news.ts";
-import { cmdAuto, cmdUpgrade, fetchLatest } from "../src/upgrade.ts";
-import { alone, autoUpdates, installing, noteFound, readFound, type Env } from "../src/update-state.ts";
+import { cmdAuto, cmdUpgrade, fetchLatest, upgradeHelp } from "../src/upgrade.ts";
+import { alone, autoUpdates, goesFirst, installing, noteFound, readFound, type Env } from "../src/update-state.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 
 autoCleanupTempDirs();
-let tag = "v0.4.0", asked = 0;
-const server = Bun.serve({ port: 0, fetch: () => { asked++; return tag === "" ? new Response("", { status: 503 }) : Response.json({ tag_name: tag }); } });
+let tag = "v0.4.0", asked = 0, before: string[] = [];
+const server = Bun.serve({ port: 0, fetch: () => { asked++; const tag = before.shift() ?? now(); return tag === "" ? new Response("", { status: 503 }) : Response.json({ tag_name: tag }); } });
 afterAll(() => server.stop(true));
+const now = () => tag;
 const NOW = Date.parse("2026-12-29T10:00:00Z") / 1000;
 
 let home = "", bin = "", env: Env = {};
@@ -23,12 +24,12 @@ const installer = (last: string) => writeFileSync(join(home, "install.sh"), `ech
 ${last}`);
 const WORKS = `printf '#!/bin/sh\\necho shikigami %s\\n' "\${SHIKIGAMI_VERSION#v}" > "$SHIKIGAMI_INSTALL_DIR/.new"; chmod 755 "$SHIKIGAMI_INSTALL_DIR/.new"; mv -f "$SHIKIGAMI_INSTALL_DIR/.new" "$SHIKIGAMI_INSTALL_DIR/shikigami"`;
 beforeEach(() => {
-  tag = "v0.4.0"; asked = 0;
+  tag = "v0.4.0"; asked = 0; before = [];
   home = tempDir("auto-update-"); bin = join(home, "shikigami");
   env = { HOME: home, PATH: process.env.PATH, SHIKIGAMI_UPGRADE_LATEST_URL: server.url.href, SHIKIGAMI_UPGRADE_INSTALLER: join(home, "install.sh") };
   program("0.3.0"); installer(WORKS);
 });
-const look = (more: object = {}) => updateCheck("0.3.0", { env, execPath: bin, now: () => NOW, working: () => false, log: () => {}, err: () => {}, ...more });
+const look = (more: object = {}) => updateCheck("0.3.0", { env, execPath: bin, now: () => NOW, working: () => false, place: 0, log: () => {}, err: () => {}, ...more });
 
 test("a new version is installed by itself, and the next look is an hour away", async () => {
   expect(await look()).toBe("done");
@@ -49,6 +50,56 @@ test("not where it is turned off, in CI, from source, or offline", async () => {
   expect(readFound(env)).toMatchObject({ next_at: NOW + 600 });
   expect(readFound(env).fails ?? 0).toBe(0);
   expect(installs()).toBe(0);
+});
+
+test("computers take a new version one after the other", async () => {
+  const H = 3600, at = (h: number, more: object = {}) => look({ place: 0.5, now: () => NOW + h * H, ...more });
+  expect(await at(0)).toBe("later");
+  expect(readFound(env)).toMatchObject({ first: "0.4.0", next_at: NOW + H });
+  expect(await at(1)).toBe("later");
+  expect(readFound(env).next_at).toBe(NOW + 1.5 * H); // when it is its turn, not an hour later
+  expect(installs()).toBe(0);
+  expect(await at(1.5)).toBe("done");
+});
+
+test("with a release every few hours it is never more than half a day behind", async () => {
+  const got: string[] = [];
+  for (let h = 0; h <= 12; h += 2) { tag = "v0." + (4 + h) + ".0"; got.push(await look({ place: 1, now: () => NOW + h * 3600 })); }
+  expect(got).toEqual([...Array(6).fill("later"), "done"]);
+});
+
+test("a version that was taken back is not installed, and whoever has it gets the next at once", async () => {
+  expect(await look({ place: 1 })).toBe("later");
+  tag = "v0.3.0";
+  expect(await look({ place: 1, now: () => NOW + 7 * 3600 })).toBe("current");
+  tag = "v0.4.0"; // published again: it starts anew
+  expect(await look({ place: 1, now: () => NOW + 8 * 3600 })).toBe("later");
+  program("0.4.0"); tag = "v0.3.0";
+  const has = () => updateCheck("0.4.0", { env, execPath: bin, now: () => NOW, working: () => false, place: 1, log: () => {}, err: () => {} });
+  expect(await has()).toBe("current");
+  tag = "v0.4.1";
+  expect(await has()).toBe("done");
+});
+
+test("the computer that goes first does not wait, whatever the app writes about updates", async () => {
+  const mine = () => look({ place: undefined });
+  expect(cmdAuto("first", { env, log: () => {} })).toBe(0);
+  writeFileSync(join(home, ".shikigami", "update.json"), JSON.stringify({ auto: true }));
+  expect([goesFirst(env), await mine()]).toEqual([true, "done"]);
+  expect(cmdAuto("on", { env, log: () => {} })).toBe(0);
+  expect(goesFirst(env)).toBe(false);
+  for (const lang of ["en", "zh", "ja", "es"] as const) expect(upgradeHelp(lang)).toContain("--auto first");
+});
+
+test("taken back while it is fetched: no failure, and nothing was changed", async () => {
+  installer("exit 22");
+  before = ["v0.4.0", "v0.4.0"]; tag = "v0.3.0";
+  const said: string[] = [];
+  expect(await look({ lang: "en", err: (s: string) => said.push(s) })).toBe("waits");
+  expect(said).toEqual(["shikigami: 0.4.0 was taken back; nothing was changed"]);
+  expect(readFound(env).fails ?? 0).toBe(0);
+  expect(readFileSync(bin, "utf8")).toContain("0.3.0");
+  expect(await look()).toBe("current");
 });
 
 test("whoever turned updates off in the app has them off here, until they choose anew", () => {
