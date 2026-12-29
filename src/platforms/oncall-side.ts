@@ -6,6 +6,7 @@ import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { messageTime, readState, type Watch } from "../wake.ts";
 import { AppTrouble } from "./app-trouble.ts";
+import { away } from "./lark/away.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { followup, pressing } from "./lark/followup.ts";
 import { memory } from "./lark/memory.ts";
@@ -16,6 +17,7 @@ import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -76,6 +78,10 @@ export abstract class TalkApi implements DeskApi {
   protected abstract deliver(chat: string, peer: string, text: string, id: string, approved?: boolean): Promise<string | null>;
   /** Is this a chat of two? Nothing goes to one without the person it is meant for. */
   direct(_chat: string): boolean { return true; }
+  /** The user's chat with themselves; null where the app has none. */
+  abstract ownChat(): Promise<OwnChat | null>;
+  /** Is it that one, as far as is known by now? */
+  abstract itself(chat: string, peer: string): boolean;
   /** What an app remembers of the last account besides the pages. */
   protected forget(): void {}
 
@@ -188,6 +194,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     api.sent = () => this.get<Sent[] | null>("sent") ?? [];
     api.wrote = (m, chat, peer) => {
       this.set("sent", [...api.sent().filter((x) => x.id !== m.id), m].slice(-KEEP));
+      // What the user is told in their own chat is nothing sent for them.
+      if (api.itself(chat, peer)) return;
       const now = Date.now(), name = this.met().find((t) => t.chat === chat)?.name ?? "";
       this.set("went", [...this.went().filter((x) => x.id !== m.id && x.at > now - WENT_MS), { id: m.id, chat, peer, name, at: now }].slice(-WENT));
     };
@@ -211,6 +219,9 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (only) for (const chat of chats.keys()) if (!only.includes(chat)) chats.delete(chat);
     if (chats.size === 0) return [];
     if (!this.api.owner) this.ready();
+    // A session may have written to the user themselves.
+    if ([...chats.values()].some((x) => x.peer === "")) await this.api.ownChat().catch(() => null);
+    for (const [chat, x] of chats) if (this.api.itself(chat, x.peer)) chats.delete(chat);
     const ids = new Set(this.went().map((x) => x.id)), sent = new Map(this.api.sent().map((x) => [x.id, x.text])), log = readSent(process.env), by = sentBy(process.env);
     for (const [chat, at] of chats) {
       const rows = await this.api.during(chat, from, to, at.peer || undefined), other = rows.find((m) => m.sender?.id && m.sender.id !== this.api.owner)?.sender;
@@ -232,6 +243,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   }
   override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.api.sent().some((x) => x.id === m.message_id); }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
+  abstract readonly hears: boolean;
+  own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
@@ -343,7 +356,8 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
-  if (op === "followup") { if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "say") {

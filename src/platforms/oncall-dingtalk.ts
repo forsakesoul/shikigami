@@ -18,6 +18,7 @@ import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
+import type { OwnChat } from "./own-chat.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
 
 type Json = Record<string, unknown>;
@@ -55,7 +56,7 @@ export class DingtalkApi extends TalkApi {
     if (typeof me?.corpId !== "string" || typeof me.userId !== "string" || me.corpId === "" || me.userId === "" || me.status === "revoked") throw new DingtalkTrouble((l) => texts[l].login, true);
     return me.corpId + ":" + me.userId;
   }
-  protected override forget(): void { this.mine.clear(); this.sure = false; this.asked = 0; }
+  protected override forget(): void { this.room = undefined; this.mine.clear(); this.sure = false; this.asked = 0; }
 
   private async call(...args: string[]): Promise<Json> {
     if (!this.owner) throw new DingtalkTrouble((l) => texts[l].login, true);
@@ -187,6 +188,32 @@ export class DingtalkApi extends TalkApi {
     return { ...t, since: this.now() };
   }
 
+  /** Which id of theirs a chat takes is found out once; where DingTalk names no chat for it, nothing can be read back. */
+  private room?: { peer: string; chat?: string };
+  itself(chat: string, peer: string): boolean { return this.mine.has(peer) || (chat !== "" && chat === this.room?.chat); }
+  async ownChat(): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    await this.who();
+    if (!this.room) for (const peer of [...this.mine].reverse()) {
+      if (!DINGTALK_USER_RE.test(peer) || peer === this.owner.split(":")[1]) continue; // the user id is no openDingTalkId
+      const chat = deepFind(await this.call("chat", "conversation-info", "--open-dingtalk-id", peer).catch(() => ({})), ["openConversationId", "conversationId"]);
+      if (typeof chat === "string" && DINGTALK_CHAT_RE.test(chat)) { this.room = { peer, chat }; break; }
+      this.room ??= { peer };
+    }
+    const to = this.room;
+    if (!to) return null;
+    return {
+      send: async (text, id) => { await this.deliver(to.chat ?? "", to.peer, text, id, true); },
+      ...(to.chat === undefined ? {} : { read: async (since: number) => {
+        const sent = new Set(this.sent().map((x) => x.id)), rows = listOf(await this.call("chat", "+chat-messages", "--group", to.chat!, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]);
+        return rows.flatMap((raw) => {
+          const m = toMessage(raw), at = Number((m as { time?: number } | null)?.time);
+          // What a program sent carries DingTalk's own sign for that.
+          return m === null || !(at >= Math.floor(since / 1000) * 1000) || sent.has(m.message_id!) || !this.mine.has(m.sender?.id ?? "") || (typeof raw.messageAiSendFlag === "string" && raw.messageAiSendFlag !== "") ? [] : [{ id: m.message_id!, at, text: (m.content ?? "").trim() }];
+        });
+      } }),
+    };
+  }
   /** id makes a repeated send harmless: DingTalk takes each only once. */
   protected async deliver(chat: string, peer: string, text: string, id: string, approved = false): Promise<string | null> {
     if (!DINGTALK_USER_RE.test(peer)) throw Error("Unknown recipient");
@@ -209,6 +236,8 @@ export class DingtalkApi extends TalkApi {
 
 export class DingtalkDesk extends TalkDesk<DingtalkApi> {
   override app = "dingtalk" as const;
+  /** Off until the record of dws tells what it sent: a session can leave out the sign that a program wrote. ownChat() reads already. */
+  readonly hears = false;
   protected platform = DINGTALK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check dws", named: /(整个|全部|所有|全|all\s+)?\s*(?:钉钉|dingtalk)$/i };
   constructor(api: DingtalkApi, dir = join(home(), "dingtalk"), listen?: Listen) { super(api, dir, listen); }

@@ -63,7 +63,7 @@ dws 还在共创阶段，要先由组织管理员开通命令行权限，再用 
 
 Slack 用你本人的身份：适配层用用户 token，消息以你的名义发出，别人回复时唤醒你的会话。[值班](oncall.zh-CN.md#slack)可以接管私聊，允许的话也接频道里 @ 你的，目前是试用。
 
-运行 `shikigami slack connect`，它会带你走完这几步：
+在 Mac App 的「设置 > 聊天软件」里点 Slack 的「连接」，或者运行 `shikigami slack connect`，都会带你走完这几步：
 
 1. 打开它给的链接，选你的工作区，创建应用。设置都在链接里：用户权限 `im:history`、`im:read`、`im:write`、`users:read`、`chat:write`，并打开 Socket Mode。应用只给你自己用，不要分发：Slack 不允许在 Marketplace 之外分发，2025 年 5 月起这类应用每分钟也只能读一次历史。
 2. 把应用装到工作区。可能要管理员批准，批准后接着往下做。

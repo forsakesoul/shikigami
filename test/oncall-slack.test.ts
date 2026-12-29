@@ -12,11 +12,12 @@ import { send, slackWake } from "../src/platforms/slack/cli.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { joining } from "../src/platforms/oncall-join.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
-import { ANN, APP_TOKEN, BOB, BOT, BOT_TOKEN, DM, DM2, DM3, FakeSlack, GENERAL, ME, TEAM, USER_TOKEN, WIDE } from "./slack-server.ts";
+import { ANN, APP_TOKEN, BOB, BOT, BOT_TOKEN, DM, DM2, DM3, FakeSlack, GENERAL, ME, OWN, TEAM, USER_TOKEN, WIDE } from "./slack-server.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -461,6 +462,19 @@ test("the daily report has the chats where something was sent for the user, whol
   ledger.close();
 });
 
+test("what the user is told in their own chat is not in the daily report", async () => {
+  await live();
+  const own = (await desk.own())!, before = Date.now();
+  await own.send("One thing waits for your decision", "00000000-0000-4000-8000-000000000001");
+  expect(sends().at(-1)!.args.text).toContain("One thing waits");
+  expect(desk.counted(main, T0, Date.now() + 1000)).toEqual([]);
+  // Nor what a session told them there.
+  mkdirSync(join(process.env.OCS_HOME!, "lark"), { recursive: true });
+  writeFileSync(join(process.env.OCS_HOME!, "lark", "agent-sent.jsonl"), "");
+  await slackWake("en").sent!({ id: slack.add("done", ME, OWN).ts, chat: OWN, direct: true } as never, { ...process.env, CLAUDE_CODE_SESSION_ID: "1a2b3c4d-0000-4000-8000-000000000000" });
+  expect((await desk.said(main, before - 1000, Date.now() + 1000)).map((w) => w.text)).toEqual([]);
+});
+
 test("rationed, the daily report takes no page away from on-call", async () => {
   slack.rationed = true;
   await live();
@@ -566,4 +580,18 @@ test("in a channel a session has the thread it waits in, and on-call the others"
   later(61_000);
   await rounds(6);
   expect(sends().map((c) => c.args.thread_ts)).toEqual([other.ts]);
+});
+
+test("for dates, a chat that Slack rationed away is read the next time, and what was written before is not lost", async () => {
+  await live();
+  await desk.command("cover Bob");
+  slack.add("Lunch on Friday at noon?");
+  slack.add("The report is due on Monday", BOB, DM2);
+  slack.rationed = true;
+  const source = deskSource(main, desk), stop = new AbortController().signal;
+  const first = (await source.read(T0 - 3_600_000, stop, []))!;
+  expect(first.map((m) => [m.text, m.where, m.by])).toEqual([["Lunch on Friday at noon?", "Ann", "slack:" + ANN]]);
+  later(11 * 60_000);
+  const next = (await source.read(Date.now() - 60_000, stop, []))!;
+  expect(next.map((m) => [m.text, m.where, m.late])).toEqual([["The report is due on Monday", "Bob", true]]);
 });

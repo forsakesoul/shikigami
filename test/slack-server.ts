@@ -2,13 +2,13 @@
 import type { Server, ServerWebSocket } from "bun";
 
 export interface Row { ts: string; user?: string; bot_id?: string; text: string; type: "message"; subtype?: string; thread_ts?: string; files?: object[] }
-export const TEAM = "T0FAKETEAM", ME = "U0FAKEME01", ANN = "U0FAKEANN1", BOB = "U0FAKEBOB1", BOT = "U0FAKEBOT1", DM = "D0FAKEANN1", DM2 = "D0FAKEBOB1", DM3 = "D0FAKEBOT1", GENERAL = "C0FAKEGEN1", QA = "G0FAKEQA01";
+export const TEAM = "T0FAKETEAM", ME = "U0FAKEME01", ANN = "U0FAKEANN1", BOB = "U0FAKEBOB1", BOT = "U0FAKEBOT1", DM = "D0FAKEANN1", DM2 = "D0FAKEBOB1", DM3 = "D0FAKEBOT1", OWN = "D0FAKEOWN1", GENERAL = "C0FAKEGEN1", QA = "G0FAKEQA01";
 export const USER_TOKEN = "xoxp-1111111111-fake-user", APP_TOKEN = "xapp-1-A0FAKE-fake-app", BOT_TOKEN = "xoxb-1111111111-fake-bot";
 const SCOPES = "identify,im:history,im:read,im:write,users:read,chat:write";
 export const WIDE = SCOPES + ",channels:history,channels:read,groups:history,groups:read";
 
 export class FakeSlack {
-  rows: Record<string, Row[]> = { [DM]: [], [DM2]: [], [DM3]: [], [GENERAL]: [], [QA]: [] };
+  rows: Record<string, Row[]> = { [DM]: [], [DM2]: [], [DM3]: [], [OWN]: [], [GENERAL]: [], [QA]: [] };
   calls: { method: string; args: Record<string, string>; token: string; at: number }[] = [];
   users = [{ id: ME, name: "me", profile: { display_name: "Me" } }, { id: ANN, name: "ann", profile: { display_name: "Ann", real_name: "Ann Lee" } }, { id: BOB, name: "bob", profile: { display_name: "", real_name: "Bob" } }, { id: BOT, name: "helper", is_bot: true, profile: { display_name: "Helper" } }];
   scopes: string | null = SCOPES;
@@ -79,7 +79,7 @@ export class FakeSlack {
     if (method === "users.conversations") return ok({ channels: [{ id: DM, user: ANN, updated: 3 }, { id: DM2, user: BOB, updated: 2 }, { id: DM3, user: BOT, updated: 1 }] });
     if (method === "users.list") return ok({ members: this.users, response_metadata: { next_cursor: "" } });
     if (method === "users.info") { const u = this.users.find((x) => x.id === a.user); return u ? ok({ user: u }) : no("user_not_found"); }
-    if (method === "conversations.open") { const c = { [ANN]: DM, [BOB]: DM2 }[a.users!]; return c ? ok({ channel: { id: c } }) : no("channel_not_found"); }
+    if (method === "conversations.open") { const c = { [ANN]: DM, [BOB]: DM2, [ME]: OWN }[a.users!]; return c ? ok({ channel: { id: c } }) : no("channel_not_found"); }
     if (method === "chat.postMessage") { const m = this.add(a.text!, ME, a.channel, { bot_id: "B0FAKE", ...(a.thread_ts ? { thread_ts: a.thread_ts } : {}) }); return ok({ channel: a.channel, ts: m.ts, message: m }); }
     return no("unknown_method");
   }
