@@ -73,7 +73,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
 On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
 
@@ -452,6 +452,16 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
+
+## DingTalk
+
+**Beta: this has not run with a real DingTalk account yet.** With [dws](platforms.md#dingtalk) installed and signed in, the on-call tab has a part for DingTalk, with its own coverage. An error there does not touch Lark or WeChat.
+
+- **It starts on trial**: replies are written and shown on the tab, and nothing is sent. Watch it for some days. `shikigami dingtalk oncall trial` prints the drafts beside your own answers. **Answer for real** in that part, or `shikigami dingtalk oncall trial off`, ends the trial. Ending a trial of Lark or WeChat in the app does not end this one.
+- **Direct chats only.** `shikigami dingtalk oncall cover <name>` and `take back <name>`. `cover all` answers only where you have written before. Groups and follow-ups are not there yet.
+- **When you write yourself, it stands back** for five minutes. Its own messages are told from yours by the id DingTalk gave them, and by their text when no id came back.
+- **Before each reply** it checks that you are still signed in with the same account and reads the chat again. With another account it starts over on standby and on trial. When dws gives no answer to a send, the chat's history decides, and nothing is sent a second time.
+- What needs you is told as for WeChat. Signed out while somebody is covered, you hear of it once.
 
 ## On-call in the Claude Code status bar
 

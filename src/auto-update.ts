@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnDetached } from "./detach.ts";
-import { detectLang, type Locale } from "./i18n.ts";
+import { CHAT_APPS, detectLang, type Locale } from "./i18n.ts";
 import { selfCommand } from "./idle.ts";
 import { news } from "./news.ts";
 import { skillPlaces } from "./skill.ts";
@@ -73,7 +73,7 @@ export function working(env: Env = process.env, now = Date.now()): boolean {
   };
   const alive = (path: string, sql: string) => now - Number(ask(path, sql)[0]?.v ?? 0) < 2 * 60_000;
   const lark = join(home, "oncall", "desk.sqlite"), tasks = join(home, "state.sqlite");
-  if (alive(lark, "select v from local where k='heartbeat'")) for (const desk of [lark, join(home, "oncall", "wechat", "desk.sqlite")])
+  if (alive(lark, "select v from local where k='heartbeat'")) for (const desk of [lark, ...CHAT_APPS.filter((a) => a !== "lark").map((a) => join(home, "oncall", a, "desk.sqlite"))])
     for (const { v } of ask(desk, "select v from local where k like 'room:%' and v!='null'")) try { if (["drafting", "sending"].includes(JSON.parse(v).status)) return true; } catch { /* not a room */ }
   return alive(tasks, "select v from control where k='heartbeat'") && ask(tasks, "select id from runs where ended is null limit 1").length > 0;
 }

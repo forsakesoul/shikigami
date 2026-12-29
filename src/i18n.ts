@@ -36,7 +36,10 @@ export const promptLocale = (lang: Locale): PromptLocale => (lang === "zh" ? "zh
 export const APPS = {
   lark: { en: "Lark", zh: "飞书", ja: "Lark", es: "Lark" },
   wechat: { en: "WeChat", zh: "微信", ja: "WeChat", es: "WeChat" },
+  dingtalk: { en: "DingTalk", zh: "钉钉", ja: "DingTalk", es: "DingTalk" },
 } satisfies Record<string, Record<Locale, string>>;
+/** Behind the name of an app that has not been proven with a real account. */
+export const TRYOUT: Partial<Record<keyof typeof APPS, Record<Locale, string>>> = { dingtalk: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" } };
 /** The chat apps that on-call can answer in. One more starts here; the type check then names what else it needs. */
 export type ChatApp = keyof typeof APPS;
 export const CHAT_APPS = Object.keys(APPS) as ChatApp[];

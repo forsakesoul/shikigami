@@ -7,7 +7,7 @@ import { redact } from "../../report.ts";
 import { clean, key } from "./duty.ts";
 import { traitsIn } from "./card.ts";
 
-export const APPS = ["lark", "wechat", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"] as const;
+export const APPS = ["lark", "wechat", "dingtalk", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"] as const;
 export type AppName = (typeof APPS)[number];
 export const CIRCLES = ["work", "life", "fans"] as const;
 export type Circle = (typeof CIRCLES)[number];
@@ -16,13 +16,13 @@ export interface Account { app: AppName; /** open_id for Lark, else app:id, or a
 export interface Person { id: string; name: string; accounts: Account[] }
 type Store = { db: Database; set(key: string, value: unknown): void; get<T>(key: string): T | undefined };
 
-const NAMES: Record<AppName, RegExp> = { lark: /^(?:lark|feishu|飞书)$/i, wechat: /^(?:wechat|weixin|微信)$/i, douyin: /^(?:douyin|抖音)$/i, xiaohongshu: /^(?:xiaohongshu|rednote|xhs|小红书)$/i, weibo: /^(?:weibo|微博)$/i, discord: /^discord$/i, github: /^github$/i, mail: /^(?:mail|e-?mail|邮箱|邮件)$/i };
+const NAMES: Record<AppName, RegExp> = { lark: /^(?:lark|feishu|飞书)$/i, wechat: /^(?:wechat|weixin|微信)$/i, dingtalk: /^(?:dingtalk|钉钉)$/i, douyin: /^(?:douyin|抖音)$/i, xiaohongshu: /^(?:xiaohongshu|rednote|xhs|小红书)$/i, weibo: /^(?:weibo|微博)$/i, discord: /^discord$/i, github: /^github$/i, mail: /^(?:mail|e-?mail|邮箱|邮件)$/i };
 export const appNamed = (s: string): AppName | undefined => APPS.find((a) => NAMES[a].test(s.trim()));
 export const appOf = (k: string): AppName => (k.startsWith("ou_") ? "lark" : (APPS.find((a) => k.startsWith(a + ":")) ?? "lark"));
 export const keyOf = (app: AppName, id: string): string => (app === "lark" ? id : app + ":" + id);
 /** The key of an account that is only known by its name. */
 export const nameKey = (app: AppName, name: string): string => app + ":@" + key(name);
-const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
+const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
 
 /** Where an account belongs: by its platform, unless the user moved it. */
 export function circleOf(desk: Store, k: string): Circle { return desk.get<Record<string, Circle> | null>("circles")?.[k] ?? HOME[appOf(k)]; }

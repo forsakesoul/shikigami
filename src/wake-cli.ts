@@ -240,7 +240,7 @@ export function parseTtl(value: string | undefined, L: WakeText): number {
 }
 
 const LIMITED = /rate.?limit|frequency|too many requests|99991400|430104|操作频繁|\b429\b/i;
-const limited = (errors: readonly string[]): boolean => errors.some((e) => LIMITED.test(e));
+export const limited = (errors: readonly string[]): boolean => errors.some((e) => LIMITED.test(e));
 /** Milliseconds until the next round: the interval counts from the start of the last one, and a platform that says "too often" gets a minute. */
 export function pause(interval: number, took: number, errors: readonly string[]): number {
   if (limited(errors)) return Math.max(60, interval) * 1000;

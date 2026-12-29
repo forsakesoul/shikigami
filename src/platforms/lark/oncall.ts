@@ -286,6 +286,8 @@ export class Desk {
   trial(): boolean {
     return this.get("trial") === true;
   }
+  /** On trial from the start, and not yet let go by the user. */
+  untried(): boolean { return false; }
   /** Start or end the trial. The same chats stay covered, from now on. */
   setTrial(on: boolean) {
     const at = now();
@@ -577,7 +579,7 @@ export class Desk {
         : await this.api.resolve(request.scope, request.name);
     // "Take back" everything means every chat app.
     if (!t && request.action === "stop")
-      for (const other of this.others) if (other.plan()) other.applySelection(other.plan(), "stop");
+      for (const other of this.others) try { if (other.plan()) other.applySelection(other.plan(), "stop"); } catch (e) { other.event("", report(e)); }
     return this.applySelection(p, request.action, t);
   }
   /** Until when a chat is the user's because they wrote there. */
@@ -1824,7 +1826,7 @@ export class Desk {
       this.settleNotices();
       await pollAsks(this);
       await answers(this);
-      for (const desk of this.others) settleReleases(this, desk);
+      this.settleSide();
       return;
     }
     if (!this.signedIn()) throw Error("Lark login changed");
@@ -1835,9 +1837,12 @@ export class Desk {
     await pollDelegates(this);
     await pollAsks(this);
     await answers(this);
-    for (const desk of [this, ...this.others]) settleReleases(this, desk);
+    settleReleases(this, this);
+    this.settleSide();
     await remind(this);
   }
+  /** What fails in another app is no trouble of this one. */
+  private settleSide(): void { for (const desk of this.others) try { settleReleases(this, desk); } catch (e) { desk.event("", report(e)); } }
   private leaving = false;
   /** Ends the service, once the other apps have ended what they started. */
   async shutDown(exit: () => void = () => process.exit(0), wait = STOP_MS): Promise<void> {

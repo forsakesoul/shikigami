@@ -150,10 +150,10 @@ var ja = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "セッションなし", desk.Idle: "待機中", desk.Waiting: "返答待ち", desk.Working: "作業中", desk.Closed: "終了"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
+		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk（試用版）"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
 	},
 	OpenSession: "セッションを開く", Reopen: "セッションを開き直す",
-	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く"},
+	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く"},
 	Resume:   "再開", TurnOff: "対応を終了", Leave: "担当を終了…", Cover: "対応",
 
 	Review:      "先に見せて",
