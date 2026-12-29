@@ -356,6 +356,8 @@ func TestSift(t *testing.T) {
 		`{"id":1,"do":"act","act":{"do":"cover","id":"c"}}`:             "on",
 		`{"id":1,"do":"daily","day":"2026-12-28","rule":"x"}`:           "on",
 		`{"id":1,"do":"year","year":2026,"rule":"x"}`:                   "on",
+		`{"id":1,"do":"act","act":{"do":"dd-done","id":"b:0a1b"}}`:      "on",
+		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:        "readonly",
 		`{"do":"ping"}`:            "pong",
 		`{"id":1,"do":"sessions"}`: "unknown",
 		`{"id":1,"do":"act","act":{"do":"open","id":"s"}}`:         "readonly",

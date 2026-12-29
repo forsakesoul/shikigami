@@ -16,7 +16,7 @@ export type Line = Item & { own: boolean; answered?: number };
 
 /** The same session, by its ID or by an address made of the start of it. */
 const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
-const KEY = "board:", MOST = 200, SETTLE_MS = 10 * 60_000;
+const KEY = "board:", OVER = "board-over:", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
 const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
@@ -41,7 +41,30 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     return item;
   }).immediate();
 }
-export const finish = (desk: Desk, id: string): boolean => /^[0-9a-f]{4}$/.test(id) && desk.db.run("delete from local where k=?", [KEY + id]).changes > 0;
+/** What was finished stays known for a month: the daily report looks at it, and it can be put back. */
+export type Over = Item & { over: number };
+export const finished = (desk: Desk): Over[] => (desk.db.query("select v from local where k like 'board-over:%'").all() as { v: string }[]).flatMap((r) => { const x = JSON.parse(r.v) as Over | null; return x ? [x] : []; });
+export function finish(desk: Desk, id: string, at = Date.now()): boolean {
+  if (!/^[0-9a-f]{4}$/.test(id)) return false;
+  return desk.db.transaction(() => {
+    const x = items(desk).find((i) => i.id === id);
+    if (!x) return false;
+    for (const old of finished(desk)) if (at - old.over > KEPT_MS) desk.db.run("delete from local where k=?", [OVER + old.id]);
+    desk.set(OVER + id, { ...x, over: at });
+    return desk.db.run("delete from local where k=?", [KEY + id]).changes > 0;
+  }).immediate();
+}
+/** Takes that back, unless there is another one by that ID now. */
+export function unfinish(desk: Desk, id: string): boolean {
+  return desk.db.transaction(() => {
+    const x = finished(desk).find((i) => i.id === id);
+    if (!x || items(desk).some((i) => i.id === id)) return false;
+    const { over: _, ...item } = x;
+    desk.set(KEY + id, item);
+    desk.db.run("delete from local where k=?", [OVER + id]);
+    return true;
+  }).immediate();
+}
 
 export interface Seen {
   state: Pick<WakeState, "watches">;

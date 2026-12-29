@@ -31,7 +31,11 @@ export interface Doing {
   at: number; last: number;
   /** The talk went on for long after `text`: say when it is from. */
   stale: boolean;
+  /** How it says it stands, while nothing was said since. */
+  stood?: Stood;
 }
+/** A line `[ocs-status: done] why` at the end of a turn. */
+export interface Stood { state: string; text: string; at: number }
 export interface Roots { claude: string; codex: string; db: string }
 export const roots = (env: NodeJS.ProcessEnv = process.env, home = homedir()): Roots => ({
   claude: env.CLAUDE_CONFIG_DIR || join(home, ".claude"), codex: env.CODEX_HOME || join(home, ".codex"),
@@ -52,7 +56,7 @@ const VERSION = 1;
 type Row = { id: string; agent: Agent; path: string; size: number; mtime: number; at: number; dir: string; title: string; first: string; entry: string; typed: number; replies: number; last: number };
 type Marks = { pins: Set<string>; tabs: Map<string, string> };
 /** What some lines of a transcript say. */
-type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[]; now?: Partial<Record<"summary" | "status" | "prompt", { text: string; at: number }>>;
+type Found = Partial<Pick<Row, "dir" | "title" | "first" | "entry" | "last">> & { name?: string; typed: number; replies: number; text: string[]; now?: Partial<Record<"summary" | "status" | "prompt", { text: string; at: number }>>; stood?: Stood;
   /** Claude Code's own check stopped a step of it, and nothing was typed since. `said`: its words after that. `went`: how
    * many steps went well later. `status`: what it says of itself at the end. */
   denied?: { at: number; said: string; went: number; status?: string } };
@@ -69,6 +73,8 @@ const sentence = (said: string) => (/^(?:[</]|\[(?:ocs|shikigami|Request interru
 function statusIn(said: string, at: number, into: Found): void {
   const reason = [...said.matchAll(/^\[ocs-status: ?[a-z-]+\][ \t]*(\S.*)$/gm)].at(-1)?.[1];
   if (reason) (into.now ??= {}).status = { text: flat(reason), at };
+  const last = [...said.matchAll(/^\[ocs-status: ?([a-z-]+)\](.*)$/gm)].at(-1);
+  if (last) into.stood = { state: last[1]!, text: flat(last[2]!), at };
 }
 const slug = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, "-");
 
@@ -379,7 +385,37 @@ export class History {
     const from = holds ?? (at.prompt ? "prompt" : at.summary ? "summary" : at.status ? "status" : ""), said = from === "" ? undefined : at[from]!;
     // A name given a moment ago is not in the list yet.
     const tab = (this.db.query("select name from tabs where id=?").get(p.id) as { name: string } | null)?.name, title = (!readable(tab ?? "") && readable(oneLine(got.title ?? ""))) || p.title;
-    return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined };
+    return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined,
+      ...(got.stood && last - got.stood.at < 1_000 ? { stood: { ...got.stood, text: redact(got.stood.text).text } } : {}) };
+  }
+
+  private stands = new Map<string, { to: number; list: Stood[] }>();
+  /** What a session said of its work, oldest first: every status it gave, and without a state Claude Code's summaries and
+   * the lines with which it ended a turn. From the last part of its transcript; then only what was added is read. */
+  statuses(ref: string): Stood[] {
+    const hits = this.find(ref), p = hits.length === 1 ? hits[0]! : undefined, path = p && this.path(p.id);
+    if (!p || !path) return [];
+    let had = this.stands.get(p.id);
+    try {
+      const size = statSync(path).size;
+      if (!had || had.to > size) this.stands.set(p.id, had = { to: Math.max(0, size - RECENT.at(-1)!), list: [] });
+      if (had.to < size) {
+        const fd = openSync(path, "r"), folder = basename(dirname(path));
+        try {
+          for (const { line, end } of lines(fd, had.to, size)) {
+            had.to = end;
+            const over = line.includes('"stop_reason":"end_turn"');
+            if (!over && !line.includes("[ocs-status:") && !line.includes('"away_summary"')) continue;
+            const got: Found = { typed: 0, replies: 0, text: [] };
+            if (p.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got);
+            const add = (s: Stood) => { had!.list.push({ ...s, text: redact(s.text).text }); };
+            if (over && got.last) for (const said of got.text.join("\n").split("\n").filter((x) => !x.startsWith("[ocs-status:")).map(flat).filter((x) => x.length >= 12).slice(0, 12).map((x, i, all) => (i === 0 ? x : [...all[0]!].slice(0, 60).join("") + " / " + x))) add({ state: "", text: said, at: got.last });
+            if (got.stood) add(got.stood); else if (got.now?.summary) add({ state: "", ...got.now.summary });
+          }
+        } finally { closeSync(fd); }
+      }
+    } catch { /* deleted: what is known */ }
+    return had?.list ?? [];
   }
 
   /** What a session that is at rest wants to do and may not: only the user's own words in its tab let it go on. One that

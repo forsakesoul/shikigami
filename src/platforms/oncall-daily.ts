@@ -3,13 +3,14 @@
 import { statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { asking } from "../confined.ts";
-import { clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
+import { after, clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
+import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings, worth, type Loose, type Proof, type Standing } from "../daily-ends.ts";
 import { sessionAddress } from "../sessions/address.ts";
 import { History, projectOf } from "../sessions/history.ts";
 import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
-import { lines, type Line } from "./lark/board.ts";
+import { finish, finished, lines, unfinish, type Line } from "./lark/board.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
@@ -24,6 +25,8 @@ import { reviewAt, yearOf, type Used } from "../year.ts";
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PAGES = 60;
 /** Numbers of today are looked up so often, and what failed is tried again after so long. */
 const EVERY = 30 * MINUTE, AGAIN = 10 * MINUTE;
+/** So many of the last things a session said are looked at. */
+const SAID = 400;
 /** From this hour on the user is told that yesterday's is there. */
 const MORNING = 8;
 
@@ -84,7 +87,7 @@ export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owne
     if (text === "" || (x.chat !== undefined && !x.chat.startsWith("oc_"))) return [];
     // Once they have answered, it is the session's turn again.
     const waits = to ? to.people.map((p) => p.name).join(", ") : x.answered ? "" : x.waits ?? "";
-    return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}) }];
+    return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}), ...(x.own && x.id ? { id: x.id } : {}) }];
   }).slice(0, 12);
 }
 /** Sessions that somebody works in, and what they did last. */
@@ -95,7 +98,9 @@ export function worked(history: History, from: number, to: number): Work[] {
     const path = history.path(p.id);
     try { if (path === undefined || statSync(path).mtimeMs < from) return []; } catch { return []; }
     const d = history.doing(p.id);
-    return d === undefined || d.text === "" || d.last < from || d.last >= to ? [] : [{ id: sessionAddress(p.agent, p.id), name: flat(d.title, 60), project: projectOf(d.dir).name, text: d.text, at: d.last }];
+    // How it says it stands tells more than what was asked of it.
+    const text = d?.stood?.text || d?.text;
+    return d === undefined || !text || d.last < from || d.last >= to ? [] : [{ id: sessionAddress(p.agent, p.id), name: flat(d.title, 60), project: projectOf(d.dir).name, text, at: d.last, ...(d.stood ? { status: d.stood.state } : {}) }];
   });
 }
 /** Who is at a chat now, for what was sent before sends said by whom. */
@@ -103,6 +108,49 @@ function atChat(desk: Desk): Map<string, string> {
   const out = new Map<string, string>();
   for (const w of readState().watches) out.set(w.chat, w.owner);
   for (const m of desk.party?.members() ?? []) out.set(m.chat, m.owner);
+  return out;
+}
+
+/** Whether something that was open beside the matters is over: ticked off on the board, or answered by the user or in the chat. */
+export function overOf(desk: Desk, x: Open, watches = readState().watches): { at: number; by: "board" | "answer" | "chat" } | undefined {
+  const done = finished(desk).find((i) => (x.id ? i.id === x.id : i.owner === x.session && clean(i.what, 80) === x.text));
+  if (done) return { at: done.over, by: "board" };
+  if (x.id) return undefined;
+  const ask = all(desk).find((a) => a.owner === x.session && a.at === x.since);
+  if (ask) return ask.decided !== undefined && (ask.state === "yes" || ask.state === "no" || ask.state === "words") ? { at: ask.decided, by: "answer" } : undefined;
+  const answered = x.chat === undefined ? 0 : Math.max(0, ...watches.filter((w) => w.chat === x.chat && w.owner === x.session).map((w) => w.answered ?? 0));
+  return answered > x.since ? { at: answered, by: "chat" } : undefined;
+}
+/** What sessions said of how they stand, what was ticked off, and what was written in the chats of these matters. */
+export async function proofsOf(main: Desk, ledger: Ledger, history: Pick<History, "statuses" | "doing">, open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal, reader?: Pick<Reader, "read">, wechat?: () => Promise<Word[]>): Promise<Proof[]> {
+  const now = Date.now(), out: Proof[] = [], ids = new Set(open.map((x) => x.m.session).filter(Boolean));
+  for (let day = dayAt(since); day <= dayAt(now); day = after(day)) for (const w of ledger.work(day)) {
+    ids.add(w.id);
+    if (w.at >= since) out.push({ at: w.at, by: "session", source: w.name, text: w.text, session: w.id, ...(w.status ? { state: w.status } : {}) });
+  }
+  for (const session of ids) {
+    if (signal.aborted) return out;
+    await Bun.sleep(0); // the receiver has other things to do as well
+    const d = history.doing(session), source = d?.title ?? "", said = history.statuses(session).filter((s) => s.at >= since && s.text !== "").slice(-SAID);
+    for (const s of said) out.push({ at: s.at, by: "session", source, text: s.text, session, ...(s.state ? { state: s.state } : {}) });
+  }
+  for (const x of finished(main)) if (x.over >= since) out.push({ at: x.over, by: "board", source: "", text: x.what, ...(x.owner ? { session: x.owner } : {}), ...(x.chat ? { chat: x.chat } : {}) });
+  if (!chats) return out;
+  const places = new Map<string, { from: number; name: string; life: boolean }>();
+  for (const { m } of open) if (m.chat !== "") { const p = places.get(m.chat); places.set(m.chat, { from: Math.min(p?.from ?? m.from, m.from), name: m.where || m.name, life: m.life }); }
+  const read = reader ?? larkReader(main);
+  for (const [chat, p] of places) {
+    if (signal.aborted) return out;
+    if (!chat.startsWith("oc_")) continue;
+    // One that cannot be read any more says nothing. The others still do.
+    const rows = await read.read(chat, p.from, now).catch(() => []);
+    for (const m of rows) {
+      const at = messageTime(m);
+      if (at === null || at < since || m.deleted || (m.msg_type !== "text" && m.msg_type !== "post") || !m.content?.trim()) continue;
+      out.push({ at, by: "chat", source: p.name, text: (m.sender?.name ? m.sender.name + ": " : "") + m.content, chat, ...(p.life ? { life: true } : {}) });
+    }
+  }
+  for (const w of (await wechat?.().catch(() => [])) ?? []) { const p = places.get(w.chat); if (p) out.push({ at: w.at, by: "chat", source: p.name, text: w.name && !w.mine ? w.name + ": " + w.text : w.text, chat: w.chat, ...(p.life ? { life: true } : {}) }); }
   return out;
 }
 
@@ -117,6 +165,9 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
   return {
     now: Date.now, ledger, ask: asking(), lang: () => localeOf(main.get("locale")), nameOf,
+    stands: (session) => { try { return history.doing(session)?.stood; } catch { return undefined; } },
+    over: (x) => overOf(main, x), ticked: () => Math.max(0, ...finished(main).map((x) => x.over)),
+    proofs: (open, since, chats, signal) => proofsOf(main, ledger, history, open, since, chats, signal, undefined, async () => await wechat()?.said(main, since, Date.now()) ?? []),
     async gather(from, to, signal): Promise<Day | null> {
       const lark = await larkDay(main, from, to, signal);
       // WeChat may be closed: the rest is reported all the same.
@@ -147,7 +198,7 @@ export function firstDay(ledger: Ledger, since: number | null, now: number): str
   return first;
 }
 /** One look: the numbers of today, a report that is due, and the word that it is there. Returns when to look again. */
-export async function dailyRound(d: Deps, first: string, state: { looked: number }, signal: AbortSignal, notify: (day: string) => Promise<void>): Promise<number> {
+export async function dailyRound(d: Deps, first: string, state: { looked: number; /** After trouble the AI is left alone until then. */ rest?: number }, signal: AbortSignal, notify: (day: string) => Promise<void>): Promise<number> {
   const now = d.now(), today = dayAt(now);
   if (now - state.looked >= EVERY) {
     state.looked = now;
@@ -161,6 +212,10 @@ export async function dailyRound(d: Deps, first: string, state: { looked: number
     // Drafting answers uses the same allowance and comes first.
     wait = made === null ? AGAIN : made.trouble ? HOUR : MINUTE;
   }
+  // What ended since is seen at once where it is plain. An AI is asked about the rest, all in one, and seldom.
+  if (!signal.aborted) quick(d);
+  const more = wait === MINUTE && !signal.aborted && now >= (state.rest ?? 0) ? worth(d) : undefined;
+  if (more && (await check(d, more === "deep", signal)) === "trouble") state.rest = d.now() + HOUR;
   const last = dayAt(startOf(today) - HOUR), r = d.ledger.report(last);
   if (r && !r.partial && !empty(r) && !r.trouble && d.ledger.mark("told") !== last && new Date(d.now()).getHours() >= MORNING) {
     d.ledger.setMark("told", last);
@@ -170,7 +225,7 @@ export async function dailyRound(d: Deps, first: string, state: { looked: number
 }
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followDaily(main: Desk): Promise<void> {
-  const over = new AbortController(), state = { looked: 0 };
+  const over = new AbortController(), state: { looked: number; rest?: number } = { looked: 0 };
   let ledger: Ledger | undefined, deps: Deps | undefined;
   for (let next = Date.now() + MINUTE; !main.stopping; await Bun.sleep(5_000)) {
     // "Pause everything" holds for reading too.
@@ -187,10 +242,12 @@ export async function followDaily(main: Desk): Promise<void> {
 }
 
 const time = (ms: number) => new Date(ms).toISOString();
-const shown = (r: Report) => ({
+/** How it stands by now, beside what was said that day. */
+const stand = (key: string, s: Standing) => ({ key, state: s.state, ...(s.state !== "done" ? (s.quiet ? { quiet: true, last: time(s.last) } : {}) : s.end ? { ended: time(s.end.at), endedDay: dayAt(s.end.at), endedBy: s.end.by, endedFrom: s.end.source, endedWhy: s.end.why } : {}) });
+const shown = (r: Report, at: ReturnType<typeof standings>) => ({
   headline: r.headline, trouble: r.trouble ?? "", made: time(r.made),
-  matters: r.matters.map((m) => ({ ...m, from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
-  decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, since: time(x.since) })),
+  matters: r.matters.map((m) => ({ ...m, ...stand(rootOf(m), at.of(m)), from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
+  decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, ...stand(itemOf(x), at.item(x)), id: undefined, since: time(x.since) })),
 });
 /** Sessions that somebody worked in. The home directory and temporary ones are no project. */
 export function usedOf(history: Pick<History, "list">): Used[] {
@@ -206,7 +263,7 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   return {
-    latest() { try { const r = at().db.query("select max(day) day, count(*) n from reports").get() as { day: string | null; n: number }; return { latest: r.day ?? "", count: r.n }; } catch { return undefined; } },
+    latest() { try { const r = at().db.query("select max(day) day, count(*) n from reports").get() as { day: string | null; n: number }; return { latest: r.day ?? "", count: r.n, rev: revision(at()) }; } catch { return undefined; } },
     view(asked, far) {
       const l = at(), today = dayAt(now()), days = l.days(), known = Object.keys(days).filter((d) => d < today).sort();
       const day = isDay(asked) && asked <= today ? asked : known.at(-1) ?? today, r = l.report(day), c = l.counts(day), people = persons(desk().db);
@@ -215,10 +272,16 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       const got = {
         day, today, first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
         people: peopleOf(r, c, same).length, sent: c.sent, hours: c.hours, ready: r !== undefined, partial: r?.partial === true,
-        ...(r ? shown(r) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
+        ...(r ? shown(r, standings(l, now())) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
       };
       // Nothing can be opened from a phone, so it is not told where things are.
       return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
+    },
+    mark(id, over) {
+      if (!mark(at(), id, over, now())) return false;
+      // It is the same item as on the board, where the sessions see it.
+      if (id.startsWith("b:")) { if (over) finish(desk(), id.slice(2), now()); else unfinish(desk(), id.slice(2)); }
+      return true;
     },
     year(asked) {
       const l = at(), today = dayAt(now()), people = persons(desk().db);

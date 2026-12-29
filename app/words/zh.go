@@ -268,7 +268,7 @@ var zh = Text{
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
-		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.NoticeTest: fixed(notifyZh.Tried), desk.Reply: fixed(calmZh.Told), desk.Later: fixed("明早 9 点再问你"),
+		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.NoticeTest: fixed(notifyZh.Tried), desk.MarkDone: fixed(dailyZh.Finished), desk.MarkOpen: fixed(dailyZh.NotFinished), desk.Reply: fixed(calmZh.Told), desk.Later: fixed("明早 9 点再问你"),
 		desk.Cover: named("已接管「%s」"), desk.Hold: named("已暂停「%s」"), desk.TurnOff: named("已关闭「%s」"), desk.Leave: named("不再跟进「%s」"),
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.MailStart: fixed("开始查新邮件了"),
