@@ -1,5 +1,6 @@
 // People who decide for the user: only the user sets them, only their own answers count, the first one stands, the user's comes first.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -619,4 +620,119 @@ test("a wake from their direct chat says whether their word counts there, once, 
   await set({ all: true }, UMA);
   await set({ chat: G }, UMA);
   expect(line(UMA, dm(UMA)).lines).toEqual([]);
+});
+
+const OPTIONS = (question: string) => ({ background: question + " came up today", options: ["the new one", "the old one"], best: 0, otherwise: "it waits" });
+const choose = (question: string, place: Parameters<typeof askThem>[3] = {}) => put(place, { choice: OPTIONS(question) }, question);
+const dmKit = (content: string, more: Partial<Msg> = {}) => write(KIT, content, { chat_id: dm(KIT), ...more });
+const ours = () => chat.filter((m) => m.sender.id === ME).map((m) => m.content);
+
+test("questions with options: the first goes at once, the next ones together, and each session gets its own part", async () => {
+  await set({ all: true }, KIT);
+  const a = await choose("Which header?");
+  expect(ours()).toHaveLength(1);
+  expect(ours()[0]).toStartWith("Which header?\nWhich header? came up today\nA. the new one (advised)\nB. the old one\nWithout an answer: it waits\n\nJust reply “A”");
+  later(5 * 60_000);
+  const b = await choose("Which footer?"), c = await choose("Which logo?");
+  await look();
+  expect(ours()).toHaveLength(1);
+  dmKit("B, the new one breaks on phones");
+  await look();
+  expect(stored(a.id)).toMatchObject({ state: "words", words: "B. the old one\nthe new one breaks on phones", picked: 1 });
+  expect(woken.at(-1)!.text).toContain("Kit chose B. Do that");
+  expect(ours().at(-1)).toBe("Noted: B. the old one");
+  later(25 * 60_000);
+  await look();
+  await look();
+  expect(ours()).toHaveLength(3);
+  expect(ours()[2]).toMatch(/^2 things for you to decide:\n\n1\. Which footer\?[\s\S]*\n\n2\. Which logo\?/);
+  expect(posted(b)).toBe(posted(c));
+  dmKit("1A 2B");
+  await look();
+  expect([stored(b.id).picked, stored(c.id).picked]).toEqual([0, 1]);
+  expect(ours().at(-1)).toBe("Noted: 1 A. the new one; 2 B. the old one");
+  await look();
+  expect(ours()).toHaveLength(4);
+});
+
+test("several at once: a reaction is about all, an unclear answer is asked about once, and one part at a time is fine", async () => {
+  await set({ all: true }, KIT);
+  setSystemTime(new Date(2026, 11, 24, 23, 30)); // at night they gather
+  const a = await choose("Which header?"), b = await choose("Which footer?");
+  setSystemTime(new Date(2026, 11, 25, 8, 1));
+  await look();
+  expect(ours()).toHaveLength(1);
+  dmKit("Let me check and get back to you");
+  await look();
+  expect(ours()).toHaveLength(1);
+  dmKit("the green one looks better");
+  await look();
+  dmKit("really the green one");
+  await look();
+  await look();
+  expect(ours().slice(1)).toEqual(["Which one do you mean? Something like “1A 2B” is enough"]);
+  expect([stored(a.id).state, stored(b.id).state]).toEqual(["open", "open"]);
+  dmKit("2B");
+  await look();
+  expect([stored(a.id).state, stored(b.id).picked]).toEqual(["open", 1]);
+  react(posted(a), "THUMBSUP", KIT);
+  await look();
+  expect(stored(a.id)).toMatchObject({ state: "yes", by: { id: KIT } });
+  expect(answerNote(stored(a.id), "en")).toContain("agreed to what you advised: A. the new one.");
+  expect(stored(b.id)).toMatchObject({ state: "words", picked: 1 }); // the thumb does not undo what they wrote
+});
+
+test("one reminder for the message, and a stop counts for all that is in it", async () => {
+  await set({ all: true }, KIT);
+  setSystemTime(new Date(2026, 11, 24, 7));
+  const a = await choose("Which header?"), b = await choose("Which footer?");
+  setSystemTime(new Date(2026, 11, 24, 8, 1));
+  await look();
+  later(4 * HOUR);
+  await look();
+  await look();
+  expect(ours()).toHaveLength(2);
+  dmKit("wait, not today");
+  await look();
+  expect([stored(a.id).words, stored(b.id).words]).toEqual(["wait, not today", "wait, not today"]);
+});
+
+test("a send that failed goes out again with the same questions and numbers", async () => {
+  await set({ all: true }, KIT);
+  setSystemTime(new Date(2026, 11, 24, 7));
+  const a = await choose("Which header?"), b = await choose("Which footer?");
+  setSystemTime(new Date(2026, 11, 24, 8, 1));
+  const get = desk.api.get;
+  desk.api.get = async (...x: string[]) => { if (x[1] === "+messages-send") { sends.push(x); throw Error("timeout"); } return get(...x); };
+  await look();
+  desk.api.get = get;
+  const c = await choose("Which logo?");
+  await look();
+  await look();
+  const key = (x: string[]) => x[x.indexOf("--idempotency-key") + 1];
+  expect(posted(a)).toBe(posted(b));
+  expect(sends.filter((x) => JSON.stringify(x).includes("Which header?")).map(key)).toEqual([key(sends[0]!), key(sends[0]!)]);
+  expect(stored(c.id).to!.posts[0]!.n).toBeUndefined();
+});
+
+test("a session cannot ask a colleague without all four parts; the user gets the options as well", async () => {
+  await set({ all: true }, KIT);
+  const own = (await askThem(desk, S, "Shall I delete the old rows?", {}, { final: "gone for good", choice: OPTIONS("Shall I delete the old rows?") }));
+  expect(own.why).toBe("grave");
+  expect(own.ask.text).toContain("B. the old one");
+  expect(ours()).toEqual([]);
+  // The command, with a service that seems to run.
+  const old = process.env.SHIKIGAMI_HOME, dir = tempDir("delegate-home-");
+  process.env.SHIKIGAMI_HOME = dir;
+  const here = new Desk(desk.api, join(dir, "oncall"));
+  for (const r of desk.db.query("select k,v from local where k not like 'ask:%'").all() as { k: string; v: string }[]) here.set(r.k, JSON.parse(r.v));
+  here.db.close();
+  const lock = new Database(join(dir, "oncall", "service.sqlite"));
+  lock.exec("begin exclusive");
+  const run = (...args: string[]) => oncall(["ask", "--project", "atlas", ...args], undefined, () => S);
+  try {
+    await expect(run("Which header?")).rejects.toThrow("A colleague decides this");
+    await expect(run("--option", "x", "--option", "y", "--recommend", "C", "Which header?")).rejects.toThrow("Missing or not usable: --background, --recommend, --otherwise");
+    await expect(run("--no-hurry", "--background", "x", "Which header?")).rejects.toThrow("ask [--short");
+  } finally { lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });
