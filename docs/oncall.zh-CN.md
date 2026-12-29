@@ -21,7 +21,7 @@ shikigami lark oncall install
 
 Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的标签里运行，登录项负责看着它。
 
-已经装过的，升级用 `shikigami upgrade`，**不要重装登录项**。升级会保留当前接管范围，重装会回到待命。
+已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
 
 ## 点表情选范围
 

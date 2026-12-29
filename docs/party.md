@@ -122,8 +122,8 @@ shikigami lark party join oc_… --to claude-32509db2 --all --keep
   ignored, so the agent's own bot messages cannot wake it in a loop. A group fed by a webhook bot that posts a card
   per user report: `party join oc_… --to claude-… --all --keep --from-app cli_…`.
 - Party takes priority over a matching ordinary watch. Unrelated watched replies still follow their own route.
-- The poller started at login writes to `$OCS_HOME/lark/poller.log`. A poller still running an older ocs
-  (after `ocs upgrade`) is replaced by the next `shikigami lark` command that starts the poller.
+- The poller started at login writes to `$OCS_HOME/lark/poller.log`. A poller that still runs an older version
+  after an update hands over to the new one between two rounds.
 
 ## Trusted people
 

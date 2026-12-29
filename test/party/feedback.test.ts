@@ -7,7 +7,6 @@ import { joinParty, party, pollParty, setAcks, skipsAck, toAll } from "../../src
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { LARK_CHAT, type LarkMessage } from "../../src/platforms/lark/chat.ts";
 import { originOf, pollOnce, readState, registerWatch } from "../../src/wake.ts";
-import { maybeNotice } from "../../src/upgrade.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 
 const CHAT = "oc_feedback1", ME = "ou_me", KARL = "ou_karl", T0 = Date.parse("2026-12-28T10:00:00+08:00");
@@ -82,21 +81,4 @@ test("@all wakes, says that it went to everybody, and nobody is reminded to answ
   expect(party(readState(g.env)).unanswered?.[CHAT]).toBeUndefined();
   await g.round(90_000);
   expect(g.woken).toHaveLength(1);
-});
-
-test("the version notice comes once a day, and again for a newer version", () => {
-  const dir = tempDir("feedback-n-"), env = { XDG_CACHE_HOME: dir }, at = join(dir, "shikigami", "update-check.json"), out: string[] = [], real = process.stderr.write;
-  mkdirSync(join(dir, "shikigami"), { recursive: true });
-  writeFileSync(at, JSON.stringify({ checked_at: T0 / 1000, latest: "0.46.0" }));
-  process.stderr.write = ((s: string) => { out.push(s); return true; }) as never;
-  try {
-    const run = (ms: number) => maybeNotice("0.35.0", "status", ["true"], env, T0 + ms);
-    run(0); run(1000); run(3_600_000);
-    expect(out).toHaveLength(1);
-    writeFileSync(at, JSON.stringify({ ...JSON.parse(readFileSync(at, "utf8")), latest: "0.47.0" }));
-    run(3_601_000); run(3_602_000);
-    expect(out).toHaveLength(2);
-    run(3_601_000 + 86_400_000);
-    expect(out).toHaveLength(3);
-  } finally { process.stderr.write = real; }
 });

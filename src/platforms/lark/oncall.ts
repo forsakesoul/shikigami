@@ -1,5 +1,6 @@
 import { conversationBrief } from "../../conversation-brief.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
+import { keepCurrent } from "../../auto-update.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
@@ -1787,6 +1788,7 @@ export class Desk {
           this.set("commandError", report(e));
         }
         this.listenToPoller();
+        keepCurrent();
         bar();
         const good = !this.isDeaf() &&
           !this.get("commandError") &&

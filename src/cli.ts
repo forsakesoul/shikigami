@@ -10,7 +10,8 @@ import { invoke } from "./invoke.ts";
 import { platformCommand } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
-import { binaryStamp, cmdUpgrade, maybeNotice, runUpdateCheck, UPDATE_CHECK_COMMAND } from "./upgrade.ts";
+import { binaryStamp, cmdAuto, cmdUpgrade } from "./upgrade.ts";
+import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
@@ -36,8 +37,10 @@ async function main() {
     console.log("shikigami " + version);
     return;
   }
-  if (cmd === UPDATE_CHECK_COMMAND) return runUpdateCheck();
+  if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
   if (cmd === "upgrade") {
+    const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));
+    if (auto >= 0) { process.exitCode = cmdAuto(args[auto]!.split("=")[1] ?? args[auto + 1]); return; }
     process.exitCode = await cmdUpgrade(version, { check: args.includes("--check"), json: args.includes("--json") });
     return;
   }
@@ -45,14 +48,14 @@ async function main() {
     process.exitCode = cmdSkill(args, detectLang());
     return;
   }
-  if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, cmd, selfCommand());
+  if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang() });
     return;
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json] | sessions [" + text[detectLang()].words + "] | open <id> | report … | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | report … | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -257,6 +260,7 @@ async function main() {
             handoff = true;
             break;
           }
+          keepCurrent();
           await Bun.sleep(20000);
         } while (true);
         reason = "completed";

@@ -7,6 +7,8 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
+import { keepCurrent } from "./auto-update.ts";
+import { installedBinary } from "./upgrade.ts";
 import {
   DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
   readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
@@ -634,7 +636,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     let lastActive = Date.now();
     let idsAt = Date.now();
     let fullAt = 0;
-    let heard = Date.now();
+    let heard = Date.now(), renewed = 0;
     try {
       while (!stopping) {
         const began = Date.now();
@@ -669,6 +671,14 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         writePoller(record, env);
         if (once || stopping) break;
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
+        keepCurrent(env);
+        // An update replaced the program: the new one takes over between two rounds. If it cannot, this one goes on.
+        if (installedBinary() !== null && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000) {
+          renewed = Date.now();
+          stamp("the program was updated; starting the new one");
+          const [command, ...args] = selfCommand();
+          spawnDetached(command!, [...args, P.id, "start", "--interval", String(interval)], { cwd: homedir(), env: clean, stdio: "ignore" }).unref();
+        }
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, pause(interval === cli.interval && cli.steady !== true ? pace(interval, Date.now() - heard) : interval, Date.now() - began, errors));
           wake = () => { clearTimeout(timer); resolve(); };

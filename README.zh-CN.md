@@ -117,7 +117,7 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami lark oncall install`。给自己发「式神」打开菜单，选定范围后才开始代答。
 
-升级用 `shikigami upgrade`（`--check` 只查不改）。正在运行的 `shikigami serve` 会在没有任务运行时自动换成新版。0.2.0 之前的版本没有 `upgrade`，需要重跑一次上面的安装命令。想每天自动升级 shikigami 和你装的其他工具，用 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md) 的 `use auto enable`（默认关闭）。
+式神会自己更新。从 v0.79.0 起，只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次上面的安装命令。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
 
 之前使用 `ocs lark` 的用户请先阅读[轮询服务迁移指南](docs/lark.md#migrate-from-ocs-lark)。保留原来的状态目录，避免同时运行两个轮询进程。
 

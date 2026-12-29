@@ -2,7 +2,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync, chmodSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { binaryStamp, cmdUpgrade, compareVersions, noticeDisabled, parseVersion } from "../src/upgrade.ts";
+import { noticeDisabled } from "../src/auto-update.ts";
+import { binaryStamp, cmdUpgrade, compareVersions, parseVersion } from "../src/upgrade.ts";
 
 let tag = "v0.4.0";
 const server = Bun.serve({ port: 0, fetch: () => Response.json({ tag_name: tag }) });
@@ -35,7 +36,7 @@ test("--json and --check change nothing", async () => {
   fake("0.3.0");
   const j = await run("0.3.0", { check: false, json: true });
   expect(j.code).toBe(0);
-  expect(JSON.parse(j.out)).toEqual({ name: "shikigami", current: "0.3.0", latest: "0.4.0", update_available: true, skills: [] });
+  expect(JSON.parse(j.out)).toEqual({ name: "shikigami", current: "0.3.0", latest: "0.4.0", update_available: true, auto: true, skills: [] });
   expect((await run("0.3.0", { check: true, json: false })).out).toBe("shikigami 0.3.0 -> 0.4.0");
   expect((await run("0.4.0", { check: true, json: false })).out).toBe("shikigami 0.4.0 is up to date");
   expect(readFileSync(bin, "utf8")).toContain("0.3.0");
