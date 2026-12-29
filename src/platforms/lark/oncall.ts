@@ -569,9 +569,16 @@ export class Desk {
       .immediate();
   }
   async command(line: string) {
-    const p = this.plan();
+    const p = this.plan(), request = intent(line);
+    // "Take back" everything means every chat app, also where Lark was never connected.
+    const everything = request.action === "stop" && request.scope === "all";
+    if (everything && (p || this.isSetUp())) {
+      const failed = this.stopOthers();
+      if (p) this.applySelection(p, "stop");
+      if (failed.length > 0) throw Error("Still answering in " + failed.join("; "));
+      return this.status();
+    }
     if (!p) throw Error(setup[detectLang()].first);
-    const request = intent(line);
     if (request.action === "status" || request.action === "help")
       return this.status();
     if (request.action === "follow") throw Error("Use oncall followup");
@@ -579,10 +586,13 @@ export class Desk {
       request.scope === "all"
         ? undefined
         : await this.api.resolve(request.scope, request.name);
-    // "Take back" everything means every chat app.
-    if (!t && request.action === "stop")
-      for (const other of this.others) try { if (other.plan()) other.applySelection(other.plan(), "stop"); } catch (e) { other.event("", report(e)); }
     return this.applySelection(p, request.action, t);
+  }
+  /** What one app does never keeps the others answering. */
+  private stopOthers(): string[] {
+    const failed: string[] = [];
+    for (const other of this.others) try { if (other.plan()) other.applySelection(other.plan(), "stop"); } catch (e) { other.event("", report(e)); failed.push(APPS[other.app].en + ": " + report(e)); }
+    return failed;
   }
   /** Until when a chat is the user's because they wrote there. */
   restsUntil(chat: string): number | undefined {

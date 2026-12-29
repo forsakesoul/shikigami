@@ -351,7 +351,7 @@ export class AppSession {
     const want: Want[] = seen.flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
     const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
-    for (const a of sessionAsks(this.desk)) if (a.message_for && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
+    for (const a of sessionAsks(this.desk)) if (a.message_for && a.message_for.title === undefined && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
     if (await lookAtFaces(this.desk, { api: async (...args) => { if (!this.desk.plan()) throw Error("Lark is not connected"); return this.desk.api.get(...args); }, ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
@@ -729,7 +729,7 @@ export class AppSession {
       case "agree": case "refuse": {
         const a = sessionAsks(lark).find((x) => x.id === w.id);
         if (!a) throw new Refused("gone", "Already answered");
-        return { parts: [{ desk: lark, act: { do: "answer", id: a.id, yes: w.do === "agree" } }], name: this.sessionName(a.owner), detail: this.request(a, a.message_for ? toChat(this.nameOf(lark, a.message_for.chat), this.locale ?? localeOf(lark.get("locale"))) + "\n\n" + this.message(a) : a.text) };
+        return { parts: [{ desk: lark, act: { do: "answer", id: a.id, yes: w.do === "agree" } }], name: this.sessionName(a.owner), detail: this.request(a, a.message_for ? toChat(a.message_for.title ?? this.nameOf(lark, a.message_for.chat), this.locale ?? localeOf(lark.get("locale"))) + "\n\n" + this.message(a) : a.text) };
       }
       case "later": {
         if (!sessionAsks(lark).some((x) => x.id === w.id)) throw new Refused("gone", "Already answered");
@@ -1009,7 +1009,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
-        ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
+        ...(a.message_for ? { to: a.message_for.title ?? this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),

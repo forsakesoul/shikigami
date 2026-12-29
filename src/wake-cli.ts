@@ -763,7 +763,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval"], bool: ["json", "wide", "once"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval"], bool: ["json", "wide", "once", "now"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -773,7 +773,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const rest = parsed.positional.slice(1);
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    send: ["to", "for", "wide", "once"], reply: ["to", "for", "once"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
+    send: ["to", "for", "wide", "once", "now"], reply: ["to", "for", "once", "now"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
     start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [],
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
@@ -816,6 +816,8 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     return;
   }
   if (rest.some((a) => a === "--format" || a === "--json" || a === "-q" || a === "--jq" || a.startsWith("--format=") || a.startsWith("--jq="))) throw new Error(L.ownFormat);
+  const no = await (await import("./platforms/oncall-gate.ts")).gate({ P, lang: (await import("./i18n.ts")).detectLang(), run, kind: sub as "send" | "reply", args: rest, owner, me: async () => [(await cli.selfIds(run)).user ?? []].flat(), now: parsed.flags.has("now") }, env);
+  if (no !== undefined) { console.error("shikigami " + P.id + ": " + no); process.exitCode = 4; return; }
   const sent = await cli.send!(run, sub as "send" | "reply", rest, env);
   if (sent === null) {
     if (!rest.includes("--dry-run") && (process.exitCode === undefined || process.exitCode === 0)) process.exitCode = 1;

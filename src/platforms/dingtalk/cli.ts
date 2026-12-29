@@ -8,8 +8,9 @@ import { isMarked, noMark, outgoingArgs } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, stamp, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { platformDir } from "../../wake.ts";
+import type { Goes } from "../oncall-gate.ts";
 import type { CliRun } from "../types.ts";
-import { DINGTALK_CHAT, DINGTALK_CHAT_RE, DINGTALK_MESSAGE_RE } from "./chat.ts";
+import { DINGTALK_CHAT, DINGTALK_CHAT_RE, DINGTALK_MESSAGE_RE, dingtalkChatSource } from "./chat.ts";
 import { deepFind, dwsPath, dwsRunner, listOf, parseDws } from "./dws.ts";
 import { listenDingtalk } from "./events.ts";
 import { toMessage } from "./normalize.ts";
@@ -75,6 +76,20 @@ const flagOf = (args: readonly string[], ...names: string[]): string | undefined
   for (const [i, a] of args.entries()) for (const n of names) { if (a === n) return args[i + 1]; if (a.startsWith(n + "=")) return a.slice(n.length + 1); }
   return undefined;
 };
+
+/** Where a send goes. A reply names only the message; for a person the chat is looked up. */
+export async function goes(run: CliRun, kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const file = (v: string) => { try { return v.startsWith("@") && !/\s/.test(v) ? readFileSync(v.slice(1), "utf8") : v; } catch { return v; } };
+  const text = file(flagOf(args, "--text", "--markdown", "--content") ?? ""), person = flagOf(args, "--open-dingtalk-id", "--user-id", "--user"), message = flagOf(args, "--message-id", "--msg-id");
+  let chat = flagOf(args, "--group", "--chat-id", "--conversation-id");
+  if (chat === undefined && kind === "reply" && message !== undefined) { const r = await dingtalkChatSource(run).lookup("user", [message]); if (r.ok) chat = r.value.find((m) => m.message_id === message)?.chat_id; }
+  if (chat === undefined && flagOf(args, "--open-dingtalk-id") !== undefined) {
+    const r = parseDws(await run(["chat", "conversation-info", "--open-dingtalk-id", person!, "--format", "json"]));
+    if (r.ok) chat = deepFind(r.value, ["openConversationId"]) as string | undefined;
+  }
+  // Without a text, what goes out is known by the flags alone.
+  return { ...(chat !== undefined && DINGTALK_CHAT_RE.test(chat) ? { chat } : {}), ...(person ? { person } : {}), text: text || "[" + args.filter((a) => !a.startsWith("--uuid")).join(" ") + "]" };
+}
 
 /**
  * Run +messages-send / +messages-reply with the caller's flags. dws answers with a send task id, not the

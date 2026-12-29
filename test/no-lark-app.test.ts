@@ -68,6 +68,17 @@ test("pausing, going on and the trial are about the app that is connected", asyn
   expect(asked).not.toContain("ou_me");
 });
 
+test("take back ends the answering in every app, and says so when one goes on", async () => {
+  desk.prepare(); beat(); cover();
+  await desk.command("take back");
+  expect(wechat.plan()).toMatchObject({ allSince: 0, targets: {} });
+  cover();
+  wechat.applySelection = () => { throw Error("locked"); };
+  await expect(desk.command("我来接手")).rejects.toThrow("Still answering in WeChat: locked");
+  await expect(desk.command("cover Karl")).rejects.toThrow();
+  expect(asked).toEqual([]);
+});
+
 test("requests are answered and the free hand is given; what is about Lark is refused", async () => {
   desk.prepare(); beat();
   const a = await ask(desk, "claude-aaaa0001", "Restart the test server");
