@@ -53,10 +53,12 @@ func (m *Model) noticeSection() {
 			kind("decide", t.Decide, t.DecideSub, func(n desk.Notify) desk.How { return n.Decide })
 			kind("fault", t.Fault, t.FaultSub, func(n desk.Notify) desk.How { return n.Fault })
 			kind("fyi", t.FYI, t.FYISub, func(n desk.Notify) desk.How { return n.FYI })
-			setting(t.Lark, t.LarkSub, func() {
-				m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
+			ui.Show(func() bool { return !m.noLark() }, func() {
+				setting(t.Lark, t.LarkSub, func() {
+					m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
+				})
+				line()
 			})
-			line()
 			setting(t.Quiet, func() string {
 				if n := m.notify(); n.From == n.To {
 					return t.NeverQuiet

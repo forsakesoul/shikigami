@@ -40,18 +40,20 @@ func (m *Model) switches() {
 	t := m.T
 	at := m.snap.Get
 	section(t.Scope, func() {
-		setting(t.AllLark, t.AllLarkSub, func() {
-			m.toggle(t.AllLark, func() bool { return at().All }, m.pair(desk.CoverAll, desk.UncoverAll, desk.Lark))
+		ui.Show(func() bool { return !m.noLark() }, func() {
+			setting(t.AllLark, t.AllLarkSub, func() {
+				m.toggle(t.AllLark, func() bool { return at().All }, m.pair(desk.CoverAll, desk.UncoverAll, desk.Lark))
+			})
+			line()
 		})
 		ui.Show(func() bool { return at().WeChatReady }, func() {
-			line()
 			setting(t.AllWeChat, t.AllWeChatSub, func() {
 				m.toggle(t.AllWeChat, func() bool { return at().WeChatAll }, m.pair(desk.CoverAll, desk.UncoverAll, desk.WeChat))
 			})
+			line()
 		})
 		// It cannot be set up on a phone.
 		ui.Show(func() bool { return at().Douyin != nil && !onPhone }, func() {
-			line()
 			setting(t.Douyin.Name, func() string {
 				on, open := 0, 0
 				for _, a := range m.site().Accounts {
@@ -64,12 +66,14 @@ func (m *Model) switches() {
 			}, func() {
 				button(t.Douyin.See, nil, plain, func() { m.Go(pageDouyin) })
 			})
+			line()
 		})
-		line()
-		setting(t.TrialMode, t.TrialModeSub, func() {
-			m.toggle(t.TrialMode, func() bool { return at().Trial }, m.pair(desk.StartTry, desk.GoLive, desk.Lark))
+		ui.Show(func() bool { return !at().NoApp() }, func() {
+			setting(t.TrialMode, t.TrialModeSub, func() {
+				m.toggle(t.TrialMode, func() bool { return at().Trial }, m.pair(desk.StartTry, desk.GoLive, desk.Lark))
+			})
+			line()
 		})
-		line()
 		setting(t.SomeChats, func() string { return t.LookingAfter(m.covered()) }, func() {
 			button(t.CoverChat, nil, plain, func() { m.Go(pageChats) })
 		})

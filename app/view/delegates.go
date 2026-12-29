@@ -34,7 +34,7 @@ func (m *Model) delegateSection() {
 	of := func(id string) desk.Delegate {
 		return find(at().Delegates, func(x desk.Delegate) bool { return x.ID == id })
 	}
-	ui.Show(func() bool { return at().Delegates != nil }, func() {
+	ui.Show(func() bool { return at().Delegates != nil && !m.noLark() }, func() {
 		section(t.DelegateSection, func() {
 			ui.For(func() []desk.Delegate { return at().Suggested }, key, func(x desk.Delegate) {
 				between(func() bool { l := at().Suggested; return len(l) == 0 || l[0].ID == x.ID })

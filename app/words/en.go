@@ -77,6 +77,7 @@ var en = Text{
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn,
+	Apps:   appsEn,
 	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",
@@ -298,7 +299,7 @@ var en = Text{
 		}
 		return "Shikigami: " + state
 	},
-	Scenes: map[string]string{"normal": "Normal", "paused": "Paused", "trial": "Trial", "offline": "Lark signed out", "failed": "Service out of reach", "loading": "Loading", "empty": "Just installed"},
+	Scenes: map[string]string{"normal": "Normal", "paused": "Paused", "trial": "Trial", "offline": "Lark signed out", "failed": "Service out of reach", "loading": "Loading", "empty": "Just installed", "nolark": "WeChat only"},
 	ToChat: named("To send in “%s”:"),
 
 	Ago: func(d time.Duration) string {

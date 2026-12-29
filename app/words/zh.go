@@ -68,6 +68,7 @@ var zh = Text{
 	Daily:  dailyZh,
 	Year:   yearZh,
 	Update: updateZh,
+	Apps:   appsZh,
 	Mail:   "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
 	NoMail: "没有在等的邮件", NoMailSub: "跟会话说「发邮件问一下某某，等回信了接着做」，\n或者「某某来邮件就告诉我」，就会列在这里",
 	NoSubject: "一封邮件", MailStopped: "现在没有在查新邮件，回信来了也不会叫醒会话。", MailStart: "开始查",
@@ -285,7 +286,7 @@ var zh = Text{
 		}
 		return "式神：" + state
 	},
-	Scenes: map[string]string{"normal": "平常", "paused": "已暂停", "trial": "试写中", "offline": "飞书掉线", "failed": "连不上服务", "loading": "读取中", "empty": "刚装好"},
+	Scenes: map[string]string{"normal": "平常", "paused": "已暂停", "trial": "试写中", "offline": "飞书掉线", "failed": "连不上服务", "loading": "读取中", "empty": "刚装好", "nolark": "只用微信"},
 	ToChat: named("要发到「%s」："),
 
 	Ago: func(d time.Duration) string {

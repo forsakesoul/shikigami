@@ -47,6 +47,7 @@ type Text struct {
 	Daily  Daily
 	Year   Year
 	Update Update
+	Apps   Apps
 	Douyin Site
 	Net    Net
 	AI     AI

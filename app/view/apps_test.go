@@ -1,0 +1,99 @@
+package view
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+// Without Lark nothing that needs it can be switched, and each place says why.
+func TestNoLark(t *testing.T) {
+	b := open(t, demo.NoLark, pageHome)
+	w := b.m.T
+	for page, no := range map[string][]string{
+		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
+		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
+		pageDaily:    {w.Daily.Failed, w.Daily.QuietToday},
+		pagePeople:   {w.Net.Meet},
+	} {
+		b.m.Go(page)
+		b.settle()
+		for _, x := range no {
+			if b.tt.HasText(x) {
+				t.Errorf("%s shows %q", page, x)
+			}
+		}
+	}
+	b.m.Go(pageDaily)
+	b.settle()
+	b.has(w.Apps.Daily, w.Apps.DailySub)
+	b.m.Go(pagePeople)
+	b.settle()
+	b.has(w.Apps.Who)
+	b.click(w.Apps.GoConnect)
+	b.has(w.Apps.Title, w.Apps.LarkOff, w.Apps.LearnOnly)
+	b.click(w.Apps.Connect + " " + w.Net.Apps["lark"])
+	b.has(w.TrustAll)
+	b.m.Go(pageHome)
+	b.settle()
+	b.has(w.AllLark)
+}
+
+// Whoever has Lark sees one section more. An older service sends none of it,
+// and everything is as before.
+func TestAppSection(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T
+	b.has(w.Apps.Title, w.TrustAll, w.DelegateSection, w.Notify.Lark)
+	if b.tt.HasText(w.Apps.LearnOnly) {
+		t.Error("says that Lark is missing")
+	}
+	b.alter(func(s *desk.Snapshot) { s.Apps = nil })
+	b.settle()
+	if b.tt.HasText(w.Apps.Title) {
+		t.Error("shows apps that it knows nothing of")
+	}
+	b.has(w.TrustAll, w.DelegateSection, w.Notify.Lark)
+}
+
+// SHOTS=dir draws them, to look at.
+func TestAppShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, x := range []struct {
+		name, lang, page string
+		scene            demo.Scene
+		dark             bool
+	}{
+		{"nolark-home", "zh-Hans", pageHome, demo.NoLark, false}, {"nolark-chats", "zh-Hans", pageChats, demo.NoLark, false}, {"nolark-daily", "zh-Hans", pageDaily, demo.NoLark, false},
+		{"nolark-people", "zh-Hans", pagePeople, demo.NoLark, false}, {"nolark-settings", "zh-Hans", pageSettings, demo.NoLark, false}, {"nolark-settings-dark", "zh-Hans", pageSettings, demo.NoLark, true},
+		{"nolark-settings-es", "es", pageSettings, demo.NoLark, false}, {"nolark-settings-ja", "ja", pageSettings, demo.NoLark, false}, {"lark-settings", "zh-Hans", pageSettings, demo.Normal, false}, {"empty-settings", "en", pageSettings, demo.Empty, false},
+	} {
+		b := open(t, x.scene, x.page)
+		b.d.Speak(x.lang)
+		b.m.Speak(words.For(x.lang))
+		b.settle()
+		b.tt = ui.NewTester(b.m.Main, 1080, 760)
+		b.tt.SetDark(x.dark)
+		b.settle()
+		b.tt.Advance(time.Second)
+		f, err := os.Create(filepath.Join(dir, x.name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, b.tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+		_ = f.Close()
+	}
+}

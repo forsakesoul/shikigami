@@ -107,7 +107,11 @@ func (m *Model) days() {
 	t := m.T.Daily
 	column(t.Title, nil)
 	sheet(func() {
+		ui.Show(m.noLark, func() { m.needsLark(m.T.Apps.Daily, m.T.Apps.DailySub) })
 		ui.DynamicOn(func() int {
+			if m.noLark() && len(m.day.Get().Matters)+len(m.day.Get().Decided)+len(m.day.Get().Open)+len(m.day.Get().Days) == 0 {
+				return 3 // nothing was ever put together, which the line above explains
+			}
 			switch x := m.day.Get(); {
 			case x.Failed:
 				return 1
@@ -117,6 +121,7 @@ func (m *Model) days() {
 			return 0
 		}, func(k int) {
 			switch k {
+			case 3:
 			case 1:
 				nothing(icons.BookOpen, t.Failed, "", func() {
 					button(m.T.Net.TryAgain, icons.RefreshCw, plain, func() { m.readDay("") })

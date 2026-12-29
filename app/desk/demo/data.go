@@ -2,6 +2,8 @@ package demo
 
 import (
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -28,6 +30,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	s := desk.Snapshot{
 		Version: "0.27.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
+	}
+	s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}, {App: desk.WeChat, Connected: scene != Empty, State: "ready"}}
+	if scene == Empty {
+		s.Apps[1].State = "missing"
 	}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
@@ -107,8 +113,27 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		s.Trial = true
 	case Offline:
 		s.Fault, s.Checked, s.Healthy = desk.LarkOffline, ago(48), 0.91
+		s.Apps[0].State = "signin"
+	case NoLark:
+		withoutLark(&s)
 	}
 	return s
+}
+
+// withoutLark takes out all that comes from Lark.
+func withoutLark(s *desk.Snapshot) {
+	s.Apps[0] = desk.Connection{App: desk.Lark, State: "ready"}
+	s.Chats = slices.DeleteFunc(s.Chats, func(c desk.Chat) bool { return c.App != desk.WeChat })
+	s.Contacts = slices.DeleteFunc(s.Contacts, func(c desk.Contact) bool { return c.App != desk.WeChat && !c.Me })
+	s.Asks = slices.DeleteFunc(s.Asks, func(a desk.Ask) bool { return a.To != "" || a.WaitsFor != "" })
+	s.Trusts = slices.DeleteFunc(s.Trusts, func(x desk.Trusted) bool { return x.App != desk.WeChat })
+	s.Delegates, s.Suggested, s.Learning, s.TrustAll = []desk.Delegate{}, nil, desk.Learning{}, false
+	n := *s.Net
+	n.Asks, n.Nicks, n.Org, n.Gone, n.Web = nil, nil, desk.Org{}, nil, desk.Web{}
+	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
+		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1
+	})
+	s.Net = &n
 }
 
 // scripts are the sessions that nobody typed in.

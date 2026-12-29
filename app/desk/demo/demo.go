@@ -25,9 +25,10 @@ const (
 	Offline Scene = "offline" // the sign-in to Lark expired
 	Paused  Scene = "paused"
 	Trial   Scene = "trial"
+	NoLark  Scene = "nolark" // only WeChat is connected
 )
 
-var Scenes = []Scene{Normal, Paused, Trial, Offline, Failed, Loading, Empty}
+var Scenes = []Scene{Normal, Paused, Trial, Offline, Failed, Loading, Empty, NoLark}
 
 var (
 	ErrDown    = desk.Silent
@@ -533,6 +534,12 @@ func (d *Service) apply(a desk.Action) error {
 		s.Learning.On = false
 	case desk.Forget:
 		s.Learning = desk.Learning{}
+	case desk.Connect:
+		for i := range s.Apps {
+			if s.Apps[i].App == a.App {
+				s.Apps[i].Connected, s.Apps[i].State = true, "ready"
+			}
+		}
 	case desk.Retry:
 		if s.Fault != desk.NoFault {
 			s.Fault, s.Checked = desk.NoFault, d.Now()
@@ -615,6 +622,9 @@ func (d *Service) Find(ctx context.Context, app desk.App, scope desk.Scope, quer
 	defer d.mu.Unlock()
 	var p desk.Page
 	for _, c := range others(cast[d.lang]) {
+		if d.scene == NoLark && app == desk.Lark {
+			break
+		}
 		if c.App == app && c.Scope == scope && d.chat(c.ID) == nil && strings.Contains(strings.ToLower(c.Name), strings.ToLower(query)) {
 			c.State = desk.Off
 			p.Items = append(p.Items, c)

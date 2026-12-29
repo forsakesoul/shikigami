@@ -76,7 +76,7 @@ func (w *webbing) readWhat(menu *ui.Menu) {
 	if x.Learning.On {
 		lark = desk.StopRead
 	}
-	menu.Item(t.Apps["lark"]).Checked(x.Learning.On).OnClick(func() { w.Do(desk.Action{Do: lark, App: desk.Lark}) })
+	menu.Item(t.Apps["lark"]).Checked(x.Learning.On).Disabled(x.NoLark()).OnClick(func() { w.Do(desk.Action{Do: lark, App: desk.Lark}) })
 	if w.friendly() {
 		n := len(w.studied())
 		menu.Item(dotted(t.Apps["wechat"], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)

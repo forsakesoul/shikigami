@@ -33,7 +33,7 @@ export interface Bar {
 }
 
 /** This desk and those of other chat apps that are set up. */
-const planned = (desk: Desk): Desk[] => [desk, ...desk.others.filter((d) => d.plan())];
+const planned = (desk: Desk): Desk[] => [desk, ...desk.others].filter((d) => d.plan());
 
 function code(desk: Desk, action: "pause" | "resume"): string {
   let secret = desk.get<string>("link-secret");
@@ -43,14 +43,14 @@ function code(desk: Desk, action: "pause" | "resume"): string {
 
 /** No chat names or IDs: this ends up on screen in every session. `links` false: nothing on this Mac opens them. */
 export function bar(desk: Desk, links: boolean): Bar | null {
-  if (!desk.plan()) return null;
+  if (!desk.isSetUp()) return null;
   const s = desk.status(), v = s.coverage;
-  const others = planned(desk).slice(1).map((d) => d.status().coverage), elsewhere = others.some((o) => o.people.length + o.groups.length > 0);
+  const others = planned(desk).filter((d) => d !== desk).map((d) => d.status().coverage), elsewhere = others.some((o) => o.people.length + o.groups.length > 0);
   const followed = v.separate.filter((x) => x.party && x.priority !== "manual"), direct = followed.filter((x) => x.scope === "person").length;
   const people = others.reduce((n, o) => n + o.people.length, v.people.length + direct);
   const groups = others.reduce((n, o) => n + o.groups.length, v.groups.length + followed.length - direct);
   const all = v.mode === "all";
-  const state = !s.online ? "down" : desk.get<Paused | null>("paused") && !elsewhere ? "paused" : all || people + groups > 0 ? "on" : "idle";
+  const state = !s.online ? "down" : (desk.plan() ? [desk] : planned(desk)).some((d) => d.get<Paused | null>("paused")) && !elsewhere ? "paused" : all || people + groups > 0 ? "on" : "idle";
   const busy = planned(desk).filter((d) => { const c = d.status().coverage; return c.mode !== "standby"; });
   const trial = busy.length > 0 && busy.every((d) => d.trial());
   const action = state === "on" ? "pause" : state === "paused" ? "resume" : undefined;
@@ -88,7 +88,7 @@ export async function openLink(desk: Desk, url: string, run: Exec = exec): Promi
     return !!block && (await jump({ kind: "pane", block }, async () => null, run)) === "ok";
   }
   const [, action, given] = /^shikigami:\/\/oncall\/(pause|resume)\?t=([A-Za-z0-9_-]{32})$/.exec(url) ?? [];
-  if ((action !== "pause" && action !== "resume") || !desk.plan() || given !== code(desk, action)) return false;
+  if ((action !== "pause" && action !== "resume") || !desk.isSetUp() || given !== code(desk, action)) return false;
   if ((action === "resume") !== (bar(desk, true)?.state === "paused")) return false;
   // Another app that cannot be reached must not keep the rest running.
   let failed: unknown;

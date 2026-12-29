@@ -1,0 +1,61 @@
+package words
+
+import "fmt"
+
+// Apps is about the chat apps: which are connected, and what needs Lark.
+type Apps struct {
+	Title, On, OnAll                        string
+	OnN                                     func(chats int) string
+	SignedOut, LarkOff, WeChatOff, Unclear  string
+	Connect, SignIn, See, Again             string
+	GoConnect                               string
+	Daily, DailySub, Who, WhoSub, LearnOnly string
+}
+
+var appsZh = Apps{
+	Title: "聊天软件", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
+	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
+	SignedOut: "登录过期了，新消息暂时没有人回", LarkOff: "没有连接。连上以后，人不在 Mac 旁边时也能在飞书收到提醒",
+	WeChatOff: "没有连接。要另装一个专用微信，不碰你平时用的那个。微信不支持自动回复，账号有被限制的风险",
+	Unclear:   "没有连接，暂时查不到现在的状态",
+	Connect:   "连接", SignIn: "登录", See: "看说明", Again: "再看一次", GoConnect: "去连接飞书",
+	Daily: "日报要连上飞书才有", DailySub: "现在的日报是从飞书消息整理的，只用微信时还不能生成。值班不受影响。",
+	Who: "「谁负责什么」要连上飞书才知道", WhoSub: "这部分是从飞书聊天里整理的。微信上的人，可以在「学习」里逐个指定。",
+	LearnOnly: "要连上飞书才能用",
+}
+
+var appsEn = Apps{
+	Title: "Chat apps", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
+	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
+	SignedOut: "Signed out, so nobody answers new messages for now", LarkOff: "Not connected. With Lark, reminders reach you away from this Mac too",
+	WeChatOff: "Not connected. It needs a second WeChat of its own and leaves your everyday one alone. WeChat does not support automatic replies, so the account may be restricted",
+	Unclear:   "Not connected, and its state cannot be read right now",
+	Connect:   "Connect", SignIn: "Sign in", See: "How to", Again: "Check again", GoConnect: "Connect Lark",
+	Daily: "The daily report needs Lark", DailySub: "It is made from Lark messages and does not work with WeChat alone yet. Being on call is not affected.",
+	Who: "Who does what needs Lark", WhoSub: "That is learned from Lark chats. People in WeChat can be named one by one under Learning.",
+	LearnOnly: "Works once Lark is connected",
+}
+
+var appsJa = Apps{
+	Title: "チャットアプリ", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
+	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
+	SignedOut: "ログインが切れています。新着には返信していません", LarkOff: "未接続です。接続すると、Mac を離れていても Lark に通知が届きます",
+	WeChatOff: "未接続です。専用の WeChat を別に入れます。普段の WeChat には触れません。WeChat は自動返信に対応しておらず、アカウントが制限されるおそれがあります",
+	Unclear:   "未接続です。今は状態を確認できません",
+	Connect:   "接続", SignIn: "ログイン", See: "説明を見る", Again: "もう一度確認", GoConnect: "Lark を接続",
+	Daily: "日報には Lark の接続が必要です", DailySub: "日報は Lark のメッセージから作ります。WeChat だけではまだ作れません。当番には影響しません。",
+	Who: "「誰が何の担当か」には Lark の接続が必要です", WhoSub: "Lark のチャットから学びます。WeChat の相手は、「学ぶ」で一人ずつ指定できます。",
+	LearnOnly: "Lark を接続すると使えます",
+}
+
+var appsEs = Apps{
+	Title: "Apps de chat", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
+	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
+	SignedOut: "Sesión cerrada: por ahora nadie responde los mensajes nuevos", LarkOff: "Sin conectar. Con Lark, los avisos te llegan también lejos del Mac",
+	WeChatOff: "Sin conectar. Necesita otro WeChat aparte y no toca el tuyo de siempre. WeChat no admite respuestas automáticas y puede restringir la cuenta",
+	Unclear:   "Sin conectar; ahora no se puede leer su estado",
+	Connect:   "Conectar", SignIn: "Iniciar sesión", See: "Ver cómo", Again: "Comprobar", GoConnect: "Conectar Lark",
+	Daily: "El informe diario necesita Lark", DailySub: "Se hace con los mensajes de Lark y todavía no funciona solo con WeChat. La guardia sigue igual.",
+	Who: "Saber quién hace qué necesita Lark", WhoSub: "Se aprende de los chats de Lark. A la gente de WeChat puedes elegirla una a una en Aprendizaje.",
+	LearnOnly: "Funciona al conectar Lark",
+}
