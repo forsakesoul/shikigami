@@ -35,6 +35,8 @@ type Net struct {
 	SettleN                                   func(n int) string
 	Whys                                      map[string]func(n int) string
 	AllRight, NotAll, Others, FindOne, IsBoss string
+	// Meet offers to learn from the chats, where nobody is known yet.
+	Meet, MeetSub, MeetWeChat, FindFriend, LearnThem string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
 	ReadAll, ReadOn, Halt, TryAgain, SoonRead                                                                                                                                                                                                          string
 	LastRead                                                                                                                                                                                                                                           func(ago string) string
@@ -67,7 +69,7 @@ var netZh = Net{
 		return fmt.Sprintf("%s已离职，原来向 TA 汇报的 %d 个人，现在归谁？", boss, n)
 	},
 	WhoIs: named("你跟别人说的「%s」是谁？"), WhichWay: named("「%s」是当面叫，还是跟别人提起时叫？"), Nobody: "都不是", NoNick: "不用昵称", ToFace: "当面叫", ToOthers: "跟别人提起",
-	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "打开学习后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
+	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "从飞书学过以后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
 	OftenIs: func(n int) string { return fmt.Sprintf("常聊 · 近 30 天 %d 天以上", n) }, Together: func(n int) string { return fmt.Sprintf("同在 %d 个群", n) }, NeverBut: func(n int) string { return fmt.Sprintf("没单独聊过，同在 %d 个群", n) },
 	Talked: func(n int, last string) string {
 		return fmt.Sprintf("近 30 天私聊了 %d 天，上次是%s", n, last)
@@ -104,11 +106,13 @@ var netZh = Net{
 	SettleN:  func(n int) string { return fmt.Sprintf("确认这 %d 个", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向 TA 汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向 TA 汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向 TA 汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
 	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向 TA 汇报",
-	ReadAll: "让 AI 过一遍", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
+	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
+	MeetWeChat: "从微信挑人", FindFriend: "搜一个微信好友", LearnThem: "学习 TA",
+	ReadAll: "从飞书开始", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
 	LastRead:   func(ago string) string { return "上次 " + ago },
 	Troubles:   map[string]string{"quota": "Codex 额度用完了", "model": "Codex 现在的模型用不了", "signin": "Codex 没有登录", "start": "Codex 打不开", "old": "Codex 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
-	Sources:    "来源与规则",
+	Sources:    "学习",
 	From:       "资料从哪里来",
 	Study:      "从微信聊天里学习",
 	StudySub:   "只读你和 TA 的私聊，每天最多一次。内容交给写草稿的模型，结果只存在这台 Mac，不用在工作上。",
@@ -118,7 +122,7 @@ var netZh = Net{
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
 	BookSub:    "每周核对一次部门，跟着上面的学习开关",
-	WeChatSub:  "只读你点名的人。在名单里点开一个人，打开「从微信聊天里学习」",
+	WeChatSub:  "只读你点名的人。在下面搜名字，点一下就开始",
 	FansFrom:   "抖音评论",
 	FansSub:    "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
 	Never:      "还没有读过",
@@ -204,7 +208,7 @@ var netEn = Net{
 		return fmt.Sprintf("%s has left. Who leads the %d who reported to them?", boss, n)
 	},
 	WhoIs: named("Who is “%s”, as you call them to others?"), WhichWay: named("Do you say “%s” to their face, or to others?"), Nobody: "None of them", NoNick: "No nickname", ToFace: "To their face", ToOthers: "To others",
-	Rings: map[int]string{1: "Often", 2: "At times", 3: "Never talked"}, Counting: "Counting your chats", CountOff: "Turn on learning to see whom you talk to often", NotCounted: "Not counted yet", NeverTalked: "Never talked directly",
+	Rings: map[int]string{1: "Often", 2: "At times", 3: "Never talked"}, Counting: "Counting your chats", CountOff: "Once Lark is read you see whom you talk to often", NotCounted: "Not counted yet", NeverTalked: "Never talked directly",
 	OftenIs: func(n int) string { return fmt.Sprintf("Often · %d+ of the last 30 days", n) }, Together: func(n int) string { return fmt.Sprintf("Groups with both of you: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Never talked directly, groups with both of you: %d", n) },
 	Talked: func(n int, last string) string {
 		return fmt.Sprintf("Direct chats on %d of the last 30 days, last %s", n, last)
@@ -239,11 +243,13 @@ var netEn = Net{
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirm these %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
 	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
-	ReadAll: "Have AI read it", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
+	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
+	MeetWeChat: "Choose from WeChat", FindFriend: "Find somebody in WeChat", LearnThem: "Learn",
+	ReadAll: "Start with Lark", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
 	LastRead:   func(ago string) string { return "Last read " + ago },
 	Troubles:   map[string]string{"quota": "Your Codex allowance is used up", "model": "Codex cannot use its current model", "signin": "Codex is not signed in", "start": "Codex does not start", "old": "Codex is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
-	Sources:    "Sources and rules",
+	Sources:    "Learning",
 	From:       "Where it comes from",
 	Study:      "Learn from WeChat",
 	StudySub:   "Reads only your direct chat with them, once a day at most. The text goes to the model that writes drafts. What it finds stays on this Mac and is not used at work.",
@@ -253,7 +259,7 @@ var netEn = Net{
 	YouSaidSub: "Goes first. No guess changes it",
 	Book:       "Lark contacts",
 	BookSub:    "Departments, once a week, while the switch above is on",
-	WeChatSub:  "Only people you name. Open somebody in the list and turn on “Learn from WeChat”",
+	WeChatSub:  "Only people you name. Find them below, one click starts it",
 	FansFrom:   "Douyin comments",
 	FansSub:    "Counts who comments and how often. With many comments, a model sums up once a day what people say",
 	Never:      "Not read yet",
@@ -333,7 +339,7 @@ var netJa = Net{
 		return fmt.Sprintf("%sさんは退職しました。部下だった %d 人の今の上司は誰ですか？", boss, n)
 	},
 	WhoIs: named("他の人に話した「%s」は誰ですか？"), WhichWay: named("「%s」は本人への呼び方ですか、他の人に話すときですか？"), Nobody: "どれも違う", NoNick: "あだ名なし", ToFace: "本人への呼び方", ToOthers: "他の人に話すとき",
-	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "学習をオンにすると、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
+	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "Lark から学ぶと、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
 	OftenIs: func(n int) string { return fmt.Sprintf("よく話す · 直近 30 日で %d 日以上", n) }, Together: func(n int) string { return fmt.Sprintf("同じグループ：%d", n) }, NeverBut: func(n int) string {
 		return fmt.Sprintf("直接話したことはありません。同じグループ：%d", n)
 	},
@@ -372,11 +378,13 @@ var netJa = Net{
 	SettleN:  func(n int) string { return fmt.Sprintf("この %d 人で確定", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
 	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
-	ReadAll: "AI に読ませる", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
+	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
+	MeetWeChat: "WeChat から選ぶ", FindFriend: "WeChat の友だちを検索", LearnThem: "この人を学ぶ",
+	ReadAll: "Lark から始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
 	LastRead:   func(ago string) string { return "前回：" + ago },
 	Troubles:   map[string]string{"quota": "Codex の利用枠を使い切りました", "model": "Codex の今のモデルが使えません", "signin": "Codex にログインしていません", "start": "Codex を起動できません", "old": "Codex が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
-	Sources:    "情報源とルール",
+	Sources:    "学ぶ",
 	From:       "情報の出どころ",
 	Study:      "WeChat から学ぶ",
 	StudySub:   "この人との個人チャットだけを、多くて 1 日 1 回読みます。内容は下書き用のモデルに渡り、結果はこの Mac だけに保存され、仕事には使いません。",
@@ -386,7 +394,7 @@ var netJa = Net{
 	YouSaidSub: "最優先です。推測で変わることはありません",
 	Book:       "Lark の連絡先",
 	BookSub:    "上の設定がオンの間、週に 1 回部署を確認します",
-	WeChatSub:  "あなたが選んだ人だけです。リストで人を開き、「WeChat から学ぶ」をオンにします",
+	WeChatSub:  "あなたが選んだ人だけです。下で名前を検索し、押すと始まります",
 	FansFrom:   "Douyin のコメント",
 	FansSub:    "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
 	Never:      "まだ読んでいません",
@@ -472,7 +480,7 @@ var netEs = Net{
 		return fmt.Sprintf("%s ya no está. ¿Quién dirige ahora a las %d personas que dependían de esa persona?", boss, n)
 	},
 	WhoIs: named("¿Quién es «%s», como le llamas ante otros?"), WhichWay: named("¿Dices «%s» a la cara o al hablar con otros?"), Nobody: "Nadie de estos", NoNick: "Sin apodo", ToFace: "A la cara", ToOthers: "Con otros",
-	Rings: map[int]string{1: "A menudo", 2: "Alguna vez", 3: "Sin hablar"}, Counting: "Contando tus chats", CountOff: "Activa el aprendizaje para ver con quién hablas a menudo", NotCounted: "Aún sin contar", NeverTalked: "Nunca habéis hablado en privado",
+	Rings: map[int]string{1: "A menudo", 2: "Alguna vez", 3: "Sin hablar"}, Counting: "Contando tus chats", CountOff: "Cuando lea Lark verás con quién hablas a menudo", NotCounted: "Aún sin contar", NeverTalked: "Nunca habéis hablado en privado",
 	OftenIs: func(n int) string { return fmt.Sprintf("A menudo · %d+ de los últimos 30 días", n) }, Together: func(n int) string { return fmt.Sprintf("Grupos en común: %d", n) }, NeverBut: func(n int) string { return fmt.Sprintf("Nunca habéis hablado en privado, grupos en común: %d", n) },
 	Talked: func(n int, last string) string {
 		return fmt.Sprintf("Chats privados en %d de los últimos 30 días, el último %s", n, last)
@@ -509,11 +517,13 @@ var netEs = Net{
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirmar estas %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
 	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
-	ReadAll: "Que lo lea la IA", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
+	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
+	MeetWeChat: "Elegir de WeChat", FindFriend: "Buscar a alguien en WeChat", LearnThem: "Aprender",
+	ReadAll: "Empezar con Lark", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
 	LastRead:   func(ago string) string { return "Última lectura: " + ago },
 	Troubles:   map[string]string{"quota": "Se agotó tu cuota de Codex", "model": "Codex no puede usar su modelo actual", "signin": "Codex no tiene la sesión iniciada", "start": "Codex no arranca", "old": "Codex es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },
-	Sources:    "Fuentes y reglas",
+	Sources:    "Aprendizaje",
 	From:       "De dónde sale",
 	Study:      "Aprender de WeChat",
 	StudySub:   "Lee solo tu chat directo con esa persona, como mucho una vez al día. El texto va al modelo que redacta los borradores. Lo que encuentra se queda en este Mac y no se usa en el trabajo.",
@@ -523,7 +533,7 @@ var netEs = Net{
 	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
 	Book:       "Contactos de Lark",
 	BookSub:    "Los departamentos, una vez por semana, con el ajuste de arriba activado",
-	WeChatSub:  "Solo personas que elijas. Abre a alguien en la lista y activa «Aprender de WeChat»",
+	WeChatSub:  "Solo personas que elijas. Búscalas abajo y basta un clic",
 	FansFrom:   "Comentarios de Douyin",
 	FansSub:    "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
 	Never:      "Aún sin leer",

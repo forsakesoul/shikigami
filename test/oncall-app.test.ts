@@ -542,6 +542,28 @@ test("a person's WeChat is read only where the user switches it on, and never wi
   } finally { desk.others.pop(); }
 });
 
+test("somebody found in WeChat by name can be named to be read, and then shows among the people", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const other = { app: "wechat", plan: () => undefined, api: {} };
+  desk.others.push(other as never);
+  try {
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ error: "gone" });
+    (s as any).found.set("wechat person 沈青", { at: now, items: [{ chat: "wxid_new", name: "沈青", scope: "person" }] });
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ ok: {} });
+    expect((s.state() as any).people.people.find((p: any) => p.name === "沈青").sides[0].learn).toEqual({ on: true });
+    expect(await act("pp-learn", { id: "wechat:wxid_new", text: "off" })).toMatchObject({ ok: {} });
+  } finally { desk.others.pop(); }
+});
+
+test("pictures come without the learning from chats", async () => {
+  desk.set("know", { on: false, at: 0, total: 0, queue: [] });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const asked: string[] = [], was = desk.api.get;
+  (desk.api as any).get = async (...args: string[]) => { asked.push(args[1]!); return {}; };
+  try { await s.lookAtFaces(); } finally { (desk.api as any).get = was; }
+  expect(asked).toContain("+get-user");
+});
+
 test("a message that waits can go back to its session, to be written by what is noted now", async () => {
   desk.set("ask:m1", { id: "m1", owner: "claude-a", text: "To send in 小林:\n\n明天来我办公室聊", at: now, state: "open", message_for: { chat: "oc_lin", hash: "h" } });
   desk.set("ask:x1", { id: "x1", owner: "claude-a", text: "发布", at: now, state: "open" });

@@ -25,6 +25,7 @@ func (m *Model) home() {
 		})
 		m.hero()
 		m.noNotices()
+		m.meet()
 		m.forYou()
 		m.whenFree()
 		m.planned()

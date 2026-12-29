@@ -6,7 +6,7 @@ import { meant, namings, PLAIN } from "./names.ts";
 import { clean, key, phrase, projectKey } from "./duty.ts";
 import { facts, heir, reach, setTag, usable, type Fact } from "./know.ts";
 import { dayFound, leftIn, loose, type Gone } from "./left.ts";
-import { friend } from "./friends.ts";
+import { friend, friends } from "./friends.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
@@ -60,6 +60,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   for (const t of traits) if (t.state === "on") put(t.who, t.name);
   for (const f of list) if (f.state === "yes" || (f.state === "guess" && use.some((u) => u.f.id === f.id))) put(f.who, f.name);
   for (const n of notes) put(n.key, n.name);
+  for (const f of friends(desk)) put(f.key, f.name);
   for (const p of all) for (const a of p.accounts) put(a.key, a.name);
   const talk = spoken(desk, now);
   for (const [k, name] of talk.names) put(k, name);
@@ -161,7 +162,7 @@ export class People {
   /** The names people are known by, for finding one in a sentence. */
   called(): string[] { return this.names(); }
   name(k: string): string {
-    const all = [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
+    const all = [...this.contacts(), ...friends(this.desk), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
     const n = all.find((x) => x.key === k)?.name;
     if (n === undefined) throw Error("Nobody of that kind is noted");
     return n;

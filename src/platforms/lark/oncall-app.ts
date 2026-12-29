@@ -233,7 +233,7 @@ export class AppSession {
   }
   /** Looks for a few pictures, for the app's own window only. */
   async lookAtFaces(): Promise<void> {
-    if (!this.withPeople || !this.desk.plan() || !learning(this.desk).on || !(await this.deps.mayAct())) return;
+    if (!this.withPeople || !this.desk.plan() || !(await this.deps.mayAct())) return;
     const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
     const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { accounts: { key: string; name: string }[] }[];
     // Those the user talks to come first, as they are sorted.
@@ -241,7 +241,7 @@ export class AppSession {
     const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
-    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => learning(this.desk).on, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
+    if (await lookAtFaces(this.desk, { api: (...args) => this.desk.api.get(...args), ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
@@ -257,7 +257,11 @@ export class AppSession {
   private async study(key: string, on: boolean): Promise<object> {
     const wechat = this.desk.others.find((d) => d.app === "wechat");
     if (!key.startsWith("wechat:") || (on && !wechat)) throw new Refused("gone");
-    const name = this.people.name(key), id = key.slice(7);
+    const id = key.slice(7);
+    let name: string | undefined;
+    // Not noted yet, but shown by find() in the app.
+    try { name = this.people.name(key); } catch { name = [...this.found].flatMap(([k, f]) => (k.startsWith("wechat person") ? f.items : [])).find((t) => t.chat === id)?.name; }
+    if (name === undefined) throw new Refused("gone");
     // Only the name is known: it has to be exactly one contact.
     let chat = id;
     if (on && id.startsWith("@")) try { chat = (await wechat!.api.resolve("person", name)).chat; } catch { throw new Refused("failed"); }
