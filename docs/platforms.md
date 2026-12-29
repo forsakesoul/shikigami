@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [简体中文](platforms.zh-CN.md) · [Configuration](configuration.md)
 
-Shikigami reaches a chat or task service through an adapter in `src/platforms/<id>/`. Each adapter drives the service's own CLI, signed in as you (public X replies use your Chrome and private messages use OAuth, Slack and Telegram have none: their adapters call the Slack Web API with your user token, and Telegram's MTProto through [GramJS](https://github.com/gram-js/gramjs) as your account). Core code (engine, service, policy, wake) only sees the interfaces in [`src/platforms/types.ts`](../src/platforms/types.ts) and the registry in [`src/platforms/index.ts`](../src/platforms/index.ts).
+Shikigami reaches a chat or task service through an adapter in `src/platforms/<id>/`. Most adapters drive the service's own CLI, signed in as you. Slack and Telegram have no such CLI: Slack is reached through its Web API with your user token, and Telegram through [GramJS](https://github.com/gram-js/gramjs) as your account. On X, public replies use your Chrome and private messages use OAuth. Core code (engine, service, policy, wake) only sees the interfaces in [`src/platforms/types.ts`](../src/platforms/types.ts) and the registry in [`src/platforms/index.ts`](../src/platforms/index.ts).
 
 | | Lark | DingTalk | WeChat | Slack | Telegram | Mail | X |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 ## DingTalk
 
-Your organization's admin has to allow the DingTalk CLI first; dws is still in its co-creation phase. Sign in with `dws auth login`.
+Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Sign in with `dws auth login`.
 
 - **Sends ask for `--yes`.** dws refuses a send from a non-interactive shell without it, and the dws rules say to add it only after the user agreed. `shikigami dingtalk send|reply` passes your flags through and never adds `--yes` itself. The task engine uses dws' atomic commands, which need no confirmation.
 - **Todos have no description field.** A task created from a group question gets its description as the first comment.
@@ -63,7 +63,7 @@ WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat datab
 
 Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats, as a beta.
 
-Run `shikigami slack connect`. It leads you through these steps:
+Press **Connect** at Slack in the Mac app, under **Settings > Chat apps**, or run `shikigami slack connect`. Both lead you through these steps:
 
 1. Open the link it prints, choose your workspace and create the app. The link carries the settings: `im:history`, `im:read`, `im:write`, `users:read` and `chat:write` as user scopes, and Socket Mode. The app is for you alone. Do not distribute it: Slack does not allow that outside its Marketplace, and since May 2025 such apps may read history only once a minute.
 2. Install it to the workspace. An admin may have to approve it first; then go on from there.
