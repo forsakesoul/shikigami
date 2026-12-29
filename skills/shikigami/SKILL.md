@@ -175,7 +175,8 @@ shikigami lark oncall know back                # only when the user asks to lear
 "Learn how I write", "that doesn't sound like me". For Chinese the skill stop-slop-zh does this. For any other language:
 
 1. Get samples that they typed themselves. Lark: `shikigami lark style samples --direct --days 30`, which prints private chats, so only once
-   they agreed. Other apps: ask them to paste five to ten of their own replies, each with the message it answers. Text that an agent wrote is no sample.
+   they agreed. WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall style samples --direct`, which reads only people they named
+   for learning or handed over. Nothing found, or another app: ask them to paste five to ten of their own replies, each with the message it answers. Text that an agent wrote is no sample.
 2. Write down at most eight habits that show up in several samples: how they open and end, how long, capitals and full stops, words they
    use and never use, how they say no or that they need time. Write them in the language of the samples. No names, no quotes of others, no facts.
 3. Show them the list and one reply written with it. Change what they say is wrong.

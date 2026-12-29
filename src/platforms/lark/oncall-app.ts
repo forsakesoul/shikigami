@@ -28,7 +28,7 @@ import { leaveView } from "./leave-back.ts";
 import { answerAsking, dropAsking } from "./asked-of-me.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { finish, lines, type Seen } from "./board.ts";
+import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
@@ -958,7 +958,7 @@ export class AppSession {
   private blocked: Seen["blocked"] = [];
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
-    const all = lines(this.desk, { state: readState(), chat: (c) => { const n = this.nameOf(this.desk, c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
+    const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
     return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
   /** What the user knows a session by: the title that the page of sessions has too. */

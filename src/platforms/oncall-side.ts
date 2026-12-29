@@ -20,7 +20,9 @@ import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
 import { dutiesBeside } from "./lark/know.ts";
+import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -74,6 +76,13 @@ export abstract class TalkApi implements DeskApi {
   theirs(chat: string, peer: string): Promise<LarkMessage[]> { return this.load(chat, peer); }
   /** What was written in a chat in that time, for the daily report. What on-call read last stays as it is. */
   abstract during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
+  /** From then on, and whether that is all of it. */
+  async since(chat: string, from: number, peer?: string): Promise<{ messages: LarkMessage[]; complete: boolean }> {
+    if (peer === undefined) await this.sureOfSelf();
+    const messages = await this.during(chat, from, this.now(), peer);
+    // An app gives ten pages at most.
+    return { messages, complete: messages.length < 10 * this.size };
+  }
   /** How many of them at most. */
   protected abstract size: number;
   /** Direct chats in which the other one wrote in that time. */
@@ -348,6 +357,11 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   /** What the user noted about somebody, in the direct chat with them. */
   override knows(t: Target, _writers?: ReadonlySet<string>, about = ""): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + dutiesBeside(this.main, this.app, about) : ""; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
+  /** What the user typed themselves in the chats they named, for `style`. */
+  style(main: Desk): StyleSource {
+    const ours = new Set(this.api.sent().map((x) => x.id));
+    return sideStyle(this, main, { isChat: (id) => this.platform.ids.chat.test(id), ours: (m) => ours.has(String(m.message_id)), past: (chat, since, peer) => this.api.since(chat, since, peer) });
+  }
   /** Reads the chats of those the user named for it, beside the answers. */
   study(main: Desk): Promise<void> {
     return study(this, main, () => {
@@ -380,6 +394,7 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
+  if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }
   if (op === "say") {
     const agreed = rest[2] === "--agreed";
     if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");

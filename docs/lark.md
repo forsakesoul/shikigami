@@ -293,6 +293,8 @@ shikigami lark style stats oc_example --direct --days 30   # counts only, no tex
 
 `samples` prints JSON with what the other side said and what you typed back. When you typed again within ten minutes of an agent's message, with nobody in between, the pair is listed under `corrections`. Tell your agent "learn how I write". It shows you what it found and saves nothing before you agree. Chinese goes through [stop-slop-zh](https://github.com/leeguooooo/stop-slop-zh), other languages through Shikigami's own skill. The notes are in `~/.config/stop-slop-zh/chat-style.md`, in your language, and count for replies in the language they are written in.
 
+In the other chat apps it is `shikigami wechat|dingtalk|slack oncall style samples|stats`, with the same options. `--direct` reads less there: only the direct chats with people you chose to learn from on the **People** page, or handed to on-call. Not everything that sessions send there is on record, so every sample is `"filtered"`.
+
 - **Read-only.** Only the chats you name, or your direct chats with `--direct`, are read. Nothing is stored. The output goes to the model of the session that runs the command.
 - **Who wrote it.** Every send through Shikigami is recorded in `$OCS_HOME/lark/agent-sent.jsonl` as an ID, a time and a hash of the text. The [reminder hook](#reminder-hook) also records what an agent sends with lark-cli directly. `basis: "recorded"` means the message was typed after the log began. `"filtered"` is older and rests on the text alone.
 - **When unsure, leave it out.** Unrecorded messages that are long (over 120 characters in Chinese and Japanese, 300 in other languages), formatted, flagged by stop-slop or repeated as a template are dropped.
