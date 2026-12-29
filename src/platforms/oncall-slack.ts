@@ -67,6 +67,8 @@ interface Walk { rows: Json[]; cursor: string; at: number }
 interface Im { chat: string; user: string; updated: number }
 interface Person { id: string; names: string[]; name: string; person: boolean }
 
+const byApp = (m: Json): boolean => m.bot_id !== undefined || m.app_id !== undefined || m.bot_profile !== undefined;
+
 export class SlackApi extends TalkApi {
   protected title = "Slack";
   declare ears?: Pick<SlackEars, "rest" | "unbroken">;
@@ -90,7 +92,7 @@ export class SlackApi extends TalkApi {
     this.refused = r.ok ? "" : a.print;
     return r.ok && r.value.team_id + ":" + r.value.user_id === a.team + ":" + a.user;
   }
-  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.ims = undefined; this.folk = undefined; this.names.clear(); }
+  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.signed = undefined; this.ims = undefined; this.folk = undefined; this.names.clear(); }
 
   /** Slack counts every method for itself. */
   private limits = new Map<string, number>();
@@ -305,7 +307,17 @@ export class SlackApi extends TalkApi {
   }
 
   private mineOwn = "";
-  /** The user's chat with themselves. Slack names the app on everything that was sent with a token, so what a session wrote is known. */
+  /** Does Slack name the app on what was sent with this token? Seen on a message of our own: without that nobody could tell the user from a session. */
+  private signed?: boolean;
+  private async signs(): Promise<boolean> {
+    const last = this.sent().at(-1)?.id.split("/");
+    if (this.signed === undefined && last?.length === 2) {
+      const raw = list((await this.call("conversations.history", "channel=" + last[0], "latest=" + last[1], "oldest=" + last[1], "inclusive=true", "limit=1")).messages).find((m) => m.ts === last[1]);
+      if (raw) this.signed = byApp(raw);
+    }
+    return this.signed === true;
+  }
+  /** The user's chat with themselves. */
   async ownChat(): Promise<OwnChat | null> {
     if (!this.owner) return null;
     const chat = this.mineOwn ||= await this.chatWith(this.me);
@@ -313,10 +325,10 @@ export class SlackApi extends TalkApi {
     return {
       send: async (body, id) => { await this.deliver(chat, this.me, body, id, true); },
       // Where Slack rations reading, the chats with others need all of it.
-      ...(this.rationed ? {} : { read: async (since: number) =>
+      ...(this.rationed || !(await this.signs().catch(() => false)) ? {} : { read: async (since: number) =>
         list((await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE, "oldest=" + (Math.floor(since / 1000) + ".000000"))).messages).flatMap((raw) => {
           const m = toSlackMessage(raw, chat);
-          return m === null || raw.user !== this.me || raw.bot_id !== undefined || raw.app_id !== undefined || raw.bot_profile !== undefined || m.msg_type !== "text" || m.deleted ? [] : [{ id: m.message_id!, at: tsPosition(raw.ts as string) / 1000, text: readable(m.content ?? "").trim() }];
+          return m === null || raw.user !== this.me || byApp(raw) || m.msg_type !== "text" || m.deleted ? [] : [{ id: m.message_id!, at: tsPosition(raw.ts as string) / 1000, text: readable(m.content ?? "").trim() }];
         }) }),
     };
   }
