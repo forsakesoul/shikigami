@@ -17,5 +17,8 @@ if ($Next) {
   } finally { [IO.File]::WriteAllText("$PWD/package.json", $Package) }
   Compress-Archive -Force -Path "$To/next/shikigami.exe", "$To/shikigami-service.exe" -DestinationPath "$To/new.zip"
 }
+# The real program, as the installer gets it.
+$Slop = "stop-slop-x86_64-pc-windows-msvc.zip"
+foreach ($File in $Slop, "$Slop.sha256") { Invoke-WebRequest "https://github.com/leeguooooo/stop-slop-zh/releases/latest/download/$File" -UseBasicParsing -OutFile "$To/$File" }
 Invoke-Build { bun build --compile test/windows/fake-lark.ts --outfile "$To/lark-cli.exe" }
 Invoke-Build { bun build --compile test/windows/fake-claude.ts --outfile "$To/claude.exe" }
