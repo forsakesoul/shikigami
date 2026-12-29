@@ -25,7 +25,7 @@ var updateEn = Update{
 	Ready: func(v string) string { return v + " is installed" }, Found: func(v string) string { return v + " is out" }, Updated: func(v string) string { return "Updated to " + v },
 	Restart: "Reopen", Do: "Update", Close: "Close",
 	News: map[string]string{
-		"0.21.0": "What cannot go on without you now comes down from the top of the screen. Daily reports show what was finished later. The app and Shikigami keep themselves up to date.",
+		"0.22.0": "What cannot go on without you now comes down from the top of the screen. Daily reports show what was finished later. The iPhone keeps the number in the Dynamic Island. The app and Shikigami keep themselves up to date.",
 	},
 }
 
@@ -39,7 +39,7 @@ var updateZh = Update{
 	Ready: func(v string) string { return "新版 " + v + " 已装好" }, Found: func(v string) string { return "有新版 " + v }, Updated: func(v string) string { return "已更新到 " + v },
 	Restart: "重新打开", Do: "更新", Close: "关闭",
 	News: map[string]string{
-		"0.21.0": "要你定的事会从屏幕顶上展开，日报会标上后来做完的事，App 和式神以后自己保持最新。",
+		"0.22.0": "要你定的事会从屏幕顶上展开，日报会标上后来做完的事，iPhone 的灵动岛会留着件数，App 和式神以后自己保持最新。",
 	},
 }
 
@@ -55,7 +55,7 @@ var updateJa = Update{
 	Ready: func(v string) string { return v + " インストール済み" }, Found: func(v string) string { return v + " が出ています" }, Updated: func(v string) string { return v + " に更新しました" },
 	Restart: "開き直す", Do: "アップデート", Close: "閉じる",
 	News: map[string]string{
-		"0.21.0": "あなたの判断が要ることは画面の上端に出ます。日報には後から終わったことも記されます。アプリと式神は自動で最新に保たれます。",
+		"0.22.0": "あなたの判断が要ることは画面の上端に出ます。日報には後から終わったことも記されます。iPhone では Dynamic Island に件数が残ります。アプリと式神は自動で最新に保たれます。",
 	},
 }
 
@@ -69,6 +69,6 @@ var updateEs = Update{
 	Ready: func(v string) string { return "La " + v + " está instalada" }, Found: func(v string) string { return "Ya salió la " + v }, Updated: func(v string) string { return "Actualizada a la " + v },
 	Restart: "Reabrir", Do: "Actualizar", Close: "Cerrar",
 	News: map[string]string{
-		"0.21.0": "Lo que no puede seguir sin ti baja desde el borde superior de la pantalla. Los informes diarios indican lo que se terminó después. La app y Shikigami se mantienen al día por su cuenta.",
+		"0.22.0": "Lo que no puede seguir sin ti baja desde el borde superior de la pantalla. Los informes diarios indican lo que se terminó después. En el iPhone, la Dynamic Island conserva el número. La app y Shikigami se mantienen al día por su cuenta.",
 	},
 }
