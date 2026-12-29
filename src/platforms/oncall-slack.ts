@@ -328,6 +328,10 @@ export class SlackDesk extends TalkDesk<SlackApi> {
   protected platform = SLACK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check Slack", named: /(整个|全部|所有|全|all\s+)?\s*slack$/i };
   constructor(api: SlackApi, dir = join(home(), "slack"), listen?: Listen) { super(api, dir, listen); }
+  override address(chat: string): string | undefined {
+    const team = (this.plan() as ReturnType<SlackDesk["plan"]> | undefined)?.owner.split(":")[0];
+    return team && SLACK_CHAT_RE.test(chat) ? "slack://channel?team=" + team + "&id=" + chat : undefined;
+  }
 }
 
 /** There from the start: Slack can be connected while the service runs. */

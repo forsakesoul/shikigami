@@ -385,6 +385,8 @@ export class Desk {
   }
   /** On-call is set up here, with this desk's app or, for the main desk, without Lark. */
   isSetUp(): boolean { return !!this.plan() || typeof this.get("prepared") === "number"; }
+  /** What opens a chat in the program of its app, where a link can. */
+  address(_chat: string): string | undefined { return undefined; }
   /** Who the user is on this desk: their login, or this Mac's own user where Lark was never connected. */
   me(): string { return this.plan()?.owner ?? ME; }
   /** Whoever is signed in is the user. Without Lark there is nobody to compare, and Lark is not asked. */

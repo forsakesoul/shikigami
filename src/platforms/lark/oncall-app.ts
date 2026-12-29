@@ -16,7 +16,6 @@ import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
 import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
-import { SLACK_CHAT_RE } from "../slack/chat.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
@@ -790,8 +789,8 @@ export class AppSession {
       if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "slack") {
-        const team = String(this.desks.find((x) => x.app === "slack")?.plan()?.owner ?? "").split(":")[0]!;
-        if (!SLACK_CHAT_RE.test(w.id) || team === "" || (await this.deps.run("open", "slack://channel?team=" + team + "&id=" + w.id)) === null) throw new Refused("gone");
+        const to = this.desks.find((d) => d.app === w.app)?.address(w.id);
+        if (to === undefined || (await this.deps.run("open", to)) === null) throw new Refused("gone");
         return undefined;
       }
       return show({ kind: "chat", chat: w.id });
