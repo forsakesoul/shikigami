@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,11 +30,22 @@ func (m *Model) appSection() {
 	})
 }
 
+// listed is the chat apps in the order of the user's language.
+func (m *Model) listed() []desk.Connection {
+	place := func(c desk.Connection) int {
+		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
+			return i
+		}
+		return len(m.T.Apps.Order)
+	}
+	return slices.SortedStableFunc(slices.Values(m.snap.Get().Apps), func(a, b desk.Connection) int { return place(a) - place(b) })
+}
+
 // appRows are the chat apps. With risk, the guide to WeChat opens only once
 // the user said that they know it.
 func (m *Model) appRows(risk *ui.Signal[bool]) {
-	ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
-		between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
+	ui.For(m.listed, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+		between(func() bool { l := m.listed(); return len(l) == 0 || l[0].App == c.App })
 		m.appRow(c.App, risk)
 	})
 }
