@@ -6,6 +6,7 @@ import type { ChatApp } from "../src/i18n.ts";
 import { all, ask, decide, hold, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { choose, notices, tell } from "../src/platforms/lark/notify.ts";
 import { Notices } from "../src/platforms/lark/oncall-notices.ts";
+import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
@@ -139,6 +140,38 @@ for (const app of HEARS) {
     add("yes #1"); add("yes #2");
     await pass(); await pass();
     expect([state(a).state, state(b).state]).toEqual(["open", "open"]);
+  });
+  test(app + ": a sentence about one's own leave is agreed to in the app; until it is over requests come once a day", async () => {
+    use(app);
+    await pass();
+    add("I'm on leave until Jan 5, ask Tess about Atlas");
+    await pass();
+    expect(last()).toContain("Without Lark nobody else can decide");
+    expect(all(main)).toEqual([]);
+    add("I'm on leave until Jan 5");
+    await pass();
+    const card = all(main)[0]!;
+    expect(last()).toStartWith("【#1】🌴 Your leave");
+    expect(last()).toContain("Shikigami app");
+    expect(last()).not.toContain("Lark");
+    add("yes #1");
+    await pass();
+    expect([state(card).state, leaveNow(main)]).toEqual(["open", undefined]); // not by a few words in a chat
+    decide(main, card.id, "yes", "tab");
+    await pass();
+    expect(last()).toContain("press End leave");
+    expect(leaveNow(main)).toMatchObject({ to: "2027-01-05", rules: [], by: "me" });
+    expect(main.status().leave).toMatchObject({ on: true });
+    const n = rows.length;
+    await request("Rename the draft page");
+    await pass(700_000);
+    expect(rows).toHaveLength(n);
+    setSystemTime(new Date(2026, 11, 31, 10, 1)); await pass();
+    expect(last()).toContain("Rename the draft page");
+    setSystemTime(new Date(2027, 0, 6, 8)); endOwn(main, Date.now(), false); await pass();
+    expect(last()).toContain("Rename the draft page");
+    setSystemTime(new Date(2027, 0, 6, 9, 1)); await pass(); await pass();
+    expect(rows.filter((r) => r.text.startsWith("Your leave is over"))).toHaveLength(1);
   });
   test(app + ": what a session wrote there is no answer", async () => {
     use(app);

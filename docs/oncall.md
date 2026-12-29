@@ -456,6 +456,8 @@ The leave ends by itself. The on-call tab lists leaves with **Change days** and 
 
 Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me". You get a card with the days, who decides what, what waits for you, and the mark on messages. It holds once you react with 👍, or agree in the app or on the on-call tab. To change something, write the whole sentence again. If a person, group or project is not recognised, nothing is set and you are told which part was unclear. You can also tell a session: it fills in the card, and the yes is still yours.
 
+**Without Lark** you can set the days, but nobody else can decide for you yet: everything waits for you. Tell a session, or write "I'm on leave until Jan 5" to yourself in an app where Shikigami reads your own chat. You agree in the app on the Mac or the phone, not in the chat. The mark, the requests once a day and the end work as below; there is no handover note.
+
 While you are on leave:
 
 - **The people on the card decide for you**, on top of your usual [settings](delegates.md). What the card does not name stays as it is. A group counts before a project, and a project before "everything". What cannot be undone, production releases, spending, deleting data, access and secrets are not theirs to decide: those wait for you.

@@ -8,8 +8,10 @@ import { byMessage } from "./lark/followup.ts";
 import { language } from "./lark/oncall-view.ts";
 import { intent, type Follow } from "./lark/oncall-policy.ts";
 import { NotSent } from "./lark/oncall-api.ts";
-import { all, decide, marks, noticeText, openAsks, save, type Ask } from "./lark/oncall-ask.ts";
+import { all, decide, marks, noticeText, openAsks, proposeLeave, save, type Ask } from "./lark/oncall-ask.ts";
 import { isGrave } from "./lark/oncall-delegate.ts";
+import { welcome } from "./lark/leave-back.ts";
+import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
 import { amend, asleep, awayOn, choice, notices, toSelf } from "./lark/notify.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
@@ -93,14 +95,41 @@ const lang = (main: Desk): Locale => localeOf(main.get("locale"));
 export async function ownRound(main: Desk, at = Date.now()): Promise<void> {
   if (main.plan() || !main.isSetUp() || main.others.length === 0) return;
   await hear(main, at).catch(() => {}); // next look
+  await leaveTold(main, at).catch(() => {});
   if (!awayOn(main) || asleep(at, main)) return;
   await put(main, at);
   await faults(main, at);
 }
 
+/** Their own leave: that it holds, and at nine that it is over. */
+async function leaveTold(main: Desk, at: number): Promise<void> {
+  for (const a of all(main)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
+    save(main, { ...a, back: true });
+    if (a.state === "yes") await toUser(main, setText(a.leave, lang(main), false)).catch(() => {});
+  }
+  await welcome(main, at, (text) => toUser(main, text));
+}
+/** A sentence about their own leave, as in the Lark chat with oneself: a card to agree to in the app, or that they are back. */
+async function leaveSaid(main: Desk, app: Side, said: Said, say: (text: string) => Promise<unknown>, at: number): Promise<void> {
+  const l = lang(main), w = leaveWords[l];
+  if ("back" in said) { if (endOwn(main, at)) await say(w.back.trim()); return; }
+  if ("unclear" in said) { await say(w.unclear(said.unclear)); return; }
+  const p = planAlone(said, l);
+  if (typeof p === "string") { await say(p); return; }
+  let a: Ask;
+  try { a = await proposeLeave(main, p, undefined, at); } catch (e) { await say(e instanceof Error ? e.message : String(e)); return; }
+  const n = ((main.get<number>("own-n") ?? 0) % 9999) + 1;
+  main.set("own-n", n);
+  const now = main.get<Ask>("ask:" + a.id)!;
+  if (now.state !== "open") return;
+  save(main, { ...now, own: { app, n, at, there: true } }); // it is said here, and not once more
+  await say(["【#" + n + "】" + a.text, "", words[l].app].join("\n"));
+}
+
 /** Puts to them what nobody answered at the Mac. */
 async function put(main: Desk, at: number): Promise<void> {
-  const waits = openAsks(main).filter((a) => !a.own && !a.calm && !a.to && a.later === undefined && at - Math.max(a.at, a.again ?? 0) < OLD_MS);
+  // On leave they are asked once a day, about all that came since.
+  const off = leaveNow(main, at) !== undefined, waits = openAsks(main).filter((a) => !a.own && !a.calm && !a.to && a.later === undefined && (off ? a.leave !== undefined || (at >= ten(at) && a.at < ten(at)) : at - Math.max(a.at, a.again ?? 0) < OLD_MS));
   if (waits.length === 0 || at - (main.get<number>("own-tried") ?? 0) < AGAIN_MS) return;
   // One message for what comes in a short time.
   if (at - (main.get<number>("own-at") ?? 0) < BETWEEN_MS && openAsks(main).some((a) => a.own)) return;
@@ -128,7 +157,7 @@ async function put(main: Desk, at: number): Promise<void> {
   }
 }
 
-/** "Shikigami, ask … tomorrow at nine": the only thing besides an answer that is taken from there. */
+/** "Shikigami, ask … tomorrow at nine". Besides answers only this and the user's own leave are taken from there. */
 function wanted(text: string): Follow | undefined { try { const x = intent(text); return x.action === "follow" ? x : undefined; } catch { return undefined; } }
 /** Reads their answers, and what they ask for there. An answer is for one request; where that is not clear they are asked which. */
 async function hear(main: Desk, at: number): Promise<void> {
@@ -146,9 +175,11 @@ async function hear(main: Desk, at: number): Promise<void> {
     for (const m of sift(desk, await chat.read(from))) {
       const heard = main.get<string[]>("own-heard") ?? [], key = app + ":" + m.id, x = answerIn(m.text);
       const wish = x === undefined && m.at >= begun && /^(?:式神|shikigami)[\s,，:：]/i.test(m.text) ? wanted(m.text) : undefined;
-      if ((!x && !wish) || heard.includes(key)) continue;
+      const off = x === undefined && !wish && m.at >= begun ? ownSaid(m.text, m.at) : undefined;
+      if ((!x && !wish && !off) || heard.includes(key)) continue;
       main.set("own-heard", [...heard, key].slice(-HEARD)); // before it counts: never twice
       if (wish) { const text = await byMessage(main, wish, language(m.text), at).catch(() => undefined); if (text) await chat.send(text, randomUUID()).catch(() => {}); }
+      if (off) await leaveSaid(main, desk.app as Side, off, (text) => chat.send(text, randomUUID()).catch(() => {}), at);
       if (!x) continue;
       // As it stood when they wrote. Some apps only know whole seconds.
       const asked = mine.filter((a) => Math.floor(a.own!.at / 1000) * 1000 <= m.at), stood = asked.filter((a) => { const now = main.get<Ask>("ask:" + a.id)!; return now.state === "open" || (now.decided ?? 0) > m.at; });
