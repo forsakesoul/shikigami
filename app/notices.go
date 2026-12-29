@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +16,12 @@ import (
 )
 
 // Where the user lets the app show notifications.
-const noticeSettings = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id="
+func noticeSettings() string {
+	if runtime.GOOS == "windows" {
+		return "ms-settings:notifications"
+	}
+	return "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=" + identifier
+}
 
 // ours is before the IDs of the service's notifications, as the updater shows
 // some of its own.
@@ -53,7 +59,7 @@ func (a *app) notices() {
 		}
 	})
 	a.m.AllowNotices = func() {
-		if err := mygo.Shell.OpenExternal(noticeSettings + identifier); err != nil {
+		if err := mygo.Shell.OpenExternal(noticeSettings()); err != nil {
 			log.Println("notifications:", err)
 		}
 	}

@@ -118,6 +118,9 @@ type Model struct {
 	AskCalendar func()
 	// AllowNotices shows where the user lets the app show notifications.
 	AllowNotices func()
+	// NoIsland: this system has no island at the top of the screen, and shows a
+	// notification instead.
+	NoIsland bool
 	// say shows a message in the main window.
 	say func(ui.Toast)
 	// Demo: the data is made up.

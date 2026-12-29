@@ -198,11 +198,11 @@ func (m *Model) mood() mood {
 }
 
 // besideButtons keeps the end of a row at the top of the window clear of the
-// buttons that Windows has there. The row ends that far
-// before the edge of the window.
-func besideButtons(gap func() float32) {
+// buttons that Windows has there. The row, whose padding this is, ends `gap`
+// before the edge of the window, and has `left` and `right` anyway.
+func besideButtons(left, right float32, gap func() float32) s.Attr {
 	bar := ui.Current().TitleBar()
-	ui.Box().Style(s.NoShrink(true), s.Dynamic(func() s.Attr { return s.Width(max(0, bar.Get().Right-gap())) }))
+	return s.Dynamic(func() s.Attr { return s.Padding(0, right+max(0, bar.Get().Right-right-gap()), 0, left) })
 }
 
 // column is the top of a page, in the place of a title bar, in line with the
@@ -220,12 +220,12 @@ func column(title string, end func()) {
 	top := ui.Column().DragWindow().Style(s.Height(barHeight), s.NoShrink(true))
 	size := top.Size()
 	top.Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Height(barHeight), s.Padding(0, 24, 0, 28), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Height(barHeight), s.Gap(8),
+			besideButtons(28, 24, func() float32 { return max(0, size.Get().Width-808) / 2 })).Children(func() {
 			ui.Text(title).Style(heading, s.NoWrap(true))
 			ui.Spacer()
 			if end != nil {
 				end()
-				besideButtons(func() float32 { return max(0, size.Get().Width-808)/2 + 24 })
 			}
 		})
 	})

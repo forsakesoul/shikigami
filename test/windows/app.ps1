@@ -22,9 +22,15 @@ if ($Real) {
   if ($LASTEXITCODE) { throw "prepare failed" }
   $Runs += , @("real-home", "-theme", "light", "-page", "home")
   $Runs += , @("real-settings", "-theme", "light", "-page", "settings")
+  # In a home of its own, where a build that is not signed may show notifications too.
+  $Runs += , @("real-notice", "-theme", "light", "-page", "settings")
 }
 foreach ($Run in $Runs) {
   $Page = $Run[0]
+  if ($Page -eq "real-notice") {
+    $env:SHIKIGAMI_HOME = Join-Path $env:RUNNER_TEMP "try/shikigami"; $env:OCS_HOME = Join-Path $env:RUNNER_TEMP "try/ocs"
+    bun -e 'import { Desk } from "./src/platforms/lark/oncall.ts"; new Desk().prepare()'
+  }
   $P = Start-Process $Exe -ArgumentList $Run[1..9] -PassThru -RedirectStandardError "$To/$Page.txt"
   Start-Sleep $(if ($Page -like "real-*") { 20 } else { 8 })
   $P.Refresh()
@@ -35,6 +41,11 @@ foreach ($Run in $Runs) {
     $Child = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($P.Id)" | Where-Object Name -eq "shikigami.exe")
     if (!$Child) { $Failed += "$Page did not start shikigami"; Get-Content "$To/$Page.txt" -Tail 20 }
     foreach ($C in $Child) { $C.CommandLine; if ((Get-Process -Id $C.ProcessId).MainWindowHandle -ne 0) { $Failed += "$Page opened a console" } }
+  }
+  if ($Page -eq "real-notice") {
+    bun test/windows/notice.ts
+    if ($LASTEXITCODE) { $Failed += "no notification"; Get-Content "$To/$Page.txt" -Tail 20 }
+    Start-Sleep 1
   }
   $Size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $Picture = New-Object Drawing.Bitmap $Size.Width, $Size.Height

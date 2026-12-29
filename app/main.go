@@ -74,7 +74,7 @@ func main() {
 	flag.Parse()
 
 	if runtime.GOOS == "windows" {
-		words.Computer()
+		words.Windows()
 	}
 	mygo.App.SetLanguages(words.Tags...)
 	if mygo.App.ChosenLocale() == "zh-CN" {
@@ -104,6 +104,7 @@ func main() {
 		a.m.Phones = a.host
 	}
 	a.m.Demo = *made
+	a.m.NoIsland = runtime.GOOS != "darwin"
 	a.m.AppVersion = mygo.App.Version()
 	a.m.Picture = func() ([]byte, error) { return a.win.CapturePage() }
 	// Not a build of one's own, nor one that cannot be written to.

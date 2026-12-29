@@ -9,11 +9,21 @@ import (
 
 var aMac = regexp.MustCompile(`\bMac\b`)
 
-// Computer has every text speak of a computer instead of a Mac. Call it before
-// anything is shown.
-func Computer() {
+// Without the tab in the terminal, the switches are in Lark.
+var readOnly = map[string]string{
+	"en":      "This test build is not signed for release. It shows on-call and cannot change it. For that, send yourself “Shikigami” in Lark.",
+	"zh-Hans": "这是没有正式签名的测试版，只能看，不能改值班。要操作，请在飞书里给自己发「式神」。",
+	"ja":      "正式な署名のないテスト版です。当番の状況を見るだけで、変更はできません。操作は Lark で自分に「式神」と送ってください。",
+	"es":      "Esta versión de prueba no lleva la firma definitiva. Muestra la guardia, pero no puede cambiarla. Para eso, envíate «Shikigami» en Lark.",
+}
+
+// Windows has every text speak of a computer with Windows instead of a Mac.
+// Call it before anything is shown.
+func Windows() {
 	for tag, t := range texts {
 		computer(reflect.ValueOf(t).Elem(), tag)
+		t.Notify.Denied = strings.ReplaceAll(t.Notify.Denied, "macOS", "Windows")
+		t.ReadOnlySub = readOnly[tag]
 	}
 }
 
