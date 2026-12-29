@@ -47,6 +47,15 @@ const xml = (x: string) =>
   "<string>" +
   x.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") +
   "</string>";
+/** The file that starts on-call at login. Those installed long ago are compared with it, so it only changes on purpose (test/existing-users.test.ts). */
+export const loginItem = (argv: readonly string[], at: { cwd: string; path: string; /** Where on-call keeps its data. */ dir: string }): string =>
+  '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><!-- Shikigami oncall -->' +
+  "<key>Label</key>" + xml(label) +
+  "<key>ProgramArguments</key><array>" + argv.map(xml).join("") + "</array>" +
+  "<key>WorkingDirectory</key>" + xml(at.cwd) +
+  "<key>EnvironmentVariables</key><dict><key>PATH</key>" + xml(at.path) + "<key>SHIKIGAMI_HOME</key>" + xml(join(at.dir, "..")) +
+  "</dict><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>" +
+  "<key>StandardErrorPath</key>" + xml(join(at.dir, "error.log")) + "</dict></plist>";
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -171,24 +180,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "oncall",
       ...(rex ? ["supervise", rex] : ["serve"]),
     ];
-    const content =
-      '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><!-- Shikigami oncall -->' +
-      "<key>Label</key>" +
-      xml(label) +
-      "<key>ProgramArguments</key><array>" +
-      argv.map(xml).join("") +
-      "</array>" +
-      "<key>WorkingDirectory</key>" +
-      // Not a worktree, which goes when its branch is merged.
-      xml(projectOf(process.cwd()).dir) +
-      "<key>EnvironmentVariables</key><dict><key>PATH</key>" +
-      xml(process.env.PATH || "/usr/bin:/bin") +
-      "<key>SHIKIGAMI_HOME</key>" +
-      xml(join(home(), "..")) +
-      "</dict><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>" +
-      "<key>StandardErrorPath</key>" +
-      xml(join(home(), "error.log")) +
-      "</dict></plist>";
+    // Not a worktree, which goes when its branch is merged.
+    const content = loginItem(argv, { cwd: projectOf(process.cwd()).dir, path: process.env.PATH || "/usr/bin:/bin", dir: home() });
     mkdirSync(dir, { recursive: true });
     writeFileSync(plist, content, { mode: 0o600 });
     try {

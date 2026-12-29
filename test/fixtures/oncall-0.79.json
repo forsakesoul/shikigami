@@ -1,0 +1,101 @@
+{
+ "oncall": {
+  "plan": {
+   "owner": "ou_me",
+   "epoch": "one",
+   "allSince": 0,
+   "targets": {
+    "oc_lin": {
+     "scope": "person",
+     "name": "小林",
+     "chat": "oc_lin",
+     "peer": "ou_lin",
+     "since": 1798074000000
+    },
+    "oc_launch": {
+     "scope": "group",
+     "name": "上线群",
+     "chat": "oc_launch",
+     "since": 1798074000000
+    }
+   },
+   "excluded": [
+    "oc_gu"
+   ]
+  },
+  "generation": "gen-1",
+  "drill": null,
+  "self": "oc_self",
+  "lastSelf": "om_note",
+  "locale": "zh",
+  "trial": null,
+  "hold:oc_gu": {
+   "since": 1798077600000,
+   "count": 2
+  },
+  "trusted": {
+   "owner": "ou_me",
+   "people": {
+    "ou_lin": {
+     "name": "小林",
+     "at": 1797994800000
+    }
+   }
+  },
+  "ask:a1": {
+   "id": "a1",
+   "owner": "claude-aaaa0001",
+   "text": "把测试环境重启一次",
+   "at": 1798077600000,
+   "state": "open",
+   "message": "om_ask1",
+   "shown": [
+    {
+     "id": "om_ask1"
+    }
+   ]
+  },
+  "ask:a2": {
+   "id": "a2",
+   "owner": "codex-bbbb0002",
+   "text": "发 1.2.0",
+   "at": 1798074000000,
+   "state": "yes",
+   "decided": 1798077600000,
+   "told": true
+  },
+  "mandate:m1": {
+   "id": "m1",
+   "owner": "claude-aaaa0001",
+   "with": [],
+   "text": "这几天测试环境的事",
+   "by": "ou_me",
+   "at": 1798077600000,
+   "until": 1798254000000,
+   "did": []
+  },
+  "notify": {
+   "fault": "list",
+   "from": 22
+  }
+ },
+ "wechat": {
+  "plan": {
+   "owner": "wxid_me0001",
+   "epoch": "two",
+   "allSince": 0,
+   "targets": {
+    "wxid_zhou1": {
+     "scope": "person",
+     "name": "小周",
+     "chat": "wxid_zhou1",
+     "peer": "wxid_zhou1",
+     "since": 1798074000000
+    }
+   },
+   "excluded": []
+  },
+  "locale": "zh",
+  "trial": true
+ }
+}
