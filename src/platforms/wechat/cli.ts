@@ -5,6 +5,7 @@ import { marksOf, noMark, outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { cliRunner } from "../run.ts";
+import type { Goes } from "../oncall-gate.ts";
 import type { CliRun } from "../types.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, history, isObject, json, wechatCliPath } from "./chat.ts";
 
@@ -21,6 +22,14 @@ function target(args: string[]): { text: string; recipient: string; at: number }
   const text = value("--text") ?? (joined >= 0 ? args[joined]!.slice(7) : positional[0]);
   const recipient = value("--recipient") ?? value("--wxid") ?? positional[1];
   return text !== undefined && recipient !== undefined ? { text, recipient, at } : null;
+}
+
+/** Where a send goes, asked of wechat-use itself: a nickname can look like an id. */
+export async function goes(run: CliRun, _kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const t = target([...args]), files = args.flatMap((a, i) => (a === "--image" || a === "--file" ? ["[" + String(args[i + 1]).split("/").pop() + "]"] : /^--(?:image|file)=/.test(a) ? ["[" + a.split("/").pop() + "]"] : []));
+  const look = ["send", ...args, "--dry-run", "--json"]; // nothing goes out
+  const r = json(await run(look)), to = r.ok && isObject(r.value) ? r.value.resolved_wxid : undefined;
+  return { ...(typeof to === "string" && WECHAT_CHAT_RE.test(to) ? { chat: to } : {}), ...(t ? { name: t.recipient } : {}), text: [t?.text ?? "", ...files].filter((x) => x !== "").join("\n") };
 }
 
 /**
@@ -98,6 +107,7 @@ export function wechatWake(lang: Locale): WakeCli {
     binary: wechatCliPath,
     runner: (bin, env) => cliRunner(bin, env, 120_000),
     selfIds: async () => ({ user: WECHAT_SELF }),
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }

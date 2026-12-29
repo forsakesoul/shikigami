@@ -37,7 +37,7 @@ export type Ask = {
   mandate?: { hours: number; with: string[] };
   state: "open" | "yes" | "no" | "words" | "expired";
   /** A chat message that waits for the user's yes: it covers this text in this chat, once. */
-  message_for?: { chat: string; hash: string; used?: boolean };
+  message_for?: { chat: string; hash: string; used?: boolean; /** What it is called, for a chat that is not in Lark. */ title?: string };
   /** About a follow-up ("lark:3"): the service acts on the answer itself, no session is told. */
   follow?: string;
   /** Somebody waits for an answer that only the user has: what they say becomes the reply (oncall-unsure.ts), no session is told. */
@@ -396,7 +396,7 @@ export async function hold(desk: Desk, owner: string, m: { chat: string; title: 
   const hash = textHash(m.text);
   const yes = all(desk).find((a) => a.state === "yes" && a.message_for?.chat === m.chat && a.message_for.hash === hash && !a.message_for.used && at - (a.decided ?? 0) < HOLD_MS);
   if (yes) { save(desk, { ...yes, message_for: { ...yes.message_for!, used: true } }); return "go"; }
-  return ask(desk, owner, words[lang(desk)].message(m.title) + "\n\n" + m.text, at, { chat: m.chat, hash });
+  return ask(desk, owner, words[lang(desk)].message(m.title) + "\n\n" + m.text, at, { chat: m.chat, hash, ...(m.chat.startsWith("oc_") ? {} : { title: m.title }) });
 }
 
 /** Messages to this chat that the user has not agreed to yet, or agreed to and that never went out. */

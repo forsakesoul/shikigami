@@ -8,6 +8,7 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { bar } from "../src/platforms/lark/oncall-bar.ts";
 import { ask, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { isFree } from "../src/platforms/lark/oncall-mandate.ts";
+import { noticeOf } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -66,6 +67,18 @@ test("pausing, going on and the trial are about the app that is connected", asyn
   expect(state().trial).toBeTrue();
   expect(desk.trial()).toBeFalse();
   expect(asked).not.toContain("ou_me");
+});
+
+test("take back ends the answering in every app, and says so when one goes on", async () => {
+  desk.prepare(); beat(); cover();
+  await desk.command("take back");
+  expect(wechat.plan()).toMatchObject({ allSince: 0, targets: {} });
+  cover();
+  wechat.applySelection = () => { throw Error("locked"); };
+  expect(await desk.command("我来接手")).toMatchObject({ stillAnswering: [{ app: "wechat", why: "locked" }] });
+  expect(noticeOf(desk, "still-on")).toMatchObject({ tier: "fault" });
+  await expect(desk.command("cover Karl")).rejects.toThrow();
+  expect(asked).toEqual([]);
 });
 
 test("requests are answered and the free hand is given; what is about Lark is refused", async () => {

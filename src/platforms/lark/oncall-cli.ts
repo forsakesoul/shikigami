@@ -347,5 +347,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     try { owner = session?.(); } catch { /* the user's own terminal: they hear the answer in Lark */ }
     return console.log(await byMessage(desk, request, language(line), Date.now(), owner));
   }
-  console.log(JSON.stringify(await desk.command(line)));
+  const after = await desk.command(line);
+  console.log(JSON.stringify(after));
+  if ("stillAnswering" in after) process.exitCode = 1;
 }
