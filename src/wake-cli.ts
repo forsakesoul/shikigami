@@ -108,6 +108,15 @@ export interface RoundContext {
   authFailed: (owners: Iterable<string>, error: ChatError) => Promise<void>;
 }
 
+/** Events of a platform that only say where something is new. The chats are read all the same, just less often. */
+export interface Ears {
+  /** After every round: what is watched now. */
+  follow(watches: readonly Watch[]): void;
+  /** true: nothing came in this chat since it was read, and that was not long ago. false: something came. */
+  rest(chat: string, read: number): boolean | undefined;
+  stop(): Promise<void>;
+}
+
 /** What a platform adds to the shared wake commands. */
 export interface WakeCli {
   platform: ChatPlatform;
@@ -138,6 +147,8 @@ export interface WakeCli {
   selfIds(run: CliRun): Promise<Partial<Record<Identity, string | string[]>>>;
   /** Knows which quiet chats have nothing new; undefined when reading them one by one costs less. */
   activity?(env: NodeJS.ProcessEnv): Activity | undefined;
+  /** `ring`: something new came, so the next round starts now. */
+  listen?(c: { bin: string; env: NodeJS.ProcessEnv; log: (line: string) => void; ring: () => void }): Ears;
   /** Extra work in every poller round; `active` keeps an otherwise idle poller alive. */
   round?(c: RoundContext): Promise<{ errors: string[]; active: boolean; delivered?: number }>;
   /**
@@ -226,10 +237,11 @@ export function parseTtl(value: string | undefined, L: WakeText): number {
   return ms;
 }
 
-const LIMITED = /rate.?limit|frequency|too many requests|99991400|\b429\b/i;
+const LIMITED = /rate.?limit|frequency|too many requests|99991400|430104|操作频繁|\b429\b/i;
+const limited = (errors: readonly string[]): boolean => errors.some((e) => LIMITED.test(e));
 /** Milliseconds until the next round: the interval counts from the start of the last one, and a platform that says "too often" gets a minute. */
 export function pause(interval: number, took: number, errors: readonly string[]): number {
-  if (errors.some((e) => LIMITED.test(e))) return Math.max(60, interval) * 1000;
+  if (limited(errors)) return Math.max(60, interval) * 1000;
   return Math.max(interval * 500, interval * 1000 - took);
 }
 
@@ -638,16 +650,20 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     let idsAt = Date.now();
     let fullAt = 0;
     let heard = Date.now(), renewed = 0;
+    // Rung during a round: another one follows at once. Not after the platform said "too often".
+    let rang = false, held = false;
+    const ears = once ? undefined : cli.listen?.({ bin, env: clean, log: stamp, ring: () => { rang = true; if (!held) wake?.(); } });
     try {
       while (!stopping) {
         const began = Date.now();
+        rang = false;
         let errors: string[] = [];
         const full = began - fullAt >= FULL_MS;
         if (full) { fullAt = began; try { open = settleInflight(env, stamp, P, open); } catch { /* the next full round */ } }
         if (began - idsAt > own.again) { own = knownIds(own.ids, await cli.selfIds(run)); idsAt = began; }
         try {
           const report = await pollOnce({
-            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
+            env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), rest: ears && ((chat, read) => ears.rest(chat, read)), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
             topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
             text,
             deliver,
@@ -659,6 +675,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           });
           const extra = cli.round === undefined ? { errors: [], active: false, delivered: 0 }
             : await cli.round({ env, run, full, ids: own.ids, log: stamp, text, deliver, authFailed });
+          ears?.follow(readState(env, P).watches);
           record.lastPoll = Date.now();
           record.lastError = report.errors[0] ?? extra.errors[0];
           if (report.delivered + (extra.delivered ?? 0) > 0) heard = Date.now();
@@ -681,6 +698,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           const [command, ...args] = selfCommand();
           spawnDetached(command!, [...args, P.id, "start", "--interval", String(interval)], { cwd: homedir(), env: clean, stdio: "ignore" }).unref();
         }
+        held = limited(errors);
+        if (rang && !held) continue;
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, pause(interval === cli.interval && cli.steady !== true ? pace(interval, Date.now() - heard) : interval, Date.now() - began, errors));
           wake = () => { clearTimeout(timer); resolve(); };
@@ -688,6 +707,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         wake = null;
       }
     } finally {
+      await ears?.stop();
       try { if (readPoller(env)?.pid === process.pid || JSON.parse(readFileSync(pollerPath(env), "utf8")).pid === process.pid) unlinkSync(pollerPath(env)); } catch { /* gone */ }
       unlock();
       stamp("poller stopped");

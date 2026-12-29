@@ -1,12 +1,18 @@
 // `shikigami dingtalk …`: message wake for DingTalk on the shared command layer (src/wake-cli.ts).
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
-import { noMark, outgoingArgs } from "../../mark.ts";
+import { isMarked, noMark, outgoingArgs } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, stamp, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { platformDir } from "../../wake.ts";
 import type { CliRun } from "../types.ts";
 import { DINGTALK_CHAT, DINGTALK_CHAT_RE, DINGTALK_MESSAGE_RE } from "./chat.ts";
-import { deepFind, dwsPath, dwsRunner, parseDws } from "./dws.ts";
+import { deepFind, dwsPath, dwsRunner, listOf, parseDws } from "./dws.ts";
+import { listenDingtalk } from "./events.ts";
+import { toMessage } from "./normalize.ts";
 
 export const DINGTALK_SPEC = WAKE_SPEC;
 
@@ -23,27 +29,75 @@ const names = {
   passThrough: "dws chat +messages-send|+messages-reply",
 };
 
-async function selfIds(run: CliRun) {
+/** The last messages that went out through here: whoever sent those is the user. */
+const sentPath = (env: NodeJS.ProcessEnv) => join(platformDir(env, "dingtalk"), "sent.json");
+function sentIds(env: NodeJS.ProcessEnv): string[] {
+  try { const x: unknown = JSON.parse(readFileSync(sentPath(env), "utf8")); return Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && DINGTALK_MESSAGE_RE.test(v)) : []; } catch { return []; }
+}
+function noteSent(id: string, env: NodeJS.ProcessEnv): void {
+  // Only a help for later: a message that went out is never reported as failed because of it.
+  try { mkdirSync(platformDir(env, "dingtalk"), { recursive: true, mode: 0o700 }); writeFileSync(sentPath(env), JSON.stringify([...sentIds(env), id].slice(-5)), { mode: 0o600 }); } catch { /* next time */ }
+}
+
+/** get-self only promises the userId, while messages carry the openDingTalkId of whoever wrote them. That one comes from
+ * a message of ours, or else from the directory. */
+export async function selfIds(run: CliRun, env: NodeJS.ProcessEnv) {
   const r = parseDws(await run(["contact", "user", "get-self", "--format", "json"]));
   if (!r.ok) { stamp("dws contact user get-self failed: " + (r.error.message || r.error.type)); return {}; }
   const ids = ["userId", "openDingTalkId", "unionId"].map((k) => deepFind(r.value, [k])).filter((v) => v !== undefined).map(String);
-  return { user: ids };
+  const sent = sentIds(env);
+  if (sent.length > 0) {
+    const ours = parseDws(await run(["chat", "+messages-mget", "--msg-ids", sent.join(","), "--no-reactions", "--no-threads", "--format", "json"]));
+    if (ours.ok) ids.push(...listOf(ours.value, ["messages", "items", "list"]).map(toMessage).flatMap((m) => (m !== null && sent.includes(String(m.message_id)) && m.sender?.id ? [m.sender.id] : [])));
+  }
+  const userId = deepFind(r.value, ["userId"]), name = deepFind(r.value, ["orgUserName", "name", "nick"]);
+  if (userId !== undefined && typeof name === "string" && ids.every((id) => id === String(userId) || id === String(deepFind(r.value, ["unionId"])))) {
+    const found = parseDws(await run(["contact", "user", "search", "--query", name, "--format", "json"]));
+    const open = found.ok ? openIdOf(found.value, String(userId)) : undefined;
+    if (open !== undefined) ids.push(open);
+    else stamp("dws does not say under which id your own messages appear; until you send one with shikigami dingtalk send, what you type yourself may wake a session");
+  }
+  return { user: [...new Set(ids)] };
 }
+/** The openDingTalkId in the entry of exactly this user. */
+function openIdOf(v: unknown, userId: string): string | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const x = v as Record<string, unknown>;
+  if (String(x.userId) === userId && typeof x.openDingTalkId === "string" && x.openDingTalkId !== "") return x.openDingTalkId;
+  for (const y of Object.values(x)) { const id = openIdOf(y, userId); if (id !== undefined) return id; }
+  return undefined;
+}
+
+const flagOf = (args: readonly string[], ...names: string[]): string | undefined => {
+  for (const [i, a] of args.entries()) for (const n of names) { if (a === n) return args[i + 1]; if (a.startsWith(n + "=")) return a.slice(n.length + 1); }
+  return undefined;
+};
 
 /**
  * Run +messages-send / +messages-reply with the caller's flags. dws answers with a send task id, not the
  * message: --wait-delivery asks it for the receipt, and query-send-status is the fallback.
  */
 export async function send(run: CliRun, kind: "send" | "reply", args: string[], lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<Sent | null> {
-  const T = sendMessages(lang), group = args.findIndex((a) => a === "--group" || a.startsWith("--group="));
-  const out = outgoingArgs(args, { chat: group < 0 ? undefined : args[group]!.includes("=") ? args[group]!.slice(8) : args[group + 1] }, env);
+  const T = sendMessages(lang), chatArg = flagOf(args, "--group", "--chat-id", "--conversation-id"), to = { chat: chatArg };
+  const out = outgoingArgs(args, to, env);
   if (out.bare) console.error("shikigami dingtalk: " + noMark[lang]);
-  const flags = args.includes("--wait-delivery") ? out.args : [...out.args, "--wait-delivery"];
+  // DingTalk's own "sent by AI" badge is on unless it is refused: it follows the same setting as the mark in the text.
+  const flags = [...out.args.filter((a) => a !== "--ai-tag" && !a.startsWith("--ai-tag=")), "--ai-tag=" + isMarked(to, env)];
+  if (!args.includes("--wait-delivery")) flags.push("--wait-delivery");
+  const given = flagOf(args, "--uuid", "--idempotency-key"), key = given ?? randomUUID();
+  if (given === undefined) flags.push("--uuid", key);
   const result = await run(["chat", kind === "send" ? "+messages-send" : "+messages-reply", ...flags, "--format", "json"]);
   process.stdout.write(result.stdout);
   if (result.stderr !== "") process.stderr.write(result.stderr);
   const parsed = parseDws(result);
-  if (!parsed.ok) { console.error(T.failed("dws", "")); process.exitCode = result.code || 1; return null; }
+  if (!parsed.ok) {
+    const why = parsed.error.subtype || parsed.error.type;
+    // Nobody knows whether it arrived: "failed" would have it sent twice.
+    if (result.code === null || /time.?out|network|connection|incomplete/i.test(parsed.error.type + " " + parsed.error.subtype)) console.error(T.noAnswer("dws", why, "shikigami dingtalk watch <id>") + "\n" + T.dingtalkAgain(key));
+    else console.error(T.failed("dws", ""));
+    process.exitCode = result.code || 1;
+    return null;
+  }
   if (args.includes("--dry-run")) return null;
   let found: Record<string, unknown> = parsed.value;
   const task = deepFind(found, ["openTaskId"]);
@@ -53,8 +107,8 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
     if (status.ok) found = status.value;
   }
   const id = String(deepFind(found, ["openMessageId", "messageId"]) ?? "");
-  const chatFlag = args.indexOf("--group");
-  const chat = String(deepFind(found, ["openConversationId", "conversationId"]) ?? (chatFlag >= 0 ? args[chatFlag + 1] : ""));
+  const chat = String(deepFind(found, ["openConversationId", "conversationId"]) ?? chatArg ?? "");
+  if (DINGTALK_MESSAGE_RE.test(id)) noteSent(id, env);
   if (!DINGTALK_MESSAGE_RE.test(id) || !DINGTALK_CHAT_RE.test(chat)) {
     console.error(T.dingtalkLater);
     return null;
@@ -63,17 +117,18 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   return { id, chat, as: "user", position: null, thread: null };
 }
 
-export function dingtalkWake(lang: Locale): WakeCli {
+export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env): WakeCli {
   return {
     platform: DINGTALK_CHAT,
     L: wakeMessages(lang, names),
     binary: (env) => dwsPath(env),
     runner: (bin, env) => dwsRunner(bin, env),
-    selfIds,
-    send: (run, kind, args) => send(run, kind, args, lang),
+    selfIds: (run) => selfIds(run, env),
+    listen: listenDingtalk,
+    send: (run, kind, args) => send(run, kind, args, lang, env),
   };
 }
 
 export function cmdDingtalk(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  return wakeCommand(dingtalkWake(lang), parsed, env);
+  return wakeCommand(dingtalkWake(lang, env), parsed, env);
 }
