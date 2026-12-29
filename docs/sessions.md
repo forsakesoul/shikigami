@@ -59,7 +59,7 @@ Only Claude Code sessions in Rex on this Mac are put away, and only when all of 
 - You did not pin it, and messages did not open it three times in the last six hours.
 - It can be started again as it was: its options are known, and a new shell has the same Claude settings.
 
-When many messages come at once, two sessions open at a time, those where a person waits first. A message marked as information waits up to five minutes.
+When many messages come at once, two sessions open at a time, those where a person waits first. While the Mac is short of memory it is one at a time. A message marked as information waits up to five minutes.
 
 After an hour the model's prompt cache is gone in any case, so the first answer reads the whole conversation again whether the session was put away or not.
 

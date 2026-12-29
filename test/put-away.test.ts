@@ -14,7 +14,7 @@ const RULE = "─".repeat(40), screen = (box: string) => "\x1b[1mhello\x1b[0m\n"
 let root: string, env: NodeJS.ProcessEnv, home: string, app: string, claude: string, now: number;
 /** Programs that run, by number: what ps says, and their arguments. */
 let procs: Record<number, { ps: string; argv: string[]; env: string[] }>, blocks: Record<string, { fg: number; child: number; screen: string }>, front: string;
-let calls: string[][], sent: [string, string][], told: string[], spawned: string, server: string, starts: boolean, hears: boolean, deps: KeepDeps, keeper: Keeper;
+let calls: string[][], sent: [string, string][], told: string[], spawned: string, server: string, starts: boolean, hears: boolean, tight: boolean, deps: KeepDeps, keeper: Keeper;
 
 const file = (n: number) => join(claude, "projects", app.replace(/[^a-zA-Z0-9]/g, "-"), U(n) + ".jsonl");
 const reg = (pid: number, n: number, more: object = {}) => writeFileSync(join(claude, "sessions", pid + ".json"), JSON.stringify({ pid, sessionId: U(n), cwd: app, status: "idle", kind: "interactive", entrypoint: "cli", statusUpdatedAt: now - 7_200_000, promptedAt: now - 7_200_000, messagingSocketPath: "/x", ...more }));
@@ -51,10 +51,10 @@ const entered = () => calls.filter((c) => c[1] === "send-key").map((c) => c[c.in
 beforeEach(() => {
   root = realpathSync(tempDir("put-away-")); app = join(root, "work"); claude = join(root, "claude"); home = join(root, "ocs"); env = { OCS_HOME: home, SHIKIGAMI_HOME: join(root, "home") };
   for (const d of [app, join(claude, "sessions"), join(home, "channels"), join(root, "home")]) mkdirSync(d, { recursive: true });
-  now = Date.now(); procs = {}; blocks = {}; front = "window:other"; calls = []; sent = []; told = []; spawned = "[]"; server = "one"; starts = true; hears = true;
+  now = Date.now(); procs = {}; blocks = {}; front = "window:other"; calls = []; sent = []; told = []; spawned = "[]"; server = "one"; starts = true; hears = true; tight = false;
   let next = 500;
   deps = {
-    env, roots: { claude, codex: join(root, "codex"), db: join(root, "home", "sessions.sqlite") }, now: () => now, mac: true, has: (p) => p === "rex", sleep: async (ms) => { now += ms; }, lang: "en",
+    env, roots: { claude, codex: join(root, "codex"), db: join(root, "home", "sessions.sqlite") }, now: () => now, mac: true, has: (p) => p === "rex", sleep: async (ms) => { now += ms; }, lang: "en", tight: () => tight,
     start: async (pid) => ({ id: U(pid / 10), pid, cwd: app, args: ["--verbose"] }), kill: (pid) => { const b = Object.entries(blocks).find(([, x]) => x.child === pid); end(pid); if (b) delete blocks[b[0]]; },
     alive: (pid) => procs[pid] !== undefined, argv: async (pid) => procs[pid]?.argv ?? null, envOf: async (pid) => procs[pid]?.env ?? null, wake: () => {}, usual: () => ["CLAUDE_X=1", "PATH=b"],
     ocs: async (...a) => (a[0] === "spawned" ? spawned : JSON.stringify({ entries: Object.keys(procs).map((p) => ({ id: addr(Number(p) / 10), kind: "claude", name: "own-" + Number(p) / 10, pid: Number(p), status: "idle" })) })),
@@ -249,6 +249,18 @@ test("many at once: two at a time, a person before a session, and what can wait 
   now += 400_000;
   await keeper.look();
   expect(order()).toContain("4");
+});
+
+test("while memory is short they open one after the other", async () => {
+  for (const n of [1, 2]) { runs(n); await keeper.put(U(n)); }
+  now += 5_000; starts = false; tight = true;
+  mail(1, "tab-7", "a"); mail(2, "lark", "b");
+  await keeper.look(); await keeper.look();
+  expect(entered()).toEqual([put(2)!.block]);
+  wakes(put(2)!.block);
+  now += 2_000;
+  await keeper.look();
+  expect(entered()).toEqual([put(2)!.block, put(1)!.block]);
 });
 
 test("one that does not open is told once, and its message is kept", async () => {
