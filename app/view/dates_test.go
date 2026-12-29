@@ -24,30 +24,27 @@ func TestDatesAskFirst(t *testing.T) {
 	}
 }
 
+// Nothing is asked: what is kept and what was called off can be taken back.
 func TestDates(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
-	b.has("新版首页评审", "聊预算", "还没说定", "时间不清楚", "对方想改时间")
-	b.click("记下 聊预算")
-	b.click("保留 看场地")
+	b.has("新版首页评审", "聊预算", "看场地", "对方取消了，已去掉")
 	b.click("撤销 新版首页评审")
-	if d := b.m.dates(); len(d.Asks) != 1 || len(d.Made) != 2 || d.Made[1].Title != "聊预算" {
+	b.click("恢复 看场地")
+	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 3 || d.Made[2].Title != "看场地" {
 		t.Fatalf("%+v", d)
 	}
-	// Without a time there is nothing to note yet.
-	b.click("记下 项目复盘")
-	if len(b.m.dates().Asks) != 1 {
-		t.Fatal("noted without a time")
+	// On, its switch is in the settings only.
+	b.m.Go(pageSettings)
+	b.settle()
+	b.click("从消息里认出日程")
+	if b.m.dates().On {
+		t.Fatal("still on")
 	}
 }
 
 func TestDatesWords(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
 		w := words.For(lang).Dates
-		for _, why := range []string{"open", "time", "zone", "stranger", "cancelled", "moved"} {
-			if w.Why[why] == "" {
-				t.Errorf("%s has no words for %s", lang, why)
-			}
-		}
 		for _, why := range []string{"quota", "signin", "unread", "failed", "model"} {
 			if w.Because(why) == "" {
 				t.Errorf("%s has no words for %s", lang, why)

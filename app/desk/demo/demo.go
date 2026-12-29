@@ -400,8 +400,8 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
-	case desk.DateYes, desk.DateNo, desk.DateUndo:
-		return d.decide(a)
+	case desk.DateUndo:
+		return d.takeBack(a.ID)
 	case desk.MailStart:
 		s.Mail.Trouble = ""
 	case desk.MailRound:

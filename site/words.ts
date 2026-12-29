@@ -95,7 +95,7 @@ export const zh = {
     ["用微信代答会被封号吗？", "有被限制的风险。微信没有开放这种用法，先从一个你能随时看着的聊天开始。"],
   ],
 
-  foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`]],
+  foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["隐私政策", "https://shikigami.leeguoo.com/privacy/"], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`]],
   bye: "消息以你的名义发出去。先从一个聊天开始。",
 };
 
@@ -192,6 +192,6 @@ export const en: typeof zh = {
     ["Can WeChat restrict my account?", "Yes, that can happen. WeChat does not offer this kind of use. Start with one chat you can keep an eye on."],
   ],
 
-  foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Privacy", "https://shikigami.leeguoo.com/en/privacy/"], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`]],
   bye: "Messages go out under your name. Start with one chat.",
 };

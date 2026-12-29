@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
-import { agree, dated, decline, findings, look, lookRound, timeOf, turnOff, turnOn, undo, waiting, wrote, type Found, type Said, type Source, type Time } from "../src/dates.ts";
+import { change, dated, findings, look, lookRound, timeOf, turnOff, turnOn, undo, waiting, wrote, zoned, type Found, type Said, type Source, type Time } from "../src/dates.ts";
 
 const at = (d: number, h: number, m = 0, month = 12, year = 2026) => new Date(year, month - 1, d, h, m).getTime();
 const NOW = at(23, 14); // a Wednesday
@@ -67,16 +67,35 @@ test("nothing new asks no model, and a message is judged once", async () => {
   expect(await round([say("收到")], [])).toHaveLength(0);
 });
 
-test("what is not clear is asked and not made", async () => {
+test("what is not settled waits and is not made; a stranger's fixed appointment is", async () => {
   on();
   await round([
-    say("下周碰一下方案"), say("周五下午三点聊聊预算？"), say("周四上午十点来面试", { known: false, chat: "c2" }), say("Demo on Friday at 5pm PST", { chat: "c3" }),
+    say("下周碰一下方案"), say("周五下午三点聊聊预算？"), say("周四上午十点来面试", { known: false, chat: "c2" }), say("Demo on Friday at 5pm CST", { chat: "c3" }), say("Call on Friday at 5pm PST", { chat: "c4" }),
   ], [
     { n: 1, title: "方案", quote: "下周碰一下方案", when: ["下周"] }, { n: 2, title: "预算", quote: "周五下午三点聊聊预算", when: ["周五下午三点"], settled: false },
-    { n: 3, title: "面试", quote: "周四上午十点来面试", when: ["周四上午十点"] }, { n: 4, title: "演示", quote: "Demo on Friday at 5pm PST", when: ["Friday at 5pm"] },
+    { n: 3, title: "面试", quote: "周四上午十点来面试", when: ["周四上午十点"] }, { n: 4, title: "演示", quote: "Demo on Friday at 5pm CST", when: ["Friday at 5pm"] }, { n: 5, title: "电话", quote: "Call on Friday at 5pm PST", when: ["Friday at 5pm"] },
   ]);
-  expect(plans().map((p) => [p.title, p.state, p.ask?.why])).toEqual([["方案", "asked", "time"], ["预算", "asked", "open"], ["面试", "asked", "stranger"], ["演示", "asked", "zone"]]);
-  expect(waiting(look(env, now))).toEqual([]);
+  expect(plans().map((p) => [p.title, p.state, p.ask?.why])).toEqual([["方案", "asked", "time"], ["预算", "asked", "open"], ["面试", "on", undefined], ["演示", "asked", "zone"], ["电话", "on", undefined]]);
+  expect(plans()[4]!.time).toEqual({ at: Date.UTC(2026, 11, 26, 1) });
+  expect(waiting(look(env, now), now).map((p) => p.title)).toEqual(["面试", "电话"]);
+  // Later the chat names the time.
+  await round([say("方案就定周一上午十点")], [{ title: "方案", quote: "方案就定周一上午十点", when: ["周一上午十点"], same: 1, change: "settled" }]);
+  expect(plans()[0]).toMatchObject({ state: "on", time: { at: at(28, 10) } });
+});
+
+test("a time in another zone is worked out, or left when it could be several", () => {
+  const five = { at: at(25, 17) }, utc = (h: number) => ({ at: Date.UTC(2026, 11, 25, h) });
+  expect(zoned(five, "Friday 5pm UTC", "")).toEqual(utc(17));
+  expect(zoned(five, "日本時間 17:00", "")).toEqual(utc(8));
+  expect(zoned(five, "周五 17:00 北京时间", "")).toEqual(utc(9));
+  expect(zoned(five, "12pm PT / 3pm ET", "")).toBeNull();
+  expect(zoned(five, "5pm local time", "")).toBeNull();
+  // Summer time there, on the day itself.
+  expect(zoned({ at: at(1, 17, 0, 7, 2027) }, "5pm PT", "")).toEqual({ at: Date.UTC(2027, 6, 2, 0) });
+  // It stands elsewhere in the message, or is only a word.
+  expect(zoned(five, "Friday 5pm", "Friday 5pm. Office hours 9am CST")).toBeNull();
+  expect(zoned(five, "Friday 5pm et puis", "")).toEqual(five);
+  expect(zoned({ day: "2026-12-25" }, "Friday PST", "")).toEqual({ day: "2026-12-25" });
 });
 
 test("what the model makes up is dropped", async () => {
@@ -102,7 +121,7 @@ const meeting = async () => { on(); await round([say("周五下午三点评审�
 
 test("moved to four: the day stays, the same entry changes, and undoing goes back one step at a time", async () => {
   const id = await meeting();
-  expect(waiting(look(env, now))).toEqual([]);
+  expect(waiting(look(env, now), now)).toEqual([]);
   const asked = await round([say("改到四点吧")], [{ quote: "改到四点吧", when: ["四点"], same: 1, change: "moved" }]);
   expect(asked[0]).toContain('"title":"评审会"');
   expect(plans()).toMatchObject([{ id, ref: "E1", due: true, time: { at: at(25, 16) }, was: { time: { at: at(25, 15) } } }]);
@@ -117,19 +136,36 @@ test("moved to four: the day stays, the same entry changes, and undoing goes bac
   expect(plans()).toMatchObject([{ state: "off" }]);
 });
 
-test("a move or an end that is not sure, or comes from elsewhere, changes nothing by itself", async () => {
+test("a move that is only proposed waits for a yes in the same chat", async () => {
   const id = await meeting();
   await round([say("可能要改到晚点")], [{ quote: "可能要改到晚点", when: ["晚点"], same: 1, change: "moved", settled: false }]);
-  expect(plans()[0]).toMatchObject({ time: { at: at(25, 15) }, ask: { why: "time" } });
-  expect(agree(env, id, "", now)).toBe("time");
-  expect(agree(env, id, "周五下午五点", now)).toBe("done");
-  expect(plans()[0]).toMatchObject({ time: { at: at(25, 17) }, due: true });
-  await round([say("周五下午五点的会取消", { chat: "c9", known: false })], [{ quote: "周五下午五点的会取消", when: ["周五下午五点"], same: 1, change: "cancelled" }]);
+  await round([say("周五下午五点行吗")], [{ quote: "周五下午五点行吗", when: ["周五下午五点"], same: 1, change: "moved", settled: false }]);
+  expect(plans()[0]).toMatchObject({ state: "on", time: { at: at(25, 15) }, ask: { why: "moved" } });
+  expect(waiting(look(env, now), now)).toEqual([]);
+  await round([say("好", { mine: true })], [{ quote: "好", same: 1, change: "settled" }]);
+  expect(plans()[0]).toMatchObject({ id, time: { at: at(25, 17) }, was: { time: { at: at(25, 15) } }, due: true });
   expect(plans()[0]!.ask).toBeUndefined();
-  await round([say("会不开了")], [{ quote: "会不开了", same: 1, change: "cancelled" }]);
-  expect(plans()[0]).toMatchObject({ state: "on", ask: { why: "cancelled" } });
-  expect(agree(env, id, "", now)).toBe("done");
-  expect(plans()[0]).toMatchObject({ state: "off", due: true });
+});
+
+test("called off where it was made: it goes, can be brought back, and comes back with a new time", async () => {
+  const id = await meeting(), off = (more = {}) => [{ quote: "会不开了", same: 1, change: "cancelled" as const, ...more }];
+  await round([say("周五下午三点的会取消", { chat: "c9" })], [{ quote: "周五下午三点的会取消", when: ["周五下午三点"], same: 1, change: "cancelled" }]);
+  await round([say("会不开了？")], off({ settled: false }));
+  expect(plans()[0]!.state).toBe("on");
+  await round([say("会不开了")], off());
+  expect(plans()[0]).toMatchObject({ state: "off", due: true, ref: "E1", gone: { quote: "会不开了" } });
+  expect(undo(env, id, now)).toBeTrue();
+  expect(plans()[0]).toMatchObject({ state: "on", due: true });
+  await round([say("会不开了")], off());
+  await round([say("改到周一上午十点")], [{ quote: "改到周一上午十点", when: ["周一上午十点"], same: 1, change: "moved" }]);
+  expect(plans()[0]).toMatchObject({ id, state: "on", time: { at: at(28, 10) } });
+  expect(plans()[0]!.gone).toBeUndefined();
+});
+
+test("what an older version was asking about is settled by itself", async () => {
+  await meeting();
+  change(env, now, (s) => { const p = s.plans[0]!; Object.assign(p, { ask: { why: "cancelled", from: p.from } }); s.plans.push({ ...p, id: "x", state: "asked", ref: undefined, ask: { why: "stranger" as never, time: p.time, from: p.from } }); });
+  expect(plans()).toMatchObject([{ state: "off", due: true, gone: { who: "Mina" } }, { state: "asked", ask: { why: "open" } }]);
 });
 
 test("a proposal is settled by a plain yes in the same chat", async () => {
@@ -155,7 +191,7 @@ test("what the user changed in the calendar is theirs", async () => {
   wrote(env, plans()[0]!, "hands", now);
   await round([say("改到五点")], [{ quote: "改到五点", when: ["五点"], same: 1, change: "moved" }]);
   expect(plans()[0]).toMatchObject({ hands: true, time: { at: at(25, 16) } });
-  expect(waiting(look(env, now))).toEqual([]);
+  expect(waiting(look(env, now), now)).toEqual([]);
   expect(undo(env, id, now)).toBeFalse();
 });
 
@@ -165,14 +201,11 @@ test("written while it changed again: it is written once more", async () => {
   const seen = plans()[0]!;
   await round([say("还是五点")], [{ quote: "还是五点", when: ["五点"], same: 1, change: "moved" }]);
   wrote(env, seen, { ref: "E1" }, now);
-  expect(waiting(look(env, now))).toMatchObject([{ ref: "E1", time: { at: at(25, 17) } }]);
+  expect(waiting(look(env, now), now)).toMatchObject([{ ref: "E1", time: { at: at(25, 17) } }]);
 });
 
-test("no to a question, and no to being on at all", async () => {
+test("turned off, it reads nothing", async () => {
   on();
-  await round([say("周五下午三点聊预算行吗")], [{ title: "预算", quote: "周五下午三点聊预算行吗", when: ["周五下午三点"], settled: false }]);
-  expect(decline(env, plans()[0]!.id, now)).toBeTrue();
-  expect(plans()[0]).toMatchObject({ state: "off" });
   turnOff(env, now);
   expect(await round([say("周六下午三点爬山")], [])).toEqual([]);
 });

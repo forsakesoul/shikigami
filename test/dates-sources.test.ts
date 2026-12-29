@@ -47,25 +47,19 @@ test("mail: only the mailboxes that were agreed to, nothing with a code, nothing
   expect(calls.some((c) => c.includes("home"))).toBeFalse();
 });
 
-test("the page: turning it on names what is read, and a question carries the old and the new time", async () => {
+test("the page: turning it on names what is read, what is made and called off is shown, and nothing is asked", async () => {
   const env = { ...process.env, OCS_HOME: tempDir("dates-page-") }, now = new Date(2026, 11, 23, 14).getTime(), page = datesPage(env, () => null, () => now);
-  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], write: [], made: [] });
+  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], gone: [], write: [], made: [] });
   const q = await page.act("dt-on", "", "", "en");
   expect(q).toMatchObject({ detail: "Lark" });
   expect(look(env, now).on).toBeUndefined();
   await (q as { do: () => Promise<unknown> }).do();
   expect(look(env, now).on).toMatchObject({ sources: ["lark"], boxes: [], locale: "en" });
-  const from = { who: "Mina", at: now, quote: "at four?" }, old = { at: now + 86_400_000 }, time = { at: now + 90_000_000 };
-  change(env, now, (s) => { s.plans.push({ id: "p1", source: "lark", chat: "lark:c", where: "Mina", title: "Review", time: old, from, state: "on", ask: { why: "moved", time, from }, made: now },
-    { id: "p2", source: "lark", chat: "lark:c", where: "Mina", title: "Retro", from, state: "asked", ask: { why: "time", from }, made: now }); });
-  const view = page.view() as { asks: object[]; made: object[] };
-  expect(view.asks).toMatchObject([{ id: "p1", at: new Date(time.at).toISOString(), old: { at: new Date(old.at).toISOString() }, why: "moved" }, { id: "p2", old: {}, tried: false }]);
-  expect(view.made).toEqual([]);
-  expect(await page.act("dt-yes", "p2", "whenever", "en")).toBeUndefined();
-  expect((page.view() as { asks: object[] }).asks[1]).toMatchObject({ tried: true });
-  await page.act("dt-yes", "p2", "Friday 3pm", "en");
-  await page.act("dt-no", "p1", "", "en");
-  expect((page.view() as { made: object[] }).made).toMatchObject([{ id: "p1", waiting: false }, { id: "p2", waiting: true }]);
+  const from = { who: "Mina", at: now, quote: "at four?" }, old = { at: now + 86_400_000 }, time = { at: now + 90_000_000 }, plan = { source: "lark", chat: "lark:c", where: "Mina", from, made: now };
+  change(env, now, (s) => { s.plans.push({ ...plan, id: "p1", title: "Review", time: old, state: "on", ask: { why: "moved", time, from } }, { ...plan, id: "p2", title: "Retro", time, state: "on", due: true },
+    { ...plan, id: "p3", title: "Open", state: "asked", ask: { why: "time", from } }, { ...plan, id: "p4", title: "Lunch", time, state: "off", gone: { ...from, quote: "off" } }); });
+  expect(page.view()).toMatchObject({ asks: [], made: [{ id: "p1", at: new Date(old.at).toISOString() }, { id: "p2", waiting: true }], gone: [{ id: "p4", quote: "off" }] });
+  expect(await page.act("dt-yes", "p3", "Friday 3pm", "en")).toBe("gone");
   // The app writes it, says so, and is given what stands there before the next change. No quote goes with it.
   const queue = () => (page.view() as { write: { title: string; at: string; off: boolean; ref: string; was?: object }[] }).write;
   const [w] = queue();

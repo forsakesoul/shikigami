@@ -157,6 +157,48 @@ func TestInvited(t *testing.T) {
 	}
 }
 
+// Without a Mac there is made-up data to look at, and a way back.
+func TestTry(t *testing.T) {
+	asked := 0
+	b := phone(t, demo.Failed, pageHome, "zh-Hans", Remote{
+		Try: func() desk.Service {
+			d := demo.New(demo.Normal, "zh-Hans")
+			d.Delay = 0
+			return d
+		},
+		Pair: func(ctx context.Context, _ string, _ func(string)) error { asked++; <-ctx.Done(); return ctx.Err() },
+	})
+	unpaired := func() {
+		b.m.fault.Set(desk.Unpaired)
+		b.m.phase.Set(failed)
+		b.settle()
+	}
+	unpaired()
+	real := b.m.svc
+	b.click("先看看演示")
+	b.has("演示数据，不会连接飞书或微信")
+	b.click("全部暂停")
+	if !b.m.snap.Peek().Paused {
+		t.Fatal("nothing can be tried")
+	}
+	b.click("设置")
+	if b.tt.HasText("已配对的 Mac") {
+		t.Error("a Mac that is not there")
+	}
+	b.click("退出演示")
+	if b.m.svc != real || b.m.Demo {
+		t.Fatal("still made up")
+	}
+	unpaired()
+	b.click("先看看演示")
+	b.m.Invite(aLink)
+	b.settle()
+	unpaired()
+	if asked != 1 {
+		t.Errorf("a link opened meanwhile paired %d times", asked)
+	}
+}
+
 func TestNoCamera(t *testing.T) {
 	b := phone(t, demo.Normal, pageHome, "en", Remote{Scan: func(func(string)) (func(), func(), error) { return nil, nil, errors.New("no") }})
 	b.m.fault.Set(desk.Unpaired)

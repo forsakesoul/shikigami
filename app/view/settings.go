@@ -1,6 +1,7 @@
 package view
 
 import (
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -75,6 +76,9 @@ func (m *Model) settings() {
 					button(t.Forget, nil, danger, func() { m.Do(desk.Action{Do: desk.Forget}) }).Disabled(m.locked)
 				})
 			})
+		})
+		ui.Show(func() bool { return at().Dates != nil }, func() {
+			section(t.Dates.Title, func() { setting(t.Dates.Switch, m.datesSub, m.datesSwitch) })
 		})
 		m.lookSection()
 		m.aboutSection()
@@ -164,7 +168,23 @@ func (m *Model) aboutSection() {
 			}
 			return i18n.FormatNumber(t.Locale, at().Healthy, i18n.NumberOptions{Percent: true, MinFractionDigits: 1, MaxFractionDigits: 1})
 		})
+		line()
+		ui.Row().Style(row).Children(func() {
+			ui.Text(t.Privacy).Style(strong, s.Grow(1))
+			button(t.ReadIt, icons.ExternalLink, plain, func() { m.website("privacy/") }).Label(t.Privacy)
+		})
 	})
+}
+
+// website opens a page of the website in the language of the app.
+func (m *Model) website(page string) {
+	at := "https://shikigami.leeguoo.com/"
+	if m.T.Locale != "zh-Hans" {
+		at += "en/"
+	}
+	if err := mygo.Shell.OpenExternal(at + page); err != nil {
+		m.fail(err)
+	}
 }
 
 func (m *Model) trustedList() {

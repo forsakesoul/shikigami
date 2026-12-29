@@ -25,6 +25,8 @@ type Remote struct {
 	Forget  func() error
 	Changed func()
 	Mac     func() string
+	// Try makes up a Mac, to look around without one.
+	Try func() desk.Service
 }
 
 // joining is where the pairing stands.
@@ -66,6 +68,12 @@ func (m *Model) Phone(r Remote) {
 						m.unreached(why)
 					})
 				default:
+					if m.paired != nil {
+						ui.Row().Style(s.Padding(6, 12, 6, 20), s.Gap(8), s.NoShrink(true), s.Background(quiet)).Children(func() {
+							ui.Text(t.Demo).Style(small, s.Grow(1))
+							button(t.LeaveDemo, nil, bare, m.leave)
+						})
+					}
 					ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 						ui.DynamicOn(m.page.Get, func(page string) {
 							switch page {
@@ -89,10 +97,27 @@ func (m *Model) Phone(r Remote) {
 	})
 }
 
+// try shows the app with made-up data, until leave.
+func (m *Model) try() { m.serve(m.remote.Try(), m.svc) }
+
+func (m *Model) leave() { m.serve(m.paired, nil) }
+
+func (m *Model) serve(svc, paired desk.Service) {
+	m.Stop()
+	m.svc, m.paired, m.Demo = svc, paired, paired != nil
+	m.question.Set(nil)
+	m.phase.Set(loading)
+	m.Go(pageHome)
+	m.Start()
+}
+
 // Invite takes a link that was opened outside of the app. It may come before
 // there is anything to see.
 func (m *Model) Invite(link string) {
 	m.post(func() {
+		if m.paired != nil {
+			m.leave()
+		}
 		if m.remote.Mac != nil && m.phase.Peek() != loading && m.fault.Peek() != desk.Unpaired {
 			m.say(ui.Toast{Title: m.T.AlreadyPaired(m.remote.Mac())})
 			return
@@ -127,6 +152,9 @@ func (m *Model) unpair() {
 
 func (m *Model) macSection() {
 	t := m.T
+	if m.paired != nil {
+		return // there is none
+	}
 	section(t.MacSection, func() {
 		setting(m.remote.Mac(), t.UnpairSub, func() { button(t.Unpair, nil, danger, m.unpair) })
 	})
@@ -220,6 +248,13 @@ func (m *Model) join() {
 						now.Set(joining{at: "scan"})
 					})
 					button(t.PasteLink, nil, bare, func() { take(mygo.Clipboard.ReadText()) })
+					if m.remote.Try != nil {
+						button(t.TryDemo, icons.Eye, plain, m.try)
+					}
+				})
+				ui.Row().Style(s.Gap(4), s.Margin(20, 0, 0, 0), s.Justify(s.Center), s.Wrap(true)).Children(func() {
+					button(t.GetMac, nil, bare, func() { m.website("") })
+					button(t.Privacy, nil, bare, func() { m.website("privacy/") })
 				})
 			})
 		}

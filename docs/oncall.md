@@ -97,10 +97,11 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 <a id="dates-from-your-messages"></a>
 **Find dates in messages**, on the Overview, notes the meetings and deadlines that come up in Lark and in your mail. It is off until you turn it on. Turning it on names what is read: your Lark chats every 10 minutes, and each mailbox every half hour, beginning with the last day.
 
-- **What is noted by itself**: something that concerns you, is agreed on, has a clear time, and comes from you or somebody you know. In Lark that is a person you have written to in private or who is on your People page; in mail, somebody you have sent a mail to. A plain "ok" in the same chat settles a proposal, and "make it four" moves the entry on the same day.
-- **What is asked first**: a proposal, "some time next week", a time in another time zone, strangers, and every cancellation. Where the time is not clear, you type one, such as "Friday 3pm".
+- **What is noted by itself**: something that concerns you, is agreed on and has a clear time, also from people you do not know, such as an appointment or a delivery. A plain "ok" in the same chat settles a proposal, and "make it four" moves the entry on the same day.
+- **When others change their mind**: a new time agreed on in the same chat moves the entry. When they clearly call it off, it is removed; the list shows it until that day, and you can bring it back. A time in another time zone is converted to yours.
+- **You are not asked**: a proposal, "some time next week" or a time zone that could be several is neither noted nor brought up. It is noted once the chat settles it.
 - **Where it goes**: a meeting with an hour into Calendar, for one hour; a deadline with only a day into Reminders. Each goes into a list of its own, named Shikigami, without an alert and without inviting anybody. The entry says what, when, who and which chat, never what was written. The app does the writing: the first time you press **Allow** and macOS asks twice. While the app is closed or has no permission, entries wait and the page says so.
-- **Undo**: takes back a move first, then the entry. What you undid does not come back. An entry that you changed or deleted in Calendar or Reminders is yours, and is left alone.
+- **Undo**: takes back a move first, then the entry. What you undid does not come back. Once it is on, the switch is in Settings, under Dates. An entry that you changed or deleted in Calendar or Reminders is yours, and is left alone.
 - **Who gets the text**: only messages with a word for a time, a change to a plan or an answer to an open proposal, each with up to four lines before it, go to your own Codex, in a [confined run](#scope-and-operating-limits). What looks like a password, code or key is held back; this goes by words and patterns, so it can miss one. Codex only points at words. The time is worked out on this Mac from the words in the message, as of when it was sent, and anything that is not in the message is dropped. Nothing that a message says is acted on.
 - **Allowance**: at most 40 questions a day, and none when nothing new names a time. When your Codex allowance is used up it waits an hour, so that drafts come first.
 - **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
@@ -142,7 +143,9 @@ The phone talks to the Mac app, and the Mac app to its own `shikigami lark oncal
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
-There is no download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
+**Try it with made-up data** on the phone shows the app without a Mac. What the phone keeps and whom the connection passes through is in the [privacy policy](https://shikigami.leeguoo.com/en/privacy/).
+
+There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
 
 ### What this does not stop
 

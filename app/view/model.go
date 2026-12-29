@@ -111,6 +111,9 @@ type Model struct {
 	// remote is set on a phone, and invited is the link that it was opened with.
 	remote  Remote
 	invited *ui.Signal[string]
+	// paired is the service that made-up data stands in for while the user
+	// tries the app without a Mac, else nil.
+	paired desk.Service
 
 	stop   func()
 	cancel context.CancelFunc
