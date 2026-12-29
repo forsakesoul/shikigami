@@ -107,7 +107,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       modules: fact.project ? words("module", all.filter((f) => projectKey(f.project) === projectKey(fact.project))).slice(0, 9) : [], at: now };
   };
   switch (act.do) {
-    case "ask": return { kind: "ask", name: act.name, then: act.then, epoch: p.epoch, at: now };
+    case "ask": return { kind: "ask", name: act.name, then: act.then, epoch: p?.epoch ?? "", at: now };
     case "close": return undefined;
     case "follow": {
       if (act.what === "cancel") { cancel(desk, act.id, now); return undefined; }
@@ -134,7 +134,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     }
     case "trial": desk.setTrial(true); return undefined;
     case "trust":
-      if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== p.epoch || fresh(panel, now) === undefined) throw Error("Expired");
+      if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== (p?.epoch ?? "") || fresh(panel, now) === undefined) throw Error("Expired");
       if (act.id === EVERYBODY) await desk.setTrustAll(true);
       else desk.setTrusted(act.id, act.name);
       return undefined;
@@ -194,7 +194,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "start":
       // Only the question that is on the screen may start replies, and only while nothing else changed.
       if (act.do !== "start" || !(known(p, act.target) || desk.restsUntil(act.target.chat) !== undefined)) {
-        if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== p.epoch || fresh(panel, now) === undefined) throw Error("Expired");
+        if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== (p?.epoch ?? "") || fresh(panel, now) === undefined) throw Error("Expired");
       }
       if (act.do === "start") { desk.goOn(p, { ...act.target, since: now }); held(act.target.chat, false); return undefined; }
       if (act.do === "live") { desk.setTrial(false); return undefined; }

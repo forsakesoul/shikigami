@@ -21,7 +21,7 @@ func TestIslandShots(t *testing.T) {
 	for _, lang := range words.Tags {
 		for kind, set := range map[string]Setting{"notch": {Notch: [2]float32{220, 39}}, "plain": {Bar: 30}, "slim": {Slim: true}} {
 			b := openIsland(t, demo.Normal, lang)
-			b.x.Where = func(bool) Setting { return set }
+			b.x.Where = func() Setting { return set }
 			b.x.place()
 			shot := func(name string) {
 				b.tt.SetScale(2)

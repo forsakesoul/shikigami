@@ -43,7 +43,7 @@ export interface Word {
 export interface Work { id: string; name: string; project: string; text: string; at: number; /** How it said it stands, if it did. */ status?: string }
 /** What the user decided. how: yes, no or their own words. */
 export interface Decision { text: string; how: "yes" | "no" | "words"; words?: string; at: number; session: string; name: string }
-export interface Open { text: string; /** Whom it waits for: "me" is the user. */ waits: string; session: string; name: string; since: number; chat?: string; /** Of an item on the board. */ id?: string }
+export interface Open { text: string; /** Whom it waits for: "me" is the user. */ waits: string; session: string; name: string; since: number; /** When something was last written about it. */ last?: number; chat?: string; /** Of an item on the board. */ id?: string }
 
 export type State = "done" | "open" | "waits";
 export interface Matter {

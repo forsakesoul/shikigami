@@ -64,6 +64,13 @@ test("a draft is kept, the user's answer goes beside it, and the chat stays cove
   expect(desk.db.query("select * from local where k like 'alert:%'").all()).toEqual([]);
 });
 
+test("a request for a decision is shown as left to the user", async () => {
+  answer = { reply: "Yes, go ahead", why: "", decide: true };
+  write(row(1, "Can we take the old one down?"));
+  await round(3);
+  expect(rows()).toMatchObject([{ draft: null, refused: false, why: expect.stringContaining("nswer") }]);
+});
+
 test("an answer that comes before the draft still counts, also when both are the same", async () => {
   answer = null;
   write(row(1, "Is login back?"));
@@ -117,7 +124,7 @@ test("the tab shows both answers; only a confirmed question ends the trial, and 
   write(row(1, "Is login back?"));
   await round(2);
   const links = (d: Desk, panel?: Panel) => ({ icon: () => undefined, pane: () => undefined, names: new Map<string, string>(), panel, trials: d.trials.list(5) });
-  const show = (panel?: Panel) => screen(main.status(), "zh", links(main), [{ s: desk.status(), links: links(desk, panel) }]);
+  const show = (panel?: Panel) => screen(main.status(), "zh", links(main), [{ s: desk.status(), links: links(desk, panel), app: "wechat" }]);
   const text = show().text;
   for (const part of ["试写中：只写草稿，不会发出去", "[正式代答]", "对方: Is login back?", "式神: Yes, it is back", "你: (还没回)"]) expect(text).toContain(part);
   expect(text.split("━━ 微信 ━━")[0]).toContain("[试写]"); // Lark is not in the trial

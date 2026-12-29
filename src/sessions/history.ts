@@ -120,6 +120,7 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
     if (!byHand(o)) return;
     into.typed++;
     into.denied = undefined; // they know, and said what they think
+    into.stood = undefined;
     if (said) {
       into.text.push(said);
       const text = sentence(said);
@@ -138,6 +139,7 @@ function codexLine(line: Buffer, into: Found): void {
     // What Codex tells the model about the machine and the project also comes as the user's.
     if (m.role === "user" && said !== "" && !/^(<|# AGENTS\.md)/.test(said)) {
       into.typed++;
+      into.stood = undefined;
       const text = sentence(said);
       if (text) { into.first ??= oneLine(text); (into.now ??= {}).prompt = { text, at: at || 0 }; }
     } else if (m.role === "assistant") { into.replies++; statusIn(said, at || 0, into); } else return;

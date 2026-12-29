@@ -60,8 +60,13 @@ try {
   for (const [k, v] of Object.entries(shared)) setUser(k, v);
 
   line("self.jsonl", "oc_self0001", "ou_owner0001", "Me", "a note");
+  // Without Lark first, then Lark is connected.
+  check("prepare", run("lark", "oncall", "prepare").status === 0);
+  await until("the receiver runs without Lark", () => !!local("lastPoll") && serving().some((p) => p.ProcessId === local<number>("pid")), 60_000);
+  check("no account and no fault", !local("plan") && !local("error"));
+  const alone = local<number>("pid"), installed = Date.now();
   check("install", run("lark", "oncall", "install").status === 0);
-  await until("the receiver looks for messages", () => !!local("lastPoll") || !!local("heartbeat"), 60_000);
+  await until("the receiver looks for messages", () => { const pid = local<number>("pid"); return !!pid && pid !== alone && serving().some((p) => p.ProcessId === pid) && local<number>("lastPoll")! > installed; }, 60_000);
   const first = serving();
   check("one receiver", first.length === 1);
   check("started by the service", processes().some((p) => p.Name === "shikigami-service.exe" && p.ProcessId === first[0]!.ParentProcessId));

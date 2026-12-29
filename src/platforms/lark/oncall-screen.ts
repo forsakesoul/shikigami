@@ -1,5 +1,5 @@
 // What the on-call tab shows: the service works through Lark and would otherwise leave an empty terminal.
-import { localeOf } from "../../i18n.ts";
+import { APPS, localeOf, type ChatApp } from "../../i18n.ts";
 import { version } from "../../../package.json";
 import type { Desk } from "./oncall.ts";
 import type { Trial } from "./oncall-trial.ts";
@@ -80,25 +80,27 @@ export interface Links {
   panel?: Panel;
   /** The latest drafts of a trial. */
   trials?: Trial[];
+  /** Lark was never connected: only what waits for the user is shown here, and the other apps below. */
+  bare?: boolean;
 }
 
 /** `more`: the other chat apps, each with its own coverage below that of Lark. */
-export function screen(s: Status, lang: Locale, links: Links, more: { s: Status; links: Links }[] = []): { text: string; buttons: Button[] } {
+export function screen(s: Status, lang: Locale, links: Links, more: { s: Status; links: Links; app: Exclude<ChatApp, "lark"> }[] = []): { text: string; buttons: Button[] } {
   const w = words[lang], c = copy[lang];
   const lines = [
     w.title + "  v" + version, // the running one, which an upgrade may not have replaced yet
     (s.error ? "🔴 " + c.error + ": " + safe(String(s.error)) : "🟢 " + w.ok) + (typeof s.started === "number" ? " · " + w.since + " " + time(s.started, lang) : ""),
   ];
   const buttons: Button[] = [];
-  for (const [i, part] of [{ s, links }, ...more].entries()) {
-    const app = i === 0 ? undefined : "wechat";
-    if (more.length > 0) lines.push("", "━━ " + (app ? w.wechat : w.lark) + " ━━");
+  for (const part of [{ s, links, app: undefined }, ...more]) {
+    const app = part.app;
+    if (more.length > 0 && !part.links.bare) lines.push("", "━━ " + APPS[app ?? "lark"][lang] + " ━━");
     if (app && part.s.error) lines.push("🔴 " + c.error + ": " + safe(String(part.s.error)));
     const at = lines.length, made = section(part.s, lang, part.links, app);
     lines.push(...made.lines);
     buttons.push(...made.buttons.map((b) => ({ ...b, line: b.line + at })));
   }
-  lines.push("", ...w.hint.split("\n"));
+  if (!links.bare) lines.push("", ...w.hint.split("\n")); // it is about Lark
   return { text: lines.join("\n"), buttons };
 }
 
@@ -107,7 +109,7 @@ const whole = (text: string) => text.split("\n").flatMap((l) => l.match(/.{1,100
 const time = (at: number, lang: Locale) => new Date(at).toLocaleString(lang, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** What one chat app covers. WeChat has no "cover all" and no link that opens a chat. */
-function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines: string[]; buttons: Button[] } {
+function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "lark">): { lines: string[]; buttons: Button[] } {
   const w = words[lang], c = copy[lang], { names } = links;
   const lines: string[] = [], buttons: Button[] = [];
   type To = [string, Target | undefined][];
@@ -186,6 +188,15 @@ function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines
     for (const x of m.last) lines.push("    " + time(x.at, lang) + "  " + safe(x.text).slice(0, 60) + (x.text.length > 60 ? "…" : ""));
   }
   if (s.asks.length > 0 || s.reads.length > 0 || s.mandates.length > 0) lines.push("");
+  if (links.bare) {
+    const panel = links.panel, h = freeWords[lang];
+    if (panel?.kind === "ask") {
+      lines.push(...(panel.then.do === "free" ? [h.confirm] : whole(panel.name)));
+      put("  ", [[w.yes, act(panel.then)], [w.no, act({ do: "close" })]]);
+    }
+    put(h.title, [s.free ? [h.off, act({ do: "free", on: false })] : [h.on, act({ do: "ask", name: "", then: { do: "free", on: true } })]]);
+    return { lines, buttons };
+  }
   const v = s.coverage;
   // One line per reply: only the last thing that happened to it.
   const runs = new Set<string>();
@@ -400,16 +411,16 @@ export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): vo
         looked = Date.now();
         const seen = (await desk.details(desk.status())).coverage.separate;
         for (const x of seen) if (x.name) names.set(x.chat, x.name);
-        for (const chat of [...seen.map((x) => x.chat), ...Object.keys(desk.plan().targets)]) await desk.place(chat);
+        for (const chat of [...seen.map((x) => x.chat), ...Object.keys(desk.plan()?.targets ?? {})]) await desk.place(chat);
       }
       for (const d of [desk, ...desk.others]) for (const r of d.rooms()) names.set(r.target.chat, r.target.name);
       for (const x of s.coverage.separate) x.name ||= names.get(x.chat) ?? "";
       const tabs = readTabs(env);
       const linksOf = (d: Desk): Links => { panels.set(d, fresh(panels.get(d))); return { icon: (owner) => tabIcon(tabs[owner]), pane: (owner) => tabs[owner]?.block, again: (owner) => reopenable(tabs[owner]), names,
-        target: (chat) => { const p = d.plan(); return p.exceptions?.[chat] ?? p.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target; },
-        trust: (chat) => d.trustOf(chat), paused: d.get<Paused | null>("paused"), held: pausedChats(d), panel: panels.get(d), trials: d.trial() ? d.trials.list(5) : undefined }; };
+        target: (chat) => { const p = d.plan() as ReturnType<Desk["plan"]> | null; return p?.exceptions?.[chat] ?? p?.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target; },
+        trust: (chat) => d.trustOf(chat), paused: d.get<Paused | null>("paused"), held: pausedChats(d), panel: panels.get(d), trials: d.trial() ? d.trials.list(5) : undefined, bare: d === desk && !d.plan() }; };
       // One without a plan has not reached its app yet.
-      now = screen(s, lang, linksOf(desk), desk.others.filter((d) => d.plan()).map((d) => ({ s: d.status(), links: linksOf(d) })));
+      now = screen(s, lang, linksOf(desk), desk.others.filter((d) => d.plan()).flatMap((d) => (d.app === "lark" ? [] : [{ s: d.status(), links: linksOf(d), app: d.app }])));
       paint();
     } catch { /* the service matters, not its screen */ }
   };

@@ -1,0 +1,53 @@
+name: The built program on every system
+# The release builds these only once the tag exists. A new Bun or another build option shows here first.
+on:
+  pull_request:
+    paths: [".github/workflows/**"]
+  workflow_dispatch:
+concurrency:
+  group: built-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  built:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: darwin-arm64 }
+          - { runner: macos-15-intel, target: darwin-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: ubuntu-24.04, target: linux-x64 }
+          - { runner: windows-latest, target: windows-x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # The other systems run all tests elsewhere: ci.yml and mac.yml.
+      - if: matrix.target == 'darwin-arm64'
+        run: bun test
+      - run: bun build --compile --minify --trim --target=bun-${{ matrix.target }} src/cli.ts --outfile shikigami
+      - if: runner.os == 'macOS'
+        run: codesign --force -s - shikigami && codesign --verify shikigami
+      - name: Run it
+        run: |
+          export HOME="$RUNNER_TEMP/home" SHIKIGAMI_HOME="$RUNNER_TEMP/home/s" OCS_HOME="$RUNNER_TEMP/home/o" SHIKIGAMI_NO_UPDATE_CHECK=1 SHIKIGAMI_LANG=en
+          mkdir -p "$HOME"
+          run=./shikigami; [ -f "$run" ] || run=./shikigami.exe
+          gzip -6 -c "$run" | wc -c
+          test "$("$run" --version | tr -d '\r')" = "shikigami $(jq -r .version package.json)"
+          "$run" help
+          "$run" lark oncall status | grep '"mode":"standby"'
+          "$run" lark party list --json
+          echo '{"id":1,"do":"hello","protocol":1}' | "$run" lark oncall app | grep '"protocol":1'
+      - if: runner.os != 'Windows'
+        run: sh test/install.sh "$PWD/shikigami"

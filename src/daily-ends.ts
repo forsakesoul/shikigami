@@ -33,14 +33,15 @@ export function close(l: Ledger, e: Omit<End, "over">, from = e.at): boolean {
   return l.db.transaction(() => {
     const r = l.db.query("select * from ends where id=?").get(e.id) as Row | null;
     if (r && (r.at >= from || (r.over === 1 && r.at >= e.at))) return false;
-    save(l, { ...e, over: true });
+    save(l, { ...e, over: true, same: e.same ?? (r?.same || undefined) });
     return true;
   }).immediate();
 }
 /** The user says that something is over, or that it is not. False: there is no such thing. */
 export function mark(l: Ledger, id: string, over: boolean, at: number): boolean {
   if (!l.reports().some((r) => r.matters.some((m) => rootOf(m) === id) || r.open.some((x) => keyOf(x) === id))) return false;
-  save(l, { id, over, at, by: "user", source: "", why: "" });
+  const same = ends(l).get(id)?.same; // which matter it is does not change
+  save(l, { id, over, at, by: "user", source: "", why: "", ...(same ? { same } : {}) });
   return true;
 }
 /** Changes whenever a look at the reports would show something else. */
@@ -54,8 +55,11 @@ export function revision(l: Ledger): string {
 export type Standing = { state: "done"; end?: End } | { state: "open" | "waits"; quiet: boolean; last: number };
 /** How everything stands, by all the reports there are from a day on. */
 export function standings(l: Ledger, now: number, from = ""): { of: (m: Matter) => Standing; item: (x: Open) => Standing } {
-  const all = ends(l), chains = new Map<string, Matter[]>();
-  for (const r of l.reports(from)) for (const m of r.matters) chains.set(rootOf(m), [...(chains.get(rootOf(m)) ?? []), m]);
+  const all = ends(l), chains = new Map<string, Matter[]>(), moved = new Map<string, number>();
+  for (const r of l.reports(from)) {
+    for (const m of r.matters) chains.set(rootOf(m), [...(chains.get(rootOf(m)) ?? []), m]);
+    for (const x of r.open) moved.set(keyOf(x), Math.max(moved.get(keyOf(x)) ?? 0, x.since, x.last ?? 0));
+  }
   const open = (state: "open" | "waits", waits: string | undefined, last: number): Standing => ({ state, last, quiet: waits !== "me" && now - last >= QUIET });
   return {
     of(m) {
@@ -69,7 +73,7 @@ export function standings(l: Ledger, now: number, from = ""): { of: (m: Matter) 
     },
     item(x) {
       const e = all.get(keyOf(x));
-      return e?.over ? { state: "done", end: e } : open(x.waits === "" ? "open" : "waits", x.waits, Math.max(x.since, e?.at ?? 0));
+      return e?.over ? { state: "done", end: e } : open(x.waits === "" ? "open" : "waits", x.waits, Math.max(x.since, x.last ?? 0, moved.get(keyOf(x)) ?? 0, e?.at ?? 0));
     },
   };
 }
@@ -167,7 +171,7 @@ export function question(open: readonly Loose[], proofs: readonly Proof[], lang:
     "Now: " + stamp(now) + "\nOpen:\n" + open.map((x, i) => JSON.stringify({ n: i + 1, title: x.m.title, was: x.m.outcome, ...(x.m.name ? { with: cut(x.m.name, 40) } : {}), ...(x.m.waits ? { waits: x.m.waits } : {}), ...(x.m.session ? { session: place(x.m.session) } : {}), ...(x.m.chat ? { chat: place(x.m.chat) } : {}), seen: stamp(x.m.to) })).join("\n") +
     "\nLines:\n" + proofs.map((p, i) => JSON.stringify({ n: i + 1, at: stamp(p.at), from: p.by === "report" ? "later report" : p.by === "board" ? "ticked off" : p.by, name: cut(p.source, 60), ...(p.session ? { session: place(p.session) } : {}), ...(p.chat ? { chat: place(p.chat) } : {}), ...(p.state ? { status: p.state } : {}), text: cut(p.text) })).join("\n");
 }
-/** Takes only what points at a matter and at a line that is not older than it. */
+/** Takes only what points at a matter and at a line that is not older than what was last seen of it. */
 export function take(text: string, open: readonly Loose[], proofs: readonly Proof[]): { x: Loose; p: Proof; why: string }[] | null {
   let got: { over?: unknown };
   try { got = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as typeof got; } catch { return null; }
@@ -175,7 +179,7 @@ export function take(text: string, open: readonly Loose[], proofs: readonly Proo
   const seen = new Set<string>();
   return (got.over as unknown[]).flatMap((raw) => {
     const o = (raw ?? {}) as Record<string, unknown>, x = Number.isInteger(o.open) ? open[(o.open as number) - 1] : undefined, p = Number.isInteger(o.line) ? proofs[(o.line as number) - 1] : undefined;
-    if (!x || !p || seen.has(x.root) || p.at < x.m.from || (p.life === true) !== x.m.life) return [];
+    if (!x || !p || seen.has(x.root) || p.at < x.m.to || (p.life === true) !== x.m.life) return [];
     // What a session says of itself while something waits for the user or is blocked is no end.
     if (p.by === "session" && p.state !== undefined && p.state !== "done") return [];
     seen.add(x.root);
@@ -195,20 +199,29 @@ export async function check(d: Deps, deep: boolean, signal: AbortSignal): Promis
   const from = Math.min(...all.map((x) => x.m.from)), since = deep ? from : Math.max(from, last - HOUR);
   const proofs = [...(await d.proofs(all, since, deep, signal)), ...told(l, since, new Set(all.map((x) => x.root)))].filter((p) => p.at >= since && p.at <= now);
   if (signal.aborted) return "stopped";
+  // When the daily look last came to each matter. One it had no room for keeps its turn, and is first the next time.
+  const was = JSON.parse(l.mark("looked") ?? "{}") as Record<string, number>, looked: Record<string, number> = Object.fromEntries(all.flatMap((x) => (was[x.root] ? [[x.root, was[x.root]!]] : [])));
+  const linesOf = (life: boolean) => proofs.filter((p) => (p.life === true) === life), place = (x: Loose) => x.m.session + "\n" + x.m.chat;
+  // One that was asked about before is worth it again once something was said that may be about it.
+  const due = (x: Loose, lines: readonly Proof[]) => { const t = deep ? looked[x.root] ?? 0 : last, g = grams(x.m.title); return x.m.to > t || lines.some((p) => p.at > t && ((p.chat !== undefined && p.chat === x.m.chat) || shared(g, gramsOf(p)) >= 2)); };
+  // Only work ends between the daily looks: nothing tells of private life there.
+  const turn = [false, ...(deep ? [true] : [])].flatMap((life) => { const lines = linesOf(life); return lines.length === 0 ? [] : all.filter((x) => x.m.life === life && due(x, lines)); }).sort((a, b) => (deep ? (looked[a.root] ?? 0) - (looked[b.root] ?? 0) : 0) || b.m.to - a.m.to);
+  const picked: Record<"work" | "life", Loose[]> = { work: [], life: [] }, most = deep ? ROUNDS : 1;
+  for (const x of turn) {
+    const list = picked[x.m.life ? "life" : "work"], asks = (n: number) => Math.ceil(n / EACH);
+    if (list.length % EACH !== 0 || asks(picked.work.length) + asks(picked.life.length) < most) list.push(x);
+  }
   for (const life of [false, true]) {
-    const lines = proofs.filter((p) => (p.life === true) === life), place = (x: Loose) => x.m.session + "\n" + x.m.chat;
-    // One that was asked about before is worth it again once something was said that may be about it.
-    const fresh = lines.filter((p) => p.at > last), about = (x: Loose) => { const g = grams(x.m.title); return fresh.some((p) => (p.chat !== undefined && p.chat === x.m.chat) || shared(g, gramsOf(p)) >= 2); };
-    const mine = all.filter((x) => x.m.life === life && (x.m.to > last || about(x))).reverse().slice(0, EACH * (deep ? ROUNDS : 1)).sort((a, b) => (place(a) < place(b) ? -1 : place(a) > place(b) ? 1 : a.m.to - b.m.to));
-    if (lines.length === 0) continue;
+    const lines = linesOf(life), mine = picked[life ? "life" : "work"].sort((a, b) => (place(a) < place(b) ? -1 : place(a) > place(b) ? 1 : a.m.to - b.m.to));
     for (let i = 0; i < mine.length; i += EACH) {
-      const open = mine.slice(i, i + EACH), chosen = choose(open, lines);
-      if (chosen.length === 0) continue;
+      const open = mine.slice(i, i + EACH), chosen = choose(open, lines), seen = () => { if (deep) { for (const x of open) looked[x.root] = now; l.setMark("looked", JSON.stringify(looked)); } };
+      if (chosen.length === 0) { seen(); continue; }
       const answer = await d.ask(question(open, chosen, d.lang(), now), SCHEMA, signal);
       if (signal.aborted) return "stopped";
       const got = answer.ok ? take(answer.text, open, chosen) : null;
       if (got === null) return "trouble";
       for (const { x, p, why } of got) close(l, { id: x.root, at: Math.max(p.at, x.m.to), by: p.by, source: flat(p.source, 60), why, ...(p.same ? { same: p.same } : {}) }, p.at);
+      seen();
     }
   }
   l.setMark("checked", String(now));
@@ -225,12 +238,20 @@ export function worth(d: Deps): "deep" | "new" | undefined {
   return Math.max(0, d.ticked?.() ?? 0, ...at) > last ? "new" : undefined;
 }
 
-/** A report that is made anew says things in other words. What the user said of one of them stays with it, where only one can be meant. */
+/** A report that is made anew says things in other words. What was said of one of them stays with it, where only one can be
+ * meant: the same place alone is not enough, it has to begin with the same message or speak of the same. */
 export function carry(l: Ledger, old: Report | undefined, fresh: Matter[]): void {
-  if (!old) return;
-  const said = ends(l), here = new Set(fresh.map((m) => m.id)), lost = old.matters.filter((m) => m.first === undefined && said.has(m.id) && !here.has(m.id)), place = (m: Matter) => m.chat + "\n" + m.session;
-  for (const m of lost) {
-    const to = fresh.filter((x) => place(x) === place(m) && x.first === undefined && !old.matters.some((o) => o.id === x.id));
-    if (to.length === 1 && lost.filter((x) => place(x) === place(m)).length === 1 && old.matters.filter((x) => place(x) === place(m)).length === 1) to[0]!.id = m.id;
+  const said = ends(l), place = (m: Matter) => m.chat + "\n" + m.session;
+  if (old) {
+    const here = new Set(fresh.map(rootOf)), lost = old.matters.filter((m) => said.has(rootOf(m)) && !here.has(rootOf(m)));
+    const one = (a: Matter, b: Matter) => place(a) === place(b) && ((a.chat !== "" && a.from === b.from) || alike(a.title + " " + a.outcome, b.title + " " + b.outcome));
+    for (const m of lost) {
+      const to = fresh.filter((x) => x.first === undefined && !old.matters.some((o) => o.id === x.id) && one(m, x));
+      if (to.length !== 1 || old.matters.filter((x) => one(x, to[0]!)).length !== 1) continue;
+      to[0]!.id = m.id;
+      if (m.first) to[0]!.first = m.first;
+    }
   }
+  // The user said that it is not over, and knew all this when they did.
+  for (const m of fresh) { const e = said.get(rootOf(m)); if (m.state === "done" && e && !e.over && m.to <= e.at) m.state = "open"; }
 }

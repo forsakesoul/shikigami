@@ -85,6 +85,7 @@ jobs:
           sha256sum -c "shikigami-$TARGET.tar.gz.sha256"
       - if: matrix.reuse == ''
         uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
       - if: matrix.reuse == ''
         run: bun install --frozen-lockfile --ignore-scripts
       - if: matrix.reuse == '' && matrix.target == 'linux-x64'
@@ -93,7 +94,7 @@ jobs:
         run: bun test
       - if: matrix.reuse == ''
         run: |
-          bun build --compile --minify --target=bun-${{ matrix.target }} src/cli.ts --outfile shikigami
+          bun build --compile --minify --trim --target=bun-${{ matrix.target }} src/cli.ts --outfile shikigami
           if [ "$(uname)" = Darwin ]; then
             codesign --force -s - shikigami
             codesign --verify shikigami
@@ -123,12 +124,13 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/setup-go@v5
         with: { go-version-file: windows/service/go.mod, cache: false }
       - run: go build -trimpath -ldflags "-H windowsgui -s -w" -o ../../shikigami-service.exe .
         working-directory: windows/service
-      - run: bun build --compile --minify --target=bun-windows-x64 src/cli.ts --outfile shikigami.exe
+      - run: bun build --compile --minify --trim --target=bun-windows-x64 src/cli.ts --outfile shikigami.exe
       - run: bun build --compile test/fixtures/lark-native.ts --outfile lark-cli.exe
       - name: Check native Windows state migration and CLI
         shell: pwsh
@@ -197,6 +199,7 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun test
       - env:

@@ -15,7 +15,7 @@ import { selfCommand } from "../../idle.ts";
 import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
-import { localeOf } from "../../i18n.ts";
+import { CHAT_APPS, chatApp, localeOf } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
@@ -184,7 +184,7 @@ export class AppSession {
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
         case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale) };
-        case "find": return { id, ok: { items: await this.find(m.app === "wechat" ? "wechat" : "lark", m.scope === "group" ? "group" : "person", text(m.query)) } };
+        case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "act": {
           const got = await this.act(m.act);
           return got === undefined ? { id, ok: {} } : "question" in got ? { id, ask: got } : { id, ok: got };
@@ -337,7 +337,7 @@ export class AppSession {
     const a = (raw ?? {}) as Record<string, unknown>;
     const verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
     if (verb === undefined) return Promise.reject(new Refused("unknown"));
-    const wish: Wish = { do: verb, id: text(a.id), app: a.app === "wechat" ? "wechat" : "lark", tag: text(a.tag, 16).trim(), rule: text(a.rule), person: text(a.person) };
+    const wish: Wish = { do: verb, id: text(a.id), app: chatApp(a.app), tag: text(a.tag, 16).trim(), rule: text(a.rule), person: text(a.person) };
     // Opening something takes long and does not wait for the switches.
     if (verb === "chat" || verb === "session") return this.open(wish);
     if (verb === "open") return this.resume(wish.id);
@@ -935,7 +935,7 @@ function real(path: string): string {
 export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo().homedir): boolean {
   if (!env.SHIKIGAMI_HOME || !env.OCS_HOME) return false;
   const own = [mine, homedir()].flatMap((h) => [join(h, ".shikigami"), join(h, ".ocs")]).map(real);
-  const used = [home(), join(home(), "desk.sqlite"), join(home(), "wechat", "desk.sqlite"), ocsHome(env), join(ocsHome(env), "lark", "state.json"), join(ocsHome(env), "wechat", "state.json")].map(real);
+  const used = [home(), ocsHome(env), ...CHAT_APPS.flatMap((a) => [join(home(), a === "lark" ? "" : a, "desk.sqlite"), join(ocsHome(env), a, "state.json")])].map(real);
   return used.every((u) => own.every((o) => u !== o && !u.startsWith(o + "/")));
 }
 

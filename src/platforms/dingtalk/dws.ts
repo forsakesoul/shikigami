@@ -22,7 +22,7 @@ export function dwsPath(env: NodeJS.ProcessEnv = process.env, configured?: strin
   return null;
 }
 
-function childEnv(bin: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function childEnv(bin: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const dirs = [...(env.PATH ?? "").split(delimiter), dirname(bin), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
   // No skill install prompts or update checks from a background poller.
   return { ...env, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter), DWS_NO_SKILLS: env.DWS_NO_SKILLS ?? "1" };

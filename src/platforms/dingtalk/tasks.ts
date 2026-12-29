@@ -6,7 +6,7 @@
 // - there are no followers: addFollowers only logs.
 // Writes use dws' atomic commands, which need no interactive confirmation.
 import type { Config } from "../../policy.ts";
-import { outgoing } from "../../mark.ts";
+import { isMarked, outgoing } from "../../mark.ts";
 import { TaskNotFound, type Comment, type Message, type SendTarget, type Task, type TaskPlatform } from "../types.ts";
 import { DINGTALK_CAPABILITIES, DINGTALK_CHAT_RE, DINGTALK_USER_RE } from "./chat.ts";
 import { deepFind, dwsPath, dwsSync, listOf, parseDws } from "./dws.ts";
@@ -99,7 +99,7 @@ export class DingTalkTasks implements TaskPlatform {
   sendText(to: SendTarget, text: string, key: string) {
     const target = "chat" in to ? ["--conversation-id", to.chat] : ["--user", to.user];
     // What goes to one person is a notice to the user themselves.
-    this.call(["chat", "message", "send", ...target, "--content", "chat" in to ? outgoing(text, { chat: to.chat }) : text, "--idempotency-key", key]);
+    this.call(["chat", "message", "send", ...target, "--content", "chat" in to ? outgoing(text, { chat: to.chat }) : text, "--ai-tag=" + isMarked("chat" in to ? { chat: to.chat } : {}), "--idempotency-key", key]);
   }
 
   listChat(chat: string, since: string): Message[] {

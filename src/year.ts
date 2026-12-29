@@ -52,7 +52,7 @@ export function yearOf(l: Ledger, year: number, now: number, same: (who: string)
       if (at.of(m).state !== "done") continue;
       // Two days may tell of one matter without knowing it.
       let id = rootOf(m);
-      for (let i = 0, next = later.get(id); next?.over && next.same && i < 5; i++, next = later.get(id)) id = next.same;
+      for (const gone = new Set([id]); ;) { const next = later.get(id); if (!next?.over || !next.same || gone.has(next.same)) break; gone.add(id = next.same); }
       const on = matters.get(id) ?? new Set<string>();
       matters.set(id, on);
       for (const p of [...(m.group ? [] : [{ who: m.who, name: m.name }]), ...m.others]) if (p.who !== "" && work(p.who)) { const k = same(p.who); on.add(k); if (p.name) names.set(k, p.name); }

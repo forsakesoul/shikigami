@@ -338,8 +338,8 @@ export class WechatDesk extends Desk {
       return (await this.api.open()) ? setup[lang].wechatOpening : undefined;
     }
     if (!running) return undefined;
-    const owner = main.plan()?.owner;
-    if (owner && !this.get("asked-login") && Date.now() - Math.max(since, this.get<number>("opened") ?? 0) > LOGIN_MS) {
+    const owner = main.me();
+    if (!this.get("asked-login") && Date.now() - Math.max(since, this.get<number>("opened") ?? 0) > LOGIN_MS) {
       this.set("asked-login", true);
       main.set("alert:wechat:login", { text: setup[lang].wechatLogin, name: APPS.wechat[lang], id: randomUUID(), owner });
     }
@@ -358,7 +358,7 @@ export class WechatDesk extends Desk {
     if (request.action === "start" && request.scope === "all") { this.coverAll(); return this.status(); }
     return super.command(text);
   }
-  /** One round. Alerts go to the user through Lark, like those of the Lark receiver. */
+  /** One round. Alerts go to the user like those of Lark: through the main desk. */
   async round(main: Desk): Promise<void> {
     this.set("heartbeat", Date.now());
     try {
@@ -388,9 +388,9 @@ export class WechatDesk extends Desk {
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
-      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.plan()?.owner;
+      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (owner && !settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);

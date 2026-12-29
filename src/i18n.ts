@@ -33,10 +33,15 @@ export type PromptLocale = "en" | "zh";
 export const promptLocale = (lang: Locale): PromptLocale => (lang === "zh" ? "zh" : "en");
 
 /** What the chat apps are called. */
-export const APPS: Record<"lark" | "wechat", Record<Locale, string>> = {
+export const APPS = {
   lark: { en: "Lark", zh: "飞书", ja: "Lark", es: "Lark" },
   wechat: { en: "WeChat", zh: "微信", ja: "WeChat", es: "WeChat" },
-};
+} satisfies Record<string, Record<Locale, string>>;
+/** The chat apps that on-call can answer in. One more starts here; the type check then names what else it needs. */
+export type ChatApp = keyof typeof APPS;
+export const CHAT_APPS = Object.keys(APPS) as ChatApp[];
+/** The app somebody named; what is not known counts as Lark, as it did when there was nothing else. */
+export const chatApp = (x: unknown): ChatApp => CHAT_APPS.find((a) => a === x) ?? "lark";
 
 /** The language on-call last heard from its user, or the one of this computer. */
 export const localeOf = (saved: unknown): Locale => LOCALES.find((l) => l === saved) ?? detectLang();

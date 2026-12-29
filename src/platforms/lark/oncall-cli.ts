@@ -30,47 +30,61 @@ import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
-import { endTask, installTask, removeTask, serviceRecord } from "./oncall-task.ts";
+import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
 import type { PartyActions } from "./oncall-absent.ts";
-import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
+import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 
-const withWechat = (desk: Desk) => {
-  const wechat = wechatDesk();
-  if (wechat) { wechat.main = desk; desk.others.push(wechat); }
-  return desk;
-};
 /** Ends the receiver on Windows and waits until it is gone. The task that would start it again was ended before. */
 async function ended(desk: Desk): Promise<boolean> {
   desk.set("generation", Date.now());
   for (let i = 0; i < 100 && receiverRunning(); i++) await Bun.sleep(100);
   return !receiverRunning();
 }
-/** `install` and `uninstall` on Windows. */
+/** `install`, `prepare` and `uninstall` on Windows. */
 async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
   if (op === "uninstall") {
     if (!serviceRecord(home())) return;
-    await desk.command("off");
+    await desk.standDown();
     endTask();
     if (!(await ended(desk)) || !removeTask(home())) throw Error(t.stuck);
     return;
+  }
+  if (op === "prepare") {
+    desk.prepare();
+    // One that is installed keeps its folder and its PATH.
+    if (serviceRecord(home())) { if (!receiverRunning()) startTask(); return console.log(t.prepared); }
   }
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
   const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
   if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
-  await desk.configure(drill);
+  if (op !== "prepare") await desk.configure(drill);
   installTask(home(), dir);
-  console.log(t.installed);
+  console.log(op === "prepare" ? t.prepared : t.installed);
 }
 const label = serviceLabel;
 const xml = (x: string) =>
   "<string>" +
   x.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") +
   "</string>";
+/** The file that starts on-call at login. Those installed long ago are compared with it, so it only changes on purpose (test/existing-users.test.ts). */
+export const loginItem = (argv: readonly string[], at: { cwd: string; path: string; /** Where on-call keeps its data. */ dir: string }): string =>
+  '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><!-- Shikigami oncall -->' +
+  "<key>Label</key>" + xml(label) +
+  "<key>ProgramArguments</key><array>" + argv.map(xml).join("") + "</array>" +
+  "<key>WorkingDirectory</key>" + xml(at.cwd) +
+  "<key>EnvironmentVariables</key><dict><key>PATH</key>" + xml(at.path) + "<key>SHIKIGAMI_HOME</key>" + xml(join(at.dir, "..")) +
+  "</dict><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>" +
+  "<key>StandardErrorPath</key>" + xml(join(at.dir, "error.log")) + "</dict></plist>";
+/** Where the service works when nobody chose a project: the App starts this in no folder of the user's. */
+export function preparedIn(cwd: string, home = homedir()): string {
+  const { dir } = projectOf(cwd);
+  return existsSync(join(dir, ".git")) ? dir : home;
+}
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -78,17 +92,17 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (["app", "serve", "supervise"].includes(args[0]!)) keepPlace();
   if (args[0] === "bar") {
     // Exit 1 hides it: on-call is not set up here.
-    const shown = existsSync(servicePlist()) ? bar(withWechat(new Desk(undefined, undefined, party)), linksWork()) : null;
+    const shown = existsSync(servicePlist()) ? bar(withApps(new Desk(undefined, undefined, party)), linksWork()) : null;
     if (shown === null) process.exitCode = 1;
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk));
-  const desk = withWechat(new Desk(undefined, undefined, party));
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk));
+  const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
     const serving = desk.serve();
-    for (const other of desk.others) if (other instanceof WechatDesk) void other.follow(desk);
+    followApps(desk);
     void followDouyin(desk);
     void followMail(desk);
     void followDates(desk);
@@ -141,8 +155,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   }
   if (!op || op === "status")
     return console.log(JSON.stringify(await desk.details()));
-  if (op === "install" || op === "uninstall") {
+  if (op === "install" || op === "uninstall" || op === "prepare") {
     if (!["darwin", "win32"].includes(process.platform)) throw Error(t.mac);
+    if (op === "prepare" && rest.length > 0) throw Error("prepare");
     if (rest.length !== 0 && (rest[0] !== "drill" || rest.length !== 4))
       throw Error("install [drill ou_peer oc_direct oc_group]");
     const drill = rest.length
@@ -168,7 +183,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       execFileSync("/bin/launchctl", a, { stdio: "pipe" });
     if (op === "uninstall") {
       if (!existsSync(plist)) return;
-      await desk.command("off");
+      await desk.standDown();
       desk.set("generation", Date.now());
       try {
         launch("bootout", domain + "/" + label);
@@ -185,7 +200,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       touchBar();
       return;
     }
-    await desk.configure(drill);
+    if (op === "prepare") {
+      // One that is installed keeps its file, with the folder and the PATH it was set up with.
+      desk.prepare();
+      if (existsSync(plist)) {
+        if (!receiverRunning()) try { launch("bootstrap", domain, plist); } catch { launch("kickstart", domain + "/" + label); }
+        return console.log(t.prepared);
+      }
+    } else await desk.configure(drill);
     const rex = [
       Bun.which("rex"),
       "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
@@ -196,32 +218,17 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "oncall",
       ...(rex ? ["supervise", rex] : ["serve"]),
     ];
-    const content =
-      '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><!-- Shikigami oncall -->' +
-      "<key>Label</key>" +
-      xml(label) +
-      "<key>ProgramArguments</key><array>" +
-      argv.map(xml).join("") +
-      "</array>" +
-      "<key>WorkingDirectory</key>" +
-      // Not a worktree, which goes when its branch is merged.
-      xml(projectOf(process.cwd()).dir) +
-      "<key>EnvironmentVariables</key><dict><key>PATH</key>" +
-      xml(process.env.PATH || "/usr/bin:/bin") +
-      "<key>SHIKIGAMI_HOME</key>" +
-      xml(join(home(), "..")) +
-      "</dict><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>" +
-      "<key>StandardErrorPath</key>" +
-      xml(join(home(), "error.log")) +
-      "</dict></plist>";
+    // Not a worktree, which goes when its branch is merged.
+    const content = loginItem(argv, { cwd: op === "prepare" ? preparedIn(process.cwd()) : projectOf(process.cwd()).dir, path: process.env.PATH || "/usr/bin:/bin", dir: home() });
     mkdirSync(dir, { recursive: true });
     writeFileSync(plist, content, { mode: 0o600 });
     try {
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(t.installed);
+    return console.log(op === "prepare" ? t.prepared : t.installed);
   }
+  if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);
@@ -262,7 +269,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
-    const other = hours === undefined && !flag("--user") && desk.plan() !== undefined && "to" in goesTo(desk, place, plain[0]!, about);
+    const other = hours === undefined && !flag("--user") && !!desk.plan() && "to" in goesTo(desk, place, plain[0]!, about);
     const why = instead(desk, owner, plain[0]!, { other, readOnly: flag("--read-only"), changes: flag("--changes"), single: flag("--single"), blocked: flag("--blocked"), final: final !== undefined, mandate: hours !== undefined });
     if (why) throw Error(why);
     if (hours !== undefined) {
