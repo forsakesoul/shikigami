@@ -11,6 +11,7 @@ import { cancel, followList, move, otherTimes } from "./followup.ts";
 import { amend, facts, again, forget, judge, noted, projectNames, projects, sameProject, setReview, setRule, setTag, start, stop, type Fact, type Rule } from "./know.ts";
 import { areaName, key, projectKey, type Part } from "./duty.ts";
 import { leftIn } from "./left.ts";
+import { endOwn } from "./own-leave.ts";
 import { dayKey, endLeave, leaves, plus, setLeave } from "./away.ts";
 
 const PANEL_MS = 2 * 60_000;
@@ -36,6 +37,8 @@ export type Act =
   | { do: "end"; id: string }
   /** Every session does what can be undone without asking, or no longer. */
   | { do: "free"; on: boolean }
+  /** The user's own leave ends now. */
+  | { do: "back" }
   /** People who decide for the user: agree to a suggestion (`at`: when it was made), or not; end a setting or take one person off it; high-risk matters too (`at`: when it was set). */
   | { do: "delegate"; key: string; at: number }
   | { do: "nodelegate"; key: string }
@@ -173,6 +176,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       if (act.on && (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined)) throw Error("Expired");
       letGo(desk, act.on, now);
       return undefined;
+    case "back": if (!endOwn(desk, now)) throw Error("Changed"); return undefined;
     case "delegate":
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined) throw Error("Expired");
       setDelegates(desk, act.key, act.at, now);
