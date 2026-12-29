@@ -1,6 +1,7 @@
 // Every Claude Code and Codex conversation on this Mac, to find one again (docs/sessions.md). The transcripts are only
 // read. What is needed from them is kept in a database beside them that never leaves this Mac: the list comes from
 // there, and only what was added to a transcript since the last look is read.
+import { createHash } from "node:crypto";
 import { constants, Database } from "bun:sqlite";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,6 +9,9 @@ import { basename, dirname, join } from "node:path";
 import { redact } from "../report.ts";
 
 export type Agent = "claude" | "codex";
+// OCS hashes Codex thread IDs. The first eight digits of a time-ordered UUID are not its address.
+export const codexAddress = (id: string) => "codex-" + createHash("sha256").update(id).digest("hex").slice(0, 8);
+
 export interface Past {
   id: string; agent: Agent; title: string;
   /** Where it was started; it can only be resumed there. */
@@ -156,6 +160,27 @@ function* lines(fd: number, from: number, to: number): Generator<{ line: Buffer;
   }
 }
 
+// A rollout can be hundreds of MB. Start at its tail and ignore the first partial line.
+function lastPermission(path: string): unknown {
+  const fd = openSync(path, "r");
+  try {
+    const size = statSync(path).size;
+    for (let bytes = TAIL; ; bytes *= 2) {
+      const from = Math.max(0, size - bytes);
+      let partial = from > 0, found = false, profile: unknown;
+      for (const { line } of lines(fd, from, size)) {
+        if (partial) { partial = false; continue; }
+        if (!line.subarray(0, 300).includes('"turn_context"')) continue;
+        const event = JSON.parse(line.toString("utf8"));
+        if (event.type !== "turn_context") continue;
+        found = true;
+        profile = event.payload?.active_permission_profile?.id;
+      }
+      if (found || !from) return profile;
+    }
+  } finally { closeSync(fd); }
+}
+
 export class History {
   private db: Database;
   constructor(private at: Roots = roots()) {
@@ -294,12 +319,29 @@ export class History {
 
   /** By its ID, the start of it, or its OCS address. */
   find(ref: string): Past[] {
-    const id = ref.trim().toLowerCase().replace(/^(claude|codex)-(?=[0-9a-f]{8})/, "");
+    const address = ref.trim().toLowerCase();
+    if (/^codex-[0-9a-f]{8}$/.test(address)) {
+      const ids = this.db.query("select id from sessions where agent='codex' and entry='cli'").all() as { id: string }[];
+      return ids.filter(r => codexAddress(r.id) === address).flatMap(r => this.find(r.id));
+    }
+    const id = address.replace(/^(claude|codex)-(?=[0-9a-f]{8})/, "");
     if (!/^[0-9a-f][0-9a-f-]{7,35}$/.test(id)) return [];
     const marks = this.marks();
     return (this.db.query("select * from sessions where id>=? and id<?").all(id, id + "~") as Row[]).map((r) => this.past(r, marks));
   }
   path(id: string): string | undefined { const p = (this.db.query("select path from sessions where id=?").get(id) as { path: string } | null)?.path; return p !== undefined && existsSync(p) ? p : undefined; }
+
+  /** A permission ID is not itself a CLI profile. Only use a matching local configuration. */
+  codexArgs(path: string): string[] {
+    let profile: unknown;
+    try { profile = lastPermission(path); } catch { return []; }
+    if (typeof profile !== "string" || !/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$/.test(profile)) return [];
+    try {
+      const config = Bun.TOML.parse(readFileSync(join(this.at.codex, profile + ".config.toml"), "utf8")) as { default_permissions?: unknown; permissions?: object };
+      if (config.default_permissions === profile && config.permissions && Object.hasOwn(config.permissions, profile)) return ["-p", profile];
+    } catch { /* Let Codex resolve the saved permissions in its base config. */ }
+    return [];
+  }
 
   private ends = new Map<string, { size: number; mtime: number; read: number; to: number; got: Found }>();
   private missed = new Map<string, number>();
@@ -311,9 +353,11 @@ export class History {
     if (hits.length === 0 && /^[0-9a-f]{8}[0-9a-f-]*$/.test(id) && now - (this.missed.get(id) ?? 0) >= LOOK_AGAIN) {
       if (this.missed.size > 1_000) this.missed.clear();
       this.missed.set(id, now);
-      this.glance(id);
+      this.glance(ref.startsWith("codex-") ? "" : id);
       hits = this.find(ref);
     }
+    // Older activity logs used UUID prefixes. Only fall back for display, never to open a group.
+    if (!hits.length && /^codex-[0-9a-f]{8}$/i.test(ref)) hits = this.find(id).filter(p => p.agent === "codex");
     const p = hits.length === 1 ? hits[0]! : undefined, path = p && this.path(p.id);
     if (!p || !path) return undefined;
     let end = this.ends.get(p.id);
