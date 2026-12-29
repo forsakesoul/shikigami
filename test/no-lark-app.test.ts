@@ -83,6 +83,7 @@ test("requests are answered and the free hand is given; what is about Lark is re
 
 test("Lark is connected with a click: first the sign-in, then the set-up", async () => {
   desk.prepare(); beat(); cover();
+  const own = process.env.SHIKIGAMI_HOME; // the preload's: without it the next test would find the user's
   process.env.SHIKIGAMI_HOME = tempDir("no-lark-app-home-");
   mkdirSync(join(process.env.SHIKIGAMI_HOME, "oncall"));
   try {
@@ -96,7 +97,7 @@ test("Lark is connected with a click: first the sign-in, then the set-up", async
     expect(script.indexOf("codesign --verify")).toBeGreaterThan(0);
     expect(script.indexOf("codesign --verify")).toBeLessThan(script.indexOf("install -m 755"));
     expect(spawnSync("sh", ["-n"], { input: script }).status).toBe(0);
-  } finally { delete process.env.SHIKIGAMI_HOME; }
+  } finally { process.env.SHIKIGAMI_HOME = own; }
   expect(desk.plan()).toBeFalsy();
   standing = [{ app: "lark", state: "ready" }];
   desk.configure = async () => { throw Error("Write yourself a message first"); };
