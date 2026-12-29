@@ -5,10 +5,10 @@ import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
   "0.84.0": {
-    en: "The on-call command is now shikigami oncall, and the old form still works. When on-call cannot answer, the chat hears nothing until the user decides, so do not count on a holding reply",
-    zh: "值班的命令改成 shikigami oncall，旧写法照样能用。值班答不了时不再回「我确认一下」，用户决定之前对方收不到消息，别以为已经有人应过",
-    ja: "当番のコマンドは shikigami oncall になりました。以前の書き方も使えます。当番が答えられないときは、ユーザーが決めるまで相手に何も送りません。返信済みと思わないでください",
-    es: "El comando de guardia es ahora shikigami oncall; el anterior sigue valiendo. Si la guardia no sabe responder, el chat no recibe nada hasta que el usuario decida: no cuentes con una respuesta de espera",
+    en: "On-call is now shikigami oncall; the old form still works. When it cannot answer, the chat hears nothing until the user decides",
+    zh: "值班的命令改成 shikigami oncall，旧写法照样能用。值班答不了时不再先应一声，用户决定之前对方收不到消息",
+    ja: "当番のコマンドは shikigami oncall に。以前の書き方も使えます。答えられないときは、ユーザーが決めるまで相手に何も送りません",
+    es: "La guardia es ahora shikigami oncall; el comando anterior sigue valiendo. Si no sabe responder, el chat no recibe nada hasta que el usuario decida",
   },
   "0.83.0": {
     en: "If the user wants Homebrew to keep Shikigami up to date, run shikigami upgrade --brew; settings and covered chats stay",
