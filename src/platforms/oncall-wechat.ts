@@ -19,7 +19,9 @@ import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
+import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
@@ -318,6 +320,11 @@ export class WechatDesk extends Desk {
     }
     return out;
   }
+  /** What the user typed themselves in the chats they named, for `style`. */
+  style(main: Desk): StyleSource {
+    const ours = new Set(this.ours());
+    return sideStyle(this, main, { isChat: (id) => WECHAT_CHAT_RE.test(id), ours: (m) => ours.has(print(m.content ?? "")), past: async (chat, since) => { const messages = await this.api.past(chat, 500); return { messages, complete: messages.length < 500 || messages.some((m) => (messageTime(m) ?? since) < since) }; } });
+  }
   override wake() { return withoutClosed(readState(process.env, WECHAT_CHAT)); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
@@ -442,6 +449,7 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
   if (op === "trusted") return trusted(desk, rest);
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
+  if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }
   if (op === "say") {
     const agreed = rest[2] === "--agreed";
     if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");

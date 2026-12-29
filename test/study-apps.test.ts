@@ -9,6 +9,9 @@ import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
 import type { TalkDesk } from "../src/platforms/oncall-side.ts";
 import { background, dutiesBeside, forget, know } from "../src/platforms/lark/know.ts";
+import { Ledger } from "../src/daily.ts";
+import { styleCommand } from "../src/platforms/lark/style.ts";
+import { dailyDeps } from "../src/platforms/oncall-daily.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -84,6 +87,28 @@ for (const app of ["dingtalk", "slack"] as const) {
     expect(background(main, new Set(["ou_x"]), Date.now(), "Warehouse")).not.toContain("Lin");
     main.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
     expect(dutiesBeside(main, app, "Shop")).not.toContain("owner:");
+  });
+  test(app + ": samples of the user's own words come from the people they named, and nobody else's chat is read", async () => {
+    start();
+    const now = Date.now(), run = () => styleCommand(["samples"], new Map([["direct", true]]), "en", process.env, side.style(main), new Set(), now);
+    expect(await run()).toMatchObject({ found: 0, chats: { direct: 0 } });
+    expect(asked).toEqual([]);
+    befriend(main, { key, chat, peer, name: "Lin" }, true);
+    const got = await run() as { samples: { context: string[]; reply: string[]; basis: string }[] };
+    expect(new Set(asked)).toEqual(new Set([chat]));
+    expect(got.samples.length).toBeGreaterThan(0);
+    expect(got.samples.every((s) => s.basis === "filtered" && s.context.length > 0)).toBeTrue();
+    await expect(styleCommand(["samples", "not a chat"], new Map(), "en", process.env, side.style(main), new Set(), now)).rejects.toThrow("shikigami " + app + " oncall style");
+  });
+  test(app + ": the daily report is made without Lark, and what sessions wait for there is in it", async () => {
+    start();
+    const deps = dailyDeps(main, new Ledger(":memory:"), { glance() {}, list: () => [], doing: () => undefined, statuses: () => [], path: () => undefined } as never), signal = new AbortController().signal, now = Date.now();
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    side.set("went", [{ id: "sent0001", chat, peer, name: "Lin", at: now - 1000 }]);
+    side.wake = () => ({ watches: [{ id: "m1", chat, owner: "claude-1a2b3c4d", created: now - 3_600_000, expires: now + 3_600_000, as: "user", p2p: true }] }) as never;
+    expect(await deps.sent(now - DAY, now, signal)).toMatchObject([{ app, chat, name: "Lin", agent: true }]);
+    const day = (await deps.gather(now - 3_600_000, now, signal))!;
+    expect(day.open).toMatchObject([{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
   });
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();

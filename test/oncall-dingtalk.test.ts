@@ -239,6 +239,16 @@ test("a group is covered by its name, and answered in the group", async () => {
   expect(w.map((x) => [x.chat, x.p2p])).toEqual([[TEAM, false]]);
 });
 
+test("a group that was answered is in the daily report, under the group's name", async () => {
+  await desk.command("cover group Team");
+  desk.setTrial(false);
+  const from = Date.now();
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  await rounds(4);
+  expect((await desk.said(main, from, Date.now())).map((w) => [w.where, w.direct, w.name, w.who, w.agent]).reverse()).toEqual([["Team", false, "Lin", "dingtalk:" + LIN, false], ["Team", false, "", "", true]]);
+  expect(desk.counted(main, from, Date.now())).toMatchObject([{ where: "Team", direct: false, who: "", name: "" }]);
+});
+
 test("a group is not covered while the user's own messages cannot be told", async () => {
   const usual = (desk.api as any).run;
   (desk.api as any).run = async (args: string[]) => (args[0] === "contact" ? ok({ result: args[2] === "get-self" ? { userId: ME, orgUserName: "Me" } : [] }) : usual(args));

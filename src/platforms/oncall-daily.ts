@@ -7,16 +7,16 @@ import { after, clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, 
 import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings, worth, type Loose, type Proof, type Standing } from "../daily-ends.ts";
 import { sessionAddress } from "../sessions/address.ts";
 import { History, projectOf } from "../sessions/history.ts";
-import { messageTime, readState } from "../wake.ts";
+import { messageTime } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
-import { finish, finished, items, lines, unfinish, type Line } from "./lark/board.ts";
+import { finish, finished, items, lines, nameBeside, unfinish, waits, type Line } from "./lark/board.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
 import type { DailyPage } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
-import { circleOf, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
+import { circleOf, HOME, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
 import { readSent, sentBy } from "./lark/sent-log.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { reviewAt, yearOf, type Used } from "../year.ts";
@@ -87,7 +87,7 @@ export function decisions(asks: readonly Ask[], from: number, to: number, nameOf
 export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owner: string) => string): Open[] {
   return list.flatMap((x) => {
     const text = clean(x.what, 80), to = x.own ? undefined : asks.find((a) => a.owner === x.owner && a.at === x.since)?.to;
-    if (text === "" || (x.chat !== undefined && !x.chat.startsWith("oc_"))) return [];
+    if (text === "" || (x.chat !== undefined && !x.chat.startsWith("oc_") && (x.app === undefined || HOME[x.app] !== "work"))) return [];
     // Once they have answered, it is the session's turn again.
     const waits = to ? to.people.map((p) => p.name).join(", ") : x.answered ? "" : x.waits ?? "";
     return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}), ...(x.own && x.id ? { id: x.id, last: x.at } : {}) }];
@@ -109,13 +109,13 @@ export function worked(history: History, from: number, to: number): Work[] {
 /** Who is at a chat now, for what was sent before sends said by whom. */
 function atChat(desk: Desk): Map<string, string> {
   const out = new Map<string, string>();
-  for (const w of readState().watches) out.set(w.chat, w.owner);
+  for (const w of waits(desk).watches) out.set(w.chat, w.owner);
   for (const m of desk.party?.members() ?? []) out.set(m.chat, m.owner);
   return out;
 }
 
 /** Whether something that was open beside the matters is over: ticked off on the board, or answered by the user or in the chat. */
-export function overOf(desk: Desk, x: Open, watches = readState().watches): { at: number; by: "board" | "answer" | "chat" } | undefined {
+export function overOf(desk: Desk, x: Open, watches: ReturnType<typeof waits>["watches"] = waits(desk).watches): { at: number; by: "board" | "answer" | "chat" } | undefined {
   const done = finished(desk).find((i) => (x.id ? i.id === x.id : i.owner === x.session && clean(i.what, 80) === x.text));
   if (done) return { at: done.over, by: "board" };
   if (x.id) return undefined;
@@ -141,7 +141,7 @@ export async function proofsOf(main: Desk, ledger: Ledger, history: Pick<History
   if (!chats) return out;
   const places = new Map<string, { from: number; name: string; life: boolean }>();
   for (const { m } of open) if (m.chat !== "") { const p = places.get(m.chat); places.set(m.chat, { from: Math.min(p?.from ?? m.from, m.from), name: m.where || m.name, life: m.life }); }
-  const read = reader ?? larkReader(main);
+  const read = reader ?? (main.plan() ? larkReader(main) : { read: async () => [] });
   for (const [chat, p] of places) {
     if (signal.aborted) return out;
     if (!chat.startsWith("oc_")) continue;
@@ -164,7 +164,7 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   const still = async (words: Word[]): Promise<Open[]> => {
     const names = new Map(words.map((w) => [w.chat, w.where || w.name]));
     for (const x of (await main.details(main.status())).coverage.separate) if (x.name) names.set(x.chat, x.name);
-    return opens(lines(main, { state: readState(), chat: (c) => names.get(c) ?? "", blocked: [] }, Date.now(), localeOf(main.get("locale"))).filter((x) => x.own || x.chat === undefined || names.get(x.chat)), openAsks(main), nameOf);
+    return opens(lines(main, { state: waits(main), chat: (c) => names.get(c) || nameBeside(main, c), blocked: [] }, Date.now(), localeOf(main.get("locale"))).filter((x) => x.own || x.chat === undefined || names.get(x.chat) || nameBeside(main, x.chat)), openAsks(main), nameOf);
   };
   const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
   return {
@@ -182,14 +182,14 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
       // An app that cannot be read just now, though on-call sent there: a day that is over waits for it a little. After that, and
       // where nothing is known of it, the rest is reported all the same.
       if (missing && Date.now() >= to && Date.now() - to < WAITS) return null;
-      const lark = await larkDay(main, from, to, signal);
+      const lark = main.plan() ? await larkDay(main, from, to, signal) : [];
       ledger.worked(worked(history, from, to));
       const asks = all(main), now = Date.now();
       const words = named([...lark, ...chats]);
       return { words, work: ledger.work(dayAt(from)), decided: decisions(asks, from, to, nameOf), open: now - to < DAY ? await still(words) : [] };
     },
     async sent(from, to, signal) {
-      const got = await larkSent(main, from, to, signal);
+      const got = main.plan() ? await larkSent(main, from, to, signal) : [];
       ledger.worked(worked(history, from, to));
       return named([...got, ...others().flatMap((d) => d.counted?.(main, from, to) ?? [])]);
     },
@@ -234,13 +234,13 @@ export async function dailyRound(d: Deps, first: string, state: { looked: number
   }
   return wait;
 }
-/** Runs beside the Lark receiver, which holds the service lock. */
+/** Runs beside the receiver, which holds the service lock; Lark or not. */
 export async function followDaily(main: Desk): Promise<void> {
   const over = new AbortController(), state: { looked: number; rest?: number } = { looked: 0 };
   let ledger: Ledger | undefined, deps: Deps | undefined;
   for (let next = Date.now() + MINUTE; !main.stopping; await Bun.sleep(5_000)) {
     // "Pause everything" holds for reading too.
-    if (Date.now() < next || !main.plan() || (main.get("paused") ?? null) !== null) continue;
+    if (Date.now() < next || !main.isSetUp() || (main.get("paused") ?? null) !== null) continue;
     try {
       ledger ??= new Ledger(dailyPath(process.env));
       deps ??= dailyDeps(main, ledger, new History());
