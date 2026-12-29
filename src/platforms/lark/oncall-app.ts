@@ -1,4 +1,4 @@
-// `shikigami lark oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
+// `shikigami oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import { randomUUID } from "node:crypto";
@@ -1110,7 +1110,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
   return used.every((u) => own.every((o) => u !== o && !u.startsWith(o + "/")));
 }
 
-/** `shikigami lark oncall app` */
+/** `shikigami oncall app` */
 export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed

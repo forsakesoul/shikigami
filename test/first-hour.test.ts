@@ -18,7 +18,7 @@ const run = (lang: Locale, ...args: string[]) => {
 test("without a configuration it says so, and a typo is a typo", () => {
   const none = run("en", "doctor"), typo = run("en", "statsu");
   expect([none.code, typo.code]).toEqual([1, 1]);
-  expect(none.text).toContain("shikigami lark oncall status");
+  expect(none.text).toContain("shikigami oncall status");
   expect(typo.text).toContain("Unknown command: statsu");
   expect(none.text + typo.text).not.toContain("ENOENT");
 }, 30_000);
@@ -26,10 +26,10 @@ test("without a configuration it says so, and a typo is a typo", () => {
 test("the help of on-call is about on-call", () => {
   for (const lang of LOCALES) {
     const help = larkHelp(["oncall"], lang);
-    expect(help).toContain("shikigami lark oncall install");
+    expect(help).toContain("shikigami oncall install");
     expect(help).not.toContain("lark desk");
   }
-  expect(larkHelp(["oncall"], "en")).toStartWith("usage: shikigami lark oncall ");
+  expect(larkHelp(["oncall"], "en")).toStartWith("usage: shikigami oncall ");
   expect(larkHelp(["oncall"], "en")).toContain("Shikigami cover Alex");
 });
 

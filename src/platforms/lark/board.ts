@@ -29,7 +29,7 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
   return desk.db.transaction(() => {
     const all = items(desk), old = id === undefined ? undefined : all.find((x) => x.id === id);
     if (id !== undefined && !old) throw Error("No such item: " + id);
-    if (!old && all.length >= MOST) throw Error("There are " + MOST + " items already. Finish some first: shikigami lark oncall board done <id>");
+    if (!old && all.length >= MOST) throw Error("There are " + MOST + " items already. Finish some first: shikigami oncall board done <id>");
     const what = c.what === undefined ? old?.what ?? "" : clean(c.what, 200);
     if (what === "") throw Error("Say what it is about");
     const pick = (now: string | null | undefined, was: string | undefined, n: number) => (now === undefined ? was : now === null ? undefined : clean(now, n) || undefined);
@@ -119,12 +119,12 @@ function span(ms: number, d: string, h: string, m: string): string {
   return min >= 2880 ? Math.floor(min / 1440) + d : min >= 120 ? Math.floor(min / 60) + h : min + m;
 }
 
-const USAGE = `shikigami lark oncall board [--by person] [--json]
-shikigami lark oncall board add "<what>" [--waits me|<name>] [--next "<step>"] [--session <address>] [--chat <oc_…>]
-shikigami lark oncall board set <id> ["<what>"] [the same options; an empty value removes one]
-shikigami lark oncall board done <id>`;
+const USAGE = `shikigami oncall board [--by person] [--json]
+shikigami oncall board add "<what>" [--waits me|<name>] [--next "<step>"] [--session <address>] [--chat <oc_…>]
+shikigami oncall board set <id> ["<what>"] [the same options; an empty value removes one]
+shikigami oncall board done <id>`;
 
-/** `shikigami lark oncall board` */
+/** `shikigami oncall board` */
 export async function board(desk: Desk, args: string[], session?: (explicit?: string) => string): Promise<void> {
   const l = localeWords[detectLang()], opts: Record<string, string> = {}, rest: string[] = [];
   let json = false;

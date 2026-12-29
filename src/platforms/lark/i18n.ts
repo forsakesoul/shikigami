@@ -11,7 +11,7 @@ const inside = (others: Topic["others"], text: string): string => (others.some((
 const reopen = (owner: string): string | undefined => /^(?:claude-(?=[0-9a-f]{8}$)|(?=codex-))((?:codex-)?[0-9a-f]{8})$/i.exec(owner)?.[1];
 const en = {
   usage: "usage: shikigami lark send|reply [--to <address>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply flags>\n" +
-    "       shikigami lark oncall install | status | uninstall | followup add <name> '<time>' '<what to ask>' | away <name> <first day> <last day> | <command>\n" +
+    "       shikigami oncall install | status | uninstall | followup add <name> '<time>' '<what to ask>' | away <name> <first day> <last day> | <command>\n" +
     "       shikigami lark cover <open_id> [--for 15m] [--external <name>] [--reply-to <om_id>]\n" +
     "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | watch --from <closed session> [--to <address>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "       shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]\n" +
@@ -99,7 +99,7 @@ const en = {
 };
 const zh: typeof en = {
   usage: "用法: shikigami lark send|reply [--to <地址>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply 的参数>\n" +
-    "      shikigami lark oncall install | status | uninstall | followup add <名字> '<时间>' '<问什么>' | away <名字> <第一天> <最后一天> | <交接指令>\n" +
+    "      shikigami oncall install | status | uninstall | followup add <名字> '<时间>' '<问什么>' | away <名字> <第一天> <最后一天> | <交接指令>\n" +
     "      shikigami lark cover <open_id> [--for 15m] [--external <名字>] [--reply-to <om_id>]\n" +
     "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | watch --from <关掉的会话> [--to <地址>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "      shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>]\n" +
@@ -215,7 +215,7 @@ const ja: typeof en = {
   viaGroup: (owner) => "このグループの担当は " + owner + " です。あなたが送ったメッセージへの返信なので、あなたを起こしました。Lark に届くのは shikigami lark party send だけです。下の ocs の Reply 行では届きません。",
   suggest: en.suggest,
   usage: "使い方: shikigami lark send|reply [--to <アドレス>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply のオプション>\n" +
-    "        shikigami lark oncall install | status | uninstall | followup add <名前> '<日時>' '<聞く内容>' | away <名前> <初日> <最終日> | <コマンド>\n" +
+    "        shikigami oncall install | status | uninstall | followup add <名前> '<日時>' '<聞く内容>' | away <名前> <初日> <最終日> | <コマンド>\n" +
     "        shikigami lark cover <open_id> [--for 15m] [--external <名前>] [--reply-to <om_id>]\n" +
     "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | watch --from <閉じたセッション> [--to <アドレス>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "        shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>]\n" +
@@ -262,7 +262,7 @@ const es: typeof en = {
   viaGroup: (owner) => owner + " sigue este grupo; te ha despertado porque responde a lo que enviaste. Solo shikigami lark party send llega a Lark; la línea Reply de ocs de abajo no.",
   suggest: en.suggest,
   usage: "uso: shikigami lark send|reply [--to <dirección>] [--for <30m|8h|7d>] [--wide] [--once] -- <opciones de lark-cli im +messages-send|+messages-reply>\n" +
-    "     shikigami lark oncall install | status | uninstall | followup add <nombre> '<cuándo>' '<qué preguntar>' | away <nombre> <primer día> <último día> | <comando>\n" +
+    "     shikigami oncall install | status | uninstall | followup add <nombre> '<cuándo>' '<qué preguntar>' | away <nombre> <primer día> <último día> | <comando>\n" +
     "     shikigami lark cover <open_id> [--for 15m] [--external <nombre>] [--reply-to <om_id>]\n" +
     "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | watch --from <sesión cerrada> [--to <dirección>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "     shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>]\n" +

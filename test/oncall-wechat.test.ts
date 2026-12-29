@@ -646,7 +646,7 @@ test("in a group the session gets what is said to the user at once, and of the r
   await come({ ...row(201, "@我 登录接口好了吗"), is_mentioned: true, sender_display_name: "林知夏" });
   expect(prompts).toEqual([]);
   expect(woken).toHaveLength(1);
-  for (const part of ["登录接口好了吗", "林知夏", "wechat oncall say " + GROUP, "lark oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
+  for (const part of ["登录接口好了吗", "林知夏", "wechat oncall say " + GROUP, " oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
   expect(room()).toMatchObject({ status: "silent", cursor: "201" });
   await wechat.round(desk);
   expect(woken).toHaveLength(1);
@@ -708,7 +708,7 @@ test("the session of a group is told to answer by itself", () => {
     const text = handoverPrompt(GROUP, "登录联调", lang, "shikigami", "wechat");
     expect(text).toContain("wechat oncall say " + GROUP);
     expect(text).toContain("--agreed");
-    expect(text).toContain("lark oncall ask");
+    expect(text).toContain(" oncall ask");
   }
 });
 

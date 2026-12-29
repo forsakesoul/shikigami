@@ -8,15 +8,15 @@ On-call answers your chats from your own account while you are away. Until you c
 
 ## Set it up from a terminal
 
-If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
+If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
 After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
 ```sh
-shikigami lark oncall install
+shikigami oncall install
 ```
 
-**WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami lark oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami lark oncall apps` lists each chat app and whether it is installed and signed in.
+**WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
@@ -33,15 +33,15 @@ About once a month Homebrew cleans up after an installation. That can take minut
 - **Updates.** Shikigami keeps itself up to date through Homebrew: only this package, without questions or a password. The tap follows a release within about an hour; until then nothing is reported as failed. `brew pin shikigami` or `shikigami upgrade --auto off` stops it. If you run `brew upgrade` yourself, the services move to the new version within a few minutes. The app updates itself.
 - **Moving from the installer.** Run `shikigami upgrade --brew`, or press the button under Updates in the app's settings. Homebrew's copy is installed and checked first. Then `~/.local/bin/shikigami` becomes a link to it, so login items and hooks stay right, and on-call restarts once. Settings and covered chats are not touched. If a step fails, the program you had goes on. Nobody has to move.
 - **Two copies.** On-call runs the one in its login item, and the app uses the same one. Each updates in its own way. Shikigami mentions it once.
-- **Uninstalling.** First `shikigami lark oncall uninstall`, then `brew uninstall --cask shikigami-app` and `brew uninstall --formula shikigami`. If you forget the first, on-call notices after ten minutes, tells you, and removes its login item and hooks. If the Mac was off all that time, a login item that starts nothing stays in `~/Library/LaunchAgents`; it can be deleted. Chats, records and settings stay in `~/.shikigami` and `~/.ocs/lark`, also with `--zap`, which removes only what the app stored. After installing again, `shikigami lark oncall prepare` goes on where it stopped.
+- **Uninstalling.** First `shikigami oncall uninstall`, then `brew uninstall --cask shikigami-app` and `brew uninstall --formula shikigami`. If you forget the first, on-call notices after ten minutes, tells you, and removes its login item and hooks. If the Mac was off all that time, a login item that starts nothing stays in `~/Library/LaunchAgents`; it can be deleted. Chats, records and settings stay in `~/.shikigami` and `~/.ocs/lark`, also with `--zap`, which removes only what the app stored. After installing again, `shikigami oncall prepare` goes on where it stopped.
 
 ## Windows
 
 A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
-You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
+You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, in a project or anywhere else. Administrator rights are not needed.
 
-It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami lark oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
+It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
 Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, the app and its notifications, WeChat, and messages to external groups. Requests of sessions come to you in Lark.
 
@@ -83,7 +83,7 @@ Each chat has its own state:
 
 Messages that arrive during **Pause everything**, in a paused group or while a chat is off are not answered later, and nobody is told of them. **Pause everything** also pauses the groups that sessions follow. Resuming brings back the same chats. Stopping "cover all" goes back to the chats you had chosen before it. Turning off a group stops following it: you stay in the group and the session stays open.
 
-You can say how a chat should be answered, for example "only banter, joke back". Tell the chat's session, which passes it on with `shikigami lark oncall note <chat> '<text>'` (`wechat` for WeChat). The tab shows it as 📝 beside the name. It stays through a pause and when you write in the chat yourself. It goes when you turn coverage of the chat off. When on-call leaves a message without an answer, the tab says why. If the other side of a direct chat may still be waiting, it wakes the chat's session. With no session running, you get a message in Lark.
+You can say how a chat should be answered, for example "only banter, joke back". Tell the chat's session, which passes it on with `shikigami oncall note <chat> '<text>'` (`shikigami wechat oncall note` for WeChat). The tab shows it as 📝 beside the name. It stays through a pause and when you write in the chat yourself. It goes when you turn coverage of the chat off. When on-call leaves a message without an answer, the tab says why. If the other side of a direct chat may still be waiting, it wakes the chat's session. With no session running, you get a message in Lark.
 
 ### Trial: see the replies before they go out
 
@@ -94,7 +94,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami lark oncall trial` (or `wechat`, `dingtalk`, `slack`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
 On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
 
@@ -109,7 +109,7 @@ Switching to a tab in another Rex session needs Remote Control, in Rex Settings 
 
 The [app](../app/README.md) has the switches of the on-call tab in a window and in the menu bar. It is a second way in: the service and the tab work without it. It needs macOS 13. [Install it](../app/README.md#install-and-update) apart from `shikigami`; it then updates itself.
 
-The app starts `shikigami lark oncall app` and talks to it over a pipe, one JSON per line. Shikigami decides what needs your yes. It hands the app a question with an ID, and does nothing until the app returns that ID. The ID works once and for two minutes. It is void when anything else changes the coverage, when another question is asked, or when Shikigami is upgraded. The app also says which language it speaks, and what Shikigami tells it follows that; the on-call tab and Lark keep their own.
+The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per line. Shikigami decides what needs your yes. It hands the app a question with an ID, and does nothing until the app returns that ID. The ID works once and for two minutes. It is void when anything else changes the coverage, when another question is asked, or when Shikigami is upgraded. The app also says which language it speaks, and what Shikigami tells it follows that; the on-call tab and Lark keep their own.
 
 **The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. It downloads the command, checks it, puts it into `~/.local/bin` and has the service run in the background. Then you choose a chat app, an AI and the chats, and on-call begins.
 
@@ -188,13 +188,13 @@ Only an app signed by the author of Shikigami may change anything. The signature
 The Mac app can let your iPhone switch on-call and answer requests. There are two ways to connect it:
 
 - **At the Mac**: in the app's settings, choose Phone > Show code and scan it with Shikigami on the phone.
-- **From anywhere**: ask any session for the login link of your phone, also while the Mac is locked. It runs `shikigami lark oncall phone` and gives you the link. Open it on the phone.
+- **From anywhere**: ask any session for the login link of your phone, also while the Mac is locked. It runs `shikigami oncall phone` and gives you the link. Open it on the phone.
 
 The phone then shows six digits. You get the same digits in your own Lark chat, on the on-call tab and in the Mac app, and nothing is paired until you agree in one of these places. In Lark, react with 👍 or reply with the digits. A link works for 30 minutes and for one phone. You may leave the phone's app to answer: it waits, and connects when you come back.
 
 Whoever can use your Lark account can agree there, as with [requests of sessions](#decisions-that-sessions-need-from-you). Without on-call in Lark, you agree on the Mac.
 
-The phone talks to the Mac app, and the Mac app to its own `shikigami lark oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, and agree to or refuse requests. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Remove a phone in the same settings, and its connection ends at once.
+The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, and agree to or refuse requests. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Remove a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
@@ -245,17 +245,17 @@ Shikigami can work out from your Lark chats what you and your colleagues are res
 - **Put in order.** Fragments of one person's work are joined into one entry per project, first after the upgrade and then about once a week. What is left out is kept but not used. Each person costs one run of the model that writes the drafts.
 - **Change one part.** **Show the … noted** lists everything by person or by project: who does the frontend, who the backend, who has which module. **Change**, or a click on a name in a project, lets you replace one part. That counts as your yes, and the AI does not change it back. Entries with a "?" are guesses.
 - **Two names, one project.** When the AI takes two names for one project it asks you. You can also press **Same as another** in the list by project. Both names are understood from then on. `know same … off` separates the names again; entries that were joined stay under the first until you change them.
-- **Say it once.** Tell any session "Karl has the login backend of Shop now" and it notes it with `shikigami lark oncall know add`. Such an entry counts as confirmed. This works without Lark too: the name is looked up in DingTalk, Slack or WeChat, and on-call uses the entry for drafts in that app. Job title, team and who reports to whom can only be noted for people in Lark.
+- **Say it once.** Tell any session "Karl has the login backend of Shop now" and it notes it with `shikigami oncall know add`. Such an entry counts as confirmed. This works without Lark too: the name is looked up in DingTalk, Slack or WeChat, and on-call uses the entry for drafts in that app. Job title, team and who reports to whom can only be noted for people in Lark.
 - **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. The module alone is not enough when it is a word that every product has, such as "login", or when the message is about another project or side; a guess always needs the project, in the message or in the group's title. Rather nobody is named than the wrong one. Drafts look at those entries first. A "?" marks what you did not confirm.
 - **Your own style** is learned from lines you typed yourself. Messages that agents sent under your name are left out.
 
 ```sh
-shikigami lark oncall know Shop backend                             # who has the backend of Shop, confirmed and guessed
-shikigami lark oncall know Karl                                     # Karl's projects and modules
-shikigami lark oncall know add <name|me> ['<what exactly>'] [--project <name>] [--area <area>] [--module <name>] [<id it replaces>]
-shikigami lark oncall know edit <id> [--project …] [--area …] [--module …] [--text …]   # '' empties a part
-shikigami lark oncall know same '<project>' '<other name of it>' [off]
-shikigami lark oncall know wrong <id>
+shikigami oncall know Shop backend                             # who has the backend of Shop, confirmed and guessed
+shikigami oncall know Karl                                     # Karl's projects and modules
+shikigami oncall know add <name|me> ['<what exactly>'] [--project <name>] [--area <area>] [--module <name>] [<id it replaces>]
+shikigami oncall know edit <id> [--project …] [--area …] [--module …] [--text …]   # '' empties a part
+shikigami oncall know same '<project>' '<other name of it>' [off]
+shikigami oncall know wrong <id>
 ```
 
 ### Who somebody is and where they work
@@ -269,11 +269,11 @@ Each person has a card: title, team, whom they report to, city, office, and whet
 - **Before a message goes out** it is checked: a call or an online meeting with somebody in your office, or "come over" to somebody elsewhere, is refused with the reason. This happens only when the place is certain enough, and not when the other side brought it up. A draft of on-call waits for you instead.
 
 ```sh
-shikigami lark oncall know card <name|me>
-shikigami lark oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--call <name to their face>] [--mention <name to others>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
-shikigami lark oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
-shikigami lark oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
-shikigami lark oncall know org        # by team and by who reports to whom; "?" = guessed
+shikigami oncall know card <name|me>
+shikigami oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--call <name to their face>] [--mention <name to others>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
+shikigami oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
+shikigami oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
+shikigami oncall know org        # by team and by who reports to whom; "?" = guessed
 ```
 
 Home addresses are refused. Health, family, pay and opinions of people are not to be noted. People outside work (family, friends, fans) are kept apart: "Lin on WeChat is my mother" is on the private side only, gets into no draft for work and is shown to no session. Where one person has several accounts, one they name as their own in a chat ("my Douyin is …") is linked by itself; the same name only makes a question for you, and what you took apart is not linked again. How you write to somebody is learned from what you typed yourself, and your word goes first. A card gives nobody trust and does not change what on-call may agree to.
@@ -294,10 +294,10 @@ With [memory-use](https://github.com/leeguooooo/memory-use) set up on this Mac, 
 - **Take it back** by telling a session to stop sharing the note. It holds from the next draft on. What was told stays told.
 
 ```sh
-shikigami lark oncall memory                                   # what is released, for whom, and when it was last used
-shikigami lark oncall memory allow work/test.md#Domains colleagues      # or: person <name>, group <name>
-shikigami lark oncall memory try 'domain of the test environment?' colleagues   # what a draft would get, without sending
-shikigami lark oncall memory stop <id>
+shikigami oncall memory                                   # what is released, for whom, and when it was last used
+shikigami oncall memory allow work/test.md#Domains colleagues      # or: person <name>, group <name>
+shikigami oncall memory try 'domain of the test environment?' colleagues   # what a draft would get, without sending
+shikigami oncall memory stop <id>
 ```
 
 For WeChat use `shikigami wechat oncall memory`. The released sections that fit a question go to the model that writes the drafts. Notes are found by words in common, so a question in another language than the note may miss it. Without memory-use nothing changes.
@@ -312,7 +312,7 @@ For WeChat use `shikigami wechat oncall memory`. The released sections that fit 
 - What a session sends in a group waits for your yes and then goes out. On-call does not send its own draft to such a person and asks you to answer. A tag never makes anybody trusted.
 
 ```sh
-shikigami lark oncall know tag <name> '<tag>' [off]
+shikigami oncall know tag <name> '<tag>' [off]
 ```
 
 ## Decisions that sessions need from you
@@ -320,7 +320,7 @@ shikigami lark oncall know tag <name> '<tag>' [off]
 Sessions look things up, run tests and change code on their own branch without asking. For a production release, deleting data, money, access or secrets, or when the permission check of its host (such as Claude Code) stopped it, a session can put the request to you instead of waiting in its own tab. It is told to put what belongs together into one request:
 
 ```sh
-shikigami lark oncall ask 'Release v1.2 to production. Restarts for 10 s. Undo: switch back to v1.1.'
+shikigami oncall ask 'Release v1.2 to production. Restarts for 10 s. Undo: switch back to v1.1.'
 ```
 
 The request appears at the top of the on-call tab. When you are at the Mac it comes up there as a notification, otherwise it goes to your own Lark chat. Answer with 👍 or 👎, reply to the message in your own words, or use the buttons on the tab. The answer wakes that session.
@@ -337,7 +337,7 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 - A session that asks a fourth time within a day is told to ask for the kind of work instead.
 - An answer to a single request holds for exactly that request. If the plan changes, the session has to ask again. After three days without an answer the request lapses.
 - A session that coordinates others can ask for one of them: add its address after the text. The answer goes to that session.
-- `shikigami lark oncall asked <id>` shows the recorded answer, so a session need not take another agent's word for it.
+- `shikigami oncall asked <id>` shows the recorded answer, so a session need not take another agent's word for it.
 - **No more questions about read-only work.** A request that the session marks with `--read-only` has one more answer: 📌 in Lark, or **Stop asking for this session's read-only work** on the tab. It agrees to this request, and for 7 days further read-only requests of that session are agreed to at once, without a message in Lark. The tab shows how often it was used and the latest ones. **Take back** ends it. Another session does not inherit it, and it does not cover requests that another session makes for this one.
 - Read-only means no writing, deleting, messages, releases, spending or values of secrets. The session says so itself and Shikigami cannot check it, so allow it only for a session you trust with that. Everything else is asked one by one as before.
 - It does not replace your agent's permission checks. With `--blocked` a session says that such a check stopped it, so that you see why it asks. These requests always come to you. If the host still refuses after your yes, the session stops and you approve it or say so there.
@@ -348,7 +348,7 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 What a session wants to know but does not need now, such as "blue or green?", it can note instead of leaving it in its own tab:
 
 ```sh
-shikigami lark oncall ask --no-hurry 'Which of the two pictures do you prefer?'
+shikigami oncall ask --no-hurry 'Which of the two pictures do you prefer?'
 ```
 
 Nothing rings and nothing is sent. The questions are on the Overview of the Mac app under **No hurry**, after what waits for your decision. Write to as many as you like and send them at once; empty ones stay. Each session is woken once, with all its answers. The on-call tab lists them last, with a plain yes or no, and a list of requests in Lark says how many there are.
@@ -360,10 +360,10 @@ A session has ten of them at most, takes one back with `oncall ask --drop <id>` 
 With several sessions at work, who is waiting for whom is easily lost when it is only in each session, and gone when one is replaced. Shikigami keeps what is not finished in one place: what it is, which session has it, whom it waits for, since when, and what comes next. The Overview of the Mac app shows it under **In hand**, what waits longest first.
 
 ```sh
-shikigami lark oncall board                       # all of it; --by person groups it
-shikigami lark oncall board add 'Check the fields' --waits Nora --next 'then change the script' --chat oc_xxx
-shikigami lark oncall board set 0b1e --waits me   # now it waits for you
-shikigami lark oncall board done 0b1e
+shikigami oncall board                       # all of it; --by person groups it
+shikigami oncall board add 'Check the fields' --waits Nora --next 'then change the script' --chat oc_xxx
+shikigami oncall board set 0b1e --waits me   # now it waits for you
+shikigami oncall board done 0b1e
 ```
 
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
@@ -432,7 +432,7 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 **Times.** Without a clock time from you, it only sends between 9:00 and 21:00. If the Mac was asleep, it makes up for up to an hour. After that, or when it has become night, it asks you whether to ask now.
 
-The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami lark oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
+The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
 WeChat, DingTalk and Slack work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Karl …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 
@@ -476,7 +476,7 @@ It ends by itself after the last day, and your usual settings are as before. If 
 
 **Once you are back**, the Overview and the on-call tab have a part "While you were away": what others decided for you, who it was and whether it has begun, and what the sessions did by themselves, with how to undo it. What has not begun you can **Change to no**, and the session is told. What has begun cannot be changed there: tell that session. **Seen** puts the part away; it stays for a month at most. If the leave ended by itself, Lark reminds you once at 9:00, without saying what it was about.
 
-Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami lark oncall leave`.
+Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami oncall leave`.
 
 ## People you trust
 
@@ -495,7 +495,7 @@ What a trusted person asks for may be agreed to and done without asking you firs
 
 Production releases, deleting data, money, and access or secrets are still yours to decide. That part, like the rest of what a session may do, is an instruction to the agent, not an access control: your agent's own permission settings still matter. A person is recognised by account, not by name, so whoever uses that account has your trust.
 
-Agents can read the list with `shikigami lark oncall trusted` (or `wechat`). There is no command that adds someone.
+Agents can read the list with `shikigami oncall trusted` (or `shikigami wechat oncall trusted`). There is no command that adds someone.
 
 ## WeChat
 
@@ -546,24 +546,24 @@ The links need macOS and a terminal that opens links, such as Rex. For them the 
 Other tools can read the same summary. It has no chat names, and exits with 1 when on-call is not installed:
 
 ```sh
-shikigami lark oncall bar --json
+shikigami oncall bar --json
 ```
 
 ## A session for each chat you hand over
 
 On-call answers messages that arrive after the hand-over. For what was already waiting, handing over one person or group also opens a Claude Code session (Codex when Claude Code is not installed) in a Rex tab named after the chat. The tab is in the Rex window where you typed last, and does not take the place of the one you look at. It reads the recent messages, checks the facts and gives you a draft for each open item. It may look things up, run tests and change code on a branch of its own. It is told to send nothing and change nothing else until you agree in that session. That is an instruction, not an access control, so your agent's own permission settings still matter.
 
-Replies you agree to go out with `shikigami lark oncall say`, so on-call keeps covering the chat. The session of a WeChat group does not wait for you: it answers by the rules above and asks you only what you have to decide. Covering all chats and drills open no sessions. Without Rex none open.
+Replies you agree to go out with `shikigami oncall say`, so on-call keeps covering the chat. The session of a WeChat group does not wait for you: it answers by the rules above and asks you only what you have to decide. Covering all chats and drills open no sessions. Without Rex none open.
 
 ### A new session receives, an old one knows
 
 When the session of a chat is woken, Shikigami compares the message with your other sessions: their project, the name of their tab and what they did last. It names at most two that may know. The session asks them for facts, decides itself what is said outside, and keeps internal things in. Open sessions come first, and of two that fit the one used last. Only if none of them fits, one closed within the last two weeks is named; it opens in the background and your screen stays as it is. If nobody knows, the session looks it up, and then asks you. All of this is compared on this Mac.
 
-Sessions start in the directory on-call was installed from. To use another project, run `shikigami lark oncall project ~/code/app`.
+Sessions start in the directory on-call was installed from. To use another project, run `shikigami oncall project ~/code/app`.
 
 ## When on-call is not sure
 
-In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami lark oncall note <chat> 'Say first that I will get back to them'` (`wechat`, `dingtalk` or `slack` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami oncall note <chat> 'Say first that I will get back to them'` (`shikigami wechat|dingtalk|slack oncall note` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
@@ -606,9 +606,9 @@ Nothing changes until you tap. An unanswered reminder comes back after a day. Th
 | `Shikigami status` | Show scope and conversations awaiting you. |
 | `Shikigami take back` | End coverage and return a short handoff report. |
 
-Chinese examples include `式神 接管小林`, `式神 接管群 登录联调`, `式神 接管整个 IM`, `式神 接管状态` and `式神 我回来了`. The same phrases work after `shikigami lark oncall` in a terminal. Only commands from your own private self-chat control the receiver. Wait for confirmation before leaving: it takes a few seconds, or about 20 when that chat was quiet for an hour. A tap on a menu older than an hour takes as long.
+Chinese examples include `式神 接管小林`, `式神 接管群 登录联调`, `式神 接管整个 IM`, `式神 接管状态` and `式神 我回来了`. The same phrases work after `shikigami oncall` in a terminal. Only commands from your own private self-chat control the receiver. Wait for confirmation before leaving: it takes a few seconds, or about 20 when that chat was quiet for an hour. A tap on a menu older than an hour takes as long.
 
-Write in a covered conversation yourself and on-call keeps quiet in just that one. The receiver checks for new activity before sending, cancels a pending draft when you step in and goes on five minutes after your last message. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami lark oncall off`. To remove the login item, run `shikigami lark oncall uninstall`.
+Write in a covered conversation yourself and on-call keeps quiet in just that one. The receiver checks for new activity before sending, cancels a pending draft when you step in and goes on five minutes after your last message. A send already in transit can still arrive. To hand all conversations back from a terminal, run `shikigami oncall off`. To remove the login item, run `shikigami oncall uninstall`.
 
 ## Say that an AI wrote it
 
@@ -626,7 +626,7 @@ No mark only leaves the words out. When somebody seriously asks whether an AI is
 
 Forgot the commands? Send just `Shikigami` or `式神` to yourself for the current scope and a short menu. You can also ask `Shikigami who are you covering?` or `式神现在接管了哪些群？`. Questions only display information.
 
-Send a status request to yourself in Lark, or run `shikigami lark oncall status` for JSON. The `coverage` object separates direct chats, groups, chats back with you, items awaiting review and independent Party or reply listeners. A conversation with both listeners appears once. A listener keeps its own routing even when on-call coverage is off. During global coverage, speaking yourself pauses the Party route in that group. Use `shikigami lark party resume oc_example` to restore it. An explicit per-chat exclusion takes precedence until you re-enable that chat, or tell the session that follows the group to go on. Under global coverage the names are conversations discovered since activation. New chats can still arrive. For long lists ask for the next page with `Shikigami status 2`.
+Send a status request to yourself in Lark, or run `shikigami oncall status` for JSON. The `coverage` object separates direct chats, groups, chats back with you, items awaiting review and independent Party or reply listeners. A conversation with both listeners appears once. A listener keeps its own routing even when on-call coverage is off. During global coverage, speaking yourself pauses the Party route in that group. Use `shikigami lark party resume oc_example` to restore it. An explicit per-chat exclusion takes precedence until you re-enable that chat, or tell the session that follows the group to go on. Under global coverage the names are conversations discovered since activation. New chats can still arrive. For long lists ask for the next page with `Shikigami status 2`.
 
 | Language | Help | Status | Cover a group | Cover all | Take back |
 | --- | --- | --- | --- | --- | --- |
@@ -647,15 +647,15 @@ Control replies use the language of the command. The latest recognized self-chat
 - A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.
 - Full coverage uses Lark message search with overlapping time windows. Search visibility, indexing delays, service quotas and connectivity affect delivery. Existing [Party groups](party.md#transferring-a-group) take priority, with global fallback for offline local owners. Independent watches keep their own routing. Separate foreground cover commands should be stopped before starting service coverage.
 - The receiver handles new text and rich text, with up to three draft runs and a ten-send limit per chat in a rolling hour. A model can choose silence. Pictures, files and voice messages cannot be read: in a direct chat you get a Lark message to look yourself, in a group it is only noted, and later messages are handled as usual. A draft that fails the checks, ambiguous delivery and other review cases pause that chat for owner attention, and the on-call tab shows the reason. A handoff report contains up to twelve recent chat statuses. Inspect the original conversation for details.
-- When reading messages gets stuck and nothing moves for ten minutes, the service starts itself again and goes on within seconds. `stuck` in `shikigami lark oncall status` says at which step it last stood. **Start on-call** in the app does the same at once.
+- When reading messages gets stuck and nothing moves for ten minutes, the service starts itself again and goes on within seconds. `stuck` in `shikigami oncall status` says at which step it last stood. **Start on-call** in the app does the same at once.
 - The service remembers for a minute who is logged in to Lark, for reading only. Before every message it asks again, and with another account nothing is sent.
 - No application registration, second computer or separate worker account is required. The service cannot operate during sleep, a closed-lid suspension, logout or expired authentication. It does not guarantee an incident resolution, run deployments, or page a second person.
-- `shikigami lark oncall status` shows the last poll, heartbeat, active scope, held chats, recent events and healthy minutes observed in the past 24 hours. A healthy minute means at least one successful control check with a recent poll. It does not prove a message was delivered in that minute. Local records are under `~/.shikigami/oncall`. Event metadata expires after seven days. Prompts are deleted when a run ends, its files within a day or so of the next run, and conversations that may be continued after two days. Your model provider keeps its own history.
+- `shikigami oncall status` shows the last poll, heartbeat, active scope, held chats, recent events and healthy minutes observed in the past 24 hours. A healthy minute means at least one successful control check with a recent poll. It does not prove a message was delivered in that minute. Local records are under `~/.shikigami/oncall`. Event metadata expires after seven days. Prompts are deleted when a run ends, its files within a day or so of the next run, and conversations that may be continued after two days. Your model provider keeps its own history.
 
 ## Rehearse with a second account
 
 ```sh
-shikigami lark oncall install drill ou_test_contact oc_direct_chat oc_two_person_group
+shikigami oncall install drill ou_test_contact oc_direct_chat oc_two_person_group
 ```
 
 During a drill, even `cover all` uses a sender filter and only permits the two specified conversations. Before drafting or sending to the test group the receiver checks both people and rejects additional members or bots. Test a direct question, a group question, a manual reply during drafting, a follow-up and a restart. Verify delivery on the other account. End with `take back`. To leave drill mode, run the ordinary install command and confirm standby before choosing a live scope.

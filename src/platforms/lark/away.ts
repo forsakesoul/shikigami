@@ -134,12 +134,12 @@ export const untilText = (l: Pick<Leave, "to">, lang: Locale): string => words[l
 
 /** Instead of a message to somebody on leave. */
 export function leaveText(lang: Locale, list: readonly Leave[]): string {
-  const who = list.map((l) => l.name + " (" + untilText(l, lang) + ")").join(", "), keep = list.map((l) => "shikigami lark oncall away '" + l.name.replace(/'/g, "") + "' later '…'").join("\n");
+  const who = list.map((l) => l.name + " (" + untilText(l, lang) + ")").join(", "), keep = list.map((l) => "shikigami oncall away '" + l.name.replace(/'/g, "") + "' later '…'").join("\n");
   return {
-    zh: "shikigami lark: 没发出去。" + who + "，别打扰 TA。不急的事先记下，TA 回来那天会提醒用户：\n" + keep + "\n急的话，看有没有别人能答（shikigami lark oncall know）。用户明确说现在就要发给 TA，才加 --anyway 再发；不要自己决定。",
-    en: "shikigami lark: not sent. " + who + ": leave them alone. Keep what can wait; the user is reminded on the day they are back:\n" + keep + "\nIf it cannot wait, see who else can answer (shikigami lark oncall know). Send with --anyway only if the user said in so many words that it goes to them now; do not decide that yourself.",
-    ja: "shikigami lark: 送信していません。" + who + "。休暇中は連絡しないでください。急がない用件は控えておくと、復帰日にユーザーへ知らせます:\n" + keep + "\n急ぎなら、ほかに答えられる人を探してください（shikigami lark oncall know）。--anyway は、今送るようユーザーがはっきり言ったときだけ付けてください。",
-    es: "shikigami lark: no enviado. " + who + ": no le molestes. Guarda lo que pueda esperar; el día que vuelva se le recuerda al usuario:\n" + keep + "\nSi no puede esperar, mira quién más puede responder (shikigami lark oncall know). Usa --anyway solo si el usuario dijo claramente que se envíe ahora; no lo decidas tú.",
+    zh: "shikigami lark: 没发出去。" + who + "，别打扰 TA。不急的事先记下，TA 回来那天会提醒用户：\n" + keep + "\n急的话，看有没有别人能答（shikigami oncall know）。用户明确说现在就要发给 TA，才加 --anyway 再发；不要自己决定。",
+    en: "shikigami lark: not sent. " + who + ": leave them alone. Keep what can wait; the user is reminded on the day they are back:\n" + keep + "\nIf it cannot wait, see who else can answer (shikigami oncall know). Send with --anyway only if the user said in so many words that it goes to them now; do not decide that yourself.",
+    ja: "shikigami lark: 送信していません。" + who + "。休暇中は連絡しないでください。急がない用件は控えておくと、復帰日にユーザーへ知らせます:\n" + keep + "\n急ぎなら、ほかに答えられる人を探してください（shikigami oncall know）。--anyway は、今送るようユーザーがはっきり言ったときだけ付けてください。",
+    es: "shikigami lark: no enviado. " + who + ": no le molestes. Guarda lo que pueda esperar; el día que vuelva se le recuerda al usuario:\n" + keep + "\nSi no puede esperar, mira quién más puede responder (shikigami oncall know). Usa --anyway solo si el usuario dijo claramente que se envíe ahora; no lo decidas tú.",
   }[lang];
 }
 

@@ -52,14 +52,14 @@ The on-call tab and the Mac app show whom a request waits for. End a setting the
 ## For sessions
 
 ```sh
-shikigami lark oncall delegate                                        # what is set
-shikigami lark oncall delegate suggest --chat oc_example ou_example   # or --project <name>, or --all; the user confirms
-shikigami lark oncall ask --chat oc_example '<text>'                  # about a group; --reply-to <om_…> answers a message there
-shikigami lark oncall ask --project starmap '<text>'                  # default: the repository the session works in
-shikigami lark oncall ask --background '<why>' --option '<…>' --option '<…>' --recommend A --otherwise '<without an answer>' '<question>'   # to somebody else: all of it is needed
-shikigami lark oncall ask --user '<text>'                             # the user, whatever is set
-shikigami lark oncall asked <id>                                      # who answered, and under which setting
-shikigami lark oncall start <id>                                      # right before beginning
+shikigami oncall delegate                                        # what is set
+shikigami oncall delegate suggest --chat oc_example ou_example   # or --project <name>, or --all; the user confirms
+shikigami oncall ask --chat oc_example '<text>'                  # about a group; --reply-to <om_…> answers a message there
+shikigami oncall ask --project starmap '<text>'                  # default: the repository the session works in
+shikigami oncall ask --background '<why>' --option '<…>' --option '<…>' --recommend A --otherwise '<without an answer>' '<question>'   # to somebody else: all of it is needed
+shikigami oncall ask --user '<text>'                             # the user, whatever is set
+shikigami oncall asked <id>                                      # who answered, and under which setting
+shikigami oncall start <id>                                      # right before beginning
 ```
 
 ## What this does not stop

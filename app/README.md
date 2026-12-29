@@ -14,7 +14,7 @@ go test ./...
 go tool mygo build                          # build/darwin-arm64/Shikigami.app and a .dmg
 ```
 
-The app needs `shikigami` with the command `lark oncall app`. It takes the one that the on-call service
+The app needs `shikigami` with the command `oncall app`. It takes the one that the on-call service
 runs, else looks in `~/.local/bin` and Homebrew's directories. An app that came from Homebrew installs the command from there too. `SHIKIGAMI_BIN` names another one.
 It keeps itself current. One that is still older than `Wants` in `desk/link/behind.go` is updated by the app with
 `shikigami upgrade`, by itself unless automatic updates are off. Raise `Wants` together with "Needs shikigami …" in `CHANGELOG.md`; a test compares them.
@@ -98,7 +98,7 @@ SIMCTL_CHILD_SHIKIGAMI_DEMO=normal xcrun simctl launch booted com.leeguooooo.shi
 ```
 
 The simulator has no camera: copy the link on the Mac and paste it there, or `xcrun simctl openurl booted <link>`.
-Mail and chat apps do not open links of the app's own scheme. `shikigami lark oncall phone` therefore gives out one to
+Mail and chat apps do not open links of the app's own scheme. `shikigami oncall phone` therefore gives out one to
 a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. For a real phone,
 `testflight.sh --upload` builds the app, has Apple sign it and sends it to TestFlight. After the Mac app is released,
 `phone/autorelease.sh` does that by itself with the same version, if `ASC_KEY_ID` and `ASC_ISSUER_ID` were given to
@@ -108,7 +108,7 @@ a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. F
 | | |
 |---|---|
 | `desk` | the interface between the app and the service; the views know nothing else |
-| `desk/link` | the real service: the child process `shikigami lark oncall app` |
+| `desk/link` | the real service: the child process `shikigami oncall app` |
 | `desk/demo` | the made-up service |
 | `pair` | pairing with a phone, the tunnel, and what a phone may ask for |
 | `keep` | small secrets in the keychain |
