@@ -95,6 +95,28 @@ test("what cannot be undone is left without a message, what the host stopped sti
   expect(sent).toHaveLength(1);
 });
 
+test("what cannot be undone comes up on the Mac at once and once, not in Lark; nothing if requests are off", async () => {
+  const t = Date.now(), { choose, forgetNotice, noticeOf } = await import("../src/platforms/lark/notify.ts");
+  await on();
+  const a = await ask(desk, S, "删旧表", t, undefined, { final: "数据回不来" });
+  await pollAsks(desk, t + 5_000);
+  expect(noticeOf(desk, "ask:" + a.id)).toMatchObject({ tier: "decide", to: "mac", open: { ask: a.id } });
+  forgetNotice(desk, "ask:" + a.id);
+  await pollAsks(desk, t + 10_000);
+  expect(noticeOf(desk, "ask:" + a.id)).toBeUndefined();
+  choose(desk, "decide", "off");
+  const b = await ask(desk, S, "买域名", t + 11_000, undefined, { final: "钱退不了" });
+  await pollAsks(desk, t + 15_000);
+  expect(noticeOf(desk, "ask:" + b.id)).toBeUndefined();
+  expect(sent).toEqual([]);
+});
+
+test("a row says what somebody wrote who waits for a word", async () => {
+  const { firstLine } = await import("../src/platforms/lark/oncall-app.ts");
+  expect(firstLine("「林知夏」在等你一句话：\n> 周五行吗\n\n值班没有回。").split("\n")[0]).toBe("「林知夏」在等你一句话：周五行吗");
+  expect(firstLine("Lea is waiting for a word from you:\n> Friday?").split("\n")[0]).toBe("Lea is waiting for a word from you: Friday?");
+});
+
 test("the summary lists what was left; only the user's words with its number have it done", async () => {
   const t = Date.now();
   await on();
