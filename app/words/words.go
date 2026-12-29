@@ -44,6 +44,7 @@ type Text struct {
 	Notify Notify
 	Calm   Calm
 	Away   Away
+	Decide Decide
 	Island Island
 	Daily  Daily
 	Year   Year

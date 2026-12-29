@@ -1,6 +1,7 @@
 import type { LarkMessage } from "./chat.ts";
 import { detectLang, type Locale } from "../../i18n.ts";
 import { unmark } from "../../mark.ts";
+import { questions } from "../../choices.ts";
 
 export type Scope = "person" | "group" | "all";
 export type Intent =
@@ -212,7 +213,8 @@ export const byAi = (m: LarkMessage, owner: string): boolean =>
   m.sender?.sender_type === "user" &&
   m.sender.id !== owner &&
   ((m.sender as { is_agent?: boolean }).is_agent === true ||
-    (readable(m) && unmark(m.content!) !== m.content));
+    // Without a mark, too, the form of its questions gives it away.
+    (readable(m) && (unmark(m.content!) !== m.content || questions(m.content!).length > 0)));
 /** `unread`: nothing but pictures, files and the like is waiting. That says nothing about the next message.
  * `request`: a colleague's AI wrote in a direct chat. It may be asking the user to decide, so no AI answers that message. */
 export function classify(

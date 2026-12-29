@@ -134,6 +134,15 @@ func (d *Service) fill() {
 	}
 }
 
+// Ask has the sessions of others ask the user.
+func (d *Service) Ask(q ...desk.Dilemma) {
+	d.mu.Lock()
+	d.fill()
+	d.s.Decide = q
+	d.mu.Unlock()
+	d.changed()
+}
+
 // Leave sets the user's own leave, or what is left to see of the last one.
 func (d *Service) Leave(x *desk.Away) {
 	d.mu.Lock()
@@ -472,6 +481,12 @@ func (d *Service) apply(a desk.Action) error {
 		} else {
 			return errGone
 		}
+	case desk.PickFor, desk.SayFor, desk.DropFor:
+		i := slices.IndexFunc(s.Decide, func(q desk.Dilemma) bool { return q.ID == a.ID })
+		if i < 0 {
+			return errGone
+		}
+		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
 	case desk.EndAway, desk.SeenAway:
 		if s.Away == nil {
 			return errGone
