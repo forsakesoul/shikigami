@@ -19,7 +19,7 @@ autoCleanupTempDirs();
 
 const NOON = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001", before = process.env.OCS_HOME;
 type Row = { id: number; at: number; text: string; ai: boolean };
-let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broken: boolean, readable: boolean, asShipped: boolean;
+let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broken: boolean, readable: boolean, asShipped: boolean, signs: boolean;
 const add = (text: string, ai = false) => { rows.push({ id: rows.length + 1, at: Date.now(), text, ai }); return rows.length; };
 const value = (args: readonly string[], flag: string) => args.find((a) => a.startsWith(flag + "="))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1]!;
 const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
@@ -45,6 +45,7 @@ const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }
     const param = (k: string) => args.find((a) => a.startsWith(k + "="))?.slice(k.length + 1) ?? "";
     if (args[0] === "conversations.open") return ok(param("users") === "U0ME00001" ? { ok: true, channel: { id: "D0ME00001" } } : { ok: false, error: "x" });
     if (args[0] === "chat.postMessage") { if (broken) return ok({ ok: false, error: "restricted_action" }); return ok({ ok: true, channel: "D0ME00001", ts: ts(rows[add(param("text"), true) - 1]!) }); }
+    if (param("channel") === "D0LIN0001") return ok({ ok: true, messages: [{ type: "message", ts: "1700000000.000001", user: "U0ME00001", text: "hi", ...(signs ? { app_id: "A1" } : {}) }] });
     expect([args[0], param("channel")]).toEqual(["conversations.history", "D0ME00001"]);
     reads++;
     return ok({ ok: true, messages: rows.map((r) => ({ type: "message", ts: ts(r), user: "U0ME00001", text: r.text, ...(r.ai ? { app_id: "A1", bot_id: "B1" } : {}) })).toReversed() });
@@ -57,7 +58,7 @@ const APPS = Object.keys(MAKE) as (keyof typeof MAKE)[];
 beforeEach(() => {
   setSystemTime(NOON);
   process.env.OCS_HOME = tempDir("own-ocs-");
-  rows = []; asShipped = false; here = false; reads = 0; broken = false; readable = true;
+  rows = []; asShipped = false; signs = true; here = false; reads = 0; broken = false; readable = true;
   main = new Desk(undefined, tempDir("own-main-"));
   main.api.identity = () => { throw Error("Lark was asked"); };
   main.api.get = async () => { throw Error("Lark was asked"); };
@@ -74,6 +75,7 @@ const use = (app: keyof typeof MAKE, inUse = true) => {
   if (!inUse) { side.set("trial", true); side.set("untried", true); }
   (side.api as { owner: string }).owner = owner;
   if (HEARS.includes(app) && !asShipped) Object.assign(side, { hears: true });
+  if (app === "slack") side.set("sent", [{ id: "D0LIN0001/1700000000.000001", text: "hi" }]);
   main.others.push(side);
 };
 const pass = async (ms = 61_000) => { setSystemTime(Date.now() + ms); await ownRound(main); };
@@ -270,6 +272,17 @@ for (const app of ["wechat", "dingtalk"] as const) test(app + ": as shipped it o
   expect(state(a).state).toBe("open");
   expect([rows.length, reads]).toEqual([3, 0]);
   expect(await userWords(main, NOON)).toBeUndefined();
+});
+test("slack: an answer counts only once Slack was seen to name the app on what we sent", async () => {
+  signs = false;
+  use("slack");
+  const a = await request("Rename the draft page");
+  await pass();
+  expect(last()).toContain("Replies here do not count");
+  add("yes #1");
+  await pass(); await pass();
+  expect([state(a).state, reads]).toEqual(["open", 0]);
+  expect(rows).toHaveLength(2);
 });
 test("an app where the user can answer comes first", async () => {
   asShipped = true;

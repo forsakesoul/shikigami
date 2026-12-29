@@ -284,9 +284,9 @@ export class WechatDesk extends Desk {
     super(api, dir);
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
-  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.ours().includes(print(m.content ?? "")); }
   readonly hears = false;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
+  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.ours().includes(print(m.content ?? "")); }
   private ours(): string[] { return this.get<string[] | null>("ours") ?? []; }
   /** Where people are noted; without it a draft knows nothing about them. */
   main?: Desk;
