@@ -2,11 +2,12 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { ChatApp } from "../../i18n.ts";
 import { CHAT_ID_RE } from "./chat.ts";
 import type { Act } from "./oncall-controls.ts";
 
 /** `app`: the chat app whose desk the button belongs to; Lark when absent. */
-export type Target = { app?: "wechat" } & (
+export type Target = { app?: Exclude<ChatApp, "lark"> } & (
   /** The Rex pane of the session that follows a group. */
   | { kind: "pane"; block: string }
   /** The session for a covered chat; opened when there is none. */
