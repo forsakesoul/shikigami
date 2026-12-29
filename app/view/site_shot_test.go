@@ -44,7 +44,6 @@ func TestSiteShots(t *testing.T) {
 		{"en", "50 or 100 rows a page in the export", "50", "Keep the old event names?", "Old text on the sign-in page for now?", "Dec 29 – Jan 5", "Marcus Hale", "Fixed the sign-in error in the test environment", "revert that commit", "Starmap sign-in", "Nora Ellis"},
 	} {
 		lang := x.tag[:2]
-		// The narrow one is as wide as the app lets its window be, for a phone's screen.
 		page := func(name string, w, h int, set func(*desk.Snapshot)) *bench {
 			b := open(t, demo.Normal, name)
 			b.d.Speak(x.tag)
@@ -69,6 +68,7 @@ func TestSiteShots(t *testing.T) {
 			}, Did: []desk.Deed{{Text: x.did, Undo: x.undo, By: x.by, At: at}}}
 		}
 		save(page(pageHome, 1080, 720, nil), "app."+lang, 0, 0, 1080, 720)
+		// Each picture once more from a narrow window, to be read on a phone.
 		for _, v := range []struct {
 			end string
 			w   int
@@ -84,9 +84,9 @@ func TestSiteShots(t *testing.T) {
 			b.settle()
 			save(b, "year."+lang+v.end, left, 40, wide, 500)
 		}
-		b := page(pagePeople, 1040, 820, nil)
+		b := page(pagePeople, 1040, 720, nil)
 		b.click(x.nora)
-		save(b, "people."+lang, 213, 92, 827, 530)
+		save(b, "people."+lang, 213, 92, 827, 480)
 		save(b, "people."+lang+".phone", 700, 92, 340, 440)
 	}
 }

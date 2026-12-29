@@ -27,11 +27,16 @@ function side(name) {
 }
 for (const b of $$("[data-side]")) b.addEventListener("click", () => { chosen = true; side(b.dataset.side); });
 
+// On a phone the paper stands above the words and goes with them, so that it never lies under them.
+let spot = 0;
+const off = () => opening ? 0 : (-2 * ($(".pin", act) ?? act).getBoundingClientRect().top) / innerHeight;
 function stage(jump) {
   const d = act.dataset, own = act.id === "cover" && covered !== null;
   const shape = opening ? "plane" : own ? (covered ? "fox" : "plane") : d.shape;
   const day = opening ? 0 : own ? (covered ? 1 : 2) : +d.day;
-  const place = narrow.matches ? "high" in d ? { x: 0, y: 0.6, size: 0.36 } : { x: 0, y: 0.45, size: 0.5 * Math.min(1, d.size) } : { x: +d.x, y: +d.y, size: Math.min(+d.size, (+d.size * innerWidth) / innerHeight / 1.5) };
+  const place = narrow.matches ? "high" in d ? { x: 0, y: 0.64, size: 0.32 } : { x: 0, y: 0.45, size: 0.5 * Math.min(1, d.size) } : { x: +d.x, y: +d.y, size: Math.min(+d.size, (+d.size * innerWidth) / innerHeight / 1.5) };
+  spot = place.y;
+  if (narrow.matches) place.y += off();
   paper?.fold(shape);
   paper?.[jump ? "jump" : "aim"]({ day, ...place });
   body.classList.toggle("night", day < 1.5);
@@ -48,7 +53,7 @@ function scrolled() {
     act = next; stage(false);
     if (act.id === "session" && !turned) { turned = true; setTimeout(() => { if (!chosen) side("session"); }, still ? 0 : 1500); }
   }
-  paper?.aim({ scroll: Math.min(scrollY / innerHeight / 7, 1) });
+  paper?.aim({ scroll: Math.min(scrollY / innerHeight / 7, 1), ...(narrow.matches && { y: spot + off() }) });
   paper?.show(sheet.getBoundingClientRect().top > 0);
   body.classList.toggle("onsheet", sheet.getBoundingClientRect().top < 40);
   for (const a of acts) {
@@ -85,14 +90,15 @@ for (const b of $$("[data-copy]")) b.addEventListener("click", async () => {
   setTimeout(() => { b.textContent = words.copy; }, 1600);
 });
 
-/* ---------- one message, several answers ---------- */
+/* ---------- several pictures in one place ---------- */
 
-for (const b of $$("[data-pick]")) b.addEventListener("click", () => {
-  const p = words[b.dataset.pick][+b.dataset.at], card = $("#" + b.dataset.pick + "-card");
-  for (const x of $$("button", b.parentElement)) x.setAttribute("aria-pressed", String(x === b));
-  $("[data-who]", card).textContent = p.who; $("[data-reply]", card).textContent = p.say;
-  if (p.ask) $("[data-ask]", card).textContent = p.ask;
-  if (!still) card.animate([{ transform: "perspective(900px) rotateX(-70deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
+for (const b of $$("[data-tab]")) b.addEventListener("click", () => {
+  const bar = b.parentElement, panels = [...bar.nextElementSibling.children];
+  for (const x of $$("button", bar)) x.setAttribute("aria-pressed", String(x === b));
+  panels.forEach((x, i) => { x.classList.toggle("off", i !== +b.dataset.tab); });
+  const made = $("small", bar);
+  if (made) made.hidden = panels[+b.dataset.tab].tagName !== "PICTURE";
+  if (!still) panels[+b.dataset.tab].animate([{ transform: "perspective(900px) rotateX(-50deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
   paper?.burst();
 });
 

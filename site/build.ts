@@ -8,7 +8,7 @@ const read = (name: string) => Bun.file(`${here}/${name}`).text();
 const [page, css] = await Promise.all(["page.html", "style.css"].map(read));
 
 // The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
-const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.voiceH, w.peopleH, w.memoryH, w.sessionH, w.coverH, w.nightH, w.wakeH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, w.askH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0])].join("");
+const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.dailyH, w.peopleH, w.leaveH, w.sessionH, w.coverH, w.nightH, w.holdH, w.dawnH, w.getH, w.first, w.appH, w.whereH, w.askH, ...w.hold.map((x) => x[0]), ...w.where.map((x) => x[0]), ...w.device.map((x) => x[0]), ...w.people.map((x) => x[0])].join("");
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
 const glyphs = [...new Set(ascii + heads(zh) + heads(en))].sort().join("");
 if (process.argv.includes("--glyphs")) { process.stdout.write(glyphs); process.exit(0); }
@@ -37,23 +37,23 @@ if (!js.success) throw new AggregateError(js.logs);
 await put("page.js", await js.outputs[0]!.text());
 await put("style.css", link(css));
 
-const picks = (name: string, list: { who: string }[], on: number) => list.map((p, i) => `<button type="button" data-pick="${name}" data-at="${i}" aria-pressed="${i === on}">${p.who}</button>`).join("");
+const tabs = (names: string[]) => names.map((n, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === 0}">${n}</button>`).join("");
+const rows = (list: string[][]) => list.map(([a, b, c], i) => `<li><b>${a}</b><span>${b}</span><em${i === list.length - 1 ? ' class="you"' : ""}>${c}</em></li>`).join("");
+const table = (head: string[], list: string[][]) => `<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${list.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`;
 for (const w of [zh, en]) {
   const lists: Record<string, string> = {
-    whiles: w.whiles.map(([a, b, c], i) => `<li><b>${a}</b><span>${b}</span><em${i === w.whiles.length - 1 ? ' class="you"' : ""}>${c}</em></li>`).join(""),
+    whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
     hold: w.hold.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""),
-    voice: picks("voice", w.voice, 1),
-    people: picks("people", w.people, 0),
-    kin: ["memory-use", "wechat-use", "mail-use", "chrome-use", "stop-slop-zh"].map((n) => `<a href="https://github.com/leeguooooo/${n}">${n}</a>`).join(""),
+    people: w.people.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""),
     faq: w.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(""),
     steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
-    where: `<thead><tr>${w.whereHead.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${w.where.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`,
+    where: table(w.whereHead, w.where), device: table(w.deviceHead, w.device),
     foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
   };
   const values: Record<string, unknown> = {
-    ...w, voiceWho: w.voice[1]!.who, voiceSay: w.voice[1]!.say, who: w.people[0]!.who, ask1: w.people[0]!.ask,
+    ...w, lang2: w === zh ? "zh" : "en", dailyAlt0: w.dailyAlt[0], dailyAlt1: w.dailyAlt[1], dailyAlt2: w.dailyAlt[2],
     isleWait: w.isle.wait.replace("{n}", String(w.isle.asks.length)), isleMore: w.isle.more.replace("{n}", String(w.isle.asks.length - 1)), isleFrom: w.isle.asks[0]!.from, isleAgo: w.isle.asks[0]!.ago,
-    isleAct: w.isle.act, isleText: w.isle.asks[0]!.text, isleNo: w.isle.no, isleYes: w.isle.yes, isleNames: w.isle.asks.map((a) => a.from).join(" · "), say1st: w.people[0]!.say, base: BASE, locale: w === zh ? "zh_CN" : "en_US", ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
+    isleAct: w.isle.act, isleText: w.isle.asks[0]!.text, isleNo: w.isle.no, isleYes: w.isle.yes, isleNames: w.isle.asks.map((a) => a.from).join(" · "), base: BASE, locale: w === zh ? "zh_CN" : "en_US", ogImage: w === zh ? "og.zh.jpg" : "og.en.jpg",
     ld: JSON.stringify({ "@context": "https://schema.org", "@graph": [{
       "@type": "SoftwareApplication", name: "Shikigami", alternateName: "式神", description: w.description, inLanguage: w.lang,
       url: BASE + w.path, image: BASE + "assets/icon.png", applicationCategory: "BusinessApplication", operatingSystem: "macOS, Linux, Windows",
@@ -62,7 +62,7 @@ for (const w of [zh, en]) {
       "@type": "FAQPage", inLanguage: w.lang, url: BASE + w.path,
       mainEntity: w.faq.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
     }] }).replaceAll("<", "\\u003c"),
-    json: JSON.stringify({ js: w.js, isle: w.isle, voice: w.voice, people: w.people, copy: w.copy, copied: w.copied, you: w.you, on: w.on }).replaceAll("<", "\\u003c"),
+    json: JSON.stringify({ js: w.js, isle: w.isle, copy: w.copy, copied: w.copied, you: w.you, on: w.on }).replaceAll("<", "\\u003c"),
   };
   const html = page.replace(/\{\{(#?)(\w+)\}\}/g, (all, list, key) => {
     const x = list ? lists[key] : values[key];
@@ -98,6 +98,7 @@ ${w.faq.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
 ## ${h[1]}
 
 ${w.where.map(([a, b, c]) => `- ${a}: ${b} (${w.whereHead[2]} ${c})`).join("\n")}
+${w.device.map(([a, b, c]) => `- ${a}: ${b} (${c})`).join("\n")}
 
 ## ${h[2]}
 
