@@ -24,6 +24,7 @@ import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
+import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
@@ -302,7 +303,8 @@ export class WechatDesk extends Desk {
     }
     return out;
   }
-  override wake() { return readState(process.env, WECHAT_CHAT); }
+  override wake() { return withoutClosed(readState(process.env, WECHAT_CHAT)); }
+  override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
@@ -385,6 +387,8 @@ export class WechatDesk extends Desk {
       this.set("failing", since);
       if (e instanceof WechatTrouble && e.closed) text = (await this.revive(main, since).catch(() => undefined)) ?? text;
       if (!BUSY.test(text) || Date.now() - since > BUSY_MS) this.set("error", text);
+      const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
+      if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {

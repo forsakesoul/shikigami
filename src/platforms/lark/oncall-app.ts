@@ -196,11 +196,17 @@ export class AppSession {
     if (this.deps.apps) this.standing = await this.deps.apps().catch(() => this.standing);
     if (await this.deps.mayAct()) this.startWithDrafts();
   }
+  /** Connected, and yet it cannot be read for a while: nobody is answered there. A lost sign-in has a state of its own. */
+  private sideTrouble(app: string): { state: "trouble"; how: string } | undefined {
+    const d = this.desk.others.find((x) => x.app === app && x.plan()), how = d?.get<string | null>("error"), since = d?.get<number | null>("failing");
+    if (!how || !since || this.deps.now() - since < 2 * 60_000 || this.standing.find((s) => s.app === app)?.state === "signin") return undefined;
+    return { state: "trouble", how };
+  }
   private apps() {
     const fault = this.fault();
     return CHAT_APPS.map((app) => {
       const connected = this.desks.some((d) => d.app === app), x = this.standing.find((s) => s.app === app), how = (app === "lark" && !connected && this.unlinked) || x?.how;
-      return { app, connected, state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) };
+      return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) } };
     });
   }
   /** Where somebody who started in the app stands: "app", "ai", "chats", "done", or "" for everybody else. */

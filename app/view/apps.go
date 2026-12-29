@@ -58,6 +58,8 @@ func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 				return c.How
 			}
 			return t.SignedOut
+		case c.Connected && c.State == "trouble":
+			return c.How
 		case c.Connected && (app == desk.Lark && x.All || app == desk.WeChat && x.WeChatAll):
 			return t.OnAll
 		case c.Connected:
@@ -88,10 +90,20 @@ func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 	}
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, App: app}) } }
 	ui.Row().Style(row, s.Gap(12)).Children(func() {
-		ui.DynamicOn(func() bool { return now().Connected }, func(on bool) {
-			if on {
+		ui.DynamicOn(func() string {
+			if c := now(); c.Connected && c.State == "trouble" {
+				return "trouble"
+			} else if c.Connected {
+				return "on"
+			}
+			return ""
+		}, func(k string) {
+			switch k {
+			case "trouble":
+				glyph(icons.CircleAlert, toneWait, 32)
+			case "on":
 				glyph(icons.Check, toneGood, 32)
-			} else {
+			default:
 				glyph(icons.Plus, toneQuiet, 32)
 			}
 		})
@@ -102,7 +114,7 @@ func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 		ui.DynamicOn(func() string {
 			c := now()
 			switch {
-			case c.Connected && c.State != "signin":
+			case c.Connected && c.State != "signin" && c.State != "trouble":
 				return ""
 			case c.Connected && app == desk.Lark:
 				return "retry"
