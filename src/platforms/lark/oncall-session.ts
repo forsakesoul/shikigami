@@ -16,7 +16,7 @@ import { textHash } from "./sent-log.ts";
 import { addressOf, sessionOf, transcript } from "./reopen.ts";
 import { rexBlockOf } from "./tabs.ts";
 import { lastTyped, type Knower } from "../../sessions/near.ts";
-import { clip, WAKE_BYTES, within } from "../../wake.ts";
+import { clip, MARK_BYTES, WAKE_BYTES, within } from "../../wake.ts";
 import { askedRule, below, promptTail, voiceLine } from "../../reply-style.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
 
@@ -234,7 +234,14 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   await desk.place(chat);
   const duties = desk.app === "lark" && sure(desk).some((f) => f.kind === "role") ? "\n" + (zh ? "该谁负责，先查 " : "Whose it is: ") + me() + " oncall know " + (zh ? "<人、项目、方向或模块>。" : "<person, project, area or module>.") : "";
   const more = (why === "open" || why === "look" ? askFirst : "") + (why === "paused" ? "" : await whoKnows(desk, about, id, zh)) + duties + (why !== "paused" && trustsChat(desk, chat) ? "\n" + trustNote(chat, zh, me(), desk.app) : "");
-  const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", addressOf(id), within((asked) => within((room) => below(text(room, asked) + more, how), 900, 200, how ? WAKE_BYTES : undefined), 500, 100, how && why === "group" ? WAKE_BYTES : undefined));
+  const note = (room: number, asked: number) => below(text(room, asked) + more, how), most = how && why === "group" ? WAKE_BYTES : undefined;
+  let fitted = within((asked) => within((room) => note(room, asked), 900, 200, how ? WAKE_BYTES : undefined, true), 500, 100, most, true);
+  // Below their least only after both gave way, and the messages first.
+  if (most !== undefined && Buffer.byteLength(fitted) > most && Buffer.byteLength(note(MARK_BYTES, MARK_BYTES)) <= most) {
+    fitted = within((room) => note(room, 100), 200, MARK_BYTES, most);
+    if (Buffer.byteLength(fitted) > most) fitted = within((asked) => note(MARK_BYTES, asked), 100, MARK_BYTES, most);
+  }
+  const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", addressOf(id), fitted);
   return reaches(out, addressOf(id));
 }
 

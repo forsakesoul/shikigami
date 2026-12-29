@@ -53,6 +53,12 @@ const ASKED = "写回复前读 stop-slop-zh 和本机的 chat-style.md";
 export const inChinese = (text: string): boolean => /\p{Script=Han}/u.test(text) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
 /** Whether sessions are told to ask how to write: the one condition of everything below. */
 const asks = (voice: Voice): boolean => voice.asks === true;
+/** For a worker that runs none of our commands: the chosen Skill itself takes the place of the sentences on how to
+ * write, and every other rule stays. Without a Skill that can be used, the text as it was. */
+export function inlined(text: string, voice: Voice): string {
+  const [first, rest] = OWN.en[0]!;
+  return voice.state === "ok" ? text.replace(first!, "").replace(rest!, () => draftVoice("", voice).trim()) : text;
+}
 /** A text as it stands, with the sentence below it where there is one. For a text that names are already in. */
 export const below = (text: string, line: string): string => (line ? text + "\n" + line : text);
 /** A fixed text of rules for a session: the sentences on how to write give way to the one that says to ask, and a text

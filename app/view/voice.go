@@ -36,7 +36,7 @@ func (m *Model) voiceSetting() {
 				if v == nil {
 					return ""
 				}
-				key := []string{v.Path, v.State}
+				key := []string{v.Path, v.State, v.Name}
 				for _, x := range v.Found {
 					key = append(key, x.ID, x.Name)
 				}

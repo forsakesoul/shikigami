@@ -29,6 +29,9 @@ func TestVoice(t *testing.T) {
 		x.Voice = &desk.Voice{On: true, Name: "lost", Path: "/tmp/lost/SKILL.md", State: "missing", Found: x.Voice.Found}
 	})
 	b.has(words.Broken(words.Why["missing"])+" /tmp/lost/SKILL.md", "lost")
+	// Renamed where it is: the choice says the new name.
+	b.alter(func(x *desk.Snapshot) { v := *x.Voice; v.Name = "found-again"; x.Voice = &v })
+	b.has("found-again")
 	b.alter(func(x *desk.Snapshot) { x.Voice = nil })
 	if b.tt.HasText(words.Setting) {
 		t.Error("shows for a shikigami that does not say")

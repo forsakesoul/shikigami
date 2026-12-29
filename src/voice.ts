@@ -1,6 +1,7 @@
 // Which Skill of the user's says how their replies sound. Only the real path of its SKILL.md is kept: it is read anew
 // every time, so that a long-running service never writes with what it read at its start.
 // Nothing is kept of what a session has heard: it asks `shikigami voice show` before every draft.
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -44,7 +45,10 @@ export function readSkill(path: string): Voice {
     const at = lstatSync(path);
     if (!at.isFile() || basename(path) !== "SKILL.md") return bad("file");
     if (at.size > VOICE_FILE_MAX) return bad("big");
-    raw = readFileSync(path, "utf8");
+    const bytes = readFileSync(path);
+    // A text in another encoding would reach a draft as replacement marks.
+    if (!isUtf8(bytes)) return bad("binary");
+    raw = bytes.toString("utf8");
   } catch (error) {
     return bad((error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable");
   }
@@ -130,14 +134,14 @@ export type Resolved = { path: string } | { problem: "unknown" } | { problem: "a
 
 /** What the user named: a Skill by its name, or the path of its folder or SKILL.md. */
 export function resolveVoice(what: string, env: Env = process.env, cwd = process.cwd()): Resolved {
-  if (!what.includes("/") && !what.includes("\\") && what !== "SKILL.md") {
+  if (!what.includes("/") && !what.includes("\\") && !["SKILL.md", ".", "..", "~"].includes(what)) {
     const named = voiceCandidates(env).filter((c) => c.name === what || basename(dirname(c.path)) === what);
     if (named.length === 0) return { problem: "unknown" };
     // The same text under two paths is the same voice.
     if (new Set(named.map((c) => c.body)).size > 1) return { problem: "ambiguous", paths: named.map((c) => c.path) };
     return { path: named[0]!.path };
   }
-  const given = resolve(cwd, what.startsWith("~/") ? join(homeOf(env), what.slice(2)) : what);
+  const given = resolve(cwd, what === "~" || what.startsWith("~/") ? join(homeOf(env), what.slice(2)) : what);
   let folder = given;
   try { if (!statSync(given).isDirectory()) folder = dirname(given); } catch { return { problem: "missing", paths: [given] }; }
   if (folder !== given && basename(given) !== "SKILL.md") return { problem: "file", paths: [given] };

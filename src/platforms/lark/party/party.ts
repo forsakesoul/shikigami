@@ -359,28 +359,30 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
   if (items.length === 1) return partyNote(items[0]!.message, member, items[0]!.kind, T, brief, people);
   const trust = [...trustLine(items.map((x) => x.message), member, T, people), ...(T.duties !== undefined ? [T.duties] : [])], room = BATCH_BYTES - Buffer.byteLength(trust.join("\n"));
   const group = member.title !== undefined ? member.title + " (" + member.chat + ")" : member.chat;
-  /** The newest `count` at most, none with more than `cap` bytes of its text. */
-  const quote = (cap: number, count = items.length): string[][] => {
-    const shown: string[][] = [];
-    let used = 0;
-    for (let i = items.length - 1; i >= items.length - count; i--) {
-      const { message, kind } = items[i]!;
-      const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
-      const head = T.item !== undefined ? T.item(speaker, kind, String(message.message_id)) : speaker + " (" + kind + ", " + String(message.message_id) + "):";
-      const origin = originLine(message);
-      const limit = Math.min(cap, BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20)), all = plainText(message);
-      const text = Buffer.byteLength(all) <= limit ? all : clip(all, Math.max(200, limit - CUT_BYTES));
-      const body = [...cutNote(message, text, member.chat, T), ...[...origin, ...text.split("\n")].map((line) => "> " + line)];
-      const size = Buffer.byteLength([head, ...body].join("\n")) + 1;
-      // Under a cap the same messages stay, whatever their size.
-      if (count === items.length && shown.length > 0 && used + size > room) break;
-      shown.unshift([head, ...body]);
-      used += size;
-    }
-    return shown;
+  /** Which messages are quoted, and as what, is settled here, once. */
+  const chosen: { message: LarkMessage; head: string; lines: string[]; text: string }[] = [];
+  let used = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const { message, kind } = items[i]!;
+    const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
+    const head = T.item !== undefined ? T.item(speaker, kind, String(message.message_id)) : speaker + " (" + kind + ", " + String(message.message_id) + "):";
+    const origin = originLine(message);
+    const limit = Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20)), all = plainText(message);
+    const text = Buffer.byteLength(all) <= limit ? all : clip(all, Math.max(200, limit - CUT_BYTES));
+    const lines = [head, ...cutNote(message, text, member.chat, T), ...[...origin, ...text.split("\n")].map((line) => "> " + line)];
+    const size = Buffer.byteLength(lines.join("\n")) + 1;
+    if (chosen.length > 0 && used + size > room) break;
+    chosen.unshift({ message, head, lines, text });
+    used += size;
+  }
+  /** One of them with at most `cap` bytes of its text. Only where that makes it shorter: cutting a few letters adds the
+   * command for all of them. So it never grows as `cap` shrinks. */
+  const item = ({ message, head, lines, text }: (typeof chosen)[number], cap: number): string[] => {
+    if (cap >= Buffer.byteLength(text)) return lines;
+    const less = clip(plainText(message), cap), shorter = [head, ...cutNote(message, less, member.chat, T), ...[...originLine(message), ...less.split("\n")].map((line) => "> " + line)];
+    return Buffer.byteLength(shorter.join("\n")) < Buffer.byteLength(lines.join("\n")) ? shorter : lines;
   };
-  const count = quote(BATCH_ITEM_BYTES).length;
-  const left = items.length - count;
+  const left = items.length - chosen.length;
   const latest = String(items[items.length - 1]!.message.message_id);
   const build = (cap: number) => [
     kept && T.digest !== undefined ? T.digest(items.length, group) : T.batch !== undefined ? T.batch(items.length, group) : "[lark party] " + items.length + " new messages for you in Lark group " + group + ":",
@@ -389,7 +391,7 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
     ...trust,
     "",
     T.quoted,
-    ...quote(cap, count).flatMap((lines) => ["", ...lines]),
+    ...chosen.flatMap((x) => ["", ...item(x, cap)]),
   ].join("\n");
   return within(build, BATCH_ITEM_BYTES, 200, T.most);
 }

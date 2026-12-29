@@ -57,15 +57,26 @@ export function clip(text: string, bytes: number): string {
 }
 /** A longer wake arrives as a preview. */
 export const WAKE_BYTES = 4096;
+/** The least a quote is cut to: with less room, the mark for a cut is longer than the short text it replaces. */
+export const MARK_BYTES = Buffer.byteLength(" …");
 /** A note with at most `room` bytes of quoted text. Where the finished note is still over `most`, the quote gets less,
- * down to `floor`: rules, commands and the way to the whole text are never cut. Without `most`, as built. */
-export function within(build: (room: number) => string, room: number, floor: number, most?: number): string {
+ * down to `floor`, and then, unless that is `hard`, as much less as it takes: many short lines cost more in a note than
+ * in the text. Rules, commands and the way to the whole text are never cut. Without `most`, as built. */
+export function within(build: (room: number) => string, room: number, floor: number, most?: number, hard = false): string {
   let note = build(room);
   while (most !== undefined && room > floor && Buffer.byteLength(note) > most) {
     room = Math.max(floor, room - (Buffer.byteLength(note) - most));
     note = build(room);
   }
-  return note;
+  // Where what is fixed is too long by itself, a shorter quote would not help.
+  if (most === undefined || hard || Buffer.byteLength(note) <= most || Buffer.byteLength(build(MARK_BYTES)) > most) return note;
+  let best = build(MARK_BYTES);
+  for (let low = MARK_BYTES + 1, high = room - 1; low <= high;) {
+    const half = (low + high) >> 1, next = build(half);
+    if (Buffer.byteLength(next) <= most) { best = next; low = half + 1; }
+    else high = half - 1;
+  }
+  return best;
 }
 const MAX_LIFETIME_MS = 7 * 86_400_000;
 /** A chat that was handed over stays with its session until nothing happened there for this long. */

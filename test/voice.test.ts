@@ -23,6 +23,8 @@ import { larkWake, senderWaker } from "../src/platforms/lark/cli.ts";
 import { lateRound } from "../src/late.ts";
 import { ChatActivity } from "../src/platforms/lark/activity.ts";
 import { wakeCommand, type RoundContext } from "../src/wake-cli.ts";
+import { clip } from "../src/wake.ts";
+import { cutLine } from "../src/local-time.ts";
 import { claimOf, readState, updateState, pollOnce, reactionNote, registerWatch, WAKE_BYTES, wakeNote, type Watch } from "../src/wake.ts";
 import { HOUR, Lark, ME } from "./lark-calls.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -128,6 +130,9 @@ test("what cannot be used says why, the choice is kept, and it comes back", () =
   expect(voiceOf(env)).toMatchObject({ state: "ok", name: "mine", body: "Short.", mark: first.mark });
   writeFileSync(path, "---\nname: mine\n---\nShorter.");
   expect(voiceOf(env).mark).not.toBe(first.mark);
+  // Bytes that are no UTF-8, such as a file in another encoding.
+  writeFileSync(path, Buffer.from([0xd6, 0xd0, 0xce, 0xc4]));
+  expect(voiceOf(env)).toMatchObject({ state: "binary", mark: "voice:off" });
 });
 
 test("a failed write keeps the old choice", () => {
@@ -149,6 +154,14 @@ test("Skills are found once per file; one name with two texts is not guessed", (
   expect(resolveVoice("mine", env)).toMatchObject({ problem: "ambiguous", paths: [expect.any(String), expect.any(String)] });
   expect(resolveVoice("nobody", env)).toEqual({ problem: "unknown" });
   expect(resolveVoice(join(root, "none"), env)).toMatchObject({ problem: "missing" });
+  // Places, not names of Skills.
+  const folder = join(root, "home", ".claude", "skills", "mine");
+  mkdirSync(join(folder, "more"));
+  expect(resolveVoice(".", env, folder)).toEqual({ path: a });
+  expect(resolveVoice("..", env, join(folder, "more"))).toEqual({ path: a });
+  expect(resolveVoice("~", env)).toMatchObject({ problem: "missing" });
+  writeFileSync(join(root, "home", "SKILL.md"), "Home.");
+  expect(resolveVoice("~", env)).toMatchObject({ path: expect.stringContaining(join("home", "SKILL.md")) });
 });
 
 test("only a person at their terminal changes the voice; anybody may look", () => {
@@ -447,11 +460,6 @@ test("a chat that is called like the guidance stays as it is, and every place th
 
 /** A desk whose sessions are opened in a pretend Rex and reached by a pretend ocs. */
 function sessions() {
-  const bin = join(root, "agents");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "claude"), "#!/bin/sh\n");
-  chmodSync(join(bin, "claude"), 0o755);
-  process.env.PATH = bin;
   const api = new OncallApi(ME);
   Object.assign(api, { identity: () => ME, membership: async () => {}, get: async () => ({}) });
   const desk = new Desk(api, join(root, "shiki", "oncall"));
@@ -462,13 +470,15 @@ function sessions() {
   const sent: string[] = [], opened: string[][] = [];
   desk.exec = async (...c) => { if (c[0] === "ocs") sent.push(c.at(-1)!); return JSON.stringify({ v: 1, wake: "delivered", exit: 0 }); };
   const rex = async (...c: string[]) => { if (c[1] === "run") { opened.push(c.slice(c.indexOf("--") + 1)); return JSON.stringify({ window_id: "w", block_ids: ["b" + opened.length] }); } return c[2] === "inspect" ? null : ""; };
-  return { desk, sent, opened, open: () => sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), wake: (...more: [why?: "open" | "look" | "paused" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
+  return { desk, sent, opened, /** Which agent is installed here does not matter: the session gets an id either way, as one that can be woken has. */
+    open: async () => { const block = await sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), kept = desk.get<{ id?: string }>("session:oc_lin"); if (kept && !kept.id) desk.set("session:oc_lin", { ...kept, id: "00000000-0000-4000-8000-000000000001" }); return block; }, wake: (...more: [why?: "open" | "look" | "paused" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
 }
 test("an opened session and every kind of wake of it say to ask", async () => {
   const t = sessions();
   try {
     await t.open();
     for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
+    expect(t.sent).toHaveLength(4);
     expect(t.opened[0]!.at(-1)! + t.sent.join("")).not.toContain("voice show");
     const lines = Array.from({ length: 40 }, (_, i) => ({ from: "测".repeat(20), text: "测".repeat(100) + i })), name = "群".repeat(60);
     const plain = t.sent.length;
@@ -476,6 +486,7 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     chooseVoice(env, skill(".claude", "a", "A."));
     for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why, lines, name);
     const before = t.sent.slice(plain, plain + 4), after = t.sent.slice(plain + 4);
+    expect([before.length, after.length]).toEqual([4, 4]);
     for (const [i, text] of after.entries()) {
       expect(text).toContain("voice show");
       expect(text).not.toContain("SKILL.md");
@@ -495,11 +506,21 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     writeFileSync(join(root, "shiki", "voice.json"), chosen);
     expect(await full()).toBeLessThanOrEqual(Math.max(4096, plainly));
     expect(t.sent.at(-1)).toContain("wechat-use history");
+    // More that is fixed: the messages go below their least for it, while that is enough. Else they stay at it.
+    const knowers = t.desk.knowers, many = (n: number) => { t.desk.knowers = async () => Array.from({ length: n }, (_, i) => ({ address: "codex-" + "f".repeat(36) + i, title: "群".repeat(100), closed: true })); };
+    const usual = await full();
+    many(3);
+    expect(await full()).toBeLessThanOrEqual(4096);
+    many(8);
+    expect(await full()).toBeGreaterThan(Math.max(4096, usual));
+    expect(t.sent.at(-1)!.split("\n").some((line) => line.startsWith('{"from"') && Buffer.byteLength(line) > 100)).toBe(true);
+    t.desk.knowers = knowers;
     // Off again, and with the file gone: an open session still has to be made to ask.
     for (const gone of [() => dropVoice(env), () => { const path = skill(".claude", "b", "B."); chooseVoice(env, path); unlinkSync(path); }]) {
       gone();
       const from = t.sent.length;
       for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
+      expect(t.sent.slice(from)).toHaveLength(4);
       for (const text of t.sent.slice(from)) expect(text).toContain("voice show");
       await t.open();
       expect(t.opened.at(-1)!.at(-1)).toContain("voice show");
@@ -596,15 +617,25 @@ test("a question is not gone on with in a conversation that had another voice", 
     s.exec("update runs set ended=?,result=? where id=?", n, JSON.stringify({ state: "ended", session: "s", host: "codex", id }), id);
     return runs.at(-1)![0];
   };
+  // The worker has a home of its own and runs no command of ours: what it is to write like is in the prompt itself.
+  const prompt = () => runs.at(-1)!.at(-1)!;
   ask();
+  expect(prompt()).toContain(replyStyle.en);
   expect(ask()).toBe("resume");
-  chooseVoice(env, skill(".claude", "a", "A."));
+  chooseVoice(env, skill(".claude", "a", "Say it in few words."));
   expect(ask()).toBe("spawn");
+  expect(prompt()).toContain(draftVoice("", voiceOf(env)).trim());
+  expect(prompt()).toContain("Say it in few words.");
+  expect(prompt()).not.toContain("voice show");
+  expect(prompt()).not.toContain("chat-style.md");
+  // Every other rule stays.
+  for (const rule of replyStyle.en.split(OWN.en[0]!.join(""))) expect(prompt()).toContain(rule.trim());
   expect(ask()).toBe("resume");
   dropVoice(env);
   expect(ask()).toBe("spawn");
+  expect(prompt()).toContain(replyStyle.en);
+  expect(prompt()).not.toContain("voice show");
   expect(ask()).toBe("resume");
-  expect(runs.at(-1)!.join(" ")).toContain("voice show");
 });
 
 test("off is kept as a choice of none; who never chose has no file and nothing new", () => {
@@ -783,6 +814,43 @@ for (const state of ["never", "ok", "off"] as const) test("a shortened quote of 
   else expect(woken[1]).toContain("shikigami lark party read " + direct + " " + late);
 });
 
+test("a quote of many short lines gives way below its least, only where a voice is chosen", async () => {
+  const id = "om_" + "x".repeat(64), chat = "oc_" + "y".repeat(64), origin = "om_" + "o".repeat(32), read = "shikigami lark party read " + chat + " " + id, blank = "a" + "\n".repeat(597) + "a";
+  const handed = async () => {
+    const woken: string[] = [], by = { id: "ou_" + "s".repeat(32), name: "送".repeat(40), sender_type: "user" };
+    const said = { message_id: id, chat_id: chat, content: blank, message_position: "1", msg_type: "text", reply_to: origin, sender: by };
+    await pass(id, "claude-other001", "注".repeat(700), { env: { ...env, OCS_HOME: tempDir("voice-pass-") }, run: async (args) => ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: { messages: args.includes(origin) ? [{ ...said, message_id: origin, reply_to: undefined, content: "元".repeat(200) }] : [said] } }) }),
+      self: ME, me: [S], live: async () => new Map([["claude-other001", "claude-other001"]]), deliver: async (_, text) => { woken.push(text); return 0; }, say: () => {}, T: passMessages("ja"), follows: () => undefined, forget: () => () => {}, stopped: () => false });
+    return woken[0]!;
+  };
+  const whole = blank.split("\n").join("\n> ");
+  expect(await handed()).toContain(whole);
+  chooseVoice(env, skill(".claude", "a", "A."));
+  for (const off of [false, true]) {
+    if (off) dropVoice(env);
+    const note = await handed();
+    expect(Buffer.byteLength(note)).toBeLessThanOrEqual(WAKE_BYTES);
+    expect(note).toContain(read);
+    expect(note).toContain("voice show");
+  }
+});
+
+test("every wake fits also where the quote is short and the rest is long", () => {
+  const id = "om_" + "x".repeat(32), chat = "oc_" + "y".repeat(32), more = "要".repeat(700);
+  const message = (content: string, n = 0) => ({ message_id: id + n, chat_id: chat, msg_type: "text", content, sender: { id: "ou_other", name: "Alice", sender_type: "user" } }) as unknown as LarkMessage;
+  const watch = { id, chat, as: "user", owner: S, created: 0, expires: 0, thread: null } as unknown as Watch, member = { chat, title: "群".repeat(60), owner: S } as never;
+  const blank = "a" + "\n".repeat(597) + "a", read = "party read " + chat;
+  const duties = "要".repeat(500), P = { ...partyNoteText("en"), most: WAKE_BYTES, duties }, T = { ...larkMessages("en"), most: WAKE_BYTES, aside: more };
+  for (const note of [wakeNote(message(blank), watch, false, T), partyNote(message(blank), member, "mention", P), partyBatchNote([1, 2, 3].map((i) => ({ message: message("a" + "\n".repeat(190) + "a", i), kind: "mention" as const })), member, P)]) {
+    expect(Buffer.byteLength(note)).toBeLessThanOrEqual(WAKE_BYTES);
+    expect(note).toContain(read);
+    expect(note.includes(more) || note.includes(duties)).toBe(true);
+  }
+  // What is fixed is never cut: where that alone is too long, the quote stays at its least.
+  const long = "要".repeat(1500);
+  expect(wakeNote(message(blank), watch, false, { ...T, aside: long })).toContain(blank.split("\n").join("\n> "));
+});
+
 test("a note that hands a message over names the command for all of a shortened quote, with a voice only", async () => {
   const id = "om_" + "x".repeat(32), read = "shikigami lark party read " + LONG_CHAT + " " + id;
   const handed = async () => {
@@ -796,4 +864,100 @@ test("a note that hands a message over names the command for all of a shortened 
   expect(await handed()).toContain(read);
   dropVoice(env);
   expect(await handed()).toContain(read);
+});
+
+const batchOf = (bodies: (string | { text: string; cut: true })[]) => bodies.map((b, i) => ({ kind: "mention" as const,
+  message: { message_id: "om_" + "x".repeat(32) + i, chat_id: LONG_CHAT, msg_type: "text", sender: { id: "ou_other", name: "Alice", sender_type: "user" }, ...(typeof b === "string" ? { content: b } : { content: b.text, cut: true }) } as unknown as LarkMessage }));
+
+test("a batch with a voice keeps every message it chose, and fits where it can", () => {
+  const P = partyNoteText("en"), T = { ...P, most: WAKE_BYTES, silent: voiced(P.silent, { asks: true } as never) + "\n" + P.know };
+  const member = { chat: "oc_" + "y".repeat(64), title: "群".repeat(200), owner: S } as never, long = "a" + "\n".repeat(190) + "a";
+  // As found in review: cutting a single letter made it longer, and the second look at the room dropped the oldest.
+  for (const [count, d] of [[4, 419], [2, 578]] as const) {
+    const items = batchOf([long, ...Array(count - 1).fill("a")]), note = partyBatchNote(items, member, { ...T, duties: "D".repeat(d) });
+    expect(Buffer.byteLength(note)).toBeLessThanOrEqual(WAKE_BYTES);
+    for (const { message } of items) expect(note).toContain("(" + message.message_id + "):");
+    expect(note).toContain(count + " new messages");
+    expect(note).not.toContain("not shown");
+  }
+});
+
+test("batches of every shape: what is shown, what is cut and what fits", () => {
+  let seed = 20261229;
+  const random = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 16) % n; };
+  const body = () => {
+    const kind = random(6), n = random(400) + 1;
+    const text = kind === 0 ? "a" : kind === 1 ? "a" + "\n".repeat(n) + "a" : kind === 2 ? "字".repeat(n * 3) : kind === 3 ? "b\n".repeat(n) : "word ".repeat(n);
+    return kind === 5 ? { text, cut: true as const } : text;
+  };
+  const P = partyNoteText("en");
+  const read = (id: string) => "shikigami lark party read " + LONG_CHAT + " " + id;
+  let fitted = 0, over = 0;
+  for (let round = 0; round < 200; round++) {
+    // A long group name costs bytes without leaving less room for the messages, so that all of them are chosen and then do not fit.
+    const member = { chat: LONG_CHAT, title: "群".repeat(1 + random(700)), owner: S } as never;
+    const items = batchOf(Array.from({ length: 2 + random(5) }, body)), T = { ...P, silent: voiced(P.silent, { asks: true } as never), duties: "D".repeat(1 + random(random(4) === 0 ? 2600 : 600)) };
+    const plain = partyBatchNote(items, member, T), note = partyBatchNote(items, member, { ...T, most: WAKE_BYTES });
+    const ids = items.map((x) => x.message.message_id!), shownIn = (x: string) => ids.filter((id) => x.includes("(" + id + "):"));
+    // Which messages are quoted is settled before anything is shortened: the newest, and the rest counted.
+    const shown = shownIn(note), left = Number(/(\d+) earlier message/.exec(note)?.[1] ?? 0);
+    expect(shown).toEqual(shownIn(plain));
+    expect(shown).toEqual(ids.slice(ids.length - shown.length));
+    expect(shown.length + left).toBe(ids.length);
+    for (const id of shown) {
+      const { message } = items[ids.indexOf(id)]!, block = note.split("(" + id + "):\n")[1]!.split("\n\n")[0]!;
+      const whole = block.includes(message.content!.split("\n").map((l) => "> " + l).join("\n"));
+      expect(block.includes(read(id))).toBe(!whole || (message as { cut?: boolean }).cut === true);
+      expect(block.split(read(id)).length).toBeLessThanOrEqual(2);
+    }
+    // Worked out apart from the code: the shortest each message can be is as it was, or nothing but the way to all of it.
+    // Where that fits, the note has to.
+    const least = shown.reduce((bytes, id) => bytes - Math.max(0, Buffer.byteLength(plain.split("(" + id + "):\n")[1]!.split("\n\n")[0]!) - Buffer.byteLength(cutLine.en(read(id)) + "\n>  …")), Buffer.byteLength(plain));
+    if (least <= WAKE_BYTES) { expect(Buffer.byteLength(note)).toBeLessThanOrEqual(WAKE_BYTES); fitted++; } else over++;
+  }
+  // Both happen often enough to mean something.
+  expect(Math.min(fitted, over)).toBeGreaterThan(10);
+}, 30_000);
+
+test("from the size of the mark for a cut on, a cut text is no longer than the text and grows with the room", () => {
+  for (const text of ["", "A", "abc", "abcd", "abcde", "é", "测", "测a", "😀", "测试一下", "word ".repeat(40), "测".repeat(100)]) {
+    let last = 0;
+    for (let bytes = 4; bytes <= 12; bytes++) {
+      const size = Buffer.byteLength(clip(text, bytes));
+      expect(size).toBeLessThanOrEqual(Math.min(bytes, Buffer.byteLength(text)));
+      expect(size).toBeGreaterThanOrEqual(last);
+      last = size;
+    }
+  }
+});
+
+test("a message of a few bytes under a long fixed part is not cut and gets no command", () => {
+  const member = { chat: "oc_1", title: "G", owner: "s" } as never, P = { ...partyNoteText("en"), duties: "D".repeat(1000) };
+  for (const whole of ["a", "ab", "abc", "测"]) {
+    const message = batchOf([whole])[0]!.message, note = partyNote(message, member, "mention", { ...P, most: 600 });
+    expect(note).toBe(partyNote(message, member, "mention", P));
+    expect(note).toEndWith("> " + whole);
+    expect(note).not.toContain("party read oc_1 " + message.message_id);
+  }
+});
+
+test("a WeChat group note that fits with its few words for the group left whole is made to fit", async () => {
+  const t = sessions();
+  try {
+    await t.open();
+    chooseVoice(env, skill(".claude", "a", "A."));
+    t.desk.set("note:oc_lin", "A");
+    const lines = [{ from: "a", text: "x".repeat(300) }];
+    const size = async (pad: number) => {
+      t.desk.knowers = async () => [{ address: "codex-" + "f".repeat(pad), title: "t" }];
+      await wakeSession(t.desk, "oc_lin", "Lin", "group", lines, "about");
+      return Buffer.byteLength(t.sent.at(-1)!);
+    };
+    // Far over, so both parts are at their least: from that, what the note is with no room for the message.
+    const bare = (await size(5000)) - Buffer.byteLength(clip(JSON.stringify(lines[0]), 200)) + Buffer.byteLength(" …");
+    // Exactly the limit so.
+    expect(await size(5000 - (bare - 4096))).toBe(4096);
+    expect(t.sent.at(-1)).toContain("The user wants for this group: A\n");
+    expect(t.sent.at(-1)).not.toContain("x".repeat(100));
+  } finally { t.desk.db.close(); }
 });
