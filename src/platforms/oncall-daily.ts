@@ -1,5 +1,5 @@
 // Where the daily report (daily.ts) gets a day from, beside on-call: Lark chats in which an AI sent something for the user,
-// the WeChat chats they named or handed over, what they decided, and the sessions that worked. Read only.
+// the WeChat chats they named or handed over, the chats of the other apps (oncall-side.ts), what they decided, and the sessions that worked. Read only.
 import { statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { asking } from "../confined.ts";
@@ -18,18 +18,21 @@ import type { DailyPage } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { circleOf, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
 import { readSent, sentBy } from "./lark/sent-log.ts";
-import { WechatDesk } from "./oncall-wechat.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { reviewAt, yearOf, type Used } from "../year.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PAGES = 60;
 /** Numbers of today are looked up so often, and what failed is tried again after so long. */
 const EVERY = 30 * MINUTE, AGAIN = 10 * MINUTE;
+/** So long a finished day waits for an app that cannot be read. It is there before the user is told in the morning. */
+const WAITS = 3 * HOUR;
 /** So many of the last things a session said are looked at. */
 const SAID = 400;
 /** From this hour on the user is told that yesterday's is there. */
 const MORNING = 8;
 
+/** The desk of a chat app beside Lark, as far as the report needs it. */
+type Teller = Desk & { said(main: Desk, from: number, to: number, only?: readonly string[]): Promise<Word[]>; /** What on-call sent, without asking the app. */ counted?(main: Desk, from: number, to: number): Word[] };
 type Own = LarkMessage & { chat_name?: string; chat_type?: string; chat_partner?: { open_id?: string } };
 const iso = (t: number) => new Date(t).toISOString().slice(0, 19) + "Z";
 
@@ -122,7 +125,7 @@ export function overOf(desk: Desk, x: Open, watches = readState().watches): { at
   return answered > x.since ? { at: answered, by: "chat" } : undefined;
 }
 /** What sessions said of how they stand, what was ticked off, and what was written in the chats of these matters. */
-export async function proofsOf(main: Desk, ledger: Ledger, history: Pick<History, "statuses" | "doing">, open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal, reader?: Pick<Reader, "read">, wechat?: () => Promise<Word[]>): Promise<Proof[]> {
+export async function proofsOf(main: Desk, ledger: Ledger, history: Pick<History, "statuses" | "doing">, open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal, reader?: Pick<Reader, "read">, others?: (chats: string[]) => Promise<Word[]>): Promise<Proof[]> {
   const now = Date.now(), out: Proof[] = [], ids = new Set(open.map((x) => x.m.session).filter(Boolean));
   for (let day = dayAt(since); day <= dayAt(now); day = after(day)) for (const w of ledger.work(day)) {
     ids.add(w.id);
@@ -150,13 +153,14 @@ export async function proofsOf(main: Desk, ledger: Ledger, history: Pick<History
       out.push({ at, by: "chat", source: p.name, text: (m.sender?.name ? m.sender.name + ": " : "") + m.content, chat, ...(p.life ? { life: true } : {}) });
     }
   }
-  for (const w of (await wechat?.().catch(() => [])) ?? []) { const p = places.get(w.chat); if (p) out.push({ at: w.at, by: "chat", source: p.name, text: w.name && !w.mine ? w.name + ": " + w.text : w.text, chat: w.chat, ...(p.life ? { life: true } : {}) }); }
+  for (const w of (await others?.([...places.keys()]).catch(() => [])) ?? []) { const p = places.get(w.chat); if (p) out.push({ at: w.at, by: "chat", source: p.name, text: w.name && !w.mine ? w.name + ": " + w.text : w.text, chat: w.chat, ...(p.life ? { life: true } : {}) }); }
   return out;
 }
 
 export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   const nameOf = (owner: string) => { try { return owner === "" ? "" : flat(history.doing(owner)?.title ?? "", 60); } catch { return ""; } };
-  const wechat = () => main.others.find((d): d is WechatDesk => d instanceof WechatDesk && d.plan() !== null && d.plan() !== undefined);
+  // Every other chat app that can tell what was written in a time.
+  const others = () => main.others.filter((d): d is Teller => typeof (d as Partial<Teller>).said === "function" && d.plan() !== null && d.plan() !== undefined);
   const still = async (words: Word[]): Promise<Open[]> => {
     const names = new Map(words.map((w) => [w.chat, w.where || w.name]));
     for (const x of (await main.details(main.status())).coverage.separate) if (x.name) names.set(x.chat, x.name);
@@ -167,11 +171,18 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
     now: Date.now, ledger, ask: asking(), lang: () => localeOf(main.get("locale")), nameOf,
     stands: (session) => { try { return history.doing(session)?.stood; } catch { return undefined; } },
     over: (x) => overOf(main, x), ticked: () => Math.max(0, ...finished(main).map((x) => x.over)),
-    proofs: (open, since, chats, signal) => proofsOf(main, ledger, history, open, since, chats, signal, undefined, async () => await wechat()?.said(main, since, Date.now()) ?? []),
+    proofs: (open, since, chats, signal) => proofsOf(main, ledger, history, open, since, chats, signal, undefined, async (chats) => (await Promise.all(others().map((d) => d.said(main, since, Date.now(), chats).catch(() => [])))).flat()),
     async gather(from, to, signal): Promise<Day | null> {
+      const chats: Word[] = [];
+      let missing = false;
+      for (const d of others()) try { chats.push(...await d.said(main, from, to)); } catch (e) {
+        console.error("daily report, " + d.app + ": " + (e instanceof Error ? e.message : String(e)).slice(0, 200));
+        missing ||= (d.counted?.(main, from, to).length ?? 0) > 0;
+      }
+      // An app that cannot be read just now, though on-call sent there: a day that is over waits for it a little. After that, and
+      // where nothing is known of it, the rest is reported all the same.
+      if (missing && Date.now() >= to && Date.now() - to < WAITS) return null;
       const lark = await larkDay(main, from, to, signal);
-      // WeChat may be closed: the rest is reported all the same.
-      const chats = await wechat()?.said(main, from, to).catch(() => []) ?? [];
       ledger.worked(worked(history, from, to));
       const asks = all(main), now = Date.now();
       const words = named([...lark, ...chats]);
@@ -180,7 +191,7 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
     async sent(from, to, signal) {
       const got = await larkSent(main, from, to, signal);
       ledger.worked(worked(history, from, to));
-      return named(got);
+      return named([...got, ...others().flatMap((d) => d.counted?.(main, from, to) ?? [])]);
     },
   };
 }

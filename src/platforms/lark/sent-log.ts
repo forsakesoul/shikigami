@@ -1,4 +1,4 @@
-// Which of the owner's Lark messages an agent sent (docs/lark.md, "Learning how you write").
+// Which of the owner's messages an agent sent, in Lark, and by a session in the other apps (docs/lark.md, "Learning how you write").
 //
 // Agents send under the owner's account, so Lark itself cannot tell them from typed ones. Every send through
 // larkCliRunner lands here, whatever command made it. No text is kept: the id when Lark gave one, and a hash of
@@ -26,13 +26,13 @@ function sessionIn(env: NodeJS.ProcessEnv): string {
 }
 
 /** Never throws: losing a record must not turn a sent message into a failed send. */
-export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string[]; text?: string }, now = Date.now()): void {
+export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string[]; text?: string; /** The direct chat, as "slack:D…", in an app that cannot be searched for what was sent. */ to?: string }, now = Date.now()): void {
   try {
-    const ids = (sent.ids ?? []).filter((id) => /^om_[A-Za-z0-9]{1,128}$/.test(id));
+    const ids = (sent.ids ?? []).filter((id) => /^[A-Za-z0-9+/=_.:-]{4,200}$/.test(id));
     if (ids.length === 0 && !sent.text) return;
     if (process.env.NODE_ENV === "test" && !env.OCS_HOME) return; // bun test never writes to the real home
     mkdirSync(join(ocsHome(env), "lark"), { recursive: true, mode: 0o700 });
-    appendFileSync(logPath(env), JSON.stringify({ at: now, ...(sessionIn(env) ? { by: sessionIn(env) } : {}), ...(ids.length > 0 ? { ids } : {}), ...(sent.text ? { h: textHash(sent.text) } : {}) }) + "\n", { mode: 0o600 });
+    appendFileSync(logPath(env), JSON.stringify({ at: now, ...(sessionIn(env) ? { by: sessionIn(env) } : {}), ...(ids.length > 0 ? { ids } : {}), ...(sent.text ? { h: textHash(sent.text) } : {}), ...(sent.to ? { to: sent.to } : {}) }) + "\n", { mode: 0o600 });
   } catch { /* the message is out either way */ }
 }
 
@@ -78,6 +78,15 @@ export function sentBy(env: NodeJS.ProcessEnv): (id: string, text: string, at: n
     } catch { /* blank or torn line */ }
   }
   return (id, text, at) => ids.get(id) ?? hashes.get(textHash(text))?.find((x) => Math.abs(x.at - at) < HASH_WINDOW_MS)?.by ?? "";
+}
+
+/** Direct chats of an app in which a session sent something in that time. */
+export function sentTo(env: NodeJS.ProcessEnv, app: string, from: number, to: number): string[] {
+  let raw = "";
+  try { raw = readFileSync(logPath(env), "utf8"); } catch { /* nothing recorded yet */ }
+  return [...new Set(raw.split("\n").flatMap((line) => {
+    try { const r = JSON.parse(line) as { at: number; to?: string }; return r.at >= from && r.at < to && r.to?.startsWith(app + ":") ? [r.to.slice(app.length + 1)] : []; } catch { return []; }
+  }))];
 }
 
 export function readSent(env: NodeJS.ProcessEnv): SentLog {
