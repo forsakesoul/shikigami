@@ -23,8 +23,8 @@ import { changePuts, enter, forgetPut, readPuts, type Put } from "./put-state.ts
 
 export const PUT_AWAY_COMMAND = "_put-away";
 const TICK_MS = 2_000, LOOK_MS = 60_000, MINUTE = 60_000;
-/** Opened at the same moment at most. */
-const AT_ONCE = 2;
+/** Opened at the same moment at most, and while memory is short. */
+const AT_ONCE = 2, AT_ONCE_TIGHT = 1;
 /** Messages opened it so often in this time: it is in the middle of something. */
 const OFTEN = 3, OFTEN_MS = 6 * 60 * MINUTE;
 const READY_MS = 60_000, HEARD_MS = 90_000, TRIES = 3, EXIT_MS = 20_000;
@@ -143,6 +143,8 @@ export interface KeepDeps extends Deps {
   /** Wakes a session; false when ocs did not get it there. */
   dm: (owner: string, text: string) => Promise<boolean>;
   ocs: (...args: string[]) => Promise<string | null>;
+  /** Is memory short on this computer? */
+  tight: () => boolean;
   tell: (put: Put, title: string, text: string) => Promise<void>;
   log: (line: string) => void;
   lang: Locale;
@@ -372,7 +374,8 @@ export class Keeper {
     }
     const first = (l: Parked[]) => Math.min(...l.map(urgency));
     waits.sort((a, b) => first(a.list) - first(b.list) || a.list[0]!.at - b.list[0]!.at);
-    for (const { put, list } of waits.slice(0, Math.max(0, AT_ONCE - open))) {
+    const most = waits.length + open > AT_ONCE_TIGHT && this.deps.tight() ? AT_ONCE_TIGHT : AT_ONCE;
+    for (const { put, list } of waits.slice(0, Math.max(0, most - open))) {
       this.deps.log("opens " + addressOf(put.id) + " for " + list.length);
       changePuts(this.env, (s) => { s.opened[put.id] = [...(s.opened[put.id] ?? []).filter((t) => now - t < OFTEN_MS), now]; });
       if (await enter(put, this.env, this.deps.run, now)) continue;
@@ -415,6 +418,8 @@ export function keepDeps(env: NodeJS.ProcessEnv): KeepDeps {
     alive: (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } },
     wake: (pid) => { try { process.kill(pid, "SIGCONT"); } catch { /* it has ended */ } },
     ocs: (...args) => askOcs(env, args),
+    // 1 is normal, 2 a warning, 4 critical. What cannot be read counts as normal.
+    tight: () => { try { return Number(Bun.spawnSync(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 2_000 }).stdout.toString()) > 1; } catch { return false; } },
     dm: async (owner, text) => {
       const p = Bun.spawn(["ocs", "dm", "--json", "--as", "shikigami", "--", owner, text], { env: clean, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
       const wake = dmWake(await new Response(p.stdout).text());
