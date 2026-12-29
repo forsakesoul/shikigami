@@ -7,6 +7,8 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
+import { program } from "./brew.ts";
+import { startable, watchProgram } from "./brew-watch.ts";
 import { keepCurrent } from "./auto-update.ts";
 import { installing } from "./update-state.ts";
 import { installedBinary } from "./upgrade.ts";
@@ -45,7 +47,7 @@ const SESSION_KEYS = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_CODE_SESSIO
 
 /** PATH with the usual install places: login items start with /usr/bin:/bin and no interactive shell setup. */
 export function toolPath(env: NodeJS.ProcessEnv, ...first: string[]): NodeJS.ProcessEnv {
-  const dirs = [...(env.PATH ?? "").split(delimiter), ...first, dirname(process.execPath), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+  const dirs = [...(env.PATH ?? "").split(delimiter), ...first, dirname(program()), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
   return { ...env, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter) };
 }
 
@@ -657,6 +659,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     let heard = Date.now(), renewed = 0;
     // Rung during a round: another one follows at once. Not after the platform said "too often".
     let rang = false, held = false;
+    const changed = watchProgram();
     const ears = once ? undefined : cli.listen?.({ bin, env: clean, log: stamp, ring: () => { rang = true; if (!held) wake?.(); } });
     try {
       while (!stopping) {
@@ -698,11 +701,17 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         ensureKeeper(env);
         // An update replaced the program: the new one takes over between two rounds. If it cannot, this one goes on.
         // Not while the update is still at work: systemd ends everything that a service started along with it.
-        if (installedBinary() !== null && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000 && !installing(env)) {
+        if (installedBinary() !== null && startable() && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000 && !installing(env)) {
           renewed = Date.now();
           stamp("the program was updated; starting the new one");
           const [command, ...args] = selfCommand();
           spawnDetached(command!, [...args, P.id, "start", "--interval", String(interval)], { cwd: homedir(), env: clean, stdio: "ignore" }).unref();
+        }
+        if (changed() === "gone") {
+          const plan = larkAutostartPlan(env);
+          if (plan !== null && autostartState(plan) === "on") disableAutostart(plan);
+          stamp("the program was uninstalled; exiting");
+          break;
         }
         held = limited(errors);
         if (rang && !held) continue;

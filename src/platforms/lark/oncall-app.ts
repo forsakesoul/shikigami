@@ -19,6 +19,7 @@ import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
+import { program } from "../../brew.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Scope } from "./oncall-delegate.ts";
@@ -1096,10 +1097,10 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     });
   });
   // The app is gone, or this program was replaced by an upgrade: the app starts the new one. Open questions end here.
-  const self = () => { try { const f = statSync(process.execPath); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self();
+  const self = () => { try { const f = statSync(program()); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self(); // "" for a moment while Homebrew changes the link
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
-  every(PUSH_MS, () => { if (process.ppid !== parent || self() !== began) process.exit(0); push(); });
+  every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); push(); });
   if (!trying) every(60_000, () => { keepCurrent(); ensureKeeper(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));

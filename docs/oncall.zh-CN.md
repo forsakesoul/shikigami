@@ -25,6 +25,19 @@ Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的
 
 已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
 
+## 用 Homebrew 安装
+
+```sh
+brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+一条命令装好命令行和 Mac App，Linux 去掉后一个名字。两个名字都要写：第三方仓库里，Homebrew 只信任你点了名的包。
+
+- **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本。App 自己更新。
+- **从安装脚本换过来。** 运行 `shikigami upgrade --brew`，或在 App 设置的「更新」里点「换过去」。先装好 Homebrew 那份并确认能运行，再把 `~/.local/bin/shikigami` 换成指向它的链接，登录项和 hook 都不用改，值班重启一次。设置和接管范围不变。哪一步失败了，原来的程序都照常运行。不换也没关系。
+- **两份都在时。** 值班用登录项里写的那份，App 也用它，两份各自更新。式神会提醒一次。
+- **卸载。** 先运行 `shikigami lark oncall uninstall`，再运行 `brew uninstall --cask shikigami-app` 和 `brew uninstall --formula shikigami`。忘了第一步，值班会在十分钟后发现，告诉你一声，再删掉登录项和 hook。要是这段时间电脑一直关着，`~/Library/LaunchAgents` 里会留下一个不起作用的登录项，可以手动删。聊天、记录和设置都留在 `~/.shikigami` 和 `~/.ocs/lark`，加了 `--zap` 也不删，它只清 App 自己存的东西。重新装好后运行 `shikigami lark oncall prepare` 就能接着用。
+
 ## Windows
 
 目前是试用版，只管飞书。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。

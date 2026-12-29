@@ -659,6 +659,10 @@ func fetch(ctx context.Context) error {
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh -o "$f"; /bin/sh "$f"`
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", get)
 	cmd.Env = env("SHIKIGAMI_INSTALL_APP", "0", "SHIKIGAMI_INSTALL_DIR", "", "SHIKIGAMI_VERSION", "")
+	// Who has the app from Homebrew gets the command from there too.
+	if p := brewPrefix(); fromBrew(p) {
+		cmd = brewInstall(ctx, p)
+	}
 	cmd.WaitDelay = 3 * time.Second
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return errors.Join(err, errors.New(string(out)))

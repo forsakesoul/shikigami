@@ -23,6 +23,8 @@ type Updates struct {
 	// Busy: what the user asked for is under way. Failed: it did not work.
 	Busy, Failed bool
 	Checked      time.Time
+	// Brew: Homebrew is here and could look after this. Brewing: it is taking over.
+	Brew, Brewing bool
 	// Fresh is the version that the app has just become, until that is read.
 	Fresh string
 }
@@ -35,6 +37,8 @@ type Updater interface {
 	// Restart starts the installed version, on the same page.
 	Restart()
 	SetAuto(on bool)
+	// Brew leaves the updates to Homebrew.
+	Brew()
 }
 
 // newer is the one line about a new version, out of the way of everything else.
@@ -170,6 +174,25 @@ func (m *Model) updateSection() {
 					return
 				}
 				button(t.Check, icons.RefreshCw, plain, m.Updater.Update)
+			})
+		})
+		ui.Show(func() bool { return m.Updates.Get().Brew }, func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				line()
+				setting("Homebrew", func() string {
+					if m.Updates.Get().Brewing {
+						return t.Brewing
+					}
+					return t.BrewSub
+				}, func() {
+					ui.DynamicOn(func() bool { return m.Updates.Get().Brewing }, func(on bool) {
+						if on {
+							ui.Spinner().Style(s.Width(18), s.Height(18), s.Margin(0, 6))
+							return
+						}
+						button(t.Brew, nil, plain, m.Updater.Brew)
+					})
+				})
 			})
 		})
 	})

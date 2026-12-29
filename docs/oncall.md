@@ -16,6 +16,19 @@ shikigami lark oncall install
 
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
+## Homebrew
+
+```sh
+brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+This installs the command and the Mac app. On Linux leave out the second name. Name both: Homebrew trusts only what you name from a tap that is not its own.
+
+- **Updates.** Shikigami keeps itself up to date through Homebrew: only this package, without questions or a password. The tap follows a release within about an hour; until then nothing is reported as failed. `brew pin shikigami` or `shikigami upgrade --auto off` stops it. If you run `brew upgrade` yourself, the services move to the new version within a few minutes. The app updates itself.
+- **Moving from the installer.** Run `shikigami upgrade --brew`, or press the button under Updates in the app's settings. Homebrew's copy is installed and checked first. Then `~/.local/bin/shikigami` becomes a link to it, so login items and hooks stay right, and on-call restarts once. Settings and covered chats are not touched. If a step fails, the program you had goes on. Nobody has to move.
+- **Two copies.** On-call runs the one in its login item, and the app uses the same one. Each updates in its own way. Shikigami mentions it once.
+- **Uninstalling.** First `shikigami lark oncall uninstall`, then `brew uninstall --cask shikigami-app` and `brew uninstall --formula shikigami`. If you forget the first, on-call notices after ten minutes, tells you, and removes its login item and hooks. If the Mac was off all that time, a login item that starts nothing stays in `~/Library/LaunchAgents`; it can be deleted. Chats, records and settings stay in `~/.shikigami` and `~/.ocs/lark`, also with `--zap`, which removes only what the app stored. After installing again, `shikigami lark oncall prepare` goes on where it stopped.
+
 ## Windows
 
 A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
