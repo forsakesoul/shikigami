@@ -97,6 +97,11 @@ export class DingtalkApi extends TalkApi {
     if (peer === undefined) await this.sureOfSelf();
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]), chat, peer);
   }
+  async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+    if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
+    await this.who();
+    return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);
+  }
   /** Newest first, with the user's own messages under the owner. */
   private turned(rows: Json[], chat: string, peer?: string): LarkMessage[] {
     const sent = new Map(this.sent().map((x) => [x.id, x.text]));
@@ -203,6 +208,7 @@ export class DingtalkApi extends TalkApi {
 
   /** Which id of theirs a chat takes is found out once; where DingTalk names no chat for it, nothing can be read back. */
   private room?: { peer: string; chat?: string };
+  itself(chat: string, peer: string): boolean { return this.mine.has(peer) || (chat !== "" && chat === this.room?.chat); }
   async ownChat(): Promise<OwnChat | null> {
     if (!this.owner) return null;
     await this.who();
@@ -241,7 +247,7 @@ export class DingtalkApi extends TalkApi {
     }
     const message = deepFind(r.value, ["openMessageId", "messageId"]);
     if (typeof message !== "string" || !DINGTALK_MESSAGE_RE.test(message)) return null; // the history is compared by its text
-    this.wrote({ id: message, text: unmark(text) });
+    this.wrote({ id: message, text: unmark(text) }, chat, peer);
     return message;
   }
 }

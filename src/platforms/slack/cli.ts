@@ -115,7 +115,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   const channel = typeof posted.value.channel === "string" ? posted.value.channel : chat;
   if (!SLACK_TS_RE.test(ts) || !SLACK_CHAT_RE.test(channel)) return fail(T.noId("Slack"), 1);
   console.log(JSON.stringify({ ok: true, channel, ts, id: slackId(channel, ts), thread_ts: threadTs }));
-  return { id: slackId(channel, ts), chat: channel, as: "user", position: tsPosition(ts), thread: slackId(channel, threadTs ?? ts) };
+  return { id: slackId(channel, ts), chat: channel, as: "user", position: tsPosition(ts), thread: slackId(channel, threadTs ?? ts), ...(channel.startsWith("D") ? { direct: true as const } : {}) };
 }
 
 export function slackWake(lang: Locale): WakeCli {
@@ -126,6 +126,7 @@ export function slackWake(lang: Locale): WakeCli {
     runner: (tokenFile) => slackRunner(tokenFile),
     selfIds,
     ...closedSessions("slack", lang),
+    sent: async (sent, env) => (await import("../oncall-gate.ts")).sessionSent("slack", sent, env),
     may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: SLACK_CHAT, lang, me: async () => { const { user } = await selfIds(c.run); return user ? [user] : []; } }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };

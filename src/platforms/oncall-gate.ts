@@ -11,7 +11,7 @@ import { awayAll, reviewed } from "./lark/know.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import { appOf } from "./lark/people.ts";
 import { REST_MS } from "./lark/routing.ts";
-import { textHash } from "./lark/sent-log.ts";
+import { recordSent, textHash } from "./lark/sent-log.ts";
 import type { ChatPlatform, CliRun } from "./types.ts";
 
 /** Where a send command goes and what it says. No chat: only the person is known. */
@@ -71,6 +71,9 @@ function noteWrote(env: NodeJS.ProcessEnv, app: string, text: string): void {
   mkdirSync(platformDir(env, app), { recursive: true, mode: 0o700 });
   writeFileSync(wrotePath(env, app), JSON.stringify([print(text), ...wrote(env, app)].slice(0, 50)), { mode: 0o600 });
 }
+
+/** Under the user's account it looks like their own word: the daily report tells it apart by this. */
+export const sessionSent = (app: ChatApp, sent: { id: string; chat: string; direct?: true }, env: NodeJS.ProcessEnv): void => recordSent(env, { ids: [sent.id], ...(sent.direct ? { to: app + ":" + sent.chat } : {}) });
 
 /** When the user last wrote there themselves, within the time a chat stays theirs. */
 async function spoke(P: ChatPlatform, run: CliRun, me: readonly string[], chat: string, ours: (id: string, text: string) => boolean, env: NodeJS.ProcessEnv, now: number): Promise<number | undefined> {
