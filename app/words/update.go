@@ -18,7 +18,7 @@ type Update struct {
 }
 
 var updateEn = Update{
-	Title: "Updates", Auto: "Update automatically", AutoSub: "New versions of the app and of Shikigami are installed by themselves, when nothing is being written or sent.",
+	Title: "Updates", Auto: "Update automatically", AutoSub: "New versions of the app, of Shikigami and of what you installed under Tools are installed by themselves, when nothing is being written or sent.",
 	App: "App", Latest: "up to date", Renewing: "being updated",
 	IsOut: func(v string) string { return v + " is out" }, Waits: func(v string) string { return v + " is installed and starts when the app reopens" },
 	Stuck:     "could not update itself; Check now tries again",
@@ -34,7 +34,7 @@ var updateEn = Update{
 }
 
 var updateZh = Update{
-	Title: "更新", Auto: "自动更新", AutoSub: "App 和式神有新版就自己装好，会避开正在写稿和发消息的时候。",
+	Title: "更新", Auto: "自动更新", AutoSub: "App、式神和工具页里装的工具有新版就自己装好，会避开正在写稿和发消息的时候。",
 	App: "App", Latest: "已是最新", Renewing: "正在更新",
 	IsOut: func(v string) string { return "有新版 " + v }, Waits: func(v string) string { return "新版 " + v + " 已装好，重新打开后生效" },
 	Stuck:     "自动更新没成功，点「检查更新」再试一次",
@@ -50,7 +50,7 @@ var updateZh = Update{
 }
 
 var updateJa = Update{
-	Title: "アップデート", Auto: "自動アップデート", AutoSub: "アプリと式神の新しい版を自動で入れます。返信の作成中や送信中は避けます。",
+	Title: "アップデート", Auto: "自動アップデート", AutoSub: "アプリ、式神、「ツール」で入れたものの新しい版を自動で入れます。返信の作成中や送信中は避けます。",
 	App: "アプリ", Latest: "最新です", Renewing: "更新しています",
 	IsOut: func(v string) string { return v + " が出ています" }, Waits: func(v string) string {
 		return v + " をインストール済み。開き直すと切り替わります"
@@ -68,7 +68,7 @@ var updateJa = Update{
 }
 
 var updateEs = Update{
-	Title: "Actualizaciones", Auto: "Actualizar automáticamente", AutoSub: "Las versiones nuevas de la app y de Shikigami se instalan solas, cuando no se está escribiendo ni enviando nada.",
+	Title: "Actualizaciones", Auto: "Actualizar automáticamente", AutoSub: "Las versiones nuevas de la app, de Shikigami y de lo que instalaste en Herramientas se instalan solas, cuando no se está escribiendo ni enviando nada.",
 	App: "App", Latest: "al día", Renewing: "actualizándose",
 	IsOut: func(v string) string { return "ya salió la " + v }, Waits: func(v string) string { return "la " + v + " está instalada y empieza al reabrir la app" },
 	Stuck:     "no se pudo actualizar solo; Buscar ahora lo intenta otra vez",

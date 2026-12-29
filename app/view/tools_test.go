@@ -1,0 +1,135 @@
+package view
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+func (b *bench) tool(id string) desk.Tool { return b.m.toolOf(id) }
+
+func TestToolInstallAsks(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	x := b.tool("android-use")
+	b.click(b.m.T.Tools.Install + " " + x.Title)
+	if !b.tt.HasText(b.m.T.Ask[desk.ToolAdd].Title(x.Title)) || b.tool("android-use").State != desk.ToolNone {
+		t.Fatalf("not asked first: %q", b.tt.Texts())
+	}
+	b.click(b.m.T.Cancel)
+	if b.tool("android-use").State != desk.ToolNone || b.m.toolOn.Peek() != "" {
+		t.Fatal("installed after a no, or went to its page")
+	}
+	b.click(b.m.T.Tools.Install + " " + x.Title)
+	b.click(b.m.T.Ask[desk.ToolAdd].Yes)
+	if b.tool("android-use").State != desk.ToolReady {
+		t.Fatal(b.tool("android-use").State)
+	}
+}
+
+// What gets to see passwords or chats is looked at before it can be installed.
+func TestSensitiveToolIsShownFirst(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	x := b.tool("bitwarden-use")
+	if b.tt.HasText(b.m.T.Tools.Install + " " + x.Title) {
+		t.Error("installs from the list")
+	}
+	b.click(b.m.T.Tools.LookFirst + " " + x.Title)
+	if b.m.toolOn.Peek() != x.ID || !b.tt.HasText(x.Sees[0]) {
+		t.Fatalf("%q", b.tt.Texts())
+	}
+	b.click(b.m.T.Tools.Back)
+	if b.m.toolOn.Peek() != "" {
+		t.Error("did not go back")
+	}
+}
+
+func TestToolComparesTriesAndGoes(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	w := b.m.T.Tools
+	b.m.showTool("chrome-use")
+	b.settle()
+	x := b.tool("chrome-use")
+	for _, want := range []string{w.Uncompared, x.Page.Compare.Instead, x.Page.Compare.Evidence} {
+		if !b.tt.HasText(want) {
+			t.Errorf("no %q", want)
+		}
+	}
+	if b.tt.HasText(w.TriesSub) {
+		t.Error("to be tried before it is installed")
+	}
+	b.click(w.Install)
+	b.click(b.m.T.Ask[desk.ToolAdd].Yes)
+	b.click(w.Try + " " + x.Page.Tries[0].Say)
+	b.click(b.m.T.Ask[desk.ToolTry].Yes)
+	if !b.tt.HasText(w.TryDone) {
+		t.Fatalf("%q", b.tt.Texts())
+	}
+	b.click(w.PutAway)
+	b.click(w.Remove)
+	b.click(b.m.T.Ask[desk.ToolRemove].Yes)
+	if b.tool("chrome-use").State != desk.ToolNone {
+		t.Error(b.tool("chrome-use").State)
+	}
+}
+
+func TestToolColorsThatAreNone(t *testing.T) {
+	for _, c := range []string{"", "red", "#12", "#gggggg", "#1234567"} {
+		if isHex(c) {
+			t.Error(c)
+		}
+	}
+	toolInk(desk.Tool{Colors: []string{"x", "y"}})
+}
+
+// TOOL_SHOTS=dir draws the pages, to look at.
+func TestToolShots(t *testing.T) {
+	dir := os.Getenv("TOOL_SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, lang := range words.Tags {
+		for _, x := range []struct {
+			name, id string
+			h        float32
+		}{{"list", "", 1180}, {"chrome", "chrome-use", 1180}, {"mail", "mail-use", 620}} {
+			for _, dark := range []bool{false, true} {
+				b := open(t, demo.Normal, pageTools)
+				b.d.Speak(lang)
+				b.m.Speak(words.For(lang))
+				b.settle()
+				if x.id == "chrome-use" && dark {
+					b.m.Do(desk.Action{Do: desk.ToolUpgrade, ID: x.id})
+					b.settle()
+					b.m.Do(desk.Action{Do: desk.ToolTry, ID: x.id, Text: "0"})
+					b.settle()
+					b.m.confirm(b.m.question.Peek())
+					b.settle()
+				}
+				b.m.showTool(x.id)
+				b.tt.Close()
+				b.tt = ui.NewTester(b.m.Main, 1020, x.h)
+				b.tt.SetDark(dark)
+				b.tt.SetScale(2)
+				b.settle()
+				b.tt.Advance(2 * time.Second)
+				look := map[bool]string{false: "light", true: "dark"}[dark]
+				f, err := os.Create(filepath.Join(dir, x.name+"-"+lang+"-"+look+".png"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := png.Encode(f, b.tt.Image()); err != nil {
+					t.Fatal(err)
+				}
+				_ = f.Close()
+			}
+		}
+	}
+}

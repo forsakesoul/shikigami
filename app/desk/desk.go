@@ -396,6 +396,8 @@ type Snapshot struct {
 	Douyin *Site
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
+	// Tools is nil when shikigami is too old to say, and on a phone.
+	Tools *Toolbox
 	// Notify is nil when shikigami is too old to say, and on a phone.
 	Notify *Notify
 	// Net is nil when shikigami is too old to say.

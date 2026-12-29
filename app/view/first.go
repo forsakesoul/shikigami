@@ -231,6 +231,7 @@ func (m *Model) stepDone() {
 			item(icons.Info, toneWait, t.Here, t.HereSub)
 		})
 	})
+	m.wants()
 }
 
 // framed is a page of the first use: what it is about, and below it where to go.

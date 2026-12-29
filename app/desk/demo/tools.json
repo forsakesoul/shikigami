@@ -1,0 +1,648 @@
+{
+ "groups": [
+  {
+   "id": "start",
+   "title": {
+    "zh": "先装这个",
+    "en": "Start with this",
+    "ja": "まずはこれ",
+    "es": "Empieza por este"
+   }
+  },
+  {
+   "id": "phone",
+   "title": {
+    "zh": "手机和消息",
+    "en": "Phone and messages",
+    "ja": "スマホとメッセージ",
+    "es": "Móvil y mensajes"
+   }
+  },
+  {
+   "id": "you",
+   "title": {
+    "zh": "记得你的事",
+    "en": "Knows about you",
+    "ja": "あなたのことを覚える",
+    "es": "Sabe de ti"
+   }
+  },
+  {
+   "id": "more",
+   "title": {
+    "zh": "更多",
+    "en": "More",
+    "ja": "その他",
+    "es": "Más"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "name": "chrome-use",
+   "group": "start",
+   "icon": "globe",
+   "colors": [
+    "#3f7bf0",
+    "#1f4fc4"
+   ],
+   "title": {
+    "zh": "用你自己的 Chrome 上网办事",
+    "en": "Get things done in your own Chrome",
+    "ja": "いつもの Chrome で用事を片づける",
+    "es": "Hace gestiones en tu propio Chrome"
+   },
+   "line": {
+    "zh": "你登录过的网站它直接能用，不用再登一遍",
+    "en": "Sites you are signed in to just work, no second login",
+    "ja": "ログイン済みのサイトをそのまま使えます",
+    "es": "Los sitios donde ya entraste funcionan sin volver a iniciar sesión"
+   },
+   "sees": [
+    {
+     "zh": "你让它打开的网页，登录后的内容也在内",
+     "en": "Pages you have it open, including what is behind a login",
+     "ja": "開くよう頼んだページ。ログイン後の内容も含みます",
+     "es": "Las páginas que le pides abrir, también tras iniciar sesión"
+    },
+    {
+     "zh": "看到的内容会发给你正在用的 AI",
+     "en": "What it reads goes to the AI you are using",
+     "ja": "読んだ内容は、いま使っている AI に送られます",
+     "es": "Lo que lee se envía a la IA que estás usando"
+    }
+   ],
+   "asks": [
+    {
+     "zh": "银行、付款、下单，默认先问你",
+     "en": "Banking, payments and orders: asks you first by default",
+     "ja": "銀行、支払い、注文は、最初に確認します",
+     "es": "Banca, pagos y pedidos: te pregunta antes"
+    },
+    {
+     "zh": "填密码、下载默认不问，可以改成先问",
+     "en": "Passwords and downloads: does not ask by default, you can change that",
+     "ja": "パスワード入力とダウンロードは確認しません。変更できます",
+     "es": "Contraseñas y descargas: no pregunta, pero puedes cambiarlo"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill",
+    "extension"
+   ],
+   "page": {
+    "compare": {
+     "others": [
+      "Claude in Chrome",
+      "Playwright"
+     ],
+     "rows": [
+      {
+       "ask": {
+        "zh": "要重新登录么",
+        "en": "Sign in again?",
+        "ja": "ログインし直す？",
+        "es": "¿Hay que volver a entrar?"
+       },
+       "us": {
+        "zh": "不用，就是你在用的 Chrome",
+        "en": "No, it is the Chrome you use",
+        "ja": "不要。いつもの Chrome です",
+        "es": "No, es el Chrome que ya usas"
+       },
+       "them": [
+        {
+         "zh": "不用，也是你的 Chrome",
+         "en": "No, also your Chrome",
+         "ja": "不要。こちらもいつもの Chrome",
+         "es": "No, también es tu Chrome"
+        },
+        {
+         "zh": "默认另开浏览器，登录要另外弄",
+         "en": "Opens another browser by default; signing in is up to you",
+         "ja": "標準では別のブラウザを開き、ログインは別に必要",
+         "es": "Abre otro navegador por defecto; hay que entrar aparte"
+        }
+       ]
+      },
+      {
+       "ask": {
+        "zh": "会占着你的窗口么",
+        "en": "Does it take over your window?",
+        "ja": "ウインドウをふさぐ？",
+        "es": "¿Ocupa tu ventana?"
+       },
+       "us": {
+        "zh": "在自己的标签组里做，标签放在后台",
+        "en": "Works in its own tab group, in the background",
+        "ja": "専用のタブグループで、裏で作業します",
+        "es": "Trabaja en su grupo de pestañas, en segundo plano"
+       },
+       "them": [
+        {
+         "zh": "也在后台标签里做",
+         "en": "Also in background tabs",
+         "ja": "こちらも裏のタブで作業",
+         "es": "También en pestañas de fondo"
+        },
+        {
+         "zh": "在另开的浏览器里做",
+         "en": "In the other browser it opened",
+         "ja": "別に開いたブラウザで作業",
+         "es": "En el otro navegador que abre"
+        }
+       ]
+      },
+      {
+       "ask": {
+        "zh": "要花钱么",
+        "en": "Does it cost anything?",
+        "ja": "お金はかかる？",
+        "es": "¿Cuesta algo?"
+       },
+       "us": {
+        "zh": "免费，用你已有的 AI",
+        "en": "Free, with the AI you already have",
+        "ja": "無料。お使いの AI で動きます",
+        "es": "Gratis, con la IA que ya tienes"
+       },
+       "them": [
+        {
+         "zh": "要 Claude 付费套餐",
+         "en": "Needs a paid Claude plan",
+         "ja": "Claude の有料プランが必要",
+         "es": "Necesita un plan de pago de Claude"
+        },
+        {
+         "zh": "免费",
+         "en": "Free",
+         "ja": "無料です",
+         "es": "Gratis"
+        }
+       ]
+      },
+      {
+       "ask": {
+        "zh": "出错了怎么办",
+        "en": "When something goes wrong?",
+        "ja": "失敗したら？",
+        "es": "¿Y si algo falla?"
+       },
+       "us": {
+        "zh": "说清做没做成，拿不准就不重做",
+        "en": "Says whether it worked, and does not repeat what it is unsure of",
+        "ja": "できたかどうかを伝え、不確かなら繰り返しません",
+        "es": "Dice si salió bien y no repite si no está segura"
+       },
+       "them": [
+        {
+         "zh": "遇到登录和验证码会停下交给你",
+         "en": "Stops at logins and captchas for you to do",
+         "ja": "ログインや認証では止まって任せます",
+         "es": "Se detiene en accesos y captchas para que lo hagas tú"
+        },
+        null
+       ]
+      }
+     ],
+     "instead": {
+      "zh": "只用 Claude 而且已经付费，用 Claude in Chrome 就行。在两个标签页之间抄数据，那次它用了 18 秒，chrome-use 用了 29 秒。写自动化测试用 Playwright。",
+      "en": "If you only use Claude and already pay for it, Claude in Chrome will do. Copying data between two tabs took it 18 seconds that time, and chrome-use 29. For automated tests use Playwright.",
+      "ja": "Claude だけを有料で使っているなら、Claude in Chrome で十分です。二つのタブの間で書き写す作業は、そのとき 18 秒、chrome-use は 29 秒でした。自動テストには Playwright を。",
+      "es": "Si solo usas Claude y ya lo pagas, te basta Claude in Chrome. Copiar datos entre dos pestañas le llevó 18 segundos esa vez, y 29 a chrome-use. Para pruebas automáticas, Playwright."
+     },
+     "evidence": {
+      "zh": "秒数是 2026 年 10 月 27 日各跑一次的结果，其余来自测试记录和各家文档",
+      "en": "The seconds are from one run each on October 27, 2026; the rest is from test records and each maker's documentation",
+      "ja": "秒数は 2026 年 10 月 27 日に各一回試した結果。ほかはテスト記録と各社の資料によります",
+      "es": "Los segundos son de una prueba de cada uno el 27 de octubre de 2026; lo demás, de registros de pruebas y de la documentación de cada uno"
+     },
+     "url": "https://github.com/leeguooooo/chrome-use/tree/main/bench/claude-in-chrome"
+    },
+    "tries": [
+     {
+      "say": {
+       "zh": "用我的浏览器查一下明天东京的天气",
+       "en": "Look up tomorrow's weather in Tokyo in my browser",
+       "ja": "ブラウザであしたの東京の天気を調べて",
+       "es": "Mira en mi navegador el tiempo de mañana en Tokio"
+      },
+      "why": {
+       "zh": "最简单的一个，不用登录",
+       "en": "The simplest one, no login needed",
+       "ja": "いちばん簡単。ログインは要りません",
+       "es": "La más sencilla, sin iniciar sesión"
+      }
+     },
+     {
+      "say": {
+       "zh": "看看 GitHub 上有没有等我审的 PR",
+       "en": "See whether pull requests wait for my review on GitHub",
+       "ja": "GitHub でレビュー待ちの PR があるか見て",
+       "es": "Mira si hay PR esperando mi revisión en GitHub"
+      },
+      "why": {
+       "zh": "要登录才看得到，它用你已经登录的账号",
+       "en": "Only visible when signed in; it uses your own login",
+       "ja": "ログインが必要なページ。ご自分のログインを使います",
+       "es": "Solo se ve con sesión iniciada; usa la tuya"
+      }
+     },
+     {
+      "say": {
+       "zh": "把我正在看的网页里的表格整理出来",
+       "en": "Tidy up the table on the page I am looking at",
+       "ja": "いま見ているページの表を整理して",
+       "es": "Ordena la tabla de la página que estoy viendo"
+      },
+      "why": {
+       "zh": "读你开着的那一页，不会改它",
+       "en": "Reads the page you have open and changes nothing",
+       "ja": "開いているページを読むだけで、変更はしません",
+       "es": "Lee la página abierta y no cambia nada"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "iphone-use",
+   "group": "phone",
+   "icon": "smartphone",
+   "colors": [
+    "#59616f",
+    "#2f3540"
+   ],
+   "title": {
+    "zh": "帮你操作 iPhone",
+    "en": "Works your iPhone",
+    "ja": "iPhone を操作する",
+    "es": "Maneja tu iPhone"
+   },
+   "line": {
+    "zh": "只有手机上能做的事，它在你的 iPhone 上点",
+    "en": "For things only the phone can do, it taps on your iPhone",
+    "ja": "スマホでしかできないことを、あなたの iPhone で",
+    "es": "Lo que solo se puede hacer en el móvil, lo toca en tu iPhone"
+   },
+   "needs": {
+    "zh": "要先装 Xcode，第一次要用线连上手机",
+    "en": "Needs Xcode, and a cable the first time",
+    "ja": "Xcode と、初回はケーブル接続が必要です",
+    "es": "Necesita Xcode y, la primera vez, un cable"
+   },
+   "sees": [
+    {
+     "zh": "手机屏幕上的内容，会发给你正在用的 AI",
+     "en": "What is on the phone screen, sent to the AI you are using",
+     "ja": "スマホの画面。いま使っている AI に送られます",
+     "es": "Lo que hay en la pantalla del móvil, que se envía a tu IA"
+    }
+   ],
+   "installs": [
+    "app",
+    "command",
+    "skill",
+    "service",
+    "phone-app"
+   ]
+  },
+  {
+   "name": "android-use",
+   "group": "phone",
+   "icon": "bot",
+   "colors": [
+    "#6fa544",
+    "#3f7424"
+   ],
+   "title": {
+    "zh": "帮你操作安卓手机",
+    "en": "Works your Android phone",
+    "ja": "Android を操作する",
+    "es": "Maneja tu Android"
+   },
+   "line": {
+    "zh": "看屏幕、点按、打字，在你自己的手机上",
+    "en": "Reads the screen, taps and types on your own phone",
+    "ja": "画面を見て、タップや入力をします",
+    "es": "Mira la pantalla, toca y escribe en tu propio móvil"
+   },
+   "needs": {
+    "zh": "手机上要打开 USB 调试",
+    "en": "USB debugging must be on",
+    "ja": "USB デバッグをオンにする必要があります",
+    "es": "Hay que activar la depuración USB"
+   },
+   "sees": [
+    {
+     "zh": "手机屏幕上的内容，会发给你正在用的 AI",
+     "en": "What is on the phone screen, sent to the AI you are using",
+     "ja": "スマホの画面。いま使っている AI に送られます",
+     "es": "Lo que hay en la pantalla del móvil, que se envía a tu IA"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill",
+    "phone-app"
+   ]
+  },
+  {
+   "name": "mail-use",
+   "group": "phone",
+   "icon": "mail",
+   "colors": [
+    "#ee8a3c",
+    "#c25a14"
+   ],
+   "title": {
+    "zh": "查邮件、写回信",
+    "en": "Finds mail and writes replies",
+    "ja": "メールを探して返信を書く",
+    "es": "Busca correos y escribe respuestas"
+   },
+   "line": {
+    "zh": "几个邮箱一起搜",
+    "en": "Searches all your mailboxes at once",
+    "ja": "複数のメールをまとめて検索します",
+    "es": "Busca en todos tus buzones a la vez"
+   },
+   "needs": {
+    "zh": "要加一个邮箱账号",
+    "en": "Needs a mail account",
+    "ja": "メールアカウントの追加が必要です",
+    "es": "Necesita una cuenta de correo"
+   },
+   "sees": [
+    {
+     "zh": "你加进来的邮箱里的邮件",
+     "en": "Mail in the accounts you add",
+     "ja": "追加したアカウントのメール",
+     "es": "El correo de las cuentas que añadas"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill",
+    "service"
+   ]
+  },
+  {
+   "name": "wechat-use",
+   "group": "phone",
+   "icon": "messages-square",
+   "colors": [
+    "#35b26f",
+    "#14804a"
+   ],
+   "title": {
+    "zh": "看微信、回微信",
+    "en": "Reads and answers WeChat",
+    "ja": "WeChat を読んで返信する",
+    "es": "Lee y responde WeChat"
+   },
+   "line": {
+    "zh": "式神替你回微信就靠它",
+    "en": "What Shikigami uses to answer WeChat for you",
+    "ja": "式神が WeChat に返信するときに使います",
+    "es": "Lo que usa Shikigami para responder WeChat por ti"
+   },
+   "needs": {
+    "zh": "要申请激活码，只能个人研究用",
+    "en": "Needs an activation code; personal research only",
+    "ja": "アクティベーションコードが必要。個人の研究用途のみ",
+    "es": "Necesita un código de activación; solo para investigación personal"
+   },
+   "sees": [
+    {
+     "zh": "这台电脑上的微信聊天、联系人和图片",
+     "en": "WeChat chats, contacts and pictures on this computer",
+     "ja": "このパソコンの WeChat のチャット、連絡先、画像",
+     "es": "Chats, contactos e imágenes de WeChat en este equipo"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill",
+    "app",
+    "service"
+   ],
+   "sensitive": true
+  },
+  {
+   "name": "memory-use",
+   "group": "you",
+   "icon": "brain",
+   "colors": [
+    "#9068dc",
+    "#6238b0"
+   ],
+   "title": {
+    "zh": "记住你说过的事",
+    "en": "Remembers what you told it",
+    "ja": "話したことを覚えておく",
+    "es": "Recuerda lo que le contaste"
+   },
+   "line": {
+    "zh": "换个会话、换台电脑，都还记得",
+    "en": "Still there in a new session or on another computer",
+    "ja": "別のセッションや別のパソコンでも覚えています",
+    "es": "Sigue ahí en otra sesión o en otro equipo"
+   },
+   "needs": {
+    "zh": "要一个你自己的私有仓库放笔记",
+    "en": "Needs a private repository of yours for the notes",
+    "ja": "メモを置く自分の非公開リポジトリが必要です",
+    "es": "Necesita un repositorio privado tuyo para las notas"
+   },
+   "sees": [
+    {
+     "zh": "你让它记下的笔记",
+     "en": "The notes you have it keep",
+     "ja": "覚えておくよう頼んだメモ",
+     "es": "Las notas que le pides guardar"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill",
+    "service"
+   ]
+  },
+  {
+   "name": "profile-use",
+   "group": "you",
+   "icon": "id-card",
+   "colors": [
+    "#dd5f86",
+    "#ad3059"
+   ],
+   "title": {
+    "zh": "帮你填表",
+    "en": "Fills in forms for you",
+    "ja": "フォームに入力する",
+    "es": "Rellena formularios por ti"
+   },
+   "line": {
+    "zh": "姓名、地址存在你自己这里",
+    "en": "Your name and address stay with you",
+    "ja": "名前や住所は手元に保存されます",
+    "es": "Tu nombre y dirección se quedan contigo"
+   },
+   "sees": [
+    {
+     "zh": "你存进去的姓名、地址、电话、证件和银行卡",
+     "en": "The name, address, phone, ID and card details you save",
+     "ja": "保存した名前、住所、電話、身分証、カードの情報",
+     "es": "El nombre, dirección, teléfono, documentos y tarjetas que guardes"
+    }
+   ],
+   "installs": [
+    "skill"
+   ],
+   "sensitive": true
+  },
+  {
+   "name": "bitwarden-use",
+   "group": "you",
+   "icon": "key-round",
+   "colors": [
+    "#2b9aa6",
+    "#0d6470"
+   ],
+   "title": {
+    "zh": "从密码库取密码",
+    "en": "Takes passwords from your vault",
+    "ja": "保管庫からパスワードを取り出す",
+    "es": "Saca contraseñas de tu bóveda"
+   },
+   "line": {
+    "zh": "登录要用时才去取，密码还在你的库里",
+    "en": "Only when a login needs one; they stay in your vault",
+    "ja": "ログインに必要なときだけ。保管場所は変わりません",
+    "es": "Solo cuando hace falta; siguen en tu bóveda"
+   },
+   "needs": {
+    "zh": "要有 Bitwarden 或 Vaultwarden 账号，只支持 Apple 芯片",
+    "en": "Needs a Bitwarden or Vaultwarden account and Apple silicon",
+    "ja": "Bitwarden か Vaultwarden のアカウントと Apple シリコンが必要です",
+    "es": "Necesita una cuenta de Bitwarden o Vaultwarden y Apple silicon"
+   },
+   "sees": [
+    {
+     "zh": "解锁以后，它能读到你密码库里的全部内容",
+     "en": "Once unlocked, it can read everything in your vault",
+     "ja": "ロック解除中は、保管庫のすべてを読めます",
+     "es": "Una vez desbloqueada, puede leer toda tu bóveda"
+    }
+   ],
+   "installs": [
+    "command",
+    "skill"
+   ],
+   "sensitive": true
+  },
+  {
+   "name": "image-use",
+   "group": "more",
+   "icon": "image",
+   "colors": [
+    "#e0708f",
+    "#b03c62"
+   ],
+   "title": {
+    "zh": "画图、改图",
+    "en": "Makes and edits pictures",
+    "ja": "画像を作る、直す",
+    "es": "Crea y edita imágenes"
+   },
+   "line": {
+    "zh": "说清楚要什么，它画给你",
+    "en": "Say what you want and it draws it",
+    "ja": "ほしいものを伝えると描きます",
+    "es": "Di lo que quieres y lo dibuja"
+   },
+   "installs": [
+    "command",
+    "skill"
+   ]
+  },
+  {
+   "name": "motion-use",
+   "group": "more",
+   "icon": "clapperboard",
+   "colors": [
+    "#8b6be0",
+    "#5b3cb0"
+   ],
+   "title": {
+    "zh": "做短片",
+    "en": "Makes short films",
+    "ja": "短い動画を作る",
+    "es": "Hace vídeos cortos"
+   },
+   "line": {
+    "zh": "讲解片、产品片，在这台电脑上做",
+    "en": "Explainers and product films, made on this computer",
+    "ja": "解説や製品紹介を、このパソコンで",
+    "es": "Vídeos explicativos y de producto, en este equipo"
+   },
+   "installs": [
+    "command",
+    "skill"
+   ]
+  },
+  {
+   "name": "thermo-use",
+   "group": "more",
+   "icon": "gauge",
+   "colors": [
+    "#e7a13a",
+    "#b96f10"
+   ],
+   "title": {
+    "zh": "看电脑为什么卡",
+    "en": "Finds out why your Mac is slow",
+    "ja": "Mac が重い原因を調べる",
+    "es": "Averigua por qué va lento tu Mac"
+   },
+   "line": {
+    "zh": "发热、占内存、磁盘满，都能查",
+    "en": "Heat, memory, a full disk",
+    "ja": "発熱、メモリ、ディスク不足",
+    "es": "Calor, memoria, disco lleno"
+   },
+   "installs": [
+    "app",
+    "command",
+    "skill"
+   ]
+  },
+  {
+   "name": "ocs",
+   "group": "more",
+   "icon": "arrow-left-right",
+   "colors": [
+    "#5a87c9",
+    "#2c5390"
+   ],
+   "title": {
+    "zh": "让几个 AI 互相传话",
+    "en": "Lets your AIs talk to each other",
+    "ja": "AI どうしで連絡を取り合う",
+    "es": "Deja que tus IA hablen entre sí"
+   },
+   "line": {
+    "zh": "Claude Code、Codex 之间可以问和答",
+    "en": "Claude Code and Codex can ask and answer",
+    "ja": "Claude Code と Codex がやり取りできます",
+    "es": "Claude Code y Codex pueden preguntarse"
+   },
+   "installs": [
+    "command",
+    "skill"
+   ]
+  }
+ ]
+}

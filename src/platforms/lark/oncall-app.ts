@@ -81,7 +81,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -93,6 +93,12 @@ export interface Accounts {
   fans?(): Contact[];
   /** Carries out a wish, or says what to ask first. What takes long goes on after the answer. */
   act(verb: string, id: string, text: string, changed: () => void): Promise<"gone" | "failed" | undefined | { name: string; detail?: string; do: () => Promise<"gone" | "failed" | undefined> }>;
+}
+/** What else the AI could do, for the page of tools: src/tools.ts. Handed in like the accounts. */
+export interface Toolbox {
+  view(l: Locale): object;
+  act(verb: string, id: string, text: string, l: Locale): Promise<Awaited<ReturnType<Accounts["act"]>>>;
+  changed: () => void;
 }
 /** The round the AI makes through the mail, for the page of it. Handed in like the accounts. */
 export interface MailRound {
@@ -147,6 +153,8 @@ export interface Deps {
   /** Where every chat app stands; asks their programs. */
   apps?: () => Promise<Standings>;
   daily?: DailyPage;
+  /** Not where something is only tried out. */
+  tools?: Toolbox;
   /** The AIs on this computer. */
   ais?: () => FoundAi[];
 }
@@ -417,6 +425,8 @@ export class AppSession {
     if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
+    // The switches do not wait for a tool that is looked at.
+    if (verb.startsWith("tl-")) return this.allowed().then(() => this.tool(verb, wish.id, text(a.text, 100)));
     return this.inTurn(async () => {
       await this.allowed();
       if (verb === "reopen") return this.open(wish);
@@ -605,6 +615,10 @@ export class AppSession {
     const work = this.deps.accounts;
     if (!work) throw new Refused("unknown");
     return this.settle(await work.act(verb, id, words, () => this.changed()));
+  }
+  private async tool(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
+    if (!this.deps.tools || !this.withPeople) throw new Refused("unknown");
+    return this.settle(await this.deps.tools.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale"))));
   }
   private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
@@ -1002,7 +1016,7 @@ export class AppSession {
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
-      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}),
+      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
@@ -1047,7 +1061,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami lark oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1057,7 +1071,8 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const sys = systemDeps();
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
-  const desk = make(), s = new AppSession(desk, {
+  const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
+    ...(box ? { tools: box } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
@@ -1075,6 +1090,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     say({ event: "state", state });
   };
   s.changed = push;
+  if (box) box.changed = push;
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line.trim() === "") return;
