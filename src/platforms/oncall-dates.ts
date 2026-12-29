@@ -2,8 +2,9 @@
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
-import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import type { Locale } from "../i18n.ts";
+import { heardDays, heardLeaves } from "./lark/away.ts";
 import { larkCalendar } from "./lark/calendar.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
@@ -46,7 +47,7 @@ export function larkSource(desk: Desk, reader: Reader = larkReader(desk)): Sourc
     for (const m of good) if (m.chat_type === "p2p" && m.sender!.id !== me && chats.has(m.chat_id!)) friends.add(m.sender!.id!);
     return good.map((m): Said => {
       const mine = m.sender!.id === me, id = m.sender!.id!, direct = m.chat_type === "p2p";
-      return { source: "lark", chat: m.chat_id!, id: String(m.message_id), at: messageTime(m)!, who: m.sender!.name ?? "", where: m.chat_name || (direct && !mine ? m.sender!.name ?? "" : ""), text: m.content!, mine, direct,
+      return { source: "lark", chat: m.chat_id!, id: String(m.message_id), at: messageTime(m)!, who: m.sender!.name ?? "", ...(mine || !/^ou_\w+$/.test(id) ? {} : { by: id }), where: m.chat_name || (direct && !mine ? m.sender!.name ?? "" : ""), text: m.content!, mine, direct,
         known: friends.has(id) || known.has(id), ...(mine && reader.agent(m) ? { aside: true as const } : {}) };
     });
   } };
@@ -98,10 +99,10 @@ async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
 }
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), mailSource(main)] }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), mailSource(main)], days: heardDays }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
-  void (async () => { while (!main.stopping) { try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
+  void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
   while (!main.stopping) {
     try { await lookRound(d, over.signal); } catch { /* the next look */ }
     await Bun.sleep(20_000);
@@ -143,15 +144,15 @@ function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number)
   return true;
 }
 const SHOWN = 8;
-const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day } : { at: new Date(t.at).toISOString() });
-const shown = (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true, ...(p.invited && !p.due ? { invited: true } : {}), who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
+const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day, ...(t.to ? { to: t.to } : {}) } : { at: new Date(t.at).toISOString() });
+const shownIn = (s: Dates) => (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true && !(p.leave && s.place !== "far"), ...(p.invited && !p.due ? { invited: true } : {}), who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
 /** The app's part of it. Whether the app may press the buttons was checked before. */
 export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliRun | null = () => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); }, now: () => number = Date.now): DatesPage {
   return {
     view() {
       try {
-        const s = look(env, now()), today = new Date(now()).setHours(0, 0, 0, 0);
-        const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date(p.time.day + "T23:59").getTime());
+        const s = look(env, now()), shown = shownIn(s), today = new Date(now()).setHours(0, 0, 0, 0);
+        const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date((p.time.to ?? p.time.day) + "T23:59").getTime());
         return {
           on: s.on !== undefined, trouble: s.trouble?.why ?? "",
           asks: [], // for apps up to 0.15.0, which list what the user has to decide

@@ -51,7 +51,7 @@ const told = () => notices(desk).map((n) => n.text);
 test("days and spans are read in four languages, and nothing is guessed", () => {
   const read = (s: string) => { const x = leaveSaid(s, NOW); return typeof x === "object" ? x.from.slice(5) + ">" + x.to.slice(5) : x; };
   for (const [s, is] of [["休假一周", "12-29>01-04"], ["12-29 到 1-5 休假", "12-29>01-05"], ["从明天开始休假到1月5日", "12-30>01-05"], ["请了3天假", "12-29>12-31"], ["下周休年假", "01-04>01-10"], ["12月30号到一月五号请假", "12-30>01-05"],
-    ["休假到周五", "12-29>01-01"], ["明天请假", "12-30>12-30"], ["昨天开始休假，到1月2日", "12-28>01-02"], ["下周不在", "01-04>01-10"], ["休到1月5日", "12-29>01-05"], [" is on leave until Jan 5", "12-29>01-05"], [" is off next week", "01-04>01-10"], [" is on vacation for two weeks", "12-29>01-11"],
+    ["休假到周五", "12-29>01-01"], ["下周一到周三休假", "01-04>01-06"], [" is on leave from Jan 4 to Friday", "01-04>01-08"], ["明天请假", "12-30>12-30"], ["昨天开始休假，到1月2日", "12-28>01-02"], ["下周不在", "01-04>01-10"], ["休到1月5日", "12-29>01-05"], [" is on leave until Jan 5", "12-29>01-05"], [" is off next week", "01-04>01-10"], [" is on vacation for two weeks", "12-29>01-11"],
     [" is on leave from Dec 30 to Jan 5", "12-30>01-05"], ["さんは12月30日から1月5日まで休暇です", "12-30>01-05"], ["さんは来週休みです", "01-04>01-10"], [" está de vacaciones hasta el 5 de enero", "12-29>01-05"], [" está de vacaciones una semana", "12-29>01-04"],
     ["回来了", "back"], [" is back from leave", "back"], ["さんが戻りました", "back"], ["休假了", "open"], ["从明天开始休假", "open"]] as const) expect([s, read(s)]).toEqual([s, is]);
   for (const s of ["不在", " is off", "没休假", "休假的事定了吗", "可能下周休假", "休假前把登录修好", "3天后休假", "明天上线", " is off by one", "12-20 到 12-22 休假", "1月5日到12月30日休假到1月2日", "让我下周休假"]) expect([s, read(s)]).toEqual([s, undefined]);

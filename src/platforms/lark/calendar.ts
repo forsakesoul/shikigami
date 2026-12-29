@@ -15,7 +15,12 @@ const words: Record<Locale, { name: string; about: string }> = {
 };
 const zone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const seconds = (ms: number) => ({ timestamp: String(Math.floor(ms / 1000)), timezone: zone() });
-const ms = (t: Row | undefined): number => Number(t?.timestamp) * 1000;
+/** Midnight here, of a day that Lark writes as 2027-01-05. */
+const midnight = (day: unknown): number => { const [y, m, d] = String(day).split("-").map(Number); return new Date(y!, m! - 1, d!).getTime(); };
+const dayText = (at: number): string => { const d = new Date(at); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const ms = (t: Row | undefined): number => (t?.date ? midnight(t.date) : Number(t?.timestamp) * 1000);
+/** Lark is given the last day itself, and gives back the day after it. */
+const span = (e: Entry): Row => (e.whole ? { start_time: { date: dayText(e.at) }, end_time: { date: dayText(e.end - HALF_DAY) } } : { start_time: seconds(e.at), end_time: seconds(e.end) });
 /** Shut says why in a word, also where lark-cli gives a number only. */
 function why(e: unknown): Shut {
   if (e instanceof Shut) return e;
@@ -43,7 +48,7 @@ export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): 
     if (r.items !== undefined && !Array.isArray(r.items)) throw new Shut("failed");
     return (r.items ?? []) as Row[];
   };
-  const body = (e: Entry): Row => ({ summary: e.title, description: e.note, start_time: seconds(e.at), end_time: seconds(e.end), need_notification: false });
+  const body = (e: Entry): Row => ({ summary: e.title, description: e.note, ...span(e), need_notification: false });
   let primary: string | undefined;
   return {
     async may() { primary = await main(); },
@@ -98,7 +103,7 @@ export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): 
 }
 function readOf(e: Row): Read {
   const list = (x: unknown): Row[] => (Array.isArray(x) ? (x as Row[]) : []);
-  const it = { title: String(e.summary ?? ""), at: ms(e.start_time), end: ms(e.end_time), note: String(e.description ?? "") };
+  const it: Entry = { ...(e.start_time?.date ? { whole: true as const } : {}), title: String(e.summary ?? ""), at: ms(e.start_time), end: ms(e.end_time), note: String(e.description ?? "") };
   const more = [e.start_time?.date ?? "", e.end_time?.date ?? "", e.recurrence ?? "", e.location?.name ?? "", e.visibility ?? "", e.free_busy_status ?? "", list(e.reminders).map((r) => Number(r.minutes)).sort((a, b) => a - b), list(e.attendees).map((a) => String(a.attendee_id ?? a.user_id ?? "")).sort(), list(e.attachments).length, e.vchat?.vc_type ?? "", e.vchat?.meeting_url ?? ""];
   return { ...it, mark: createHash("sha256").update(JSON.stringify([it.title, it.at, it.end, it.note, more])).digest("hex").slice(0, 24) };
 }

@@ -34,6 +34,14 @@ test("an entry invites nobody, notifies nobody and rings nowhere", async () => {
   expect(remove!.params.need_notification).toBe("false");
 });
 
+test("whole days: Lark takes the last day itself and gives back the one after", async () => {
+  const mid = (d: number) => new Date(2027, 0, d).getTime(), whole = { title: "Lin on leave", at: mid(4), end: mid(7), whole: true as const, note: "" };
+  const x = lark(() => ({ event: { event_id: "e1", summary: "Lin on leave", status: "confirmed", start_time: { date: "2027-01-04", timezone: "UTC" }, end_time: { date: "2027-01-07", timezone: "UTC" } } }));
+  await x.cal.add("cal", "key", whole);
+  expect(x.calls[0]!.data).toMatchObject({ start_time: { date: "2027-01-04" }, end_time: { date: "2027-01-06" } });
+  expect(await x.cal.read("cal", "e1")).toMatchObject({ at: whole.at, end: whole.end, whole: true });
+});
+
 test("deleted is known by its state; an answer that says nothing is not taken for deleted", async () => {
   const row = { event_id: "e1", summary: "Review", start_time: { timestamp: String(AT / 1000) }, end_time: { timestamp: String(AT / 1000 + 3600) }, status: "confirmed" };
   const read = (more: object) => lark(() => ({ event: { ...row, ...more } })).cal.read("cal", "e1");

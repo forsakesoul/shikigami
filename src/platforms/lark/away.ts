@@ -2,6 +2,7 @@
 // covered for it. Until they are back no session writes to them, unless the user says so all the same or they wrote themselves; follow-ups
 // wait, and what comes up for them is kept and brought to the user on the day they return. It ends by itself.
 import type { Database } from "bun:sqlite";
+import { change, look, type Days, type Plan } from "../../dates.ts";
 import type { Locale } from "../../i18n.ts";
 import { num, when } from "../../when.ts";
 import { ME } from "./card.ts";
@@ -13,7 +14,7 @@ import { tell } from "./notify.ts";
 import type { Desk } from "./oncall.ts";
 
 /** Days are written as 2026-12-29 and mean the day on this Mac. `to` is the last day off. */
-export interface Leave { who: string; name: string; from: string; to: string; why?: string; at: number; items: { text: string; at: number; owner?: string }[]; /** Back before that day, and what was kept is not told yet. */ over?: true }
+export interface Leave { who: string; name: string; from: string; to: string; why?: string; at: number; items: { text: string; at: number; owner?: string }[]; /** Back before that day, and what was kept is not told yet. */ over?: true; /** They said it in a chat themselves, and it was noted from there. */ said?: true }
 const LATELY = 24 * 3_600_000, MOST = 400, ITEMS = 30, MORNING = 9;
 
 export const dayKey = (at: number): string => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
@@ -50,6 +51,34 @@ export function setLeave(desk: Desk, who: string, name: string, span: { from: st
   desk.set("away:" + who, l);
   return l;
 }
+/** What was found in the chats (dates.ts) and what is noted here follow each other: a leave that is undone there ends, one that ended or was changed here does so there too. */
+export async function heardLeaves(desk: Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<void> {
+  if (desk.app !== "lark" || !desk.plan()) return;
+  for (const p of look(env, now).plans) {
+    const who = p.leave?.who, t = p.time;
+    if (!who || !t || !("day" in t)) continue;
+    const span = { from: t.day, to: t.to ?? t.day }, note = desk.get<Leave | null>("away:" + who), l = note && !note.over && note.to >= dayKey(now) ? note : undefined;
+    const put = (fn: (x: Plan) => void) => change(env, now, (s) => { const x = s.plans.find((y) => y.id === p.id); if (x && x.state === p.state && JSON.stringify(x.time) === JSON.stringify(t)) fn(x); });
+    const drop = () => put((x) => Object.assign(x, { state: "off", due: true }));
+    const follow = (l: Leave) => put((x) => Object.assign(x, { time: { day: l.from, ...(l.to > l.from ? { to: l.to } : {}) }, due: true, leave: { who, done: true } }));
+    if (p.state === "off") {
+      if (!p.leave!.done) continue;
+      // One that the user changed is ended by their own undo, not by what others say.
+      if (l && (l.said || !p.gone) && l.from === span.from && l.to === span.to) endLeave(desk, who);
+      put((x) => { x.leave = { who }; });
+    } else if (span.to < dayKey(now) || p.hands) continue;
+    else if (!p.leave!.done) {
+      // What the user noted themselves is theirs, and they know of it.
+      if (l && !l.said) { if (p.far) follow(l); else drop(); continue; }
+      const name = p.from.who;
+      try { desk.set("away:" + who, { ...setLeave(desk, who, name, span, "", now), said: true }); } catch { drop(); continue; } // more than a year ahead
+      put((x) => { x.leave = { who, done: true }; });
+      const w = words[locale(desk)], text = w.heard(name, spanText(span, locale(desk)), p.where === name ? "" : p.where);
+      await tell(desk, text, { tier: "fyi", id: "heard:" + p.id + ":" + span.from + ":" + span.to, title: p.title, body: text, open: { page: "dates" } }).catch(() => {});
+    } else if (!l) drop();
+    else if (l.from !== span.from || l.to !== span.to) follow(l);
+  }
+}
 /** Back, or never away. What was kept is brought to the user at the next look. */
 export function endLeave(desk: Desk, who: string): Leave | undefined {
   const l = desk.get<Leave | null>("away:" + who);
@@ -84,11 +113,11 @@ const locale = (desk: Desk): Locale => { const l = desk.get<string>("locale"); r
 
 // ---- what is said about it ----
 
-const words: Record<Locale, { back: (n: string) => string; ask: string; until: (day: string) => string }> = {
-  zh: { back: (n) => n + " 休假回来了，这几件事在等 TA：", ask: "要我去问的话，跟任何一个会话说一声。", until: (d) => "休假到 " + d },
-  en: { back: (n) => n + " is back from leave. This waited for them:", ask: "Tell any session if it should ask.", until: (d) => "on leave until " + d },
-  ja: { back: (n) => n + " さんが休暇から戻りました。待っていた用件：", ask: "確認が必要なら、どのセッションにでも伝えてください。", until: (d) => d + " まで休暇" },
-  es: { back: (n) => n + " ha vuelto de vacaciones. Esto le esperaba:", ask: "Si hay que preguntarle, díselo a cualquier sesión.", until: (d) => "de vacaciones hasta el " + d },
+const words: Record<Locale, { back: (n: string) => string; ask: string; until: (day: string) => string; heard: (who: string, days: string, where: string) => string }> = {
+  zh: { back: (n) => n + " 休假回来了，这几件事在等 TA：", ask: "要我去问的话，跟任何一个会话说一声。", until: (d) => "休假到 " + d, heard: (n, d, w) => n + " " + d + "休假，TA 自己" + (w ? "在「" + w + "」里" : "") + "说的。这段时间会话不找 TA。不对就到「日程」页撤销。" },
+  en: { back: (n) => n + " is back from leave. This waited for them:", ask: "Tell any session if it should ask.", until: (d) => "on leave until " + d, heard: (n, d, w) => n + " is on leave " + d + ", as they said" + (w ? " in “" + w + "”" : "") + ". Sessions leave them alone until then. If that is wrong, undo it on the Dates page." },
+  ja: { back: (n) => n + " さんが休暇から戻りました。待っていた用件：", ask: "確認が必要なら、どのセッションにでも伝えてください。", until: (d) => d + " まで休暇", heard: (n, d, w) => n + " さんは " + d + " 休暇です（" + (w ? "「" + w + "」での" : "") + "本人の発言）。その間、セッションは連絡しません。違う場合は「予定」ページで元に戻せます。" },
+  es: { back: (n) => n + " ha vuelto de vacaciones. Esto le esperaba:", ask: "Si hay que preguntarle, díselo a cualquier sesión.", until: (d) => "de vacaciones hasta el " + d, heard: (n, d, w) => n + " está de vacaciones " + d + ", según dijo" + (w ? " en «" + w + "»" : "") + ". Las sesiones no le escriben mientras tanto. Si no es así, deshazlo en la página Fechas." },
 };
 /** Do they write here themselves, although they are on leave? Then they may be answered. */
 export const wroteLately = (messages: readonly LarkMessage[], l: Leave, now = Date.now()): boolean =>
@@ -145,6 +174,8 @@ const count = (s: string) => COUNT[s] ?? num(s);
 const LEAVE = /^(?:(?:请|休|放|歇)(?:了|上|个)?(?=\d|[零一二两三四五六七八九十半])|(?:请|休|放)?(?:年|病|事|产|陪产|婚|丧|探亲|育儿|长)?假期?|调休|休息|休(?=到|至)|(?:(?:on|taking|takes|out on|away on) )?(?:(?:a|annual|sick|parental|maternity|paternity) )?(?:leave|vacation|holidays?|pto|time off)\b|お?休み|休暇|有給(?:休暇)?|有休|育休|産休|(?:de )?(?:vacaciones|permiso|baja)\b)/u;
 const SOFT = /^(?:不在(?:公司)?|不上班|away\b|off(?: work)?\b|out(?: of (?:the )?office)?\b|不在|libre\b)/u;
 const FILL = /^(?:[\s,，、。.!！]+|从|自|开始|起|了|要|会|将|在|的|都|さん|くん|は|が|を|に|の|です|だ|します|する|取ります|取る|中|(?:is|are|will be|goes|for|from|starting|the|on|esta|estara|se va|de|del|desde|por|el|la)(?![a-z]))/u;
+/** A day of the week that does not say of which one. */
+const WEEKDAY = new RegExp("^(?:(?:周|星期|礼拜)" + WD + "|" + JD + "|" + EN + "|(?:el )?" + ES + ")");
 /** "12-29 到 1-5 休假", "on leave for a week". open: it does not say until when. `sure`: that it is a leave is known already. */
 export function spanOf(text: string, now = Date.now(), sure = false): { from: string; to: string } | "open" | undefined {
   let s = plain(text), leave = sure, soft = false, from: string | undefined, to: string | undefined, days = 0, months = 0, open = false, until = false;
@@ -158,9 +189,11 @@ export function spanOf(text: string, now = Date.now(), sure = false): { from: st
     if (eat(/^半个月/)) { days += 15; continue; }
     if ((m = eat(new RegExp("^" + N + "(?:个|か|ヶ|ヵ)月間?")) ?? eat(new RegExp("^" + C + " (?:months?|mes(?:es)?)\\b")))) { months += count(m[1]!); continue; }
     if (eat(/^(?:一直)?(?:到|至|[~～–—-]+)|^(?:until|till|through|to|hasta|al)\b/)) { until = true; continue; }
-    const d = day(s, now);
+    const d = day(s, now), named = WEEKDAY.test(s);
     if (d) {
       s = d.rest;
+      // "From Monday to Wednesday" of next week: the Wednesday after that Monday.
+      if (until && named && from !== undefined) while (d.day < from) d.day = plus(d.day, 7);
       if (until || eat(/^まで/)) { if (to !== undefined) return undefined; to = d.day; until = false; } else { if (from !== undefined) return undefined; from = d.day; if (eat(/^\s*(?:开始|起|から)/)) open = true; }
       continue;
     }
@@ -181,6 +214,12 @@ export function spanOf(text: string, now = Date.now(), sure = false): { from: st
 const BACK = /^\s*(?:さんは?|は)?\s*(?:已经|今天|提前|终于)*(?:休假|休完假|放完假)?(?:回来(?:上班)?了|回来了|销假了|复工了|(?:is|['’]s) back(?: from (?:leave|vacation|holidays?))?(?: at work)?|(?:が|は)?戻りました|(?:ya )?ha vuelto|ya (?:volvio|esta de vuelta))\s*$/u;
 /** A sentence about somebody's leave, after their name. */
 export const leaveSaid = (rest: string, now = Date.now()): { from: string; to: string } | "open" | "back" | undefined => (BACK.test(plain(rest)) ? "back" : spanOf(rest, now));
+
+/** For what people say of themselves in the chats (dates.ts). */
+export const heardDays: Days = {
+  span: (text, at) => { const x = spanOf(text, at, true); return typeof x === "object" ? x : undefined; },
+  bare: (text, at) => typeof leaveSaid(text.replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, ""), at) === "object",
+};
 
 // ---- the command ----
 

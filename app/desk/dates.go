@@ -69,9 +69,10 @@ type Plan struct {
 }
 
 // When is a moment or a whole day, as 2006-01-02; neither if it is not known.
+// To is the last day, if there is more than one.
 type When struct {
-	At  time.Time
-	Day string
+	At      time.Time
+	Day, To string
 }
 
 const (
