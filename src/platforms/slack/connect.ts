@@ -26,6 +26,7 @@ const printOf = (token: string) => createHash("sha256").update(token).digest("he
 const folder = (env: NodeJS.ProcessEnv) => join(env.HOME || homedir(), ".config", "shikigami");
 export const userTokenFile = (env: NodeJS.ProcessEnv): string => env.OCS_SLACK_TOKEN_FILE || join(folder(env), "slack-token");
 export const appTokenFile = (env: NodeJS.ProcessEnv): string => join(dirname(userTokenFile(env)), "slack-app-token");
+export const hasAppToken = (env: NodeJS.ProcessEnv): boolean => existsSync(appTokenFile(env));
 const accountFile = (env: NodeJS.ProcessEnv): string => join(dirname(userTokenFile(env)), "slack-account.json");
 
 /** Who is connected, without the network. Null: nobody, or the token was changed since. */
@@ -37,6 +38,8 @@ export function slackAccount(env: NodeJS.ProcessEnv = process.env): SlackAccount
     return a.print === printOf(readFileSync(path, "utf8").trim()) && /^T[A-Z0-9]+$/.test(a.team) && /^[UW][A-Z0-9]+$/.test(a.user) ? a : null;
   } catch { return null; }
 }
+/** Who was connected last, whatever became of the token. */
+function lastAccount(env: NodeJS.ProcessEnv): SlackAccount | null { try { return JSON.parse(readFileSync(accountFile(env), "utf8")) as SlackAccount; } catch { return null; } }
 function keep(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const tmp = path + "." + randomUUID().slice(0, 8);
@@ -51,7 +54,7 @@ export const kindOf = (token: string): Kind =>
   /^(?:xoxe\.)?xoxp-[\w-]{10,}$/.test(token) ? "user" : /^xapp-[\w-]{10,}$/.test(token) ? "app" : /^(?:xoxe\.)?xoxb-/.test(token) ? "bot" : "none";
 
 export type Problem = "bot" | "wantUser" | "wantApp" | "none" | "first" | "refused" | "refusedApp" | "scopes" | "offline";
-export type Connected = { ok: true; account: SlackAccount; live: boolean } | { ok: false; problem: Problem; missing?: string[] };
+export type Connected = { ok: true; account: SlackAccount; live: boolean; /** Another account than before: the App-Level Token of the old one was dropped. */ dropped?: true } | { ok: false; problem: Problem; missing?: string[] };
 
 const problems: Record<Locale, Record<Problem, string>> = {
   en: {
@@ -139,9 +142,12 @@ export async function connectSlack(pasted: string, env: NodeJS.ProcessEnv = proc
     if (r === null) return no("offline");
     if (r.body.ok !== true) return no("refusedApp");
   }
+  // The App-Level Token belongs to the app of the account before. It would bring that one's events, and none of this one's.
+  const before = lastAccount(env), other = user !== undefined && existsSync(appTokenFile(env)) && (before === null || before.team !== account!.team || before.user !== account!.user);
+  if (other) rmSync(appTokenFile(env), { force: true });
   if (user !== undefined) { keep(userTokenFile(env), user + "\n"); keep(accountFile(env), JSON.stringify(account) + "\n"); }
   if (app !== undefined) keep(appTokenFile(env), app + "\n");
-  return { ok: true, account: account!, live: existsSync(appTokenFile(env)) };
+  return { ok: true, account: account!, live: existsSync(appTokenFile(env)), ...(other && app === undefined ? { dropped: true as const } : {}) };
 }
 
 /** Forgets the tokens here whatever Slack says. revoked: Slack ended the user token too. */

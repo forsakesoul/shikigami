@@ -68,7 +68,7 @@ Slack 用你本人的身份：适配层用用户 token，消息以你的名义�
 1. 打开它给的链接，选你的工作区，创建应用。设置都在链接里：用户权限 `im:history`、`im:read`、`im:write`、`users:read`、`chat:write`，并打开 Socket Mode。应用只给你自己用，不要分发：Slack 不允许在 Marketplace 之外分发，2025 年 5 月起这类应用每分钟也只能读一次历史。
 2. 把应用装到工作区。可能要管理员批准，批准后接着往下做。
 3. 在 **OAuth & Permissions** 复制 **User OAuth Token**（`xoxp-…`）贴进来，屏幕上不显示。
-4. 可选：在 **Basic Information** 生成 **App-Level Token**（`xapp-…`，权限 `connections:write`），再运行一次 `connect`，新消息就能即时收到。没有它，值班大约每十秒看一次。
+4. 可选：在 **Basic Information** 生成 **App-Level Token**（`xapp-…`，权限 `connections:write`），再运行一次 `connect`，新消息就能即时收到。没有它，值班大约每十秒看一次。以后换账号连接，旧的会删掉，要贴新应用的。
 
 token 存在 `~/.config/shikigami`，只有你能读，不会出现在命令行参数里。`shikigami slack disconnect` 会停掉 Slack 值班、删除 token，并让 Slack 作废用户 token。连不上 Slack 时本机的照样删，你再到 <https://api.slack.com/apps> 删掉应用。`OCS_SLACK_TOKEN_FILE` 可以给回复唤醒换一个 token 文件，值班只用 `connect` 存下的。
 

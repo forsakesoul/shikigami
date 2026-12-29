@@ -35,7 +35,8 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   } },
   slack: { make: slackDesk, async standing(desk) {
     if (slackTokenPath() === null || !(desk instanceof SlackDesk)) return { state: "missing" };
-    return { state: (await desk.api.alive()) ? "ready" : "signin" };
+    const l = detectLang(), how = desk.note(l);
+    return (await desk.api.alive()) ? { state: "ready", ...(how ? { how } : {}) } : { state: "signin", how: desk.signin(l) };
   } },
 };
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));

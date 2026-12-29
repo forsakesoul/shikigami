@@ -17,7 +17,11 @@ const (
 	Lark     App = "lark"
 	WeChat   App = "wechat"
 	DingTalk App = "dingtalk"
+	Slack    App = "slack"
 )
+
+// Apps are those this app can show. The service leaves out any other.
+var Apps = []App{Lark, WeChat, DingTalk, Slack}
 
 type Scope string
 
@@ -583,4 +587,24 @@ type Service interface {
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)
+	// Where tells where the user makes the app that connects a chat app.
+	Where(ctx context.Context, app App) (Place, error)
+	// Join connects it with a key that the user pasted into a field, and Part
+	// disconnects it. The key must not be kept, shown or logged anywhere.
+	Join(ctx context.Context, app App, field, key string) (Joined, error)
+	Part(ctx context.Context, app App) (Joined, error)
+}
+
+// Place has the page that makes the app with everything filled in, and the one
+// where it is deleted.
+type Place struct {
+	Link, Page string
+	Live       bool // messages arrive at once
+}
+
+// Joined is what came of it.
+type Joined struct {
+	Done bool
+	Live bool
+	Text string // what is wrong or what else to know, in the service's words
 }

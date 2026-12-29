@@ -13,7 +13,19 @@ import (
 
 var appsGuide = map[desk.App]string{
 	desk.Lark: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md", desk.WeChat: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md",
-	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md", desk.Slack: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+}
+
+// direct has what is said of the apps that cover direct chats only, and are not
+// tried with a real account: while one is not connected, and behind its state.
+func (m *Model) direct(app desk.App) (off, on string, ok bool) {
+	switch t := m.T.Apps; app {
+	case desk.DingTalk:
+		return t.DingTalkOff, t.DingTalkOn, true
+	case desk.Slack:
+		return t.SlackOff, t.SlackOn, true
+	}
+	return "", "", false
 }
 
 // noLark tells that Lark was never connected here.
@@ -56,7 +68,7 @@ func (m *Model) appRows(r *risk) {
 
 // appName is what the user calls it, with a word for one that is new.
 func (m *Model) appName(app desk.App) string {
-	if app == desk.DingTalk {
+	if _, _, ok := m.direct(app); ok {
 		return m.T.Net.Apps[string(app)] + m.T.Apps.Beta
 	}
 	return m.T.Net.Apps[string(app)]
@@ -90,18 +102,24 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			if n == 0 {
 				on = t.On
 			}
-			if app == desk.DingTalk {
-				return dotted(on, t.DingTalkOn)
+			if c.How != "" {
+				return dotted(on, c.How)
+			}
+			if _, only, ok := m.direct(app); ok {
+				return dotted(on, only)
 			}
 			return on
+		case app == desk.Slack && (c.State == "missing" || c.State == "signin"): // the button leads through it, no command is needed
+			return t.SlackOff
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
 		case c.State == "unclear":
 			return t.Unclear
 		case app == desk.WeChat:
 			return t.WeChatOff
-		case app == desk.DingTalk:
-			return t.DingTalkOff
+		}
+		if off, _, ok := m.direct(app); ok {
+			return off
 		}
 		return t.LarkOff
 	}
@@ -130,6 +148,12 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		})
 		ui.DynamicOn(func() string {
 			c := now()
+			if app == desk.Slack && c.State != "trouble" && c.State != "unclear" && !onPhone {
+				if c.Connected && c.State != "signin" {
+					return "manage"
+				}
+				return "join"
+			}
 			switch {
 			case c.Connected && c.State != "signin" && c.State != "trouble":
 				return ""
@@ -165,6 +189,10 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "connect":
 				button(t.Connect, nil, primary, do(desk.Connect)).Label(t.Connect + " " + label).Disabled(m.locked)
+			case "join":
+				button(t.Connect, nil, primary, func() { m.connect(app) }).Label(t.Connect + " " + label).Disabled(m.locked)
+			case "manage":
+				button(t.Manage, nil, plain, func() { m.connect(app) }).Label(t.Manage + " " + label).Disabled(m.locked)
 			case "again":
 				button(t.Again, nil, plain, do(desk.Connect)).Label(t.Again + " " + label).Disabled(m.locked)
 			}

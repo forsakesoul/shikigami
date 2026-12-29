@@ -5,7 +5,7 @@
 // is read back to where the last reading ended before anything is answered. What cannot be closed becomes a gap, which
 // the user is told of.
 import { join } from "node:path";
-import { detectLang, type Locale } from "../i18n.ts";
+import { detectLang, localeOf, type Locale } from "../i18n.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
@@ -34,16 +34,18 @@ const HOLD = 400;
 const FIRST = 50;
 /** Rationed: a reading serves this long, else the check before a send could never follow the reading that led to it. */
 const SERVES_MS = 75_000;
+/** The events are not taken at their word: all chats are looked at this often anyway. */
+const SWEEP_MS = 10 * 60_000;
 const PEOPLE_MS = 10 * 60_000;
 const CHATS_MS = 60_000;
 /** Chats asked for their last message at a time. */
 const LOOKS = 12;
 
-const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; groups: string; missing: string }> = {
-  en: { login: "Slack is not connected, or not any more: shikigami slack connect", tool: (w) => "Slack answered: " + w, limit: "Slack asks for fewer requests. On-call goes on by itself, and answers may take some minutes", groups: "On-call in Slack covers direct chats only so far", missing: "Slack is not connected yet: shikigami slack connect" },
-  zh: { login: "Slack 没有连接，或者连接已失效：shikigami slack connect", tool: (w) => "Slack 返回：" + w, limit: "Slack 提示请求太频繁，值班会自动接着跑，回复可能要晚几分钟", groups: "Slack 值班目前只接管私聊，频道还不行", missing: "还没有连接 Slack：shikigami slack connect" },
-  ja: { login: "Slack が未接続か、接続が切れています: shikigami slack connect", tool: (w) => "Slack の応答: " + w, limit: "Slack からリクエストが多すぎると返されました。当番は自動で続き、返信が数分遅れることがあります", groups: "Slack の当番は今のところ個人チャットだけです", missing: "Slack が未接続です: shikigami slack connect" },
-  es: { login: "Slack no está conectado, o ya no: shikigami slack connect", tool: (w) => "Slack respondió: " + w, limit: "Slack pide menos solicitudes. La guardia sigue sola y las respuestas pueden tardar unos minutos", groups: "Por ahora la guardia de Slack solo cubre chats directos", missing: "Slack aún no está conectado: shikigami slack connect" },
+const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; groups: string; missing: string; deaf: string }> = {
+  en: { login: "Slack is not connected, or not any more: shikigami slack connect", tool: (w) => "Slack answered: " + w, limit: "Slack asks for fewer requests. On-call goes on by itself, and answers may take some minutes", groups: "On-call in Slack covers direct chats only so far", missing: "Slack is not connected yet: shikigami slack connect", deaf: "Slack does not announce all messages, so it is looked at regularly instead. Creating the app anew with shikigami slack connect may help" },
+  zh: { login: "Slack 没有连接，或者连接已失效：shikigami slack connect", tool: (w) => "Slack 返回：" + w, limit: "Slack 提示请求太频繁，值班会自动接着跑，回复可能要晚几分钟", groups: "Slack 值班目前只接管私聊，频道还不行", missing: "还没有连接 Slack：shikigami slack connect", deaf: "Slack 的即时通知会漏消息，已改成定时查看。用 shikigami slack connect 重新建一个应用也许能解决" },
+  ja: { login: "Slack が未接続か、接続が切れています: shikigami slack connect", tool: (w) => "Slack の応答: " + w, limit: "Slack からリクエストが多すぎると返されました。当番は自動で続き、返信が数分遅れることがあります", groups: "Slack の当番は今のところ個人チャットだけです", missing: "Slack が未接続です: shikigami slack connect", deaf: "Slack の通知に抜けがあるため、定期的な確認に切り替えました。shikigami slack connect でアプリを作り直すと直ることがあります" },
+  es: { login: "Slack no está conectado, o ya no: shikigami slack connect", tool: (w) => "Slack respondió: " + w, limit: "Slack pide menos solicitudes. La guardia sigue sola y las respuestas pueden tardar unos minutos", groups: "Por ahora la guardia de Slack solo cubre chats directos", missing: "Slack aún no está conectado: shikigami slack connect", deaf: "Slack no avisa de todos los mensajes, así que se consulta cada cierto tiempo. Crear la app de nuevo con shikigami slack connect puede ayudar" },
 };
 export class SlackTrouble extends AppTrouble {}
 const limitTrouble = () => new SlackTrouble((l) => texts[l].limit);
@@ -69,7 +71,7 @@ interface Person { id: string; names: string[]; name: string; person: boolean }
 
 export class SlackApi extends TalkApi {
   protected title = "Slack";
-  declare ears?: Pick<SlackEars, "rest" | "unbroken">;
+  declare ears?: Pick<SlackEars, "rest" | "unbroken" | "missed">;
   /** The owner is team:user. */
   constructor(private run: CliRun, /** Who is connected, without the network. */ private account: () => SlackAccount | null, now?: () => number) { super(now); }
 
@@ -90,7 +92,7 @@ export class SlackApi extends TalkApi {
     this.refused = r.ok ? "" : a.print;
     return r.ok && r.value.team_id + ":" + r.value.user_id === a.team + ":" + a.user;
   }
-  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.ims = undefined; this.folk = undefined; this.names.clear(); }
+  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.told.clear(); this.mineOwn = ""; this.queue = []; this.swept = this.queued = 0; this.ims = undefined; this.folk = undefined; this.names.clear(); }
 
   /** Slack counts every method for itself. */
   private limits = new Map<string, number>();
@@ -171,6 +173,7 @@ export class SlackApi extends TalkApi {
     }
     this.walks.delete(chat);
     this.waiting.delete(chat);
+    this.compare(chat, walk.rows[0]);
     const oldest = walk.rows.at(-1)?.ts as string | undefined;
     const older = met && log && oldest !== undefined ? log.rows.filter((m) => tsPosition(m.ts as string) < tsPosition(oldest)) : [];
     const seen = (walk.rows[0]?.ts as string | undefined) ?? "0.000000";
@@ -185,10 +188,18 @@ export class SlackApi extends TalkApi {
     await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
     return this.turned(rows, chat, peer);
   }
+  /** The newest message of a chat that an event told of. */
+  private told = new Map<string, number>();
+  /** Somebody else's message that was found by reading: if no event told of it, the line is not to be relied on. */
+  private compare(chat: string, m: unknown): void {
+    if (!isObject(m) || m.user === this.me || typeof m.ts !== "string" || !SLACK_TS_RE.test(m.ts) || tsPosition(m.ts) <= (this.told.get(chat) ?? 0)) return;
+    this.ears?.missed(Number(m.ts) * 1000);
+  }
   /** What an event says. Only added to a chat that was read before. */
   note(e: Json): void {
     const chat = e.channel as string, log = this.logs.get(chat), kind = text(e.subtype);
     if (e.channel_type === "im" && kind !== "message_deleted" && kind !== "message_changed" && e.user !== this.me) { this.arrived.delete(chat); this.arrived.set(chat, this.now()); if (this.arrived.size > 500) this.arrived.delete(this.arrived.keys().next().value!); }
+    if (typeof e.ts === "string" && SLACK_TS_RE.test(e.ts)) { this.told.set(chat, Math.max(this.told.get(chat) ?? 0, tsPosition(e.ts))); if (this.told.size > 2_000) this.told.delete(this.told.keys().next().value!); }
     if (!log) return;
     if (kind === "message_deleted") log.rows = log.rows.filter((m) => m.ts !== e.deleted_ts);
     else if (kind === "message_changed") { const m = e.message; if (isObject(m)) log.rows = log.rows.map((x) => (x.ts === m.ts ? m : x)); }
@@ -261,12 +272,13 @@ export class SlackApi extends TalkApi {
   protected override get unfinished(): boolean { return this.queue.length > 0; }
   protected async wroteIn(from: number, _until: number, since: number): Promise<Target[]> {
     const out = new Map<string, Target>();
-    const add = async (chat: string, user?: string) => {
+    // What is found late counts from when it was written, not from this look.
+    const add = async (chat: string, start: number, user?: string) => {
       const im = user ? { chat, user, updated: 0 } : (await this.direct()).find((x) => x.chat === chat);
-      if (im) for (const t of await this.target(im, since)) out.set(chat, t);
+      if (im) for (const t of await this.target(im, Math.max(this.began(), Math.min(since, start)))) out.set(chat, t);
     };
-    // Without a line that held since the last look at all of them, every chat is asked, some at a time.
-    if (this.queue.length === 0 && !(this.swept > 0 && this.ears?.unbroken(this.swept))) {
+    // Without a line that held since the last look at all of them, every chat is asked, some at a time. With one, now and then.
+    if (this.queue.length === 0 && !(this.swept > 0 && this.ears?.unbroken(this.swept) && this.now() - this.swept < SWEEP_MS)) {
       this.queue = [...(await this.direct())];
       this.floor = Math.min(from, this.queued || from);
       this.queued = this.now();
@@ -276,10 +288,11 @@ export class SlackApi extends TalkApi {
       const im = this.queue[0]!, c = (await this.call("conversations.info", "channel=" + im.chat)).channel;
       this.queue.shift();
       const last = isObject(c) && isObject(c.latest) ? c.latest : {};
-      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, im.user);
+      this.compare(im.chat, last);
+      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, this.floor, im.user);
       if (this.queue.length === 0) this.swept = this.queued;
     }
-    for (const [chat, at] of this.arrived) if (at >= from) await add(chat);
+    for (const [chat, at] of this.arrived) if (at >= from) await add(chat, from);
     return [...out.values()];
   }
   async recent(scope: Target["scope"]): Promise<Target[]> {
@@ -350,13 +363,28 @@ export class SlackDesk extends TalkDesk<SlackApi> {
     const team = (this.plan() as ReturnType<SlackDesk["plan"]> | undefined)?.owner.split(":")[0];
     return team && SLACK_CHAT_RE.test(chat) ? "slack://channel?team=" + team + "&id=" + chat : undefined;
   }
+  /** Slack's events were found to miss messages: said to the user, since answers then take a little longer. */
+  deaf(on: boolean): void { if ((this.get("deaf") === true) !== on) this.set("deaf", on || null); }
+  signin(l: Locale): string { return this.words.login(l); }
+  note(l: Locale): string | undefined { return this.get("deaf") === true ? texts[l].deaf : undefined; }
+  override checked() { const note = this.note(localeOf(this.get("locale"))); return { ...super.checked(), ...(note ? { note } : {}) }; }
+  /** Nobody is answered any more, and nothing is left of who was connected. */
+  disconnected(): boolean {
+    const p = this.plan() as ReturnType<SlackDesk["plan"]> | undefined;
+    if (!p) return false;
+    this.applySelection(p, "stop");
+    this.db.run("delete from local where k='plan'");
+    this.deaf(false);
+    return true;
+  }
 }
 
 /** There from the start: Slack can be connected while the service runs. */
 export function slackDesk(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): SlackDesk {
   const api = new SlackApi(slackRunner(userTokenFile(env), fetchImpl), () => slackAccount(env)), tokenFile = appTokenFile(env);
-  return new SlackDesk(api, undefined, (owner, ring) =>
-    listenSlack({ run: slackRunner(tokenFile, fetchImpl), tokenFile, team: owner.split(":")[0]!, ring, message: (e) => api.note(e), log: (line) => console.error("slack " + line) }));
+  const desk: SlackDesk = new SlackDesk(api, undefined, (owner, ring) =>
+    listenSlack({ run: slackRunner(tokenFile, fetchImpl), tokenFile, team: owner.split(":")[0]!, ring, message: (e) => api.note(e), deaf: (on) => desk.deaf(on), log: (line) => console.error("slack " + line) }));
+  return desk;
 }
 
 /** shikigami slack oncall … */
