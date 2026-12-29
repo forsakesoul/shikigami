@@ -30,13 +30,13 @@ export const zh = {
   daily: ["式神日报", "手上的事", "年终总结"],
   dailyAlt: ["式神日报：登录改造上线了，对账还差 1 笔在等供应商给单号", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
 
-  peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。回话也跟着人变。",
+  peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不找 TA。",
   peopleTabs: ["人脉", "换个人问"],
   peopleAlt: "人脉页：左边是关系图，右边是林知夏的资料，写着职位、团队、向谁汇报、负责什么",
   sameAsk: "都来问「导出现在什么情况」", note: "示意",
   people: [["领导", "接口做好了，分页还有个问题在修，修好之前先不上线"], ["同事", "接口好了 分页还没修完，你先别接"], ["下属", "分页还没修完，先别往下做，免得返工"]],
 
-  leaveH: "你去休假<br>事情没停", leaveP: "发给自己一句话，说休到哪天、什么事问谁，点个头就生效。",
+  leaveH: "你去休假<br>事情没停", leaveP: "发给自己一句话，说休到哪天、什么事问谁，点个头就生效。没办完的事它写成交接单，你看过、点发送才发给同事。",
   leaveTabs: ["休假中", "回来以后"], leaveSay: "我休假到 1月5日，星图的事问顾北辰，对账的事等我", leaveTo: "发给自己",
   leaves: [["导出每页给 50 条还是 100 条", "问了顾北辰，按 50 条改完了", "办了"], ["测试环境登录报错", "修好了，怎么撤回也记着", "办了"], ["对账要补 3 笔", "你说过这件等你", "等你回来"]],
   leaveAlt: "休假这几天：顾北辰替你定了三件事，还没动手的那件旁边有「改成不同意」",
@@ -73,8 +73,8 @@ export const zh = {
   unix: "macOS / Linux", win: "Windows x64，在 PowerShell 里运行",
   first: "第一次先试一个聊天",
   steps: [
-    "装好以后新开一个 Claude Code 或 Codex 会话，直接说要做什么，比如「现在接管了谁」。",
-    `要代答，先在 Mac 上装好 OCS，登录 Lark CLI 和一个 AI 工具，比如 Claude Code 或 Codex，再按<a href="${doc("oncall.zh-CN.md")}">值班说明</a>安装服务。`,
+    "在 Mac 上装好会打开 App。点「开始」，跟着选聊天软件、AI 和要代答的聊天。",
+    `一开始只写草稿，不发出去。看几条觉得行，再关掉「试写」。不用 App 的，按<a href="${doc("oncall.zh-CN.md")}">值班说明</a>装。`,
     "给自己发「式神」，选一个测试聊天。请对方发个问题，等它答完，你回一句，它就让开了。",
   ],
 
@@ -110,6 +110,8 @@ export const zh = {
     ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
     ["对方知道是 AI 回的吗？", "由你定。平时默认不标，休假期间会标明是 AI 代答，也可以让每条前面带上「[AI 代发]」。对方认真问是不是 AI 时，它不否认，留给你自己答。"],
     ["它怎么认识我的同事？", "打开学习以后，它从你的飞书聊天里认人，记下谁负责什么、怎么称呼。微信只读你点名的人。学到的只存在这台 Mac 上，随时能改，也能全部忘掉。"],
+    ["聊天里约好的事它会记吗？", "打开「从消息里认出日程」就会记。飞书用户记进一个只有自己看得到的日历，改了时间跟着改，取消了就拿掉，撞上别的安排会告诉你。不会替你邀请别人。不用飞书的记进 Mac 自带的日历。"],
+    ["开很多会话会不会占内存？", "可以打开「收起只在等消息的会话」。Rex 里的 Claude 会话闲满一小时就先关掉，来消息再打开，接着原来的对话。这个功能刚做好，还没人连着用过一整天。"],
     ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复、写日报、学习时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
     ["要花钱吗？", "式神免费，MIT 开源。它用的 Claude Code、Codex 等工具要你自己有账号，费用按那边的规则算。"],
     ["需要什么电脑？", "代答需要一台不休眠、一直联网的 Mac。Windows 是试用版。Linux 上只有命令行程序，不能代答。"],
@@ -149,13 +151,13 @@ export const en: typeof zh = {
   daily: ["Daily report", "In hand", "Year in review"],
   dailyAlt: ["Daily report: the new sign-in is live; one payment waits for the supplier", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
 
-  peopleH: "It learns<br>who is who", peopleP: "Who reports to whom, who takes care of what, what you call them. It learns from the chats you let it read, and one click corrects it. Its replies fit the person.",
+  peopleH: "It learns<br>who is who", peopleP: "Who reports to whom, who takes care of what, what you call them. It learns from the chats you let it read, and one click corrects it. When colleagues say they are on leave, sessions leave them alone.",
   peopleTabs: ["People", "Same question"],
   peopleAlt: "The People page: a graph on the left, and on the right the card of Nora Ellis with her title, her team, whom she reports to and what she takes care of",
   sameAsk: "All of them ask about the export", note: "Illustration",
   people: [["Boss", "The API is done. One paging bug is still being fixed, and we hold the release until then."], ["Colleague", "api's done, paging isn't. don't hook it up yet"], ["Report", "Paging isn't fixed yet. Hold off for now so you don't do it twice"]],
 
-  leaveH: "You are on leave<br>Work goes on", leaveP: "Send yourself one sentence: until when, and who decides what. Say yes to it and it holds.",
+  leaveH: "You are on leave<br>Work goes on", leaveP: "Send yourself one sentence: until when, and who decides what. Say yes to it and it holds. What is still open goes into a handover note, which colleagues get only when you press send.",
   leaveTabs: ["While away", "Back again"], leaveSay: "I'm on leave until Jan 5, ask Marcus about Starmap, the ledger waits for me", leaveTo: "Message to yourself",
   leaves: [["50 or 100 rows a page in the export?", "Asked Marcus, changed it to 50", "Done"], ["Sign-in error in the test environment", "Fixed, with a note on how to undo it", "Done"], ["3 payments to add to the ledger", "You said this one waits for you", "For you"]],
   leaveAlt: "While you were away: Marcus Hale decided three things for you, and the one that has not begun can still be changed to no",
@@ -192,8 +194,8 @@ export const en: typeof zh = {
   unix: "macOS / Linux", win: "Windows x64, in PowerShell",
   first: "Try one chat first",
   steps: [
-    "Open a new Claude Code or Codex session and say what you need, for example “who is covered right now?”.",
-    `To have chats answered, set up OCS on a Mac, sign in to Lark CLI and an AI tool such as Claude Code or Codex, then install the service with the <a href="${doc("oncall.md")}">on-call guide</a>.`,
+    "On a Mac the app opens once it is installed. Press Start, then choose your chat app, your AI and the chats to answer.",
+    `At first it writes drafts and sends none. When you like what you read, turn Trial off. Without the app, follow the <a href="${doc("oncall.md")}">on-call guide</a>.`,
     "Send yourself “Shikigami” and pick a test chat. Have somebody ask a question, let it answer, then write one line and it steps aside.",
   ],
 
@@ -229,6 +231,8 @@ export const en: typeof zh = {
     ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
     ["Do people know that an AI wrote it?", "That is up to you. By default there is no mark, except while you are on leave, and you can have “[sent by AI]” put in front of every message. When somebody seriously asks whether it is an AI, it does not deny it and leaves the answer to you."],
     ["How does it know my colleagues?", "Once you turn learning on, it reads your Lark chats for who does what and what you call them. In WeChat it reads only the people you name. What it learns stays on that Mac. You can correct it or have all of it forgotten."],
+    ["Does it note what I agree on in a chat?", "Yes, once you turn on “Find dates in messages”. With Lark, meetings go into a calendar that only you see. They move when the chat moves them, go when they are called off, and you hear about overlaps. Nobody is invited. Without Lark they go into the calendar of your Mac."],
+    ["Do many open sessions take a lot of memory?", "You can turn on “Put away sessions that only wait”. A Claude session in Rex that was idle for an hour is closed, and opens again with the same conversation when a message comes. This is new, and nobody has had it on for a whole day yet."],
     ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply or a report, or to learn, it hands the text to the AI tool you installed, which sends it to its model provider."],
     ["What does it cost?", "Shikigami is free and MIT licensed. Claude Code, Codex and other tools it uses need your own account, at their prices."],
     ["Which computer do I need?", "Answering chats needs a Mac that stays awake and online. Windows is a trial version. On Linux there is the command line program, which does not answer chats."],
