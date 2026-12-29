@@ -69,9 +69,12 @@ export abstract class TalkApi implements DeskApi {
   protected abstract size: number;
   /** Direct chats in which the other one wrote in that time. */
   protected abstract wroteIn(from: number, until: number, since: number): Promise<Target[]>;
+  /** Can groups be covered, each by itself? */
+  protected groups = false;
   /** Fails where the user's own messages cannot be told from others yet. */
   protected async sureOfSelf(): Promise<void> {}
-  protected abstract deliver(chat: string, peer: string, text: string, id: string, approved?: boolean): Promise<string | null>;
+  /** peer is left out for a group. */
+  protected abstract deliver(chat: string, peer: string | undefined, text: string, id: string, approved?: boolean): Promise<string | null>;
   /** The user's chat with themselves; null where the app has none. */
   abstract ownChat(): Promise<OwnChat | null>;
   /** What an app remembers of the last account besides the pages. */
@@ -145,13 +148,13 @@ export abstract class TalkApi implements DeskApi {
     if (this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
   }
   async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<string | null> {
-    if (t.scope !== "person" || !t.peer) throw Error("Unknown recipient");
+    if (t.scope === "person" ? !t.peer : !this.groups) throw Error("Unknown recipient");
     await guard();
     mark();
-    return this.deliver(t.chat, t.peer, body, id, approved);
+    return this.deliver(t.chat, t.scope === "person" ? t.peer : undefined, body, id, approved);
   }
   async say(chat: string, text: string, person?: string): Promise<void> {
-    if (!person) throw Error("Unknown recipient");
+    if (!person && !this.groups) throw Error("Unknown recipient");
     if (!this.owner || this.identity() !== this.owner) { this.switched = true; throw Error(this.title + " account changed"); }
     await this.deliver(chat, person, text, randomUUID());
   }
@@ -224,7 +227,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   /** The chats to listen to: covered, paused with somebody waiting, or where a follow-up is under way. */
   private watched(): Watch[] {
     const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
-    return [...chats].map((chat) => ({ chat, p2p: true, as: "user", created: 0 }) as Watch);
+    const groups = new Set([...Object.values(p.targets), ...this.rooms().map((r) => r.target)].filter((t) => t.scope === "group").map((t) => t.chat));
+    return [...chats].map((chat) => ({ chat, p2p: !groups.has(chat), as: "user", created: 0 }) as Watch);
   }
   private heard = "";
   private async hear(on: boolean): Promise<void> {
