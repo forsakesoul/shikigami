@@ -38,8 +38,10 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   in the background. This can be told for Claude Code sessions on this Mac. If a send was refused, the reminder still comes.
 - **When it was written.** Every quoted message carries its send time. A message that is more than 15 minutes old when it
   arrives is marked as late, so the agent checks whether it still matters before it answers.
+- **Long messages.** A text that does not fit is cut, and the wake gives the command that shows all of it:
+  `party read <oc_chat> <om_id>`. For a message in a topic that shows the topic.
 - **Shape of the last messages.** When several of your recent longer messages in the group have three paragraphs or more, or open or end
-  with the same words, the wake says so before the agent writes. The style check stays as strict as it was. A link is not counted, so messages that put it first are not "the same opening".
+  with the same words, the wake says so before the agent writes: once, and again only after another message that did it. When your last three longer ones do otherwise it is not said any more. The style check stays as strict as it was. A link is not counted, so messages that put it first are not "the same opening".
 - **Anyone in the group can wake your agent**, and it answers as you. Keep the group private and to the
   people on the issue. The wake quotes their text as data, says how to read earlier messages if it
   needs them, and tells the agent to stay silent if the question is answered or not its to answer.

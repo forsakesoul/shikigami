@@ -11,7 +11,7 @@ import { asks, pressing, TROUBLE, WAIT_MS, type Wait } from "./pressing.ts";
 import type { Locale } from "../oncall-view.ts";
 import { readsAsAi } from "../style.ts";
 import { isMarked, unmark } from "../mark.ts";
-import { shapeOf, withShape, worn, type Shape } from "./shape.ts";
+import { shapeOf, withShape, wornNow, type Shape } from "./shape.ts";
 import type { DeskNote } from "../desk.ts";
 // shikigami lark party: a Lark group to work through one issue together (docs/lark.md, "Lark party").
 //
@@ -24,7 +24,7 @@ import type { DeskNote } from "../desk.ts";
 // count: there it stops only when agents have been answering each other with no person in between. The count is taken before
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
-import { lateLine, repeatLine, sentAt } from "../../../local-time.ts";
+import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated } from "../../../unsettled.ts";
 import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
@@ -343,6 +343,11 @@ const BATCH_BYTES = 1350;
 const BATCH_ITEM_BYTES = 1200;
 
 
+/** A message that was kept for a while may have been cut already. */
+type Cut = { cut?: boolean };
+const cutNote = (message: LarkMessage, shown: string, chat: string, T: PartyNoteText): string[] =>
+  shown !== plainText(message) || (message as Cut).cut === true ? [cutLine[T.lang ?? "en"]("shikigami lark party read " + chat + " " + String(message.message_id))] : [];
+
 /** Several messages for us from one round in one group: one wake. Newest kept whole first; older ones beyond the
  * budget are counted, never silently left out. A single message keeps the one-message note. */
 export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind: WakeKind }>, member: PartyMember, T: PartyNoteText, brief = false, people: Trusted | null = null, kept = false): string {
@@ -356,7 +361,9 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
     const speaker = (message.sender?.name || message.sender?.id || "?") + sentAt(larkTime(message.create_time));
     const head = T.item !== undefined ? T.item(speaker, kind, String(message.message_id)) : speaker + " (" + kind + ", " + String(message.message_id) + "):";
     const origin = originLine(message);
-    const body = [...origin, ...clip(plainText(message), Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20))).split("\n")].map((line) => "> " + line);
+    const limit = Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20)), all = plainText(message);
+    const text = Buffer.byteLength(all) <= limit ? all : clip(all, Math.max(200, limit - CUT_BYTES));
+    const body = [...cutNote(message, text, member.chat, T), ...[...origin, ...text.split("\n")].map((line) => "> " + line)];
     const size = Buffer.byteLength([head, ...body].join("\n")) + 1;
     if (shown.length > 0 && used + size > room) break;
     shown.unshift([head, ...body]);
@@ -402,10 +409,10 @@ function trustLine(messages: LarkMessage[], member: PartyMember, T: PartyNoteTex
 }
 
 /** Who is responsible for what the messages are about, when the user's notes say so. */
-function dutyLine(text: string, deps: Pick<PartyPollDeps, "env" | "text">, told: readonly string[]): { line?: string; tells: string[] } {
+function dutyLine(text: string, group: string, deps: Pick<PartyPollDeps, "env" | "text" | "now">, told: readonly string[]): { line?: string; tells: string[] } {
   const { whose, lang } = deps.text, key = (x: string) => "duty:" + Bun.hash(x.replace(/\?$/, "")).toString(36);
   // What the session has in its context already is not said again.
-  const people = whose === undefined ? [] : concerned(deps.env, text, lang ?? "en").filter((x) => !told.includes(key(x)));
+  const people = whose === undefined ? [] : concerned(deps.env, text, lang ?? "en", deps.now(), group).filter((x) => !told.includes(key(x)));
   return whose === undefined || people.length === 0 ? { tells: [] } : { line: whose(clip(people.join("; "), 400)), tells: people.map(key) };
 }
 
@@ -419,6 +426,7 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
     (kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
     ...guidance(member, T, String(message.message_id), String(message.message_id), kind !== "message", brief),
     ...trust,
+    ...cutNote(message, content, member.chat, T),
     "",
     T.quoted,
     ...[...origin, ...content.split("\n")].map((line) => "> " + line),
@@ -651,7 +659,7 @@ function keep(deps: PartyPollDeps, chat: string, batch: readonly Kept[]): void {
   updateState(deps.env, (state) => {
     const p = party(state), old = p.later?.[chat], digest = deps.digestMs ?? 0, now = deps.now();
     const fresh = batch.filter((x) => !old?.items.some((o) => o.message.message_id === x.message.message_id)).map(({ message: m, kind, held }) => ({ kind, ...(held ? { held } : {}), message: {
-      message_id: m.message_id, chat_id: m.chat_id, content: clip(plainText(m), KEPT_BYTES), message_position: m.message_position, create_time: m.create_time, msg_type: m.msg_type, sender: m.sender, reply_to: m.reply_to } as LarkMessage }));
+      message_id: m.message_id, chat_id: m.chat_id, content: clip(plainText(m), KEPT_BYTES), ...(Buffer.byteLength(plainText(m)) > KEPT_BYTES ? { cut: true } : {}), message_position: m.message_position, create_time: m.create_time, msg_type: m.msg_type, sender: m.sender, reply_to: m.reply_to } as LarkMessage }));
     if (fresh.length === 0) return;
     // The first that is due takes the others along: nothing waits longer because something came after it.
     const until = Math.min(old === undefined ? Infinity : old.until ?? old.at + digest, ...fresh.map((x) => now + (x.held ? (p.holds?.[chat] ?? 0) * 60_000 : digest)));
@@ -931,15 +939,16 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const brief = deps.text.brief !== undefined && said.includes(rules), hinted = said.includes(hint) ? undefined : investigationHint(member.chat, deps.env);
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const about = whoLines(deps.env, items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])), said, deps.text.lang ?? "en", deps.now());
-  const duty = dutyLine(items.map((x) => plainText(x.message)).join("\n"), deps, said);
+  const duty = dutyLine(items.map((x) => plainText(x.message)).join("\n"), member.title ?? "", deps, said);
   tells.push(...about.tells, ...duty.tells);
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
   // Nothing says that these are for this session, except that it follows the group.
   const open = items.filter((x) => x.message.sender_gone === undefined && !(typeof x.message.reply_to === "string" && ownClaim(deps, member, x.message.reply_to)));
   const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
-  const tired = worn(party(readState(deps.env)).shapes?.[member.chat]);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired !== null ? deps.text.worn?.(tired) : undefined].filter(Boolean).join("\n") || undefined };
+  const tired = wornNow(party(readState(deps.env)).shapes?.[member.chat], member.chat, said);
+  tells.push(...tired.tells);
+  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
   // A long batch leaves older messages out of the note, never the last.

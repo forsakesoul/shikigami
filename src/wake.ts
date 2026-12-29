@@ -488,6 +488,8 @@ export interface NoteText {
   late?: (times: ReadonlyArray<number | null>, now: number) => string | undefined;
   /** A line for a message whose first wake may have arrived. */
   again?: string;
+  /** A line for a quoted text that was too long, with the command that shows all of it. */
+  cut?: (command: string) => string;
   /** One more line for this wake only. */
   aside?: string;
   /** The message answers nothing the session wrote, and these others wrote there too. */
@@ -516,7 +518,7 @@ export const matchText = (match: Readonly<Record<string, string>>): string => Ob
 
 export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: NoteText, platform: ChatPlatform = defaultChatPlatform()): string {
   const name = (message.sender?.name || message.sender?.id || "?") + sentAt(messageTime(message));
-  const origin = originLine(message), content = clip(message.content ?? "", Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""))));
+  const origin = originLine(message), whole = message.content ?? "", content = clip(whole, Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""))));
   const reply = platform.replyCommand(message, inThread);
   // Header and the way to answer first, so a cut can only ever lose the tail of the quoted text.
   return [
@@ -526,6 +528,7 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
     ...(T.aside !== undefined ? [T.aside] : []),
     T.onlyLark,
     ...(T.replyStyle ? [T.replyStyle] : []),
+    ...(content !== whole && T.cut !== undefined && platform.readCommand !== undefined ? [T.cut(platform.readCommand(message))] : []),
     "",
     T.quoted,
     ...[...origin, ...content.split("\n")].map((line) => "> " + line),

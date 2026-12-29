@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.17.1
+
+- When `shikigami` itself is still an old version, the app updates it instead of quietly showing old pages, such as a plain list on People. If that does not work, or you turned automatic updates off, the Overview and People say so and have a button for it.
+
 ## 0.17.0
 
 - Choose which AI reads and writes for you: Codex, Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, whichever is on this Mac. You are asked before the first learning; later it is under Which AI in Settings. Needs shikigami 0.71.0.

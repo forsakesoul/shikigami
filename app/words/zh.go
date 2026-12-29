@@ -117,6 +117,7 @@ var zh = Text{
 	HowTo:  "看安装说明",
 	Failed: "没有改动，请再试一次", Expired: "情况有变化，请重新确认",
 	Blocked: "Rex 不让切换。请在 Rex 设置 > General > Client Info 打开 Remote Control", Gone: "打不开，可能已经关了或不在了", Unsure: "判断不了它是不是已经开着，所以没有打开", Copied: "已复制，粘贴到终端里运行",
+	Behind: "后台的式神还是旧版，有些内容显示不出来", BehindNow: "正在自动更新，值班和接管的对话不变。", BehindSub: "更新以后就能看到完整的界面，值班和接管的对话不变。", BehindDo: "更新式神",
 	ReadOnly: "这个 App 是测试版，只能看，不能改", ReadOnlySub: "这是没有正式签名的测试版，只能看，不能改值班。要操作，请用终端里的值班标签。",
 	DemoOpen: "演示数据，没有内容可以打开", CopyCommand: "复制恢复命令",
 

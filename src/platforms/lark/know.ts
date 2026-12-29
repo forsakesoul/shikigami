@@ -11,7 +11,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { appNamed, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
-import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, undoes, type Duty, type Part } from "./duty.ts";
+import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
 import { readSent } from "./sent-log.ts";
@@ -804,12 +804,13 @@ export function knows(env: NodeJS.ProcessEnv): boolean {
 }
 
 /** For the group wakes: whom these messages probably concern, going by projects and modules they name. "?" marks what the user did not confirm. */
-export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, now = Date.now()): string[] {
+export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, now = Date.now(), group = ""): string[] {
   return outside(env, (list, traits, db) => {
       const row = db.query("select v from local where k='projects'").get() as { v: string } | null, also = (row && (JSON.parse(row.v) as Projects | null)?.also) ?? {};
       const gone = leftIn(db), away = absent(db).filter((a) => comesUp(text, a)).slice(0, 2).map((a) => a.name.slice(0, 20) + ": " + goneWord[lang])
         .concat(namedAway(db, text, now).slice(0, 2).map((l) => l.name.slice(0, 20) + ": " + untilText(l, lang)));
-      const fits = usable(list, traits, now).filter(({ f }) => f.kind === "role" && !gone.has(f.who)).map((x) => ({ ...x, n: fit(x.f, text, also) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.sure) - Number(a.sure) || b.f.last - a.f.last);
+      const roles = list.filter((f) => f.kind === "role" && (f.state === "yes" || likely(f, now)));
+      const fits = usable(list, traits, now).filter(({ f }) => f.kind === "role" && !gone.has(f.who)).map((x) => ({ ...x, n: surely(x.f, x.sure, text, group, roles, also) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.sure) - Number(a.sure) || b.f.last - a.f.last);
       const own = { zh: "用户本人", en: "the user", ja: "ユーザー本人", es: "el usuario" }[lang];
       return away.concat(fits.slice(0, 3).map(({ f, sure: yes }) => (f.who === ME ? own : clean(f.name).slice(0, 20)) + ": " + phrase({ ...f, text: f.text.slice(0, 30) }, lang) + (yes ? "" : "?")));
   }) ?? [];

@@ -31,6 +31,16 @@ export function lateLine(times: ReadonlyArray<number | null>, now: number, lang:
   return min < 90 ? LATE[lang](min, "min") : min < 36 * 60 ? LATE[lang](Math.round(min / 60), "h") : LATE[lang](Math.round(min / 1440), "d");
 }
 
+/** Before a quoted text that did not fit: how to see all of it. */
+export const cutLine: Record<Locale, (command: string) => string> = {
+  zh: (command) => "原文太长，下面只有开头，后面可能还有要紧的。看全文：" + command,
+  en: (command) => "Too long to quote: below is only the beginning, and what matters may come after it. All of it: " + command,
+  ja: (command) => "長いため、下は冒頭だけです。続きに大事なことがあるかもしれません。全文: " + command,
+  es: (command) => "Es demasiado largo: abajo solo está el principio, y lo importante puede venir después. Completo: " + command,
+};
+/** Room to keep for that line, with its command. */
+export const CUT_BYTES = 260;
+
 /** For a message whose first wake may have arrived: the poller was ended while it was on its way. */
 export const repeatLine: Record<Locale, string> = {
   zh: "可能重复：式神中途重启过，这条之前也许已经通知过你。处理过就不用再管。",

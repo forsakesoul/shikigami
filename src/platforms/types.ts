@@ -191,6 +191,8 @@ export interface ChatPlatform {
   matches?(match: Readonly<Record<string, string>>, message: Message): boolean;
   /** How an agent answers a message, shown in the wake note. */
   replyCommand(message: Message, inThread: boolean): string;
+  /** How to see one message in full, for a text that is too long for the wake note. */
+  readCommand?(message: Message): string;
   /** Reads chats through the platform's CLI. */
   source(run: CliRun): ChatSource;
 }

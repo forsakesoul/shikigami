@@ -21,8 +21,8 @@ export function remembered(t: Told | undefined, c: Context | null, now: number):
   return t.wakes < WAKES && now - t.at < HOURS_MS ? t.said : [];
 }
 
-/** "who:<id>:<what was said>": of these only the last one holds, so that a value that comes back is told again. */
-const slot = (key: string): string => (key.startsWith("who:") ? key.slice(0, key.lastIndexOf(":") + 1) : key);
+/** "who:<id>:<what was said>", "worn:<chat>:<what>:<message>": of these only the last one holds, so that a value that comes back is told again. */
+const slot = (key: string): string => (/^(?:who|worn):/.test(key) ? key.slice(0, key.lastIndexOf(":") + 1) : key);
 
 /** After a wake that surely arrived. */
 export function noteTold(state: WakeState, owner: string, said: readonly string[], c: Context | null, now: number): void {

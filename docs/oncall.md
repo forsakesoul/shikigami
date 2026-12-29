@@ -166,7 +166,7 @@ Shikigami can work out from your Lark chats what you and your colleagues are res
 - **Change one part.** **Show the … noted** lists everything by person or by project: who does the frontend, who the backend, who has which module. **Change**, or a click on a name in a project, lets you replace one part. That counts as your yes, and the AI does not change it back. Entries with a "?" are guesses.
 - **Two names, one project.** When the AI takes two names for one project it asks you. You can also press **Same as another** in the list by project. Both names are understood from then on. `know same … off` separates the names again; entries that were joined stay under the first until you change them.
 - **Say it once.** Tell any session "Karl has the login backend of Shop now" and it notes it with `shikigami lark oncall know add`. Such an entry counts as confirmed.
-- **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. Drafts look at those entries first. A "?" marks what you did not confirm.
+- **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. The module alone is not enough when it is a word that every product has, such as "login", or when the message is about another project or side; a guess always needs the project, in the message or in the group's title. Rather nobody is named than the wrong one. Drafts look at those entries first. A "?" marks what you did not confirm.
 - **Your own style** is learned from lines you typed yourself. Messages that agents sent under your name are left out.
 
 ```sh

@@ -105,6 +105,9 @@ func main() {
 		}}))
 		byVersion()
 		a.m.Update = updater.CheckForUpdates
+		if a.link != nil {
+			a.link.Renews = updater.AutomaticDownloads
+		}
 	}
 	if *page != "" {
 		a.m.Go(*page)

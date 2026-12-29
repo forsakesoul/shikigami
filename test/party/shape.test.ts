@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { joinParty, pollParty, type PartyPollDeps } from "../../src/platforms/lark/party/party.ts";
 import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
-import { shapeOf, withShape, worn, type Shape } from "../../src/platforms/lark/party/shape.ts";
+import { shapeOf, withShape, worn, wornNow, type Shape } from "../../src/platforms/lark/party/shape.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
@@ -69,4 +69,28 @@ test("different words with the same last four letters are not the same ending (#
   const of = (...ends: string[]) => ends.map((e, i) => shapeOf(said(i, "第" + "一二三"[i] + "件事情说的是" + "这个接口已经改好了可以直接拿去用试试看 " + e))!).reduce<Shape[]>(withShape, []);
   expect(worn(of("login", "plugin", "relogin"))?.close ?? []).toEqual([]);
   expect(worn(of("login", "plugin", "login"))?.close).toEqual(["login"]);
+});
+
+test("#214: told once, again only after another message that did it, and not once the last three do otherwise", () => {
+  const of = (...texts: string[]) => texts.map((t, i) => shapeOf(said(i, t))!).reduce<Shape[]>(withShape, []);
+  const a = long("刚查过了", "没问题的"), other = (n: number) => long("第" + "一二三四"[n] + "件事", "说到" + "甲乙丙丁"[n] + "为止");
+  const first = wornNow(of(a, long("刚查过了", "就这样吧")), CHAT, []);
+  expect(first.worn?.open).toEqual(["刚查过了"]);
+  expect(wornNow(of(a, long("刚查过了", "就这样吧")), CHAT, first.tells)).toEqual({ worn: null, tells: [] });
+  expect(wornNow(of(a, long("刚查过了", "就这样吧"), long("刚查过了", "先到这里")), CHAT, first.tells).worn?.open).toEqual(["刚查过了"]);
+  expect(worn(of(a, a, other(0), other(1)))?.open).toEqual(["刚查过了"]);
+  expect(worn(of(a, a, other(0), other(1), other(2)))).toBeNull();
+  // Short ones count among the last ten, as in the check.
+  expect(worn(of(a, ...Array(9).fill("好的"), a))).toBeNull();
+});
+
+test("#214: the second wake in the same context does not repeat it", async () => {
+  const g = group({ text: partyNoteText("zh") });
+  g.chat.push(said(1, long("刚查过了", "没问题的"), mine), said(2, long("刚查过了", "就这样吧"), mine), said(3, "@leo 好的", toMe));
+  await g.round();
+  expect(g.woken[0]).toContain("至少有两条都用「刚查过了」开头");
+  g.chat.push(said(4, "@leo 再看下", toMe));
+  await g.round(5000);
+  expect(g.woken).toHaveLength(2);
+  expect(g.woken[1]).not.toContain("刚查过了」开头");
 });

@@ -289,8 +289,18 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const limit = Number(flag("limit") ?? "20");
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error(L.usage);
     const listed = parseLarkJson(await run(["im", ...(topic === undefined ? ["+chat-messages-list", "--chat-id", chat] : ["+threads-messages-list", "--thread", topic]), "--as", "user", "--order", "desc", "--page-size", String(limit), "--no-reactions", "--format", "json"]));
-    if (!listed.ok) throw new Error(L.lookupFailed(chat, listed.error.message || listed.error.type));
-    console.log(L.partyReadHeader);
+    // A message that is in no topic: that one alone, in full. Whatever else went wrong is told as it is.
+    let one: LarkMessage | undefined;
+    if (!listed.ok) {
+      const why = listed.error.message || listed.error.type;
+      if (topic === undefined) throw new Error(L.lookupFailed(chat, why));
+      const found = parseLarkJson(await run(["im", "+messages-mget", "--as", "user", "--message-ids", topic, "--format", "json"]));
+      if (!found.ok) throw new Error(L.lookupFailed(topic, found.error.message || found.error.type));
+      one = ((found.data.messages as LarkMessage[] | undefined) ?? []).find((m) => m.message_id === topic);
+      if (one === undefined || one.deleted === true || one.chat_id !== chat) throw new Error(L.lookupFailed(topic, "not in " + chat));
+      if (one.thread_id) throw new Error(L.lookupFailed(topic, why));
+    }
+    console.log(one !== undefined ? L.partyReadOne : L.partyReadHeader);
     const show = (m: LarkMessage, indent = "") => {
       if (m.deleted === true || m.msg_type === "system" || m.sender?.id === undefined || (m.chat_id !== undefined && m.chat_id !== chat)) return;
       const who = (m.sender?.name || m.sender?.id || "?") + (m.sender?.id === me ? L.partyYou : "");
@@ -301,7 +311,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       for (const r of more.filter((x) => x.message_id !== m.message_id).slice(-10)) show({ ...r, thread_replies: undefined } as LarkMessage, "    ");
       if (more.length > 10 || (m as { thread_has_more?: boolean }).thread_has_more === true) console.log("    " + L.partyTopicMore(chat, String(m.message_id)));
     };
-    for (const m of ((listed.data.messages as LarkMessage[] | undefined) ?? []).slice().reverse()) show(m);
+    for (const m of one !== undefined ? [one] : listed.ok ? ((listed.data.messages as LarkMessage[] | undefined) ?? []).slice().reverse() : []) show(m);
     try { core.read?.(chat); } catch { /* only helps to tell whose a message is */ }
     return;
   }

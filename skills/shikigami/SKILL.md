@@ -71,6 +71,7 @@ X (x.com) is off until the user asks for it, since X may restrict accounts it ta
 
 ```sh
 shikigami lark party read <oc_chat>                             # earlier messages, if you need them
+shikigami lark party read <oc_chat> <om_id>                     # one message in full, or its topic; a wake cuts long ones and says so
 shikigami lark party send <oc_chat> --reply-to <om_id> -- "…"   # text after --, or - to read it from stdin
 shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the emoji that fits, not always the same
 ```
