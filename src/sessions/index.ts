@@ -14,6 +14,7 @@ import { sessionAddress } from "./address.ts";
 import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
+import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 
 /** A session that runs, and what it runs in. */
 export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
@@ -29,6 +30,8 @@ export interface Deps {
   start: (pid: number) => Promise<Start | null>;
   kill: (pid: number) => void; sleep: (ms: number) => Promise<void>;
   has: (program: "rex" | "tmux") => boolean; mac: boolean;
+  /** On Windows, which has neither ps nor lsof. */
+  windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null };
 }
 
 const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? (existsSync(REX_APP) ? REX_APP : null);
@@ -37,14 +40,31 @@ export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   run: (command, ...args) => exec(command === "rex" ? rexPath(env) ?? "rex" : command!, ...args),
   look: (...command) => { try { const p = Bun.spawnSync(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, maxBuffer: 64 << 20 }); return p.signalCode ? null : p.stdout.toString(); } catch { return null; } },
   has: (program) => (program === "rex" ? rexPath(env) : Bun.which(program, { PATH: env.PATH ?? "" })) !== null,
+  ...(process.platform === "win32" ? { windows: { processes, tab: openTab, alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } } } } : {}),
 });
+
+type Found = { id: string; agent: Agent; pid: number; cwd: string; busy: boolean; waits?: boolean; background?: boolean; app?: string };
+/** Asking Windows takes a second, and the app asks often: as long as the same sessions run, the answer stays the same. */
+let asked: { by: string; all: Proc[] } | undefined;
+function onWindows(found: Found[], win: NonNullable<Deps["windows"]>): Running[] {
+  const live = found.filter((f) => win.alive(f.pid)), by = live.map((f) => f.pid + f.id).sort().join();
+  if (live.length === 0) return [];
+  if (asked?.by !== by) { const all = win.processes(); if (all === null) throw new Trouble("unsure"); asked = { by, all }; }
+  const all = asked.all;
+  return live.flatMap((f) => {
+    const p = all.find((x) => x.pid === f.pid);
+    // The note of one that crashed; its number may belong to another program by now.
+    if (p === undefined || !(p.name + " " + p.line).toLowerCase().includes(f.agent)) return [];
+    return [{ id: f.id, agent: f.agent, pid: f.pid, ppid: p.ppid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, tty: "", host: f.app ?? hostOf(f.pid, all) }];
+  });
+}
 
 const HOUR = 3_600_000;
 const APPS: Record<string, string> = { Apple_Terminal: "Terminal", "iTerm.app": "iTerm", vscode: "VS Code", ghostty: "Ghostty", WarpTerminal: "Warp", rex: "Rex" };
 
 /** Every session that runs now. Throws `unsure` when that cannot be told: opening one twice would damage it. */
 export function running(deps: Deps): Running[] {
-  const found: { id: string; agent: Agent; pid: number; cwd: string; busy: boolean; waits?: boolean; background?: boolean; app?: string }[] = [];
+  const found: Found[] = [];
   let names: string[] = [];
   try { names = readdirSync(join(deps.roots.claude, "sessions")); } catch { /* never used, or older than this list */ }
   for (const f of names) {
@@ -54,6 +74,8 @@ export function running(deps: Deps): Running[] {
       if (s.pid === parseInt(f) && typeof s.sessionId === "string") found.push({ id: s.sessionId, agent: "claude", pid: s.pid, cwd: s.cwd ?? "", busy: s.status !== "idle", waits: s.status === "waiting", background: s.status === "shell", ...(s.entrypoint === "claude-desktop" ? { app: "Claude" } : {}) });
     } catch { /* ended just now */ }
   }
+  // Which conversations Codex has open is not known there: Sessions.live() asks before one is opened.
+  if (deps.windows) return onWindows(found, deps.windows);
   if (existsSync(join(deps.roots.codex, "sessions"))) {
     // Codex holds the transcript open while the conversation is.
     const out = deps.look("/usr/sbin/lsof", "-nP", "-c", "codex", "-Fpn");
@@ -181,6 +203,15 @@ export class Sessions {
   private live(p: Past): Running | undefined {
     const l = running(this.deps).find((x) => x.id === p.id);
     if (l) return l;
+    if (this.deps.windows) {
+      const all = this.deps.windows.processes();
+      if (all === null) throw new Trouble("unsure");
+      const mine = all.filter((x) => new RegExp("\\b" + p.agent + "\\b", "i").test(x.name + " " + x.line) && !/--fork-session/.test(x.line));
+      const it = mine.find((x) => new RegExp("(?:--resume|-r|--session-id|resume)[ =]\"?" + p.id).test(x.line));
+      if (it) return { id: p.id, agent: p.agent, pid: it.pid, ppid: it.ppid, cwd: p.dir, busy: true, waits: false, background: false, tty: "", host: hostOf(it.pid, all) };
+      if (p.agent === "codex" && mine.some((x) => /^codex/i.test(x.name))) throw new Trouble("unsure"); // it may be that one
+      return undefined;
+    }
     const ps = this.deps.look("/bin/ps", "axww", "-o", "pid=,ppid=,tty=,command=");
     if (ps === null) throw new Trouble("unsure");
     for (const line of ps.split("\n")) {
@@ -256,6 +287,12 @@ export class Sessions {
   private async terminal(p: Past, command: string[], dir: string, made: (where: string) => void): Promise<void> {
     if (this.deps.has("tmux") && (await this.deps.run("tmux", "list-clients", "-F", "#{client_pid}"))?.trim()) {
       if ((await this.deps.run("tmux", "new-window", "-c", dir, "-n", p.title, "--", ...command)) !== null) return made("tmux");
+    }
+    if (this.deps.windows) {
+      const file = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".ps1"), text = resume(file, dir, p.title, command);
+      const where = text === null ? null : this.deps.windows.tab(file, text);
+      if (where !== null) made(where);
+      return;
     }
     if (!this.deps.mac) return;
     const script = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".command");

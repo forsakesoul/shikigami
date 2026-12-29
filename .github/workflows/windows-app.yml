@@ -25,6 +25,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: ./test/windows/build.ps1 -To built
       - run: ./test/windows/app.ps1 -To out -Real built
+      - run: bun test/windows/sessions.ts out
+      - run: bun test test/sessions-windows.test.ts test/presence.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "out/*.png", retention-days: 5 }
