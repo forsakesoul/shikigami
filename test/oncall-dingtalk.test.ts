@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { byMessage, followList, followups, note, words, type Followup } from "../src/platforms/lark/followup.ts";
+import { setReview } from "../src/platforms/lark/know.ts";
 import { follow } from "../src/platforms/lark/oncall-policy.ts";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -339,6 +340,20 @@ test("on the trial that an account starts with, the text is shown first; on one 
   expect(desk.untried()).toBeTrue(); // the yes was for this text alone
   desk.setTrial(true);
   expect(followList(desk).halted).toBeTrue();
+});
+
+for (const [what, set] of [["set to show me first", () => setReview(desk, CHAT, true)], ["that the user paused", () => desk.set("hold:" + CHAT, { at: 1 })]] as const) test("in a chat " + what + ", a follow-up is shown before it goes out", async () => {
+  byDay();
+  desk.ready(); desk.setTrial(false);
+  set();
+  wish();
+  await later(601); await later(); await later();
+  expect(sends()).toEqual([]);
+  const a = openAsks(main)[0]!;
+  expect(a.text).toContain("Is the login fix done?");
+  await decide(main, a.id, "yes");
+  await later();
+  expect(sends()).toHaveLength(1);
 });
 
 test("a message that comes while it is written stops the question", async () => {

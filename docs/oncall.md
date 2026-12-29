@@ -429,7 +429,7 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami lark oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
-WeChat, DingTalk and Slack work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Karl …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack. Tags and **Show me first** do not apply there.
+WeChat, DingTalk and Slack work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Karl …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 
 - **DingTalk and Slack** ask people in direct chats only, no groups. While an account is still on the trial it starts with, you see each text first and it goes out once you agree.
 - **WeChat**: answers are noticed within about 5 minutes, it waits while the WeChat window is in front, and any message by others in a group counts as an answer.

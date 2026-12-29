@@ -1,4 +1,4 @@
-// Nothing goes wrong silently in WeChat and DingTalk, for somebody who has never connected Lark.
+// Nothing goes wrong silently in WeChat, DingTalk and Slack, for somebody who has never connected Lark.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ autoCleanupTempDirs();
 const SIDES = Object.keys(CHATS) as Exclude<ChatApp, "lark">[], NOW = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001";
 const before = process.env.OCS_HOME;
 /** Two chats and a message, as each app writes their ids. */
-const IDS: Record<typeof SIDES[number], [string, string, string]> = { wechat: ["wxid_zhou1", "wxid_lin01", "1000000001"], dingtalk: ["cidZhou0123456789==", "cidLin0123456789==", "msg0000001"], slack: ["D0ZHOU001", "D0LIN0001", "D0ZHOU001/1712345678.123456"] };
+const IDS: Record<typeof SIDES[number], [string, string, string]> = { wechat: ["wxid_zhou1", "wxid_lin01", "1000000001"], dingtalk: ["cidZhou0123456789==", "cidLin0123456789==", "msg0000001"], slack: ["D0123ABCD", "D0123ABCE", "D0123ABCD/1712345678.123456"] };
 let main: Desk;
 beforeEach(() => {
   setSystemTime(NOW);

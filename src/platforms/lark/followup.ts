@@ -566,8 +566,9 @@ async function collect(main: Desk, desk: Desk, f: Followup, at: number): Promise
 }
 /** Does the user want to see what goes to this chat or person first? */
 function careful(desk: Desk, f: Followup, text: string): boolean {
-  if (desk.app !== "lark") return false;
   if (reviewed(desk).includes(f.chat)) return true;
+  // People have no tags there. In a chat that the user paused, a session may not write either (oncall-gate.ts).
+  if (desk.app !== "lark") return (desk.get("hold:" + f.chat) ?? null) !== null;
   const { first, superiors } = careOf(desk), names = new Map(facts(desk).map((x) => [x.who, x.name]));
   // In a group: somebody it names.
   const to = (people: ReadonlySet<string>) => (f.peer ? people.has(f.peer) : [...people].some((id) => names.get(id) && (text + "\n" + f.wish).includes(names.get(id)!)));
