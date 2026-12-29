@@ -68,7 +68,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -684,6 +684,16 @@ test("what a session cannot do without the user, and what is open, are in the st
   expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
   expect(items(desk)).toEqual([]);
   expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });
+});
+
+test("the user marks something in a daily report as done, and takes it back", async () => {
+  const marks: [string, boolean][] = [];
+  s = new AppSession(desk, { ...deps, daily: { latest: () => ({}), view: () => ({}), year: () => undefined, mark: (id, over) => { marks.push([id, over]); return id === "0a1b2c3d4e5f"; } } });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect((await act("dd-done", { id: "0a1b2c3d4e5f" })).error).toBeUndefined();
+  expect((await act("dd-open", { id: "0a1b2c3d4e5f" })).error).toBeUndefined();
+  expect(await act("dd-done", { id: "x" })).toMatchObject({ error: "gone" });
+  expect(marks).toEqual([["0a1b2c3d4e5f", true], ["0a1b2c3d4e5f", false], ["x", true]]);
 });
 
 test("the button beside a fault ends a receiver that stands still; signing in works without Rex", async () => {

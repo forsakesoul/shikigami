@@ -344,6 +344,11 @@ func (m *Model) done(a desk.Action) {
 		back.Do = desk.Cover
 		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
 	}
+	if a.Do == desk.MarkDone {
+		back := a
+		back.Do = desk.MarkOpen
+		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
+	}
 	if a.Do == desk.Close {
 		back := a
 		back.Do = desk.Open

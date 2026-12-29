@@ -273,7 +273,7 @@ var es = Text{
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("«%s» se pasó a otra sesión"),
 		desk.Open: named("«%s» está abierta"), desk.Close: named("«%s» está cerrada. Puedes reabrirla cuando quieras"),
-		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.NoticeTest: fixed(notifyEs.Tried), desk.Reply: fixed(calmEs.Told), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
+		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.NoticeTest: fixed(notifyEs.Tried), desk.MarkDone: fixed(dailyEs.Finished), desk.MarkOpen: fixed(dailyEs.NotFinished), desk.Reply: fixed(calmEs.Told), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
 		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» en pausa"), desk.TurnOff: named("«%s» desactivado"), desk.Leave: named("Ya no se sigue «%s»"),
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.MailStart: fixed("Buscando correo nuevo"),

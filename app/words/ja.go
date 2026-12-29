@@ -269,7 +269,7 @@ var ja = Text{
 	},
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),
-		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.Reply: fixed(calmJa.Told), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
+		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.MarkDone: fixed(dailyJa.Finished), desk.MarkOpen: fixed(dailyJa.NotFinished), desk.Reply: fixed(calmJa.Told), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
 		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.MailStart: fixed("新着メールの確認を始めました"),

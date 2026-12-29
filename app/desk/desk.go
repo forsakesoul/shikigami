@@ -421,6 +421,10 @@ const (
 	Unpin Verb = "unpin"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
+	// MarkDone says that something in a daily report is over, MarkOpen that it
+	// is not, whatever was found.
+	MarkDone Verb = "dd-done"
+	MarkOpen Verb = "dd-open"
 
 	Unwatch   Verb = "unwatch"   // stops waiting for a mail
 	MailStart Verb = "mailstart" // looks for new mail again

@@ -50,6 +50,7 @@ type Service struct {
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
+	over      map[string]bool // what the user said of a matter in a report
 	n         int
 }
 
@@ -60,7 +61,7 @@ type asked struct {
 
 // New makes one up in a language of words.Tags.
 func New(scene Scene, lang string) *Service {
-	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}}
+	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}, over: map[string]bool{}}
 	d.scene, d.lang = scene, lang
 	return d
 }
@@ -409,6 +410,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Board) == n {
 			return errGone
 		}
+	case desk.MarkDone, desk.MarkOpen:
+		d.over[a.ID] = a.Do == desk.MarkDone
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DateUndo:
