@@ -330,6 +330,19 @@ The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pau
 
 WeChat works the same with `shikigami wechat oncall followup`, or "Shikigami tomorrow 9am on WeChat ask Karl …", once WeChat on-call is set up. Differences: answers are noticed within about 5 minutes, it waits while the WeChat window is in front, any message by others in a group counts as an answer, and tags and **Show me first** do not apply.
 
+## Colleagues on leave
+
+Tell any session "Karl is on leave until January 5", or write it to yourself in Lark. A week, "from Dec 30 to Jan 5" and "next week" work too. Their chat does not have to be covered. Shikigami answers with the days it noted; reply "undo" if they are wrong. If you do not say until when, it asks. Days count as calendar days, and the last one is the last day off.
+
+Until they are back:
+
+- **No session writes to them or mentions them with @.** The command refuses and says until when they are away. It goes out if you say so all the same, if you approved exactly that text, or if they wrote there themselves in the last 24 hours. Requests that you let them decide go to the next person, or to you.
+- **Follow-ups wait** until the day they are back, at the same time of day, and you are told. If you move one into the leave yourself, that counts.
+- **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
+- **What they write still reaches you** as usual.
+
+The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. This is for colleagues in Lark. For agents: `shikigami lark oncall away`.
+
 ## People you trust
 
 By default nobody gets a promise in your name: a draft that commits you is held back, and sessions ask you before they take anything on. For a colleague where that is not needed, press **Trust** beside a chat on the on-call tab and confirm. **Stop trusting** undoes it. Lark and WeChat have separate lists.

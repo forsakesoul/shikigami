@@ -11,6 +11,7 @@ import { all, ask, asleep, decide, MAX_ASK, object, overrule, save, stands, tell
 import { delegateWords, isGrave, lookUp, members, offered, settingFor, still, toWiden, type Asked, type By, type Person, type Post, type Setting } from "./oncall-delegate.ts";
 import { isFree } from "./oncall-mandate.ts";
 import { leftIn } from "./left.ts";
+import { awayAt } from "./away.ts";
 import { careOf, reviewed } from "./know.ts";
 import { larkOut } from "./mark.ts";
 import { selfNameHits } from "./self-name.ts";
@@ -95,8 +96,8 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
     return { ask: put, why: go.why };
   }
   if (body === "" || body.length > MAX_ASK) throw Error(w.head + "\n· " + w.long);
-  // Nobody who left the company decides anything.
-  const { to: whole, grave } = go, me = desk.plan().owner, gone = leftIn(desk.db), set = { ...whole, people: whole.people.filter((p) => !gone.has(p.id)) };
+  // Nobody who left the company or is on leave decides anything.
+  const { to: whole, grave } = go, me = desk.plan().owner, gone = leftIn(desk.db), off = awayAt(desk.db, at), set = { ...whole, people: whole.people.filter((p) => !gone.has(p.id) && !off.has(p.id)) };
   if (set.people.length === 0) return user("gone");
   const open = all(desk).filter((a) => a.state === "open" && a.to?.key === set.key), same = open.find((a) => a.owner === owner && a.text === body);
   if (same) return { ask: same };
@@ -165,7 +166,7 @@ async function post(desk: Desk, id: string, at: number): Promise<void> {
   last(desk, id, { message, at, ...(chat ? { chat } : {}) });
 }
 /** Those of a direct round that were not asked yet and may still decide. */
-const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !leftIn(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
+const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !leftIn(desk.db).has(p.id) && !awayAt(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
 async function askNext(desk: Desk, id: string, p: Person, at: number): Promise<void> {
   const chat = (await lookUp(desk, [p.id]).catch(() => []))[0]?.chat;
   edit(desk, id, (to) => ({ posts: [...to.posts, { to: [p.id], ...(chat ? { chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 }] }));

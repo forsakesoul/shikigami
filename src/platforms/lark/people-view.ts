@@ -7,6 +7,7 @@ import { clean, key, phrase, projectKey } from "./duty.ts";
 import { facts, heir, reach, setTag, usable, type Fact } from "./know.ts";
 import { dayFound, leftIn, loose, type Gone } from "./left.ts";
 import { friend } from "./friends.ts";
+import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
@@ -19,7 +20,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
-export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number; /** The day it was found out that they left the company; not the day they left. */ left?: string; /** What they were responsible for and nobody is now, and who may have it. */ loose?: { ids: string[]; to: string[] } }
+export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number; /** The day it was found out that they left the company; not the day they left. */ left?: string; /** On leave, the first and the last day. */ away?: { from: string; to: string; now: boolean }; /** What they were responsible for and nobody is now, and who may have it. */ loose?: { ids: string[]; to: string[] } }
 const MOST = 400;
 
 /** What is known of the organisation, in the order of the list. */
@@ -96,7 +97,10 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     const points = (k: string) => (roles.some((f) => f.who === k && on.has(projectKey(f.project))) ? 4 : 0) + (team !== "" && key(cardOf(traits, k, now).team?.text ?? "") === team ? 2 : 0);
     return people.flatMap((p) => p.accounts.map((a) => a.key)).filter((k) => appOf(k) === "lark" && !gone.has(k)).map((k) => ({ k, n: points(k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.k);
   };
+  const off = new Map(leaves(desk.db, now).map((l) => [l.who, l])), today = awayAt(desk.db, now);
   for (const p of people) {
+    const l = p.accounts.flatMap((a) => off.get(a.key) ?? [])[0];
+    if (l) p.away = { from: l.from, to: l.to, now: today.has(l.who) };
     for (const x of p.sides) x.parts = guessed(x.key, x.parts);
     const lead = Math.max(0, ...p.accounts.map((a) => high.get(a.key) ?? 0));
     if (lead > 0) p.lead = lead;
@@ -113,7 +117,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
 
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k in ('circles','unlinked','nickasks','heirless')";
+const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k like 'away:%' or k in ('circles','unlinked','nickasks','heirless')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
@@ -287,7 +291,24 @@ export class People {
     }
     return list.length === 0 ? undefined : list.length === 1 ? { key: list[0]![0], name: list[0]![1] } : "several";
   }
+  /** The leave a sentence is about: the name first, then the days. */
+  private leave(s: string): { key: string; name: string; is: NonNullable<ReturnType<typeof leaveSaid>> } | undefined {
+    for (const n of [...new Set(this.names())].sort((a, b) => b.length - a.length)) {
+      if (n.length < 2 || !s.toLowerCase().startsWith(n.toLowerCase())) continue;
+      const rest = s.slice(n.length), is = /^[a-z]/i.test(rest) && /[a-z]$/i.test(n) ? undefined : leaveSaid(rest, this.now()), a = is && this.find(n);
+      if (is && a && a !== "several" && appOf(a.key) === "lark") return { ...a, is };
+    }
+    return undefined;
+  }
+  /** Whose leave a sentence is about that does not say until when. */
+  openLeave(text: string): string | undefined { const l = this.leave(text.trim()); return l?.is === "open" ? l.name : undefined; }
   private one(raw: string): Heard | undefined {
+    const off = this.leave(raw.trim());
+    if (off) {
+      if (off.is === "open") return undefined;
+      if (off.is === "back") return endLeave(this.desk, off.key) && { name: off.name, what: "back", text: "" };
+      return { name: off.name, what: "away", text: spanText(setLeave(this.desk, off.key, off.name, off.is, "", this.now()), localeOf(this.desk.get("locale"))) };
+    }
     const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
     let m = /^(.+?)\s*的\s*(抖音|小红书|微信|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
     if (m) {

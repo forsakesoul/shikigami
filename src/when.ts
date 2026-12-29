@@ -26,7 +26,7 @@ export function nextTime(r: Repeat, after: number): number | null {
 }
 
 const HAN = "零〇一二两三四五六七八九十", N = "(\\d{1,4}|[" + HAN + "]{1,3})";
-function num(s: string): number {
+export function num(s: string): number {
   if (/^\d+$/.test(s)) return Number(s);
   const one = (c: string) => ({ 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 })[c] ?? NaN;
   const i = s.indexOf("十");

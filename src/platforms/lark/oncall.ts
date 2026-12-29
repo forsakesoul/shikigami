@@ -54,6 +54,7 @@ import { corrected, slips, type Behind } from "./names.ts";
 import { traitsIn } from "./card.ts";
 import { countTalk } from "./talk.ts";
 import { absent, checkLeft, strands } from "./left.ts";
+import { leaveRound, leaves } from "./away.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck } from "../../chat-check.ts";
@@ -372,6 +373,7 @@ export class Desk {
       review: reviewed(this),
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
+      away: this.app === "lark" ? leaves(this.db) : [],
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.plan() ? given(this) : [],
       free: this.plan() ? freeHand(this) : null,
@@ -1647,7 +1649,7 @@ export class Desk {
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
-      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await Bun.sleep(5000); }
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await Bun.sleep(5000); }
     })();
     let errors = 0;
     while (!this.stopping) {

@@ -33,6 +33,7 @@ that is not shown here.
 | A new group to work on one issue | `shikigami lark party new "<title>" --with <name>,<mail>` |
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami lark oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
+| Somebody is on leave ("Karl is off until January 5") | `shikigami lark oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
 | What a closed session was waiting for ("take over what claude-… watched") | `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
@@ -188,6 +189,20 @@ shikigami lark oncall followup chase <id>          # only if the user wants it a
 - Only for asking people. Not for running jobs, and never for a production release, deleting data, money, or access and secrets.
 - It needs on-call on this Mac. If the command says that it is not set up or not running, nothing was noted: tell the user.
 - WeChat: `shikigami wechat oncall followup …`.
+
+## Colleagues on leave
+
+```sh
+shikigami lark oncall away 'Karl' 2026-12-29 2027-01-05 ['<why>']   # the last day off; also 'a week'
+shikigami lark oncall away                                          # who is on leave
+shikigami lark oncall away 'Karl' later '<what to take up with them>'
+shikigami lark oncall away 'Karl' off                               # back early, or noted by mistake
+```
+
+- Note it when the user says so. A chat only says it: ask the user first. Then tell them the days it printed.
+- A send refused because somebody is on leave: keep the matter with `later` and go on, or find somebody else who can answer.
+  `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
+- A follow-up noted for that time moves to the day they are back. Tell the user.
 
 ## When the user has to decide
 

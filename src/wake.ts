@@ -9,8 +9,8 @@
 //
 // Delivery follows the receiver rules (cursor-worker): an id is marked in flight before the dm
 // runs; exit 0/2/3 or a timeout counts as handed over and is never resent; only exit 1 (nothing
-// stored) or a failed spawn is retried, at most MAX_ATTEMPTS times. In-flight ids found at start-up
-// are treated as handed over.
+// stored) or a failed spawn is retried, at most MAX_ATTEMPTS times. What a poller that was ended left in
+// flight is looked up in the channels of ocs and goes out again unless it arrived (unsettled.ts).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock, ocsHome } from "./store.ts";
@@ -18,6 +18,7 @@ import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
 import type { LateRead } from "./late.ts";
+import { handing, landed, markOut, told as repeated } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message } from "./platforms/types.ts";
 
@@ -121,6 +122,10 @@ export interface WakeState {
   threads: Record<string, number>;
   handled: string[];
   inflight: string[];
+  /** Those of them that ocs was called with. `by`: the message id by which the wake is found in its channel. */
+  out?: Record<string, { at: number; owner: string; by?: string }>;
+  /** Handed over once with an unknown outcome: the next note says that it may be a repetition. */
+  twice?: string[];
   attempts: Record<string, number>;
   authNotified: number;
   /** owner → wakes `ocs dm` parked because the owner had no live session (cleared by the next real wake). */
@@ -481,6 +486,8 @@ export interface NoteText {
   whole?: (chat: string) => string;
   /** A line for messages that arrive long after they were sent. */
   late?: (times: ReadonlyArray<number | null>, now: number) => string | undefined;
+  /** A line for a message whose first wake may have arrived. */
+  again?: string;
   /** One more line for this wake only. */
   aside?: string;
   /** The message answers nothing the session wrote, and these others wrote there too. */
@@ -576,15 +583,6 @@ export async function each<T>(items: Iterable<T>, work: (item: T) => Promise<voi
 
 export interface PollReport { delivered: number; failed: number; errors: string[]; watches: number }
 
-/** Mark leftovers from a crashed poller as handed over: their outcome is unknown, never resend. */
-export function settleInflight(env: NodeJS.ProcessEnv, log: (line: string) => void, platform: ChatPlatform = defaultChatPlatform()): void {
-  updateState(env, platform, (state) => {
-    for (const id of state.inflight) log("in-flight " + id + " from a previous run: outcome unknown, not resent");
-    state.handled.push(...state.inflight);
-    state.inflight = [];
-  });
-}
-
 /** Did the message reach the watch only because its session follows the chat? */
 const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
   const to = typeof m.reply_to === "string" && m.reply_to !== "" ? m.reply_to : null;
@@ -600,7 +598,10 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     // Whose it is now: the chat may have been handed over since this round read it.
     const whole = handedTo(state, routed.chat, now()), sole = whole?.sole;
     watch = state.watches.find((w) => w.id === routed.id) ?? whole ?? routed;
-    if (state.handled.includes(id) || state.inflight.includes(id) || deps.allowWatch?.(state,watch,message,deps.selfIds)===false) return false;
+    if (state.handled.includes(id)) return false;
+    // On its way already, also from a poller that was ended: read again until it is known what became of it.
+    if (state.inflight.includes(id)) return "hold";
+    if (deps.allowWatch?.(state,watch,message,deps.selfIds)===false) return false;
     // Missing at the last look: the next one says whether the session is gone.
     if (sole !== undefined && sole.gone === undefined && (sole.misses ?? 0) > 0 && now() - (sole.looked ?? 0) < LOOK_MS) return "hold";
     if (whole !== undefined && sole?.gone !== undefined) {
@@ -617,9 +618,10 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   });
   if (go === "hold") return "retry";
   if (!go) return "done";
+  return handing(env, platform, [id], deps.log, async () => {
   const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said, watch);
   const near = gone === undefined && why === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
-  const extra = [deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
+  const extra = [readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
   const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}),
     ...(deps.text.wrote !== undefined && watch.p2p === true && !inThread && !message.reply_to ? { replied: (name: string, _origin: string, chat: string) => deps.text.wrote!(name, chat) } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
@@ -628,10 +630,12 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     const found = await source.lookup(watch.as, [message.reply_to]), from = found.ok ? found.value.find((m) => m.message_id === message.reply_to) : undefined;
     if (from !== undefined) shown = { ...message, origin: originOf(from) };
   } catch { /* the wake matters more */ }
-  const code = await deps.deliver(watch.owner, wakeNote(shown, watch, inThread, text, platform), deps.patient?.(message, watch) === true);
+  const note = wakeNote(shown, watch, inThread, text, platform);
+  markOut(env, platform, [id], watch.owner, note, id, now());
+  const code = await deps.deliver(watch.owner, note, deps.patient?.(message, watch) === true);
   const retry = code === null || code === 1;
   const gaveUp = updateState(env, platform, (state) => {
-    state.inflight = state.inflight.filter((x) => x !== id);
+    landed(state, [id]);
     if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? [])], context, now());
     if (retry) {
       const attempts = (state.attempts[id] ?? 0) + 1;
@@ -639,6 +643,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       if (attempts < MAX_ATTEMPTS) return false;
     }
     delete state.attempts[id];
+    repeated(state, [id]);
     state.handled.push(id);
     const whole = handedTo(state, watch.chat, now());
     if (whole?.sole !== undefined) {
@@ -669,6 +674,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   report.failed++;
   deps.log((gaveUp ? "gave up on " : "will retry ") + id + " → " + watch.owner + " (dm exit " + String(code) + ")");
   return gaveUp ? "done" : "retry";
+  });
 }
 
 /** One poll round. Network calls run outside the state lock; every state change re-reads under it. */

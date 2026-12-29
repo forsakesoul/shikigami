@@ -9,8 +9,9 @@ import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import {
   DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
-  readState, registerWatch, removeWatch, settleInflight, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
+  readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
 } from "./wake.ts";
+import { settleInflight } from "./unsettled.ts";
 import { goHome } from "./place.ts";
 import { acquireLock } from "./store.ts";
 import { ADDRESS_KEYS, who } from "./live.ts";
@@ -615,7 +616,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     process.on("SIGTERM", onSignal);
     process.on("SIGINT", onSignal);
     stamp("poller started (pid " + process.pid + ", every " + interval + "s)");
-    settleInflight(env, stamp, P);
+    let open = settleInflight(env, stamp, P);
     let own = knownIds({}, await cli.selfIds(run));
     const deliver = inOrder((owner, text, later) => runDm(owner, text, clean, later));
     const authFailed = async (owners: Iterable<string>, error: ChatError) => {
@@ -628,7 +629,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
-    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     let lastActive = Date.now();
     let idsAt = Date.now();
@@ -639,7 +640,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         const began = Date.now();
         let errors: string[] = [];
         const full = began - fullAt >= FULL_MS;
-        if (full) fullAt = began;
+        if (full) { fullAt = began; try { open = settleInflight(env, stamp, P, open); } catch { /* the next full round */ } }
         if (began - idsAt > own.again) { own = knownIds(own.ids, await cli.selfIds(run)); idsAt = began; }
         try {
           const report = await pollOnce({

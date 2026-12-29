@@ -17,6 +17,7 @@ import { askWords, laterTime, laterWords, marks } from "./oncall-ask.ts";
 import { delegateWords } from "./oncall-delegate.ts";
 import { freeWords, mandateWords } from "./oncall-mandate.ts";
 import { order, type Fact, type Rule } from "./know.ts";
+import { dayText, spanText } from "./away.ts";
 import { clockText, timeText, words as followText, type Followed } from "./followup.ts";
 import { AREAS, areaName, clean, key, phrase, projectKey, type Duty, type Part } from "./duty.ts";
 import { clicks, exec, hit, jump, type Button, type Outcome, type Target } from "./oncall-jump.ts";
@@ -50,6 +51,13 @@ const followWords: Record<Locale, { title: string; hint: string; move: string; c
   en: { title: "⏰ Follow-ups", hint: "Tell a session “ask Karl tomorrow at nine if it is done”", move: "Change time", cancel: "Cancel", pick: (n) => "When should " + n + " be asked?", other: "For another time, tell any session", state: { set: "", drafting: "reading the chat", ask: "waiting for you", ready: "about to go out", sending: "sending", waiting: "asked, no answer yet" }, again: "next" },
   ja: { title: "⏰ フォロー", hint: "セッションに「明日9時に○○さんへ確認して」と伝えると登録", move: "時刻を変更", cancel: "取消", pick: (n) => "「" + n + "」にいつ聞きますか？", other: "ほかの時刻はセッションに伝えてください", state: { set: "", drafting: "チャットを確認中", ask: "判断待ち", ready: "送信準備中", sending: "送信中", waiting: "送信済み、返事待ち" }, again: "次回" },
   es: { title: "⏰ Seguimientos", hint: "Dile a una sesión «mañana a las 9 pregunta a Karl si está listo»", move: "Cambiar hora", cancel: "Cancelar", pick: (n) => "¿Cuándo preguntar a " + n + "?", other: "Para otra hora, díselo a cualquier sesión", state: { set: "", drafting: "leyendo el chat", ask: "te espera", ready: "a punto de salir", sending: "enviando", waiting: "preguntado, sin respuesta aún" }, again: "próxima" },
+};
+
+const awayWords: Record<Locale, { title: string; hint: string; until: string; off: string; pick: (n: string) => string; other: string; waits: (n: number) => string; put: string; before: (t: string) => string }> = {
+  zh: { title: "🌴 休假", hint: "跟会话说「某某休假到 1 月 5 日」，或者在飞书发给自己", until: "改日期", off: "回来了", pick: (n) => "「" + n + "」休假到哪天（含当天）？", other: "要别的日期，跟任何一个会话说一声", waits: (n) => "攒了 " + n + " 件事", put: "休假", before: (t) => "对方休假，原定 " + t },
+  en: { title: "🌴 On leave", hint: "Tell a session “Karl is on leave until Jan 5”, or write it to yourself in Lark", until: "Change days", off: "Is back", pick: (n) => "Last day of " + n + "’s leave?", other: "For another day, tell any session", waits: (n) => n + " kept for later", put: "On leave", before: (t) => "on leave, was due " + t },
+  ja: { title: "🌴 休暇", hint: "セッションに「○○さんは1月5日まで休暇」と伝えるか、Lark で自分に送ると登録", until: "日付を変更", off: "戻った", pick: (n) => "「" + n + "」の休暇の最終日は？", other: "ほかの日付はセッションに伝えてください", waits: (n) => "控え " + n + " 件", put: "休暇", before: (t) => "休暇中、元の予定 " + t },
+  es: { title: "🌴 De vacaciones", hint: "Dile a una sesión «Karl está de vacaciones hasta el 5 de enero», o escríbetelo en Lark", until: "Cambiar días", off: "Ha vuelto", pick: (n) => "¿Último día de vacaciones de " + n + "?", other: "Para otro día, díselo a cualquier sesión", waits: (n) => n + " guardados", put: "De vacaciones", before: (t) => "de vacaciones, era " + t },
 };
 
 type Status = ReturnType<Desk["status"]>;
@@ -212,6 +220,12 @@ function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines
     put("  ", panel.options.map((o) => [/^\d{4}-/.test(o) ? clockText(new Date(o.replace(" ", "T")).getTime(), lang) : o, act({ do: "follow", what: "move", id: panel.id, when: o })]));
     lines.push("  " + followWords[lang].other);
     put("  ", [[w.close, act({ do: "close" })]]);
+  } else if (panel?.kind === "away") {
+    const a = awayWords[lang];
+    lines.push("", a.pick(safe(panel.name)) + (panel.was ? "  (" + spanText(panel.was, lang) + ")" : ""));
+    put("  ", panel.options.map((o) => [dayText(o, lang), act({ do: "away", what: "until", who: panel.who, name: panel.name, to: o })]));
+    lines.push("  " + a.other);
+    put("  ", [[w.close, act({ do: "close" })]]);
   } else if (panel?.kind === "know") {
     const by: By = panel.by === "person" ? "project" : "person", rows = panel.by === "person" ? byPerson(panel.items) : byProject(panel.items);
     const from = panel.from < rows.length ? panel.from : 0;
@@ -262,7 +276,7 @@ function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines
     const free = [...offer].filter(([k]) => !taken.has(k)).map(([, t]) => t).slice(0, 12);
     for (let i = 0; i < free.length; i += 6) put("  ", free.slice(i, i + 6).map((t) => ["+ " + safe(t), act({ do: "tag", who: panel.who, name: panel.name, tag: t })]));
     lines.push("  " + w.tagHint);
-    put("  ", [[w.tags, act({ do: "tags" })], [w.close, act({ do: "close" })]]);
+    put("  ", [[awayWords[lang].put, act({ do: "away", what: "days", who: panel.who, name: panel.name })], [w.tags, act({ do: "tags" })], [w.close, act({ do: "close" })]]);
   } else if (panel?.kind === "pick") {
     lines.push("", panel.trust ? w.trusted : panel.tag ? w.tagSomeone : panel.scope === "person" ? c.person : c.group);
     if (panel.items.length === 0) lines.push("  " + w.none);
@@ -285,11 +299,15 @@ function section(s: Status, lang: Locale, links: Links, app?: "wechat"): { lines
   if (paused) list(w.paused, [...(paused.all ? [w.everything] : []), ...Object.values(paused.targets).map((t) => t.name), ...paused.groups.map((g) => names.get(g.chat) ?? g.name)].map((n) => ({ text: safe(n) })));
   const f = followWords[lang], follow = s.followups;
   list(f.title + (follow.halted && follow.list.length > 0 ? "   🟡 " + followText[lang].halted : ""), follow.list.map((x) => {
-    const over = x.state === "done", block = links.pane(x.owner ?? ""), note = over ? followText[lang].result[x.result ?? "settled"] : x.state === "waiting" && x.then !== null ? f.state.waiting + " · " + f.again + " " + clockText(x.then, lang) : f.state[x.state as Exclude<Followed["state"], "done">];
+    const over = x.state === "done", block = links.pane(x.owner ?? ""), note = over ? followText[lang].result[x.result ?? "settled"] : x.state === "waiting" && x.then !== null ? f.state.waiting + " · " + f.again + " " + clockText(x.then, lang) : x.before !== null ? awayWords[lang].before(clockText(x.before, lang)) : f.state[x.state as Exclude<Followed["state"], "done">];
     return { text: (over ? "✓ " : "") + timeText(x, lang) + "  " + safe(x.name) + ": " + safe(x.wish).slice(0, 40) + (note ? " · " + note : "") + (over && x.why ? " · " + safe(x.why) : ""),
       to: over ? [] : [[f.move, act({ do: "follow", what: "times", id: x.id })], [f.cancel, act({ do: "follow", what: "cancel", id: x.id })], [w.session, block === undefined ? undefined : { kind: "pane", block }], [w.lark, app ? undefined : { kind: "chat", chat: x.chat }]] as To };
   }));
   if (!app && follow.list.length === 0) lines.push(f.title + "  " + f.hint);
+  const off = awayWords[lang];
+  list(off.title, s.away.map((l) => ({ text: safe(l.name) + "  " + spanText(l, lang) + (l.why ? " · " + safe(l.why) : "") + (l.items.length ? " · " + off.waits(l.items.length) : ""),
+    to: [[off.until, act({ do: "away", what: "days", who: l.who, name: l.name })], [off.off, act({ do: "away", what: "off", who: l.who, name: l.name })]] as To })));
+  if (!app && s.away.length === 0 && s.know) lines.push(off.title + "  " + off.hint);
   const followed = (x: (typeof party)[number]) => {
     const block = links.pane(x.owner ?? ""), off = x.priority === "manual", name = safe(x.name || x.chat);
     return { text: (off ? "🟡" : links.icon(x.owner ?? "") ?? "·") + " " + name + (x.rest ? " · " + restWords[lang](clockAt(x.rest)) : ""), to: [links.again?.(x.owner ?? "") ? [w.again, { kind: "reopen", owner: x.owner!, name }] : [w.session, block === undefined ? undefined : { kind: "pane", block }], [w.lark, { kind: "chat", chat: x.chat }], [off ? w.start : w.stop, act({ do: off ? "unmute" : "mute", chat: x.chat, name })], [w.off, act({ do: "ask", name, then: { do: "leave", chat: x.chat, name, owner: x.owner ?? "", direct: x.scope === "person" } })], trust(x.chat, name), s.review.includes(x.chat) ? [w.direct, act({ do: "review", chat: x.chat, on: false })] : [w.review, act({ do: "review", chat: x.chat, on: true })]] as To };

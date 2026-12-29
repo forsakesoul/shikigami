@@ -12,6 +12,7 @@ import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { appNamed, link, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, undoes, type Duty, type Part } from "./duty.ts";
+import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
 import { readSent } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
@@ -649,7 +650,9 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
   }
   const calls = people.length > 0 && [...writers].some((w) => called(cardOf(traits, w, now), list, traits, now).call);
   const spoken = away.filter((a) => !writers.has(a.who) && comesUp(about, a)).map((a) => a.name), here = away.filter((a) => writers.has(a.who)).map((a) => a.name);
-  return (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
+  const off = namedAway(desk.db, about, now).filter((l) => !writers.has(l.who));
+  return (off.length === 0 ? "" : "Mentioned here, and on leave: " + JSON.stringify(off.map((l) => l.name + ", until " + l.to)) + ". Send nobody to them before they are back. If somebody asks for them, say that they are on leave until then, without a reason. ") +
+    (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
     (here.length === 0 ? "" : "Writing here, and no longer with the company: " + JSON.stringify(here) + ". Answer as the owner would; do not bring it up. ") +
     (calls ? "Use a name in the reply only where the owner usually does: most replies need none. " : "") +
     (Object.keys(means).length === 0 ? "" : "Whom nicknames in these messages mean: " + JSON.stringify(means) + ". ") +
@@ -749,11 +752,13 @@ const changed = (line: string | undefined, name: string, lang: Locale): string =
 /** For a wake: a line about each writer that this session has not been told yet or that changed since, and what to note as told. */
 export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now()): { lines: string[]; tells: string[] } {
   return outside(env, (list, traits, db) => {
-    const lines: string[] = [], tells: string[] = [], gone = leftIn(db);
+    const lines: string[] = [], tells: string[] = [], gone = leftIn(db), off = awayAt(db, now);
     let unknown = false;
     for (const who of new Set(writers)) {
       const g = gone.get(who), k = "left:" + who;
       if (g && !told.includes(k)) { lines.push(g.name.slice(0, 30) + " · " + goneWord[lang]); tells.push(k); }
+      const l = off.get(who), kl = "away:" + who + ":" + l?.to;
+      if (l && !told.includes(kl)) { lines.push(l.name.slice(0, 30) + " · " + untilText(l, lang)); tells.push(kl); }
     }
     if (!traits.some((t) => t.who !== ME)) return { lines, tells }; // nobody asked for any of this
     for (const who of [...new Set(writers)].slice(0, 3)) {
@@ -779,6 +784,8 @@ export const behindAll = (env: NodeJS.ProcessEnv, now = Date.now()): ReadonlyMap
   outside(env, (list, traits) => new Map([...new Set(traits.filter((t) => t.what === "mention").map((t) => t.who))].flatMap((who) => { const b = behindOf(list, traits, who, now); return b && b.names.length > 0 ? [[who, b] as const] : []; }))) ?? new Map();
 /** Those who left the company, for whatever is sent from outside the service. */
 export const absentAll = (env: NodeJS.ProcessEnv): Absent[] => outside(env, (_list, _traits, db) => absent(db)) ?? [];
+/** Those on leave today. */
+export const awayAll = (env: NodeJS.ProcessEnv): Leave[] => outside(env, (_list, _traits, db) => [...awayAt(db).values()]) ?? [];
 /** The same for a draft of the service. */
 export const nearHere = (desk: Desk, who: string, now = Date.now()): boolean | undefined => { const n = cardOf(traitsIn(desk.db), who, now).near; return n?.firm ? n.text === "yes" : undefined; };
 
@@ -800,7 +807,8 @@ export function knows(env: NodeJS.ProcessEnv): boolean {
 export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, now = Date.now()): string[] {
   return outside(env, (list, traits, db) => {
       const row = db.query("select v from local where k='projects'").get() as { v: string } | null, also = (row && (JSON.parse(row.v) as Projects | null)?.also) ?? {};
-      const gone = leftIn(db), away = absent(db).filter((a) => comesUp(text, a)).slice(0, 2).map((a) => a.name.slice(0, 20) + ": " + goneWord[lang]);
+      const gone = leftIn(db), away = absent(db).filter((a) => comesUp(text, a)).slice(0, 2).map((a) => a.name.slice(0, 20) + ": " + goneWord[lang])
+        .concat(namedAway(db, text, now).slice(0, 2).map((l) => l.name.slice(0, 20) + ": " + untilText(l, lang)));
       const fits = usable(list, traits, now).filter(({ f }) => f.kind === "role" && !gone.has(f.who)).map((x) => ({ ...x, n: fit(x.f, text, also) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.sure) - Number(a.sure) || b.f.last - a.f.last);
       const own = { zh: "用户本人", en: "the user", ja: "ユーザー本人", es: "el usuario" }[lang];
       return away.concat(fits.slice(0, 3).map(({ f, sure: yes }) => (f.who === ME ? own : clean(f.name).slice(0, 20)) + ": " + phrase({ ...f, text: f.text.slice(0, 30) }, lang) + (yes ? "" : "?")));
@@ -809,7 +817,7 @@ export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, no
 
 const usage = "know [<name, project, area, module or word> …] | know add <name|me> ['<what they are responsible for>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>] | know edit <id> [--project …] [--area …] [--module …] [--text …] ('' takes a part away) | know same '<project>' '<other name of it>' [off] | know tag <name> '<boss, client, …>' [off] | know wrong <id> | know card <name|me> | know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <what the user calls them to their face>] [--mention <what the user calls them to others>] ('-' for no nickname) [--care ask|show] ('' takes one away) | know link <name> <wechat|douyin|xiaohongshu|…> '<account name>' | know unlink <name> <app> | know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <…>] [--tone <…>] | know org | know back (read the last year too)";
 /** By a name already on record, else looked up in Lark. */
-async function person(desk: Desk, name: string): Promise<[who: string, name: string]> {
+export async function person(desk: Desk, name: string): Promise<[who: string, name: string]> {
   if (/^(?:me|我)$/i.test(name.trim())) return [ME, name.trim()];
   const names = new Map([...facts(desk), ...traitsIn(desk.db)].filter((f) => f.who !== ME && f.name.toLowerCase() === name.trim().toLowerCase()).map((f) => [f.who, f.name]));
   if (names.size > 1) { const gone = leftIn(desk.db), here = [...names].filter(([who]) => !gone.has(who)); if (here.length === 1) return here[0]!; }
@@ -921,7 +929,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     if (args.length !== 2 || !args[1]!.trim()) throw Error(usage);
     const [who, shown] = await person(desk, args[1]!), all = traitsIn(desk.db), c = cardOf(all, who, now), list = facts(desk).filter((f) => f.who === who);
     const from = { said: "the user", book: "Lark contacts", mac: "time zone of this Mac", read: "chats" };
-    return console.log(JSON.stringify({ name: c.name || shown, ...(leftIn(desk.db).has(who) ? { left: "has left the company, found out on " + dayFound(leftIn(desk.db).get(who)!) } : {}), line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
+    return console.log(JSON.stringify({ name: c.name || shown, ...(leftIn(desk.db).has(who) ? { left: "has left the company, found out on " + dayFound(leftIn(desk.db).get(who)!) } : {}), ...leaves(desk.db, now).filter((l) => l.who === who).reduce((_x, l) => ({ away: { from: l.from, to: l.to, ...(l.why ? { why: l.why } : {}) } }), {}), line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
       duties: usable(list, all, now).filter(({ f }) => f.kind === "role").map(({ f, sure: yes }) => phrase(f, lang) + (yes ? "" : "?")), unknown: WHATS.filter((w) => c[w] === undefined && !(w === "near" && who === ME)).map((w) => (w === "boss" ? "reports-to" : w === "near" ? "same-office" : w)) }));
   }
   if (args[0] === "link" || args[0] === "unlink") {

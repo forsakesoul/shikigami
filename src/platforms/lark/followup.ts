@@ -17,6 +17,7 @@ import { strays } from "./memory.ts";
 import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { absent, comesUp, goneWord, leftIn } from "./left.ts";
+import { atClock, awayAt, backOn, dayText, namedAway, type Leave } from "./away.ts";
 import { addressOf } from "./reopen.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
@@ -49,6 +50,10 @@ export type Followup = {
   repeat?: Repeat;
   /** Noted when they were known to have left: then the user means it. */
   knew?: boolean;
+  /** When it was due before it was put off, because they are on leave then. */
+  before?: number;
+  /** The user chose this time although they are on leave. */
+  despite?: boolean;
   /** The user wants it asked again without an answer: how many more times, a day apart. */
   chase?: number;
   /** set: waits for its time. ask: waits for the user. ready: written, about to go out. waiting: asked, no answer yet. */
@@ -113,9 +118,22 @@ export function whoLeft(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">
   if (desk.app !== "lark") return undefined;
   return f.scope === "person" ? leftIn(desk.db).get(f.peer ?? "")?.name : absent(desk.db).find((a) => comesUp(f.wish, a))?.name;
 }
+/** Whom it would reach on leave at that time. In a group: somebody the wish names. */
+function onLeave(desk: Desk, f: Pick<Followup, "scope" | "peer" | "wish">, at: number): Leave | undefined {
+  if (desk.app !== "lark") return undefined;
+  return f.scope === "person" ? awayAt(desk.db, at).get(f.peer ?? "") : namedAway(desk.db, f.wish, at)[0];
+}
+/** The same follow-up at the time it has now that they are on leave, or no longer. Undefined: nothing changes. */
+function putOff(desk: Desk, f: Followup, now: number): Followup | undefined {
+  if (f.state !== "set" || f.despite) return undefined;
+  const base = f.before ?? f.due, l = onLeave(desk, f, base), t = new Date(base);
+  if (!l) return f.before !== undefined && base > now ? { ...f, due: base, before: undefined } : undefined;
+  const back = backOn(l), due = (f.repeat ? nextTime(f.repeat, atClock(back) - 1) : null) ?? atClock(back, t.getHours(), t.getMinutes());
+  return due === f.due ? undefined : { ...f, due, before: base };
+}
 /** What belongs to one time only. */
 const fresh = (f: Followup): Followup => ({ ...f, run: undefined, until: undefined, tries: undefined, seen: undefined, text: undefined, key: undefined, askId: undefined, about: undefined, approved: undefined, show: undefined,
-  go: undefined, now: undefined, words: undefined, refused: undefined, tried: undefined, sending: undefined, looked: undefined, reminded: undefined, then: undefined });
+  go: undefined, now: undefined, words: undefined, refused: undefined, tried: undefined, sending: undefined, looked: undefined, reminded: undefined, then: undefined, before: undefined, despite: undefined });
 function change(desk: Desk, id: string, to: (f: Followup) => Followup): Followup {
   return desk.db.transaction(() => {
     const f = desk.get<Followup | null>("follow:" + id);
@@ -144,14 +162,14 @@ export function note(desk: Desk, o: { target: Target; time: string; wish: string
   const drill = desk.get<{ direct: string; group: string } | null>("drill");
   if (drill && ![drill.direct, drill.group].includes(t.chat)) throw new Refused("drill", "Outside test scope");
   const w = when(o.time, now), mine = all(desk).filter(open);
-  const same = mine.find((f) => f.chat === t.chat && f.wish === wish && f.due === w.at && f.owner === o.owner);
+  const same = mine.find((f) => f.chat === t.chat && f.wish === wish && (f.before ?? f.due) === w.at && f.owner === o.owner);
   if (same) return same;
   if (mine.length >= MOST) throw new Refused("many", "There are " + MOST + " follow-ups already");
   const n = (desk.get<number>("followSeq") ?? 0) + 1;
-  const f: Followup = {
+  const g: Followup = {
     id: String(n), account: p.owner, chat: t.chat, name: t.name, scope: t.scope, ...(t.peer ? { peer: t.peer } : {}), wish, ...(o.owner ? { owner: o.owner } : {}),
     noted: now, due: w.at, exact: w.exact, ...(w.repeat ? { repeat: w.repeat } : CHASE.test(wish) ? { chase: CHASES } : {}), ...(whoLeft(desk, { ...t, wish }) ? { knew: true } : {}), state: "set", rev: 0,
-  };
+  }, f = putOff(desk, g, now) ?? g;
   desk.db.transaction(() => { desk.set("followSeq", n); desk.set("follow:" + f.id, f); })();
   return f;
 }
@@ -161,7 +179,7 @@ export function move(desk: Desk, id: string, time: string, now = Date.now()): Fo
   const w = when(time, now, true);
   return change(desk, id, (f) => {
     if (w.at <= now && !f.repeat) throw new Unclear("past", time);
-    const next: Followup = { ...fresh(f), state: "set", due: w.at, exact: w.exact };
+    const next: Followup = { ...fresh(f), state: "set", due: w.at, exact: w.exact, ...(onLeave(desk, f, w.at) ? { despite: true } : {}) };
     if (w.repeat) return { ...next, repeat: w.repeat, chase: undefined };
     if (!f.repeat || !w.bare) return next;
     const repeat = { ...f.repeat, hour: new Date(w.at).getHours(), minute: new Date(w.at).getMinutes() }, at = nextTime(repeat, now);
@@ -186,7 +204,7 @@ export function followList(desk: Desk, now = Date.now()) {
   return {
     halted: halted(desk),
     list: all(desk).filter((f) => open(f) || (f.result !== "cancelled" && now - (f.ended ?? 0) < DAY)).map((f) => ({
-      id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.due, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
+      id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.due, before: f.before ?? null, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
       owner: f.owner ?? null, text: f.sent?.text ?? null, asked: f.sent?.at ?? null, result: f.result ?? null, why: f.why ?? null, ended: f.ended ?? null,
     })),
   };
@@ -270,6 +288,17 @@ export function timeText(f: { due: number; repeat?: Repeat | null }, l: Locale):
   const days = r.days.length === 7 ? w.every : r.days.join() === "1,2,3,4,5" ? w.workdays : r.days.map((d) => new Date(2026, 1, 1 + d).toLocaleDateString(l, { weekday: "short" })).join(l === "zh" || l === "ja" ? "、" : ", ");
   return days + " " + String(r.hour).padStart(2, "0") + ":" + String(r.minute).padStart(2, "0") + " (" + w.until + " " + new Date(r.until).toLocaleDateString(l, { month: "numeric", day: "numeric" }) + ")";
 }
+const offWords: Record<Locale, { off: (who: string, to: string, n: string, was: string, now: string, id: string) => string; on: (n: string, now: string) => string }> = {
+  zh: { off: (who, to, n, was, now, id) => who + " 休假到 " + to + "，对「" + n + "」的跟进从 " + was + " 顺延到 " + now + "。\n一定要在休假期间问：式神 跟进 " + id + " 改到 明天上午十点", on: (n, now) => "对「" + n + "」的跟进改回 " + now + "。" },
+  en: { off: (who, to, n, was, now, id) => who + " is on leave until " + to + ". The follow-up with " + n + " moves from " + was + " to " + now + ".\nTo ask during the leave all the same: Shikigami move follow-up " + id + " to tomorrow 10am", on: (n, now) => "The follow-up with " + n + " is back at " + now + "." },
+  ja: { off: (who, to, n, was, now, id) => who + " さんは " + to + " まで休暇です。「" + n + "」へのフォローを " + was + " から " + now + " に延ばしました。\n休暇中でも聞く場合: Shikigami フォロー " + id + " を明日10時に変更", on: (n, now) => "「" + n + "」へのフォローを " + now + " に戻しました。" },
+  es: { off: (who, to, n, was, now, id) => who + " está de vacaciones hasta el " + to + ". El seguimiento con " + n + " pasa de " + was + " a " + now + ".\nPara preguntar igualmente: Shikigami cambia seguimiento " + id + " a mañana a las 10", on: (n, now) => "El seguimiento con " + n + " vuelve a " + now + "." },
+};
+/** `was`: how it stood before; none when it was only just noted. */
+function putOffText(desk: Desk, f: Followup, l: Locale, was: Followup = f): string {
+  const w = offWords[l], who = f.before === undefined ? undefined : onLeave(desk, f, f.before);
+  return who === undefined ? w.on(f.name, clockText(f.due, l)) : w.off(who.name, dayText(who.to, l), f.name, clockText(was === f ? f.before! : was.due, l), clockText(f.due, l), (desk.app === "wechat" ? "w" : "") + f.id);
+}
 const notedText = (f: Followup, l: Locale) => words[l].noted(f.name + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, f.id) + (f.chase ? "\n" + words[l].chased : "");
 
 // ---- noted in Lark, or by a session ----
@@ -319,7 +348,8 @@ export async function byMessage(main: Desk, follow: Follow, l: Locale, now = Dat
     const desk = follow.wechat ? desks.find((d) => d.app === "wechat") : main;
     if (!desk) throw new Refused("who", "WeChat is not set up");
     const { target, wish } = await whom(desk, follow, now);
-    return notedText(note(desk, { target, time: follow.when, wish, owner }, now), l);
+    const f = note(desk, { target, time: follow.when, wish, owner }, now);
+    return notedText(f, l) + (f.before === undefined ? "" : "\n" + putOffText(desk, f, l));
   } catch (e) {
     if (e instanceof Unclear) return w.doubt[e.why] + "\n" + w.form;
     if (e instanceof Refused) return w.no[e.why] + "\n" + w.form;
@@ -364,6 +394,7 @@ export async function followup(desk: Desk, args: string[], running: () => boolea
   const owner = session(rest[3]);
   const f = note(desk, { target: await chatOf(desk, rest[0]!, now), time: rest[1]!, wish: rest[2]!, owner }, now);
   said(f);
+  if (f.before !== undefined) console.log(putOffText(desk, f, l) + "\nTell the user. Only if they want it asked during the leave all the same: followup move " + f.id + " '<time>'.");
   console.log("Tell the user this person and time. It asks by itself then, if there is still something to ask. The answer wakes " + owner + (halted(desk) ? ". Everything is paused now, so it waits until they resume" : ""));
 }
 
@@ -389,7 +420,12 @@ export async function followups(main: Desk, desk: Desk = main, at = Date.now()):
       const gone = f.knew || f.state === "sending" ? undefined : whoLeft(desk, f);
       if (f.account !== desk.plan().owner) await fail(main, desk, f, "account", at);
       else if (gone !== undefined) { if (f.run) desk.set("cancel:" + f.run, true); await fail(main, desk, f, "left", at); }
-      else await step(main, desk, f, at);
+      else {
+        const other = putOff(desk, f, at);
+        if (other === undefined) { await step(main, desk, f, at); continue; }
+        put(desk, other);
+        await tell(main, putOffText(desk, other, lang(main), f), about(desk, f, "fyi"), at);
+      }
     } catch (error) {
       // Changed by the user, or the chat could not be read: the next look sees. A chat that stays out of reach does not hold it up for good.
       if (error instanceof Changed || f.state !== "waiting") continue;
@@ -525,7 +561,7 @@ async function decided(main: Desk, desk: Desk, f: Followup, at: number): Promise
   if (a.state === "no") return settle(main, desk, f, "no", at);
   const go: Followup = { ...f, askId: undefined, about: undefined, go: at, approved: undefined };
   if (a.state === "words") {
-    try { const w = when(a.words!, at); return put(desk, { ...fresh(f), state: "set", due: w.at, exact: w.exact }); } catch { /* not a time */ }
+    try { const w = when(a.words!, at); return put(desk, { ...fresh(f), state: "set", due: w.at, exact: w.exact, ...(onLeave(desk, f, w.at) ? { despite: true } : {}) }); } catch { /* not a time */ }
     return put(desk, { ...go, state: "set", now: f.about === "late" ? at : undefined, show: true, words: [...(f.words ?? []), a.words!].slice(-3) });
   }
   // "Ask now?" was about this moment. A yes to a text still waits for the day.

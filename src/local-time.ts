@@ -30,3 +30,11 @@ export function lateLine(times: ReadonlyArray<number | null>, now: number, lang:
   const min = Math.round(age / 60_000);
   return min < 90 ? LATE[lang](min, "min") : min < 36 * 60 ? LATE[lang](Math.round(min / 60), "h") : LATE[lang](Math.round(min / 1440), "d");
 }
+
+/** For a message whose first wake may have arrived: the poller was ended while it was on its way. */
+export const repeatLine: Record<Locale, string> = {
+  zh: "可能重复：式神中途重启过，这条之前也许已经通知过你。处理过就不用再管。",
+  en: "This may be a repetition: Shikigami was restarted while this message was on its way. If you have dealt with it, leave it.",
+  ja: "重複の可能性があります：配信中に式神が再起動しました。対応済みなら何もしなくて構いません。",
+  es: "Puede ser una repetición: Shikigami se reinició mientras este mensaje estaba en camino. Si ya lo atendiste, déjalo.",
+};
