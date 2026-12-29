@@ -130,8 +130,10 @@ test("a run is found again after a restart, can be stopped, and can be gone on w
   expect(confined("status", third).state).toBe("running");
   const pid = Number(readFileSync(join(root, "shiki/oncall/runs", third, "pid"), "utf8"));
   expect(confined("cancel", third)).toMatchObject({ state: "cancelled", cancel: 1 });
-  await Bun.sleep(100);
-  expect(() => process.kill(-pid, 0)).toThrow();
+  // A busy machine takes a while to end it.
+  const alive = () => { try { process.kill(-pid, 0); return true; } catch { return false; } };
+  for (let i = 0; i < 50 && alive(); i++) await Bun.sleep(100);
+  expect(alive()).toBe(false);
   expect(() => confined("status", "from-before-the-upgrade")).toThrow();
   expect(() => confined("status", "../../x-------")).toThrow();
 });

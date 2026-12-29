@@ -70,6 +70,7 @@ var en = Text{
 	Douyin: douyinEn,
 	Net:    netEn,
 	Round:  roundEn,
+	Board:  boardEn,
 	Dates:  datesEn,
 	Notify: notifyEn,
 	Calm:   calmEn,

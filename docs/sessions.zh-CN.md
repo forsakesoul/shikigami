@@ -36,6 +36,8 @@ shikigami open 5d9ec432         # 回到那个会话
 
 会话的名字用它最后一次出现时的 Rex 标签名。没有就用会话标题，再没有，或者标题只是一个链接，就用你打的第一句话。
 
+被 Claude Code 自己的权限检查拦下的会话，会标成在等你，并写明它想做什么。要你到它的标签里说一句。
+
 ## 读了什么，存在哪里
 
 - 只读 Claude Code（`~/.claude/projects`）和 Codex（`~/.codex/sessions`）的记录，不改也不删。

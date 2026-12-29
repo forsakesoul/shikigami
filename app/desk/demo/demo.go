@@ -150,6 +150,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	c := d.s
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts = slices.Clone(c.Contacts)
+	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
 	c.Delegates, c.Suggested = slices.Clone(c.Delegates), slices.Clone(c.Suggested)
 	if c.Mail != nil {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
@@ -400,6 +401,12 @@ func (d *Service) apply(a desk.Action) error {
 		n := len(s.Mail.Items)
 		s.Mail.Items = slices.DeleteFunc(s.Mail.Items, func(x desk.Mail) bool { return x.ID == a.ID })
 		if len(s.Mail.Items) == n {
+			return errGone
+		}
+	case desk.Tick:
+		n := len(s.Board)
+		s.Board = slices.DeleteFunc(s.Board, func(x desk.Pending) bool { return x.ID != "" && x.ID == a.ID })
+		if len(s.Board) == n {
 			return errGone
 		}
 	case desk.DatesOn, desk.DatesOff:

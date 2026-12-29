@@ -164,6 +164,8 @@ type Thread struct {
 	// Waits: nothing goes on until the user answers in its tab. The service
 	// calls such a session working, for apps that do not know this.
 	Waits bool
+	// Denied is what it says it wants to do, when the AI's own check stopped it.
+	Denied string
 	// Background: its turn is over, and a command of it still runs.
 	Background bool
 	// Missing: its directory is gone, and it can only be opened there.
@@ -180,6 +182,30 @@ type History struct {
 	Hidden, More int
 	// Reading: the transcripts are still being read, and there will be more.
 	Reading bool
+}
+
+// Halted is an open session that the AI's own check stopped. Only what the user
+// says in its tab lets it go on.
+type Halted struct {
+	ID, Name string
+	// Text is what the session says it wants to do.
+	Text string
+	At   time.Time
+}
+
+// Pending is something that is not finished: who has it and whom it waits for.
+type Pending struct {
+	// ID is empty for one that is only seen, such as a message without an
+	// answer. It goes away by itself.
+	ID, What string
+	// Session is the address of the session that has it, From its name.
+	Session, From string
+	// Waits is "me" for the user, a name, or empty while it is worked on.
+	Waits string
+	Since time.Time
+	Next  string
+	// Answered: they have written since.
+	Answered bool
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any
@@ -301,6 +327,8 @@ type Snapshot struct {
 	Trial       bool
 
 	Asks     []Ask
+	Blocked  []Halted
+	Board    []Pending
 	Chats    []Chat
 	Contacts []Contact
 	Rules    []TagRule
@@ -391,6 +419,8 @@ const (
 	Close Verb = "close" // ends a session; it can be opened again
 	Pin   Verb = "pin"
 	Unpin Verb = "unpin"
+	// Tick finishes what is on the board.
+	Tick Verb = "bd-done"
 
 	Unwatch   Verb = "unwatch"   // stops waiting for a mail
 	MailStart Verb = "mailstart" // looks for new mail again

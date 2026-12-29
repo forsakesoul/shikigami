@@ -36,6 +36,8 @@ By default: sessions that are open, that you pinned in the app, that follow a ch
 
 A session is called what its Rex tab was called when it was last seen, else by its title, else, or when that is only a link, by the first thing you typed.
 
+One that Claude Code's own permission check stopped is marked as waiting for you, with what it wants to do. It waits for your words in its tab.
+
 ## What is read and kept
 
 - The transcripts of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) are read and never changed or deleted.

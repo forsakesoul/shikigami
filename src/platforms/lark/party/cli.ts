@@ -368,8 +368,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const contactLookup = contactNames(run, me);
   recentLookup.catch(() => {}); // reported below, where a failed lookup stops the send
   const users = await groupUsers(run, chat, L);
-  const converted = withMentions(body, users);
-  if (!converted.ok) throw new Error(L.partyAmbiguous(converted.name, converted.candidates.map((u) => u.name + " " + u.id).join(", ")));
+  const found = withMentions(body, users), converted = found.ok ? found : { text: body, plain: body, mentioned: [] as GroupUser[], unknown: [] as string[] };
   const approvedReply = replyTo !== undefined && party(readState(env)).approved.includes(replyTo);
   const trusted = party(readState(env)).members.find((m) => m.chat === chat)?.trusted !== undefined;
   let slop: string[] | null = null;
@@ -396,6 +395,14 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const promised = commitmentHits(body).length > 0;
   const toTrusted = promised && !trusted && !approvedReply && (await agreed(run, chat, replyTo, readTrusted(env, me)));
   const refusals = sendRefusals(body, { ask: parsed.flags.has("ask"), approved: approvedReply || trusted || toTrusted, slop, names: selfNames(me, users, await contactLookup) }, L);
+  if (!found.ok) refusals.push(L.partyAmbiguous(found.name, found.candidates.map((u) => u.name + " " + u.id).join(", ")));
+  if (replyTo !== undefined) {
+    const s = readState(env), taker = soon ? undefined : s.handled.find((k) => k.startsWith("answered:" + replyTo + "@"))?.split("@")[1];
+    let mine = "";
+    try { mine = core.resolveOwner(undefined); } catch { /* not in a session */ }
+    if (control(s)?.jobs[chat]?.ids.includes(replyTo)) refusals.push(L.partyStoodIn);
+    else if (taker !== undefined && !(mine !== "" && s.handled.includes("answered:" + replyTo + "@" + mine))) refusals.push(L.partyClaimed(replyTo, taker));
+  }
   // Sent as plain text, the name would reach nobody, and it is easy to miss that (#143).
   if (converted.unknown.length > 0) refusals.push(L.partyUnknownNames([...new Set(converted.unknown)].map((n) => { const like = meantBy(n, users); return "@" + n + (like.length > 0 ? " (" + like.map((x) => "@" + x).join(", ") + "?)" : ""); }).join(", ")));
   if (sameWords(body, (await recentLookup).own.map((m) => m.content!))) refusals.push(L.partySameWords(body.trim()));

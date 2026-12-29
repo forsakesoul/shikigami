@@ -62,6 +62,7 @@ var es = Text{
 	Douyin: douyinEs,
 	Net:    netEs,
 	Round:  roundEs,
+	Board:  boardEs,
 	Dates:  datesEs,
 	Notify: notifyEs,
 	Calm:   calmEs,

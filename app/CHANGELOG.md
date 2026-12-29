@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.18.0
+
+- **In hand**, on the Overview, lists what is not finished across your sessions: which session has it, whom it waits for, since when, and what comes next. Sessions write it; you can tick things off.
+- A session that Claude Code's own permission check stopped is at the top of what waits for you, with what it wants to do and a button to its tab. The page of sessions marks it too.
+- Needs shikigami 0.76.0.
+
 ## 0.17.2
 
 - The People page says whose chats are being read, and **What to read** beside it offers the choice: Lark, the people you name in WeChat, and Douyin comments.
