@@ -97,7 +97,15 @@ shikigami background "$RUN_ID"
 
 ## 快速开始
 
-在 macOS 或 Linux 上安装。安装器会从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
+用 [Homebrew](https://brew.sh) 安装。Mac 上会装好命令行和 [Mac App](app/README.md)，Linux 去掉后一个名字。
+
+```sh
+brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+然后打开「式神」，点「开始」，剩下的跟着窗口走。以后[由 Homebrew 自动更新](docs/oncall.zh-CN.md#用-homebrew-安装)，不用管。以前用别的办法装的不受影响，想换过来就运行 `shikigami upgrade --brew`。
+
+没有 Homebrew 时，macOS 和 Linux 可以用安装脚本。它会从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
@@ -119,7 +127,7 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami lark oncall install`。给自己发「式神」打开菜单，选定范围后才开始代答。
 
-式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次上面的安装命令。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
+式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
 
 之前使用 `ocs lark` 的用户请先阅读[轮询服务迁移指南](docs/lark.md#migrate-from-ocs-lark)。保留原来的状态目录，避免同时运行两个轮询进程。
 

@@ -70,7 +70,8 @@ export const zh = {
   dawnH: "天亮了<br>还给你", dawnP: "发一句「式神 我回来了」，代答全部停下，你会收到一份交接小结。",
 
   getH: "装到你的电脑上", getP: "一个程序，不带模型。写回复和写代码都交给你已经装好的 AI 工具。以后的新版本它自己装。",
-  unix: "macOS / Linux", win: "Windows x64，在 PowerShell 里运行",
+  brew: "用 Homebrew", brewNote: "Mac 上装好命令行和 App，打开式神点「开始」就行。Linux 去掉后一个名字。",
+  unix: "macOS / Linux，没有 Homebrew 时", win: "Windows x64，在 PowerShell 里运行",
   first: "第一次先试一个聊天",
   steps: [
     "装好以后新开一个 Claude Code 或 Codex 会话，直接说要做什么，比如「现在接管了谁」。",
@@ -189,7 +190,8 @@ export const en: typeof zh = {
   dawnH: "Morning<br>All yours again", dawnP: "Send “Shikigami take back”. Every reply stops and you get a handoff report.",
 
   getH: "Put it on your computer", getP: "One program, and it brings no model. Replies and code are written by the AI tools you already have. It installs new versions by itself.",
-  unix: "macOS / Linux", win: "Windows x64, in PowerShell",
+  brew: "With Homebrew", brewNote: "On a Mac this brings the command and the app: open Shikigami and press Start. On Linux leave out the second name.",
+  unix: "macOS / Linux without Homebrew", win: "Windows x64, in PowerShell",
   first: "Try one chat first",
   steps: [
     "Open a new Claude Code or Codex session and say what you need, for example “who is covered right now?”.",
