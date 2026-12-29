@@ -76,6 +76,19 @@ test("a reply from the session keeps the coverage, one from the owner ends it", 
   desk.db.close();
 });
 
+test("the session opens in the Rex window the user looks at, else where Rex puts it", async () => {
+  const { desk, at, rex } = setup();
+  desk.beside = () => "block:mine";
+  await sessionFor(desk, "oc_lin", "小林", rex);
+  expect(at.runs[0]!.slice(0, 4)).toEqual(["rex", "run", "-s", "block:mine"]);
+  // That tab has just been closed.
+  const { desk: other, at: seen, rex: run } = setup();
+  other.beside = () => "block:gone";
+  await sessionFor(other, "oc_lin", "小林", async (...c) => (c.includes("block:gone") ? null : run(...c)));
+  expect(seen.runs[0]).not.toContain("-s");
+  desk.db.close(); other.db.close();
+});
+
 test("sessions start in the project the user set", () => {
   const { desk } = setup(), dir = tempDir("oncall-project-");
   expect(project(desk)).toBe(process.cwd());

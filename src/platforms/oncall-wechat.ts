@@ -193,8 +193,10 @@ export class WechatApi implements DeskApi {
       if (m === null) return [];
       const own = m.sender?.id === WECHAT_SELF;
       // A quoted reply is text too; stickers need no answer.
+      // With @, or as a reply to the user: the one quoted is `chat_user` in a group and `from_user` elsewhere.
+      const to = row.is_mentioned === true || (isObject(row.refer) && this.owner !== "" && (row.refer.chat_user === this.owner || row.refer.from_user === this.owner));
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
-      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" } } as LarkMessage], this.owner);
+      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
     });
   }
   async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<null> {
@@ -366,7 +368,7 @@ export class WechatDesk extends Desk {
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
-      const a = JSON.parse(v) as { name: string; why?: string }, owner = main.plan()?.owner;
+      const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.plan()?.owner;
       const settled = await this.settled(k.slice(6), a);
       if (owner && !settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
       this.db.run("delete from local where k=? and v=?", [k, v]);
@@ -401,8 +403,9 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "say") {
-    if (rest.length !== 2) throw Error("say <chat> <text>");
-    return say(desk, rest[0]!, rest[1]!);
+    const agreed = rest[2] === "--agreed";
+    if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
+    return say(desk, rest[0]!, rest[1]!, agreed);
   }
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
   console.log(JSON.stringify(await desk.command(args.join(" "))));

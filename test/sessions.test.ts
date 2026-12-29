@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { History, projectOf, type Roots } from "../src/sessions/history.ts";
+import { knowers, lastTyped, terms } from "../src/sessions/near.ts";
 import { running, Sessions, Trouble, type Deps } from "../src/sessions/index.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -267,4 +268,36 @@ test("one that stands at a question is told apart from one that works, and from 
   expect(by).toEqual({ 1: ["working", true, false], 2: ["working", false, false], 3: ["idle", false, true], 4: ["idle", false, false] });
   // Closing any of the first three would lose something.
   expect([1, 2, 3, 4].map((n) => s.closing(U(n)).why)).toEqual(["working", "working", "working", undefined]);
+});
+
+test("a subject finds the open session that works on it, the one used last if two do, and a closed one only without them", async () => {
+  const gateway = join(root, "work", "gateway"), shop = join(root, "work", "shop");
+  for (const d of [gateway, shop]) mkdirSync(join(d, ".git"), { recursive: true });
+  const work = (n: number, text: string, dir: string) => talk(U(n), said("user", text, { cwd: dir }) + reply("好") + said("user", "继续", { cwd: dir }), dir);
+  work(1, "网关超时排查", gateway); work(2, "网关限流", gateway); work(3, "首页改版", shop); work(4, "会员积分规则", shop);
+  runs(1, U(1), { cwd: gateway }); runs(2, U(2), { cwd: gateway }); runs(3, U(3), { cwd: shop });
+  const ask = async (q: string, skip: string[] = []) => (await knowers(q, skip, deps)).map((k) => k.address + (k.closed ? " closed" : ""));
+  expect(await ask("gateway 又报错了")).toEqual(["claude-22222222", "claude-12222222"]);
+  expect((await ask("网关超时是怎么回事"))[0]).toBe("claude-12222222");
+  expect(await ask("首页什么时候改版", [U(3)])).toEqual([]);
+  expect(await ask("会员积分怎么算")).toEqual(["claude-42222222 closed"]);
+  expect(await ask("大家中午吃什么")).toEqual([]);
+  expect(await ask("https://example.com/gateway")).toEqual([]);
+  expect([...terms("看下 Login-API 的问题")]).toContain("login");
+});
+
+test("a tab opens beside the session the user typed in last", async () => {
+  talk(U(1), said("user", "修登录")); talk(U(2), said("user", "改首页"));
+  appendFileSync(join(at.claude, "projects", slug(app), U(1) + ".jsonl"), said("user", "[ocs] 转来的话", { origin: { kind: "peer" } }));
+  runs(1, U(1)); runs(2, U(2)); runs(3, U(3), { env: "TERM_PROGRAM=ghostty" });
+  expect(lastTyped(deps)).toBe(B(2));
+  ps = {};
+  expect(lastTyped(deps)).toBeUndefined();
+});
+
+test("a closed session can be opened without taking the screen", async () => {
+  talk(U(1), said("user", "修登录") + reply("好"));
+  await new Sessions(deps).open(U(1), true, true);
+  expect(started()).toHaveLength(1);
+  expect(calls.some((c) => c.includes("session.select") || c.includes("focus"))).toBeFalse();
 });

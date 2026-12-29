@@ -200,10 +200,10 @@ export class Sessions {
     return { how: "elsewhere", app: l.host, tty: l.tty };
   }
 
-  /** `plain`: with the usual options, when those it had are not known here. */
-  async open(ref: string, plain = false): Promise<Where> {
+  /** `plain`: with the usual options, when those it had are not known here. `behind`: what the user looks at stays in front. */
+  async open(ref: string, plain = false, behind = false): Promise<Where> {
     const p = this.one(ref), l = this.live(p);
-    if (l) return this.visit(l);
+    if (l) return behind ? { how: "shown" } : this.visit(l);
     if (this.history.path(p.id) === undefined) throw new Trouble("gone", "Its transcript is gone");
     const tab = Object.values(readTabs(this.deps.env)).find((t) => t.start?.id === p.id)?.start, start = tab?.args ? tab : this.history.start(p.id) ?? tab;
     const dir = start?.cwd || p.dir;
@@ -218,8 +218,8 @@ export class Sessions {
       if (rex) await inRex(command, dir, p.title, (sessions) => this.room(dir, sessions), this.deps.run, opened);
       else await this.terminal(p, command, dir, opened);
     });
-    if (where === null) { const now = this.live(p); if (now) return this.visit(now); throw new Trouble("failed"); }
-    if (where.startsWith("block:")) await this.show(where);
+    if (where === null) { const now = this.live(p); if (now) return behind ? { how: "shown" } : this.visit(now); throw new Trouble("failed"); }
+    if (where.startsWith("block:")) { if (!behind) await this.show(where); }
     else if (!resumed) return { how: "elsewhere", app: where, tty: "" };
     return resumed ? { how: "resumed", ...(start?.args === undefined && p.agent === "claude" ? { plain: true as const } : {}) } : { how: "shown" };
   }
@@ -301,7 +301,7 @@ export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang
   if (args.includes("--index")) { try { setPriority(10); } catch { /* as it is */ } s.readAll(); return 0; }
   if (cmd === "open") {
     try {
-      const got = await s.open(rest[0] ?? "", args.includes("--plain"));
+      const got = await s.open(rest[0] ?? "", args.includes("--plain"), args.includes("--behind"));
       console.log(json ? JSON.stringify(got) : got.how === "elsewhere" ? t.elsewhere(got.app, got.tty) : got.how === "resumed" ? t.resumed + (got.plain ? t.plain : "") : t.shown);
       return 0;
     } catch (error) {

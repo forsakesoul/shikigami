@@ -243,7 +243,9 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   if (sub === "_refresh" && !rest.length && !parsed.flags.size) return refresh(()=>W.readPoller(env),interval=>W.ensurePoller(interval,env));
   if (sub === "oncall" && (!parsed.flags.size || (rest[0] === "bar" && parsed.flags.size === 1 && parsed.flags.has("json")))) return oncall(rest, {
     members: () => party(readState(env)).members,
-    leave: (chat, owner) => party(readState(env)).members.some((m) => m.chat === chat && m.owner === owner) && leaveParty(chat, env) !== null && (clearDesks(party(readState(env)).members, env, Date.now(), chat), true),
+    leave: (chat, owner) => party(readState(env)).members.some((m) => m.chat === chat) ? party(readState(env)).members.some((m) => m.chat === chat && m.owner === owner) && leaveParty(chat, env) !== null && (clearDesks(party(readState(env)).members, env, Date.now(), chat), true)
+      // Nobody follows it: a session wrote there and waits. It stops waiting.
+      : updateState(env, (s) => { const n = s.watches.length; s.watches = s.watches.filter((w) => w.chat !== chat); return s.watches.length < n; }),
     transfer: (chat, owner, to) => transferParty(chat, owner, to, env),
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };

@@ -372,6 +372,7 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - Before each reply Shikigami checks that the account and the recipient are still the same. With another account signed in, WeChat starts over on standby.
 - WeChat refuses to send while its window is in front. The reply waits, goes out once you switch to another window, and is given up after 30 minutes.
 - Pictures, voice messages, transfers and other messages that are not text wait for you. You are told in Lark, like about every chat that needs you.
+- A group you cover is answered by [its own session](#a-session-for-each-chat-you-hand-over). It is woken at once when somebody mentions you with @ or replies to you. On-call looks at everything else first, and wakes it only for what is worth an answer. What the session writes is checked before it goes out: whether it reads like a person, promises something for you, or was overtaken by new messages, and whether you have just written there. At most 10 messages an hour. If the session is closed, on-call answers itself.
 - When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
@@ -390,11 +391,24 @@ shikigami lark oncall bar --json
 
 ## A session for each chat you hand over
 
-On-call answers messages that arrive after the hand-over. For what was already waiting, handing over one person or group also opens a Claude Code session (Codex when Claude Code is not installed) in a Rex tab beside the on-call tab, named after the chat. It reads the recent messages, checks the facts and gives you a draft for each open item. It may look things up, run tests and change code on a branch of its own. It is told to send nothing and change nothing else until you agree in that session. That is an instruction, not an access control, so your agent's own permission settings still matter.
+On-call answers messages that arrive after the hand-over. For what was already waiting, handing over one person or group also opens a Claude Code session (Codex when Claude Code is not installed) in a Rex tab named after the chat. The tab is in the Rex window where you typed last, and does not take the place of the one you look at. It reads the recent messages, checks the facts and gives you a draft for each open item. It may look things up, run tests and change code on a branch of its own. It is told to send nothing and change nothing else until you agree in that session. That is an instruction, not an access control, so your agent's own permission settings still matter.
 
-Replies you agree to go out with `shikigami lark oncall say`, so on-call keeps covering the chat. Covering all chats and drills open no sessions. Without Rex none open.
+Replies you agree to go out with `shikigami lark oncall say`, so on-call keeps covering the chat. The session of a WeChat group does not wait for you: it answers by the rules above and asks you only what you have to decide. Covering all chats and drills open no sessions. Without Rex none open.
+
+### A new session receives, an old one knows
+
+When the session of a chat is woken, Shikigami compares the message with your other sessions: their project, the name of their tab and what they did last. It names at most two that may know. The session asks them for facts, decides itself what is said outside, and keeps internal things in. Open sessions come first, and of two that fit the one used last. Only if none of them fits, one closed within the last two weeks is named; it opens in the background and your screen stays as it is. If nobody knows, the session looks it up, and then asks you. All of this is compared on this Mac.
 
 Sessions start in the directory on-call was installed from. To use another project, run `shikigami lark oncall project ~/code/app`.
+
+## When on-call is not sure
+
+In a direct chat some things only you can say: a permission, your opinion, your plans. On-call does not leave the other person waiting. It sends a short line such as "Let me check and get back to you", and tells you in Lark what they want and why it left that to you. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+
+- If you go to the chat yourself, the matter is closed and nothing is sent for you.
+- Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
+- Between 23:00 and 8:00 the question waits for the morning.
+- When somebody seriously asks whether an AI is writing, or sends a picture, on-call says nothing and tells you.
 
 ## When a group's agent is gone
 

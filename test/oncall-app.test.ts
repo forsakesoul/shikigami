@@ -653,3 +653,20 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
   } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
 });
+
+test("a direct chat in which a session waits for an answer is in the list with that session, and can be stopped", async () => {
+  const watch = (id: string, owner: string, created: number, more: object = {}) => ({ id, chat: "oc_nora", as: "user", replies: [], owner, position: 1, created, expires: now + 3_600_000, p2p: true, ...more });
+  updateState(process.env, (x) => { x.watches.push(watch("om_1", "claude-b", now - 2_000) as never, watch("om_2", "claude-c", now - 1_000) as never); });
+  desk.set("name:oc_nora", { name: "Nora", at: now, by: "ou_me", session: "" });
+  expect(chat("oc_nora")).toMatchObject({ state: "covered", scope: "person", followed: true });
+  expect(desk.status().coverage.separate.find((c) => c.chat === "oc_nora")).toMatchObject({ party: false, by: "claude-c" });
+  // The one it was handed to counts, whoever wrote last.
+  updateState(process.env, (x) => { x.watches.push(watch("om_0", "claude-d", now - 9_000, { sole: { at: now - 9_000 } }) as never); });
+  expect(desk.status().coverage.separate.find((c) => c.chat === "oc_nora")).toMatchObject({ by: "claude-d" });
+  const left: string[][] = [];
+  desk.party = { members: () => [], transfer: () => false, leave: (c, owner) => { left.push([c, owner]); return true; } } as never;
+  const { ask: q } = await act("hold", { id: "oc_nora" });
+  expect(left).toEqual([]);
+  expect(await confirm(q!.question)).toMatchObject({ ok: {} });
+  expect(left).toEqual([["oc_nora", "claude-d"]]);
+});

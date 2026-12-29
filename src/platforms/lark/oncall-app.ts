@@ -537,7 +537,7 @@ export class AppSession {
     return p.exceptions?.[chat] ?? p.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target
       ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.app + " ") ? f.items : [])).find((t) => t.chat === chat);
   }
-  private member(d: Desk, chat: string) { return d.status().coverage.separate.find((x) => x.party && x.chat === chat); }
+  private member(d: Desk, chat: string) { const x = d.status().coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
   private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || chat; }
 
   /** What a wish means for the desks. */
@@ -607,10 +607,13 @@ export class AppSession {
     const name = this.nameOf(desk, chat);
     const one = (act: Act) => ({ parts: [{ desk, act }], name });
     if (member) {
+      const leave: Act = { do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" };
+      // Nothing to pause: the session only waits for an answer there. It stops waiting.
+      if (!member.party && (w.do === "hold" || w.do === "off")) return one(leave);
       switch (w.do) {
         case "cover": return one({ do: "unmute", chat, name });
         case "hold": return one({ do: "mute", chat, name });
-        case "leave": return one({ do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" });
+        case "leave": return one(leave);
         case "review": case "direct": return one({ do: "review", chat, on: w.do === "review" });
       }
     } else if (target) {
@@ -753,8 +756,9 @@ export class AppSession {
       out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
     };
     for (const x of v.separate) {
-      if (!x.party) continue;
-      const owner = x.owner ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
+      // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
+      if (!x.party && x.by === undefined) continue;
+      const owner = x.owner ?? x.by ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
       const closed = tab?.gone === true && live === undefined;
       const state = x.priority === "manual" && !stopped.has(x.chat) ? (p.excluded.includes(x.chat) ? "held" : "yours") : closed ? "stuck" : "covered";
       put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
@@ -819,7 +823,7 @@ export class AppSession {
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),

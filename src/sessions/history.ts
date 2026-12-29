@@ -328,6 +328,9 @@ export class History {
     return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined };
   }
 
+  /** When the user last typed something in it, in ms; 0 when the end of its transcript does not tell. */
+  typedAt(id: string, now = Date.now()): number { return this.doing(id, now) === undefined ? 0 : this.ends.get(id)?.got.now?.prompt?.at ?? 0; }
+
   pin(id: string, on: boolean): void { this.db.query(on ? "insert or ignore into pins values(?)" : "delete from pins where id=?").run(id); }
 
   /** How a running session was started, so that it can be started again the same way. */
