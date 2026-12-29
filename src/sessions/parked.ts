@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 /** `level`: how much it hurries, if the sender said so. */
 export interface Parked { channel: string; seq: number; from: string; at: number; body: string; level?: "decision" | "result" | "fyi" }
-/** The session: its whole id, and every other address it answered to, lower case. */
-export interface Whom { id: string; names: readonly string[] }
+/** The session: its whole id, and every other address it answered to, lower case. `leaving`: when it was told to end. */
+export interface Whom { id: string; names: readonly string[]; leaving?: number }
 
 /** A message that was accepted this long before the session closed may not have been read any more. */
 const BEFORE_MS = 2 * 60_000;
@@ -26,9 +26,10 @@ export function parkedIn(channel: string, text: string, whom: Whom, closed: numb
   const taken = new Set(rows.filter((r) => r.type === "receipt" && r.status === "accepted" && names.has(String(r.to).toLowerCase())).map((r) => r.seq));
   return rows.flatMap((r) => {
     const at = Date.parse(r.ts ?? "");
-    if (r.type !== undefined || typeof r.seq !== "number" || typeof r.body !== "string" || typeof r.from !== "string" || !(at >= closed - BEFORE_MS)) return [];
+    if (r.type !== undefined || typeof r.seq !== "number" || typeof r.body !== "string" || typeof r.from !== "string" || !(at >= Math.min(closed, whom.leaving ?? closed) - BEFORE_MS)) return [];
     // What ocs handed over just before it closed may have been lost with it. After that it can only have reached it open.
-    if (at < closed ? !taken.has(r.seq) : taken.has(r.seq) || at >= back) return [];
+    // On its way out it may have taken a message or not, and read it or not: only the conversation tells.
+    if (at < closed ? !taken.has(r.seq) && !(at >= (whom.leaving ?? closed)) : taken.has(r.seq) || at >= back) return [];
     const route = routes.find((x) => x.seq === r.seq);
     if (is(route?.from_identity) || names.has(r.from.toLowerCase())) return [];
     const level = rows.find((x) => x.type === "level" && x.seq === r.seq)?.level;
@@ -57,7 +58,7 @@ export function channels(home: string): Channel[] {
 }
 /** Everything that waits for the session, oldest first. `heard`: the end of its conversation; what is named there it has. */
 export function parked(all: readonly Channel[], whom: Whom, closed: number, heard: () => string, back = Infinity): Parked[] {
-  const found = all.filter((c) => c.changed >= closed - BEFORE_MS).flatMap((c) => { try { return parkedIn(c.name, readFileSync(c.path, "utf8"), whom, closed, back); } catch { return []; /* gone */ } });
+  const found = all.filter((c) => c.changed >= Math.min(closed, whom.leaving ?? closed) - BEFORE_MS).flatMap((c) => { try { return parkedIn(c.name, readFileSync(c.path, "utf8"), whom, closed, back); } catch { return []; /* gone */ } });
   if (found.length === 0) return found;
   const said = heard();
   return found.filter((m) => !said.includes(markOf(m))).sort((a, b) => a.at - b.at || a.seq - b.seq);

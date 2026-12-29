@@ -163,6 +163,44 @@ test("given something at the last moment it stays open, and nothing is left behi
   expect(readPuts(env).puts).toEqual([]);
 });
 
+test("one that ends late is put away all the same, and what came meanwhile reaches it", async () => {
+  runs(1);
+  const kill = deps.kill;
+  deps.kill = () => {}; // told to end, and it takes its time
+  expect(await keeper.put(U(1))).toBe("slow");
+  expect(put(1)).toMatchObject({ holder: 501, pid: 10 });
+  now += 300_000;
+  await keeper.look();
+  expect(procs[501]).toBeDefined();
+  expect(put(1)!.closed).toBeUndefined();
+  mail(1, "tab-7", "taken, not read", { receipt: true }); mail(1, "tab-8", "not taken");
+  deps.kill = kill; kill(10);
+  now += 1_000;
+  await keeper.look();
+  expect(entered()).toHaveLength(1);
+  now += 2_000;
+  await keeper.look(); await keeper.look();
+  expect(sent).toHaveLength(1);
+  for (const x of ["taken, not read", "not taken"]) expect(sent[0]![1]).toContain(x);
+  expect(readPuts(env).puts).toEqual([]);
+});
+
+test("told to end, only one that was given work since and goes on is left alone", async () => {
+  runs(1);
+  const kill = deps.kill;
+  deps.kill = () => {};
+  await keeper.put(U(1));
+  deps.kill = kill;
+  now += 5_000;
+  reg(10, 1, { promptedAt: now });
+  await keeper.look();
+  expect(put(1)).toBeDefined();
+  now += 70_000;
+  await keeper.look();
+  expect(readPuts(env).puts).toEqual([]);
+  expect(Object.keys(procs)).toEqual(["10"]);
+});
+
 test("a message opens it in its tab, and is handed over once, with its sender", async () => {
   runs(1);
   await keeper.put(U(1));

@@ -15,8 +15,11 @@ export interface Put {
   holder: number;
   /** The run of the Rex server: after a restart of Rex the tab is gone without the user having closed it. */
   server?: string;
-  /** When it began to close, and when its process was gone. */
-  began?: number; closed?: number;
+  /** When it began to close, when its process was told to end, and when that was gone. Once told it ends sooner or later,
+   * so from then on this record stays until the session is seen in use again. */
+  began?: number; leaving?: number; closed?: number;
+  /** Its process, and the shell it was started from, if any. */
+  pid?: number; shell?: number;
   /** Asked to open, and seen open. */
   opening?: number; back?: number;
   /** When its messages were handed over last, and how often. */

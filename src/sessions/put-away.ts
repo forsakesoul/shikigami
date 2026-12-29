@@ -34,29 +34,29 @@ const FYI_MS = 5 * MINUTE;
 const NOTE_BYTES = 3_500, BODY_BYTES = 2_800;
 
 /** Why a session stays open. */
-export type Why = "gone" | "busy" | "recent" | "place" | "options" | "pinned" | "timer" | "others" | "often" | "seen" | "typed" | "failed";
+export type Why = "gone" | "busy" | "recent" | "place" | "options" | "pinned" | "timer" | "others" | "often" | "seen" | "typed" | "slow" | "failed";
 interface Words { waits: string; twice: string; lost: string; title: string; stuck: (n: string) => string; unheard: (n: string, k: number) => string; on: (m: number) => string; off: (n: number) => string; is: (on: boolean, m: number, n: number) => string; done: (n: string) => string; usage: string; why: Record<Why, string> }
 const words: Record<Locale, Words> = {
   en: { waits: "Listening. Press Return to open.", twice: "This conversation is already open in another tab.", lost: "Its directory is gone.", title: "A session did not open",
     stuck: (n) => "“" + n + "” got a message and could not be opened again. The message is kept: open the session in its tab.", unheard: (n, k) => "“" + n + "” is open again, but " + k + " message(s) from other sessions did not reach it. They are still in ocs.",
     on: (m) => "On. A Claude session in Rex that has only waited for " + m + " minutes is closed and shown as listening. A message or Return in its tab opens it.", off: (n) => "Off." + (n > 0 ? " " + n + " still listening; a message or Return opens them." : ""),
     is: (on, m, n) => (on ? "On, after " + m + " minutes. " : "Off. ") + n + " listening.", done: (n) => "Listening now: " + n, usage: "shikigami put-away on [--after 90m] | off | status | now <id>",
-    why: { gone: "it is not open", busy: "it is working or waits for you", recent: "it was used a moment ago", place: "it does not run in a Rex tab of this Mac", options: "it cannot be started again the same way", pinned: "you pinned it", timer: "it may have a timer", others: "another session waits for it, or it waits for one", often: "messages come too often", seen: "its tab is in front", typed: "there may be text in it that was not sent", failed: "it did not work" } },
+    why: { gone: "it is not open", busy: "it is working or waits for you", recent: "it was used a moment ago", place: "it does not run in a Rex tab of this Mac", options: "it cannot be started again the same way", pinned: "you pinned it", timer: "it may have a timer", others: "another session waits for it, or it waits for one", often: "messages come too often", seen: "its tab is in front", typed: "there may be text in it that was not sent", slow: "it has not ended yet; it listens as soon as it has", failed: "it did not work" } },
   zh: { waits: "监听中，按回车打开", twice: "这个对话已经开在别的标签里。", lost: "它的目录不在了。", title: "有个会话没打开",
     stuck: (n) => "「" + n + "」来了消息，但没能重新打开。消息留着，请到它的标签里打开。", unheard: (n, k) => "「" + n + "」已经打开，但别的会话发来的 " + k + " 条消息没送到，还在 ocs 里。",
     on: (m) => "已打开。Rex 里的 Claude 会话只是等着、满 " + m + " 分钟，就先收起，显示「监听中」。来消息，或在它的标签里按回车，就会打开。", off: (n) => "已关掉。" + (n > 0 ? "还有 " + n + " 个在监听，来消息或按回车会打开。" : ""),
     is: (on, m, n) => (on ? "开着，闲 " + m + " 分钟后收起。" : "关着。") + n + " 个监听中。", done: (n) => "已收起，监听中：" + n, usage: "shikigami put-away on [--after 90m] | off | status | now <编号>",
-    why: { gone: "它没开着", busy: "它在干活，或在等你", recent: "刚用过", place: "它不在这台 Mac 的 Rex 标签里", options: "没法原样重开", pinned: "你置顶了它", timer: "它可能设了定时", others: "有别的会话在等它，或它在等别的会话", often: "消息太密", seen: "它的标签正开在前面", typed: "里面可能有没发出去的字", failed: "没有成功" } },
+    why: { gone: "它没开着", busy: "它在干活，或在等你", recent: "刚用过", place: "它不在这台 Mac 的 Rex 标签里", options: "没法原样重开", pinned: "你置顶了它", timer: "它可能设了定时", others: "有别的会话在等它，或它在等别的会话", often: "消息太密", seen: "它的标签正开在前面", typed: "里面可能有没发出去的字", slow: "它还没退出，退出后就开始监听", failed: "没有成功" } },
   ja: { waits: "メッセージ待ち。Return キーで開きます", twice: "この会話は別のタブで開いています。", lost: "ディレクトリがなくなっています。", title: "セッションを開けませんでした",
     stuck: (n) => "「" + n + "」にメッセージが届きましたが、開き直せませんでした。メッセージは残っています。タブから開いてください。", unheard: (n, k) => "「" + n + "」は開きましたが、ほかのセッションからの " + k + " 件が届いていません。ocs に残っています。",
     on: (m) => "オンにしました。Rex の Claude セッションは、待つだけの状態が " + m + " 分続くと閉じて「メッセージ待ち」になります。メッセージが届くか、タブで Return キーを押すと開きます。", off: (n) => "オフにしました。" + (n > 0 ? n + " 件はメッセージ待ちのままです。メッセージか Return キーで開きます。" : ""),
     is: (on, m, n) => (on ? "オン（" + m + " 分後）。" : "オフ。") + "メッセージ待ち " + n + " 件。", done: (n) => "メッセージ待ちにしました: " + n, usage: "shikigami put-away on [--after 90m] | off | status | now <ID>",
-    why: { gone: "開いていません", busy: "作業中か、あなたの返答待ちです", recent: "使ったばかりです", place: "この Mac の Rex のタブにありません", options: "同じ状態で起動し直せません", pinned: "固定されています", timer: "タイマーがあるかもしれません", others: "ほかのセッションとの待ち合わせがあります", often: "メッセージが多すぎます", seen: "タブが前面にあります", typed: "未送信の文字があるかもしれません", failed: "うまくいきませんでした" } },
+    why: { gone: "開いていません", busy: "作業中か、あなたの返答待ちです", recent: "使ったばかりです", place: "この Mac の Rex のタブにありません", options: "同じ状態で起動し直せません", pinned: "固定されています", timer: "タイマーがあるかもしれません", others: "ほかのセッションとの待ち合わせがあります", often: "メッセージが多すぎます", seen: "タブが前面にあります", typed: "未送信の文字があるかもしれません", slow: "まだ終了していません。終了するとメッセージ待ちになります", failed: "うまくいきませんでした" } },
   es: { waits: "A la escucha. Pulsa Intro para abrir.", twice: "Esta conversación ya está abierta en otra pestaña.", lost: "Su carpeta ya no está.", title: "Una sesión no se abrió",
     stuck: (n) => "«" + n + "» recibió un mensaje y no se pudo volver a abrir. El mensaje se conserva: abre la sesión en su pestaña.", unheard: (n, k) => "«" + n + "» está abierta, pero no le llegaron " + k + " mensaje(s) de otras sesiones. Siguen en ocs.",
     on: (m) => "Activado. Una sesión de Claude en Rex que solo espera durante " + m + " minutos se cierra y queda a la escucha. La abre un mensaje, o Intro en su pestaña.", off: (n) => "Desactivado." + (n > 0 ? " Quedan " + n + " a la escucha; las abre un mensaje o Intro." : ""),
     is: (on, m, n) => (on ? "Activado, tras " + m + " minutos. " : "Desactivado. ") + n + " a la escucha.", done: (n) => "A la escucha: " + n, usage: "shikigami put-away on [--after 90m] | off | status | now <id>",
-    why: { gone: "no está abierta", busy: "está trabajando o te espera", recent: "se acaba de usar", place: "no está en una pestaña de Rex de este Mac", options: "no se puede iniciar igual otra vez", pinned: "la fijaste", timer: "puede tener un temporizador", others: "otra sesión la espera, o ella espera a otra", often: "recibe mensajes muy seguidos", seen: "su pestaña está delante", typed: "puede tener texto sin enviar", failed: "no funcionó" } },
+    why: { gone: "no está abierta", busy: "está trabajando o te espera", recent: "se acaba de usar", place: "no está en una pestaña de Rex de este Mac", options: "no se puede iniciar igual otra vez", pinned: "la fijaste", timer: "puede tener un temporizador", others: "otra sesión la espera, o ella espera a otra", often: "recibe mensajes muy seguidos", seen: "su pestaña está delante", typed: "puede tener texto sin enviar", slow: "aún no ha terminado; quedará a la escucha en cuanto termine", failed: "no funcionó" } },
 };
 
 /** What Claude Code writes down about a session that runs. */
@@ -249,7 +249,7 @@ export class Keeper {
     if (entry === undefined || server === undefined) return "place";
     const names = [...new Set([addressOf(id), ...["id", "name", "workspaceAlias", "address"].flatMap((k) => (typeof entry[k] === "string" ? [(entry[k] as string).toLowerCase()] : []))])];
     const { pid: _pid, self: _self, status: _status, ...said } = entry, rested = Math.max(reg.statusUpdatedAt!, reg.promptedAt ?? 0);
-    const put: Put = { id, dir: start.cwd, title: past.title, names, entry: said, block: l.block, holder: 0, server, began: this.deps.now(), tries: 0 };
+    const put: Put = { id, dir: start.cwd, title: past.title, names, entry: said, block: l.block, holder: 0, server, began: this.deps.now(), pid: reg.pid, ...(direct || l.ppid === undefined ? {} : { shell: l.ppid }), tries: 0 };
     this.sessions.history.remember(id, start.cwd, start.args);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     writeFileSync(this.file(id), script(put, start.args, join(this.deps.roots.claude, "sessions"), this.deps.lang), { mode: 0o600 });
@@ -267,21 +267,26 @@ export class Keeper {
     // It may have been given something in the meantime.
     const again = this.regs().get(id);
     if (again?.status !== "idle" || again.statusUpdatedAt !== reg.statusUpdatedAt || again.promptedAt !== reg.promptedAt || (await this.screen(l.block, asked)) !== undefined) return undo();
+    // From here on it is on its way out, however long that takes: nothing is undone any more, look() goes on with it.
+    put.leaving = this.deps.now();
+    this.patch(id, { leaving: put.leaving });
     this.deps.kill(reg.pid);
     this.deps.wake(reg.pid); // one that another program suspended ends only once it goes on
-    for (let waited = 0; this.deps.alive(reg.pid); waited += 100) { if (waited >= EXIT_MS) return undo(); await this.deps.sleep(100); }
+    for (let waited = 0; this.deps.alive(reg.pid); waited += 100) { if (waited >= EXIT_MS) { this.deps.log(addressOf(id) + " has not ended yet"); return "slow"; } await this.deps.sleep(100); }
     put.closed = this.deps.now();
     this.patch(id, { closed: put.closed });
     this.deps.log("put away " + addressOf(id) + ", rested " + Math.round((put.closed - rested) / MINUTE) + " min, took " + (put.closed - began) + " ms");
-    if (direct) return undefined;
-    // Typed into a shell: only when that is back at its prompt, where it was.
+    return direct || (await this.seat(put)) ? undefined : "failed";
+  }
+  /** Puts the placeholder where a session started from a shell was: only when that is back at its prompt, where it was. */
+  private async seat(put: Put): Promise<boolean> {
     let back = false;
-    for (let i = 0; i < 25 && !back; i++) { await this.deps.sleep(200); const p = (await this.process(l.block))?.foreground; back = p !== undefined && p.pid === l.ppid && p.cwd === put.dir; }
-    if (back && (await this.deps.run("rex", "send", "-s", l.block, "--submit", "-b", l.block, " /bin/sh " + quote(this.file(id)))) !== null && (await this.holder(put))) return undefined;
-    this.deps.log("no prompt after " + addressOf(id) + ": opened again");
-    this.patch(id, { opening: this.deps.now() });
-    await this.sessions.open(id, false, true);
-    return "failed";
+    for (let i = 0; i < 25 && !back; i++) { await this.deps.sleep(200); const p = (await this.process(put.block))?.foreground; back = p !== undefined && p.pid === put.shell && p.cwd === put.dir; }
+    if (back && (await this.deps.run("rex", "send", "-s", put.block, "--submit", "-b", put.block, " /bin/sh " + quote(this.file(put.id)))) !== null && (await this.holder(put))) return true;
+    this.deps.log("no prompt after " + addressOf(put.id) + ": opened again");
+    this.patch(put.id, { opening: this.deps.now() });
+    await this.sessions.open(put.id, false, true);
+    return false;
   }
   /** Waits until the placeholder runs, and writes down where. */
   private async holder(put: Put): Promise<boolean> {
@@ -332,10 +337,17 @@ export class Keeper {
     for (const put of puts) {
       const reg = regs.get(put.id);
       if (put.closed === undefined) {
-        // On its way out, or the process that closed it ended meanwhile.
-        if (reg !== undefined) { if (now - (put.began ?? 0) > MINUTE) { await this.stop(put); this.drop(put); } continue; }
+        // Not told to end yet, by a process that ended itself: nothing has happened. Told to, it still ends, unless it was
+        // given work since and goes on with it.
+        if (reg !== undefined && (put.pid === undefined || reg.pid === put.pid)) {
+          const used = put.leaving === undefined || (reg.promptedAt ?? 0) > put.leaving;
+          if (used && now - (put.leaving ?? put.began ?? 0) > MINUTE) { await this.stop(put); this.drop(put); }
+          continue;
+        }
         put.closed = now;
         this.patch(put.id, { closed: now });
+        this.deps.log(addressOf(put.id) + " has ended");
+        if (put.shell !== undefined && put.holder === 0 && reg === undefined) { await this.seat(put); continue; }
       }
       if (reg !== undefined) { await this.settle(put, reg, now); continue; }
       if (put.back !== undefined) {
@@ -378,7 +390,7 @@ export class Keeper {
     const due = [...this.regs().values()].filter((r) => r.status === "idle" && now - since(r) >= state.after && !state.puts.some((p) => p.id === r.sessionId) && now >= (this.none.get(r.sessionId) ?? 0)).sort((a, b) => since(a) - since(b));
     for (const r of due) {
       const why = await this.put(r.sessionId);
-      if (why === undefined) return;
+      if (why === undefined || why === "slow") return;
       // Looked at again later. Once something went wrong, not for a long time.
       this.none.set(r.sessionId, now + (why === "failed" ? 6 * 60 : 5) * MINUTE);
       if (why === "failed") { this.deps.log(addressOf(r.sessionId) + " stays open"); return; }
