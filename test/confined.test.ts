@@ -43,6 +43,7 @@ cat "$FAKE_CODEX/says"
   chmodSync(join(root, "bin", "codex"), 0o755);
   writeFileSync(join(root, "home/.codex/config.toml"), 'model = "chosen-model"\nmodel_reasoning_effort = "high"\nsandbox_mode = "danger-full-access"\napproval_policy = "never"\nnotify = ["x"]\n[mcp_servers.prod]\ncommand = "x"\n[features]\nhooks = true\n');
   writeFileSync(join(root, "home/.codex/AGENTS.md"), "my rules");
+  writeFileSync(join(root, "home/.codex/auth.json"), '{"made":"up"}');
   Object.assign(process.env, { PATH: join(root, "bin") + delimiter + before.PATH, HOME: join(root, "home"), SHIKIGAMI_HOME: join(root, "shiki"), OCS_HOME: join(root, "ocs"), FAKE_CODEX: log, CODEX_EXEC_SERVER_URL: "http://elsewhere" });
   delete process.env.CODEX_HOME;
   says('{"reply":"ok"}');

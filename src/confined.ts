@@ -1,13 +1,16 @@
-// Runs of Codex on text that other people wrote: drafts, and what is learned from chats. They get the text and give back text.
+// Runs of an AI on text that other people wrote: drafts, and what is learned from chats. They get the text and give back text.
 // They have no shell, no network, no MCP servers, no hooks, no skills and none of the user's settings but the model and the
-// login, and start in an empty folder. A Codex that cannot be held to that is not started: there is no other way to run it.
+// login, and start in an empty folder. An AI that cannot be held to that is not started: there is no other way to run it.
+// Which AI it is: ai.ts. How the others than Codex are held to it: confined-others.ts.
 //
 // The user's own sessions, which are handed a chat on purpose, are not run from here.
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { aiFor, AI_NAME, placeOf, programOf, SERVED, type Ai } from "./ai.ts";
+import { OTHERS, type Other } from "./confined-others.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
@@ -23,15 +26,9 @@ const CHOSEN = ["model", "model_provider", "model_reasoning_effort", "model_verb
 const HARMLESS = new Set(["agent_message", "reasoning", "error", "todo_list"]), harmless = (i: { type?: string; tool?: unknown }) => HARMLESS.has(i.type ?? "") || (i.type === "tool_call" && i.tool === "send_message_to_user_async");
 
 export class NotStarted extends Error {
-  constructor(public trouble: RunTrouble) { super("Codex was not started: " + trouble); }
+  constructor(public trouble: RunTrouble) { super("The AI was not started: " + trouble); }
 }
 export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "start";
-
-export function codexPath(env: NodeJS.ProcessEnv): string | null {
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"])
-    if (dir !== "" && existsSync(join(dir, "codex"))) return join(dir, "codex");
-  return null;
-}
 
 /** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. */
 export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string } = {}): string[] | null {
@@ -52,7 +49,6 @@ export function chosen(text: string): string {
   return CHOSEN.filter((k) => c[k] !== undefined).map((k) => k + " = " + toml(c[k]) + "\n").join("") + (provider ? "model_providers = " + toml({ [c.model_provider]: provider }) + "\n" : "");
 }
 
-const placeOf = (env: NodeJS.ProcessEnv) => join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall");
 /** A folder of its own for Codex, since the user's holds more than settings: instructions, skills, hooks. The login stays
  * one and the same file: Codex renews it from time to time, and a copy would sign the user out. */
 export function ownHome(env: NodeJS.ProcessEnv): string {
@@ -105,25 +101,35 @@ const text = (file: string) => { try { return readFileSync(file, "utf8"); } catc
 const SCRIPT = 'd=$1; shift; ( sleep ' + LIFE_S + '; rm -f "$d/prompt"; kill -9 0 ) & "$@" <"$d/prompt" >"$d/out" 2>"$d/err"; c=$?; rm -f "$d/prompt"; echo $c >"$d/part"; mv "$d/part" "$d/code"; kill -9 0';
 
 /** Takes the commands of `ocs` that a draft needs and answers as it does: spawn, resume, status, result and cancel; and drop, which leaves nothing of a run that is over. */
-export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
+export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, pick: (env: NodeJS.ProcessEnv) => Ai | undefined = aiFor) {
   const dirOf = (id: string | undefined) => { if (id === undefined || !ID.test(id)) throw Error("No such run"); return join(placeOf(env()), "runs", id); };
+  /** Runs of an older shikigami do not say: they were Codex. */
+  const aiOf = (dir: string): Ai => { try { const x = JSON.parse(text(join(dir, "ai"))) as Ai; return x.id in AI_NAME ? x : { id: "codex" }; } catch { return { id: "codex" }; } };
   const look = (id: string) => {
     const dir = dirOf(id);
     if (!existsSync(join(dir, "pid"))) throw Error("No such run");
-    const base = { id, host: "codex", residual: false }, code = text(join(dir, "code")).trim();
+    const ai = aiOf(dir), other = ai.id === "codex" ? undefined : OTHERS[ai.id], base = { id, host: ai.id, residual: false }, code = text(join(dir, "code")).trim();
     if (existsSync(join(dir, "cancelled"))) return { ...base, state: "cancelled", cancel: 1 };
-    const told = readRun(text(join(dir, "out"))), good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
+    const told = other ? other.read(text(join(dir, "out"))) : readRun(text(join(dir, "out")));
+    // Those that keep no conversation themselves are told it again.
+    if (other && existsSync(join(dir, "talk"))) told.session = id;
+    const good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
     let runs = code === "" && Date.now() - statSync(join(dir, "pid")).mtimeMs < (LIFE_S + 60) * 1000;
     if (runs) try { process.kill(Number(text(join(dir, "pid"))), 0); } catch { runs = text(join(dir, "code")) !== ""; }
     if (runs) return { ...more, state: "running", ...(good ? { reply: told.reply } : {}) };
     if (good && code === "0") return { ...more, state: "ended", code: 0, reply: told.reply };
-    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : whyNot(told, text(join(dir, "err"))) };
+    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : "")) };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, ...how }: { session?: string; keep?: boolean; schema?: string }) => {
-    const e = env(), bin = codexPath(e), dir = dirOf(id);
-    if (bin === null) throw new NotStarted("start");
+  const start = (id: string, prompt: string, { schema, ...how }: { session?: string; from?: string; keep?: boolean; schema?: string }) => {
+    const e = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
+    // A conversation goes on with whom it was begun.
+    const ai = how.session ? aiOf(dirOf(how.from!)) : pick(e);
+    if (ai === undefined) throw new NotStarted("start");
+    if (ai.id !== "codex") return begin(id, dir, e, ai, OTHERS[ai.id], prompt, schema, how);
+    const bin = programOf("codex", e);
+    if (bin === null) throw new NotStarted("start");
     let args: string[] | null, own: NodeJS.ProcessEnv;
     try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
     if (args === null) throw new NotStarted("old");
@@ -133,12 +139,31 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
     writeFileSync(join(dir, "prompt"), prompt, { mode: 0o600 });
     if (schema) writeFileSync(join(dir, "schema.json"), schema, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
+    return go(id, dir, bin, args, own);
+  };
+  const go = (id: string, dir: string, bin: string, args: string[], own: NodeJS.ProcessEnv) => {
     const p = spawn("/bin/sh", ["-c", SCRIPT, "shikigami-run", dir, bin, ...args], { cwd: join(dir, "empty"), env: own, detached: true, stdio: "ignore" });
     p.on("error", () => {});
     if (p.pid === undefined) { rmSync(dir, { recursive: true, force: true }); throw new NotStarted("start"); }
     writeFileSync(join(dir, "pid"), String(p.pid), { mode: 0o600 });
     p.unref();
     return { id };
+  };
+  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean }) => {
+    const bin = SERVED[ai.id] ? "curl" : programOf(ai.id, e);
+    if (bin === null) throw new NotStarted("start");
+    let ready: ReturnType<Other["ready"]>;
+    try { ready = other.ready(bin, e, ai); } catch { throw new NotStarted("start"); }
+    if (ready === null) throw new NotStarted("old");
+    tidy(e);
+    mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
+    const before = how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "";
+    const all = before + prompt, asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
+    writeFileSync(join(dir, "ai"), JSON.stringify(ai), { mode: 0o600 });
+    if (how.keep || how.from) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
+    writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai) : asked, { mode: 0o600 });
+    for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
+    return go(id, dir, bin, ready.args, ready.env);
   };
   return (...args: string[]): any => {
     const [op, first] = args, end = args.indexOf("--"), flag = (f: string) => { const i = args.indexOf(f); return i >= 0 && i < end ? args[i + 1] : undefined; };
@@ -158,7 +183,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env) {
     if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep"), ...(schema ? { schema } : {}) });
     const before = look(first!);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
-    return start(id, prompt, { session: before.session as string });
+    return start(id, prompt, { session: before.session as string, from: first! });
   };
 }
 /** Texts of others are kept no longer than they are needed. */

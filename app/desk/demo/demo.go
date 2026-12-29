@@ -156,6 +156,10 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	}
 	c.Douyin = cloneSite(c.Douyin)
 	c.Net, c.Dates = cloneNet(c.Net), cloneDates(c.Dates)
+	if c.AI != nil {
+		x := *c.AI
+		c.AI = &x
+	}
 	if c.Notify != nil {
 		n := *c.Notify
 		c.Notify = &n
@@ -501,6 +505,13 @@ func (d *Service) apply(a desk.Action) error {
 		s.Rules = append(s.Rules, desk.TagRule{Tag: a.Tag, Rule: a.Rule})
 	case desk.Right, desk.Wrong:
 		return d.judge(a.ID, a.Do == desk.Right)
+	case desk.LookAI:
+	case desk.UseAI:
+		x, ok := s.AI.Of(a.ID)
+		if !ok || !x.Ready {
+			return errGone
+		}
+		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen = x.ID, x.Name, a.Text, true
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
 	case desk.ReadNow:
