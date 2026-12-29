@@ -23,10 +23,11 @@ const OPEN_MS = 10 * 60_000;
 const KEEP = 20;
 
 /** How a session reads the recent messages of a chat. */
-const READ: Record<ChatApp, (chat: string) => string> = {
+const READ: Record<ChatApp, (chat: string, self: string) => string> = {
   lark: (chat) => "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions",
   wechat: (chat) => "wechat-use history " + chat + " --brief --full --strip-xml --no-images -n 30",
   dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
+  slack: (chat, self) => self + " slack read " + chat,
 };
 /** Where a session can read the pictures of a chat. The commands of the others give their names only. */
 const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false };
@@ -35,7 +36,7 @@ const LATER: Record<ChatApp, boolean> = { lark: true, wechat: true, dingtalk: fa
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false): string {
   const say = self + " " + app + " oncall say " + chat + " '<text>'";
   const wish = self + " " + app + " oncall note " + chat + " '<text>'";
-  const read = READ[app](chat);
+  const read = READ[app](chat, self);
   if (app === "wechat" && chat.endsWith("@chatroom")) return groupPrompt(chat, name, lang, self, read);
   if (promptLocale(lang) === "zh")
     return `用户刚把${APPS[app].zh}里和「${name}」的聊天（${chat}）交给你。这个会话由用户直接看着，用中文，说人话，写短。
