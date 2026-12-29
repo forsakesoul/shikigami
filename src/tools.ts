@@ -50,7 +50,8 @@ export interface ToolDeps {
   use: (ms: number) => CliRun | null;
   /** Installs use itself, or a newer one. */
   bring: () => Promise<boolean>;
-  get: (file: string) => Promise<Obj | null>;
+  /** A published file, of the family or of one tool. */
+  get: (file: string, repo?: string) => Promise<Obj | null>;
   /** Fetches the short clip of a tool once, and says where it is kept. */
   film: (id: string, url: string) => Promise<string | null>;
   /** Shows the page of the store with the Chrome extension. */
@@ -75,7 +76,7 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
         return (await runner("/bin/sh", 180_000)([join(dir, "install-use.sh")])).code === 0 && usePath(env) !== null;
       } catch { return false; } finally { rmSync(dir, { recursive: true, force: true }); }
     },
-    get: async (file) => { try { const r = await fetch(RAW + file, { signal: AbortSignal.timeout(20_000) }); return r.ok ? json(await r.text()) : null; } catch { return null; } },
+    get: async (file, repo = "plugins") => { try { const r = await fetch(RAW.replace("/plugins/", "/" + repo + "/") + file, { signal: AbortSignal.timeout(20_000) }); return r.ok ? json(await r.text()) : null; } catch { return null; } },
     film: async (id, url) => {
       const at = join(cacheDir(env), "films", id + "-" + Bun.hash(url).toString(36) + ".gif");
       if (existsSync(at)) return at;
@@ -289,7 +290,10 @@ export class Tools {
 
   /** The longer page of a tool, and then its clip: only once somebody opens it, and only from the tool's own repository. */
   private async readPage(id: string): Promise<void> {
-    const { out } = await this.say(["catalog", id, "--json"], 60_000), p = list(out?.tools)[0]?.page, page = isObject(p) ? p : {}, url = str(isObject(page.clip) ? page.clip.url : "");
+    const { out } = await this.say(["catalog", id, "--json"], 60_000), one = list(out?.tools)[0];
+    // Without use, or with an old one, the page is read where the tool publishes it: this is when it is needed most.
+    const repo = str(this.shown.find((t) => t.name === id)?.source).slice(HOME.length) || id;
+    const p = one ? one.page : /^[\w-]+$/.test(repo) ? await this.deps.get("use-page.json", repo) : null, page = isObject(p) ? p : {}, url = str(isObject(page.clip) ? page.clip.url : "");
     this.pages.set(id, page); this.changed();
     const film = url.startsWith(HOME + id + "/") || url.startsWith("https://raw.githubusercontent.com/leeguooooo/" + id + "/") ? await this.deps.film(id, url) : null;
     if (film) { this.pages.set(id, { ...page, film }); this.changed(); }

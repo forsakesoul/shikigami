@@ -26,7 +26,7 @@ beforeEach(() => {
       return answer(code, { ok: code === 0 });
     }),
     bring: async () => { ran.push(["bring"]); has = listed = true; return true; },
-    get: async (f) => (f === "showcase.json" ? { groups: [], tools: [tool("chrome-use"), tool("--evil"), tool("other-use", { source: "https://example.com/x" })] } : { plugins: [{ name: "chrome-use", version: "3.0.0" }] }),
+    get: async (f, repo) => (f === "use-page.json" ? { tries: [{ say: four("From " + repo) }] } : f === "showcase.json" ? { groups: [], tools: [tool("chrome-use"), tool("--evil"), tool("other-use", { source: "https://example.com/x" })] } : { plugins: [{ name: "chrome-use", version: "3.0.0" }] }),
     film: async (id) => "/films/" + id + ".gif",
     extension: async () => { ran.push(["extension"]); step = undefined; return true; },
     start: async (title, task) => { started.push(title + "|" + task); return "claude-1a2b3c4d"; },
@@ -150,6 +150,15 @@ test("a clip comes only from the tool's own repository, once its page is opened"
   clip = "https://example.com/demo.gif";
   await act("tl-look", "wechat-use");
   expect(item("wechat-use").page.film).toBeUndefined();
+});
+
+test("without use, or with an old one, the page comes from the tool's own repository", async () => {
+  for (const gone of [() => { has = false; }, () => { has = true; listed = false; }]) {
+    gone();
+    t = new Tools(deps, () => ({}));
+    await act("tl-list"); await act("tl-look", "chrome-use");
+    expect(item("chrome-use").page.tries[0].say).toBe("From chrome-use");
+  }
 });
 
 const kept = (over: object, env: Record<string, string>) => {
