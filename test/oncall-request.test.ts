@@ -86,17 +86,17 @@ test("a reminder after the request is left to the user too, until they write the
   expect(room().status).toBe("handoff");
   const r = room();
   desk.set("room:oc_lin", { ...r, spoke: { ...r.spoke!, at: Date.now() - 10 * 60_000 } });
-  answer = { reply: "在的", why: "", decide: false };
-  await hears(msg("在吗"));
-  expect(sent).toEqual(["在的"]);
+  answer = { reply: "Yes, I am here", why: "", decide: false };
+  await hears(msg("Are you there?"));
+  expect(sent).toEqual(["Yes, I am here"]);
 });
 
 test("a day later the chat goes on", async () => {
   await hears(msg("[AI 代发] " + ASK));
   desk.set("room:oc_lin", { ...room(), request: Date.now() - 25 * 3_600_000 });
-  answer = { reply: "在的", why: "", decide: false };
-  await hears(msg("在吗"));
-  expect(sent).toEqual(["在的"]);
+  answer = { reply: "Yes, I am here", why: "", decide: false };
+  await hears(msg("Are you there?"));
+  expect(sent).toEqual(["Yes, I am here"]);
 });
 
 test("the user's word on something earlier does not become the answer", async () => {
