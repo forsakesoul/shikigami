@@ -22,22 +22,14 @@ export function terms(text: string): Set<string> {
   return out;
 }
 
-type One = { p: Past; name: Set<string>; work: Set<string> };
-/** Best first; of two that fit as well, the one used last. A word that many sessions share tells nothing. */
-function best(about: Set<string>, list: One[]): Past[] {
-  const count = new Map<string, number>();
-  for (const o of list) for (const x of about) if (o.name.has(x) || o.work.has(x)) count.set(x, (count.get(x) ?? 0) + 1);
-  const many = Math.max(2, list.length / 3);
-  return list.map((o) => {
-    let score = 0;
-    for (const x of about) {
-      const n = count.get(x) ?? 0;
-      if (n === 0 || n > many) continue;
-      if (o.name.has(x)) score += n === 1 || !/^\p{Script=Han}/u.test(x) ? 3 : 2;
-      else if (o.work.has(x)) score += 1;
-    }
-    return { p: o.p, score };
-  }).filter((x) => x.score >= ENOUGH).sort((a, b) => b.score - a.score || b.p.last - a.p.last).map((x) => x.p);
+type One = { p: Past; project: Set<string>; name: Set<string>; work: Set<string> };
+const place = (p: Past): string => (p.dir === "" || p.dir === homedir() ? "" : projectOf(p.dir).name);
+/** Best first; of two that fit as well, the one used last. `spread`: in how many projects a word is in the name of a
+ * session. One that comes up in many of them, such as "reply", tells little about the subject. */
+function best(about: Set<string>, list: One[], spread: ReadonlyMap<string, number>): Past[] {
+  const weight = (x: string) => { const n = spread.get(x) ?? 0; return n <= 4 ? 1 : n <= 8 ? 0.5 : 0.2; };
+  return list.map((o) => ({ p: o.p, score: [...about].reduce((sum, x) => sum + (o.project.has(x) ? 3 : (o.name.has(x) ? 3 : o.work.has(x) ? 1 : 0) * weight(x)), 0) }))
+    .filter((x) => x.score >= ENOUGH).sort((a, b) => b.score - a.score || b.p.last - a.p.last).map((x) => x.p);
 }
 
 /** Sessions that may know about it, at most two: open ones first, else the closed one that fits best. `skip`: IDs. */
@@ -45,16 +37,19 @@ export async function knowers(about: string, skip: readonly string[] = [], deps:
   const words = terms(about);
   if (words.size === 0) return [];
   await sessions.tabs();
-  const { history } = sessions, live = running(deps), now = deps.now(), home = homedir();
-  const one = (p: Past, work: string): One => ({ p, name: terms(p.title + " " + (p.dir === "" || p.dir === home ? "" : projectOf(p.dir).name)), work: terms(work) });
+  const { history } = sessions, live = running(deps), now = deps.now();
+  const one = (p: Past, work: string): One => ({ p, project: terms(place(p)), name: terms(p.title + " " + place(p)), work: terms(work) });
   const say = (p: Past, closed: boolean): Knower => ({ address: p.agent + "-" + p.id.slice(0, 8), title: redact(p.title).text, ...(closed ? { closed: true as const } : {}) });
   const ok = (p: Past) => (p.worth || p.pinned) && !skip.includes(p.id);
-  const open = live.flatMap((l) => { const d = history.doing(l.id, now), p = history.find(l.id)[0]; return p && ok(p) ? [one(p, d?.text ?? "")] : []; });
-  const found = best(words, open).slice(0, SOME);
-  if (found.length > 0) return found.map((p) => say(p, false));
   history.glance();
-  const closed = history.list().filter((p) => ok(p) && now - p.last < RECENT_MS && !live.some((l) => l.id === p.id)).slice(0, CLOSED);
-  return best(words, closed.map((p) => one(p, ""))).slice(0, 1).map((p) => say(p, true));
+  const past = history.list().filter((p) => p.worth || p.pinned), where = new Map<string, Set<string>>();
+  for (const p of past) for (const x of terms(p.title + " " + place(p))) if (words.has(x)) where.set(x, (where.get(x) ?? new Set()).add(place(p)));
+  const spread = new Map([...where].map(([x, s]) => [x, s.size]));
+  const open = live.flatMap((l) => { const d = history.doing(l.id, now), p = history.find(l.id)[0]; return p && ok(p) ? [one(p, d?.text ?? "")] : []; });
+  const found = best(words, open, spread).slice(0, SOME);
+  if (found.length > 0) return found.map((p) => say(p, false));
+  const closed = past.filter((p) => ok(p) && now - p.last < RECENT_MS && !live.some((l) => l.id === p.id)).slice(0, CLOSED);
+  return best(words, closed.map((p) => one(p, "")), spread).slice(0, 1).map((p) => say(p, true));
 }
 
 /** The Rex pane the user typed in last: a tab opened beside it is in the window they look at. Rex itself does not say

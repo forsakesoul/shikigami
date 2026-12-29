@@ -664,7 +664,7 @@ test("a direct chat in which a session waits for an answer is in the list with t
   updateState(process.env, (x) => { x.watches.push(watch("om_0", "claude-d", now - 9_000, { sole: { at: now - 9_000 } }) as never); });
   expect(desk.status().coverage.separate.find((c) => c.chat === "oc_nora")).toMatchObject({ by: "claude-d" });
   const left: string[][] = [];
-  desk.party = { members: () => [], transfer: () => false, leave: (c, owner) => { left.push([c, owner]); return true; } } as never;
+  desk.party = { members: () => [], transfer: () => false, leave: (c: string, owner: string) => { left.push([c, owner]); return true; } } as never;
   const { ask: q } = await act("hold", { id: "oc_nora" });
   expect(left).toEqual([]);
   expect(await confirm(q!.question)).toMatchObject({ ok: {} });
