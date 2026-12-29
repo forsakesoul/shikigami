@@ -8,7 +8,8 @@ else if (args[0] === "_middle") { child("_stay").unref(); setTimeout(() => proce
 else if (args.includes("--help")) console.log(["--safe-mode", "--tools <tools...>", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome", "--output-format <f>"].map((f) => "  " + f).join("\n"));
 else if (args[0] === "auth") console.log('{"loggedIn":true}');
 else {
-  const said = readFileSync(0, "utf8"), slow = said.includes("take your time");
+  // A conversation that goes on brings its earlier messages along.
+  const all = readFileSync(0, "utf8"), said = all.slice(all.lastIndexOf("messages to answer follow")), slow = said.includes("take your time");
   appendFileSync(join(dirname(process.execPath), "state", "drafts"), (slow ? "slow" : "quick") + "\n");
   child("_stay").unref(); child("_middle").unref();
   await Bun.sleep(slow ? 10_000 : 1_500);
