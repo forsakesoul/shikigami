@@ -1,6 +1,7 @@
 // One yes for a kind of work: for some hours, the named sessions do what the scope says without asking, as long as it
 // can be undone, and note it first. The user gets a summary twice a day and can end it at any time. Nothing here can
 // check what a session really does; the scope, the notes and the undo are what the user has.
+import { ME } from "./card.ts";
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
@@ -16,19 +17,19 @@ const KEEP_MS = 14 * 86_400_000, SLOTS = [9, 21], MOST = 40, LEFT = 20;
 
 const all = (desk: Desk): Mandate[] => (desk.db.query("select v from local where k like 'mandate:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Mandate).sort((a, b) => a.at - b.at);
 const save = (desk: Desk, m: Mandate) => desk.set("mandate:" + m.id, m);
-export const active = (desk: Desk, at = Date.now()): Mandate[] => all(desk).filter((m) => !m.ended && m.until > at && m.by === desk.plan()?.owner);
+export const active = (desk: Desk, at = Date.now()): Mandate[] => all(desk).filter((m) => !m.ended && m.until > at && (m.by === desk.me() || m.by === ME));
 /** Those that a session works under. */
 export const covers = (desk: Desk, session: string, at = Date.now()): Mandate[] => active(desk, at).filter((m) => m.id === FREE || m.owner === session || m.with.includes(session));
 export const isFree = (desk: Desk, at = Date.now()): boolean => active(desk, at).some((m) => m.id === FREE);
 export function setFree(desk: Desk, on: boolean, at = Date.now()): void {
   if (!on) { end(desk, FREE, at); return; }
   if (isFree(desk, at)) return;
-  save(desk, { id: FREE, owner: "*", with: [], text: "", by: desk.plan().owner, at, until: FOREVER, did: desk.get<Mandate | null>("mandate:" + FREE)?.did ?? [] });
+  save(desk, { id: FREE, owner: "*", with: [], text: "", by: desk.me(), at, until: FOREVER, did: desk.get<Mandate | null>("mandate:" + FREE)?.did ?? [] });
 }
 
 /** The user said yes. */
 export function grant(desk: Desk, a: { id: string; owner: string; text: string }, o: { hours: number; with: string[] }, at: number): void {
-  save(desk, { id: a.id, owner: a.owner, with: o.with, text: a.text, by: desk.plan().owner, at, until: at + o.hours * 3_600_000, did: [] });
+  save(desk, { id: a.id, owner: a.owner, with: o.with, text: a.text, by: desk.me(), at, until: at + o.hours * 3_600_000, did: [] });
 }
 export function end(desk: Desk, id: string, at = Date.now()): boolean {
   return desk.db.transaction(() => {
@@ -92,10 +93,11 @@ const short = (x: string) => { const line = x.replace(/\s+/g, " "); return line.
 export type Left = { id: string; owner: string; at: number; text: string; final?: string };
 /** Tells the user what was done and what was left, twice a day and only if there is something. The message, if one went out. */
 export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Promise<{ message: string; left: Left[] } | undefined> {
-  const from = slot(at), due = all(desk).filter((m) => m.did.some((d) => !d.told && d.at < from)), l = localeOf(desk.get("locale")), w = mandateWords[l], me = desk.plan()?.owner;
+  const from = slot(at), due = all(desk).filter((m) => m.did.some((d) => !d.told && d.at < from)), l = localeOf(desk.get("locale")), w = mandateWords[l];
   for (const m of all(desk)) if (at - m.until > KEEP_MS) desk.db.run("delete from local where k=?", ["mandate:" + m.id]);
   const left = open.filter((a) => a.at < from).slice(0, LEFT);
-  if ((due.length === 0 && left.length === 0) || !me || at - (desk.get<number>("digest-tried") ?? 0) < 10 * 60_000 || desk.api.identity() !== me) return;
+  // What was left undone has a notification of its own on the Mac.
+  if ((due.length === 0 && (left.length === 0 || !desk.plan())) || !desk.isSetUp() || at - (desk.get<number>("digest-tried") ?? 0) < 10 * 60_000 || !desk.isMe()) return;
   desk.set("digest-tried", at); // a send that failed may have arrived
   const items = due.flatMap((m) => m.did.filter((d) => !d.told && d.at < from)), lines = items.length > 0 ? [w.digest(items.length)] : [];
   for (const by of new Set(items.map((d) => d.by))) {
@@ -110,7 +112,7 @@ export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Pr
   }
   if (items.length > 0 && active(desk, at).length > 0) lines.push("", w.foot);
   // In Lark wherever the user is: they answer it there. The Mac only mentions it.
-  const message = await toSelf(desk, lines.join("\n"));
+  const message = desk.plan() ? await toSelf(desk, lines.join("\n")) : undefined;
   if (message !== undefined) desk.set("digest-message", message);
   await tell(desk, lines[0]!, { id: "digest", tier: "fyi", title: "Shikigami", body: lines[0]!, open: { page: "home" } }, at);
   desk.db.transaction(() => {
