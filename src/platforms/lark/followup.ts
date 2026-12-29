@@ -408,7 +408,7 @@ const late = (f: Followup, at: number) => at - Math.max(f.due, f.go ?? 0) > LATE
 /** One look at everything that is due or waits for an answer. `main`: the Lark desk, where the user is told and asked. */
 export async function followups(main: Desk, desk: Desk = main, at = Date.now()): Promise<void> {
   const list = all(desk), ref = desk.app + ":";
-  if (list.length === 0 || !desk.plan() || !main.plan()) return;
+  if (list.length === 0 || !desk.plan() || !main.isSetUp()) return;
   for (const f of list) if (!open(f) && at - (f.ended ?? 0) > KEEP) desk.db.run("delete from local where k=?", ["follow:" + f.id]);
   // A request whose follow-up was cancelled or moved needs no answer any more.
   for (const a of asks(main)) if (a.state === "open" && a.follow?.startsWith(ref) && desk.get<Followup | null>("follow:" + a.follow.slice(ref.length))?.askId !== a.id && at - a.at > MIN / 2) main.set("ask:" + a.id, { ...a, state: "expired", decided: at });

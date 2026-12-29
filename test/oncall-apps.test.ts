@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CHAT_APPS, chatApp } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { followApps, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
+import { followApps, standings, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
 import { everythingPaused } from "../src/platforms/paused.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -25,14 +25,14 @@ beforeEach(() => {
 afterEach(() => { main.db.close(); side.db.close(); });
 
 test("an app whose program is missing is left out; the others stand beside the main desk", () => {
-  expect(withApps(main, { a: () => null, b: () => side as SideDesk })).toBe(main);
+  expect(withApps(main, { a: { make: () => null }, b: { make: () => side as SideDesk } })).toBe(main);
   expect(main.others).toEqual([side]);
   expect(side.main).toBe(main);
 });
 
 test("the service follows every app beside it", async () => {
   side.follow = async (m) => { side.followed.push(m); };
-  withApps(main, { b: () => side as SideDesk });
+  withApps(main, { b: { make: () => side as SideDesk } });
   followApps(main);
   expect(side.followed).toEqual([main]);
 });
@@ -79,4 +79,14 @@ test("paused in one app is paused for those without on-call; an unknown app coun
   expect(everythingPaused(env)).toBeTrue();
   expect([chatApp("wechat"), chatApp("lark"), chatApp("telegram"), chatApp(undefined)]).toEqual(["wechat", "lark", "lark", "lark"]);
   expect(CHAT_APPS).toEqual(["lark", "wechat"]);
+});
+
+test("where each app stands: waiting for an approval is told apart, and what is unclear keeps the last answer", async () => {
+  main.others.push(side);
+  let lark = async (): Promise<{ state: "signin" }> => ({ state: "signin" });
+  const ask = { lark: () => lark(), wechat: async () => ({ state: "approval" as const, how: "An administrator has to allow it" }) };
+  expect(await standings(main, ask)).toEqual([{ app: "lark", connected: false, state: "signin" }, { app: "wechat", connected: false, state: "approval", how: "An administrator has to allow it" }]);
+  lark = async () => { throw Error("timeout"); };
+  expect((await standings(main, ask))[0]).toEqual({ app: "lark", connected: false, state: "signin", unclear: true } as never);
+  expect(await standings(main, { other: async () => { throw Error("timeout"); } })).toEqual([{ app: "other", connected: false, state: "unclear" }]);
 });

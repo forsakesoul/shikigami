@@ -1,4 +1,5 @@
 import { conversationBrief } from "../../conversation-brief.ts";
+import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent } from "../../auto-update.ts";
 import { setup } from "./oncall-setup.ts";
@@ -375,6 +376,27 @@ export class Desk {
   plan(): Plan {
     return this.get<Plan>("plan")!;
   }
+  /** On-call is set up here, with this desk's app or, for the main desk, without Lark. */
+  isSetUp(): boolean { return !!this.plan() || typeof this.get("prepared") === "number"; }
+  /** Who the user is on this desk: their login, or this Mac's own user where Lark was never connected. */
+  me(): string { return this.plan()?.owner ?? ME; }
+  /** Whoever is signed in is the user. Without Lark there is nobody to compare, and Lark is not asked. */
+  isMe(): boolean { return !this.plan() || this.api.identity() === this.plan().owner; }
+  /** Sets the service up without any account. What is there already stays as it is. */
+  prepare(): void {
+    if (this.isSetUp()) return;
+    this.db.transaction(() => {
+      if (!this.get("generation")) this.set("generation", randomUUID());
+      this.set("prepared", now());
+      this.event("", "configured");
+    }).immediate();
+  }
+  /** Ends all coverage of every app, before the service is removed. */
+  async standDown(): Promise<void> {
+    if (this.plan()) return void (await this.command("off"));
+    for (const other of this.others) if (other.plan()) other.applySelection(other.plan(), "stop");
+    this.set("prepared", null);
+  }
   status() {
     const p = this.plan(),
       beat = this.get<number>("heartbeat") || 0;
@@ -414,9 +436,9 @@ export class Desk {
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
-      mandates: this.plan() ? given(this) : [],
-      free: this.plan() ? freeHand(this) : null,
-      reads: this.plan() ? standing(this) : [],
+      mandates: this.isSetUp() ? given(this) : [],
+      free: this.isSetUp() ? freeHand(this) : null,
+      reads: this.isSetUp() ? standing(this) : [],
       delegates: this.app === "lark" && this.plan() ? settings(this).map((s) => ({ ...s, ...(s.scope.kind === "group" && !s.scope.direct ? { counts: ONLY } : {}) })) : [],
       wishes: this.app === "lark" && this.plan() ? wishes(this) : [],
       writing: rooms.filter((r) => r.run && r.status === "drafting").map((r) => r.run!),
@@ -512,12 +534,15 @@ export class Desk {
         drill,
       );
     }
+    const first = !this.plan();
     this.db
       .transaction(() => {
         for (const r of this.rooms())
           if (r.run) this.set("cancel:" + r.run, true);
+        // Lark joins the other apps: what they have to tell is told, now to the user's Lark account as well.
+        if (first) for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) this.set(k, { ...JSON.parse(v), owner });
         this.db.exec(
-          "delete from local where k like 'room:%' or k like 'alert:%'",
+          "delete from local where k like 'room:%'" + (first ? "" : " or k like 'alert:%'"),
         );
         this.set("generation", randomUUID());
         this.set("plan", {
@@ -717,7 +742,7 @@ export class Desk {
     if (!row) return;
     const a = JSON.parse(row.v);
     const lang = localeOf(this.get("locale"));
-    if (a.owner !== this.plan()?.owner) return;
+    if (a.owner !== this.me()) return;
     if (await this.settled(row.k.slice(6), a)) {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
@@ -1644,6 +1669,12 @@ export class Desk {
   async tick() {
     this.progress.at("login");
     const p = this.plan();
+    // Lark was never connected. A sign-in that ran out has a plan, and is a fault.
+    if (!p && this.app === "lark" && this.isSetUp()) {
+      this.set("lastPoll", now());
+      this.set("error", null);
+      return;
+    }
     if (!p || !this.signedIn())
       throw Error(APPS[this.app].en + " login changed");
     this.api.owner = p.owner;
@@ -1768,6 +1799,14 @@ export class Desk {
   }
   /** One look at what the user wants: commands, menus, requests. */
   async attend() {
+    if (!this.plan() && this.isSetUp()) {
+      await this.alerts();
+      this.settleNotices();
+      await pollAsks(this);
+      await answers(this);
+      for (const desk of this.others) settleReleases(this, desk);
+      return;
+    }
     if (!this.signedIn()) throw Error("Lark login changed");
     this.api.owner = this.plan().owner;
     await this.control();

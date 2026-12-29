@@ -8,6 +8,7 @@ import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
 import { selfCommand } from "../../idle.ts";
 import { canWait, dmWake } from "../../wake.ts";
 import { verdict } from "./verdict.ts";
+import { ME } from "./card.ts";
 import { textHash } from "./sent-log.ts";
 import { postponed } from "./oncall-later.ts";
 import { alive, asleep, choice, gist, noticeOf, plain, raise, reached, startApp, tell, toSelf } from "./notify.ts";
@@ -104,7 +105,7 @@ export const WIDEN = "SHAKE";
 type Reads = { owner: string; by: string; at: number; until: number };
 const reads = (desk: Desk, owner: string, at: number): Reads | undefined => {
   const r = desk.get<Reads | null>("reads:" + owner);
-  return r && r.until > at && r.by === desk.plan()?.owner ? r : undefined;
+  return r && r.until > at && (r.by === desk.me() || r.by === ME) ? r : undefined;
 };
 /** What the tab shows of them, with what each did since. */
 export function standing(desk: Desk, at = Date.now()): { owner: string; until: number; count: number; last: { at: number; text: string }[] }[] {
@@ -170,7 +171,7 @@ export const stands = (desk: Desk, owner: string, about: About, at: number): boo
 export async function ask(desk: Desk, owner: string, text: string, at = Date.now(), to?: Ask["message_for"], about: About = {}): Promise<Ask> {
   const p = about.phone && phoneWords[lang(desk)], body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
   if (body === "" || body.length > (to || about.follow || about.reply ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
-  if (!desk.plan()) throw Error("On-call is not set up: ask the user in this session");
+  if (!desk.isSetUp()) throw Error("On-call is not set up: ask the user in this session");
   const same = openAsks(desk).find((a) => a.owner === owner && a.text === body && a.follow === about.follow);
   if (same) return same;
   const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}) };
@@ -242,11 +243,12 @@ async function showLeft(desk: Desk, at: number): Promise<void> {
 /** Sends to Lark what nobody answered at the Mac. No second notification. */
 async function sendLate(desk: Desk, at: number): Promise<void> {
   const missed = (a: Ask) => a.lark!.tries === undefined && noticeOf(desk, "ask:" + a.id) !== undefined && reached(desk, "ask:" + a.id, at) === "failed";
-  const me = desk.plan().owner, late = openAsks(desk).filter((x) => x.lark !== undefined && (x.lark.at <= at || missed(x)));
+  const late = openAsks(desk).filter((x) => x.lark !== undefined && (x.lark.at <= at || missed(x)));
   // By now it is night: it comes with the list in the morning, like all that can wait.
   const wait = asleep(at, desk) ? late.filter((a) => listed(a) || a.widen !== undefined) : [], go = late.filter((a) => !wait.includes(a) && !(a.reply && asleep(at, desk))), some = go.filter(listed).slice(0, LISTED);
   for (const a of wait) change(desk, a.id, (now) => ({ ...now, lark: undefined, widen: undefined, pooled: true }));
-  if (go.length === 0 || desk.api.identity() !== me) return;
+  if (go.length === 0 || !desk.isMe()) return;
+  if (!desk.plan()) return showFirst(desk, go.map((a) => a.id), at); // put off for the night, and there is no Lark
   const tried = (a: Ask) => { const lark = a.lark!, tries = (lark.tries ?? 0) + 1; return change(desk, a.id, (now) => ({ ...now, lark: { ...lark, at: at + AGAIN_MS, tries } })) ? tries : undefined; };
   const stop = (a: Ask, tries: number) => { if (tries >= LARK_TRIES) change(desk, a.id, (now) => ({ ...now, lark: undefined })); }; // the tab shows it
   // The same key again after a failure or a restart: Lark does not show it twice.
@@ -307,8 +309,8 @@ const pool: Record<Locale, { title: (n: number) => string; how: string; part: (n
 };
 /** Lists what waits in one message, with what an earlier one showed and nobody answered. */
 async function sendPool(desk: Desk, at: number): Promise<void> {
-  const waits = openAsks(desk).filter((a) => listed(a) && !a.later), me = desk.plan().owner;
-  if (!waits.some((a) => a.pooled) || !due(desk, at) || asleep(at, desk) || at - (desk.get<number>("pool-tried") ?? 0) < 5 * 60_000 || desk.api.identity() !== me) return;
+  const waits = openAsks(desk).filter((a) => listed(a) && !a.later);
+  if (!waits.some((a) => a.pooled) || !due(desk, at) || asleep(at, desk) || at - (desk.get<number>("pool-tried") ?? 0) < 5 * 60_000 || !desk.isMe()) return;
   desk.set("pool-tried", at); // a send that failed may have arrived
   // Those that nobody has seen come first, should there be too many.
   if (await atTheMac(desk)) return showFirst(desk, waits.filter((a) => a.pooled).slice(0, LISTED).map((a) => a.id), at);
@@ -343,7 +345,7 @@ export function postpone(desk: Desk, id: string, later: number, heard?: string):
 /** Puts to the user again what they put off until now. */
 async function askAgain(desk: Desk, at: number): Promise<void> {
   const due = openAsks(desk).filter((a) => a.later !== undefined && a.later <= at);
-  if (due.length === 0 || at - (desk.get<number>("again-tried") ?? 0) < 5 * 60_000 || desk.api.identity() !== desk.plan().owner) return;
+  if (due.length === 0 || at - (desk.get<number>("again-tried") ?? 0) < 5 * 60_000 || !desk.isMe()) return;
   desk.set("again-tried", at); // a send that failed may have arrived
   if (await atTheMac(desk)) { await showFirst(desk, due.map((a) => a.id), at, true); return desk.set("again-tried", 0); }
   const lists = due.filter(listed).slice(0, LISTED);
@@ -392,10 +394,10 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     if (always && !lasting && !wide) return false;
     // The user may have ended the setting a moment ago.
     if (by?.who === "delegate" && !(a.to && still(desk, a.to).some((p) => p.id === by.id))) return false;
-    const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.plan().owner } : undefined);
+    const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.me() } : undefined);
     save(desk, { ...a, state, via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
     if (state === "yes" && a.mandate) grant(desk, a, a.mandate, at);
-    if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.plan().owner, at, until: at + READS_MS } satisfies Reads);
+    if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.me(), at, until: at + READS_MS } satisfies Reads);
     return true;
   }).immediate();
 }
@@ -471,13 +473,14 @@ function deputyNote(a: Ask, to: Asked, quoted: string, said: string, check: stri
 
 /** One look: read the user's answers in Lark, and pass on what was decided there or on the tab. */
 export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
-  const me = desk.plan()?.owner, open = openAsks(desk);
+  // `me` reads the answers in Lark; the rest also goes without.
+  const me = desk.plan()?.owner, up = desk.isSetUp(), open = openAsks(desk);
   const over = (a: Ask) => (a.phone ? at > a.phone.until : at - Math.max(a.at, a.again ?? 0, a.later ?? 0) > (a.calm ? CALM_MS : OPEN_MS));
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
-  if (me) await sendLate(desk, at).catch(() => {}); // next look
-  if (me) await sendPool(desk, at).catch(() => {});
-  if (me) await askAgain(desk, at).catch(() => {});
-  if (me) await showLeft(desk, at).catch(() => {}); // next look
+  if (up) await sendLate(desk, at).catch(() => {}); // next look
+  if (up) await sendPool(desk, at).catch(() => {});
+  if (up) await askAgain(desk, at).catch(() => {});
+  if (up) await showLeft(desk, at).catch(() => {}); // next look
   const summary = await digest(desk, at, openAsks(desk).filter((a) => a.left && !a.shown && !a.later)).catch(() => undefined);
   if (summary) for (const [i, { id }] of summary.left.entries()) { const a = desk.get<Ask>("ask:" + id)!; save(desk, { ...a, shown: [{ id: summary.message, n: i + 1 }] }); }
   const waiting = openAsks(desk).filter((a) => a.message !== undefined && !over(a));
