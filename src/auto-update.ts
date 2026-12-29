@@ -4,19 +4,27 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { spawnDetached } from "./detach.ts";
 import { CHAT_APPS, detectLang, type Locale } from "./i18n.ts";
 import { selfCommand } from "./idle.ts";
 import { news } from "./news.ts";
 import { skillPlaces } from "./skill.ts";
-import { autoUpdates, cacheDir, noteFound, readFound, shikigamiHome, TELL_AFTER, type Env } from "./update-state.ts";
+import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, TELL_AFTER, type Env } from "./update-state.ts";
 import { cmdUpgrade, compareVersions, fetchLatest, installedBinary, NAME, OTHER_RUNS, parseVersion, type UpgradeDeps } from "./upgrade.ts";
 
 export const UPDATE_CHECK_COMMAND = "_update-check";
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 /** After so long an update no longer waits for a quiet moment. The services take over unfinished work anyway. */
 const PATIENCE = 2 * HOUR;
+/** Computers take a new version one after the other over this time, so that a bad one can be taken back
+ * (scripts/withdraw.sh) before it is everywhere. */
+const SPREAD = 3 * HOUR;
+/** Releases that follow each other quickly keep nobody waiting for longer. */
+const BEHIND = 12 * HOUR;
+/** Where this computer stands in that order, from 0 to 1. Always the same place. */
+const place = (env: Env): number => createHash("sha256").update(hostname() + "\n" + (env.HOME || homedir())).digest().readUInt32BE(0) / 2 ** 32;
 
 interface Words { off(latest: string, have: string): string; failed(latest: string, have: string, why: string): string; now(v: string, news: string): string; read(path: string): string }
 const words: Record<Locale, Words> = {
@@ -78,17 +86,23 @@ export function working(env: Env = process.env, now = Date.now()): boolean {
   return alive(tasks, "select v from control where k='heartbeat'") && ask(tasks, "select id from runs where ended is null limit 1").length > 0;
 }
 
-export interface Around extends UpgradeDeps { now?: () => number; working?: () => boolean; /** How long to wait for a quiet moment before trying again later. */ quiet?: number; pause?: number }
+export interface Around extends UpgradeDeps { now?: () => number; working?: () => boolean; /** How long to wait for a quiet moment before trying again later. */ quiet?: number; pause?: number; /** Instead of this computer's place in the order. */ place?: number }
 /** The process in the background: looks, waits for a quiet moment, installs. */
-export async function updateCheck(current: string, around: Around = {}): Promise<"current" | "off" | "waits" | "done" | "failed"> {
+export async function updateCheck(current: string, around: Around = {}): Promise<"current" | "off" | "later" | "waits" | "done" | "failed"> {
   const env = around.env ?? process.env, now = around.now ?? (() => Date.now() / 1000), later = (s: number) => ({ next_at: Math.floor(now() + s) });
   forget(env);
   const latest = await fetchLatest(env);
   if ("error" in latest) { noteFound(env, later(10 * MINUTE)); console.error(latest.error); return "failed"; } // offline, mostly: no failure of the update
   const v = latest.tag.replace(/^v/, "");
   noteFound(env, { checked_at: Math.floor(now()), latest: v, ...later(HOUR) });
-  if (!older(current, v)) { noteFound(env, { fails: 0, error: "", waits: 0 }); return "current"; }
+  if (!older(current, v)) { noteFound(env, { fails: 0, error: "", waits: 0, first: "", behind_at: 0, ...(older(v, current) ? { withdrawn: current } : {}) }); return "current"; }
   if (muted(env) || !autoUpdates(env) || !installedBinary(around.execPath)) return "off";
+  const had = readFound(env), at = now(), past = (t: number | undefined) => (t && t <= at ? t : at);
+  const first = had.first === v ? past(had.first_at) : at, behind = past(had.behind_at);
+  // Whoever has a version that was taken back gets the next one at once.
+  const due = had.withdrawn === current ? 0 : Math.min(first + (around.place ?? (goesFirst(env) ? 0 : place(env))) * SPREAD, behind + BEHIND);
+  noteFound(env, { first: v, first_at: Math.floor(first), behind_at: Math.floor(behind) });
+  if (at < due) { noteFound(env, { next_at: Math.ceil(Math.min(due, at + HOUR)) }); return "later"; }
   const busy = around.working ?? (() => working(env)), since = readFound(env).waits || now(), until = Date.now() + (around.quiet ?? 5 * 60_000);
   while (busy() && now() - since < PATIENCE) {
     if (Date.now() >= until) { noteFound(env, { waits: Math.floor(since), ...later(5 * MINUTE) }); return "waits"; }

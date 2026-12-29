@@ -10,7 +10,7 @@ import { invoke } from "./invoke.ts";
 import { platformCommand } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
-import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo } from "./upgrade.ts";
+import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdSkill } from "./skill.ts";
 import { keepTools } from "./tools.ts";
@@ -45,7 +45,7 @@ async function main() {
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
-    if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off | --brew]"); return; } // asking must not install
+    if (args.some((a) => a === "--help" || a === "-h")) { console.log(upgradeHelp()); return; } // asking must not install
     const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));
     if (auto >= 0) { process.exitCode = cmdAuto(args[auto]!.split("=")[1] ?? args[auto + 1]); return; }
     if (args.includes("--brew")) { process.exitCode = await cmdToBrew(version); return; }

@@ -72,13 +72,24 @@ test("an update goes through Homebrew, for this package alone, and the services 
 
 test("a tap that is behind is no failure; a pinned one is left alone; what fails keeps the version there is", async () => {
   pour("0.3.0"); tap("0.3.0");
-  const look = () => updateCheck("0.3.0", { ...how(), execPath: keg("0.3.0"), working: () => false });
+  const look = () => updateCheck("0.3.0", { ...how(), execPath: keg("0.3.0"), working: () => false, place: 0 });
   expect(await look()).toBe("waits");
   tap("0.4.0", "", true);
   expect(await look()).toBe("done");
   expect(version(join(prefix, "bin", "shikigami"))).toBe("shikigami 0.3.0");
   for (const what of ["git", "brew"]) { tap("0.4.0", what); expect(await look()).toBe("failed"); expect(version(join(prefix, "bin", "shikigami"))).toBe("shikigami 0.3.0"); }
   expect(calls()).toEqual([]);
+});
+
+test("a version that was taken back: not fetched while the tap still names it, and no trouble for whoever has it", async () => {
+  pour("0.3.0"); tap("0.5.0"); // the newest release is 0.4.0
+  const look = (v: string) => updateCheck(v, { ...how(), execPath: keg(v), working: () => false, place: 0 });
+  expect(await look("0.3.0")).toBe("waits");
+  expect(said.at(-1)).toContain("0.5.0 was taken back");
+  expect(brews().some((l) => l.startsWith("upgrade"))).toBeFalse();
+  pour("0.5.0"); tap("0.4.0");
+  expect(await look("0.5.0")).toBe("current");
+  expect(version(join(prefix, "bin", "shikigami"))).toBe("shikigami 0.5.0");
 });
 
 const move = () => cmdToBrew("0.3.0", { ...how(), execPath: old(), app: () => true });

@@ -54,7 +54,13 @@ if ! command -v gh >/dev/null 2>&1 || ! gh release download "$@" -R "$repo" -p "
   path=latest/download
   if [ "$version" != latest ]; then path=download/$version; fi
   for asset in "$file" "$file.sha256"; do
-    curl -fsSL "https://github.com/$repo/releases/$path/$asset" -o "$asset"
+    curl -fsSL "https://github.com/$repo/releases/$path/$asset" -o "$asset" || {
+      [ "$version" = latest ] || say "$version could not be downloaded. It may have been taken back; without SHIKIGAMI_VERSION you get the newest one. Nothing was changed." \
+        "下载不到 $version，可能已经撤回。去掉 SHIKIGAMI_VERSION 会装最新版。什么都没动。" \
+        "$version をダウンロードできませんでした。取り下げられた可能性があります。SHIKIGAMI_VERSION を外すと最新版が入ります。何も変更していません。" \
+        "No se pudo descargar $version. Puede que se haya retirado; sin SHIKIGAMI_VERSION se instala la más reciente. No se cambió nada." >&2
+      exit 1
+    }
   done
 fi
 expected=$(awk 'NR==1{print $1}' "$file.sha256")
