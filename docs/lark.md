@@ -63,6 +63,8 @@ The agent decides; nobody has to tell it to.
   fetching that message. A new or pending reaction can then only wake you if a later lookup returns the message
   again, for example as the parent of another watched message. Replies in the thread wake you as before.
   While a chat is paused or handed back on call, its reactions wait, within the same limit.
+  If the poller is ended while it hands reactions over, the next one checks whether the wake arrived. It can
+  retry only if a later lookup still returns the reaction while the watch is active.
   On a message sent as the bot, your own emoji wakes you too. When the watching session is closed and no
   session takes it over, its reactions wait until it is back, as long as the watch is still valid and the emoji
   still there; they do not go to its inbox and you are not told.

@@ -6,7 +6,7 @@ import { allowReaction } from "../src/platforms/lark/cli.ts";
 import { moveChat } from "../src/platforms/lark/handoff.ts";
 import { parseLarkJson, larkNote, larkTime, larkHookContext, isExternalChatError, EXTERNAL_CHAT_CODES, LARK_CHAT, type LarkMessage, type LarkRun, type LarkWatch } from "../src/platforms/lark/chat.ts";
 import { installLarkHook, uninstallLarkHook } from "../src/platforms/lark/hooks.ts";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir, autoCleanupTempDirs } from "./tmp";
 
@@ -533,7 +533,8 @@ test("reactions: one wake names at most 20 and stays small; the rest follow", as
   await pollOnce(deps);
   await pollOnce(deps);
   await pollOnce(deps);
-  expect(woken.map((w) => w.text.split("\n").filter((l) => l.startsWith("> ")).length)).toEqual([20, 5]);
+  const lines = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => "> ou_person" + (from + i) + ": E" + (from + i));
+  expect(woken.map((w) => w.text.split("\n").filter((l) => l.startsWith("> ")))).toEqual([lines(0, 20), lines(20, 25)]);
   expect(Buffer.byteLength(woken[0]!.text)).toBeLessThan(4096 - 400);
   expect(woken[0]!.text).toContain("有新表情");
 });
@@ -772,4 +773,93 @@ test("reactions: a quiet chat is looked up too, 50 per call and identity, past a
   await pollOnce(deps);
   expect(told()).toEqual([BOT, ids[0]!, ids[50]!].sort());
   expect(fake.calls.some((c) => c[1] === "+chat-messages-list")).toBe(false);
+});
+
+/** What `ocs dm` keeps of a wake on this computer. */
+function keep(env: { OCS_HOME?: string }, body: string) {
+  writeFileSync(join(env.OCS_HOME!, "channels", "dm-0001.jsonl"), JSON.stringify({ v: 1, seq: 1, ts: new Date(1_000_000).toISOString(), from: "lark", body, mentions: [] }) + "\n", { flag: "a" });
+}
+/** A round whose poller is ended during the reaction dm: what it noted stays. `stored`: ocs had kept the wake. */
+async function ended(g: ReturnType<typeof setup>, stored = false) {
+  const deliver = g.deps.deliver;
+  g.deps.deliver = async (owner, note) => {
+    if (!note.includes("reactions on")) { keep(g.env, note); return deliver(owner, note); }
+    if (stored) keep(g.env, note);
+    throw new Error("ended");
+  };
+  await expect(pollOnce(g.deps)).rejects.toThrow("ended");
+  g.deps.deliver = deliver;
+}
+
+test("reactions: after a poller ended during the dm, what the channels hold is not sent again, the rest once", async () => {
+  for (const fate of ["stored", "not stored", "channels unreadable", "another computer"]) {
+    const owner = fate === "another computer" ? OWNER + "@studio" : OWNER;
+    const g = setup();
+    g.deps.text = { ...text, again: "MAYBE AGAIN" };
+    if (fate !== "channels unreadable") mkdirSync(join(g.env.OCS_HOME, "channels"));
+    registerWatch(watchInput(ORIGIN, owner), g.env, 1_000_000);
+    g.fake.mget = reactedTo(reaction("DONE"));
+    await ended(g, fate === "stored");
+    await pollOnce(g.deps);
+    expect(g.woken).toHaveLength(0); // the dm may still run
+    g.tick(100_000);
+    await pollOnce(g.deps);
+    await pollOnce(g.deps);
+    expect(g.woken.map((w) => w.text.includes("MAYBE AGAIN"))).toEqual(fate === "stored" ? [] : [fate !== "not stored"]);
+    const ledger = readState(g.env).watches[0]!.reactions!;
+    expect(ledger.seen).toEqual([OTHER + ":DONE"]);
+    expect(ledger.sending).toBeUndefined();
+  }
+});
+
+test("reactions: a text wake of the same watch in the channels does not count for them", async () => {
+  const g = watching();
+  mkdirSync(join(g.env.OCS_HOME, "channels"));
+  g.fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
+  g.fake.mget = reactedTo(reaction("DONE"));
+  await ended(g);
+  g.tick(100_000);
+  await pollOnce(g.deps);
+  expect(g.woken.map((w) => w.text.includes(": DONE"))).toEqual([false, true]);
+});
+
+test("reactions: an unknown outcome still says so when the resend stored nothing", async () => {
+  const g = watching([1, 0]);
+  g.deps.text = { ...text, again: "MAYBE AGAIN" };
+  g.fake.mget = reactedTo(reaction("DONE"));
+  await ended(g);
+  g.tick(100_000);
+  for (let i = 0; i < 3; i++) await pollOnce(g.deps);
+  expect(g.woken.map((w) => w.text.includes("MAYBE AGAIN"))).toEqual([true, true]);
+  expect(readState(g.env).watches[0]!.reactions).toEqual({ since: 1_000_000, seen: [OTHER + ":DONE"], tries: {}, again: [] });
+});
+
+test("reactions: a batch left behind follows a handed-on watch, and not one registered again", async () => {
+  for (const change of ["handed on", "registered again"]) {
+    const g = watching();
+    mkdirSync(join(g.env.OCS_HOME, "channels"));
+    g.fake.mget = reactedTo(reaction("DONE", 1001));
+    await ended(g);
+    if (change === "registered again") removeWatch(ORIGIN, g.env);
+    registerWatch(watchInput(ORIGIN, NEXT), g.env, 1_000_001);
+    g.tick(100_000);
+    await pollOnce(g.deps);
+    await pollOnce(g.deps);
+    expect(g.woken.map((w) => w.owner)).toEqual([NEXT]);
+  }
+});
+
+test("reactions: a batch this process is still sending is not judged, however long it takes", async () => {
+  const g = watching();
+  mkdirSync(join(g.env.OCS_HOME, "channels"));
+  g.fake.mget = reactedTo(reaction("DONE"));
+  let sent = 0, release = () => {};
+  g.deps.deliver = () => { sent++; return new Promise((done) => { release = () => done(0); }); };
+  const first = pollOnce(g.deps);
+  while (sent === 0) await Bun.sleep(1);
+  g.tick(600_000);
+  await pollOnce(g.deps);
+  expect(sent).toBe(1);
+  release();
+  await first;
 });
