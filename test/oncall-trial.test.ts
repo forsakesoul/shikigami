@@ -95,11 +95,11 @@ test("more messages before the user answers make one draft for all of them", asy
   write(row(3, "Hello?"));
   await round();
   write(row(4, "Anyone?"));
-  answer = { reply: "Looking into it", why: "" };
+  answer = { reply: "Login is back", why: "" };
   await round();
   expect(stopped).toHaveLength(1); // the draft for "Hello?" alone is not shown
   await round();
-  expect(rows()[0]).toMatchObject({ asked: expect.stringContaining("Hello?\nAnyone?"), draft: "Looking into it" });
+  expect(rows()[0]).toMatchObject({ asked: expect.stringContaining("Hello?\nAnyone?"), draft: "Login is back" });
   expect(rows().some((r) => r.asked.endsWith("Hello?"))).toBeFalse();
 });
 

@@ -133,7 +133,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
     return null;
   }
   // Position null: the poller reads the message's own createTime from +messages-mget (local clocks drift).
-  return { id, chat, as: "user", position: null, thread: null };
+  return { id, chat, as: "user", position: null, thread: null, ...(flagOf(args, "--open-dingtalk-id", "--user-id", "--user") !== undefined ? { direct: true as const } : {}) };
 }
 
 export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env): WakeCli {
@@ -145,6 +145,7 @@ export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env)
     selfIds: async (run) => ({ user: (await selfIds(run, env)).user }),
     ...closedSessions("dingtalk", lang),
     listen: listenDingtalk,
+    sent: async (sent, env) => (await import("../oncall-gate.ts")).sessionSent("dingtalk", sent, env),
     may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: DINGTALK_CHAT, lang, me: async () => (await selfIds(c.run, env)).user ?? [] }, env),
     send: (run, kind, args) => send(run, kind, args, lang, env),
   };

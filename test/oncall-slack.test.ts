@@ -6,7 +6,8 @@ import { followups, note, type Followup } from "../src/platforms/lark/followup.t
 import { Ledger } from "../src/daily.ts";
 import { dailyDeps } from "../src/platforms/oncall-daily.ts";
 import { move } from "../src/platforms/lark/people.ts";
-import { textHash } from "../src/platforms/lark/sent-log.ts";
+import { slackRunner } from "../src/platforms/slack/chat.ts";
+import { send, slackWake } from "../src/platforms/slack/cli.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -426,12 +427,18 @@ test("the daily report has the chats where something was sent for the user, whol
   // For what is still open, just the chats asked for, whoever wrote.
   expect((await desk.said(main, end - 60_000, end, [DM])).map((w) => w.text)).not.toBeEmpty();
   expect(await desk.said(main, T0, end, ["oc_other"])).toEqual([]);
-  // What a session sent on record is told apart from what the user typed.
-  await desk.command("cover Bob");
+  // What a session sent with the command is told apart from what the user typed, also where nobody is covered.
   expect((await words()).some((w) => w.chat === DM2)).toBeFalse();
   mkdirSync(join(process.env.OCS_HOME!, "lark"), { recursive: true });
-  writeFileSync(join(process.env.OCS_HOME!, "lark", "agent-sent.jsonl"), JSON.stringify({ at: Date.now(), by: "claude-1a2b3c4d", h: textHash("typed by hand") }) + "\n");
-  expect((await words()).find((w) => w.chat === DM2)).toMatchObject({ agent: true, by: "claude-1a2b3c4d", name: "Bob" });
+  writeFileSync(join(process.env.OCS_HOME!, "lark", "agent-sent.jsonl"), "");
+  const quiet = console.log;
+  console.log = () => {};
+  try {
+    const sent = (await send(slackRunner(userTokenFile(env), slack.fetch), "send", ["--user", BOB, "--text", "from a session"], "en"))!;
+    expect(sent).toMatchObject({ chat: DM2, direct: true });
+    await slackWake("en").sent!(sent, { ...process.env, CLAUDE_CODE_SESSION_ID: "1a2b3c4d-0000-4000-8000-000000000000" });
+  } finally { console.log = quiet; }
+  expect((await words()).filter((w) => w.chat === DM2).map((w) => [w.text, w.agent, w.by]).reverse()).toEqual([["typed by hand", false, undefined], ["from a session", true, "claude-1a2b3c4d"]]);
   // Private life is where the user put it.
   move(main, "slack:" + ANN, "life");
   expect((await words()).filter((w) => w.life).map((w) => w.chat)).toEqual([DM, DM, DM]);

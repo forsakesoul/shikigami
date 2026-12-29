@@ -187,7 +187,7 @@ export class SlackApi extends TalkApi {
     await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
     return this.turned(rows, chat, peer);
   }
-  async past(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+  async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
     if (!SLACK_CHAT_RE.test(chat)) throw Error("Invalid Slack chat");
     const rows: Json[] = [], log = this.logs.get(chat);
     if (this.rationed || this.limited("conversations.history")) {

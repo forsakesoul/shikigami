@@ -15,7 +15,7 @@ import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
-import { readSent, sentBy } from "./lark/sent-log.ts";
+import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 
@@ -66,7 +66,7 @@ export abstract class TalkApi implements DeskApi {
   /** The newest messages of a chat, newest first, with the user's own under the owner. */
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
   /** What was written in a chat in that time, for the daily report. What on-call read last stays as it is. */
-  abstract past(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
+  abstract during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
   /** How many of them at most. */
   protected abstract size: number;
   /** Direct chats in which the other one wrote in that time. */
@@ -203,6 +203,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if ((this.get("paused") ?? null) !== null) return [];
     const chats = new Map<string, { name: string; peer: string }>(), out: Word[] = [];
     for (const w of this.wake().watches) if (w.p2p) chats.set(w.chat, { name: "", peer: "" });
+    for (const chat of sentTo(process.env, this.app, from, to)) chats.set(chat, { name: "", peer: "" });
     for (const x of this.went()) if (only || (x.at >= from && x.at < to)) chats.set(x.chat, x);
     for (const t of this.met()) if (t.scope === "person") chats.set(t.chat, { name: t.name, peer: t.peer ?? "" });
     if (only) for (const chat of chats.keys()) if (!only.includes(chat)) chats.delete(chat);
@@ -210,7 +211,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (!this.api.owner) this.ready();
     const ids = new Set(this.went().map((x) => x.id)), sent = new Map(this.api.sent().map((x) => [x.id, x.text])), log = readSent(process.env), by = sentBy(process.env);
     for (const [chat, at] of chats) {
-      const rows = await this.api.past(chat, from, to, at.peer || undefined), other = rows.find((m) => m.sender?.id && m.sender.id !== this.api.owner)?.sender;
+      const rows = await this.api.during(chat, from, to, at.peer || undefined), other = rows.find((m) => m.sender?.id && m.sender.id !== this.api.owner)?.sender;
       const peer = at.peer || other?.id || "", name = at.name || other?.name || "";
       const words = rows.flatMap((m): Word[] => {
         const time = messageTime(m), id = String(m.message_id), mine = m.sender?.id === this.api.owner, text = m.content ?? "";
@@ -227,6 +228,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     }
     return out;
   }
+  override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.api.sent().some((x) => x.id === m.message_id); }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {

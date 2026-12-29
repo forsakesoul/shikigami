@@ -94,7 +94,7 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]), chat, peer);
   }
-  async past(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+  async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);

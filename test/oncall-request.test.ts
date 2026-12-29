@@ -71,15 +71,23 @@ test("a draft that does not say whether it is a decision goes out as always", as
   expect(sent).toEqual(["Yes, I am here"]);
 });
 
-test("without a mark: no yes and no choice for the user, but a word that they will get back", async () => {
+test("without a mark: no yes and no choice for the user, and no empty word that they will get back", async () => {
   answer = { reply: "Sure, take 50", why: "They want you to choose", decide: true };
   await hears(msg("Shall the export give 50 or 100 a page?"));
   expect(sent).toEqual([]);
   expect(room()).toMatchObject({ status: "silent", why: "open" });
   answer = { reply: "Let me check and get back to you", why: "They want you to choose", decide: true };
   await hears(msg("So 50 or 100?"));
-  expect(sent).toEqual(["Let me check and get back to you"]);
-  expect(room()).toMatchObject({ look: true });
+  expect(sent).toEqual([]);
+  expect(room()).toMatchObject({ status: "silent", why: "open", wants: { why: "They want you to choose" } });
+  // Also where the draft does not call it a decision. With something in it, it goes out.
+  answer = { reply: "好的，我看下，晚点回你", why: "" };
+  await hears(msg("那个导出为什么是空的"));
+  expect(sent).toEqual([]);
+  expect(room()).toMatchObject({ why: "open" });
+  answer = { reply: "It gives 50. I'll check the limit", why: "" };
+  await hears(msg("How many rows does it give?"));
+  expect(sent).toEqual(["It gives 50. I'll check the limit"]);
 });
 
 test("only what the AI wrote is left alone: the person who writes next is answered, and the user's notice stays", async () => {
