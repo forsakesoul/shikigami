@@ -468,7 +468,7 @@ test("the user's own answer during a draft stops the WeChat reply", async () => 
   expect(calls.some((c) => c[0] === "send")).toBeFalse();
 });
 
-test("“I'll have a look” goes out and the chat's session is asked to look, or the user is told", async () => {
+test("a request is not met with “I'll have a look”: the chat's session looks into it, or the user is told", async () => {
   await wechat.command("cover 小林");
   const said: string[][] = [];
   wechat.exec = async (...c) => { said.push(c); return JSON.stringify({ v: 1, stored: true, wake: "sent" }); };
@@ -478,6 +478,7 @@ test("“I'll have a look” goes out and the chat's session is asked to look, o
   const ask = async (id: number, reply: string) => {
     history = [row(id, "The export fails, can you check?"), ...history];
     await wechat.round(desk); await wechat.round(desk);
+    if (reply === "") return expect([calls.filter((c) => c[0] === "send" && c.some((x) => x.includes(String(answer && (answer as { reply?: string }).reply)))), wechat.rooms()[0]!.status]).toEqual([[], "silent"]);
     expect(calls.some((c) => c[0] === "send" && c.includes("--text=" + reply))).toBeTrue();
     expect(said).toEqual([]); expect(lark() ?? null).toBeNull(); // not before it is out
     history = [row(id + 1, reply, true), ...history];
@@ -485,18 +486,20 @@ test("“I'll have a look” goes out and the chat's session is asked to look, o
     expect(wechat.rooms()[0]!.status).toBe("delivered");
   };
   wechat.set("session:" + LIN, { block: "b", id: "7a4bf056-0000-4000-8000-000000000000", cwd: "/" });
-  await ask(101, "Let me have a look");
+  await ask(101, "");
+  await wechat.alerts();
   expect(prompts[0]).toContain('"look":true');
   expect(said).toHaveLength(1);
-  expect(said[0]!.at(-1)).toContain("应了一声");
+  expect(said[0]!.at(-1)).toContain("能查的先查清楚");
   said.length = 0;
   answer = { reply: "The export works again" };
   await ask(103, "The export works again");
   expect(said).toEqual([]); // an ordinary answer asks nobody
   wechat.set("session:" + LIN, null);
   answer = { reply: "One sec, checking", look: true };
-  await ask(105, "One sec, checking");
-  expect(lark()).toMatchObject({ why: "look" });
+  await ask(105, "");
+  await wechat.alerts();
+  expect(lark()).toMatchObject({ why: "open" });
 });
 
 /** What wechat-use 1.19.45 prints for `send … --dry-run --json` while WeChat is closed. It exits with 2. */
@@ -710,7 +713,7 @@ test("the session of a group is told to answer by itself", () => {
 
 test("what only the user can say is put to them, and their sentence in Lark becomes the reply", async () => {
   await wechat.command("cover 小林");
-  let answer: object = { reply: "我确认下，晚点回你", look: true, why: "想要安装包，不确定给不给" };
+  let answer: object = { reply: null, waiting: true, look: true, why: "想要安装包，不确定给不给" };
   const prompts = drafts(() => answer), told: string[] = [];
   let mine: object[] = [];
   desk.api.get = (async (...args: string[]) => { if (args[1] === "reactions") return { items: [] }; told.push(args[args.indexOf("--text") + 1]!); return { message_id: "om_t" + told.length }; }) as never;
@@ -721,9 +724,7 @@ test("what only the user can say is put to them, and their sentence in Lark beco
   history = [row(301, "那个安装包能发我一份吗")];
   await wechat.round(desk); await wechat.round(desk);
   expect(prompts[0]).toContain("get back to them");
-  expect(calls.at(-1)).toContain("--text=我确认下，晚点回你");
-  history = [row(302, "我确认下，晚点回你", true), ...history];
-  await wechat.round(desk);
+  expect(calls.filter((c) => c[0] === "send")).toEqual([]);
   await look();
   expect(told).toHaveLength(1);
   for (const part of ["微信 小林", "> 那个安装包能发我一份吗", "想要安装包，不确定给不给", "直接回复这条消息"]) expect(told[0]).toContain(part);
