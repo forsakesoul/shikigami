@@ -1,0 +1,11 @@
+{
+  "mobile": {
+    "id": "island",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "IslandPlugin",
+      "frameworks": ["ActivityKit"],
+      "infoPlist": { "NSSupportsLiveActivities": true }
+    }
+  }
+}

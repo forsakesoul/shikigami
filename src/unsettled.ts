@@ -13,7 +13,7 @@ import type { ChatPlatform } from "./platforms/types.ts";
 import { readState, updateState, type WakeState } from "./wake.ts";
 
 /** `ocs dm` may outlive the poller that started it, and is given up on after 90 seconds. */
-const DM_MS = 100_000;
+export const DM_MS = 100_000;
 /** Longer than any delivery takes, also behind others for the same session: whoever had it in hand has failed. */
 const LOST_MS = 10 * 60_000;
 const SLOW_MS = 60_000, RECENT_MS = 2 * 86_400_000, FILES = 60;
@@ -42,7 +42,7 @@ export async function handing<T>(env: NodeJS.ProcessEnv, platform: ChatPlatform,
 }
 
 /** Is a wake with this message in one of the channels? null: they cannot be read. */
-function stored(env: NodeJS.ProcessEnv, sender: string, id: string, since: number): boolean | null {
+export function stored(env: NodeJS.ProcessEnv, sender: string, id: string, since: number): boolean | null {
   const dir = join(ocsHome(env), "channels");
   let files: { path: string; at: number }[];
   try { files = readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => { const path = join(dir, f); try { return [{ path, at: statSync(path).mtimeMs }]; } catch { return []; } }); } catch { return null; }

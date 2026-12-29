@@ -124,7 +124,7 @@ test("the tab shows both answers; only a confirmed question ends the trial, and 
   write(row(1, "Is login back?"));
   await round(2);
   const links = (d: Desk, panel?: Panel) => ({ icon: () => undefined, pane: () => undefined, names: new Map<string, string>(), panel, trials: d.trials.list(5) });
-  const show = (panel?: Panel) => screen(main.status(), "zh", links(main), [{ s: desk.status(), links: links(desk, panel) }]);
+  const show = (panel?: Panel) => screen(main.status(), "zh", links(main), [{ s: desk.status(), links: links(desk, panel), app: "wechat" }]);
   const text = show().text;
   for (const part of ["试写中：只写草稿，不会发出去", "[正式代答]", "对方: Is login back?", "式神: Yes, it is back", "你: (还没回)"]) expect(text).toContain(part);
   expect(text.split("━━ 微信 ━━")[0]).toContain("[试写]"); // Lark is not in the trial

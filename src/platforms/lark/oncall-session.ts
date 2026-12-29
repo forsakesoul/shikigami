@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Desk } from "./oncall.ts";
 import type { Exec } from "./oncall-jump.ts";
-import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
+import { APPS, localeOf, promptLocale, type ChatApp, type Locale } from "../../i18n.ts";
 import { sure } from "./know.ts";
 import { safe } from "./oncall-menu.ts";
 import { permitted } from "./oncall-policy.ts";
@@ -22,14 +22,18 @@ import { clip } from "../../wake.ts";
 const OPEN_MS = 10 * 60_000;
 const KEEP = 20;
 
+/** How a session reads the recent messages of a chat. */
+const READ: Record<ChatApp, (chat: string) => string> = {
+  lark: (chat) => "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions",
+  wechat: (chat) => "wechat-use history " + chat + " --brief --full --strip-xml --no-images -n 30",
+};
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false): string {
   const say = self + " " + app + " oncall say " + chat + " '<text>'";
   const wish = self + " " + app + " oncall note " + chat + " '<text>'";
-  const read = app === "lark" ? "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions"
-    : "wechat-use history " + chat + " --brief --full --strip-xml --no-images -n 30";
+  const read = READ[app](chat);
   if (app === "wechat" && chat.endsWith("@chatroom")) return groupPrompt(chat, name, lang, self, read);
   if (promptLocale(lang) === "zh")
-    return `用户刚把${app === "lark" ? "飞书" : "微信"}里和「${name}」的聊天（${chat}）交给你。这个会话由用户直接看着，用中文，说人话，写短。
+    return `用户刚把${APPS[app].zh}里和「${name}」的聊天（${chat}）交给你。这个会话由用户直接看着，用中文，说人话，写短。
 
 先读最近的消息：${read}。有图片和文档链接也读，图片存到仓库外的临时目录，用完删掉。
 找出对方还在等答复的事。没有就说一句“没有待处理的消息”，然后停下。
@@ -47,7 +51,7 @@ export function handoverPrompt(chat: string, name: string, lang: Locale, self: s
 - 用户说过一阵再去问（「明早九点问下好了没」），用 ${self} ${app} oncall followup add ${chat} '<时间>' '<问什么>' 记下，到点会先看聊天再问，有回音会叫醒你。时间或人说不清就问用户。只记用户说的。
 - 不要改 Rex 的会话名和标签名。${trusted ? "\n" + trustNote(chat, true, self, app) : ""}`;
   const speak = { en: "English", zh: "Chinese", ja: "Japanese", es: "Spanish" }[lang];
-  return `The user has just handed you their ${app === "lark" ? "Lark" : "WeChat"} chat with "${name}" (${chat}). They watch this session. Talk to them in ${speak}, plainly and briefly.
+  return `The user has just handed you their ${APPS[app].en} chat with "${name}" (${chat}). They watch this session. Talk to them in ${speak}, plainly and briefly.
 
 Read the recent messages first: ${read}. Read linked documents and images too. Keep images in a temporary directory outside the repository and delete them afterwards.
 Find what the other side is still waiting for. If there is nothing, say so in one line and stop.
@@ -237,7 +241,7 @@ export async function openHandovers(desk: Desk, run: Exec, now = Date.now()): Pr
 export async function say(desk: Desk, chat: string, text: string, agreed = false): Promise<void> {
   if (!text.trim()) throw Error("Nothing to send");
   if (!desk.get("session:" + chat)) throw Error("No on-call session for this chat");
-  if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error((desk.app === "lark" ? "Lark" : "WeChat") + " account changed");
+  if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error(APPS[desk.app].en + " account changed");
   const no = await desk.vet(chat, text, agreed);
   if (no !== undefined) throw Error("Not sent. " + no);
   desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));

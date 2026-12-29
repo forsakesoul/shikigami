@@ -1,5 +1,6 @@
 import { conversationBrief } from "../../conversation-brief.ts";
-import { detectLang, localeOf } from "../../i18n.ts";
+import { ME } from "./card.ts";
+import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent } from "../../auto-update.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
@@ -153,6 +154,8 @@ const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
 const EARLIER = 10, EARLIER_MS = 7 * 86_400_000;
 /** How long the rounds go by the last look at who is logged in. */
 const ACCOUNT_MS = 60_000;
+/** What another app started may take this long to end before the service exits without it. */
+const STOP_MS = 5_000;
 /** The poller has read nothing for this long: said as a fault. */
 const DEAF_MS = 3 * 60_000, KICK_MS = 10 * 60_000;
 /** Names of followed chats cost a request or two each. One that was not found is looked for again soon. */
@@ -233,9 +236,11 @@ export class Desk {
   /** The user is at this Mac, and the service runs, which sends to Lark later what they leave unanswered here. */
   present: () => Promise<boolean>;
   /** The chat app this desk answers in. */
-  app: "lark" | "wechat" = "lark";
+  app: ChatApp = "lark";
   /** Desks of other chat apps, run by the same service. */
   others: Desk[] = [];
+  /** Ends what runs beside it, such as a program that listens for messages. The service waits for this before it exits. */
+  stop?(): Promise<void>;
   /** Drafts that were not sent, and what the user answered. */
   trials: Trials;
   protected account?: { owner: string; at: number };
@@ -372,6 +377,27 @@ export class Desk {
   plan(): Plan {
     return this.get<Plan>("plan")!;
   }
+  /** On-call is set up here, with this desk's app or, for the main desk, without Lark. */
+  isSetUp(): boolean { return !!this.plan() || typeof this.get("prepared") === "number"; }
+  /** Who the user is on this desk: their login, or this Mac's own user where Lark was never connected. */
+  me(): string { return this.plan()?.owner ?? ME; }
+  /** Whoever is signed in is the user. Without Lark there is nobody to compare, and Lark is not asked. */
+  isMe(): boolean { return !this.plan() || this.api.identity() === this.plan().owner; }
+  /** Sets the service up without any account. What is there already stays as it is. */
+  prepare(): void {
+    if (this.isSetUp()) return;
+    this.db.transaction(() => {
+      if (!this.get("generation")) this.set("generation", randomUUID());
+      this.set("prepared", now());
+      this.event("", "configured");
+    }).immediate();
+  }
+  /** Ends all coverage of every app, before the service is removed. */
+  async standDown(): Promise<void> {
+    if (this.plan()) return void (await this.command("off"));
+    for (const other of this.others) if (other.plan()) other.applySelection(other.plan(), "stop");
+    this.set("prepared", null);
+  }
   status() {
     const p = this.plan(),
       beat = this.get<number>("heartbeat") || 0;
@@ -412,9 +438,9 @@ export class Desk {
       away: this.app === "lark" ? leaves(this.db) : [],
       leave: this.app === "lark" && this.plan() ? ownLeave(this) ?? null : null,
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
-      mandates: this.plan() ? given(this) : [],
-      free: this.plan() ? freeHand(this) : null,
-      reads: this.plan() ? standing(this) : [],
+      mandates: this.isSetUp() ? given(this) : [],
+      free: this.isSetUp() ? freeHand(this) : null,
+      reads: this.isSetUp() ? standing(this) : [],
       delegates: this.app === "lark" && this.plan() ? settings(this).map((s) => ({ ...s, ...(s.scope.kind === "group" && !s.scope.direct ? { counts: ONLY } : {}) })) : [],
       wishes: this.app === "lark" && this.plan() ? wishes(this) : [],
       writing: rooms.filter((r) => r.run && r.status === "drafting").map((r) => r.run!),
@@ -510,12 +536,15 @@ export class Desk {
         drill,
       );
     }
+    const first = !this.plan();
     this.db
       .transaction(() => {
         for (const r of this.rooms())
           if (r.run) this.set("cancel:" + r.run, true);
+        // Lark joins the other apps: what they have to tell is told, now to the user's Lark account as well.
+        if (first) for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) this.set(k, { ...JSON.parse(v), owner });
         this.db.exec(
-          "delete from local where k like 'room:%' or k like 'alert:%'",
+          "delete from local where k like 'room:%'" + (first ? "" : " or k like 'alert:%'"),
         );
         this.set("generation", randomUUID());
         this.set("plan", {
@@ -584,7 +613,7 @@ export class Desk {
     if (t && t.chat === this.get("self"))
       throw Error(setup[detectLang()].own);
     if (action === "start" && this.api.identity() !== p.owner)
-      throw Error((this.app === "lark" ? "Lark" : "WeChat") + " account changed");
+      throw Error(APPS[this.app].en + " account changed");
     const next = transition(p, action, t, now(), randomUUID());
     if (t && action === "start" && !permitted(next, t, this.get("drill")))
       throw Error("Outside test scope");
@@ -624,7 +653,7 @@ export class Desk {
   /** Replace the whole selection at once. Every covered chat starts from now; nothing older is answered. */
   replan(change: (p: Plan) => Partial<Plan>, event: string, also: () => void = () => {}) {
     const p = this.plan();
-    if (this.api.identity() !== p.owner) throw Error((this.app === "lark" ? "Lark" : "WeChat") + " account changed");
+    if (this.api.identity() !== p.owner) throw Error(APPS[this.app].en + " account changed");
     const next: Plan = { ...p, ...change(p), epoch: randomUUID() };
     this.db
       .transaction(() => {
@@ -715,7 +744,7 @@ export class Desk {
     if (!row) return;
     const a = JSON.parse(row.v);
     const lang = localeOf(this.get("locale"));
-    if (a.owner !== this.plan()?.owner) return;
+    if (a.owner !== this.me()) return;
     if (await this.settled(row.k.slice(6), a)) {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
@@ -737,10 +766,10 @@ export class Desk {
     this.toldUser(row.k.slice(6), a.why);
     this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
   }
-  /** The chat an alert is about: one of WeChat has that in front. */
+  /** The chat an alert is about: those of other apps have the app in front. */
   private whose(chat: string): { desk: Desk; id: string } {
-    const other = chat.startsWith("wechat:") ? this.others.find((d) => d.app === "wechat") : undefined;
-    return other ? { desk: other, id: chat.slice(7) } : { desk: this, id: chat };
+    const other = this.others.find((d) => chat.startsWith(d.app + ":"));
+    return other ? { desk: other, id: chat.slice(other.app.length + 1) } : { desk: this, id: chat };
   }
   /** Takes back what was told about chats that go on, and about WeChat once somebody is signed in. */
   private settleNotices() {
@@ -752,7 +781,7 @@ export class Desk {
   }
   /** Nothing to tell the user any more: the chat's session deals with it, or they know. */
   protected async settled(chat: string, a: { name: string; why?: string; wants?: Wants }): Promise<boolean> {
-    if (chat.startsWith("wechat:")) return false; // the WeChat desk has looked at this already
+    if (CHAT_APPS.some((a) => chat.startsWith(a + ":"))) return false; // that app's own desk has looked at this already
     if (a.why === "paused" && !this.get("hold:" + chat)) return true; // resumed meanwhile
     if ((a.why === "open" || a.why === "look" || a.why === "paused") && (await wakeSession(this, chat, a.name, a.why, [], a.wants?.asked))) return true;
     return a.why === "paused" && this.get<Hold | null>("hold:" + chat)?.alerted === true;
@@ -1656,8 +1685,14 @@ export class Desk {
   async tick() {
     this.progress.at("login");
     const p = this.plan();
+    // Lark was never connected. A sign-in that ran out has a plan, and is a fault.
+    if (!p && this.app === "lark" && this.isSetUp()) {
+      this.set("lastPoll", now());
+      this.set("error", null);
+      return;
+    }
     if (!p || !this.signedIn())
-      throw Error((this.app === "lark" ? "Lark" : "WeChat") + " login changed");
+      throw Error(APPS[this.app].en + " login changed");
     this.api.owner = p.owner;
     if (this.activeService) {
       const c = control(readState());
@@ -1780,6 +1815,14 @@ export class Desk {
   }
   /** One look at what the user wants: commands, menus, requests. */
   async attend() {
+    if (!this.plan() && this.isSetUp()) {
+      await this.alerts();
+      this.settleNotices();
+      await pollAsks(this);
+      await answers(this);
+      for (const desk of this.others) settleReleases(this, desk);
+      return;
+    }
     if (!this.signedIn()) throw Error("Lark login changed");
     this.api.owner = this.plan().owner;
     await this.control();
@@ -1790,6 +1833,17 @@ export class Desk {
     await answers(this);
     for (const desk of [this, ...this.others]) settleReleases(this, desk);
     await remind(this);
+  }
+  private leaving = false;
+  /** Ends the service, once the other apps have ended what they started. */
+  async shutDown(exit: () => void = () => process.exit(0), wait = STOP_MS): Promise<void> {
+    if (this.leaving) return;
+    const open = this.others.filter((d) => d.stop);
+    if (open.length > 0) {
+      this.leaving = this.stopping = true;
+      await Promise.race([Promise.allSettled(open.map(async (d) => d.stop!())), Bun.sleep(wait)]);
+    }
+    exit();
   }
   async serve() {
     this.activeService = true;
@@ -1807,12 +1861,14 @@ export class Desk {
     const generation = this.get("generation");
     if (!generation) throw Error("Install on-call service first");
     this.set("pid", process.pid);
+    // launchd ends it this way, for an upgrade and when on-call is removed.
+    if (this.others.some((d) => d.stop)) for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => void this.shutDown());
     const check = setInterval(() => {
       if (
         this.get("generation") !== generation ||
         this.get("pid") !== process.pid
       )
-        process.exit(0);
+        void this.shutDown();
     }, 1000);
     check.unref();
     const watch = setInterval(() => {
@@ -1820,7 +1876,7 @@ export class Desk {
       if (where === undefined) return;
       this.set("stuck", { at: now(), where });
       this.event("", "stuck", where);
-      process.exit(0); // the supervisor or launchd starts it again; a failure would leave its tab behind
+      void this.shutDown(); // the supervisor or launchd starts it again; a failure would leave its tab behind
     }, 5000);
     watch.unref();
     this.set("started", now());

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -36,6 +37,36 @@ type joining struct {
 }
 
 var phonePages = []string{pageHome, pageDaily, pageChats, pageSettings}
+
+// Waiting is what cannot go on without the user, for places outside the app.
+type Waiting struct {
+	IDs, Names []string
+	At         time.Time // when the Mac said so, to the minute
+}
+
+func (w Waiting) Equal(o Waiting) bool { return slices.Equal(w.IDs, o.IDs) && w.At.Equal(o.At) }
+
+// Waiting is false when nobody knows, as while the Mac cannot be reached: then
+// what was said last stands.
+func (m *Model) Waiting() (w Waiting, ok bool) {
+	if m.phase.Get() != ready {
+		return w, m.phase.Get() == failed && m.fault.Get() == desk.Unpaired
+	}
+	x := m.snap.Get()
+	w.At = x.Checked.Truncate(time.Minute)
+	for _, a := range x.Asks {
+		if waits(a) {
+			w.IDs, w.Names = append(w.IDs, a.ID), append(w.Names, a.From)
+		}
+	}
+	return w, true
+}
+
+// WaitingTitle says how many wait, in the app's language.
+func (m *Model) WaitingTitle(n int) string {
+	m.spoken.Get()
+	return m.T.Island.Wait(n)
+}
 
 // Phone is the app's window on a phone. ForPhone comes first.
 func (m *Model) Phone(r Remote) {

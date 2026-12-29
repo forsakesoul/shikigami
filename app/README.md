@@ -91,6 +91,7 @@ up to 0.15.0 take the first one they find.
 
 ```sh
 cd app/phone                                        # needs Xcode
+sh island/build.sh simulator                        # what draws the Dynamic Island
 go tool mygo build -debug -platform ios/simulator   # build/ios-simulator/Shikigami.app
 SIMCTL_CHILD_SHIKIGAMI_DEMO=normal xcrun simctl launch booted com.leeguooooo.shikigami.phone   # made-up data
 ```
@@ -110,7 +111,7 @@ a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. F
 | `desk/demo` | the made-up service |
 | `pair` | pairing with a phone, the tunnel, and what a phone may ask for |
 | `keep` | small secrets in the keychain |
-| `phone` | the iPhone app |
+| `phone` | the iPhone app; `phone/island` is its Dynamic Island, a widget extension in Swift that `island/build.sh` builds first |
 | `view` | the pages, the menu bar's panel and their state |
 | `words` | every text; a language is one value of `Text`. A test finds what one does not say, or says in Chinese |
 | `icons` | [Lucide](https://lucide.dev) 0.460.0 (ISC), and the app's fox |

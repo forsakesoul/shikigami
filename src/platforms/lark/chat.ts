@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readSync, realpathSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { homedir } from "node:os";
-import type { ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Identity, Message } from "../types.ts";
+import type { ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Identity, Message, Reaction } from "../types.ts";
 import { platformDir, wakeNote, type NoteText, type WakeState, type Watch } from "../../wake.ts";
 import { localTime } from "../../local-time.ts";
 import { LARK_CAPABILITIES } from "./tasks.ts";
@@ -88,12 +88,30 @@ function result<T>(parsed: LarkJson, value: (data: Record<string, unknown>) => T
   return parsed.ok ? { ok: true, value: value(parsed.data) } : { ok: false, error: parsed.error };
 }
 
+const REACTOR_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const EMOJI_RE = /^[A-Za-z0-9_]{1,64}$/;
+
+/** reactions.details of a `+messages-mget` message; only people, and anything malformed is left out. */
+function reacted(message: Message): Message {
+  const details = (message.reactions as { details?: unknown } | null | undefined)?.details;
+  if (!Array.isArray(details)) return message;
+  const found: Reaction[] = [];
+  for (const d of details as Array<{ emoji_type?: unknown; action_time?: unknown; operator?: { operator_id?: unknown; operator_type?: unknown } } | null>) {
+    const by = d?.operator?.operator_id, emoji = d?.emoji_type, seconds = d?.action_time;
+    const at = typeof seconds === "number" || (typeof seconds === "string" && seconds.trim() !== "") ? Number(seconds) * 1000 : NaN;
+    if (d?.operator?.operator_type !== "user" || typeof by !== "string" || !REACTOR_RE.test(by) ||
+      typeof emoji !== "string" || !EMOJI_RE.test(emoji) || !Number.isFinite(at)) continue;
+    found.push({ by, emoji, at });
+  }
+  return { ...message, reacted: found };
+}
+
 /** Reads Lark chats through lark-cli (`im +messages-mget`, `chats get`, `+chat-messages-list`, `+threads-messages-list`). */
 export function larkChatSource(run: CliRun): ChatSource {
   return {
     lookup: async (as, ids) =>
       result(parseLarkJson(await run(["im", "+messages-mget", "--as", as, "--message-ids", ids.join(","), "--format", "json"])),
-        (d) => (d.messages as Message[] | undefined) ?? []),
+        (d) => ((d.messages as Message[] | undefined) ?? []).map(reacted)),
     chatMode: async (as, chat) =>
       result(parseLarkJson(await run(["im", "chats", "get", "--as", as, "--params", JSON.stringify({ chat_id: chat }), "--format", "json"])),
         (d) => (d.chat_mode === "p2p" ? "p2p" : "group")),
@@ -125,6 +143,7 @@ export const LARK_CHAT: ChatPlatform = {
   ids: { message: MESSAGE_ID_RE, chat: CHAT_ID_RE, thread: THREAD_ID_RE },
   capabilities: LARK_CAPABILITIES,
   quotes: true,
+  reactions: true,
   replyCommand: (message, inThread) =>
     "shikigami lark reply -- --message-id " + String(message.message_id) + (inThread ? " --reply-in-thread" : "") + " --text '…'",
   readCommand: (message) => "shikigami lark party read " + String(message.chat_id) + " " + String(message.message_id),
