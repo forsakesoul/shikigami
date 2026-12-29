@@ -84,9 +84,10 @@ test("Lark is connected with a click: first the sign-in, then the set-up", async
   desk.prepare(); beat(); cover();
   expect(await act("connect", { app: "lark" })).toMatchObject({ error: "gone" });
   standing = [{ app: "lark", state: "signin", how: "Sign in" }];
+  const own = process.env.SHIKIGAMI_HOME;
   process.env.SHIKIGAMI_HOME = tempDir("no-lark-app-home-");
   mkdirSync(join(process.env.SHIKIGAMI_HOME, "oncall"));
-  try { expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} }); } finally { delete process.env.SHIKIGAMI_HOME; }
+  try { expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} }); } finally { process.env.SHIKIGAMI_HOME = own; }
   expect(ran.some((c) => c.startsWith("open -a Terminal"))).toBeTrue();
   expect(desk.plan()).toBeFalsy();
   standing = [{ app: "lark", state: "ready" }];

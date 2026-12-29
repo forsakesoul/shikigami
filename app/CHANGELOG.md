@@ -1,13 +1,17 @@
 # Shikigami for Mac
 
-## 0.22.0
+## 0.23.0
 
+- **Your own leave.** Say it once, in Lark to yourself or to a session, and confirm it on the Overview. It shows until when, and who decides what meanwhile, with a button that ends it. Back again, you see what others decided for you and what sessions did with a free hand, and what has not begun you can still change to no.
+- **When a colleague's session asks you to decide**, it is on the Overview, with the background, the options and what they recommend. One click answers from your own Lark, or you write a sentence. No AI answers it for you.
+- **Use it without Lark.** Settings lists your chat apps: what is connected, how many chats are covered, and one button for what is next. With WeChat alone the app covers chats, answers requests, pauses and resumes. The daily report and who does what still need Lark, and say so.
+- **DingTalk, as a beta.** With dws signed in, on-call answers direct chats. It starts on trial: replies are only written and shown until you end the trial for DingTalk. It has not run with a real DingTalk account yet.
 - **What cannot go on without you comes down from the top of the screen**, around the notch if there is one: requests of sessions, also those that cannot be undone, a session that was stopped by a permission check, and on-call that stopped. You can answer right there. Small things that can be taken back need one click; for the rest you read all of it first and say yes a second time. After eight seconds it closes, and a mark with the number stays until everything is settled. Nothing shows on a locked screen, and no card opens during a film, a talk or a shared screen. **Notifications** in Settings has the old way. With several screens, the mark shows on each of them.
 - **On the iPhone, the Dynamic Island keeps the number of what waits** after you leave the app. Hold it to see which sessions wait. The lock screen shows no names. It appears once you have opened the app, and with the app closed a new request can take long to show there.
 - **Daily reports follow what happened later.** What was finished on a later day says when, and shows how that is known. What nobody has mentioned for three days says so instead of "in progress". You can mark something as done, or take that back, also on the iPhone. The year in review counts only what is done, so its numbers are lower.
 - **Always the newest version, by itself.** The app looks for a new one every hour, and when it starts, wakes up or comes to the front. Shikigami itself is kept current too. A new version that is installed says so in the sidebar and in the menu bar, with a button that reopens the app on the same page. If you leave it, the app reopens by itself when nobody uses it, never over an open question or a text you have not sent.
 - **Updates** in Settings: one switch for both, both versions, and one button that checks and updates both. **Skip This Version** is gone. Whoever had automatic updates off still has them off.
-- Needs shikigami 0.79.0.
+- Needs shikigami 0.81.0.
 
 ## 0.20.0
 

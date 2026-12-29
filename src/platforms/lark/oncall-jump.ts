@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatApp } from "../../i18n.ts";
+import { thaw } from "../../live.ts";
 import { CHAT_ID_RE } from "./chat.ts";
 import type { Act } from "./oncall-controls.ts";
 
@@ -24,6 +25,7 @@ export type Outcome = "ok" | "gone" | "blocked";
 
 export const exec: Exec = async (...command) => {
   try {
+    if (command[0] === "ocs" && command[1] === "dm") thaw(command[command.indexOf("--") + 1] ?? "");
     const p = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 });
     const out = await new Response(p.stdout).text();
     return (await p.exited) === 0 ? out : null;

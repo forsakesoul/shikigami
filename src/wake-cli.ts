@@ -17,7 +17,7 @@ import {
 import { settleInflight } from "./unsettled.ts";
 import { goHome } from "./place.ts";
 import { acquireLock } from "./store.ts";
-import { ADDRESS_KEYS, who } from "./live.ts";
+import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -582,6 +582,7 @@ async function ensurePollerLocked(interval: number, env: NodeJS.ProcessEnv, serv
  * `ocs dm --json`; a wake parked for lack of a live session is recorded for `shikigami lark status` (exit 0 alone does not say it). */
 function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false): Promise<Delivered> {
   const command = "ocs", args: string[] = [], level = later && canHoldBack(env) ? ["--as-result"] : [];
+  thaw(owner, env);
   return new Promise((resolve) => {
     let done = false;
     const child = spawn(command!, [...args, "dm", "--json", "--as", P.id, ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"] });
