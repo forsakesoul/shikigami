@@ -27,6 +27,13 @@ export const placeOf = (env: Env) => join(env.SHIKIGAMI_HOME || join(homeOf(env)
 export function programOf(id: AiId, env: Env): string | null {
   if (SERVED[id]) return null;
   const home = homeOf(env);
+  if (process.platform === "win32") {
+    // Only a program: what npm puts on the PATH is a script for cmd.exe, which cuts arguments at line breaks. Claude Code's package has the program inside.
+    for (const dir of [...(env.PATH ?? "").split(delimiter), join(home, ".local", "bin"), join(home, ".opencode", "bin"), join(home, ".bun", "bin")])
+      for (const at of [id + ".exe", ...(id === "claude" ? [join("node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")] : [])])
+        if (dir !== "" && existsSync(join(dir, at))) return join(dir, at);
+    return null;
+  }
   for (const dir of [...(env.PATH ?? "").split(delimiter), join(home, ".local", "bin"), join(home, ".opencode", "bin"), join(home, ".bun", "bin"), "/opt/homebrew/bin", "/usr/local/bin"])
     if (dir !== "" && existsSync(join(dir, id))) return join(dir, id);
   return null;
@@ -62,6 +69,8 @@ function served(id: AiId): string[] | undefined {
 export type Look = (env: Env) => FoundAi[];
 /** What is on this computer, in the order of AIS. Takes a moment. */
 export const findAis: Look = (env) => AIS.flatMap((id): FoundAi[] => {
+  // It shares its login by a symbolic link (confined.ts), which Windows allows only in developer mode. Not tried there yet.
+  if (id === "codex" && process.platform === "win32") return [];
   if (SERVED[id]) { const models = served(id); return models ? [{ id, name: AI_NAME[id], ready: models.length > 0, models }] : []; }
   const bin = programOf(id, env);
   return bin === null ? [] : [{ id, name: AI_NAME[id], ready: signedIn(id, bin, env) }];

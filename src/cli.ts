@@ -17,6 +17,7 @@ import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
+import { RUN_COMMAND, runConfined } from "./run-windows.ts";
 
 const text: Record<Locale, { user: string; config: string; worker: string; active: string; run: string; restarted: string; unknown(cmd: string): string; words: string }> = {
   en: { user: "User identity only", config: "Invalid configuration", worker: "No configured worker", active: "No active run", run: "Missing run id", restarted: "upgraded binary found; serve restarted with it", unknown: (cmd) => "Unknown command: " + cmd, words: "words" },
@@ -37,6 +38,7 @@ async function main() {
     console.log("shikigami " + version);
     return;
   }
+  if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
   if (cmd === "upgrade") {
     const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));

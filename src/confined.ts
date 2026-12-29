@@ -11,6 +11,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { aiFor, AI_NAME, placeOf, programOf, SERVED, type Ai } from "./ai.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
+import { spawnDetached } from "./detach.ts";
+import { selfCommand } from "./idle.ts";
+import { RUN_COMMAND } from "./run-windows.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
@@ -142,7 +145,10 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return go(id, dir, bin, args, own);
   };
   const go = (id: string, dir: string, bin: string, args: string[], own: NodeJS.ProcessEnv) => {
-    const p = spawn("/bin/sh", ["-c", SCRIPT, "shikigami-run", dir, bin, ...args], { cwd: join(dir, "empty"), env: own, detached: true, stdio: "ignore" });
+    // On Windows not in its own folder: a folder that a process stands in cannot be removed there.
+    const [self, ...rest] = selfCommand(), p = process.platform === "win32"
+      ? spawnDetached(self!, [...rest, RUN_COMMAND, String(LIFE_S), dir, bin, ...args], { cwd: placeOf(env()), env: own, stdio: "ignore", windowsHide: true })
+      : spawn("/bin/sh", ["-c", SCRIPT, "shikigami-run", dir, bin, ...args], { cwd: join(dir, "empty"), env: own, detached: true, stdio: "ignore" });
     p.on("error", () => {});
     if (p.pid === undefined) { rmSync(dir, { recursive: true, force: true }); throw new NotStarted("start"); }
     writeFileSync(join(dir, "pid"), String(p.pid), { mode: 0o600 });
@@ -172,11 +178,12 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
       const r = look(first!), dir = dirOf(first);
       if (r.state !== "running") return r;
       writeFileSync(join(dir, "cancelled"), "", { mode: 0o600 });
-      try { process.kill(-Number(text(join(dir, "pid"))), "SIGKILL"); } catch { /* over already */ }
+      const pid = Number(text(join(dir, "pid")));
+      try { process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL"); } catch { /* over already */ }
       rmSync(join(dir, "prompt"), { force: true });
       return look(first!);
     }
-    if (op === "drop") { if (look(first!).state !== "running") rmSync(dirOf(first), { recursive: true, force: true }); return { id: first }; }
+    if (op === "drop") { if (look(first!).state !== "running") remove(dirOf(first)); return { id: first }; }
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
@@ -185,6 +192,10 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
     return start(id, prompt, { session: before.session as string, from: first! });
   };
+}
+/** Windows removes no file that is still open, and the last processes of a run may need a moment to go. */
+function remove(dir: string): void {
+  for (let left = process.platform === "win32" ? 20 : 0; ; left--) try { return rmSync(dir, { recursive: true, force: true }); } catch (error) { if (left <= 0) throw error; Bun.sleepSync(100); }
 }
 /** Texts of others are kept no longer than they are needed. */
 function tidy(env: NodeJS.ProcessEnv): void {

@@ -9,10 +9,10 @@ const known = (tag: string): Locale | undefined => LOCALES.find((l) => new RegEx
 
 /**
  * The one place that decides the language: SHIKIGAMI_LANG, then OCS_LANG, then the locale, then the system language
- * of a Mac, then English. A language we do not write is English too.
+ * of a Mac or of Windows, then English. A language we do not write is English too.
  * macOS terminals set LANG=en_US whatever language the system runs in, so an English LANG alone decides nothing there.
  */
-export function detectLang(env: NodeJS.ProcessEnv = process.env, system: () => string = macLanguage): Locale {
+export function detectLang(env: NodeJS.ProcessEnv = process.env, system: () => string = systemLanguage): Locale {
   const set = env.SHIKIGAMI_LANG || env.OCS_LANG || env.LC_ALL || env.LC_MESSAGES;
   if (set && !/^(?:C|POSIX)(?:\.|$)/.test(set)) return known(set) ?? "en";
   const lang = env.LANG || "";
@@ -22,7 +22,8 @@ export function detectLang(env: NodeJS.ProcessEnv = process.env, system: () => s
 
 let asked: string | undefined;
 /** Asked only when nothing else decided, and once per process: it takes some milliseconds. */
-function macLanguage(): string {
+function systemLanguage(): string {
+  if (process.platform === "win32") return Intl.DateTimeFormat().resolvedOptions().locale;
   if (process.platform !== "darwin") return "";
   return (asked ??= /[A-Za-z][\w-]*/.exec(spawnSync("/usr/bin/defaults", ["read", "-g", "AppleLanguages"], { encoding: "utf8", timeout: 2000 }).stdout ?? "")?.[0] ?? "");
 }

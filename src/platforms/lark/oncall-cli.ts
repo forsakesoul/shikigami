@@ -30,6 +30,7 @@ import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
+import { endTask, installTask, removeTask, serviceRecord } from "./oncall-task.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
@@ -42,6 +43,29 @@ const withWechat = (desk: Desk) => {
   if (wechat) { wechat.main = desk; desk.others.push(wechat); }
   return desk;
 };
+/** Ends the receiver on Windows and waits until it is gone. The task that would start it again was ended before. */
+async function ended(desk: Desk): Promise<boolean> {
+  desk.set("generation", Date.now());
+  for (let i = 0; i < 100 && receiverRunning(); i++) await Bun.sleep(100);
+  return !receiverRunning();
+}
+/** `install` and `uninstall` on Windows. */
+async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+  if (op === "uninstall") {
+    if (!serviceRecord(home())) return;
+    await desk.command("off");
+    endTask();
+    if (!(await ended(desk)) || !removeTask(home())) throw Error(t.stuck);
+    return;
+  }
+  // Not everybody has Git there. Without a project it stands in the user's folder.
+  const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
+  const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
+  if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
+  await desk.configure(drill);
+  installTask(home(), dir);
+  console.log(t.installed);
+}
 const label = serviceLabel;
 const xml = (x: string) =>
   "<string>" +
@@ -118,9 +142,13 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (!op || op === "status")
     return console.log(JSON.stringify(await desk.details()));
   if (op === "install" || op === "uninstall") {
-    if (process.platform !== "darwin") throw Error(t.mac);
+    if (!["darwin", "win32"].includes(process.platform)) throw Error(t.mac);
     if (rest.length !== 0 && (rest[0] !== "drill" || rest.length !== 4))
       throw Error("install [drill ou_peer oc_direct oc_group]");
+    const drill = rest.length
+      ? { peer: rest[1]!, direct: rest[2]!, group: rest[3]! }
+      : undefined;
+    if (process.platform === "win32") return onWindows(desk, op, drill, t);
     if (
       op === "install" &&
       execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
@@ -157,9 +185,6 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       touchBar();
       return;
     }
-    const drill = rest.length
-      ? { peer: rest[1]!, direct: rest[2]!, group: rest[3]! }
-      : undefined;
     await desk.configure(drill);
     const rex = [
       Bun.which("rex"),
