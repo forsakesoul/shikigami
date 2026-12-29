@@ -1791,7 +1791,7 @@ export class Desk {
   }
   /** launchd leaves a process alone that hangs. Null when it could not be started again. */
   async restartPoller(): Promise<string | null> {
-    if (process.env.OCS_HOME) return null; // a home of its own has no service
+    if (process.env.OCS_HOME || process.platform === "win32") return null; // a home of its own has no service, and Windows has no poller yet
     this.set("poller-kick", now());
     this.event("", "poller-restarted");
     return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");

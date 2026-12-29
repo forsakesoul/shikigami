@@ -5,7 +5,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { LARK_DEFAULT_INTERVAL_S, LARK_OLD_INTERVAL_S } from "./chat.ts";
-import { Desk, home } from "./oncall.ts";
+import { Desk, home, receiverRunning } from "./oncall.ts";
+import { runsThis, serviceRecord } from "./oncall-task.ts";
 import { codeStamp, type PollerRecord } from "../../wake-cli.ts";
 
 export function matchesService(
@@ -22,6 +23,12 @@ export function matchesService(
 }
 
 function owned(pid: number, role: "poller" | "desk") {
+  // Windows does not say cheaply what a process is. The lock does: only a receiver of this home has it.
+  if (process.platform === "win32") {
+    if (role !== "desk" || !Number.isSafeInteger(pid) || pid <= 0) return false;
+    try { process.kill(pid, 0); } catch { return false; }
+    return receiverRunning();
+  }
   if (!Number.isSafeInteger(pid) || pid <= 0 || !process.getuid) return false;
   const ps = spawnSync(
     "/bin/ps",
@@ -48,6 +55,7 @@ const words: Record<Locale, Words> = {
 
 /** Is a service of this program running that is not the old one? On a busy Mac it can take a minute until it says so itself. */
 function starting(role: "poller" | "desk", old: number): boolean {
+  if (process.platform === "win32") return role === "desk" && receiverRunning();
   if (!process.getuid) return false;
   const uid = process.getuid();
   const ps = spawnSync("/bin/ps", ["-axww", "-o", "pid=", "-o", "uid=", "-o", "command="], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -93,22 +101,23 @@ export async function refresh(read: Read, ensure: Ensure, receiver: typeof refre
   if (failed.length > 0) throw Error(failed.join("\n"));
 }
 
-async function refreshReceiver(t: Words, w: Waiting): Promise<void> {
-  if (process.platform !== "darwin" || !existsSync(join(home(), "desk.sqlite")))
-    return;
+/** How the service of this program runs the receiver; null when it is not set up, or for another program. */
+function serviceRole(): string | null {
+  if (process.platform === "win32") { const r = serviceRecord(home()); return r && runsThis(r) ? "serve" : null; }
+  if (process.platform !== "darwin") return null;
   const plist = join(
     homedir(),
     "Library",
     "LaunchAgents",
     "com.leeguooooo.shikigami.oncall.plist",
   );
-  if (!existsSync(plist)) return;
+  if (!existsSync(plist)) return null;
   const args = spawnSync(
     "/usr/bin/plutil",
     ["-extract", "ProgramArguments", "json", "-o", "-", plist],
     { encoding: "utf8" },
   );
-  if (args.status !== 0) return;
+  if (args.status !== 0) return null;
   const [bin, platform, sub, role] = JSON.parse(args.stdout);
   if (
     bin !== process.execPath ||
@@ -116,7 +125,14 @@ async function refreshReceiver(t: Words, w: Waiting): Promise<void> {
     sub !== "oncall" ||
     !["supervise", "serve"].includes(role)
   )
-    return;
+    return null;
+  return role;
+}
+
+async function refreshReceiver(t: Words, w: Waiting): Promise<void> {
+  if (!existsSync(join(home(), "desk.sqlite"))) return;
+  const role = serviceRole();
+  if (role === null) return;
   const desk = new Desk();
   try {
     const pid = desk.get<number>("pid");

@@ -62,7 +62,7 @@ Command output, installation messages, reminders and the on-call tab come in Eng
 
 1. `SHIKIGAMI_LANG`, for example `SHIKIGAMI_LANG=ja`. `OCS_LANG` works too.
 2. `LC_ALL`, `LC_MESSAGES`, then `LANG`. An English `LANG` alone decides nothing, because macOS terminals often set it whatever language the Mac runs in.
-3. The system language on macOS.
+3. The system language on macOS and Windows.
 
 Any other language gets English. The language chosen on the on-call tab applies to on-call and stays as you set it. The Windows installer speaks English only.
 

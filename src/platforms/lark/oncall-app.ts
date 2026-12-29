@@ -29,6 +29,7 @@ import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
+import { schtasks, taskName } from "./oncall-task.ts";
 import type { Hit } from "./oncall-menu.ts";
 import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
@@ -719,6 +720,7 @@ export class AppSession {
     const fault = this.fault();
     if (fault === "stopped" && !this.away() && this.desk.standsStill()) { this.desk.restartReceiver(); return undefined; }
     const got = fault === "stopped" && !this.away() ? await this.desk.restartPoller()
+      : fault === "stopped" && process.platform === "win32" ? await this.deps.run(schtasks, "/Run", "/TN", taskName())
       : fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
       : fault === "lark" ? await this.signIn() : null;
     if (got === null && fault !== "") throw new Refused("failed");

@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  next: {
+    en: "On-call with Lark can also be installed on Windows, as a trial version: shikigami lark oncall install",
+    zh: "飞书值班也能装在 Windows 上了，先是试用版：shikigami lark oncall install",
+    ja: "Lark の当番を Windows にもインストールできるようになりました（試験版）: shikigami lark oncall install",
+    es: "La guardia con Lark también se puede instalar en Windows, en versión de prueba: shikigami lark oncall install",
+  },
   "0.80.0": {
     en: "Somebody's emoji on a Lark message you watch now wakes you too; it may mean done or only seen, so check the chat first",
     zh: "别人在你监听的飞书消息上点表情，现在也会叫醒你；可能是做完了，也可能只是看到了，先看聊天再判断",
