@@ -14,7 +14,7 @@ import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { setMark, undoMark, type MarkChange } from "../../mark.ts";
 import { setChatMark, shownMarks } from "./mark.ts";
-import { localeOf, type Locale } from "../../i18n.ts";
+import { CHAT_APPS, localeOf, type Locale } from "../../i18n.ts";
 
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
@@ -297,7 +297,7 @@ export class People {
     for (const n of [...new Set(this.names())].sort((a, b) => b.length - a.length)) {
       if (n.length < 2 || !s.toLowerCase().startsWith(n.toLowerCase())) continue;
       const rest = s.slice(n.length), is = /^[a-z]/i.test(rest) && /[a-z]$/i.test(n) ? undefined : leaveSaid(rest, this.now()), a = is && this.find(n);
-      if (is && a && a !== "several" && appOf(a.key) === "lark") return { ...a, is };
+      if (is && a && a !== "several" && CHAT_APPS.some((x) => x === appOf(a.key)) && !a.key.includes(":@")) return { ...a, is };
     }
     return undefined;
   }

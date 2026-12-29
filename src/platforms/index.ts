@@ -64,17 +64,17 @@ export interface PlatformCommand {
 }
 
 const WECHAT_ONCALL: Record<Locale, string> = {
-  en: "status | cover <name> | cover group <name> | cover all | take back [<name>] | note <chat> <text> | followup …",
-  zh: "status | cover <名字> | cover group <群名> | cover all | take back [<名字>] | note <会话> <内容> | followup …",
-  ja: "status | cover <名前> | cover group <グループ名> | cover all | take back [<名前>] | note <チャット> <内容> | followup …",
-  es: "status | cover <nombre> | cover group <nombre> | cover all | take back [<nombre>] | note <chat> <texto> | followup …",
+  en: "status | cover <name> | cover group <name> | cover all | take back [<name>] | note <chat> <text> | followup … | away …",
+  zh: "status | cover <名字> | cover group <群名> | cover all | take back [<名字>] | note <会话> <内容> | followup … | away …",
+  ja: "status | cover <名前> | cover group <グループ名> | cover all | take back [<名前>] | note <チャット> <内容> | followup … | away …",
+  es: "status | cover <nombre> | cover group <nombre> | cover all | take back [<nombre>] | note <chat> <texto> | followup … | away …",
 };
 /** Direct chats only, so far. */
 const DIRECT_ONCALL: Record<Locale, string> = {
-  en: "status | cover <name> | cover all | take back [<name>] | trial [on|off] | note <chat> <text> | followup …",
-  zh: "status | cover <名字> | cover all | take back [<名字>] | trial [on|off] | note <会话> <内容> | followup …",
-  ja: "status | cover <名前> | cover all | take back [<名前>] | trial [on|off] | note <チャット> <内容> | followup …",
-  es: "status | cover <nombre> | cover all | take back [<nombre>] | trial [on|off] | note <chat> <texto> | followup …",
+  en: "status | cover <name> | cover all | take back [<name>] | trial [on|off] | note <chat> <text> | followup … | away …",
+  zh: "status | cover <名字> | cover all | take back [<名字>] | trial [on|off] | note <会话> <内容> | followup … | away …",
+  ja: "status | cover <名前> | cover all | take back [<名前>] | trial [on|off] | note <チャット> <内容> | followup … | away …",
+  es: "status | cover <nombre> | cover all | take back [<nombre>] | trial [on|off] | note <chat> <texto> | followup … | away …",
 };
 const commands: Record<string, () => Promise<PlatformCommand>> = {
   lark: async () => {

@@ -3,17 +3,19 @@
 // wait, and what comes up for them is kept and brought to the user on the day they return. It ends by itself.
 import type { Database } from "bun:sqlite";
 import { change, look, type Days, type Plan } from "../../dates.ts";
-import type { Locale } from "../../i18n.ts";
+import { CHAT_APPS, type ChatApp, type Locale } from "../../i18n.ts";
 import { num, when } from "../../when.ts";
 import { ME } from "./card.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { clean } from "./duty.ts";
 import { absent, comesUp, type Absent } from "./left.ts";
 import { person } from "./know.ts";
+import { appOf, keyOf, personOf, persons, type AppName } from "./people.ts";
 import { tell } from "./notify.ts";
+import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
 
-/** Days are written as 2026-12-29 and mean the day on this Mac. `to` is the last day off. */
+/** Days are written as 2026-12-29 and mean the day on this Mac. `to` is the last day off. `who` is a key of people.ts, of any chat app. */
 export interface Leave { who: string; name: string; from: string; to: string; why?: string; at: number; items: { text: string; at: number; owner?: string }[]; /** Back before that day, and what was kept is not told yet. */ over?: true; /** They said it in a chat themselves, and it was noted from there. */ said?: true }
 const LATELY = 24 * 3_600_000, MOST = 400, ITEMS = 30, MORNING = 9;
 
@@ -33,17 +35,23 @@ export const spanText = (x: Pick<Leave, "from" | "to">, l: Locale): string => da
 const all = (db: Database): Leave[] => (db.query("select v from local where k like 'away:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Leave).sort((a, b) => a.to.localeCompare(b.to) || a.name.localeCompare(b.name));
 /** Those on leave now or later. */
 export const leaves = (db: Database, now = Date.now()): Leave[] => all(db).filter((l) => !l.over && l.to >= dayKey(now));
-export const awayAt = (db: Database, at = Date.now()): ReadonlyMap<string, Leave> => new Map(leaves(db, at).filter((l) => l.from <= dayKey(at)).map((l) => [l.who, l]));
+/** By every account the user knows to be theirs: a leave holds for the person, whichever app it was noted in. */
+export function awayAt(db: Database, at = Date.now()): ReadonlyMap<string, Leave> {
+  const now = leaves(db, at).filter((l) => l.from <= dayKey(at)), all = now.length > 0 ? persons(db) : [];
+  return new Map([...now.flatMap((l) => (personOf(all, l.who)?.accounts ?? []).map((a) => [a.key, { ...l, who: a.key }] as const)), ...now.map((l) => [l.who, l] as const)]);
+}
 /** Those of them whom the text names, by a name that can only mean them. */
-export function namedAway(db: Database, text: string, at = Date.now()): Leave[] {
-  const there = awayAt(db, at);
+export function namedAway(db: Database, text: string, at = Date.now(), app: AppName = "lark"): Leave[] {
+  // One person once: by their account in that app, if they have one there.
+  const all = awayAt(db, at), folk = persons(db), one = (k: string) => personOf(folk, k)?.id ?? k;
+  const there = new Map([...new Map([...all].sort(([a], [b]) => Number(appOf(a) === app) - Number(appOf(b) === app)).map(([k, l]) => [one(k), l])).values()].map((l) => [l.who, l]));
   if (there.size === 0) return [];
   const names: Absent[] = absent(db, new Map([...there].map(([who, l]) => [who, { name: l.name, at: 0 }])));
   return names.filter((a) => text.includes(a.who) || comesUp(text, a)).map((a) => there.get(a.who)!);
 }
 
 export function setLeave(desk: Desk, who: string, name: string, span: { from: string; to: string }, why = "", now = Date.now()): Leave {
-  if (!/^ou_\w+$/.test(who)) throw Error("Only for colleagues in Lark");
+  if (!/^(?:ou_\w+|(?:wechat|dingtalk|slack):[^@\s]\S*)$/.test(who)) throw Error("Only for people in a chat app that on-call answers in");
   if (span.to < span.from) throw Error("It ends before it begins");
   if (span.to < dayKey(now)) throw Error("That leave is over already");
   if (atClock(span.to) - now > MOST * 86_400_000) throw Error("That is more than a year ahead");
@@ -53,7 +61,7 @@ export function setLeave(desk: Desk, who: string, name: string, span: { from: st
 }
 /** What was found in the chats (dates.ts) and what is noted here follow each other: a leave that is undone there ends, one that ended or was changed here does so there too. */
 export async function heardLeaves(desk: Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<void> {
-  if (desk.app !== "lark" || !desk.plan()) return;
+  if (desk.app !== "lark" || !desk.isSetUp()) return;
   for (const p of look(env, now).plans) {
     const who = p.leave?.who, t = p.time;
     if (!who || !t || !("day" in t)) continue;
@@ -223,14 +231,26 @@ export const heardDays: Days = {
 
 // ---- the command ----
 
+/** Somebody in one of the other apps: whose leave is noted, whom on-call knows there, then whoever the app finds. */
+async function there(main: Desk, side: Desk, name: string): Promise<[who: string, name: string]> {
+  const n = name.trim(), same = (x: string) => x.trim().toLowerCase() === n.toLowerCase();
+  const chats = [...(Object.values(side.plan()?.targets ?? {}) as Target[]), ...side.rooms().map((r) => r.target)];
+  const found = new Map([...leaves(main.db).filter((l) => appOf(l.who) === side.app && same(l.name)).map((l) => [l.who, l.name] as const),
+    ...chats.filter((t) => t.scope === "person" && same(t.name)).map((t) => [keyOf(side.app, t.peer ?? t.chat), t.name] as const)]);
+  if (found.size > 1) throw Error("There are several people of that name");
+  if (found.size === 1) return [...found][0]!;
+  const t = await side.api.resolve("person", n);
+  return [keyOf(side.app, t.peer ?? t.chat), t.name];
+}
+
 const usage = "away | away <name> <first day> <last day> ['<why>'] | away <name> '<12-29 to 1-5, a week, …>' ['<why>'] | away <name> off | away <name> later '<what to take up with them when they are back>'";
 /** `oncall away …`, for sessions. */
-export async function away(desk: Desk, args: string[], running: () => boolean, session?: (explicit?: string) => string, now = Date.now()): Promise<void> {
-  if (desk.app !== "lark" || !desk.plan()) throw Error("Leaves are noted for colleagues in Lark, once on-call is set up");
-  if (args.length === 0) return console.log(JSON.stringify(leaves(desk.db, now).map((l) => ({ name: l.name, from: l.from, to: l.to, back: backOn(l), ...(l.why ? { why: l.why } : {}), waits: l.items.map((x) => x.text) }))));
+export async function away(desk: Desk, args: string[], running: () => boolean, session?: (explicit?: string) => string, now = Date.now(), side?: Desk): Promise<void> {
+  if (desk.app !== "lark" || !(side ?? desk).plan()) throw Error("Leaves are noted where on-call is set up: " + CHAT_APPS.map((a: ChatApp) => "shikigami " + a + " oncall away").join(", "));
+  if (args.length === 0) return console.log(JSON.stringify(leaves(desk.db, now).filter((l) => !side || appOf(l.who) === side.app).map((l) => ({ name: l.name, from: l.from, to: l.to, back: backOn(l), ...(l.why ? { why: l.why } : {}), waits: l.items.map((x) => x.text) }))));
   const [name = "", ...rest] = args;
   if (!name.trim() || rest.length === 0 || rest.length > 3) throw Error(usage);
-  const [who, shown] = await person(desk, name);
+  const [who, shown] = side && !/^(?:me|我)$/i.test(name.trim()) ? await there(desk, side, name) : await person(desk, name);
   if (who === ME) throw Error("The user's own leave is not noted here: cover their chats instead");
   if (rest[0] === "off" && rest.length === 1) {
     const l = endLeave(desk, who);

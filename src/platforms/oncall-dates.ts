@@ -14,7 +14,7 @@ import type { Desk } from "./lark/oncall.ts";
 import type { DatesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
 import { readable, type Target } from "./lark/oncall-policy.ts";
-import { keyOf, metIn, persons } from "./lark/people.ts";
+import { appOf, circleOf, keyOf, metIn, personOf, persons } from "./lark/people.ts";
 import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
@@ -72,8 +72,10 @@ export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = proc
     if (!desk.api.owner) desk.ready();
     const me = desk.api.owner, out: Said[] = [], lately = await desk.api.lately?.(Math.min(since, ...behind.values()));
     const known = new Set([...metIn(main.db).filter((m) => m.direct).map((m) => m.who), ...persons(main.db).flatMap((p) => p.accounts.map((a) => a.key))]);
+    const folk = persons(main.db);
     let read = 0, failed = 0;
-    for (const t of chats) {
+    // Those left over come first: where an app rations, the first chat would take the one page every time.
+    for (const t of chats.toSorted((a, b) => Number(behind.has(b.chat)) - Number(behind.has(a.chat)))) {
       if (signal.aborted) return null;
       if (lately && !lately.has(t.chat)) continue;
       const late = behind.has(t.chat), from = Math.max(Math.min(since, behind.get(t.chat) ?? since), Date.now() - 3 * DAY);
@@ -87,8 +89,10 @@ export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = proc
       for (const m of rows) {
         const at = messageTime(m), id = m.sender?.id, mine = id === me, direct = t.scope === "person";
         if (at === null || at < from || !id || m.deleted || !readable(m) || !m.content?.trim() || !["user", undefined].includes(m.sender?.sender_type)) continue;
+        // A leave is noted for those the user works with, under their Lark account if they have one.
+        const key = keyOf(desk.app, direct ? t.peer ?? id : id), by = personOf(folk, key)?.accounts.find((a) => appOf(a.key) === "lark")?.key ?? key;
         // Whoever is covered in private is somebody the user picked, or has written to.
-        out.push({ source: desk.app, chat: t.chat, id: String(m.message_id), at, who: mine ? "" : direct ? t.name : m.sender?.name ?? "", where: t.name, text: m.content, mine, direct, known: !mine && (direct || known.has(keyOf(desk.app, id))),
+        out.push({ source: desk.app, chat: t.chat, id: String(m.message_id), at, who: mine ? "" : direct ? t.name : m.sender?.name ?? "", where: t.name, text: m.content, mine, direct, known: !mine && (direct || known.has(key)), ...(!mine && circleOf(main, by) === "work" ? { by } : {}),
           ...(late ? { late: true as const } : {}), ...(mine && (desk.fromHere(t.chat, m) || wroteHere(env, desk.app, m.content)) ? { aside: true as const } : {}) });
       }
     }
@@ -186,8 +190,8 @@ function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number)
   wrote(env, { id, state: x.off === true ? "off" : "on", title: text(x.title), ...(time ? { time } : {}) }, got, now);
   return true;
 }
-const placeWords: Record<Locale, { mail: string; covered: string }> = {
-  zh: { mail: "邮件", covered: "只看式神接管的聊天" }, en: { mail: "Mail", covered: "only chats that Shikigami covers" }, ja: { mail: "メール", covered: "式神が担当するチャットだけ" }, es: { mail: "Correo", covered: "solo los chats que cubre Shikigami" },
+const placeWords: Record<Locale, { mail: string; covered: string; short: string }> = {
+  zh: { mail: "邮件", covered: "只看式神接管的聊天", short: "（只看接管的）" }, en: { mail: "Mail", covered: "only chats that Shikigami covers", short: " (covered chats only)" }, ja: { mail: "メール", covered: "式神が担当するチャットだけ", short: "（担当するチャットのみ）" }, es: { mail: "Correo", covered: "solo los chats que cubre Shikigami", short: " (solo los chats que cubre)" },
 };
 const SHOWN = 8;
 const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day, ...(t.to ? { to: t.to } : {}) } : { at: new Date(t.at).toISOString() });
@@ -200,7 +204,7 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
         const s = look(env, now()), shown = shownIn(s), today = new Date(now()).setHours(0, 0, 0, 0);
         const ends = (p: Plan) => (p.time === undefined ? 0 : "at" in p.time ? p.time.at : new Date((p.time.to ?? p.time.day) + "T23:59").getTime());
         return {
-          on: s.on !== undefined, reads: (s.on?.sources ?? []).map((x) => { const app = CHAT_APPS.find((a) => a === x), l = s.on!.locale; return app ? APPS[app][l] : placeWords[l].mail; }), trouble: s.trouble?.why ?? "",
+          on: s.on !== undefined, reads: (s.on?.sources ?? []).map((x) => { const app = CHAT_APPS.find((a) => a === x), l = s.on!.locale; return app ? APPS[app][l] + (app === "lark" ? "" : placeWords[l].short) : placeWords[l].mail; }), trouble: s.trouble?.why ?? "",
           asks: [], // for apps up to 0.15.0, which list what the user has to decide
           // Called off by them, until its day is over: the user may see it differently.
           gone: s.plans.filter((p) => p.gone && !p.hands && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map((p) => ({ ...shown(p), who: p.gone!.who, quote: p.gone!.quote, said: new Date(p.gone!.at).toISOString() })),
