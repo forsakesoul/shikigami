@@ -286,7 +286,7 @@ shikigami lark oncall board done 0b1e
 ```
 
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
-- What a session wrote, the session ticks off; you can too, with ✓ in the app. One with `--chat` says when they have answered there.
+- What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.

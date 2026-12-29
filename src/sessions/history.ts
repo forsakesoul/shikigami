@@ -83,7 +83,7 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
   const head = line.toString("latin1", 0, 400);
   if (head.startsWith('{"type":"') && !/^\{"type":"(custom-title|ai-title|agent-name|user|assistant)"/.test(head)) return;
   if (line.includes('"toolUseResult"') || line.includes('"type":"tool_result"')) {
-    if (!line.includes('"toolDenialKind":"automode-blocked"')) { if (into.denied) into.denied.went++; return; }
+    if (!line.includes('"toolDenialKind":"automode-blocked"')) { if (into.denied && !line.includes('"is_error":true') && !line.includes('"isSidechain":true')) into.denied.went++; return; }
     try { const d = JSON.parse(line.toString("utf8")); if (!d.isSidechain && d.toolDenialKind === "automode-blocked") into.denied = { at: Date.parse(d.timestamp) || 0, said: "", went: 0 }; } catch { /* not a whole line */ }
     return;
   }
@@ -106,7 +106,7 @@ function claudeLine(line: Buffer, into: Found, folder: string): void {
     if (said) {
       into.text.push(said);
       statusIn(said, at || 0, into);
-      if (into.denied) { into.denied.said = flat(said.replace(/^\[ocs-status:.*$/gm, "")) || into.denied.said; into.denied.status = [...said.matchAll(/^\[ocs-status: ?([a-z-]+)\]/gm)].at(-1)?.[1]; }
+      if (into.denied) { into.denied.said = flat(said.replace(/^\[ocs-status:.*$/gm, "")) || into.denied.said; into.denied.status = [...said.matchAll(/^\[ocs-status: ?([a-z-]+)\]/gm)].at(-1)?.[1] ?? (into.denied.status === "done" ? "done" : undefined); }
     }
   } else {
     if (!byHand(o)) return;

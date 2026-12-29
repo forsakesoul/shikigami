@@ -738,7 +738,7 @@ export class AppSession {
   private blocked: Seen["blocked"] = [];
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
-    const all = lines(this.desk, { state: readState(), chat: (c) => { const n = this.nameOf(this.desk, c); return n === c ? "" : n; }, blocked: [] }, this.deps.now()).filter((x) => x.own || x.waits !== "me");
+    const all = lines(this.desk, { state: readState(), chat: (c) => { const n = this.nameOf(this.desk, c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
     return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
   /** What the user knows a session by: the title that the page of sessions has too. */

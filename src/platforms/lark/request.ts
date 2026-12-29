@@ -21,8 +21,8 @@ export function requestHits(text: string): string[] {
 
 /** Something that runs is stopped, closed, blocked or deleted. */
 const HALT = /(?:停|关|删|封|挡|禁|断)(?:掉|了|一下|下|住|用|除|开|吧|权限|(?=[，。！!,.\s]|$))|下掉|下线|停用|禁用|关闭|删除|吊销|作废|撤销|拦掉|拦住|清掉|清空|\b(?:stop|shut down|turn off|switch off|disable|delete|remove|revoke|block|drop|take down)\b|(?:止め|停止し|削除し|消し|無効にし|閉じ|遮断し)て|(?<!\p{L})(?:det[eé]n|para|apaga|cierra|borra|elimina|desactiva|revoca|bloquea)(?:l[oa]s?)?(?!\p{L})/iu;
-/** Words that only contain one of these: a gateway (网关), a switch (开关), to judge (判断). 网关 is two words in 把内网关了. */
-const NOT_HALT = /(?<![内外公专把])网关|网网关|开关|海关|相关|(?:有关|无关|过关|机关|难关)(?![掉了闭停上一下吧住])|停车|判断|诊断|推断|打断|不断|果断/gu;
+/** Words that only contain one of these: a gateway (网关), a switch (开关), to judge (判断). 网关 is two words in 把内网关了, 开关 in 断开关键服务. */
+const NOT_HALT = /(?<![内外公专把])网关(?![掉闭])|网网关|(?<!断)开关(?![掉闭])|海关|相关|(?:有关|无关|过关|机关|难关)(?![掉了闭停上一下吧住])|停车|判断|诊断|推断|打断|不断|果断/gu;
 const bare = (s: string): string => s.replace(NOT_HALT, "□");
 /** Said to somebody, as something to do now or something they may do. */
 const DO_IT = /麻烦|帮|请|先|直接|把|可以|吧|就行|尽快|马上|赶紧|都|@|你|您|\b(?:please|can you|could you|go ahead|you can|you may|let's|just)\b|ください|もらえ|いいです|お願い|(?<!\p{L})(?:por favor|puedes|pod[eé]is|ya)(?!\p{L})/iu;

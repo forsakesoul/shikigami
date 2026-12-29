@@ -32,7 +32,8 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     const what = c.what === undefined ? old?.what ?? "" : clean(c.what, 200);
     if (what === "") throw Error("Say what it is about");
     const pick = (now: string | null | undefined, was: string | undefined, n: number) => (now === undefined ? was : now === null ? undefined : clean(now, n) || undefined);
-    const waits = pick(c.waits, old?.waits, 60), next = pick(c.next, old?.next, 200), chat = pick(c.chat, old?.chat, 80);
+    const waits = pick(c.waits, old?.waits, 60), next = pick(c.next, old?.next, 200), chat = c.chat === undefined ? old?.chat : c.chat ?? undefined;
+    if (chat !== undefined && !/^[\w@.:-]{1,100}$/.test(chat)) throw Error("Not the ID of a chat: --chat"); // kept as it is, to be compared
     let fresh = old?.id;
     while (fresh === undefined || (!old && all.some((x) => x.id === fresh))) fresh = randomBytes(2).toString("hex");
     const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at };
@@ -49,8 +50,8 @@ export interface Seen {
   blocked: { id: string; title: string; text: string; at: number }[];
 }
 /** All of it, whatever waits longest first. */
-export function lines(desk: Desk, seen: Seen, at = Date.now()): Line[] {
-  const l = localeWords[detectLang()], live = seen.state.watches.filter((w) => w.expires > at);
+export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = detectLang()): Line[] {
+  const l = localeWords[lang], live = seen.state.watches.filter((w) => w.expires > at);
   const own = items(desk).map((x): Line => {
     const answered = x.chat === undefined || x.waits === undefined || x.waits === "me" ? undefined : Math.max(0, ...live.filter((w) => w.chat === x.chat).map((w) => w.answered ?? 0));
     return { ...x, own: true, ...(answered !== undefined && answered > x.since ? { answered } : {}) };

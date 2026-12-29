@@ -221,7 +221,8 @@ shikigami lark oncall board set <id> --waits '<name>'   # an empty value removes
 shikigami lark oncall board done <id>             # as soon as it is
 ```
 
-- Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves: do not add those.
+- Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves. Add one of
+  those only if it may take longer than you watch for the answer (24 hours unless you said more).
 - One line in the user's language that they understand without you. No secrets, nothing said in confidence.
 - Tick off what you wrote when it is done. An old line that is no longer true is worse than none.
 

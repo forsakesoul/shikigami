@@ -45,6 +45,11 @@ test("a stopped session waits for the user; what waits longest comes first, what
   const stopped = [{ id: "cccccccc-1", title: "对账", text: "想跑一次", at: T - 20 * MIN }];
   expect(lines(desk, seen([], stopped), T).map((x) => x.owner)).toEqual(["claude-cccccccc", "claude-aaaaaaaa", "claude-bbbbbbbb"]);
 });
+test("the ID of a chat is kept as it is, and only an ID is taken", () => {
+  const id = "oc_1234567890abcdef1234567890abcdef";
+  expect(put(desk, undefined, { what: "x", chat: id }).chat).toBe(id);
+  expect(() => put(desk, undefined, { what: "x", chat: "the chat with Nora" })).toThrow();
+});
 test("secrets are not kept", () => {
   expect(JSON.stringify(put(desk, undefined, { what: "用 ghp_" + "a1B2".repeat(9) + " 登录", owner: "" }))).not.toContain("a1B2a1B2");
 });

@@ -401,7 +401,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     let mine = "";
     try { mine = core.resolveOwner(undefined); } catch { /* not in a session */ }
     if (control(s)?.jobs[chat]?.ids.includes(replyTo)) refusals.push(L.partyStoodIn);
-    else if (taker !== undefined && taker !== mine) refusals.push(L.partyClaimed(replyTo, taker));
+    else if (taker !== undefined && !(mine !== "" && s.handled.includes("answered:" + replyTo + "@" + mine))) refusals.push(L.partyClaimed(replyTo, taker));
   }
   // Sent as plain text, the name would reach nobody, and it is easy to miss that (#143).
   if (converted.unknown.length > 0) refusals.push(L.partyUnknownNames([...new Set(converted.unknown)].map((n) => { const like = meantBy(n, users); return "@" + n + (like.length > 0 ? " (" + like.map((x) => "@" + x).join(", ") + "?)" : ""); }).join(", ")));

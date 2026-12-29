@@ -129,3 +129,11 @@ test("one that found another way, is done, or was refused by the user does not w
   put(user("再来"), denial("user-rejected"), reply("那我停下"));
   expect(blocked()).toBeUndefined();
 });
+test("steps that failed or ran beside it do not count as another way, and done stays done", () => {
+  const failed = () => row({ type: "user", toolUseResult: "Error", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "no" }] } });
+  const beside = () => row({ type: "user", isSidechain: true, toolUseResult: {}, message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } });
+  put(user("跑一次对账"), denial(), failed(), failed(), failed(), beside(), beside(), reply("做不了，要你说一句"));
+  expect(blocked()?.text).toBe("做不了，要你说一句");
+  put(reply("[ocs-status: done] 不用了"), reply("补一句说明"));
+  expect(blocked()).toBeUndefined();
+});
