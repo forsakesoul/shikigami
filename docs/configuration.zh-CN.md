@@ -116,6 +116,22 @@ shikigami runs
 
 想让回复更像你，可以让会话学你亲手打的消息。`shikigami lark style samples <群ID> --direct --days 30` 只读你点名的群和最近的私聊，把对方的话和你的回复配成对，剔除 AI 代发和明显像 AI 写的内容。交给 stop-slop-zh 学习后，你确认过的习惯才会写进 `chat-style.md`。`style stats` 只给数字，可以看你给 AI 补话的比例有没有下降。微信、钉钉和 Slack 用 `shikigami wechat|dingtalk|slack oncall style samples --direct`，只读你在「人脉」里点名学习的和交给值班的私聊。说明见[飞书消息跟进](lark.md#learning-how-you-write)。
 
+### 用 Skill 决定语气
+
+选一个你自己的 Skill（`SKILL.md`），之后各种语言的回复都按它的用词和语气起草。在自己的终端里，或在 Mac 应用的设置里选：
+
+```sh
+shikigami voice list                 # Claude Code、Codex、Pi 和 ~/.agents/skills 里的 Skill
+shikigami voice set <名字或路径>     # 会让你确认
+shikigami voice                      # 当前选择；--json 给程序用
+shikigami voice show                 # 现在按什么写；会话起草前运行它
+shikigami voice off
+```
+
+`set` 和 `off` 只在输入和输出都是终端、并且没有 `CLAUDECODE` 环境变量时执行。管道和 Claude Code 会被挡住，能自己开终端的其他程序挡不住。
+
+两边共用一份设置。没选 Skill 时按上面的写作笔记来。选了以后，它替换上面关于 stop-slop-zh 和 `chat-style.md` 的写法指引；`shikigami voice off` 之后回到笔记。语言、沉默、不承诺、信任边界和不否认 AI 这些规则照旧，并且优先；发送前的写法检查也不变。发给会话的消息里没有它的路径和内容，只有一句：每次起草前运行 `shikigami voice show`。所以换一个、改了文件或 `voice off`，下一次起草就按新的来。`voice off` 之后和文件用不了时，消息里仍会有这句短句：已经开着的会话要靠它才会回到默认写法。从没选过语气的人看不到它。值班草稿拿到的是正文，最多约 4000 字，尽量按整行截，旁边的附属文件不带。两种情况下正文都会交给你选的模型。文件必须是普通的 `SKILL.md`，不超过 256 KiB（所在目录可以是链接）。用不了时回到默认语气，`shikigami voice` 会说明原因，你的选择保留。
+
 自动答疑时，执行进程用 `summary` 记录内部结论，用 `reply` 写给群里的话。无需回复时填 `null`。发送前会复查最近 30 分钟内、群配置生效后的消息。原问题必须仍是最后一条，内容和发送人都没变。即使新消息与问题无关，也会先留给你看。
 
 中文自动答疑和[联调群发言](party.md)需要 stop-slop 1.12.0 或更新版本。检查器最多参考同一个群里你最近的十条文字消息。检查失败或命中 A、B 级规则时不会自动发出。普通会话的提醒只指导起草，不拦截你手动发的消息。

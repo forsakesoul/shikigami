@@ -4,6 +4,7 @@
 import { handedTo, moveSenders, readState, updateState, type Delivered, type Sole, type WakeState, type Watch } from "../../wake.ts";
 import type { handoffMessages } from "./handoff.ts";
 import { answersDirect, presence } from "./routing.ts";
+import { below, inChinese, voiceLine } from "../../reply-style.ts";
 
 /** Woken this short before the last look that found it, the session may not have read the message: ocs holds one back for two minutes. */
 export const UNREAD_MS = 150_000;
@@ -46,7 +47,8 @@ export async function passOn(env: NodeJS.ProcessEnv, me: string | undefined, liv
     const mark = (change: (sole: Sole) => void) => updateState(env, (state) => { const x = handedTo(state, chat, now); if (x?.sole?.at === s.at && x.owner === w.owner) change(x.sole); });
     const name = s.name ?? chat;
     if (s.gone === undefined) {
-      const ids = new Set(s.waiting.map((x) => x.id)), code = await deliver(w.owner, T.back(name, chat, [...ids], s.waiting.some((x) => x.to !== undefined)));
+      const ids = new Set(s.waiting.map((x) => x.id)), back = T.back(name, chat, [...ids], s.waiting.some((x) => x.to !== undefined));
+      const code = await deliver(w.owner, below(back, voiceLine(env, inChinese(T.data))));
       if (code !== null && code !== 1) mark((x) => { x.waiting = x.waiting?.filter((m) => !ids.has(m.id)); });
       continue;
     }

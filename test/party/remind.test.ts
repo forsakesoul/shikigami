@@ -4,6 +4,9 @@ import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { joinParty, noteReaction, party, pollParty, type PartyPollDeps } from "../../src/platforms/lark/party/party.ts";
 import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
 import { readState } from "../../src/wake.ts";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chooseVoice, dropVoice } from "../../src/voice.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
@@ -78,4 +81,16 @@ test("the newest message counts, the clock runs from it, and an old one is let g
   await g.round(11 * 60_000); // the Mac slept
   expect(g.woken).toHaveLength(2);
   expect(open(g)).toBeUndefined();
+});
+
+test("the reminder to answer says to ask how to write, if the user chose a voice", async () => {
+  const g = group(), dir = tempDir("voice-");
+  writeFileSync(join(dir, "SKILL.md"), "Short.");
+  Object.assign(g.env, { SHIKIGAMI_HOME: dir });
+  chooseVoice(g.env, join(dir, "SKILL.md"));
+  dropVoice(g.env);
+  g.chat.push(said(1, "@leo look at the server", toMe));
+  await g.round();
+  await g.round(61_000);
+  expect(g.woken[1]).toContain("run shikigami voice show");
 });

@@ -22,6 +22,8 @@ export { localTime };
 import type { LateRead } from "./late.ts";
 import { DM_MS, handing, landed, markOut, stored, told as repeated } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
+import { voiced } from "./reply-style.ts";
+import { voiceOf } from "./voice.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
 export const DEFAULT_TTL_MS = 24 * 3_600_000;
@@ -52,6 +54,18 @@ export function clip(text: string, bytes: number): string {
   // With no room at all this once went on for ever.
   while (s !== "" && Buffer.byteLength(s) > bytes - 4) s = s.slice(0, Math.floor(s.length * 0.9));
   return s + " …";
+}
+/** A longer wake arrives as a preview. */
+export const WAKE_BYTES = 4096;
+/** A note with at most `room` bytes of quoted text. Where the finished note is still over `most`, the quote gets less,
+ * down to `floor`: rules, commands and the way to the whole text are never cut. Without `most`, as built. */
+export function within(build: (room: number) => string, room: number, floor: number, most?: number): string {
+  let note = build(room);
+  while (most !== undefined && room > floor && Buffer.byteLength(note) > most) {
+    room = Math.max(floor, room - (Buffer.byteLength(note) - most));
+    note = build(room);
+  }
+  return note;
 }
 const MAX_LIFETIME_MS = 7 * 86_400_000;
 /** A chat that was handed over stays with its session until nothing happened there for this long. */
@@ -488,6 +502,8 @@ export interface NoteText {
   /** Instead of `replied` when the message is not an answer but fits a watch's conditions. */
   matched?: (name: string, match: string, chat: string) => string;
   replyHint: string;
+  /** What the finished note may have; the quoted text gives way. */
+  most?: number;
   replyStyle?: string;
   /** Instead of replyStyle, once the session has that. */
   styleAgain?: string;
@@ -507,6 +523,8 @@ export interface NoteText {
   again?: string;
   /** A line for a quoted text that was too long, with the command that shows all of it. */
   cut?: (command: string) => string;
+  /** `cut` where a voice is chosen and there is none: the voice takes room, so more quotes get shortened. */
+  cutWithVoice?: (command: string) => string;
   /** One more line for this wake only. */
   aside?: string;
   /** The message answers nothing the session wrote, and these others wrote there too. */
@@ -537,10 +555,10 @@ export const matchText = (match: Readonly<Record<string, string>>): string => Ob
 
 export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: NoteText, platform: ChatPlatform = defaultChatPlatform()): string {
   const name = (message.sender?.name || message.sender?.id || "?") + sentAt(messageTime(message));
-  const origin = originLine(message), whole = message.content ?? "", content = clip(whole, Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? ""))));
+  const origin = originLine(message), whole = message.content ?? "", room = Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength(origin.join("") + (T.aside ?? "")));
   const reply = platform.replyCommand(message, inThread);
   // Header and the way to answer first, so a cut can only ever lose the tail of the quoted text.
-  return [
+  const build = (room: number) => { const content = clip(whole, room); return [
     watch.match !== undefined && T.matched !== undefined ? T.matched(name, matchText(watch.match), watch.chat) : T.replied(name, watch.id, watch.chat),
     T.replyHint + " " + reply,
     watch.sole !== undefined && T.whole !== undefined ? T.whole(watch.chat) : watch.once === true ? T.ended : T.stop(watch.id),
@@ -551,7 +569,8 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
     "",
     T.quoted,
     ...[...origin, ...content.split("\n")].map((line) => "> " + line),
-  ].join("\n");
+  ].join("\n"); };
+  return within(build, Math.min(room, Math.max(LEAST_BYTES, Buffer.byteLength(whole))), LEAST_BYTES, T.most);
 }
 
 type ReactionLedger = NonNullable<Watch["reactions"]>;
@@ -696,7 +715,8 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     history: deps.historyFor?.(message) ?? [], current: message,
   }, env) : "";
   const extra = [hint || undefined, readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
-  const text = { ...deps.text, ...(told && deps.text.styleAgain !== undefined ? { replyStyle: deps.text.styleAgain } : {}), ...(extra !== "" ? { aside: extra } : {}),
+  const style = told && deps.text.styleAgain !== undefined ? deps.text.styleAgain : deps.text.replyStyle, voice = voiceOf(env);
+  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES, ...(deps.text.cutWithVoice !== undefined ? { cut: deps.text.cutWithVoice } : {}) } : {}), ...(style !== undefined ? { replyStyle: voiced(style, voice) } : {}), ...(extra !== "" ? { aside: extra } : {}),
     ...(deps.text.wrote !== undefined && watch.p2p === true && !inThread && !message.reply_to ? { replied: (name: string, _origin: string, chat: string) => deps.text.wrote!(name, chat) } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
   let shown = message;
@@ -1114,7 +1134,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       const d = mine(state);
       // Handed back since the first look, and nobody asked whether the session runs: next round.
       if (d === null || (!d.whole && deps.roster !== undefined && roster === undefined)) return null;
-      const note = reactionNote(d.fresh, names, d.w, { ...deps.text, reaction }, platform, mark, d.again);
+      const style = deps.text.replyStyle;
+      const note = reactionNote(d.fresh, names, d.w, { ...deps.text, ...(style !== undefined ? { replyStyle: voiced(style, voiceOf(env)) } : {}), reaction }, platform, mark, d.again);
       d.w.reactions!.sending = { keys: note.keys, at: now(), owner, mark };
       return { created: d.w.created, since: d.since, ...note };
     });

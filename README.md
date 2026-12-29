@@ -32,7 +32,7 @@ You go into a meeting, to bed or on to something else, and Shikigami steps in. W
 - **You keep working the way you do.** Chats stay in Lark, code stays in Claude Code or Codex. When a colleague answers in the group, the coding session that asked wakes up and carries on with its context.
 - **Handing over and taking back are quick.** Send yourself `Shikigami cover Alex` in Lark, confirm, and it answers. Say something in that chat, and it steps aside for five minutes. Pause the chat to keep it to yourself.
 - **You can see it work.** With [Rex](docs/oncall.md), a chat you hand over is a tab. Open it to see what is going on, or type into it. On-call also runs without Rex.
-- **It learns how you write and who does what.** Drafts follow [your chat style](docs/configuration.md#chat-style). It learns [duties](docs/oncall.md#who-does-what) from chats only if you turn that on, and uses only what you confirmed.
+- **It learns how you write and who does what.** Drafts follow [your chat style](docs/configuration.md#chat-style). It learns [duties](docs/oncall.md#who-does-what) from chats only if you turn that on, and uses only what you confirmed. You can also [let a Skill of yours set the voice of replies](docs/configuration.md#a-skill-as-your-voice).
 - **Light to run.** One program on your own computer. It brings no model: replies and code are written by the AI tools you already have.
 
 > [!NOTE]

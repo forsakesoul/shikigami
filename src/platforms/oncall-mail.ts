@@ -1,5 +1,6 @@
 // The mail page's "let the AI go through it" beside on-call: the app notes that the user wants a round, and the service of
 // on-call does it (mail/round.ts). It never starts one by itself.
+import { voiceOf } from "../voice.ts";
 import { asking } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
@@ -63,7 +64,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
           if (gids.length === 0) return "gone";
           if (!gids.every((g) => /^[\w.@:+=/-]+$/.test(g))) return "failed";
           const group = items[0]!.group, title = group && items.every((i) => i.group?.id === group.id) ? group.name : items[0]!.who + (items.length > 1 ? " +" + (items.length - 1) : "");
-          const block = await sessionWith(room.run, room.cwd(), title, workPrompt(gids, locale));
+          const block = await sessionWith(room.run, room.cwd(), title, workPrompt(gids, locale, voiceOf(env)));
           if (block === null) return "failed";
           working(env, there.map((i) => i.id), block, now());
           await show(block);

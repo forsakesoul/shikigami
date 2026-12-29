@@ -19,6 +19,7 @@ const stillAsksEn = " Production releases, deleting data, money, and access or s
 
 var en = Text{
 	AI:     aiEn,
+	Voice:  voiceEn,
 	Locale: "en", Space: " ", AppName: "Shikigami",
 	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "May agree for you", TrustIt: "Trust what they ask for",
 	Sessions2: "Sessions", SearchSessions: "Search titles, folders and what was said", NoSessions: "No sessions", NoSessionsSub: "Claude Code and Codex sessions used on this Mac show up here",

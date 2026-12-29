@@ -188,6 +188,10 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		x := *c.AI
 		c.AI = &x
 	}
+	if c.Voice != nil {
+		x := *c.Voice
+		c.Voice = &x
+	}
 	if c.Notify != nil {
 		n := *c.Notify
 		c.Notify = &n
@@ -576,6 +580,15 @@ func (d *Service) apply(a desk.Action) error {
 		s.Rules = append(s.Rules, desk.TagRule{Tag: a.Tag, Rule: a.Rule})
 	case desk.Right, desk.Wrong:
 		return d.judge(a.ID, a.Do == desk.Right)
+	case desk.UseVoice:
+		i := slices.IndexFunc(s.Voice.Found, func(x desk.FoundVoice) bool { return x.ID == a.ID })
+		if i < 0 {
+			return errGone
+		}
+		x := s.Voice.Found[i]
+		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State = true, x.Name, x.Path, "ok"
+	case desk.DropVoice:
+		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State, s.Voice.Cut = false, "", "", "off", false
 	case desk.LookAI:
 	case desk.UseAI:
 		x, ok := s.AI.Of(a.ID)
