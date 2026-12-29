@@ -6,6 +6,7 @@ import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { cliRunner } from "../run.ts";
 import type { Goes } from "../oncall-gate.ts";
+import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, history, isObject, json, wechatCliPath } from "./chat.ts";
 
@@ -108,6 +109,7 @@ export function wechatWake(lang: Locale): WakeCli {
     runner: (bin, env) => cliRunner(bin, env, 120_000),
     selfIds: async () => ({ user: WECHAT_SELF }),
     may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env),
+    ...closedSessions("wechat", lang),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }
