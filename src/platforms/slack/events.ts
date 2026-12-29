@@ -3,7 +3,7 @@
 import { statSync } from "node:fs";
 import { ANY, type TalkEars } from "../../wake-cli.ts";
 import type { CliRun } from "../types.ts";
-import { SLACK_CHAT_RE, slackJson } from "./chat.ts";
+import { SLACK_CHAT_RE, slackId, slackJson } from "./chat.ts";
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -35,6 +35,7 @@ export function listenSlack(c: { /** With the App-Level Token. */ run: CliRun; t
     if (e.type !== "message" || payload.team_id !== c.team || typeof e.channel !== "string" || !SLACK_CHAT_RE.test(e.channel)) return;
     heard.set(e.channel, now());
     heard.set(ANY, now());
+    if (typeof e.thread_ts === "string") heard.set(slackId(e.channel, e.thread_ts), now());
     if (heard.size > 500) heard.delete(heard.keys().next().value!);
     c.message(e);
     if (timers.size === 0) { later(300, c.ring); later(LAG_MS + 300, c.ring); }

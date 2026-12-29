@@ -1,4 +1,8 @@
-// On-call for Slack: direct chats, as the user themselves, on the shared desk (oncall-side.ts). A new account starts on trial.
+// On-call for Slack: direct chats, and channels where the user is mentioned, as the user themselves, on the shared desk
+// (oncall-side.ts). A new account starts on trial.
+//
+// A thread is a conversation of its own, by the id of its first message, and is answered where it is. A channel is never
+// answered as a whole: only its threads in which somebody mentions the user. What else is said there is not kept.
 //
 // Slack may ration reading: an app that counts as commercially distributed gets one page of 15 messages a minute, for all
 // chats together. Then what the events brought is used between two reads, as long as their line never broke, and a chat
@@ -10,12 +14,12 @@ import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
-import type { Target } from "./lark/oncall-policy.ts";
+import type { Plan, Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, type Listen } from "./oncall-side.ts";
-import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJson, slackRunner, toSlackMessage, tsPosition } from "./slack/chat.ts";
+import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJson, splitSlackId, slackRunner, toSlackMessage, tsPosition } from "./slack/chat.ts";
 import { appTokenFile, slackAccount, userTokenFile, type SlackAccount } from "./slack/connect.ts";
 import { listenSlack, type SlackEars } from "./slack/events.ts";
 import type { ChatError, CliRun } from "./types.ts";
@@ -37,15 +41,19 @@ const SERVES_MS = 75_000;
 /** The events are not taken at their word: all chats are looked at this often anyway. */
 const SWEEP_MS = 10 * 60_000;
 const PEOPLE_MS = 10 * 60_000;
+/** Without events, or since their line broke, channels are looked through this often. */
+const CHANNEL_MS = 60_000;
+/** Of a thread so much is read, and its place is forgotten after so long without a word. */
+const THREAD_MS = 2 * 86_400_000, THREAD_KEEP_MS = 7 * 86_400_000;
 const CHATS_MS = 60_000;
 /** Chats asked for their last message at a time. */
 const LOOKS = 12;
 
 const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; groups: string; missing: string; deaf: string }> = {
-  en: { login: "Slack is not connected, or not any more: shikigami slack connect", tool: (w) => "Slack answered: " + w, limit: "Slack asks for fewer requests. On-call goes on by itself, and answers may take some minutes", groups: "On-call in Slack covers direct chats only so far", missing: "Slack is not connected yet: shikigami slack connect", deaf: "Slack does not announce all messages, so it is looked at regularly instead. Creating the app anew with shikigami slack connect may help" },
-  zh: { login: "Slack 没有连接，或者连接已失效：shikigami slack connect", tool: (w) => "Slack 返回：" + w, limit: "Slack 提示请求太频繁，值班会自动接着跑，回复可能要晚几分钟", groups: "Slack 值班目前只接管私聊，频道还不行", missing: "还没有连接 Slack：shikigami slack connect", deaf: "Slack 的即时通知会漏消息，已改成定时查看。用 shikigami slack connect 重新建一个应用也许能解决" },
-  ja: { login: "Slack が未接続か、接続が切れています: shikigami slack connect", tool: (w) => "Slack の応答: " + w, limit: "Slack からリクエストが多すぎると返されました。当番は自動で続き、返信が数分遅れることがあります", groups: "Slack の当番は今のところ個人チャットだけです", missing: "Slack が未接続です: shikigami slack connect", deaf: "Slack の通知に抜けがあるため、定期的な確認に切り替えました。shikigami slack connect でアプリを作り直すと直ることがあります" },
-  es: { login: "Slack no está conectado, o ya no: shikigami slack connect", tool: (w) => "Slack respondió: " + w, limit: "Slack pide menos solicitudes. La guardia sigue sola y las respuestas pueden tardar unos minutos", groups: "Por ahora la guardia de Slack solo cubre chats directos", missing: "Slack aún no está conectado: shikigami slack connect", deaf: "Slack no avisa de todos los mensajes, así que se consulta cada cierto tiempo. Crear la app de nuevo con shikigami slack connect puede ayudar" },
+  en: { login: "Slack is not connected, or not any more: shikigami slack connect", tool: (w) => "Slack answered: " + w, limit: "Slack asks for fewer requests. On-call goes on by itself, and answers may take some minutes", groups: "To cover channels the Slack app needs more permissions: shikigami slack connect channels", missing: "Slack is not connected yet: shikigami slack connect", deaf: "Slack does not announce all messages, so it is looked at regularly instead. Creating the app anew with shikigami slack connect may help" },
+  zh: { login: "Slack 没有连接，或者连接已失效：shikigami slack connect", tool: (w) => "Slack 返回：" + w, limit: "Slack 提示请求太频繁，值班会自动接着跑，回复可能要晚几分钟", groups: "接管频道要给 Slack 应用加权限：shikigami slack connect channels", missing: "还没有连接 Slack：shikigami slack connect", deaf: "Slack 的即时通知会漏消息，已改成定时查看。用 shikigami slack connect 重新建一个应用也许能解决" },
+  ja: { login: "Slack が未接続か、接続が切れています: shikigami slack connect", tool: (w) => "Slack の応答: " + w, limit: "Slack からリクエストが多すぎると返されました。当番は自動で続き、返信が数分遅れることがあります", groups: "チャンネルに対応するには Slack アプリに権限の追加が必要です: shikigami slack connect channels", missing: "Slack が未接続です: shikigami slack connect", deaf: "Slack の通知に抜けがあるため、定期的な確認に切り替えました。shikigami slack connect でアプリを作り直すと直ることがあります" },
+  es: { login: "Slack no está conectado, o ya no: shikigami slack connect", tool: (w) => "Slack respondió: " + w, limit: "Slack pide menos solicitudes. La guardia sigue sola y las respuestas pueden tardar unos minutos", groups: "Para cubrir canales la app de Slack necesita más permisos: shikigami slack connect channels", missing: "Slack aún no está conectado: shikigami slack connect", deaf: "Slack no avisa de todos los mensajes, así que se consulta cada cierto tiempo. Crear la app de nuevo con shikigami slack connect puede ayudar" },
 };
 export class SlackTrouble extends AppTrouble {}
 const limitTrouble = () => new SlackTrouble((l) => texts[l].limit);
@@ -66,6 +74,8 @@ export function readable(s: string, name: (id: string) => string | undefined = (
 
 interface Log { /** Newest first. */ rows: Json[]; /** The newest that a reading, not an event, has seen. */ seen: string; at: number }
 interface Walk { rows: Json[]; cursor: string; at: number }
+/** Something new in a thread. named: it mentions the user. */
+interface Heed { id: string; chat: string; at: number; named: boolean }
 interface Im { chat: string; user: string; updated: number }
 interface Person { id: string; names: string[]; name: string; person: boolean }
 
@@ -73,6 +83,7 @@ const byApp = (m: Json): boolean => m.bot_id !== undefined || m.app_id !== undef
 
 export class SlackApi extends TalkApi {
   protected title = "Slack";
+  protected override groups = true;
   declare ears?: Pick<SlackEars, "rest" | "unbroken" | "missed">;
   /** The owner is team:user. */
   constructor(private run: CliRun, /** Who is connected, without the network. */ private account: () => SlackAccount | null, now?: () => number) { super(now); }
@@ -94,7 +105,7 @@ export class SlackApi extends TalkApi {
     this.refused = r.ok ? "" : a.print;
     return r.ok && r.value.team_id + ":" + r.value.user_id === a.team + ":" + a.user;
   }
-  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.told.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.signed = undefined; this.ims = undefined; this.folk = undefined; this.names.clear(); }
+  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.told.clear(); this.heed.clear(); this.rooms = undefined; this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.signed = undefined; this.ims = undefined; this.folk = undefined; this.names.clear(); }
 
   /** Slack counts every method for itself. */
   private limits = new Map<string, number>();
@@ -149,7 +160,9 @@ export class SlackApi extends TalkApi {
   }
   protected size = HOLD;
   protected async load(chat: string, peer?: string): Promise<LarkMessage[]> {
+    if (splitSlackId(chat)) return this.thread(chat, this.now() - THREAD_MS, undefined, peer);
     if (!SLACK_CHAT_RE.test(chat)) throw Error("Invalid Slack chat");
+    if (!this.direct(chat)) return this.mine(chat, (await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE)).messages);
     const log = this.logs.get(chat);
     if (!this.myTurn(chat)) {
       if (log && !this.walks.has(chat) && (this.ears?.unbroken(log.at) || this.now() - log.at < SERVES_MS)) return this.turned(log.rows, chat, peer);
@@ -191,6 +204,7 @@ export class SlackApi extends TalkApi {
     return this.turned(rows, chat, peer);
   }
   async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
+    if (splitSlackId(chat)) return this.thread(chat, from, to, peer);
     if (!SLACK_CHAT_RE.test(chat)) throw Error("Invalid Slack chat");
     const rows: Json[] = [], log = this.logs.get(chat);
     if (this.rationed || this.limited("conversations.history")) {
@@ -204,8 +218,66 @@ export class SlackApi extends TalkApi {
       cursor = next(r);
       if (cursor === "" || r.has_more === false) break;
     }
+    if (!this.direct(chat)) return this.mine(chat, rows);
     await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
     return this.turned(rows, chat, peer);
+  }
+  direct(chat: string): boolean { return chat.startsWith("D"); }
+  private mentioned(m: Json): boolean { return new RegExp("<@" + this.me + "[|>]").test(text(m.text)); }
+  /** Of a channel only what is for the user or from them. */
+  private async mine(chat: string, raw: unknown): Promise<LarkMessage[]> {
+    const rows = list(raw).filter((m) => m.user === this.me || this.mentioned(m));
+    await this.named(rows.slice(0, 30).map((m) => m.user));
+    return this.turned(rows, chat);
+  }
+  /** Newest first. Slack puts the first message in front whatever is asked for. */
+  private async thread(id: string, from: number, to?: number, peer?: string): Promise<LarkMessage[]> {
+    const { chat, ts } = splitSlackId(id)!;
+    const all = await this.every("conversations.replies", "messages", 5, "channel=" + chat, "ts=" + ts, "oldest=" + (from / 1000).toFixed(6), ...(to === undefined ? [] : ["latest=" + (to / 1000).toFixed(6)]));
+    const rows = [...new Map(all.filter((m) => typeof m.ts === "string" && SLACK_TS_RE.test(m.ts)).map((m) => [m.ts as string, m])).values()].sort((a, b) => tsPosition(b.ts as string) - tsPosition(a.ts as string)).slice(0, HOLD);
+    await this.named([...rows.slice(0, 30).map((m) => m.user), peer]);
+    return this.turned(rows, chat, peer).map((m) => ({ ...m, chat_id: id }));
+  }
+  /** Threads with something new, until the desk has looked at them. */
+  readonly heed = new Map<string, Heed>();
+  private notice(chat: string, m: Json): void {
+    const kind = text(m.subtype), ts = text(m.ts), root = text(m.thread_ts), inside = root !== "" && root !== ts, named = this.mentioned(m);
+    if (!SLACK_TS_RE.test(ts) || (inside && !SLACK_TS_RE.test(root)) || text(m.user) === "" || m.user === this.me || m.bot_id !== undefined || !["", "file_share", "thread_broadcast"].includes(kind)) return;
+    // In a direct chat what is not in a thread is read with the chat, and so is what was also sent to it.
+    if (this.direct(chat) ? !inside || kind === "thread_broadcast" : !named && !inside) return;
+    const id = slackId(chat, inside ? root : ts), had = this.heed.get(id), at = Number(ts) * 1000;
+    this.heed.set(id, { id, chat, at: Math.min(had?.at ?? at, at), named: named || had?.named === true });
+    if (this.heed.size > 500) this.heed.delete(this.heed.keys().next().value!);
+  }
+  /** How often a channel is looked through that was looked at then. */
+  channelEvery(last: number): number { return this.ears?.unbroken(last) ? SWEEP_MS : CHANNEL_MS; }
+  /** Looks through a channel for what mentions the user since then, also in the threads of its last messages. */
+  async lookIn(chat: string, since: number): Promise<void> {
+    const late = (ts: unknown) => typeof ts === "string" && SLACK_TS_RE.test(ts) && Number(ts) * 1000 >= since;
+    let threads = 10;
+    for (let i = 0, cursor = ""; i < 3; i++) {
+      const r = await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE, ...(cursor ? ["cursor=" + cursor] : [])), rows = list(r.messages);
+      for (const m of rows) {
+        if (late(m.ts) && this.mentioned(m)) { this.compare(chat, m); this.notice(chat, m); }
+        if (!late(m.latest_reply) || typeof m.ts !== "string" || threads-- <= 0) continue;
+        for (const x of await this.every("conversations.replies", "messages", 2, "channel=" + chat, "ts=" + m.ts, "oldest=" + (since / 1000).toFixed(6))) if (x.ts !== m.ts && late(x.ts)) { this.compare(chat, x); this.notice(chat, x); }
+      }
+      cursor = next(r);
+      if (cursor === "" || r.has_more === false || !late(rows.at(-1)?.ts)) break;
+    }
+  }
+  /** The person of a direct chat, as a target. */
+  async withWhom(chat: string): Promise<Target | undefined> { const im = (await this.dms()).find((x) => x.chat === chat); return im && (await this.target(im))[0]; }
+  private get wide(): boolean { return this.account()?.channels === true; }
+  private rooms?: { at: number; list: Target[] };
+  /** The channels the user is in, the last used first. */
+  private async channels(): Promise<Target[]> {
+    if (!this.wide) return [];
+    if (this.rooms && this.now() - this.rooms.at < CHATS_MS) return this.rooms.list;
+    const rows = (await this.every("users.conversations", "channels", 5, "types=public_channel,private_channel", "exclude_archived=true")).filter((c) => typeof c.id === "string" && SLACK_CHAT_RE.test(c.id) && text(c.name) !== "");
+    const all = rows.sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0)).map((c): Target => ({ scope: "group", chat: c.id as string, name: "#" + text(c.name), since: 0 }));
+    this.rooms = { at: this.now(), list: all };
+    return all;
   }
   /** The newest message of a chat that an event told of. */
   private told = new Map<string, number>();
@@ -217,6 +289,7 @@ export class SlackApi extends TalkApi {
   /** What an event says. Only added to a chat that was read before. */
   note(e: Json): void {
     const chat = e.channel as string, log = this.logs.get(chat), kind = text(e.subtype);
+    this.notice(chat, e);
     if (e.channel_type === "im" && kind !== "message_deleted" && kind !== "message_changed" && e.user !== this.me) { this.arrived.delete(chat); this.arrived.set(chat, this.now()); if (this.arrived.size > 500) this.arrived.delete(this.arrived.keys().next().value!); }
     if (typeof e.ts === "string" && SLACK_TS_RE.test(e.ts)) { this.told.set(chat, Math.max(this.told.get(chat) ?? 0, tsPosition(e.ts))); if (this.told.size > 2_000) this.told.delete(this.told.keys().next().value!); }
     if (!log) return;
@@ -238,7 +311,7 @@ export class SlackApi extends TalkApi {
         ...m, msg_type: type, thread_id: null,
         content: [content, ...files.map((f) => "[" + text(f.name, f.title, "file") + "]")].filter(Boolean).join("\n"),
         // A program that writes as the other person is an AI of theirs, or the like.
-        sender: { id: own ? this.owner : from || undefined, name: m.sender?.name ?? this.names.get(from)?.name, sender_type: type !== "system" && raw.user === undefined ? "bot" : "user", ...(!own && raw.bot_id !== undefined && from === peer ? { is_agent: true } : {}) },
+        sender: { id: own ? this.owner : from || undefined, name: m.sender?.name ?? this.names.get(from)?.name, sender_type: type !== "system" && (raw.user === undefined || (!own && raw.bot_id !== undefined && !this.direct(chat))) ? "bot" : "user", ...(!own && raw.bot_id !== undefined && from === peer ? { is_agent: true } : {}) },
       } as LarkMessage];
     }), this.owner);
   }
@@ -257,7 +330,7 @@ export class SlackApi extends TalkApi {
   }
   private ims?: { at: number; list: Im[] };
   /** The direct chats the user has, the last used first as far as Slack says. */
-  private async direct(): Promise<Im[]> {
+  private async dms(): Promise<Im[]> {
     if (this.ims && this.now() - this.ims.at < CHATS_MS) return this.ims.list;
     const rows = await this.every("users.conversations", "channels", 5, "types=im", "exclude_archived=true");
     const ims = rows.flatMap((c) => (typeof c.id === "string" && c.id.startsWith("D") && typeof c.user === "string" && c.user !== this.me && c.user !== "USLACKBOT" && c.is_user_deleted !== true ? [{ chat: c.id, user: c.user, updated: Number(c.updated) || 0 }] : []));
@@ -293,12 +366,12 @@ export class SlackApi extends TalkApi {
     const out = new Map<string, Target>();
     // What is found late counts from when it was written, not from this look.
     const add = async (chat: string, start: number, user?: string) => {
-      const im = user ? { chat, user, updated: 0 } : (await this.direct()).find((x) => x.chat === chat);
+      const im = user ? { chat, user, updated: 0 } : (await this.dms()).find((x) => x.chat === chat);
       if (im) for (const t of await this.target(im, Math.max(this.began(), Math.min(since, start)))) out.set(chat, t);
     };
     // Without a line that held since the last look at all of them, every chat is asked, some at a time. With one, now and then.
     if (this.queue.length === 0 && !(this.swept > 0 && this.ears?.unbroken(this.swept) && this.now() - this.swept < SWEEP_MS)) {
-      this.queue = [...(await this.direct())];
+      this.queue = [...(await this.dms())];
       this.floor = Math.min(from, this.queued || from);
       this.queued = this.now();
       if (this.queue.length === 0) this.swept = this.queued;
@@ -315,18 +388,24 @@ export class SlackApi extends TalkApi {
     return [...out.values()];
   }
   async recent(scope: Target["scope"]): Promise<Target[]> {
-    if (scope === "group") return [];
-    return (await Promise.all((await this.direct()).slice(0, 30).map((im) => this.target(im)))).flat();
+    if (scope === "group") return (await this.channels()).slice(0, 50);
+    return (await Promise.all((await this.dms()).slice(0, 30).map((im) => this.target(im)))).flat();
   }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
     const q = query.trim().toLowerCase();
-    if (scope === "group" || q === "") return [];
+    if (q === "") return [];
+    if (scope === "group") return (await this.channels()).filter((t) => t.name.toLowerCase().includes(q.replace(/^#/, ""))).slice(0, 8);
     const hits = (await this.people()).filter((p) => p.names.some((n) => n.toLowerCase().includes(q))).slice(0, 8);
     return (await Promise.all(hits.map(async (p) => ({ scope: "person" as const, chat: await this.chatWith(p.id), name: p.name, peer: p.id, since: 0 })))).filter((t) => t.chat !== "");
   }
   async resolve(scope: Target["scope"], name: string): Promise<Target> {
     const l = detectLang();
-    if (scope === "group") throw new SlackTrouble((x) => texts[x].groups);
+    if (scope === "group") {
+      if (!this.wide) throw new SlackTrouble((x) => texts[x].groups);
+      const hits = (await this.channels()).filter((t) => t.name === "#" + name.replace(/^#/, ""));
+      if (hits.length !== 1) throw new (hits.length > 0 ? Several : Error)(setup[l].exact);
+      return { ...hits[0]!, since: this.now() };
+    }
     const fits = (await this.people()).filter((p) => p.names.includes(name));
     // Somebody whose display name it is comes before those who only have it as their full name.
     const first = fits.filter((p) => p.name === name), hits = first.length > 0 ? first : fits;
@@ -364,9 +443,10 @@ export class SlackApi extends TalkApi {
     };
   }
   protected async deliver(chat: string, peer: string | undefined, body: string, id: string, approved = false): Promise<string | null> {
-    if (peer === undefined || !SLACK_USER_RE.test(peer) || !SLACK_CHAT_RE.test(chat)) throw Error("Unknown recipient");
+    const thread = splitSlackId(chat), to = thread?.chat ?? chat;
+    if (!SLACK_CHAT_RE.test(to) || (peer === undefined ? this.direct(to) : !this.direct(to) || !SLACK_USER_RE.test(peer))) throw Error("Unknown recipient");
     if (this.limited(POST)) throw new NotSent("Not sent: " + texts.en.limit);
-    const out = await this.run([POST, "channel=" + chat, "text=" + escaped(outgoing(body, { chat, person: "slack:" + peer, approved }))]), r = slackJson(out);
+    const out = await this.run([POST, "channel=" + to, "text=" + escaped(outgoing(body, { chat: to, person: peer === undefined ? undefined : "slack:" + peer, approved })), ...(thread ? ["thread_ts=" + thread.ts] : [])]), r = slackJson(out);
     this.went(chat);
     if (!r.ok) {
       this.failed(POST, r.error, out.stdout);
@@ -376,7 +456,7 @@ export class SlackApi extends TalkApi {
       throw Error("Unconfirmed send (" + (why || r.error.type) + "). It may have gone out: read the chat before sending again. Request " + id);
     }
     if (typeof r.value.ts !== "string" || !SLACK_TS_RE.test(r.value.ts)) return null;
-    const message = slackId(chat, r.value.ts);
+    const message = slackId(to, r.value.ts);
     this.wrote({ id: message, text: unmark(body) }, chat, peer);
     return message;
   }
@@ -389,7 +469,37 @@ export class SlackDesk extends TalkDesk<SlackApi> {
   protected platform = SLACK_CHAT;
   protected words = { login: (l: Locale) => texts[l].login, check: "check Slack", named: /(整个|全部|所有|全|all\s+)?\s*slack$/i };
   constructor(api: SlackApi, dir = join(home(), "slack"), listen?: Listen) { super(api, dir, listen); }
-  override address(chat: string): string | undefined {
+  protected override byThread(t: Target): boolean { return t.scope === "group" && t.in === undefined; }
+  /** Threads with something for the user: any in a covered direct chat, and in a covered channel those that mention them or that
+   * on-call is in already. */
+  protected override async threads(p: Plan): Promise<Target[]> {
+    const { api } = this, now = Date.now(), out: Target[] = [], looks = this.get<Record<string, number> | null>("looked") ?? {};
+    let trouble: unknown;
+    for (const r of this.rooms()) if (r.target.in !== undefined && !r.run && now - r.at > THREAD_KEEP_MS) this.db.run("delete from local where k=?", ["room:" + r.target.chat]);
+    for (const t of Object.values(p.targets)) if (this.byThread(t) && this.available(p, t)) {
+      const last = Math.max(looks[t.chat] ?? 0, t.since);
+      if (now - last < api.channelEvery(last)) continue;
+      // One that cannot be read does not hold up the others.
+      try { await api.lookIn(t.chat, Math.max(t.since, last - 5_000)); this.set("looked", { ...(this.get<Record<string, number> | null>("looked") ?? {}), [t.chat]: now }); } catch (e) { trouble ??= e; }
+    }
+    if (api.heed.size === 0) { if (trouble) throw trouble; return out; }
+    for (const x of [...api.heed.values()]) {
+      const parent = p.targets[x.chat];
+      let t: Target | undefined;
+      if (!api.direct(x.chat)) { if (parent?.scope === "group" && x.at >= parent.since && (x.named || this.get("room:" + x.id))) t = { scope: "group", chat: x.id, in: x.chat, name: parent.name, since: x.at }; }
+      else if (!p.excluded.includes(x.chat) && (parent ? x.at >= parent.since : p.allSince > 0 && x.at >= p.allSince)) {
+        const who = parent ?? await api.withWhom(x.chat);
+        if (who && (parent || await api.talked(who))) t = { ...who, chat: x.id, in: x.chat, since: x.at };
+      }
+      if (t) out.push(t);
+      if (api.heed.get(x.id) === x) api.heed.delete(x.id);
+    }
+    // What was found is answered first; the trouble comes up again with the next look.
+    if (trouble && out.length === 0) throw trouble;
+    return out;
+  }
+  override address(id: string): string | undefined {
+    const chat = splitSlackId(id)?.chat ?? id;
     const team = (this.plan() as ReturnType<SlackDesk["plan"]> | undefined)?.owner.split(":")[0];
     return team && SLACK_CHAT_RE.test(chat) ? "slack://channel?team=" + team + "&id=" + chat : undefined;
   }

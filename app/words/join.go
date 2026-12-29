@@ -7,9 +7,12 @@ type Join struct {
 	// Once it is connected, and after it was disconnected.
 	Connected, Live, NotLive, Save, Cut, CutSub string
 	OffTitle, Delete, DeleteIt, Close           string
+	// Channels, which take more permissions.
+	Channels, InChannels, NoChannels, AddChannels string
 }
 
 var joinZh = Join{
+	Channels: "频道里有人 @ 我也接。应用会能读你所在的全部频道，Slack 没有更小的权限", InChannels: "频道里 @ 你的也能接，在「对话」里选频道", NoChannels: "现在只接私聊", AddChannels: "加上频道…",
 	Title:     "连接 Slack（试用）",
 	Make:      "1. 创建应用。设置都填好了，选你的工作区，点创建。只给你自己用，不要分发",
 	MakeIt:    "打开 Slack",
@@ -17,7 +20,7 @@ var joinZh = Join{
 	Where:     "在 OAuth & Permissions 页面，以 xoxp- 开头",
 	App:       "3. 可选：贴上 App-Level Token，新消息即时收到。没有它，大约每十秒看一次",
 	WhereApp:  "在 Basic Information 页面生成，权限选 connections:write，以 xapp- 开头",
-	Safe:      "token 只存在这台 Mac 上。接管的私聊会交给写回复的 AI",
+	Safe:      "token 只存在这台 Mac 上。接管的聊天会交给写回复的 AI",
 	Connected: "已连接 Slack。先只写草稿，去「对话」里选要接管的人",
 	Live:      "新消息即时收到",
 	NotLive:   "新消息大约每十秒看一次。贴上 App-Level Token 就能即时收到",
@@ -31,6 +34,7 @@ var joinZh = Join{
 }
 
 var joinEn = Join{
+	Channels: "Also in channels, where somebody mentions me. The app can then read every channel you are in; Slack has no smaller permission", InChannels: "Channels can be covered too, where somebody mentions you. Choose them under Chats", NoChannels: "Direct chats only for now", AddChannels: "Add channels…",
 	Title:     "Connect Slack (beta)",
 	Make:      "1. Create the app. Everything is filled in: choose your workspace and click Create. It is for you alone, so do not distribute it",
 	MakeIt:    "Open Slack",
@@ -52,6 +56,7 @@ var joinEn = Join{
 }
 
 var joinJa = Join{
+	Channels: "チャンネルで自分がメンションされたときも対応する。アプリは参加中の全チャンネルを読めるようになります。Slack にこれより狭い権限はありません", InChannels: "チャンネルでのメンションにも対応できます。「チャット」でチャンネルを選んでください", NoChannels: "今は個人チャットだけです", AddChannels: "チャンネルを追加…",
 	Title:     "Slack を接続（試用版）",
 	Make:      "1. アプリを作成します。設定は入力済みです。ワークスペースを選んで作成してください。自分専用です。配布しないでください",
 	MakeIt:    "Slack を開く",
@@ -73,6 +78,7 @@ var joinJa = Join{
 }
 
 var joinEs = Join{
+	Channels: "También en canales, cuando alguien me menciona. La app podrá leer todos los canales en los que estás; Slack no tiene un permiso menor", InChannels: "También puede cubrir canales, cuando alguien te menciona. Elígelos en Chats", NoChannels: "Por ahora solo chats directos", AddChannels: "Añadir canales…",
 	Title:     "Conectar Slack (beta)",
 	Make:      "1. Crea la app. Todo está rellenado: elige tu espacio de trabajo y créala. Es solo para ti, no la distribuyas",
 	MakeIt:    "Abrir Slack",

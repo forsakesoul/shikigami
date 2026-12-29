@@ -1,4 +1,7 @@
 // On-call in DingTalk with a dws that is made up. What a real account does is listed in docs/platforms.md.
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { away, leaves, setLeave } from "../src/platforms/lark/away.ts";
@@ -9,6 +12,7 @@ import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { link } from "../src/platforms/lark/people.ts";
 import { deskSource } from "../src/platforms/oncall-dates.ts";
+import { listenDingtalk } from "../src/platforms/dingtalk/events.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import type { Watch } from "../src/wake.ts";
@@ -247,6 +251,24 @@ test("a group that was answered is in the daily report, under the group's name",
   await rounds(4);
   expect((await desk.said(main, from, Date.now())).map((w) => [w.where, w.direct, w.name, w.who, w.agent]).reverse()).toEqual([["Team", false, "Lin", "dingtalk:" + LIN, false], ["Team", false, "", "", true]]);
   expect(desk.counted(main, from, Date.now())).toMatchObject([{ where: "Team", direct: false, who: "", name: "" }]);
+});
+
+test("a covered group whose stream brings no events, as with groups of other companies, is still read every minute", async () => {
+  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, kill: () => true }) as unknown as ChildProcess;
+  await desk.command("cover group Team");
+  desk.setTrial(false);
+  await rounds();
+  const ears = listenDingtalk({ bin: "/x/dws", env: {}, log: () => {}, ring: () => {}, start: (() => child) as never });
+  ears.follow((desk as any).watched() as Watch[]);
+  child.stderr!.emit("data", Buffer.from("[event] ready\n"));
+  desk.api.ears = ears;
+  await rounds();
+  add("@Me is login back?", LIN, { conversationId: TEAM });
+  const reads = of("+chat-messages").length;
+  await rounds(3);
+  expect(of("+chat-messages")).toHaveLength(reads); // the stream looks fine
+  await rounds(8);
+  expect(sends().map((c) => value(c, "--group"))).toEqual([TEAM]);
 });
 
 test("a group is not covered while the user's own messages cannot be told", async () => {

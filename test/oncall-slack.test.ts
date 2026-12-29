@@ -6,7 +6,8 @@ import { followups, note, type Followup } from "../src/platforms/lark/followup.t
 import { Ledger } from "../src/daily.ts";
 import { dailyDeps } from "../src/platforms/oncall-daily.ts";
 import { move } from "../src/platforms/lark/people.ts";
-import { slackRunner } from "../src/platforms/slack/chat.ts";
+import { SLACK_CHAT, slackRunner } from "../src/platforms/slack/chat.ts";
+import { registerWatch } from "../src/wake.ts";
 import { send, slackWake } from "../src/platforms/slack/cli.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
@@ -16,7 +17,7 @@ import { joining } from "../src/platforms/oncall-join.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
-import { ANN, APP_TOKEN, BOB, BOT_TOKEN, DM, DM2, DM3, FakeSlack, ME, OWN, TEAM, USER_TOKEN } from "./slack-server.ts";
+import { ANN, APP_TOKEN, BOB, BOT, BOT_TOKEN, DM, DM2, DM3, FakeSlack, GENERAL, ME, OWN, TEAM, USER_TOKEN, WIDE } from "./slack-server.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -365,6 +366,12 @@ test("the page of the app connects with a key, and gives none back", async () =>
   const apps = () => (s.state() as unknown as { apps: object[] }).apps;
   expect(apps()).toEqual([expect.objectContaining({ app: "lark" }), expect.objectContaining({ app: "slack", connected: true })]);
   expect(desk.trial()).toBeTrue();
+  // Whoever asks for channels hears it if the key is not for them.
+  answers.push(await send({ ...step, step: "connect", field: "wide", key: USER_TOKEN }));
+  expect(answers.at(-1)!.ok).toMatchObject({ done: false, text: expect.stringContaining("channels:history") });
+  slack.scopes = WIDE;
+  answers.push(await send({ ...step, step: "connect", field: "wide", key: USER_TOKEN }), await send({ ...step, step: "where" }));
+  expect(answers.slice(-2).map((a) => a.ok)).toMatchObject([{ done: true }, { wide: manifestLink(true), channels: true }]);
   answers.push(await send({ ...step, step: "disconnect" }));
   expect(answers.at(-1)!.ok).toMatchObject({ done: true, text: expect.stringContaining("ended the user token") });
   expect(apps().at(-1)).toMatchObject({ app: "slack", connected: false });
@@ -478,6 +485,101 @@ test("rationed, the daily report takes no page away from on-call", async () => {
   const got = await desk.said(main, T0, Date.now()).catch((e: Error) => e.message);
   expect(slack.of("conversations.history")).toHaveLength(pages);
   expect((got as { text: string; agent: boolean }[]).map((w) => [w.text, w.agent]).sort()).toEqual([["Is login back?", false], ["Yes, it is back", true]]);
+});
+
+const toMe = "<@" + ME + "> is login back?";
+const channel = async (tokens?: string) => { slack.scopes = WIDE; expect(await connect(tokens)).toMatchObject({ ok: true, account: { channels: true } }); await desk.command("cover group general"); desk.setTrial(false); later(1_000); };
+
+test("channels are asked for only by who wants them", async () => {
+  const scopes = (wide: boolean) => JSON.parse(new URL(manifestLink(wide)).searchParams.get("manifest_json")!) as { oauth_config: { scopes: { user: string[] } }; settings: { event_subscriptions: { user_events: string[] } } };
+  expect([scopes(true).oauth_config.scopes.user, scopes(true).settings.event_subscriptions.user_events]).toEqual([["im:history", "im:read", "im:write", "users:read", "chat:write", "channels:history", "channels:read", "groups:history", "groups:read"], ["message.im", "message.channels", "message.groups"]]);
+  expect(await connectSlack(USER_TOKEN, env, undefined, slack.fetch, true)).toEqual({ ok: false, problem: "scopes", missing: ["channels:history", "channels:read", "groups:history", "groups:read"] });
+  await connect();
+  expect((await desk.command("cover group general").catch((e: Error) => e.message))).toContain("shikigami slack connect channels");
+  expect(await desk.candidates("group")).toEqual({ items: [] });
+  slack.scopes = WIDE;
+  await connect();
+  expect((await desk.candidates("group")).items.map((t) => t.name)).toEqual(["#qa", "#general"]);
+  expect((await desk.search("group", "gen")).map((t) => t.name)).toEqual(["#general"]);
+});
+
+test("in a channel only a mention is answered, in its thread, and what follows there", async () => {
+  await channel(USER_TOKEN + " " + APP_TOKEN);
+  await rounds(1, 0);
+  await until(() => slack.lines.size === 1);
+  slack.add("lunch anyone?", ANN, GENERAL);
+  const root = slack.add(toMe, ANN, GENERAL);
+  await until(() => desk.api.heed.size === 1);
+  await rounds(6);
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("is login back?");
+  expect(prompts[0]).not.toContain("lunch");
+  expect(prompts[0]).toContain("Group conversation");
+  expect(sends().map((c) => c.args)).toEqual([{ channel: GENERAL, text: "Yes, it is back", thread_ts: root.ts }]);
+  // An answer there goes on without a mention; one in another thread does not begin anything.
+  const other = slack.add("release at three", BOB, GENERAL);
+  slack.add("fine", ANN, GENERAL, { thread_ts: other.ts });
+  answer = { reply: "The export is next", why: "" };
+  slack.add("and the export?", BOB, GENERAL, { thread_ts: root.ts });
+  await until(() => desk.api.heed.size > 0);
+  await Bun.sleep(30);
+  await rounds(6);
+  expect(sends().map((c) => c.args.thread_ts)).toEqual([root.ts, root.ts]);
+  expect(desk.api.heed.size).toBe(0);
+  // The channel is one line for the user, and opens as such.
+  expect(desk.status().coverage.groups).toMatchObject([{ name: "#general", chat: GENERAL }]);
+  expect(desk.address(GENERAL + "/" + root.ts)).toBe("slack://channel?team=" + TEAM + "&id=" + GENERAL);
+  // The report has it as a conversation in a channel.
+  const words = await desk.said(main, T0, Date.now());
+  expect(words.map((w) => [w.text, w.direct, w.where, w.name, w.agent]).reverse()).toEqual([["@Me is login back?", false, "#general", "Ann", false], ["Yes, it is back", false, "#general", "", true], ["and the export?", false, "#general", "Bob", false], ["The export is next", false, "#general", "", true]]);
+  // Taken back: nothing more, not in the threads either.
+  await desk.command("take back group general");
+  slack.add("and now?", ANN, GENERAL, { thread_ts: root.ts });
+  slack.add(toMe, ANN, GENERAL);
+  await Bun.sleep(50);
+  await rounds(4);
+  expect(sends()).toHaveLength(2);
+});
+
+test("without events channels are looked through once a minute, threads too; programs and the user's own answers count", async () => {
+  await channel();
+  const old = slack.add("deploy?", BOB, GENERAL);
+  await rounds(1, 61_000);
+  slack.add("<@" + ME + "|me> can you look?", ANN, GENERAL, { thread_ts: old.ts });
+  slack.add(toMe, BOT, GENERAL, { bot_id: "B0OTHER" });
+  const mine = slack.add(toMe, BOB, GENERAL);
+  slack.add("yes", ME, GENERAL, { thread_ts: mine.ts });
+  await rounds(8);
+  expect(sends().map((c) => c.args.thread_ts)).toEqual([old.ts]);
+  expect(room(GENERAL + "/" + mine.ts)?.status).not.toBe("delivered");
+  const looks = slack.of("conversations.history").length;
+  await rounds(1, 1_000); await rounds(1, 1_000);
+  expect(slack.of("conversations.history").length - looks).toBeLessThanOrEqual(1);
+});
+
+const waitIn = (chat: string, ts: string) => registerWatch({ id: chat + "/" + ts, chat, as: "user", owner: "claude-1a2b3c4d", ttlMs: 3_600_000, chatWide: false, once: false, thread: chat + "/" + ts, position: null }, process.env, Date.now(), SLACK_CHAT);
+
+test("a thread in a direct chat is answered in the thread", async () => {
+  await live(USER_TOKEN + " " + APP_TOKEN);
+  await rounds(1, 0);
+  await until(() => slack.lines.size === 1);
+  const mine = slack.add("deployed", ME);
+  later(6 * 60_000);
+  slack.add("is it live?", ANN, DM, { thread_ts: mine.ts });
+  await until(() => desk.api.heed.size === 1);
+  await rounds(6);
+  expect(sends().map((c) => c.args)).toEqual([{ channel: DM, text: "Yes, it is back", thread_ts: mine.ts }]);
+});
+
+test("in a channel a session has the thread it waits in, and on-call the others", async () => {
+  await channel();
+  const theirs = slack.add("tests are red", ME, GENERAL);
+  waitIn(GENERAL, theirs.ts);
+  slack.add("<@" + ME + "> which ones?", ANN, GENERAL, { thread_ts: theirs.ts });
+  const other = slack.add(toMe, BOB, GENERAL);
+  later(61_000);
+  await rounds(6);
+  expect(sends().map((c) => c.args.thread_ts)).toEqual([other.ts]);
 });
 
 test("for dates, a chat that Slack rationed away is read the next time, and what was written before is not lost", async () => {

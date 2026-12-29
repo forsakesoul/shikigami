@@ -46,8 +46,7 @@ export { AppTrouble };
 
 interface Page { at: number; messages: LarkMessage[] }
 export interface Sent { id: string; text: string }
-/** Where and when something went out from here. No text. */
-/** peer is empty in a group. */
+/** Where and when something went out from here. No text. peer is empty in a group. */
 interface Went { id: string; chat: string; peer: string; name: string; at: number; group?: true }
 
 export abstract class TalkApi implements DeskApi {
@@ -141,7 +140,7 @@ export abstract class TalkApi implements DeskApi {
 
   /** Chats in which the user wrote. */
   private known = new Map<string, true>();
-  private async talked(t: Target): Promise<boolean> {
+  async talked(t: Target): Promise<boolean> {
     if (!this.known.has(t.chat) && (await this.page(t.chat, t.peer)).messages.some((m) => m.sender?.id === this.owner)) this.known.set(t.chat, true);
     return this.known.has(t.chat);
   }
@@ -232,7 +231,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     for (const w of this.wake().watches) if (w.p2p) chats.set(w.chat, { name: "", peer: "" });
     for (const chat of sentTo(process.env, this.app, from, to)) chats.set(chat, { name: "", peer: "" });
     for (const x of this.went()) if (only || (x.at >= from && x.at < to)) chats.set(x.chat, x);
-    for (const t of this.met()) chats.set(t.chat, { name: t.name, peer: t.peer ?? "", ...(t.scope === "group" ? { group: true } : {}) });
+    for (const t of this.met()) if (!this.byThread(t)) chats.set(t.chat, { name: t.name, peer: t.peer ?? "", ...(t.scope === "group" ? { group: true } : {}) });
     if (only) for (const chat of chats.keys()) if (!only.includes(chat)) chats.delete(chat);
     if (chats.size === 0) return [];
     if (!this.api.owner) this.ready();
@@ -278,7 +277,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (p?.owner === owner) return;
     this.account = undefined;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went')");
+    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went','looked')");
     this.set("trial", true);
     this.set("untried", true);
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });

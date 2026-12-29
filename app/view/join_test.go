@@ -18,7 +18,7 @@ func TestSlack(t *testing.T) {
 	a, w := b.m.T.Apps, b.m.T.Apps.Join
 	b.has(b.m.T.Net.Apps["slack"]+a.Beta, a.SlackOff)
 	b.click(a.Connect + " Slack")
-	b.has(w.Title, w.Make, w.User, w.App, w.Safe)
+	b.has(w.Title, w.Channels, w.Make, w.User, w.App, w.Safe)
 	put := func(field, key string) {
 		t.Helper()
 		x, ok := b.tt.AccessNamed(field)
@@ -58,7 +58,15 @@ func TestSlack(t *testing.T) {
 	put("App-Level Token", "xapp-1-fake")
 	b.click(w.Save)
 	b.click(a.Manage + " Slack")
-	b.has(w.Live)
+	b.has(w.Live, w.NoChannels)
+	b.click(w.AddChannels)
+	b.has(w.Title, w.User)
+	if j := b.m.joins.Peek(); j == nil || !j.wide {
+		t.Error("channels are not chosen:", j)
+	}
+	b.m.joins.Set(nil)
+	b.settle()
+	b.click(a.Manage + " Slack")
 	b.click(w.Cut)
 	b.has(w.OffTitle, w.Delete, w.DeleteIt)
 	b.click(w.Close)

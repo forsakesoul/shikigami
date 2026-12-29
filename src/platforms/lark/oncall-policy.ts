@@ -156,6 +156,8 @@ export type Target = {
   scope: "person" | "group";
   name: string;
   peer?: string;
+  /** The covered chat that this is a thread of. It is a conversation of its own, and covered as long as that chat is. */
+  in?: string;
   assignment?: import("./routing.ts").Assignment;
   since: number;
 };
@@ -176,9 +178,10 @@ export function permitted(p: Plan, t: Target, d?: Drill) {
       : t.chat !== d.group)
   )
     return false;
+  if (t.in !== undefined && (p.excluded.includes(t.in) || !((p.allSince > 0 && t.scope === "person") || p.targets[t.in]?.scope === t.scope))) return false;
   return (
     !p.excluded.includes(t.chat) &&
-    (p.allSince > 0 || p.targets[t.chat]?.scope === t.scope)
+    (t.in !== undefined || p.allSince > 0 || p.targets[t.chat]?.scope === t.scope)
   );
 }
 export function transition(

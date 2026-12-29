@@ -2,12 +2,13 @@
 import type { Server, ServerWebSocket } from "bun";
 
 export interface Row { ts: string; user?: string; bot_id?: string; text: string; type: "message"; subtype?: string; thread_ts?: string; files?: object[] }
-export const TEAM = "T0FAKETEAM", ME = "U0FAKEME01", ANN = "U0FAKEANN1", BOB = "U0FAKEBOB1", BOT = "U0FAKEBOT1", DM = "D0FAKEANN1", DM2 = "D0FAKEBOB1", DM3 = "D0FAKEBOT1", OWN = "D0FAKEOWN1";
+export const TEAM = "T0FAKETEAM", ME = "U0FAKEME01", ANN = "U0FAKEANN1", BOB = "U0FAKEBOB1", BOT = "U0FAKEBOT1", DM = "D0FAKEANN1", DM2 = "D0FAKEBOB1", DM3 = "D0FAKEBOT1", OWN = "D0FAKEOWN1", GENERAL = "C0FAKEGEN1", QA = "G0FAKEQA01";
 export const USER_TOKEN = "xoxp-1111111111-fake-user", APP_TOKEN = "xapp-1-A0FAKE-fake-app", BOT_TOKEN = "xoxb-1111111111-fake-bot";
 const SCOPES = "identify,im:history,im:read,im:write,users:read,chat:write";
+export const WIDE = SCOPES + ",channels:history,channels:read,groups:history,groups:read";
 
 export class FakeSlack {
-  rows: Record<string, Row[]> = { [DM]: [], [DM2]: [], [DM3]: [], [OWN]: [] };
+  rows: Record<string, Row[]> = { [DM]: [], [DM2]: [], [DM3]: [], [OWN]: [], [GENERAL]: [], [QA]: [] };
   calls: { method: string; args: Record<string, string>; token: string; at: number }[] = [];
   users = [{ id: ME, name: "me", profile: { display_name: "Me" } }, { id: ANN, name: "ann", profile: { display_name: "Ann", real_name: "Ann Lee" } }, { id: BOB, name: "bob", profile: { display_name: "", real_name: "Bob" } }, { id: BOT, name: "helper", is_bot: true, profile: { display_name: "Helper" } }];
   scopes: string | null = SCOPES;
@@ -65,21 +66,28 @@ export class FakeSlack {
       if (!all) return no("channel_not_found");
       const from = Number(a.cursor || 0), size = Math.min(Number(a.limit), this.rationed ? 15 : 1000), top = all.filter((m) => (!m.thread_ts || m.thread_ts === m.ts) && !(Number(m.ts) < Number(a.oldest ?? 0)) && !(Number(m.ts) > Number(a.latest ?? Infinity))).toReversed();
       const more = from + size < top.length;
-      return ok({ messages: top.slice(from, from + size), has_more: more, response_metadata: { next_cursor: more ? String(from + size) : "" } });
+      const last = (m: Row) => { const r = all.filter((x) => x.thread_ts === m.ts && x.ts !== m.ts); return r.length > 0 ? { ...m, thread_ts: m.ts, reply_count: r.length, latest_reply: r.at(-1)!.ts } : m; };
+      return ok({ messages: top.slice(from, from + size).map(last), has_more: more, response_metadata: { next_cursor: more ? String(from + size) : "" } });
     }
     if (method === "conversations.info") return ok({ channel: { id: a.channel, is_im: true, latest: this.rows[a.channel!]?.at(-1) } });
+    if (method === "conversations.replies") {
+      const all = this.rows[a.channel!] ?? [], root = all.find((m) => m.ts === a.ts);
+      if (!root) return no("thread_not_found");
+      return ok({ messages: [root, ...all.filter((m) => m.thread_ts === a.ts && m.ts !== a.ts && Number(m.ts) >= Number(a.oldest ?? 0) && Number(m.ts) <= Number(a.latest ?? Infinity))], has_more: false });
+    }
+    if (method === "users.conversations" && a.types !== "types=im" && a.types !== "im") return this.scopes === WIDE ? ok({ channels: [{ id: GENERAL, name: "general", updated: 5 }, { id: QA, name: "qa", updated: 9 }] }) : no("missing_scope");
     if (method === "users.conversations") return ok({ channels: [{ id: DM, user: ANN, updated: 3 }, { id: DM2, user: BOB, updated: 2 }, { id: DM3, user: BOT, updated: 1 }] });
     if (method === "users.list") return ok({ members: this.users, response_metadata: { next_cursor: "" } });
     if (method === "users.info") { const u = this.users.find((x) => x.id === a.user); return u ? ok({ user: u }) : no("user_not_found"); }
     if (method === "conversations.open") { const c = { [ANN]: DM, [BOB]: DM2, [ME]: OWN }[a.users!]; return c ? ok({ channel: { id: c } }) : no("channel_not_found"); }
-    if (method === "chat.postMessage") { const m = this.add(a.text!, ME, a.channel, { bot_id: "B0FAKE" }); return ok({ channel: a.channel, ts: m.ts, message: m }); }
+    if (method === "chat.postMessage") { const m = this.add(a.text!, ME, a.channel, { bot_id: "B0FAKE", ...(a.thread_ts ? { thread_ts: a.thread_ts } : {}) }); return ok({ channel: a.channel, ts: m.ts, message: m }); }
     return no("unknown_method");
   }
   /** Something is written, and told on the line. */
   add(text: string, user: string | undefined = ANN, chat = DM, more: Partial<Row> = {}, told = true): Row {
     const m: Row = { type: "message", ts: (this.now() / 1000).toFixed(3) + String(++this.n % 1000).padStart(3, "0"), user, text, ...more };
     (this.rows[chat] ??= []).push(m);
-    if (told) this.tell({ ...m, channel: chat, channel_type: "im" });
+    if (told) this.tell({ ...m, channel: chat, channel_type: chat.startsWith("D") ? "im" : "channel" });
     return m;
   }
   tell(event: object, team = TEAM): string {

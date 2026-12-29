@@ -17,6 +17,7 @@ type keyed struct {
 	app   desk.App
 	place desk.Place
 	on    bool   // it is connected
+	wide  bool   // it is to answer in channels too
 	had   bool   // it was, and the sign-in ended
 	left  string // what came of disconnecting it
 }
@@ -86,10 +87,15 @@ func (m *Model) joinDialog() {
 			}
 			m.say(ui.Toast{Title: about})
 		}
+		wide := ui.NewSignal(j.wide)
 		connect := func() {
+			field := "user"
+			if wide.Peek() {
+				field = "wide"
+			}
 			u, a := strings.TrimSpace(user.Peek()), strings.TrimSpace(app.Peek())
 			send(func(ctx context.Context) (desk.Joined, error) {
-				got, err := m.svc.Join(ctx, j.app, "user", u)
+				got, err := m.svc.Join(ctx, j.app, field, u)
 				if err != nil || !got.Done || a == "" {
 					return got, err
 				}
@@ -136,6 +142,14 @@ func (m *Model) joinDialog() {
 			if !j.place.Live {
 				key(app, "App-Level Token", t.WhereApp, add)
 			}
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Margin(6, 0)).Children(func() {
+				if j.place.Channels {
+					ui.Text(t.InChannels).Style(normal, s.Grow(1), s.MinWidth(0))
+					return
+				}
+				ui.Text(t.NoChannels).Style(normal, s.Grow(1), s.MinWidth(0))
+				button(t.AddChannels, nil, plain, func() { m.joins.Set(&keyed{app: j.app, place: j.place, wide: true}) })
+			})
 			ui.Text(t.CutSub).Style(small)
 			trouble()
 			row(func() {
@@ -147,9 +161,18 @@ func (m *Model) joinDialog() {
 			})
 			return
 		}
+		if j.place.Wide != "" {
+			ui.Checkbox(wide, t.Channels)
+		}
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text(t.Make).Style(normal, s.Grow(1), s.MinWidth(0))
-			button(t.MakeIt, icons.ExternalLink, plain, open(j.place.Link))
+			button(t.MakeIt, icons.ExternalLink, plain, func() {
+				link := j.place.Link
+				if wide.Peek() {
+					link = j.place.Wide
+				}
+				open(link)()
+			})
 		})
 		ui.Text(t.User).Style(normal)
 		key(user, "User OAuth Token", t.Where, connect)
