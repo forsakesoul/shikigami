@@ -8,6 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { keepCurrent } from "./auto-update.ts";
+import { installing } from "./update-state.ts";
 import { installedBinary } from "./upgrade.ts";
 import {
   DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
@@ -673,7 +674,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
         keepCurrent(env);
         // An update replaced the program: the new one takes over between two rounds. If it cannot, this one goes on.
-        if (installedBinary() !== null && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000) {
+        // Not while the update is still at work: systemd ends everything that a service started along with it.
+        if (installedBinary() !== null && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000 && !installing(env)) {
           renewed = Date.now();
           stamp("the program was updated; starting the new one");
           const [command, ...args] = selfCommand();

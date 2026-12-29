@@ -146,7 +146,8 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
     const run = spawnSync(windows?"powershell.exe":"sh", windows ?
       ["-NoProfile","-NonInteractive","-Command",`irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex`] : local ? [local] : ["-c", 'curl -fsSL "$1" | sh', "sh", INSTALL_URL], {
       stdio: ["ignore", "inherit", "inherit"],
-      env: { ...env, SHIKIGAMI_VERSION: latest.tag, SHIKIGAMI_INSTALL_DIR: dirname(bin) },
+      // The installer is the one on main. Whatever else it sets up for a new user, an update in the background must not.
+      env: { ...env, SHIKIGAMI_VERSION: latest.tag, SHIKIGAMI_INSTALL_DIR: dirname(bin), SHIKIGAMI_INSTALL_APP: "0" },
     });
     if (run.status !== 0) { err(NAME + ": " + w.failed(String(run.status ?? "spawn-failed"))); return 2; }
     // Read the version back from what was installed: a zero exit that left the old binary is a failure.

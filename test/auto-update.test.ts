@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { keepCurrent, maybeNotice, newsFor, updateCheck, working } from "../src/auto-update.ts";
 import { news } from "../src/news.ts";
 import { cmdAuto, cmdUpgrade, fetchLatest } from "../src/upgrade.ts";
-import { alone, autoUpdates, noteFound, readFound, type Env } from "../src/update-state.ts";
+import { alone, autoUpdates, installing, noteFound, readFound, type Env } from "../src/update-state.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 
 autoCleanupTempDirs();
@@ -106,6 +106,7 @@ test("two at once install once", async () => {
   let free = () => {};
   const held = alone(env, 0, () => {}, () => new Promise<void>((r) => { free = r; }));
   await Bun.sleep(20);
+  expect(installing(env)).toBe(true); // a poller keeps running the old program for so long
   expect(await by(0)).toBe(75);
   expect(await look()).toBe("waits");
   expect(readFound(env).fails ?? 0).toBe(0);
@@ -113,8 +114,20 @@ test("two at once install once", async () => {
   await Bun.sleep(50);
   program("0.4.0"); // the first one is done
   free(); await held;
+  expect(installing({ HOME: join(home, "nobody") })).toBe(false);
   expect(await waiting).toBe(0);
+  expect(installing(env)).toBe(false);
   expect(installs()).toBe(0);
+});
+
+// The update restarts the service that started it. launchd then ends what is left in the service's process group.
+test.skipIf(process.platform === "win32")("the process in the background is in a group of its own", async () => {
+  expect(keepCurrent(env, NOW, ["/bin/sh", "-c", 'echo $$ $(ps -o pgid= -p $$) end'], bin)).toBe(true);
+  const log = join(home, ".cache", "shikigami", "update.log");
+  for (let i = 0; i < 100 && !readFileSync(log, "utf8").includes("end"); i++) await Bun.sleep(50);
+  const [pid, group] = readFileSync(log, "utf8").trim().split(/\s+/);
+  expect(Number(pid)).toBeGreaterThan(0);
+  expect(group).toBe(pid!);
 });
 
 test("a failure is tried again later and later, and told after the third", async () => {
