@@ -20,6 +20,9 @@ import { keepCurrent, updateView } from "../../auto-update.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Scope } from "./oncall-delegate.ts";
+import { leaveView } from "./leave-back.ts";
+import { answerAsking, dropAsking } from "./asked-of-me.ts";
+import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { finish, lines, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
@@ -70,7 +73,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "bd-done", "dd-done", "dd-open"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -349,6 +352,7 @@ export class AppSession {
       if (verb === "reopen") return this.open(wish);
       if (verb === "retry") return this.retry();
       if (verb === "agree-once") return this.agreeOnce(wish.id);
+      if (verb.startsWith("de-")) return this.decideFor(verb, wish.id, text(a.text, 1_000).trim());
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
@@ -389,6 +393,15 @@ export class AppSession {
     const k = learning(this.desk);
     if (k.on && k.trouble) await this.carryOut([{ desk: this.desk, act: { do: "know", what: "again" } }]);
     this.changed();
+    return undefined;
+  }
+  /** Somebody else's session asked the user. What they pick or write goes to that person from their own account. */
+  private async decideFor(verb: Verb, id: string, said: string): Promise<undefined> {
+    if (verb === "de-drop") { if (!dropAsking(this.desk, id, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
+    const at = LETTERS.indexOf(said);
+    if (said === "" || (verb === "de-pick" && (said.length !== 1 || at < 0))) throw new Refused("unknown");
+    if (!(await answerAsking(this.desk, id, verb === "de-pick" ? { pick: at } : { said }, this.deps.now()))) throw new Refused("gone", "Already answered");
+    this.done();
     return undefined;
   }
   /** The user's own words to a question without hurry. They read all of it, so there is no second one. */
@@ -611,6 +624,9 @@ export class AppSession {
         if (w.do === "undelegate") return { parts: [{ desk: lark, act: { do: "undelegate", key: x.key, ...(who ? { id: who.id } : {}) } }], name };
         return { parts: [{ desk: lark, act: { do: "grave", key: x.key, at: x.at, on: w.do === "grave" } }], name, ...(w.do === "grave" ? { detail: delegateWords[l].confirmGrave(x.scope, x.people) } : {}) };
       }
+      case "leave-end": return { parts: [{ desk: lark, act: { do: "back" } }] };
+      case "leave-mind": return { parts: [{ desk: lark, act: { do: "mind", id: w.id } }] };
+      case "leave-seen": return { parts: [{ desk: lark, act: { do: "seen" } }] };
       case "readnow":
         if (!learning(lark).on) throw new Refused("gone");
         return { parts: [{ desk: lark, act: { do: "know", what: "again" } }] };
@@ -870,6 +886,10 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
+  private leave() {
+    const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
+    return x ? { leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : {};
+  }
   private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
     const lark = this.desk, fault = this.fault();
@@ -892,6 +912,7 @@ export class AppSession {
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
+      ...this.leave(), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),

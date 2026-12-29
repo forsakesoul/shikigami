@@ -38,6 +38,7 @@ that is not shown here.
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami lark oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
 | Somebody is on leave ("Karl is off until January 5") | `shikigami lark oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
+| Their own leave ("I'm off until January 5, ask Tess about Atlas") | `shikigami lark oncall leave suggest <first day> <last day> …`, see [below](#the-users-own-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
 | What a closed session was waiting for ("take over what claude-… watched") | `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
@@ -209,6 +210,18 @@ shikigami lark oncall away 'Karl' off                               # back early
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
 
+## The user's own leave
+
+```sh
+shikigami lark oncall leave suggest 2026-12-29 2027-01-05 --project atlas <ou_person> --chat <oc_chat> <ou_a>,<ou_b> --all wait
+shikigami lark oncall leave            # what holds
+shikigami lark oncall leave off        # they say that they are back
+```
+
+- Only with days and people that they named. `wait`: it waits for them. `--no-mark`: messages do not mention the leave.
+- It puts a card to the user. Nothing holds before their own yes. Never agree to it for them.
+- During the leave, requests that nobody else may decide reach them once a day at 10:00. Plan other work until then.
+
 ## What is in hand
 
 What is open across sessions stands in one list, outside of all of them. If you coordinate others, or take over from a session,
@@ -263,13 +276,15 @@ user's name, and says so; you need not check first.
 
 ```sh
 shikigami lark oncall ask --chat <oc_chat> [--reply-to <om_id>] '<…>'   # about a group: always name it. --project <name> if not the repository you are in
+shikigami lark oncall ask --background '<why it comes up now>' --option '<…>' --option '<…>' --recommend A --otherwise '<what happens without an answer>' '<the question, one sentence>'   # to a colleague: all of it is needed
 shikigami lark oncall ask --user '<…>'                                  # only the user can decide this
 shikigami lark oncall start <id>                                        # right before you begin, after a yes from such a person
 shikigami lark oncall delegate suggest --chat <oc_chat> <ou_person> …   # when the user says who decides; or --project <name>, --all
 ```
 
-- A plain `oncall ask` can reach a colleague too. Write it as the user would ask them: what, effect, undo, in plain words. No ids,
-  paths or session addresses, nothing from direct chats. In a group everybody reads it.
+- A plain `oncall ask` can reach a colleague too; it is refused until it has all four parts, with 2 to 4 options. They do not know
+  what you know: one letter from them has to be enough. Write it as the user would ask, in plain words. No ids, paths or session
+  addresses, nothing from direct chats. In a group everybody reads it. A 👍 agrees to what you advised.
 - Set for a group means that group only. Their "yes" in a direct chat with the user is not the user's; the wake says so. About
   a matter from a direct chat, ask with `--chat <that direct chat>`: the user can then let them decide there too, in one tap.
 - If the check refuses the text, rewrite it.

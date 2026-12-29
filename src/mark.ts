@@ -15,6 +15,15 @@ export const MARKS: Record<Locale, readonly [string, string]> = {
   ja: ["[AI 代理送信] ", "[AI 代理送信・本人確認済み] "],
   es: ["[enviado por IA] ", "[enviado por IA, aprobado por mí] "],
 };
+const MONTHS = { en: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), es: "ene feb mar abr may jun jul ago sep oct nov dic".split(" ") };
+/** While the user is on leave: that they are, and that an AI answers. Until when is said only inside the company. */
+function leaveText(l: Locale, to?: string): string {
+  const [, m = 0, d = 0] = (to ?? "").split("-").map(Number);
+  return { zh: "[休假" + (to ? "到 " + m + "/" + d : "中") + " · AI 代答] ", en: "[on leave" + (to ? " until " + MONTHS.en[m - 1] + " " + d : "") + " · AI reply] ", ja: "[" + (to ? m + "/" + d + " まで休暇" : "休暇中") + "・AI 代理返信] ", es: "[ausente" + (to ? " hasta el " + d + " " + MONTHS.es[m - 1] : "") + " · responde la IA] " }[l];
+}
+/** As shown to the user before they agree. */
+export const sample = (l: Locale): string => leaveText(l).trim();
+const ON_LEAVE = String.raw`\[休假(?:中|到 \d{1,2}\/\d{1,2}) · AI 代答\]|\[on leave(?: until [A-Z][a-z]{2} \d{1,2})? · AI reply\]|\[(?:休暇中|\d{1,2}\/\d{1,2} まで休暇)・AI 代理返信\]|\[ausente(?: hasta el \d{1,2} [a-z]{3})? · responde la IA\]`;
 const SPANISH = /[¿¡]|(?<!\p{L})(?:hola|gracias|está|están|qué|también|mañana|reunión)(?!\p{L})/iu;
 const COMMON = /\b(?:el|la|los|las|que|de|del|para|por|con|una|pero|ya|lo|te|se|en|es)\b/gi;
 /** The language of a message, as far as the mark needs it. */
@@ -24,7 +33,7 @@ export function tongue(text: string): Locale {
   return SPANISH.test(text) || new Set((text.match(COMMON) ?? []).map((w) => w.toLowerCase())).size >= 3 ? "es" : "en";
 }
 
-const known = Object.values(MARKS).flat().map((m) => m.trim().replace(/[[\]\\^$.*+?(){}|]/g, "\\$&")).join("|");
+const known = Object.values(MARKS).flat().map((m) => m.trim().replace(/[[\]\\^$.*+?(){}|]/g, "\\$&")).join("|") + "|" + ON_LEAVE;
 // Rich text reads back as light HTML.
 const FRONT = new RegExp("^(\\s*(?:<p>)?)\\s*(?:" + known + ")\\s*");
 export function unmark(body: string): string {
@@ -35,11 +44,11 @@ export function unmark(body: string): string {
 /** Does the mark in front say that the person themselves agreed to the message? */
 export const isApproved = (body: string): boolean => FRONT.test(body) && Object.values(MARKS).some(([, yes]) => body.replace(/^\s*(?:<p>)?\s*/, "").startsWith(yes.trim()));
 /** `approved`: the user agreed to this message. Marking twice changes nothing. */
-export function mark(body: string, approved = false): string {
+export function mark(body: string, approved = false, leave?: { to?: string }): string {
   const text = unmark(body);
-  return before(markFor(text, approved), text);
+  return before(markFor(text, approved, leave), text);
 }
-const markFor = (text: string, approved = false): string => MARKS[tongue(text)][approved ? 1 : 0];
+const markFor = (text: string, approved = false, leave?: { to?: string }): string => (leave && !approved ? leaveText(tongue(text), leave.to) : MARKS[tongue(text)][approved ? 1 : 0]);
 /** In front of a heading or a list the mark would break it. */
 const before = (m: string, text: string): string => (/^(?:#{1,6} |[-*+>] |\d+[.)] |```|\|)/.test(text) ? m.trim() + "\n\n" + text : m + text);
 
@@ -60,7 +69,7 @@ export const noMark: Record<Locale, string> = {
 };
 
 /** The user's setting. People are named by their key on the People page, chats by their id; both only where they differ. */
-export interface Marks { on: boolean; people: Record<string, boolean>; chats: Record<string, boolean> }
+export interface Marks { on: boolean; people: Record<string, boolean>; chats: Record<string, boolean>; /** The user's leave, by days of this Mac: on top of the rest, which stays as it is. */ leave?: { from: string; to: string } }
 const path = (env: NodeJS.ProcessEnv) => join(ocsHome(env), "ai-mark.json");
 /** bun test never touches the real home. */
 const apart = (env: NodeJS.ProcessEnv) => process.env.NODE_ENV === "test" && !env.OCS_HOME;
@@ -70,8 +79,15 @@ export function marksOf(env: NodeJS.ProcessEnv = process.env): Marks {
   if (!apart(env)) try { raw = readFileSync(path(env), "utf8"); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
   // A file that cannot be read stops the send: the user may have asked for the mark.
   const x = raw === "" ? {} : JSON.parse(raw) as Partial<Marks>;
-  return { on: x.on === true, people: flags(x.people), chats: flags(x.chats) };
+  const day = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d);
+  return { on: x.on === true, people: flags(x.people), chats: flags(x.chats), ...(day(x.leave?.from) && day(x.leave?.to) ? { leave: { from: x.leave.from, to: x.leave.to } } : {}) };
 }
+/** It ends by the date, also when nothing runs that could end it. */
+function onLeave(m: Marks): { from: string; to: string } | undefined {
+  const d = new Date(), today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  return m.leave && m.leave.from <= today && today <= m.leave.to ? m.leave : undefined;
+}
+export const markedLeave = (env: NodeJS.ProcessEnv = process.env): boolean => onLeave(marksOf(env)) !== undefined;
 
 /** One change, with what it takes to take it back. `ids` empty: the setting for everybody. */
 export interface MarkChange { kind: "all" | "people" | "chats"; ids: string[]; before: (boolean | null)[]; after: boolean | null }
@@ -79,6 +95,13 @@ const now = (m: Marks, c: Pick<MarkChange, "kind" | "ids">) => (c.kind === "all"
 function put(env: NodeJS.ProcessEnv, m: Marks, c: Pick<MarkChange, "kind" | "ids">, to: (boolean | null)[]): void {
   if (c.kind === "all") m.on = to[0] === true;
   else for (const [i, id] of c.ids.entries()) { const v = to[i] ?? null; if (v === null) delete m[c.kind][id]; else m[c.kind][id] = v; }
+  store(env, m);
+}
+export function setLeaveMark(leave: Marks["leave"], env: NodeJS.ProcessEnv = process.env): void {
+  const { leave: was, ...m } = marksOf(env);
+  if (was || leave) store(env, { ...m, ...(leave ? { leave } : {}) });
+}
+function store(env: NodeJS.ProcessEnv, m: Marks): void {
   if (apart(env)) return;
   mkdirSync(ocsHome(env), { recursive: true, mode: 0o700 });
   const next = path(env) + "." + process.pid;
@@ -108,14 +131,15 @@ export function unmarked<T extends { content?: string; sender?: { id?: string } 
   });
 }
 
-export interface Recipient { chat?: string; /** What the chat had been given elsewhere, before this file knew it. */ label?: boolean; /** Only in a direct chat. */ person?: string; approved?: boolean }
+export interface Recipient { chat?: string; /** What the chat had been given elsewhere, before this file knew it. */ label?: boolean; /** Only in a direct chat. */ person?: string; approved?: boolean; /** Lark says that nobody from outside is there. */ inside?: boolean }
 /** Does what goes there carry the mark? The chat counts before the person, and both before the setting. */
 export function isMarked(to: Recipient, env: NodeJS.ProcessEnv = process.env): boolean {
   const m = marksOf(env);
-  return (to.chat === undefined ? undefined : m.chats[to.chat]) ?? to.label ?? (to.person === undefined ? undefined : m.people[to.person]) ?? m.on;
+  return (to.chat === undefined ? undefined : m.chats[to.chat]) ?? to.label ?? (to.person === undefined ? undefined : m.people[to.person]) ?? (onLeave(m) !== undefined || m.on);
 }
 /** The text as it goes out. A mark that the model wrote itself never does. */
-export const outgoing = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => (isMarked(to, env) ? mark(text, to.approved) : unmark(text));
+export const outgoing = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => (isMarked(to, env) ? mark(text, to.approved, leaveFor(to, env)) : unmark(text));
+const leaveFor = (to: Recipient, env: NodeJS.ProcessEnv): { to?: string } | undefined => { const l = onLeave(marksOf(env)); return l && (to.inside === true ? { to: l.to } : {}); };
 
 type Json = Record<string, unknown>;
 const object = (x: unknown): x is Json => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -132,7 +156,7 @@ function contentOut(raw: string, to: Recipient, env: NodeJS.ProcessEnv): string 
   if (all.length === 0) return undefined;
   const head = first[0], own = object(head) && typeof head.text === "string" && (head.tag === "text" || head.tag === "md"), text = own ? unmark(head.text as string) : "";
   // The language is that of the whole text.
-  const m = isMarked(to, env) ? markFor(unmark(all.join("\n")), to.approved) : "";
+  const m = isMarked(to, env) ? markFor(unmark(all.join("\n")), to.approved, leaveFor(to, env)) : "";
   if (own) head.text = m === "" ? text : before(m, text);
   else if (m !== "") rows[0] = [{ tag: "text", text: m }, ...first];
   return JSON.stringify(x);
