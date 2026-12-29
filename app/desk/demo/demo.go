@@ -436,6 +436,10 @@ func (d *Service) apply(a desk.Action) error {
 		d.over[a.ID] = a.Do == desk.MarkDone
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
+	case desk.DatePlace:
+		s.Dates.Place = a.Text
+	case desk.DateNoted:
+		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
 	case desk.MailStart:

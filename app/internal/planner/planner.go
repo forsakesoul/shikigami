@@ -24,6 +24,13 @@ type Planner interface {
 	Put(ctx context.Context, e Entry) (string, error)
 	// Remove takes an entry out again. One that is gone already is no error.
 	Remove(ctx context.Context, e Entry) error
+	// Still looks at the meeting that Old describes before it moves to another
+	// calendar. ErrHands: it is gone, or anything about it is not as it was
+	// written, its length, note and alerts included.
+	Still(ctx context.Context, e Entry) error
+	// Take takes it out once it has moved, if it is still so. One that is gone
+	// is no error: an earlier Take was cut off before it could say so.
+	Take(ctx context.Context, e Entry) error
 }
 
 type Access string

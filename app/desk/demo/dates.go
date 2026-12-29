@@ -53,8 +53,15 @@ func dates(scene Scene, now time.Time, lang string) *desk.Dates {
 	p[1].Day = now.AddDate(0, 0, 7-int(now.Weekday()+6)%7+4).Format(time.DateOnly)
 	p[2].When, p[2].Moved = at(1, 10), true
 	p[3].When = at(next(time.Saturday), 16)
-	d := &desk.Dates{On: true, Made: slices.Clone(p[:3]), Gone: slices.Clone(p[3:])}
+	d := &desk.Dates{On: true, Place: "far", Reach: scene != NoLark, Made: slices.Clone(p[:3]), Gone: slices.Clone(p[3:])}
+	if scene == NoLark {
+		d.Place = "mac"
+	}
+	if scene == Normal {
+		d.Clash = []desk.Clash{{Plan: p[0], Minutes: 30}}
+	}
 	if scene == Offline {
+		d.Stuck = "signin"
 		d.Trouble = "quota"
 	}
 	return d
@@ -65,7 +72,7 @@ func cloneDates(d *desk.Dates) *desk.Dates {
 		return nil
 	}
 	c := *d
-	c.Made, c.Gone = slices.Clone(d.Made), slices.Clone(d.Gone)
+	c.Made, c.Gone, c.Clash = slices.Clone(d.Made), slices.Clone(d.Gone), slices.Clone(d.Clash)
 	return &c
 }
 

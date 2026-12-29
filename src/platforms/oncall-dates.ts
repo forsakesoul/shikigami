@@ -1,11 +1,15 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark and the mailboxes that the user said yes to. Read only.
 import { asking } from "../confined.ts";
 import { messageTime } from "../wake.ts";
-import { look, lookRound, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
+import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import type { Locale } from "../i18n.ts";
+import { larkCalendar } from "./lark/calendar.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { DatesPage } from "./lark/oncall-app.ts";
+import { tell } from "./lark/notify.ts";
 import { metIn, persons } from "./lark/people.ts";
 import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
@@ -95,7 +99,9 @@ async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
 
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), mailSource(main)] }): Promise<void> {
-  const over = new AbortController();
+  const over = new AbortController(), book = calendarDeps(main);
+  // Beside it, as a question to the AI may take minutes.
+  void (async () => { while (!main.stopping) { try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
   while (!main.stopping) {
     try { await lookRound(d, over.signal); } catch { /* the next look */ }
     await Bun.sleep(20_000);
@@ -103,10 +109,33 @@ export async function followDates(main: Desk, d: Deps = { env: process.env, now:
   over.abort();
 }
 
+const clashWords: Record<Locale, { title: (when: string) => string; with: (a: string, b: string, n: number) => string; yours: (a: string, n: number) => string }> = {
+  zh: { title: (t) => t + " 两件事撞了", with: (a, b, n) => "「" + a + "」和「" + b + "」重叠 " + n + " 分钟，要你来挪", yours: (a, n) => "「" + a + "」和你日历里的一场会重叠 " + n + " 分钟，要你来挪" },
+  en: { title: (t) => "Two things at once, " + t, with: (a, b, n) => "“" + a + "” and “" + b + "” overlap by " + n + " minutes. Moving one is up to you", yours: (a, n) => "“" + a + "” overlaps by " + n + " minutes with a meeting in your calendar. Moving one is up to you" },
+  ja: { title: (t) => t + " の予定が重なっています", with: (a, b, n) => "「" + a + "」と「" + b + "」が " + n + " 分重なっています。調整はお任せします", yours: (a, n) => "「" + a + "」がカレンダーの予定と " + n + " 分重なっています。調整はお任せします" },
+  es: { title: (t) => "Dos cosas a la vez, " + t, with: (a, b, n) => "«" + a + "» y «" + b + "» coinciden " + n + " minutos. Mover una es cosa tuya", yours: (a, n) => "«" + a + "» coincide " + n + " minutos con una reunión de tu calendario. Mover una es cosa tuya" },
+};
+const tags: Record<Locale, string> = { zh: "zh-CN", en: "en-US", ja: "ja-JP", es: "es-ES" };
+export function calendarDeps(desk: Desk, env: NodeJS.ProcessEnv = process.env, now: () => number = Date.now): CalendarDeps {
+  const locale = (): Locale => look(env, now()).on?.locale ?? "en";
+  return {
+    env, now, calendar: () => (desk.app === "lark" && desk.plan()?.owner ? larkCalendar(desk, locale()) : undefined),
+    // Who and where, never what was written.
+    note: (p) => [...new Set([p.from.who, p.where, new Date(p.from.at).toLocaleDateString(tags[locale()], { month: "short", day: "numeric" })])].filter(Boolean).join(" · "),
+    clash: async (p, other) => {
+      if (!p.time || !("at" in p.time)) return;
+      const w = clashWords[locale()], n = look(env, now()).plans.find((x) => x.id === p.id)?.clash?.minutes ?? 0;
+      const when = new Date(p.time.at).toLocaleString(tags[locale()], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      await tell(desk, other ? w.with(p.title, other.title, n) : w.yours(p.title, n), { tier: "fyi", id: "clash:" + p.id + ":" + p.time.at, title: w.title(when), open: { page: "dates" } });
+    },
+  };
+}
+
 /** What the app says of an entry: how it was when it was written, and what came of it. */
 function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number): boolean {
   let x: Record<string, unknown>;
   try { x = JSON.parse(words) as Record<string, unknown>; } catch { return false; }
+  if (x.got === "still" || x.got === "moved" || x.got === "touched") return moved(env, id, x.got, now);
   const ref = text(x.ref), at = Date.parse(text(x.at)), day = text(x.day), got = x.got === "hands" || x.got === "removed" ? x.got : ref !== "" ? { ref } : undefined;
   if (!isObject(x) || got === undefined) return false;
   const time: Time | undefined = day !== "" ? { day } : Number.isNaN(at) ? undefined : { at };
@@ -115,7 +144,7 @@ function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number)
 }
 const SHOWN = 8;
 const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day } : { at: new Date(t.at).toISOString() });
-const shown = (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true, who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
+const shown = (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true, ...(p.invited && !p.due ? { invited: true } : {}), who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
 /** The app's part of it. Whether the app may press the buttons was checked before. */
 export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliRun | null = () => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); }, now: () => number = Date.now): DatesPage {
   return {
@@ -130,6 +159,9 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
           gone: s.plans.filter((p) => p.gone && !p.hands && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map((p) => ({ ...shown(p), who: p.gone!.who, quote: p.gone!.quote, said: new Date(p.gone!.at).toISOString() })),
           // For the app, which writes the calendar: only it can hold the permission across upgrades.
           write: waiting(s, now()).map((p) => ({ ...shown(p), off: p.state === "off", ref: p.ref ?? "", ...(p.put ? { was: { title: p.put.title, ...told(p.put.time) } } : {}) })),
+          move: moves(s, now()).map((m) => ({ ...shown(m.plan), ...(m.plan.put!.from ? { who: m.plan.put!.from.who, said: new Date(m.plan.put!.from.at).toISOString() } : {}), step: m.step, ref: m.plan.ref!, was: { title: m.plan.put!.title, ...told(m.plan.put!.time) } })),
+          clash: clashes(s, now()).map((c) => ({ ...shown(c.plan), minutes: c.plan.clash!.minutes, other: c.other?.title ?? "" })),
+          place: s.place ?? "", reach: s.reach === true, stuck: s.stuck?.why ?? "",
           made: s.plans.filter((p) => p.state === "on" && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
@@ -137,6 +169,8 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
     async act(verb, id, words, locale) {
       if (verb === "dt-off") { turnOff(env, now()); return undefined; }
       if (verb === "dt-wrote") return written(env, id, words, now()) ? undefined : "gone";
+      if (verb === "dt-place") { if (words !== "far" && words !== "mac") return "gone"; choose(env, words, now()); return undefined; }
+      if (verb === "dt-noted") return noted(env, id, now()) ? undefined : "gone";
       if (verb === "dt-undo") return undo(env, id, now()) ? undefined : "gone";
       if (verb !== "dt-on") return "gone";
       const run = mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [];

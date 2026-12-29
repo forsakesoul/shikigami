@@ -38,6 +38,21 @@ export type Time = { at: number } | { /** YYYY-MM-DD */ day: string };
 export interface Origin { who: string; at: number; quote: string }
 /** open: not agreed on yet. time: no time that can be worked out. zone: a time zone that is not clear. moved: another time is proposed. */
 export type Doubt = "open" | "time" | "zone" | "moved";
+/** Where what has an hour goes: the calendar of this Mac, or that of the chat app (calendar.ts). What has only a day stays on the Mac. */
+export type Place = "mac" | "far";
+export interface Entry { title: string; at: number; end: number; /** Who said it and where, never what was written. */ note: string }
+/** A copy in the chat app's calendar. It is kept before anything is sent, so that what was cut off goes on where it was. */
+export interface Far {
+  /** Given along when it is added: the same one twice makes one entry. */
+  key: string;
+  /** Empty until that calendar has said its name. */
+  id: string;
+  put: Entry;
+  /** How it read right after it was written. */
+  mark: string;
+  /** A change on its way. */
+  next?: Entry;
+}
 export interface Plan {
   id: string; source: string; chat: string; where: string; title: string;
   time?: Time;
@@ -53,11 +68,25 @@ export interface Plan {
   due?: true;
   /** Its name in the calendar, and how it was written there. */
   ref?: string;
-  put?: { title: string; time?: Time };
+  put?: { title: string; time?: Time; /** What its note says. */ from?: { who: string; at: number } };
   /** The user changed or removed it in the calendar: it is theirs now. */
   hands?: true;
+  far?: Far;
+  /** The copy that is to be left was found as it was written, at this time: it can move. */
+  still?: number;
+  /** It was not, by the stricter look before a move: it stays on the Mac. */
+  stays?: true;
+  /** It may be on the Mac already, and the word of it was lost: the app writes it first, which finds it. */
+  maybe?: true;
+  /** The user changed one copy during a move: the other one goes. */
+  drop?: Place;
+  /** They sent an invitation for this time: no second entry. */
+  invited?: Time;
+  /** Overlaps with something else at this time; `other` is the plan, if it is one. */
+  clash?: { time: Time; minutes: number; other?: string; seen?: true };
   made: number;
 }
+export type Stuck = "signin" | "scope" | "failed" | "gone";
 export type Trouble = Exclude<Refusal, "stopped"> | "unread";
 export interface Dates {
   /** Since when, and the channels that the user said yes to. */
@@ -66,6 +95,14 @@ export interface Dates {
   seen: Record<string, number>;
   asked?: { day: string; n: number };
   trouble?: { why: Trouble; at: number };
+  /** Undecided until the service has looked whether there is another calendar. `placed`: since when. */
+  place?: Place; placed?: number;
+  /** There is a chat app with a calendar. */
+  reach?: true;
+  /** The calendar that was made there. */
+  book?: string;
+  /** Why it cannot be written. gone: the user deleted it, and it is not made again by itself. */
+  stuck?: { why: Stuck; at: number };
   plans: Plan[];
 }
 
@@ -74,8 +111,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const dayOf = (ms: number): string => { const d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const midnight = (day: string): Date => { const [y, m, d] = day.split("-").map(Number); return new Date(y!, m! - 1, d!); };
 const dayIn = (t: Time): string => ("day" in t ? t.day : dayOf(t.at));
-const same = (a?: Time, b?: Time): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
-const over = (t: Time, now: number): boolean => ("day" in t ? t.day < dayOf(now) : t.at <= now);
+export const same = (a?: Time, b?: Time): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+export const over = (t: Time, now: number): boolean => ("day" in t ? t.day < dayOf(now) : t.at <= now);
 const line = (s: string, n: number): string => { const t = s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim(); return t.length > n ? t.slice(0, n) + "…" : t; };
 
 // ---- kept on this Mac
@@ -94,7 +131,7 @@ function load(env: NodeJS.ProcessEnv): Dates {
   }
   return { ...s, read: s.read ?? {}, seen: s.seen ?? {}, plans };
 }
-function callOff(p: Plan, from: Origin): void { Object.assign(p, { state: "off", gone: from, due: p.ref !== undefined || p.due ? true : undefined, ask: undefined }); }
+function callOff(p: Plan, from: Origin): void { Object.assign(p, { state: "off", gone: from, due: p.ref !== undefined || p.far !== undefined || p.due ? true : undefined, ask: undefined }); }
 function tidy(s: Dates, now: number): void {
   for (const [k, at] of Object.entries(s.seen)) if (now - at > KEEP) delete s.seen[k];
   s.plans = s.plans.filter((p) => {
@@ -155,17 +192,66 @@ export function undo(env: NodeJS.ProcessEnv, id: string, now: number): boolean {
 // ---- the calendar's side
 
 export type Written = { ref: string } | "removed" | "hands";
-/** What the calendar has yet to follow. What is over by now is not added any more. */
-export const waiting = (s: Dates, now = Date.now()): Plan[] => s.plans.filter((p) => p.due && !p.hands && !(p.ref === undefined && p.state === "on" && p.time && over(p.time, now)));
+/** Where it belongs. */
+export const goes = (s: Dates, p: Plan): Place => (s.place === "far" && !p.stays && p.time !== undefined && "at" in p.time ? "far" : "mac");
+/** The Mac keeps what it has until that has moved. While it is not decided where to write, what is new waits. */
+function onMac(s: Dates, p: Plan): boolean {
+  const mac = goes(s, p) === "mac";
+  if (p.ref !== undefined) return p.state === "off" || p.far === undefined || mac;
+  if (p.far) return p.state === "on" && mac && p.still !== undefined;
+  return p.maybe === true || (mac && !(p.state === "on" && s.on && s.place === undefined && p.time && "at" in p.time));
+}
+/** What the Mac's calendar has yet to follow. What is over by now is not added any more. */
+export const waiting = (s: Dates, now = Date.now()): Plan[] => s.plans.filter((p) => p.due && !p.hands && onMac(s, p) && !(p.ref === undefined && p.state === "on" && p.time && over(p.time, now)));
+/** How long a look before a move is good for. */
+const STILL = 5 * MINUTE;
+export const fresh = (p: Plan, now: number): boolean => p.still !== undefined && now - p.still < STILL;
+/** What it would say there. */
+export const entryOf = (p: Plan): Entry | undefined => (p.time && "at" in p.time ? { title: p.title, at: p.time.at, end: p.time.at + HOUR, note: "" } : undefined);
+export const alike = (a: Entry | undefined, b: Entry | undefined): boolean => a !== undefined && b !== undefined && a.title === b.title && a.at === b.at;
+/** For the app, one step each. check: is the Mac's copy as it was written? take: the other one is there, so take this one out. */
+export function moves(s: Dates, now: number): { plan: Plan; step: "check" | "take" }[] {
+  return s.plans.flatMap((plan): { plan: Plan; step: "check" | "take" }[] => {
+    if (plan.ref === undefined || plan.put === undefined) return [];
+    if (plan.drop === "mac") return [{ plan, step: "take" }];
+    if (plan.hands || plan.state !== "on" || goes(s, plan) !== "far") return [];
+    if (plan.far) return plan.far.id !== "" && !plan.far.next && alike(plan.far.put, entryOf(plan)) ? [{ plan, step: "take" }] : [];
+    return s.on && !plan.due && !over(plan.time!, now) && !fresh(plan, now) ? [{ plan, step: "check" }] : [];
+  });
+}
+/** What came of a step. touched: the user changed it, so it stays where it is, and the new copy goes. */
+export function moved(env: NodeJS.ProcessEnv, id: string, got: "still" | "moved" | "touched", now: number): boolean {
+  return change(env, now, (s) => {
+    const p = s.plans.find((x) => x.id === id);
+    if (!p || p.ref === undefined) return false;
+    if (got === "still") { if (!p.far) p.still = now; return true; }
+    // The other copy is the one that the user changed: this one is out, or theirs too.
+    if (got === "moved" || p.drop === "mac") Object.assign(p, { ref: undefined, put: undefined, still: undefined, drop: undefined });
+    // It was moved to another hour meanwhile: the Mac's own rules see to that.
+    else Object.assign(p, { stays: true, still: undefined, ...(p.put && p.put.title === p.title && same(p.put.time, p.time) ? {} : { due: true }) });
+    return true;
+  });
+}
+/** The user says where to write, or the service found out. What is there moves by itself. */
+export function setPlace(s: Dates, place: Place, now: number): void {
+  // Whether the Mac has what is still due there is not known for certain.
+  if (place === "far" && s.plans.some((p) => p.ref !== undefined)) for (const p of s.plans) if (p.due && !p.hands && p.ref === undefined && !p.far && p.time && "at" in p.time) p.maybe = true;
+  Object.assign(s, { place, placed: now, stuck: undefined, ...(s.stuck?.why === "gone" ? { book: undefined } : {}) });
+}
+export const choose = (env: NodeJS.ProcessEnv, place: Place, now: number): void => change(env, now, (s) => setPlace(s, place, now));
+export function noted(env: NodeJS.ProcessEnv, id: string, now: number): boolean {
+  return change(env, now, (s) => { const p = s.plans.find((x) => x.id === id); if (!p?.clash) return false; p.clash.seen = true; return true; });
+}
 /** What came of it. `seen` is the plan as it was when it was written: changed since, it is written again. */
 export function wrote(env: NodeJS.ProcessEnv, seen: Pick<Plan, "id" | "state" | "time" | "title">, got: Written, now: number): void {
   change(env, now, (s) => {
     const p = s.plans.find((x) => x.id === seen.id);
     if (!p) return;
-    if (got === "hands") { Object.assign(p, { hands: true, due: undefined, ask: undefined }); return; }
+    p.maybe = undefined;
+    if (got === "hands") { Object.assign(p, { hands: true, due: undefined, ask: undefined, ...(p.far ? { drop: "far" } : {}) }); return; }
     p.ref = got === "removed" ? undefined : got.ref;
-    p.put = got === "removed" ? undefined : { title: seen.title, ...(seen.time ? { time: seen.time } : {}) };
-    if (p.state === seen.state && p.title === seen.title && JSON.stringify(p.time) === JSON.stringify(seen.time)) p.due = undefined;
+    p.put = got === "removed" ? undefined : { title: seen.title, ...(seen.time ? { time: seen.time } : {}), from: { who: p.from.who, at: p.from.at } };
+    if (p.state === seen.state && p.title === seen.title && JSON.stringify(p.time) === JSON.stringify(seen.time) && !(p.state === "off" && p.far)) p.due = undefined;
   });
 }
 

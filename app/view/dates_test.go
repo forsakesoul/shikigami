@@ -1,9 +1,14 @@
 package view
 
 import (
+	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 
 	"github.com/leeguooooo/shikigami/app/desk/demo"
@@ -12,7 +17,7 @@ import (
 
 // It is off at first, and says what it reads before it is turned on.
 func TestDatesAskFirst(t *testing.T) {
-	b := open(t, demo.Empty, pageHome)
+	b := open(t, demo.Empty, pageDates)
 	b.has("从消息里认出日程")
 	b.click("从消息里认出日程")
 	q := b.m.question.Peek()
@@ -28,17 +33,13 @@ func TestDatesAskFirst(t *testing.T) {
 
 // Nothing is asked: what is kept and what was called off can be taken back.
 func TestDates(t *testing.T) {
-	b := open(t, demo.Normal, pageHome)
+	b := open(t, demo.Normal, pageDates)
 	b.has("新版首页评审", "聊预算", "看场地", "对方取消了，已去掉")
 	b.click("撤销 新版首页评审")
 	b.click("恢复 看场地")
 	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 3 || d.Made[2].Title != "看场地" {
 		t.Fatalf("%+v", d)
 	}
-	// On, its switch is in the settings only.
-	b.m.Go(pageSettings)
-	b.tt = ui.NewTester(b.m.Main, 1080, 2400)
-	b.settle()
 	b.click("从消息里认出日程")
 	if b.m.dates().On {
 		t.Fatal("still on")
@@ -58,25 +59,32 @@ func TestDatesWords(t *testing.T) {
 
 // An older service knows no dates: nothing is offered.
 func TestNoDates(t *testing.T) {
-	b := open(t, demo.Normal, pageHome)
+	b := open(t, demo.Normal, pageDates)
 	x := b.m.snap.Peek()
 	x.Dates = nil
 	b.m.snap.Set(x)
 	b.settle()
-	if b.tt.HasText("从消息里认出日程") {
-		t.Error("a switch with nothing behind it")
+	b.m.Go(pageHome)
+	b.settle()
+	if b.tt.HasText("日程") {
+		t.Error("a page with nothing behind it")
 	}
 }
 
 // The app offers to write them, and where there was a no it leads to the settings.
 func TestDatesAllow(t *testing.T) {
-	b := open(t, demo.Normal, pageHome)
+	b := open(t, demo.Normal, pageDates)
 	if b.tt.HasText("写进日历和提醒事项") {
 		t.Fatal("offered where nothing writes")
 	}
 	asked := 0
 	b.m.AskCalendar = func() { asked++ }
 	b.m.Calendar.Set("unasked")
+	b.settle()
+	if b.tt.HasText("写进日历和提醒事项") {
+		t.Fatal("asked for what goes to Lark")
+	}
+	b.click("macOS 日历")
 	b.settle()
 	b.click("允许")
 	b.m.Calendar.Set("denied")
@@ -86,5 +94,60 @@ func TestDatesAllow(t *testing.T) {
 	b.settle()
 	if asked != 2 || b.tt.HasText("写进日历和提醒事项") {
 		t.Fatalf("asked %d times, %q", asked, b.tt.Texts())
+	}
+}
+
+// Where it goes can be changed, an overlap is said until the user has seen it, and what stops it is named.
+func TestDatesPlace(t *testing.T) {
+	b := open(t, demo.Normal, pageDates)
+	b.has("飞书日历", "重叠 30 分钟", "你来挪")
+	b.click("知道了 新版首页评审")
+	if b.tt.HasText("撞期") {
+		t.Error("still there")
+	}
+	b.click("macOS 日历")
+	if b.m.dates().Place != "mac" {
+		t.Error(b.m.dates().Place)
+	}
+	open(t, demo.Offline, pageDates).has("飞书登录过期了")
+	if x := open(t, demo.NoLark, pageDates); x.tt.HasText("写到哪里") {
+		t.Error("a choice without Lark")
+	}
+	for _, lang := range words.Tags {
+		w := words.For(lang).Dates
+		for _, why := range []string{"signin", "scope", "failed", "gone"} {
+			if w.Stuck[why] == "" {
+				t.Errorf("%s has no words for %s", lang, why)
+			}
+		}
+	}
+}
+
+func TestDatesShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, x := range []struct {
+		name, lang string
+		scene      demo.Scene
+		dark       bool
+	}{{"dates-zh", "zh-Hans", demo.Normal, false}, {"dates-dark", "zh-Hans", demo.Normal, true}, {"dates-es", "es", demo.Normal, false}, {"dates-ja", "ja", demo.Offline, false}, {"dates-off", "en", demo.Empty, false}} {
+		b := open(t, x.scene, pageDates)
+		b.d.Speak(x.lang)
+		b.m.Speak(words.For(x.lang))
+		b.settle()
+		b.tt = ui.NewTester(b.m.Main, 1080, 860)
+		b.tt.SetDark(x.dark)
+		b.settle()
+		b.tt.Advance(time.Second)
+		f, err := os.Create(filepath.Join(dir, x.name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, b.tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+		_ = f.Close()
 	}
 }

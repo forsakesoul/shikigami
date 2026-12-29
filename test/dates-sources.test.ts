@@ -49,12 +49,16 @@ test("mail: only the mailboxes that were agreed to, nothing with a code, nothing
 
 test("the page: turning it on names what is read, what is made and called off is shown, and nothing is asked", async () => {
   const env = { ...process.env, OCS_HOME: tempDir("dates-page-") }, now = new Date(2026, 11, 23, 14).getTime(), page = datesPage(env, () => null, () => now);
-  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], gone: [], write: [], made: [] });
+  expect(page.view()).toEqual({ on: false, trouble: "", asks: [], gone: [], write: [], move: [], clash: [], place: "", reach: false, stuck: "", made: [] });
   const q = await page.act("dt-on", "", "", "en");
   expect(q).toMatchObject({ detail: "Lark" });
   expect(look(env, now).on).toBeUndefined();
   await (q as { do: () => Promise<unknown> }).do();
   expect(look(env, now).on).toMatchObject({ sources: ["lark"], boxes: [], locale: "en" });
+  // What has an hour waits until it is known where it goes.
+  expect(page.view()).toMatchObject({ on: true, place: "" });
+  expect(await page.act("dt-place", "", "elsewhere", "en")).toBe("gone");
+  expect(await page.act("dt-place", "", "mac", "en")).toBeUndefined();
   const from = { who: "Mina", at: now, quote: "at four?" }, old = { at: now + 86_400_000 }, time = { at: now + 90_000_000 }, plan = { source: "lark", chat: "lark:c", where: "Mina", from, made: now };
   change(env, now, (s) => { s.plans.push({ ...plan, id: "p1", title: "Review", time: old, state: "on", ask: { why: "moved", time, from } }, { ...plan, id: "p2", title: "Retro", time, state: "on", due: true },
     { ...plan, id: "p3", title: "Open", state: "asked", ask: { why: "time", from } }, { ...plan, id: "p4", title: "Lunch", time, state: "off", gone: { ...from, quote: "off" } }); });

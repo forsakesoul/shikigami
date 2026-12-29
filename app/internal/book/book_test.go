@@ -29,9 +29,10 @@ func (x *service) Do(_ context.Context, a desk.Action) (*desk.Question, error) {
 }
 
 type fake struct {
-	access       planner.Access
-	put, removed []planner.Entry
-	err          error
+	access        planner.Access
+	put, removed  []planner.Entry
+	looked, taken []planner.Entry
+	err           error
 }
 
 func (f *fake) Access() (planner.Access, error) { return f.access, nil }
@@ -46,6 +47,43 @@ func (f *fake) Put(_ context.Context, e planner.Entry) (string, error) {
 func (f *fake) Remove(_ context.Context, e planner.Entry) error {
 	f.removed = append(f.removed, e)
 	return f.err
+}
+
+func (f *fake) Still(_ context.Context, e planner.Entry) error {
+	f.looked = append(f.looked, e)
+	return f.err
+}
+func (f *fake) Take(_ context.Context, e planner.Entry) error {
+	f.taken = append(f.taken, e)
+	return f.err
+}
+
+// The steps of a move are done one by one, and what the user changed is said to be theirs.
+func TestMove(t *testing.T) {
+	const steps = `[{"id":"a","title":"Review","who":"Lin","at":"2027-01-07T15:00:00.000Z","ref":"R1","was":{"title":"Review","at":"2027-01-07T15:00:00.000Z"},"step":"check"},
+		{"id":"b","title":"Visit","who":"Venue","at":"2027-01-09T15:00:00.000Z","ref":"R2","was":{"title":"Visit","at":"2027-01-09T14:00:00.000Z"},"step":"take"},{"id":"c","step":"later"}]`
+	for _, x := range []struct {
+		err  error
+		want []any
+	}{{nil, []any{"still", "moved"}}, {planner.ErrHands, []any{"touched", "touched"}}, {errors.New("no"), nil}} {
+		b, s, f := book("[]")
+		if err := json.Unmarshal([]byte(steps), &s.s.Dates.Move); err != nil {
+			t.Fatal(err)
+		}
+		f.err = x.err
+		b.write(t.Context())
+		if len(f.looked) != 1 || len(f.taken) != 1 || len(f.put)+len(f.removed) != 0 || f.looked[0].Old.Ref != "R1" || f.taken[0].Old.Start.Hour() != 14 {
+			t.Fatalf("%+v", f)
+		}
+		if len(s.said) != len(x.want) {
+			t.Fatalf("%+v", s.said)
+		}
+		for i, w := range x.want {
+			if s.said[i]["got"] != w {
+				t.Errorf("%+v", s.said)
+			}
+		}
+	}
 }
 
 var at = time.Date(2027, 1, 7, 15, 0, 0, 0, time.UTC)
