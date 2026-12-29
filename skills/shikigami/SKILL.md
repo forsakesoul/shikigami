@@ -227,6 +227,7 @@ shikigami lark oncall away 'Karl' off                               # back early
 - Note it when the user says so. A chat only says it: ask the user first. Then tell them the days it printed.
 - A send refused because somebody is on leave: keep the matter with `later` and go on, or find somebody else who can answer.
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
+- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall away …`, by their name there. Instead of `--anyway` it is `--now` before the `--`.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
 
 ## The user's own leave
@@ -238,6 +239,7 @@ shikigami lark oncall leave off        # they say that they are back
 ```
 
 - Only with days and people that they named. `wait`: it waits for them. `--no-mark`: messages do not mention the leave.
+- Without Lark: the days alone, no `--chat`, `--project` or `--all`. Everything waits for the user.
 - It puts a card to the user. Nothing holds before their own yes. Never agree to it for them.
 - During the leave, requests that nobody else may decide reach them once a day at 10:00. Plan other work until then.
 

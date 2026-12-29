@@ -31,9 +31,9 @@ export function changeMind(desk: Desk, id: string, at = Date.now()): boolean {
 }
 export function seen(desk: Desk): void { const b = desk.get<Back | null>("leave-back"); if (b) desk.set("leave-back", { ...b, seen: true, told: true } satisfies Back); }
 /** At nine on the day they are back, once, and without what it was about. Nothing to look at: only that it is over. */
-export async function welcome(desk: Desk, at = Date.now()): Promise<void> {
+export async function welcome(desk: Desk, at = Date.now(), send: (text: string) => Promise<unknown> = (text) => toSelf(desk, text)): Promise<void> {
   const b = backOf(desk, at), l = localeOf(desk.get("locale"));
   if (!b || b.told || at < atClock(dayKey(b.ended), 9)) return;
   desk.set("leave-back", { ...b, told: true } satisfies Back); // once, also when the answer to the send is lost
-  await toSelf(desk, words[l].over + (leaveView(desk, l, at) ? words[l].look : ""));
+  await send(words[l].over + (leaveView(desk, l, at) ? words[l].look : ""));
 }
