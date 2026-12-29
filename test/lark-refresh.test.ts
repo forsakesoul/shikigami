@@ -77,7 +77,7 @@ test("after an upgrade a slow start is waited for, and one service that fails do
   const go = async (o: { after?: number; starts?: boolean; ensure?: () => Promise<number | null>; receiver?: () => Promise<void>; from?: PollerRecord }) => {
     said.length = 0;
     let record: PollerRecord | null = o.from ?? old, received = 0;
-    const w: Waiting = { owned: () => true, starting: () => o.starts === true, patience: 1000, pause: 5, notice: 300 }; // wide margins: a busy CI Mac takes its time;
+    const w: Waiting = { owned: () => true, starting: () => o.starts === true, patience: 1000, pause: 5, notice: 300 }; // wide margins: a busy CI Mac takes its time
     // Like the real one on a busy Mac: it gives up before the new poller has written its record.
     const ensure = o.ensure ?? (async () => { record = null; if (o.after !== undefined) setTimeout(() => { record = now; }, o.after); return null; });
     const error = await refresh(() => record, ensure, async () => { received++; await o.receiver?.(); }, w).then(() => "", (e: Error) => e.message);
