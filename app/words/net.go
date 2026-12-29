@@ -36,14 +36,16 @@ type Net struct {
 	Whys                                      map[string]func(n int) string
 	AllRight, NotAll, Others, FindOne, IsBoss string
 	// Meet offers to learn from the chats, where nobody is known yet.
-	Meet, MeetSub, MeetWeChat, FindFriend, LearnThem string
+	Meet, MeetSub, LearnThem string
+	// These name the chat app.
+	MeetFrom, FindFriend, Study func(app string) string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
 	ReadAll, ReadOn, Halt, TryAgain, SoonRead, ReadWhat, NotRead                                                                                                                                                                                       string
 	Picked                                                                                                                                                                                                                                             func(n int) string
 	LastRead                                                                                                                                                                                                                                           func(ago string) string
 	Troubles                                                                                                                                                                                                                                           map[string]string
 	Progress                                                                                                                                                                                                                                           func(known, all int) string
-	Sources, From, Study, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                         string
+	Sources, From, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                                string
 	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed                                                                                                                                                                                              string
 	HandTo                                                                                                                                                                                                                                             func(string) string
 	Idle                                                                                                                                                                                                                                               func(int) string
@@ -108,7 +110,7 @@ var netZh = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向 TA 汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向 TA 汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向 TA 汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
 	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向 TA 汇报",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
-	MeetWeChat: "从微信挑人", FindFriend: "搜一个微信好友", LearnThem: "学习 TA",
+	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习 TA",
 	ReadWhat: "读什么", NotRead: "还不能读",
 	Picked: func(n int) string {
 		if n == 0 {
@@ -122,10 +124,10 @@ var netZh = Net{
 	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
 	Sources:    "学习",
 	From:       "资料从哪里来",
-	Study:      "从微信聊天里学习",
-	StudySub:   "只读你和 TA 的私聊。学习每天最多一次，内容交给写草稿的模型，结果只存在这台 Mac，不用在工作上。值班替你回过 TA 的话，式神日报也会把聊天交给你选的 AI 整理。",
-	StudyOn:    "会开始读和 TA 的微信聊天",
-	StudyOff:   "不再读和 TA 的微信聊天。记下的还在，可以逐条清掉",
+	Study:      named("从%s聊天里学习"),
+	StudySub:   "只读你和 TA 的私聊。学习每天最多一次，内容交给写草稿的模型，结果只存在这台 Mac，只在那里回 TA 时用。值班替你回过 TA 的话，式神日报也会把聊天交给你选的 AI 整理。",
+	StudyOn:    "会开始读和 TA 的私聊",
+	StudyOff:   "不再读和 TA 的私聊。记下的还在，可以逐条清掉",
 	YouSaid:    "你说的",
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
@@ -252,7 +254,7 @@ var netEn = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
 	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
-	MeetWeChat: "Choose from WeChat", FindFriend: "Find somebody in WeChat", LearnThem: "Learn",
+	MeetFrom: named("Choose from %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Learn",
 	ReadWhat: "What to read", NotRead: "not possible yet",
 	Picked: func(n int) string {
 		if n == 0 {
@@ -266,10 +268,10 @@ var netEn = Net{
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
 	Sources:    "Learning",
 	From:       "Where it comes from",
-	Study:      "Learn from WeChat",
-	StudySub:   "Reads only your direct chat with them. It learns once a day at most. The text goes to the model that writes drafts. What it finds stays on this Mac and is not used at work. If on-call has answered them for you, the daily report also gives the chat to the AI you chose.",
-	StudyOn:    "Your WeChat chat with them will be read",
-	StudyOff:   "Their WeChat chat is no longer read. What was noted stays, and you can clear it line by line",
+	Study:      named("Learn from %s"),
+	StudySub:   "Reads only your direct chat with them. It learns once a day at most. The text goes to the model that writes drafts. What it finds stays on this Mac and is only used to answer them there. If on-call has answered them for you, the daily report also gives the chat to the AI you chose.",
+	StudyOn:    "Your direct chat with them will be read",
+	StudyOff:   "Your direct chat with them is no longer read. What was noted stays, and you can clear it line by line",
 	YouSaid:    "What you say",
 	YouSaidSub: "Goes first. No guess changes it",
 	Book:       "Lark contacts",
@@ -394,7 +396,7 @@ var netJa = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
 	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
-	MeetWeChat: "WeChat から選ぶ", FindFriend: "WeChat の友だちを検索", LearnThem: "この人を学ぶ",
+	MeetFrom: named("%s から選ぶ"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を学ぶ",
 	ReadWhat: "読む対象", NotRead: "まだ読めません",
 	Picked: func(n int) string {
 		if n == 0 {
@@ -408,10 +410,10 @@ var netJa = Net{
 	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
 	Sources:    "学ぶ",
 	From:       "情報の出どころ",
-	Study:      "WeChat から学ぶ",
-	StudySub:   "この人との個人チャットだけを読みます。学習は多くて 1 日 1 回です。内容は下書き用のモデルに渡り、結果はこの Mac だけに保存され、仕事には使いません。当番が代わりに返信した場合は、日報でもこのチャットを選んだ AI に渡してまとめます。",
-	StudyOn:    "この人との WeChat を読み始めます",
-	StudyOff:   "この人との WeChat はもう読みません。記録は残り、1 つずつ消せます",
+	Study:      named("%s から学ぶ"),
+	StudySub:   "この人との個人チャットだけを読みます。学習は多くて 1 日 1 回です。内容は下書き用のモデルに渡り、結果はこの Mac だけに保存され、そこでこの人に返信するときだけ使います。当番が代わりに返信した場合は、日報でもこのチャットを選んだ AI に渡してまとめます。",
+	StudyOn:    "この人との個人チャットを読み始めます",
+	StudyOff:   "この人との個人チャットはもう読みません。記録は残り、1 つずつ消せます",
 	YouSaid:    "あなたの言葉",
 	YouSaidSub: "最優先です。推測で変わることはありません",
 	Book:       "Lark の連絡先",
@@ -540,7 +542,7 @@ var netEs = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
 	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
-	MeetWeChat: "Elegir de WeChat", FindFriend: "Buscar a alguien en WeChat", LearnThem: "Aprender",
+	MeetFrom: named("Elegir de %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Aprender",
 	ReadWhat: "Qué leer", NotRead: "aún no es posible",
 	Picked: func(n int) string {
 		if n == 0 {
@@ -554,10 +556,10 @@ var netEs = Net{
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },
 	Sources:    "Aprendizaje",
 	From:       "De dónde sale",
-	Study:      "Aprender de WeChat",
-	StudySub:   "Lee solo tu chat directo con esa persona. Aprende como mucho una vez al día. El texto va al modelo que redacta los borradores. Lo que encuentra se queda en este Mac y no se usa en el trabajo. Si la guardia le ha respondido por ti, el informe diario también pasa el chat a la IA que elegiste.",
-	StudyOn:    "Se leerá tu chat de WeChat con esa persona",
-	StudyOff:   "Ya no se lee su chat de WeChat. Lo anotado se queda y puedes borrarlo línea a línea",
+	Study:      named("Aprender de %s"),
+	StudySub:   "Lee solo tu chat directo con esa persona. Aprende como mucho una vez al día. El texto va al modelo que redacta los borradores. Lo que encuentra se queda en este Mac y solo se usa para responderle allí. Si la guardia le ha respondido por ti, el informe diario también pasa el chat a la IA que elegiste.",
+	StudyOn:    "Se leerá tu chat directo con esa persona",
+	StudyOff:   "Ya no se lee tu chat directo con esa persona. Lo anotado se queda y puedes borrarlo línea a línea",
 	YouSaid:    "Lo que dices tú",
 	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
 	Book:       "Contactos de Lark",

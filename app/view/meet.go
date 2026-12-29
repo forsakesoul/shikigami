@@ -27,15 +27,12 @@ func (m *Model) meet() {
 				ui.Text(t.MeetSub).Style(small)
 			})
 			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-				ui.Show(m.friendly, func() { button(t.MeetWeChat, nil, plain, m.toLearning) })
+				ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) { button(t.MeetFrom(t.Apps[string(a)]), nil, plain, m.toLearning) })
 				button(t.ReadAll, nil, primary, func() { m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }).Disabled(m.locked)
 			})
 		})
 	})
 }
-
-// friendly tells whether there is a WeChat to read.
-func (m *Model) friendly() bool { return m.snap.Get().WeChatReady || m.canStudy() }
 
 // toLearning opens where all that is learned from can be chosen.
 func (m *Model) toLearning() {
