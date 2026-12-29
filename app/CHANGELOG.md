@@ -1,5 +1,17 @@
 # Shikigami for Mac
 
+## 0.26.0
+
+- **More works without Lark.** The daily report covers WeChat, DingTalk, Slack and your sessions. You can agree to your own leave on the Overview. Naming somebody who decides for you meanwhile still needs Lark.
+- **Connect Slack here** (beta), under Settings > Chat apps, step by step. Channels are a choice of their own: the Slack app can then read every channel you are in, and only messages that mention you are answered. Manage adds them later, and disconnects.
+- **Groups in DingTalk** (beta) can be covered one by one.
+- **People:** choose in DingTalk and Slack too whom it learns from. Only your direct chat with them is read.
+- The Overview shows whose replies your sessions wait for in WeChat, DingTalk and Slack.
+- **When on-call has no answer, the other person hears nothing until you decide.** It no longer writes "Let me check and get back to you".
+- **Dates from WeChat, DingTalk and Slack** go into your calendar. If you had this on before, switch it off and on once to add them.
+- Chat apps are listed in the order that fits your language, and the Douyin page shows only once an account is connected. ⌘K finds it before that.
+- Needs shikigami 0.84.0.
+
 ## 0.25.0
 
 - **Tools**, a page of its own. It lists what else your AI can learn from the use family: your own Chrome, your phone, your mail and more. Before something is installed you see where it comes from, what is installed and what it can see. Afterwards the page says whether it works and which step is missing, with a button for that step. Uninstalling first lists what goes and what stays; your own data stays.
