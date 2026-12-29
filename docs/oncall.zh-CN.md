@@ -28,10 +28,12 @@ Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的
 ## 用 Homebrew 安装
 
 ```sh
-brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-一条命令装好命令行和 Mac App，Linux 去掉后一个名字。两个名字都要写：第三方仓库里，Homebrew 只信任你点了名的包。
+一条命令装好命令行和 Mac App。Linux 运行 `brew install leeguooooo/tap/shikigami`。两个名字都要写：第三方仓库里，Homebrew 只信任你点了名的包，每个都会问你一次。电脑里已经有 App 时，`--adopt` 会把它原样交给 Homebrew 管，不加就会报错停下。
+
+Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟，还会卸掉当初随别的包装进来、现在没有包在用的那些。这是 Homebrew 自己的规矩，对你所有的包都一样。这次不想清理，就在命令前面加上 `HOMEBREW_NO_INSTALL_CLEANUP=1`。式神自己更新时不会触发清理。
 
 - **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本。App 自己更新。
 - **从安装脚本换过来。** 运行 `shikigami upgrade --brew`，或在 App 设置的「更新」里点「换过去」。先装好 Homebrew 那份并确认能运行，再把 `~/.local/bin/shikigami` 换成指向它的链接，登录项和 hook 都不用改，值班重启一次。设置和接管范围不变。哪一步失败了，原来的程序都照常运行。不换也没关系。
@@ -112,7 +114,7 @@ brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 - 没通过回复检查的草稿会标出来。
 - 每个聊天一小时最多写 10 次。草稿和你的回复只存在这台 Mac 上，7 天后删掉。
 
-看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami lark oncall trial`（微信把 `lark` 换成 `wechat`，钉钉换成 `dingtalk`），开关是 `trial on` 和 `trial off`。
+看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami lark oncall trial`（微信把 `lark` 换成 `wechat`，钉钉换成 `dingtalk`，Slack 换成 `slack`），开关是 `trial on` 和 `trial off`。
 
 聊天名后面还有两个跳转按钮：
 
@@ -542,6 +544,17 @@ Mac 上配置好 wechat-use（`wechat-use init`）并打开微信后，值班标
 - **你自己开口，值班让开五分钟。** 哪些是值班发的，靠钉钉返回的消息编号认；没拿到编号时按正文认。
 - **每次回复前**都会核对登录的账号，再读一遍聊天。换了账号就回到待命，重新从试写开始。发送后 dws 没有答复时，以聊天记录为准，不会再发一次。
 - 需要你处理的事，提醒方式和微信一样。接管着人却掉了登录，会提醒你一次。
+
+## Slack
+
+**试用：还没有用真实的 Slack 工作区跑过。** 用 `shikigami slack connect` [连接 Slack](platforms.zh-CN.md#slack)，应用建在你自己的工作区，只给你自己用。连上后值班标签里会多出「Slack」一块，接管范围单独算。它出错不影响别的聊天软件。
+
+- **一开始只试写**，和钉钉一样：草稿给你看，不发出去。在 Slack 那一块点「正式代答」，或运行 `shikigami slack oncall trial off`，才会真的回复。
+- **只管私聊。** 命令是 `shikigami slack oncall 接管小林`、`交还小林`。`接管整个 Slack` 只回你说过话的人。频道还不支持，话题串里的回复也看不到。
+- **你自己开口，值班让开五分钟。** 程序用对方名义发的消息留给你处理，机器人不接管。
+- **每次回复前**都会再读一遍聊天。发送后 Slack 没有答复时，以聊天记录为准，不会再发一次。换了账号就回到待命，重新从试写开始。
+- **如果 Slack 限制读取**，每分钟只给 15 条，回复可能晚几分钟。值班会先补读到上次停下的地方再回；隔得太远补不完，就提醒你自己去看。
+- 接管的聊天会交给写回复的 AI，和别的聊天软件一样。拿不准公司允不允许，先问工作区管理员。
 
 ## Claude Code 状态栏里的值班
 

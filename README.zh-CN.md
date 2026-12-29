@@ -97,13 +97,15 @@ shikigami background "$RUN_ID"
 
 ## 快速开始
 
-用 [Homebrew](https://brew.sh) 安装。Mac 上会装好命令行和 [Mac App](app/README.md)，Linux 去掉后一个名字。
+用 [Homebrew](https://brew.sh) 安装。Mac 上会装好命令行和 [Mac App](app/README.md)。Linux 运行 `brew install leeguooooo/tap/shikigami`。
 
 ```sh
-brew install leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-然后打开「式神」，点「开始」，剩下的跟着窗口走。以后[由 Homebrew 自动更新](docs/oncall.zh-CN.md#用-homebrew-安装)，不用管。以前用别的办法装的不受影响，想换过来就运行 `shikigami upgrade --brew`。
+然后打开「式神」，点「开始」，剩下的跟着窗口走。以后[由 Homebrew 自动更新](docs/oncall.zh-CN.md#用-homebrew-安装)，不用管。
+
+**以前用别的办法装过？** 什么都不用做，照常自动更新。想换成 Homebrew，打开式神，在「设置」的「更新」里点「换过去」，设置和接管范围不变。
 
 没有 Homebrew 时，macOS 和 Linux 可以用安装脚本。它会从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
 

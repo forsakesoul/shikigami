@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,16 +74,18 @@ const (
 type updates struct {
 	a      *app
 	choice keep.Auto
+	turn   keep.Turn
 	nudge  chan struct{}
 
 	// looking is held by whoever looks or installs.
 	looking sync.Mutex
-	found   string // the version that is installed
+	found   string    // the version that is installed
+	due     time.Time // when the one that was found is installed; zero for none
 	left    time.Time
 }
 
 func (a *app) keepCurrent(dir string, first bool) {
-	u := &updates{a: a, choice: keep.Auto{Home: a.link.Home(), Old: filepath.Join(dir, "updater.json")}, nudge: make(chan struct{}, 1)}
+	u := &updates{a: a, choice: keep.Auto{Home: a.link.Home(), Old: filepath.Join(dir, "updater.json")}, turn: keep.Turn{File: filepath.Join(dir, "turn.json"), Home: a.link.Home(), Place: keep.Place()}, nudge: make(chan struct{}, 1)}
 	a.fresh = u
 	a.m.Updater = u
 	a.m.Updates.Set(view.Updates{Auto: u.choice.On(), Fresh: became(filepath.Join(dir, "version"), a.m.AppVersion, first)})
@@ -136,7 +139,7 @@ func (u *updates) keep() {
 		case <-next.C:
 		}
 		last = time.Now()
-		if err := u.look(u.choice.On()); err != nil {
+		if err := u.look(u.choice.On(), false); err != nil {
 			log.Println("update:", err)
 			next.Reset(min(lookAgain<<min(fails, 3), lookEvery))
 			if fails++; fails == tellAfter {
@@ -145,7 +148,7 @@ func (u *updates) keep() {
 			continue
 		}
 		fails = 0
-		next.Reset(lookEvery)
+		next.Reset(u.pause(time.Now()))
 	}
 }
 
@@ -156,8 +159,38 @@ func (u *updates) show(change func(*view.Updates)) {
 	})
 }
 
-// look looks for a new version of the app, and installs it.
-func (u *updates) look(install bool) error {
+// pause is how long until the next look: an hour, or less when its turn comes.
+func (u *updates) pause(now time.Time) time.Duration {
+	u.looking.Lock()
+	defer u.looking.Unlock()
+	if u.due.IsZero() {
+		return lookEvery
+	}
+	return min(lookEvery, max(u.due.Sub(now), time.Minute))
+}
+
+// withdrawn: this very version was taken back, so its page is gone. Whoever has
+// it gets the next one without waiting for a turn.
+func withdrawn(ctx context.Context, page string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, page, nil)
+	if err != nil {
+		return false
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = res.Body.Close()
+	return res.StatusCode == http.StatusNotFound
+}
+
+const releasePage = "https://github.com/leeguooooo/shikigami/releases/tag/app-v"
+
+// look looks for a new version of the app, and installs it: at once when the
+// user asked, and else when it is this computer's turn.
+func (u *updates) look(install, asked bool) error {
 	u.looking.Lock()
 	defer u.looking.Unlock()
 	if u.found != "" {
@@ -170,18 +203,29 @@ func (u *updates) look(install bool) error {
 		return err
 	}
 	now := time.Now()
+	u.due = time.Time{}
 	if up == nil {
-		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed = "", now, false })
+		u.turn.Over()
+		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed, x.Later = "", now, false, false })
 		return nil
 	}
 	u.show(func(x *view.Updates) { x.Found, x.Checked = up.Version, now })
 	if !install {
 		return nil
 	}
+	if !asked {
+		if due := u.turn.Due(up.Version, now); now.Before(due) && !withdrawn(ctx, releasePage+u.a.m.AppVersion) {
+			u.due = due
+			u.show(func(x *view.Updates) { x.Later, x.Failed = true, false })
+			return nil
+		}
+	}
+	u.show(func(x *view.Updates) { x.Later = false })
 	if err := up.Install(ctx, nil); err != nil {
 		return err
 	}
 	u.found = up.Version
+	u.turn.Over()
 	u.show(func(x *view.Updates) { x.Ready, x.Failed = true, false })
 	go u.wait()
 	return nil
@@ -195,7 +239,7 @@ func (u *updates) Update() {
 	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Busy, x.Failed = true, false; return x })
 	go func() {
 		both := make(chan error, 2)
-		go func() { both <- u.look(true) }()
+		go func() { both <- u.look(true, true) }()
 		go func() { both <- u.a.link.Update(context.Background()) }()
 		err := errors.Join(<-both, <-both)
 		if err != nil {

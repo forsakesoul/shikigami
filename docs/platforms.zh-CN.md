@@ -13,7 +13,7 @@
 | 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 支持 | 不支持 |
 | 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
 | 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| [值班](oncall.zh-CN.md) | 支持 | [私聊，试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | 不支持 | 不支持 | 不支持 | 不支持 |
+| [值班](oncall.zh-CN.md) | 支持 | [私聊，试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊，试用](oncall.zh-CN.md#slack) | 不支持 | 不支持 | 不支持 |
 | 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
 
 ## 回复唤醒
@@ -61,11 +61,18 @@ dws 还在共创阶段，要先由组织管理员开通命令行权限，再用 
 
 ## Slack
 
-Slack 只做回复唤醒，用你本人的身份：适配层用用户 token，消息以你的名义发出，别人回复时唤醒你的会话。
+Slack 用你本人的身份：适配层用用户 token，消息以你的名义发出，别人回复时唤醒你的会话。[值班](oncall.zh-CN.md#slack)可以接管私聊，目前是试用。
 
-1. 在 <https://api.slack.com/apps> 用「From scratch」在你自己的工作区建一个 app，不要分发出去。2025 年 5 月起，Slack Marketplace 之外分发的 app 每分钟只能读一次频道历史，内部 app 不受影响。
-2. 在 **User Token Scopes** 加上 `channels:history`、`groups:history`、`im:history`、`mpim:history`、`channels:read`、`groups:read`、`im:read`、`mpim:read`、`users:read`（唤醒消息里显示名字）、`chat:write` 和 `im:write`，再把 app 装到工作区，可能要管理员批准。
-3. 把 User OAuth Token（`xoxp-…`）存到只有你能读的文件：`mkdir -p ~/.config/shikigami && (umask 077; pbpaste > ~/.config/shikigami/slack-token)`。想放别处就设 `OCS_SLACK_TOKEN_FILE`。每次调用都从这个文件读 token，不会出现在命令行参数里。
+运行 `shikigami slack connect`，它会带你走完这几步：
+
+1. 打开它给的链接，选你的工作区，创建应用。设置都在链接里：用户权限 `im:history`、`im:read`、`im:write`、`users:read`、`chat:write`，并打开 Socket Mode。应用只给你自己用，不要分发：Slack 不允许在 Marketplace 之外分发，2025 年 5 月起这类应用每分钟也只能读一次历史。
+2. 把应用装到工作区。可能要管理员批准，批准后接着往下做。
+3. 在 **OAuth & Permissions** 复制 **User OAuth Token**（`xoxp-…`）贴进来，屏幕上不显示。
+4. 可选：在 **Basic Information** 生成 **App-Level Token**（`xapp-…`，权限 `connections:write`），再运行一次 `connect`，新消息就能即时收到。没有它，值班大约每十秒看一次。
+
+token 存在 `~/.config/shikigami`，只有你能读，不会出现在命令行参数里。`shikigami slack disconnect` 会停掉 Slack 值班、删除 token，并让 Slack 作废用户 token。连不上 Slack 时本机的照样删，你再到 <https://api.slack.com/apps> 删掉应用。`OCS_SLACK_TOKEN_FILE` 可以给回复唤醒换一个 token 文件，值班只用 `connect` 存下的。
+
+要在频道里发消息或盯回复，就在 **User Token Scopes** 再加 `channels:history`、`groups:history`、`mpim:history`、`channels:read`、`groups:read`、`mpim:read`，重新安装应用，用新 token 再连接一次。
 
 - 会话是频道 ID（`C…`、`G…`、`D…`）。消息号写成 `<频道>/<ts>`，因为 ts 只在同一个频道里唯一。
 - `send -- --channel <ID> --text …` 发到频道，`--user <U…>` 发私信。`reply -- --reply-to <频道>/<ts> --text …` 在那条消息的话题里回复。`--` 之后的参数由式神自己解析，不转给别的工具，不认识的参数直接拒绝。

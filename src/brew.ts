@@ -48,7 +48,7 @@ export function runBrew(b: Brewed, args: string[], env: Env, show = true) {
 }
 const brewEnv = (b: Brewed, env: Env) => ({
   ...env, PATH: [join(b.prefix, "bin"), env.PATH, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].filter(Boolean).join(":"),
-  HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ASK: "1", HOMEBREW_NO_INSTALL_CLEANUP: "1", HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1", HOMEBREW_NO_ENV_HINTS: "1", GIT_TERMINAL_PROMPT: "0",
+  HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ASK: "1", HOMEBREW_NO_INSTALL_CLEANUP: "1", HOMEBREW_NO_AUTOREMOVE: "1", HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1", HOMEBREW_NO_ENV_HINTS: "1", GIT_TERMINAL_PROMPT: "0",
 });
 /** Fetches our tap alone; `brew update` would do all of them. */
 export function refreshTap(b: Brewed, env: Env): boolean {

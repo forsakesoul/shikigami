@@ -419,7 +419,7 @@ type Glance struct {
 func (m *Model) Glance() Glance {
 	x := m.snap.Get()
 	g := Glance{Ready: m.phase.Get() == ready, Paused: x.Paused, Trouble: m.phase.Get() == failed || x.Fault != desk.NoFault, Asks: len(due(x.Asks))}
-	if u := m.Updates.Get(); u.Ready || !u.Auto {
+	if u := m.Updates.Get(); u.Ready || !u.Auto || u.Later {
 		g.Newer, g.Installed = u.Found, u.Ready
 	}
 	return g

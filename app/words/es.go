@@ -130,7 +130,7 @@ var es = Text{
 	HowTo:  "Guía de instalación",
 	Failed: "Sin cambios. Inténtalo de nuevo", Expired: "Algo ha cambiado. Confírmalo otra vez",
 	Blocked: "Rex no permitió cambiar. Activa Remote Control en Rex, Settings > General > Client Info", Gone: "No se pudo abrir. Puede que esté cerrada o ya no exista", Unsure: "Puede que ya esté abierta, así que no se abrió", Copied: "Copiado. Pégalo en un terminal",
-	Behind: "Shikigami sigue en una versión antigua y falta parte del contenido", BehindNow: "Se está actualizando. La guardia y los chats a su cargo no cambian.", BehindSub: "Actualízalo para verlo todo. La guardia y los chats a su cargo no cambian.", BehindDo: "Actualizar Shikigami",
+	Behind: "Shikigami sigue en una versión antigua y falta parte del contenido", BehindNow: "Se está actualizando. La guardia y los chats a su cargo no cambian.", BehindSub: "Actualízalo para verlo todo. La guardia y los chats a su cargo no cambian.", BehindWait: "Ahora no hay una versión más nueva para instalar. Se volverá a intentar en unas horas; lo demás funciona como siempre.", BehindDo: "Actualizar Shikigami",
 	ReadOnly: "Esta es una versión de prueba: solo puede mirar", ReadOnlySub: "Esta versión de prueba no lleva la firma definitiva. Muestra la guardia, pero no puede cambiarla. Para eso usa la pestaña de guardia del terminal.",
 	DemoOpen: "Datos inventados: no hay nada que abrir", CopyCommand: "Copiar el comando para retomarla",
 
