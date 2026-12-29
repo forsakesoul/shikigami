@@ -37,50 +37,18 @@
 </header>
 
 <main id="main">
-<section id="top" class="act hero" data-shape="fox" data-day="1" data-time="02:13" data-x="0.45" data-y="0.06" data-size="1.12">
+<section id="top" data-high class="act hero" data-shape="fox" data-day="1" data-time="02:13" data-x="0.45" data-y="0.06" data-size="1.12">
   <div class="col">
     <h1>{{h1}}</h1>
     <p class="lead">{{lead}}</p>
+    <div class="chat while">
+      <p class="bar"><b>{{whileH}}</b><span>{{whileNote}}</span></p>
+      <ul>{{#whiles}}</ul>
+    </div>
     <div class="cmd"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
     <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
   </div>
   <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
-</section>
-
-<section id="voice" class="act" data-shape="bubble" data-day="0" data-time="17:20" data-x="0.48" data-y="0.08" data-size="0.95">
-  <div class="col">
-    <h2>{{voiceH}}</h2>
-    <p class="lead">{{voiceP}}</p>
-    <div class="says">{{#voice}}</div>
-    <div class="chat" id="voice-card" aria-live="polite">
-      <p class="bar"><b data-who>{{voiceWho}}</b><span>{{note}}</span></p>
-      <div class="log pair"><p><span data-ask>{{voiceAsk}}</span></p><p class="me"><span data-reply>{{voiceSay}}</span></p></div>
-    </div>
-  </div>
-</section>
-
-<section id="people" class="act" data-shape="dolls" data-day="0" data-time="17:50" data-x="0.48" data-y="0.06" data-size="0.95">
-  <div class="col">
-    <h2>{{peopleH}}</h2>
-    <p class="lead">{{peopleP}}</p>
-    <div class="says">{{#people}}</div>
-    <div class="chat" id="people-card" aria-live="polite">
-      <p class="bar"><b data-who>{{who}}</b><span>{{note}}</span></p>
-      <div class="log pair"><p><span data-ask>{{ask1}}</span></p><p class="me"><span data-reply>{{say1st}}</span></p></div>
-    </div>
-  </div>
-</section>
-
-<section id="memory" class="act" data-shape="book" data-day="0" data-time="18:10" data-x="0.48" data-y="0.06" data-size="0.95">
-  <div class="col">
-    <h2>{{memoryH}}</h2>
-    <p class="lead">{{memoryP}}</p>
-    <div class="chat">
-      <p class="bar"><b>{{chatName}}</b><span>{{memorySoon}}</span></p>
-      <div class="log pair"><p><span>{{memoryAsk}}</span></p><p class="from">memory-use · {{memoryFrom}}</p><p class="me"><span>{{memorySay}}</span></p></div>
-    </div>
-    <div class="says">{{#kin}}</div>
-  </div>
 </section>
 
 <section id="cover" class="act" data-shape="plane" data-day="0" data-time="18:42" data-x="0.48" data-y="0.12" data-size="0.92">
@@ -111,21 +79,51 @@
   </div></div>
 </section>
 
-<section id="session" class="act" data-shape="bubble" data-day="1" data-time="02:30" data-x="0.48" data-y="0.05" data-size="0.92">
+<section id="ask" data-high class="act" data-shape="bubble" data-day="2" data-time="08:30" data-x="0.5" data-y="0.1" data-size="0.9">
+  <div class="col">
+    <h2>{{askH2}}</h2>
+    <p class="lead">{{askP}}</p>
+    <div class="screens" id="isle">
+      <div class="mac">
+        <p class="menu" aria-hidden="true"><i></i><i></i><i></i><i></i></p>
+        <div class="isle" aria-live="polite">
+          <p class="top"><img src="{{root}}assets/fox.webp" width="20" height="20" alt=""><span data-wait>{{isleWait}}</span></p>
+          <div class="body">
+            <p class="from"><b data-from>{{isleFrom}}</b><span data-ago>{{isleAgo}}</span><small>{{isleAct}}</small></p>
+            <p class="what" data-what>{{isleText}}</p>
+            <p class="keys"><button type="button" data-no>{{isleNo}}</button><button type="button" class="yes" data-yes>{{isleYes}}</button></p>
+            <p class="more" data-more>{{isleMore}}</p>
+          </div>
+        </div>
+      </div>
+      <div class="ios" aria-hidden="true"><div class="dyn"><img src="{{root}}assets/fox.webp" width="26" height="26" alt=""><time>08:30</time><b data-wait>{{isleWait}}</b><span data-names>{{isleNames}}</span></div></div>
+    </div>
+    <p class="small">{{askSmall}}</p>
+  </div>
+</section>
+
+<section id="hold" class="act" data-shape="pause" data-day="2" data-time="09:10" data-x="0.5" data-y="0.05" data-size="0.92">
+  <div class="col">
+    <h2>{{holdH}}</h2>
+    <dl>{{#hold}}</dl>
+  </div>
+</section>
+
+<section id="session" class="act" data-shape="bubble" data-day="2" data-time="10:20" data-x="0.48" data-y="0.05" data-size="0.92">
   <div class="col">
     <h2>{{sessionH}}</h2>
     <p class="lead">{{sessionP}}</p>
     <div class="says"><button type="button" data-side="chat" aria-pressed="true">{{sideChat}}</button><button type="button" data-side="session" aria-pressed="false">{{sideSession}}</button></div>
     <div class="flip" id="flip">
       <div class="chat">
-        <p class="bar"><b>{{chatName}}</b><span>{{note}}</span></p>
-        <div class="log pair"><p><span>{{c1}}</span></p><p class="me"><span>{{c2}}</span></p></div>
+        <p class="bar"><b>{{c0}}</b><span>{{note}}</span></p>
+        <div class="log pair"><p class="me"><span>{{c1}}</span></p><p><span>{{c2}}</span></p></div>
       </div>
       <div class="term" inert>
-        <p class="bar"><b>{{chatName}}</b><span>Claude Code</span></p>
+        <p class="bar"><b>{{termName}}</b><span>Claude Code</span></p>
         <ol>
           <li class="woke">{{s1}}</li>
-          <li class="run">grep -n " 500 " logs/login.log</li>
+          <li class="run">bun test token</li>
           <li class="go">{{s2}}</li>
           <li class="ask"><b>{{me}}</b> {{s3}}</li>
           <li class="go">{{s4}}</li>
@@ -136,27 +134,48 @@
   </div>
 </section>
 
-<section id="wake" class="act long" data-shape="prompt" data-day="1" data-time="03:40" data-x="0.48" data-y="0.05" data-size="0.92">
-  <div class="pin"><div class="col">
-    <h2>{{wakeH}}</h2>
-    <p class="lead">{{wakeP}}</p>
-    <div class="term">
-      <p class="bar"><b>{{termName}}</b></p>
-      <ol class="steps">
-        <li class="ask">{{t1}}</li>
-        <li class="run">shikigami lark send -- --chat-id oc_… --text "{{ask}}"</li>
-        <li class="wait">{{t3}}</li>
-        <li class="woke"><time>03:40</time> {{t4}}</li>
-        <li class="go">{{t5}}</li>
-      </ol>
+<section id="daily" data-high class="act" data-shape="book" data-day="0" data-time="18:30" data-x="0.5" data-y="0.06" data-size="0.92">
+  <div class="col">
+    <h2>{{dailyH}}</h2>
+    <p class="lead">{{dailyP}}</p>
+    <div class="says" role="group" aria-label="{{tabs}}">{{#dailyTabs}}<small>{{made}}</small></div>
+    <div class="panels">
+      <picture><source media="(max-width: 820px)" srcset="{{root}}assets/daily.{{lang2}}.phone.webp" width="387" height="440"><img src="{{root}}assets/daily.{{lang2}}.webp" width="587" height="440" loading="lazy" alt="{{dailyAlt0}}"></picture>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/board.{{lang2}}.phone.webp" width="387" height="440"><img src="{{root}}assets/board.{{lang2}}.webp" width="587" height="440" loading="lazy" alt="{{dailyAlt1}}"></picture>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/year.{{lang2}}.phone.webp" width="387" height="500"><img src="{{root}}assets/year.{{lang2}}.webp" width="587" height="500" loading="lazy" alt="{{dailyAlt2}}"></picture>
     </div>
-  </div></div>
+  </div>
 </section>
 
-<section id="hold" class="act" data-shape="pause" data-day="1" data-time="05:20" data-x="0.5" data-y="0.05" data-size="0.92">
+<section id="people" data-high class="act broad" data-shape="dolls" data-day="0" data-time="19:10" data-x="0.62" data-y="0.06" data-size="0.72">
   <div class="col">
-    <h2>{{holdH}}</h2>
-    <dl>{{#hold}}</dl>
+    <h2>{{peopleH}}</h2>
+    <p class="lead">{{peopleP}}</p>
+    <div class="says" role="group" aria-label="{{tabs}}">{{#peopleTabs}}<small>{{made}}</small></div>
+    <div class="panels">
+      <picture><source media="(max-width: 820px)" srcset="{{root}}assets/people.{{lang2}}.phone.webp" width="340" height="440"><img src="{{root}}assets/people.{{lang2}}.webp" width="827" height="480" loading="lazy" alt="{{peopleAlt}}"></picture>
+      <div class="chat while off">
+        <p class="bar"><b>{{sameAsk}}</b><span>{{note}}</span></p>
+        <dl class="same">{{#people}}</dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="leave" data-high class="act" data-shape="plane" data-day="1" data-time="22:00" data-x="0.5" data-y="0.1" data-size="0.9">
+  <div class="col">
+    <h2>{{leaveH}}</h2>
+    <p class="lead">{{leaveP}}</p>
+    <div class="says" role="group" aria-label="{{tabs}}">{{#leaveTabs}}</div>
+    <div class="panels">
+      <div class="chat while">
+        <p class="bar"><b>{{leaveTo}}</b><span>{{note}}</span></p>
+        <p class="said"><span>{{leaveSay}}</span></p>
+        <ul>{{#leaves}}</ul>
+      </div>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/away.{{lang2}}.phone.webp" width="387" height="400"><img src="{{root}}assets/away.{{lang2}}.webp" width="587" height="400" loading="lazy" alt="{{leaveAlt}}"></picture>
+    </div>
+    <p class="small">{{leaveSmall}}</p>
   </div>
 </section>
 
@@ -193,6 +212,7 @@
   <section class="where">
     <h2>{{whereH}}</h2>
     <table>{{#where}}</table>
+    <table>{{#device}}</table>
     <p>{{whereMore}}</p>
   </section>
 

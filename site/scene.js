@@ -350,7 +350,8 @@ export function scene(canvas, { still = false } = {}) {
   const strip = new Float32Array(M * 4);
   let tied = false;
   function thread(dt, ex, ey) {
-    const asp = w / h, ax = -asp - 0.05, tall = asp < 0.8, ay = tall ? 0.2 : -0.62, len = (Math.hypot(ex - ax, ey - ay) * (tall ? 1.03 : 1.12)) / (M - 1);
+    // It comes in where no words are: above the heading on a phone, else from below, right of the column.
+    const asp = w / h, tall = asp < 0.8, ax = tall ? -asp - 0.05 : asp * 0.16, ay = tall ? ey + 0.08 : -1.06, len = (Math.hypot(ex - ax, ey - ay) * (tall ? 1.02 : 1.1)) / (M - 1);
     if (!tied) { rope.forEach((r, i) => { const f = i / (M - 1); r.x = r.px = ax + (ex - ax) * f; r.y = r.py = ay + (ey - ay) * f - Math.sin(f * Math.PI) * 0.22; }); tied = true; }
     const mx = mouse[0] * asp, my = mouse[1], steps = still ? 120 : 2;
     for (let s = 0; s < steps; s++) {
