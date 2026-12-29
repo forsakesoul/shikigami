@@ -91,7 +91,7 @@ export function loops(all: readonly Trait[], who: string, boss: string, now = Da
   for (let at: string | undefined = boss; at !== undefined; at = holds(all, at, "boss", now)?.to) { if (seen.has(at)) return true; seen.add(at); }
   return false;
 }
-const ADDRESS = /[路街巷弄道]\s*\d|\d+\s*[号弄室]|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)|小区|公寓|住址|家里/iu;
+const ADDRESS = /[路街巷弄道]\s*\d|\d+\s*[号弄室]|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)|小区|公寓|住址|家里|丁目|番地|マンション|アパート|自宅|住所|(?<!\p{L})(?:calle|avenida|domicilio)(?!\p{L})/iu;
 const usual = (what: What, v: string) => ((what === "call" || what === "mention") && v === PLAIN) || key(v) !== "" && v.length <= LONG[what] && !/^(?:null|none|unknown|n\/a|未知|不详)$/i.test(v) && redact(v).text === v && !((what === "city" || what === "office") && ADDRESS.test(v)) && (what !== "near" || v === "yes" || v === "no") && (what !== "care" || (CARES as readonly string[]).includes(v));
 
 /** The user's word. An empty text takes the part away, and no reading brings the same back. */

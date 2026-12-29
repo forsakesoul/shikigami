@@ -50,11 +50,11 @@ export function withoutNotes(env: NodeJS.ProcessEnv = process.env): NodeJS.Proce
 /** Never told to anybody, also from a released note. The whole section is left out, since what stands beside it belongs to it. */
 const NEVER: [string, RegExp][] = [
   ...SECRETS.map((re): [string, RegExp] => ["secret", re]),
-  ["family", /家里|家中|家用|家庭|家人|亲戚|老婆|妻子|太太|丈夫|老公|爱人|女友|男友|女朋友|男朋友|孩子|小孩|儿子|女儿|父母|父亲|母亲|爸|妈|爷爷|奶奶|外婆|外公|家族|自宅|\b(?:family|wife|husband|girlfriend|boyfriend|son|daughter|kids|children|parents|mother|father|mom|dad|at home|home (?:network|lab|server|nas|wifi|router))\b/iu],
-  ["health", /健康状况|体检|医院|看病|病历|病假|生病|确诊|住院|手术|吃药|药物|过敏|血压|血糖|怀孕|抑郁|心理咨询|\b(?:medical|hospital|illness|disease|surgery|medication|pregnan\w+|allerg\w+|therap(?:y|ist)|blood pressure)\b/iu],
-  ["money", /工资|薪资|薪水|年薪|月薪|奖金|股权|期权|银行|存款|贷款|房贷|信用卡|支付宝|余额|账单|报税|个税|报价|价格|预算|合同额|收入|\d\s*(?:万|千|块钱|元(?!素)|美元|美金|日元|円)|[¥￥€£]\s*\d|\$\s?\d{2,}|\b(?:salar(?:y|ies)|payroll|bonus|equity|bank|iban|credit card|mortgage|loan|invoice|budget|USD|CNY|RMB|JPY|EUR)\b/iu],
-  ["address", /住址|地址[：:]\s*\p{Script=Han}|门牌|邮编|小区|公寓|[路街巷弄道]\s*\d+\s*[号弄]|\d+\s*[号弄]楼|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)\b|\b(?:home address|zip code|postal code)\b/iu],
-  ["identity", /身份证|护照|驾照|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|\b(?:passport|social security)\b/iu],
+  ["family", /家里|家中|家用|家庭|家人|亲戚|老婆|妻子|太太|(?<!大)丈夫|老公|爱人|女友|男友|女朋友|男朋友|孩子|小孩|儿子|女儿|父母|父亲|母亲|爸|妈|爷爷|奶奶|外婆|外公|家族|自宅|実家|妻|旦那|奥さん|息子|娘|両親|母親|父親|子ども|子供|\b(?:mi familia|espos[oa]|marido|novi[oa]|hij[oa]s?|mis? padres?|mi madre|en casa|family|wife|husband|girlfriend|boyfriend|son|daughter|kids|children|parents|mother|father|mom|dad|at home|home (?:network|lab|server|nas|wifi|router))\b/iu],
+  ["health", /健康状况|体检|医院|看病|病历|病假|生病|确诊|住院|手术|吃药|药物|过敏|血压|血糖|怀孕|抑郁|心理咨询|病院|病気|持病|健康診断|通院|入院|手術|服薬|妊娠|うつ病|アレルギー|血圧|\b(?:enferm\w*|cirug[ií]a|medicaci[oó]n|embaraz\w*|al[eé]rgi\w*|psic[oó]log\w*|m[eé]dic[oa]|medical|hospital|illness|disease|surgery|medication|pregnan\w+|allerg\w+|therap(?:y|ist)|blood pressure)\b/iu],
+  ["money", /工资|薪资|薪水|年薪|月薪|奖金|股权|期权|银行|存款|贷款|房贷|信用卡|支付宝|余额|账单|报税|个税|报价|价格|预算|合同额|收入|給料|給与|年収|月収|賞与|ボーナス|銀行|口座|ローン|クレジットカード|残高|請求書|見積|予算|税金|確定申告|\d\s*(?:万|千|块钱|元(?!素)|美元|美金|日元|円)|[¥￥€£]\s*\d|\$\s?\d{2,}|\b(?:salario|sueldo|n[oó]mina|banco (?!de )|pr[eé]stamo|hipoteca|tarjeta de cr[eé]dito|factura|presupuesto|impuestos|salar(?:y|ies)|payroll|bonus|equity|bank|iban|credit card|mortgage|loan|invoice|budget|USD|CNY|RMB|JPY|EUR)\b/iu],
+  ["address", /住址|住所|郵便番号|〒|丁目|番地|マンション|アパート|地址[：:]\s*\p{Script=Han}|门牌|邮编|小区|公寓|[路街巷弄道]\s*\d+\s*[号弄]|\d+\s*[号弄]楼|\d+\s*(?:street|st\.|road|rd\.|avenue|ave)\b|\b(?:c[oó]digo postal|domicilio|calle \p{L}+[^\n]{0,20}\d|home address|zip code|postal code)\b/iu],
+  ["identity", /身份证|护照|驾照|免許証|パスポート|マイナンバー|在留カード|保険証|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dXx](?!\d)|\b(?:pasaporte|DNI|carn[eé] de conducir|seguridad social|passport|social security)\b/iu],
 ];
 export const refusal = (s: Pick<Section, "path" | "trail" | "text">): string | undefined => { const all = [s.path, ...s.trail, s.text].join("\n"); return NEVER.find(([, re]) => re.test(all))?.[0]; };
 
