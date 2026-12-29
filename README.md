@@ -58,7 +58,7 @@ Send yourself `Shikigami` in Lark and tap a reaction below the menu: ☕ for a p
 - **Groups keep their agent.** A group followed by a coding session is still answered by that session. With all chats covered, on-call steps in if the session goes offline. Once it has been closed for about half an hour, Shikigami asks whether to choose another.
 - **The state is visible.** In Rex, the tab of a session that follows a group shows 🟢 following, 🔴 cut off or ⚪ no longer following. The on-call tab shows the service state and recent replies.
 
-On-call needs macOS and Lark. It can also answer [WeChat chats](docs/oncall.md#wechat) that you choose. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
+On-call needs Lark and macOS, or [Windows](docs/oncall.md#windows) as an early version. It can also answer [WeChat chats](docs/oncall.md#wechat) that you choose. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
 
 If the client and backend teams need to debug together, [join an existing Lark group](docs/party.md) or create one. Running this command creates a private group and invites the people listed.
 
@@ -115,7 +115,7 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 To find a closed Claude Code or Codex session and carry on with it, see [Go back to a session](docs/sessions.md).
 
-For [on-call coverage](docs/oncall.md) on macOS, use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](docs/oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami lark oncall install` from a trusted Git checkout. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
+For [on-call coverage](docs/oncall.md) on macOS or [Windows](docs/oncall.md#windows), use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](docs/oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami lark oncall install` from a trusted Git checkout. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
 
 Shikigami keeps itself current. While you use it or one of its services runs, it looks for a new version about once an hour and installs it when nothing is being written or sent. Running services move to it, and the chats that are looked after stay the same. `shikigami upgrade --auto off` turns this off, as does the switch in the Mac app. `shikigami upgrade` updates at once, and `--check` only looks. In CI, with `SHIKIGAMI_NO_UPDATE_CHECK=1` and from source nothing is updated. Versions before 0.2.0 have no `upgrade`: rerun the install line once. The other tools you installed are kept current by the [use manager](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md).
 

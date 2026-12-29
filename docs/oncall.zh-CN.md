@@ -23,6 +23,16 @@ Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的
 
 已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
 
+## Windows
+
+目前是实验版，只管飞书。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。
+
+先准备好 `lark-cli.exe` 和 Claude Code，两个都要登录。用 Ollama、LM Studio 或 magpie 也行。中文回复还需要 `stop-slop.exe`，没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami lark oncall install`，不在项目目录里也可以，不需要管理员权限。
+
+值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami lark oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
+
+还不支持用 Codex 写稿、有人回复时叫醒会话、会话跟进群、Rex 标签、App 和它的通知、微信，也不能给外部群发消息。会话的请示会发到你的飞书。
+
 ## 点表情选范围
 
 在飞书里给自己发 `式神`，等**最新一条菜单消息下方**的表情出齐，再点：

@@ -34,12 +34,5 @@ jobs:
       - run: ./test/windows/build.ps1 -To out -Next 99.0.0
       - run: bun test/windows/oncall.ts out 99.0.0
       - run: ./test/windows/standard-user.ps1 -Built out
-      - name: TEMP real claude
-        if: always()
-        continue-on-error: true
-        run: |
-          npm i -g @anthropic-ai/claude-code
-          $env:SHIKIGAMI_HOME = "$env:RUNNER_TEMP/real"
-          bun test/windows/tmp-claude.ts
       # Most other tests use shell scripts as doubles and run on Linux only.
       - run: bun test test/oncall-task.test.ts

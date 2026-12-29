@@ -14,6 +14,16 @@ shikigami lark oncall install
 
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
+## Windows
+
+An early version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
+
+You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`: without it they are written but wait for you. Then run `shikigami lark oncall install`, in a project or anywhere else. Administrator rights are not needed.
+
+It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami lark oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
+
+Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, the app and its notifications, WeChat, and messages to external groups. Requests of sessions come to you in Lark.
+
 ## Tap to choose
 
 Send yourself `Shikigami` or `式神` once. Use the reactions immediately **below the newest menu message**. The symbols in its text are a legend. Tap an existing reaction once to remove it. The receiver reads the change and posts the next step. Wait for the reactions to load before choosing.

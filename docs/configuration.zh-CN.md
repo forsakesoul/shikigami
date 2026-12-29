@@ -60,7 +60,7 @@ shikigami runs
 
 1. `SHIKIGAMI_LANG`，例如 `SHIKIGAMI_LANG=ja`。原来的 `OCS_LANG` 照样能用。
 2. `LC_ALL`、`LC_MESSAGES`、`LANG`。只有 `LANG` 是英文时不算数，macOS 的终端不管系统是什么语言，常常都设成英文。
-3. macOS 的系统语言。
+3. macOS 或 Windows 的系统语言。
 
 其他语言一律显示英文。在值班标签里选过的语言只管值班，不受这里影响。Windows 的安装脚本只有英文。
 

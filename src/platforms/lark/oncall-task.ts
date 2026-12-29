@@ -6,9 +6,8 @@
 // Every five minutes the task looks whether that one is still there.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
+import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
 
 const system = (name: string) => join(process.env.SystemRoot || "C:\\Windows", "System32", name);
 export const schtasks = system("schtasks.exe");
@@ -62,7 +61,7 @@ export function installTask(home: string, dir: string, program = process.execPat
   if (!existsSync(service)) throw Error("Missing " + service + ". Install Shikigami again");
   mkdirSync(home, { recursive: true });
   writeFileSync(recordAt(home), JSON.stringify({ program, home: dirname(home), path: process.env.PATH ?? "" } satisfies ServiceRecord));
-  const user = sid(), file = join(tmpdir(), "shikigami-" + randomUUID() + ".xml");
+  const user = sid(), file = join(home, "task.xml");
   let made: ReturnType<typeof run> | undefined;
   try {
     // Some computers let only administrators start something at sign-in. Then it comes with the next look.
