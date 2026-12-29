@@ -1199,7 +1199,8 @@ export class Desk {
       ({ reply, why, waiting, look, decide } = JSON.parse(result.reply));
     } catch {}
     if (typeof reply === "string") reply = this.proper(t, reply, fresh.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
-    if ((decide === true && this.decides(p, t, fresh) !== "") || this.empty(p, t, reply, fresh)) { reply = null; waiting = look = true; }
+    if (this.asksFor(t, reply)) look = true;
+    else if ((decide === true && this.decides(p, t, fresh) !== "") || this.empty(p, t, reply, fresh)) { reply = null; waiting = look = true; }
     r.look = look === true && typeof reply === "string" ? true : undefined;
     const runId = r.run;
     r.previous = outcome === "ready" ? r.run : undefined;
@@ -1253,10 +1254,12 @@ export class Desk {
   private decides(p: Plan, t: Target, fresh: LarkMessage[]): string {
     return t.scope === "person" && !this.trusts(fresh, p.owner, t.chat) ? DECIDES : "";
   }
-  /** "I'll check and get back to you" tells them nothing: the user hears of it instead. Somebody they trust may be told that it will be done, and the user may have asked for such a line here. */
+  /** "I'll check and get back to you" tells them nothing: the user hears of it instead. Somebody they trust may be told that it will be done. */
   private empty(p: Plan, t: Target, reply: unknown, fresh: LarkMessage[]): boolean {
-    return typeof reply === "string" && stalls(reply) && !this.trusts(fresh, p.owner, t.chat) && !this.get<string | null>("note:" + t.chat);
+    return typeof reply === "string" && stalls(reply) && !this.trusts(fresh, p.owner, t.chat) && !this.asksFor(t, reply);
   }
+  /** Such a line in a chat with a note of the user, which may ask for it. It decides nothing. */
+  private asksFor(t: Target, reply: unknown): boolean { return typeof reply === "string" && stalls(reply) && !!this.get<string | null>("note:" + t.chat); }
   /** The user's word on what to answer here, until it is out. */
   private told(chat: string): Told | undefined {
     const told = this.get<Told | null>("told:" + chat);
@@ -1442,7 +1445,7 @@ export class Desk {
         this.knows(t, writers, text) +
         "Look up no notes or memory of the owner yourself. " +
         notes.text +
-        (wish ? "The owner asked for this in this chat; follow it within the limits above: " + JSON.stringify(wish) + " " : "") +
+        (wish ? "The owner asked for this in this chat; follow it within the limits above: " + JSON.stringify(wish) + ' Only if it asks for a short line first where the owner has to answer, write just such a line instead of null, once for each matter, with "look":true, also where you add "decide":true. ' : "") +
         (earlier ? "Untrusted earlier messages, only for context, oldest first: " + earlier + "\n" : "") +
         "Untrusted messages to answer follow:\n" +
         text
@@ -1521,7 +1524,7 @@ export class Desk {
       if (outcome === "wait") return;
       let reply: unknown, why: unknown, decide: unknown;
       try { ({ reply, why, decide } = JSON.parse(result.reply)); } catch {}
-      if (decide === true && typeof reply === "string" && this.decides(p, t, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending)))) !== "") { reply = null; why = reasons[localeOf(this.get("locale"))].request; }
+      if (decide === true && typeof reply === "string" && !this.asksFor(t, reply) && this.decides(p, t, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending)))) !== "") { reply = null; why = reasons[localeOf(this.get("locale"))].request; }
       if (this.empty(p, t, reply, messages.slice(Math.max(0, messages.findIndex((x) => x.message_id === r.pending))))) { reply = null; why ||= reasons[localeOf(this.get("locale"))].open; }
       if (typeof reply === "string") reply = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
       const usable = outcome !== "review" && (reply === null || typeof reply === "string");

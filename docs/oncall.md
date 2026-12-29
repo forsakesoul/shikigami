@@ -553,7 +553,7 @@ Sessions start in the directory on-call was installed from. To use another proje
 
 ## When on-call is not sure
 
-In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
+In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami lark oncall note <chat> 'Say first that I will get back to them'` (`wechat`, `dingtalk` or `slack` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
 
 - If you go to the chat yourself, the matter is closed and nothing is sent for you.
 - Your answer goes through the same checks of account, recipient and style. After three drafts that fail, or 30 minutes, you are asked to answer yourself.
