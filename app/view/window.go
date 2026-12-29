@@ -46,7 +46,13 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							return
 						}
 						ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
-						ui.DynamicOn(m.fault.Get, m.failure)
+						ui.DynamicOn(m.fault.Get, func(why desk.Fault) {
+							if !onPhone && (why == desk.Missing || why == desk.NotSetUp) {
+								m.welcome(why)
+								return
+							}
+							m.failure(why)
+						})
 					})
 				default:
 					ui.DynamicOn(m.page.Get, func(page string) {
@@ -70,7 +76,14 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 						case pageSettings:
 							m.settings()
 						default:
-							m.home()
+							ui.DynamicOn(func() string { return m.snap.Get().First }, func(at string) {
+								if at == "" {
+									m.home()
+									return
+								}
+								ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
+								m.firstUse(at)
+							})
 						}
 					})
 				}
@@ -264,6 +277,9 @@ func (m *Model) asking() {
 		panel.Label(title).Style(s.Width(width), s.Padding(24), s.Gap(8), s.Radius(14))
 		ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.LineHeight(1.45))
 		about := w.Body(q.Action.App)
+		if (q.Action.Do == desk.Cover || q.Action.Do == desk.CoverAll) && ui.Untrack(m.snap.Get).Trial {
+			about = m.T.First.AskTrial
+		}
 		if q.Action.Do == desk.Close {
 			about = m.T.CloseWhy(q.Why, q.Detail) + m.T.Space + about
 		}

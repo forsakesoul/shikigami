@@ -26,9 +26,10 @@ const (
 	Paused  Scene = "paused"
 	Trial   Scene = "trial"
 	NoLark  Scene = "nolark" // only WeChat is connected
+	Fresh   Scene = "new"    // the first use
 )
 
-var Scenes = []Scene{Normal, Paused, Trial, Offline, Failed, Loading, Empty, NoLark}
+var Scenes = []Scene{Normal, Paused, Trial, Offline, Failed, Loading, Empty, NoLark, Fresh}
 
 var (
 	ErrDown    = desk.Silent
@@ -47,12 +48,14 @@ type Service struct {
 	lang      string
 	s         desk.Snapshot
 	past      []desk.Thread
+	putAway   bool
 	watchers  map[int]func()
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
 	over      map[string]bool // what the user said of a matter in a report
 	n         int
+	begun     bool // the first use, in the scene of it
 }
 
 type asked struct {
@@ -78,7 +81,7 @@ func (d *Service) Speak(lang string) {
 // Show changes to another scene.
 func (d *Service) Show(scene Scene) {
 	d.mu.Lock()
-	d.scene, d.s = scene, desk.Snapshot{}
+	d.scene, d.s, d.begun = scene, desk.Snapshot{}, false
 	clear(d.questions)
 	d.mu.Unlock()
 	d.changed()
@@ -167,6 +170,9 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		return desk.Snapshot{}, ErrDown
 	}
 	d.fill()
+	if d.scene == Fresh && !d.begun {
+		return desk.Snapshot{}, desk.NotSetUp
+	}
 	c := d.s
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts = slices.Clone(c.Contacts)
@@ -582,6 +588,10 @@ func (d *Service) apply(a desk.Action) error {
 		s.Learning.On = false
 	case desk.Forget:
 		s.Learning = desk.Learning{}
+	case desk.Begin:
+		d.begun, s.First = true, "app"
+	case desk.GoToStep:
+		s.First = a.Text
 	case desk.Connect:
 		for i := range s.Apps {
 			if s.Apps[i].App == a.App {
@@ -592,6 +602,8 @@ func (d *Service) apply(a desk.Action) error {
 		if s.Fault != desk.NoFault {
 			s.Fault, s.Checked = desk.NoFault, d.Now()
 		}
+	case desk.PutAwayOn, desk.PutAwayOff:
+		d.putAway = a.Do == desk.PutAwayOn
 	case desk.Open, desk.Close, desk.Pin, desk.Unpin:
 		for i := range d.past {
 			x := &d.past[i]
@@ -600,11 +612,12 @@ func (d *Service) apply(a desk.Action) error {
 			}
 			switch a.Do {
 			case desk.Open:
+				x.Listening = false
 				if x.State == desk.Closed {
 					x.State, x.In = desk.Idle, "Rex"
 				}
 			case desk.Close:
-				x.State, x.In = desk.Closed, ""
+				x.State, x.In, x.Listening = desk.Closed, "", false
 			default:
 				x.Pinned = a.Do == desk.Pin
 			}
@@ -670,7 +683,7 @@ func (d *Service) Find(ctx context.Context, app desk.App, scope desk.Scope, quer
 	defer d.mu.Unlock()
 	var p desk.Page
 	for _, c := range others(cast[d.lang]) {
-		if d.scene == NoLark && app == desk.Lark {
+		if d.scene == NoLark && app == desk.Lark || d.scene == Fresh && app == desk.WeChat {
 			break
 		}
 		if c.App == app && c.Scope == scope && d.chat(c.ID) == nil && strings.Contains(strings.ToLower(c.Name), strings.ToLower(query)) {
@@ -688,7 +701,7 @@ func (d *Service) Sessions(ctx context.Context, query string, all bool) (desk.Hi
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.fill()
-	var h desk.History
+	h := desk.History{PutAway: &desk.PutAway{On: d.putAway, Minutes: 60}}
 	for _, x := range d.past {
 		switch {
 		case !strings.Contains(strings.ToLower(x.Name+x.Dir+x.Chat), strings.ToLower(strings.TrimSpace(query))):

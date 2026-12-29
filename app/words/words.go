@@ -51,6 +51,7 @@ type Text struct {
 	Year     Year
 	Update   Update
 	Apps     Apps
+	First    First
 	Douyin   Site
 	Net      Net
 	AI       AI
@@ -84,7 +85,10 @@ type Text struct {
 	AsksAgain                             func(t time.Time) string
 	// Sessions that stand at a question or a permission prompt, and those with a command left running.
 	WaitForYou, InBackground string
-	Look                     string
+	// Sessions put away until a message comes.
+	Listening, PutAway string
+	PutAwaySub         func(minutes int) string
+	Look               string
 
 	// Chats.
 	CoverChat, SearchChats, Searching, NoMatch string

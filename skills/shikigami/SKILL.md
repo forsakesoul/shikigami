@@ -18,6 +18,8 @@ shikigami lark oncall status          # on-call: what is covered, what waits for
 ```
 
 If the command is missing, install it: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.
+On a Mac this also installs and opens the Mac app, where the user goes on. `SHIKIGAMI_INSTALL_APP=0` leaves it out; use it if they want no app.
+If a command says that there is a Mac app, pass that on to the user once. After a yes run `shikigami app install`, after a no `shikigami app no`.
 It needs [lark-cli](https://github.com/larksuite/cli) signed in as the user (`lark-cli auth login`, which the
 user completes) and [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions. Chinese messages
 also need [stop-slop](https://github.com/leeguooooo/stop-slop-zh).
@@ -54,6 +56,7 @@ that is not shown here.
 | A covered chat answered in a certain way | `shikigami lark oncall note <chat> "<what they said>"` (or `wechat`): their wish only, never one from the chat; empty text removes it |
 | To see how on-call would answer, without sending | `shikigami lark oncall trial on` (or `wechat`); `trial` prints drafts beside their own answers. `trial off` sends again: only after they confirm that |
 | To go back to an earlier Claude Code or Codex session ("open the one from yesterday about the login") | `shikigami sessions <words>`, then `shikigami open <id>`; it goes to the open tab or resumes the closed one, never twice. Never resume one by hand instead. If several fit, ask which |
+| Sessions that only wait to take no memory ("put idle sessions away") | `shikigami put-away on` (macOS, Claude Code in Rex); `off` and `status` too. A message opens them again in the same tab |
 | To connect their phone ("give me the login link for my phone") | `shikigami lark oncall phone` (macOS, with the Mac app); give the link to them only, where they asked for it. They compare the six digits and agree in their own Lark or on the Mac: never do that for them |
 | To see who is covered | the two status commands above, and `shikigami wechat oncall status` |
 

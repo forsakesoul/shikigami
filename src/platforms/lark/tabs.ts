@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { listening } from "../../sessions/put-state.ts";
 import { larkDir } from "./chat.ts";
 import { addressOf, reopen, reopenDeps, sessionOf, startOf, transcript, type Place, type Start } from "./reopen.ts";
 
@@ -146,7 +147,9 @@ export async function markTabs(old: Tabs, members: readonly TabMember[], unread:
 
 export function rexBlockOf(pid: number): string | null {
   const ps = spawnSync("/bin/ps", ["eww", "-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 });
-  return /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(ps.stdout ?? "")?.[1] ?? null;
+  return /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(ps.stdout ?? "")?.[1]
+    // macOS does not show the environment of a shell, which is what waits in the tab of a session that is put away.
+    ?? listening(process.env).find((p) => p.holder === pid)?.block ?? null;
 }
 
 let last = 0;

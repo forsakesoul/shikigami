@@ -116,6 +116,11 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		s.Apps[0].State = "signin"
 	case NoLark:
 		withoutLark(&s)
+	case Fresh:
+		withoutLark(&s)
+		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
+		s.Apps[0].State = "missing"
+		s.Chats, s.Contacts, s.Asks, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
 }
@@ -168,6 +173,7 @@ func threads(scene Scene, now time.Time, n names) []desk.Thread {
 		t("s12", n["s11"], "ledger", "ledger", 29*60),
 		t("s13", n["s13"], "starmap", "starmap", 4*day),
 	}
+	out[2].Listening = true
 	out[3].Chat, out[5].Pinned, out[6].Agent, out[8].Missing = n["c8"], true, "codex", true
 	return out
 }

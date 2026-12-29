@@ -69,8 +69,8 @@ var zh = Text{
 	Daily:  dailyZh,
 	Year:   yearZh,
 	Update: updateZh,
-	Apps:   appsZh,
-	Mail:   "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
+	Apps:   appsZh, First: firstZh,
+	Mail: "邮件", MailWaits: "在等的邮件", MailSub: "对方一回信，就会叫醒那个会话。这里不显示邮件正文。",
 	NoMail: "没有在等的邮件", NoMailSub: "跟会话说「发邮件问一下某某，等回信了接着做」，\n或者「某某来邮件就告诉我」，就会列在这里",
 	NoSubject: "一封邮件", MailStopped: "现在没有在查新邮件，回信来了也不会叫醒会话。", MailStart: "开始查",
 	MailUnread: "读不了邮箱，多半是授权码过期了。跟会话说一声「检查一下 mail-use 的登录」。", MailNone: "还没有回信", MailNotYet: "还没来", MailStop: "不等了…",
@@ -131,6 +131,10 @@ var zh = Text{
 	WantsTo:     named("%s 想做一件事"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s 想在「%s」发消息", who, chat) },
 	Refuse:      "不同意", AgreeDots: "同意…", AskTomorrow: "明早再问我", WaitForYou: "等你回答的会话", InBackground: "后台还有命令在跑",
+	Listening: "监听中", PutAway: "收起只在等消息的会话",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("Rex 里的 Claude 会话闲了 %d 分钟就收起，不占内存，来消息会自动打开", n)
+	},
 	AsksAgain: func(t time.Time) string { return since("zh-Hans", t) + " 再问你" },
 	Look:      "需要你看一下",
 
@@ -291,7 +295,7 @@ var zh = Text{
 		}
 		return "式神：" + state
 	},
-	Scenes: map[string]string{"normal": "平常", "paused": "已暂停", "trial": "试写中", "offline": "飞书掉线", "failed": "连不上服务", "loading": "读取中", "empty": "刚装好", "nolark": "只用微信"},
+	Scenes: map[string]string{"normal": "平常", "paused": "已暂停", "trial": "试写中", "offline": "飞书掉线", "failed": "连不上服务", "loading": "读取中", "empty": "刚装好", "nolark": "只用微信", "new": "全新的 Mac"},
 	ToChat: named("要发到「%s」："),
 
 	Ago: func(d time.Duration) string {

@@ -107,6 +107,8 @@ shikigami help
 
 The installer also puts a [skill](skills/shikigami/SKILL.md) into Claude Code, Codex and Pi if they are on this computer, and `shikigami upgrade` keeps it current. Open a new session and say what you need, for example “follow this Lark group” or “who is covered right now?”. You do not have to learn the commands. `shikigami skill uninstall` removes it, and `SHIKIGAMI_INSTALL_SKILL=0` leaves it out.
 
+On a Mac the installer also brings the [Mac app](app/README.md) and opens it, and the app goes through the rest with you. Set `SHIKIGAMI_INSTALL_APP=0` to leave it out. You can also begin with the app alone: it installs the command.
+
 Windows x64 (PowerShell). Reopen the terminal after installation.
 
 ```powershell

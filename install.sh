@@ -79,9 +79,29 @@ else
   ln -s shikigami "$dest/shiki"
 fi
 say "Installed $dest/shikigami" "已安装到 $dest/shikigami" "インストールしました: $dest/shikigami" "Instalado en $dest/shikigami"
+# A new user goes on in the app: it asks what is left and needs no command. Only where somebody sits in front of
+# a Mac and has none yet; never over ssh, in CI or with an upgrade.
+if [ "$os" = darwin ] && [ "$upgrading" = 0 ] && [ "${SHIKIGAMI_INSTALL_APP:-1}" != 0 ] && [ -z "${SSH_CONNECTION:-}${CI:-}" ] &&
+  [ "$(launchctl managername 2>/dev/null)" = Aqua ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] &&
+  [ ! -d "${SHIKIGAMI_APP_DIR:-/Applications}/Shikigami.app" ] && [ ! -d "$HOME/Applications/Shikigami.app" ]; then
+  app=1
+else
+  app=0
+fi
 # The skill is how an agent learns that Shikigami is here. Releases before 0.14.6 have none.
 if [ "${SHIKIGAMI_INSTALL_SKILL:-1}" != 0 ] && "$dest/shikigami" skill --help </dev/null >/dev/null 2>&1; then
   "$dest/shikigami" skill install </dev/null ||
     say 'The skill was not installed. Try again: shikigami skill install' 'skill 没装上，请再试：shikigami skill install' \
       'スキルをインストールできませんでした。もう一度お試しください: shikigami skill install' 'No se instaló la skill. Inténtalo de nuevo: shikigami skill install' >&2
+fi
+if [ "$app" = 1 ]; then
+  say 'Installing the Mac app too (without it: SHIKIGAMI_INSTALL_APP=0)' '接着安装式神的 Mac App（不想装：SHIKIGAMI_INSTALL_APP=0）' \
+    '続けて Mac アプリを入れます（不要な場合: SHIKIGAMI_INSTALL_APP=0）' 'Se instala también la app para Mac (sin ella: SHIKIGAMI_INSTALL_APP=0)'
+  # That installer reads a variable of the same name, for tests, as the place of the app.
+  if curl -fsSL "https://github.com/$repo/releases/download/app-v0.2.0/install.sh" -o app.sh && env -u SHIKIGAMI_INSTALL_DIR sh app.sh </dev/null; then
+    say 'The app is open. Go on there.' 'App 已打开，接下来在窗口里点几下就好。' 'アプリを開きました。続きはアプリで進めてください。' 'La app está abierta. Sigue ahí.'
+  else
+    say 'The app was not installed. Shikigami works without it. Try again: shikigami app install' 'App 没装上，不影响使用命令行。再试一次：shikigami app install' \
+      'アプリを入れられませんでした。コマンドはそのまま使えます。もう一度: shikigami app install' 'No se instaló la app. El comando funciona sin ella. Inténtalo de nuevo: shikigami app install' >&2
+  fi
 fi

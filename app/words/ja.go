@@ -65,8 +65,8 @@ var ja = Text{
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa,
-	Apps:   appsJa,
-	Mail:   "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
+	Apps:   appsJa, First: firstJa,
+	Mail: "メール", MailWaits: "返信待ち", MailSub: "返信が届くと、そのセッションが再開します。メールの本文はここには表示しません。",
 	NoMail: "待っているメールはありません", NoMailSub: "セッションに「メールで聞いて、返信が来たら続けて」\nなどと頼むと、ここに並びます",
 	NoSubject: "メール", MailStopped: "新着メールを確認していません。返信が届いてもセッションは再開しません。", MailStart: "確認を始める",
 	MailUnread: "メールボックスを読めません。パスワードの期限切れかもしれません。セッションに mail-use のログイン確認を頼んでください。", MailNone: "返信はまだありません", MailNotYet: "まだ届いていません", MailStop: "待つのをやめる…",
@@ -129,6 +129,10 @@ var ja = Text{
 		return fmt.Sprintf("%sが「%s」に送信しようとしています", who, chat)
 	},
 	Refuse: "却下", AgreeDots: "承認…", AskTomorrow: "明日の朝に確認", WaitForYou: "返答待ちのセッション", InBackground: "コマンドが実行中",
+	Listening: "メッセージ待ち", PutAway: "待つだけのセッションを閉じておく",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("Rex の Claude セッションは %d 分使わないと閉じてメモリを空けます。メッセージが届くと開きます", n)
+	},
 	AsksAgain: func(t time.Time) string { return since("ja", t) + " にもう一度確認" },
 	Look:      "要確認",
 
@@ -292,7 +296,7 @@ var ja = Text{
 		}
 		return "式神: " + state
 	},
-	Scenes: map[string]string{"normal": "通常", "paused": "一時停止中", "trial": "試し書き中", "offline": "Lark のログイン切れ", "failed": "サービスにつながらない", "loading": "読み込み中", "empty": "インストール直後", "nolark": "WeChat のみ"},
+	Scenes: map[string]string{"normal": "通常", "paused": "一時停止中", "trial": "試し書き中", "offline": "Lark のログイン切れ", "failed": "サービスにつながらない", "loading": "読み込み中", "empty": "インストール直後", "nolark": "WeChat のみ", "new": "新しい Mac"},
 	ToChat: named("「%s」に送る内容:"),
 
 	Ago: func(d time.Duration) string {

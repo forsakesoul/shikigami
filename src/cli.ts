@@ -15,8 +15,10 @@ import { keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./a
 import { cmdSkill } from "./skill.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
+import { cmdApp, offerApp } from "./mac-app.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
+import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
 import { RUN_COMMAND, runConfined } from "./run-windows.ts";
 
 const text: Record<Locale, { user: string; config: string; worker: string; active: string; run: string; restarted: string; unknown(cmd: string): string; words: string }> = {
@@ -40,6 +42,7 @@ async function main() {
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); return; }
+  if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log("shikigami upgrade [--check | --json | --auto on|off]"); return; } // asking must not install
     const auto = args.findIndex((a) => a === "--auto" || a.startsWith("--auto="));
@@ -51,6 +54,11 @@ async function main() {
     process.exitCode = cmdSkill(args, detectLang());
     return;
   }
+  if (cmd === "app") {
+    process.exitCode = cmdApp(args);
+    return;
+  }
+  offerApp([cmd ?? "", ...args]);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang() });
@@ -58,7 +66,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | report … | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -67,6 +75,7 @@ async function main() {
     process.exitCode = await cmdSessions(cmd, args, detectLang());
     return;
   }
+  if (cmd === "put-away") { process.exitCode = await cmdPutAway(args, detectLang()); return; }
   const command = platformCommand(cmd);
   if (command) {
     const { spec, run, help } = await command();

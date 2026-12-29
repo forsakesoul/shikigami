@@ -18,6 +18,8 @@ import { settleInflight } from "./unsettled.ts";
 import { goHome } from "./place.ts";
 import { acquireLock } from "./store.ts";
 import { ADDRESS_KEYS, who, thaw } from "./live.ts";
+import { ensureKeeper } from "./sessions/put-away.ts";
+import { willHear } from "./sessions/put-state.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -597,8 +599,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
       const wake = dmWake(out);
-      try { noteWake(env, owner, wake, Date.now(), P); } catch { /* status only */ }
-      if (wake === "parked") stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
+      try { noteWake(env, owner, wake === "parked" && willHear(env, owner) ? "accepted" : wake, Date.now(), P); } catch { /* status only */ }
+      if (wake === "parked" && !willHear(env, owner)) stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
       resolve(code === 0 && wake === "deferred" ? "deferred" : code);
     });
   });
@@ -693,6 +695,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (once || stopping) break;
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
         keepCurrent(env);
+        ensureKeeper(env);
         // An update replaced the program: the new one takes over between two rounds. If it cannot, this one goes on.
         // Not while the update is still at work: systemd ends everything that a service started along with it.
         if (installedBinary() !== null && codeStamp() !== record.code && Date.now() - renewed > 10 * 60_000 && !installing(env)) {

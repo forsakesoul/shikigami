@@ -19,6 +19,29 @@ chmod +x gh
 export HOME="$tmp/home" SHIKIGAMI_HOME="$tmp/home/.shikigami" OCS_HOME="$tmp/home/.ocs" SHIKIGAMI_NO_UPDATE_CHECK=1 SHIKIGAMI_LANG=en
 unset CLAUDE_CONFIG_DIR CODEX_HOME PI_CODING_AGENT_DIR
 mkdir -p "$HOME/.claude"
+# The app comes along only for somebody new in front of a Mac. Nothing is fetched here: curl is a stand-in.
+export SHIKIGAMI_APP_DIR="$tmp/apps"
+cat >curl <<'SH'
+#!/bin/sh
+while [ "$1" != "-o" ]; do shift; done
+echo 'echo "${SHIKIGAMI_INSTALL_DIR:-none}" >> "$SOURCE/app-installs"' > "$2"
+SH
+printf '#!/bin/sh\n[ "$1" = managername ] && echo Aqua\n' > launchctl
+chmod +x curl launchctl
+came() { cat app-installs 2>/dev/null | wc -l | tr -d ' '; }
+for how in CI=1 SSH_CONNECTION=x SHIKIGAMI_INSTALL_APP=0; do
+  env -u CI -u SSH_CONNECTION "$how" sh "$root/install.sh"
+  [ "$(came)" = 0 ]
+  rm -rf "$tmp/bin"
+done
+if [ "$(uname -s)" = Darwin ]; then
+  env -u CI -u SSH_CONNECTION sh "$root/install.sh"
+  [ "$(cat app-installs)" = none ]
+  env -u CI -u SSH_CONNECTION sh "$root/install.sh" # an upgrade
+  [ "$(came)" = 1 ]
+  rm -rf "$tmp/bin"
+fi
+rm -rf "$HOME/.claude/skills" launchctl curl
 sh "$root/install.sh"
 "$tmp/bin/shiki" help
 skill="$HOME/.claude/skills/shikigami/SKILL.md"

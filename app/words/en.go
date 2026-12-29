@@ -78,8 +78,8 @@ var en = Text{
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn,
-	Apps:   appsEn,
-	Mail:   "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
+	Apps:   appsEn, First: firstEn,
+	Mail: "Mail", MailWaits: "Waiting for", MailSub: "The session wakes when an answer comes. The mails themselves are not shown here.",
 	NoMail: "Not waiting for any mail", NoMailSub: "Tell a session “ask them by mail and carry on when they answer”,\nor “tell me when they write”, and it shows up here",
 	NoSubject: "A mail", MailStopped: "Nothing looks for new mail now, so an answer would wake nobody.", MailStart: "Start looking",
 	MailUnread: "The mailbox cannot be read; its password has probably expired. Tell a session to check the mail-use sign-in.", MailNone: "no answer yet", MailNotYet: "none yet", MailStop: "Stop waiting…",
@@ -145,6 +145,10 @@ var en = Text{
 	WantsTo:     named("%s wants to do something"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s wants to write in “%s”", who, chat) },
 	Refuse:      "Refuse", AgreeDots: "Agree…", AskTomorrow: "Ask me tomorrow morning", WaitForYou: "Sessions waiting for your answer", InBackground: "a command still runs",
+	Listening: "listening", PutAway: "Put away sessions that only wait",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("A Claude session in Rex that was idle for %d minutes is closed and takes no memory. A message opens it again", n)
+	},
 	AsksAgain: func(t time.Time) string { return "asks again " + since("en", t) },
 	Look:      "Needs a look",
 
@@ -304,7 +308,7 @@ var en = Text{
 		}
 		return "Shikigami: " + state
 	},
-	Scenes: map[string]string{"normal": "Normal", "paused": "Paused", "trial": "Trial", "offline": "Lark signed out", "failed": "Service out of reach", "loading": "Loading", "empty": "Just installed", "nolark": "WeChat only"},
+	Scenes: map[string]string{"normal": "Normal", "paused": "Paused", "trial": "Trial", "offline": "Lark signed out", "failed": "Service out of reach", "loading": "Loading", "empty": "Just installed", "nolark": "WeChat only", "new": "New Mac"},
 	ToChat: named("To send in “%s”:"),
 
 	Ago: func(d time.Duration) string {

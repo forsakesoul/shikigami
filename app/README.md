@@ -42,7 +42,7 @@ Cmd+Shift+P pauses everything.
 curl -fsSL https://github.com/leeguooooo/shikigami/releases/download/app-v0.2.0/install.sh | sh
 ```
 
-This installs the newest version, also later. The [releases](https://github.com/leeguooooo/shikigami/releases?q=app-v)
+This installs the newest version, also later. On a Mac without the `shikigami` command the app installs it when the user presses Start. The [releases](https://github.com/leeguooooo/shikigami/releases?q=app-v)
 named `app-v…` have a disk image too. The app needs macOS 13, on Apple silicon or Intel.
 
 From 0.2.0 on the app updates itself. Every hour, and when it starts, wakes up or comes to the front, it asks GitHub for

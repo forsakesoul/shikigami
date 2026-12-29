@@ -1,5 +1,15 @@
 # Shikigami for Mac
 
+## 0.24.0
+
+- **A handover note before a leave.** Once your leave is set and names somebody, an AI puts together what is open, sorted by who decides it meanwhile: how far it is and what may have to be decided. You can change it, leave things out or give them to somebody else. Each person's part goes out only when you press send and agree to the whole text. What only you decide says that it waits for you.
+- **Dates**, a page of its own. Meetings from your chats and mails go into a calendar in Lark that only you see, whole days of colleagues' leave too. Moved meetings move, cancelled ones go, and an overlap is told once. What you changed yourself stays as it is. With one click things go to the macOS calendar as before. The switch is the one that was in Settings, and stays as you set it.
+- **Put away sessions that only wait**, a switch on the Sessions page, off at first. A Claude session in Rex that was idle for an hour is closed and shown as listening. A message or Return in its tab opens it again, as the same conversation.
+- **Start with the app alone.** On a Mac without Shikigami the app installs it with one press, and goes through chat app, AI and chats with you. New users get drafts first. Whoever is set up already does not see this.
+- **Lark's command line** can be installed and signed in to from Settings.
+- While on trial, the question before covering a chat no longer says that replies are sent.
+- Needs shikigami 0.82.0.
+
 ## 0.23.0
 
 - **Your own leave.** Say it once, in Lark to yourself or to a session, and confirm it on the Overview. It shows until when, and who decides what meanwhile, with a button that ends it. Back again, you see what others decided for you and what sessions did with a free hand, and what has not begun you can still change to no.
