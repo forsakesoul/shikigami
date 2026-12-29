@@ -120,6 +120,25 @@ func (m *Model) sessions() {
 				ui.Text(t.ReadingSessions).Style(small)
 			})
 		})
+		ui.Show(func() bool { return m.past.Get().PutAway != nil && m.wanted.Get() == "" }, func() {
+			at := func() desk.PutAway {
+				if p := m.past.Get().PutAway; p != nil {
+					return *p
+				}
+				return desk.PutAway{}
+			}
+			ui.Column().Style(card).Children(func() {
+				setting(t.PutAway, func() string { return t.PutAwaySub(at().Minutes) }, func() {
+					m.toggle(t.PutAway, func() bool { return at().On }, func(on bool) {
+						do := desk.PutAwayOff
+						if on {
+							do = desk.PutAwayOn
+						}
+						m.Do(desk.Action{Do: do})
+					})
+				})
+			})
+		})
 		ui.For(groups.Get, func(g group) string { return g.name }, func(g group) {
 			if g.name == olderGroup {
 				ui.Row().Style(s.NoShrink(true)).Children(func() {
@@ -181,7 +200,7 @@ func (m *Model) sessions() {
 
 // threadKey changes with what a row shows.
 func threadKey(x desk.Thread) string {
-	return fmt.Sprint(x.ID, x.Name, x.State, x.In, x.Chat, x.Last.Unix(), x.Pinned, x.Missing, x.Background, x.Denied)
+	return fmt.Sprint(x.ID, x.Name, x.State, x.In, x.Chat, x.Last.Unix(), x.Pinned, x.Missing, x.Background, x.Listening, x.Denied)
 }
 
 func (m *Model) thread(x desk.Thread) {
@@ -194,7 +213,9 @@ func (m *Model) thread(x desk.Thread) {
 		case desk.Working:
 			look = toneAccent
 		case desk.Idle:
-			look = toneGood
+			if !x.Listening {
+				look = toneGood
+			}
 		}
 		glyph(icons.SquareTerminal, look, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -202,7 +223,11 @@ func (m *Model) thread(x desk.Thread) {
 			ui.Text(func() string {
 				var parts []string
 				if on {
-					parts = append(parts, t.Sessions[x.State])
+					if x.Listening {
+						parts = append(parts, t.Listening)
+					} else {
+						parts = append(parts, t.Sessions[x.State])
+					}
 					if x.Background {
 						parts = append(parts, t.InBackground)
 					}
@@ -242,7 +267,7 @@ func (m *Model) thread(x desk.Thread) {
 			iconButton(icons.Copy, t.CopyCommand, func() { m.copy(x.Command) }).Disabled(x.Missing)
 		}
 		label := t.Open
-		if on {
+		if on && !x.Listening {
 			label = t.GoTo
 		}
 		button(label, nil, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: x.ID, Name: x.Name}) }).Label(label + " " + x.Name).Disabled(x.Missing).Style(s.Width(68))

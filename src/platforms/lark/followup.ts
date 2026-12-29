@@ -28,7 +28,8 @@ import { chineseStyle, draftStyle } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfCommand } from "../../idle.ts";
-import { dmWake, messageTime, updateState } from "../../wake.ts";
+import { reaches } from "../../sessions/put-state.ts";
+import { messageTime, updateState } from "../../wake.ts";
 
 /** How it ended, or why one time was left out. */
 export type Result = "answered" | "settled" | "asked" | "you" | "quiet" | "no" | "lapsed" | "cancelled" | "account" | "check" | "run" | Exclude<RunTrouble, "failed"> | "grave" | "sent" | "front" | "left";
@@ -652,7 +653,7 @@ async function listen(main: Desk, desk: Desk, f: Followup, at: number): Promise<
 
 async function wake(desk: Desk, owner: string, text: string): Promise<boolean> {
   const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text);
-  return out !== null && dmWake(out) !== "parked";
+  return reaches(out, owner);
 }
 async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessage[], at: number): Promise<void> {
   const l = lang(main), body = answers.map((m) => (readable(m) ? m.content!.trim() : "[" + m.msg_type + "]")).join("\n").slice(0, 600);

@@ -47,6 +47,7 @@ type Service struct {
 	lang      string
 	s         desk.Snapshot
 	past      []desk.Thread
+	putAway   bool
 	watchers  map[int]func()
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
@@ -592,6 +593,8 @@ func (d *Service) apply(a desk.Action) error {
 		if s.Fault != desk.NoFault {
 			s.Fault, s.Checked = desk.NoFault, d.Now()
 		}
+	case desk.PutAwayOn, desk.PutAwayOff:
+		d.putAway = a.Do == desk.PutAwayOn
 	case desk.Open, desk.Close, desk.Pin, desk.Unpin:
 		for i := range d.past {
 			x := &d.past[i]
@@ -600,11 +603,12 @@ func (d *Service) apply(a desk.Action) error {
 			}
 			switch a.Do {
 			case desk.Open:
+				x.Listening = false
 				if x.State == desk.Closed {
 					x.State, x.In = desk.Idle, "Rex"
 				}
 			case desk.Close:
-				x.State, x.In = desk.Closed, ""
+				x.State, x.In, x.Listening = desk.Closed, "", false
 			default:
 				x.Pinned = a.Do == desk.Pin
 			}
@@ -688,7 +692,7 @@ func (d *Service) Sessions(ctx context.Context, query string, all bool) (desk.Hi
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.fill()
-	var h desk.History
+	h := desk.History{PutAway: &desk.PutAway{On: d.putAway, Minutes: 60}}
 	for _, x := range d.past {
 		switch {
 		case !strings.Contains(strings.ToLower(x.Name+x.Dir+x.Chat), strings.ToLower(strings.TrimSpace(query))):

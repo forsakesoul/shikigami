@@ -137,6 +137,10 @@ var es = Text{
 	WantsTo:     named("%s quiere hacer algo"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s quiere escribir en «%s»", who, chat) },
 	Refuse:      "Rechazar", AgreeDots: "Aceptar…", AskTomorrow: "Preguntar mañana por la mañana", WaitForYou: "Sesiones que esperan tu respuesta", InBackground: "un comando sigue en marcha",
+	Listening: "a la escucha", PutAway: "Guardar las sesiones que solo esperan",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("Una sesión de Claude en Rex sin uso durante %d minutos se cierra y libera memoria. Un mensaje la vuelve a abrir", n)
+	},
 	AsksAgain: func(t time.Time) string { return "vuelve a preguntar: " + since("es", t) },
 	Look:      "Por revisar",
 

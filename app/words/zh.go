@@ -131,6 +131,10 @@ var zh = Text{
 	WantsTo:     named("%s 想做一件事"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s 想在「%s」发消息", who, chat) },
 	Refuse:      "不同意", AgreeDots: "同意…", AskTomorrow: "明早再问我", WaitForYou: "等你回答的会话", InBackground: "后台还有命令在跑",
+	Listening: "监听中", PutAway: "收起只在等消息的会话",
+	PutAwaySub: func(n int) string {
+		return fmt.Sprintf("Rex 里的 Claude 会话闲了 %d 分钟就收起，不占内存，来消息会自动打开", n)
+	},
 	AsksAgain: func(t time.Time) string { return since("zh-Hans", t) + " 再问你" },
 	Look:      "需要你看一下",
 

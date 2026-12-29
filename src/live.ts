@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { roots } from "./sessions/history.ts";
+import { listening, putOf } from "./sessions/put-state.ts";
 import { ocsHome } from "./store.ts";
 
 /** Asked again after this long whatever the signs say: sessions on other computers leave none here. */
@@ -55,6 +56,7 @@ export function restedSince(owner: string, env: NodeJS.ProcessEnv): number | nul
     try { const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as Entry; return s.pid === parseInt(f) && alive(s.pid) && String(s.sessionId).toLowerCase().startsWith(id + "-") ? [s] : []; } catch { return []; }
   });
   const s = found.length === 1 ? found[0]! : undefined;
+  if (s === undefined) return putOf(env, owner)?.closed ?? null;
   return (s?.status === "idle" || s?.status === "shell") && typeof s.statusUpdatedAt === "number" ? s.statusUpdatedAt : null;
 }
 
@@ -92,8 +94,13 @@ function keep(env: NodeJS.ProcessEnv, shared: Shared): void {
 }
 
 /** `ask` runs `ocs who --json`; null when it failed. `shared`: an earlier answer will do while nothing has changed, and
- * these addresses matter. `sure`: one that is missing without a sure sign is asked for now, as its chats go to somebody else. Without it ocs is asked: before anything that depends on it, such as opening a session again. */
+ * these addresses matter. `sure`: one that is missing without a sure sign is asked for now, as its chats go to somebody else. Without it ocs is asked: before anything that depends on it, such as opening a session again.
+ * The sessions that are put away are there too: a message opens them, so nobody is to look for another one in their place. */
 export async function who(env: NodeJS.ProcessEnv, ask: () => Promise<string | null>, shared?: { need: readonly string[]; sure?: boolean }, now = Date.now()): Promise<{ entries: Entry[] } | null> {
+  const got = await roster(env, ask, shared, now), puts = got === null ? [] : listening(env);
+  return got === null || puts.length === 0 ? got : { entries: [...got.entries, ...puts.filter((p) => !got.entries.some((e) => e.id === p.entry.id)).map((p): Entry => ({ ...p.entry, status: "idle", listening: true, ...(p.holder > 0 ? { pid: p.holder } : {}) }))] };
+}
+async function roster(env: NodeJS.ProcessEnv, ask: () => Promise<string | null>, shared: { need: readonly string[]; sure?: boolean } | undefined, now: number): Promise<{ entries: Entry[] } | null> {
   const { signs, status } = look(env, now), old = shared && read(env), age = old ? now - old.at : Infinity;
   if (old && age >= 0 && age < WHO_MS && old.signs === signs && old.data.entries.every((e) => [e.pid, e.livePid].every((p) => typeof p !== "number" || p <= 0 || alive(p)))) {
     const known = new Set(old.data.entries.flatMap((e) => ADDRESS_KEYS.flatMap((k) => (typeof e[k] === "string" ? [(e[k] as string).toLowerCase()] : []))));

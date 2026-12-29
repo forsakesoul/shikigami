@@ -3,6 +3,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { enter, putOf } from "../../sessions/put-state.ts";
 import { liveAddresses } from "../../wake-cli.ts";
 import { larkDir } from "./chat.ts";
 import type { Exec } from "./oncall-jump.ts";
@@ -45,9 +46,12 @@ export function keptArgs(args: readonly string[]): string[] | undefined {
 
 let sysctl: ((pid: number) => Uint8Array | null) | undefined;
 /** A process's arguments one by one. `ps` joins them with spaces, which cannot be taken apart again. */
-export async function argvOf(pid: number): Promise<string[] | null> {
+export const argvOf = async (pid: number): Promise<string[] | null> => (await started(pid))?.args ?? null;
+/** What it had in its environment when it started. It can hold keys: compare it, never keep or show it. */
+export const envOf = async (pid: number): Promise<string[] | null> => (await started(pid))?.env ?? null;
+async function started(pid: number): Promise<{ args: string[]; env: string[] } | null> {
   try {
-    if (process.platform === "linux") return readFileSync("/proc/" + pid + "/cmdline", "utf8").split("\0").slice(0, -1);
+    if (process.platform === "linux") { const read = (what: string) => readFileSync("/proc/" + pid + "/" + what, "utf8").split("\0").slice(0, -1); let env: string[] = []; try { env = read("environ"); } catch { /* another user's */ } return { args: read("cmdline"), env }; }
     if (process.platform !== "darwin") return null;
     if (sysctl === undefined) {
       const { dlopen, ptr } = await import("bun:ffi");
@@ -60,19 +64,21 @@ export async function argvOf(pid: number): Promise<string[] | null> {
     const raw = sysctl(pid);
     if (raw === null || raw.length < 5) return null;
     const count = new DataView(raw.buffer, raw.byteOffset).getInt32(0, true);
-    // The program's path, padding, then the arguments; the environment after them is not looked at.
+    // The program's path, padding, the arguments, then the environment.
     let at = raw.indexOf(0, 4);
     while (raw[at] === 0) at++;
     const args: string[] = [], text = new TextDecoder();
     while (args.length < count && at < raw.length) { const end = raw.indexOf(0, at); if (end < 0) break; args.push(text.decode(raw.subarray(at, end))); at = end + 1; }
-    return args.length === count ? args : null;
+    const env: string[] = [];
+    while (at < raw.length && raw[at] !== 0) { const end = raw.indexOf(0, at); if (end < 0) break; env.push(text.decode(raw.subarray(at, end))); at = end + 1; }
+    return args.length === count ? { args, env } : null;
   } catch { return null; }
 }
 
 /** The file of a Claude conversation. */
-export function transcript(id: string, home = homedir()): string | null {
+export function transcript(id: string, home = homedir(), claude = join(home, ".claude")): string | null {
   if (!UUID.test(id)) return null;
-  const root = join(home, ".claude", "projects");
+  const root = join(claude, "projects");
   try {
     for (const dir of readdirSync(root)) { const file = join(root, dir, id + ".jsonl"); if (existsSync(file)) return file; }
   } catch { /* no Claude Code here */ }
@@ -128,7 +134,9 @@ export const reopenable = (tab: Tab | undefined): boolean => tab?.gone === true 
 
 /** The Rex pane of the owner's session: the running one, or the same conversation in a new tab. Null when neither is possible. */
 export async function reopen(owner: string, tab: Tab | undefined, title: string, env: NodeJS.ProcessEnv, deps: ReopenDeps, now = Date.now()): Promise<string | null> {
-  const start = tab?.start;
+  const start = tab?.start, put = putOf(env, owner);
+  // Put away: it opens where it is.
+  if (put !== undefined && (await enter(put, env, deps.run, now))) return put.block;
   const live = await deps.live();
   if (live === null) return null;
   const pid = live.get(owner.toLowerCase()) ?? (start && live.get(addressOf(start.id)));

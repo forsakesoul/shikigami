@@ -11,7 +11,7 @@ import { sure } from "./know.ts";
 import { safe } from "./oncall-menu.ts";
 import { permitted } from "./oncall-policy.ts";
 import { selfCommand } from "../../idle.ts";
-import { dmWake } from "../../wake.ts";
+import { reaches } from "../../sessions/put-state.ts";
 import { textHash } from "./sent-log.ts";
 import { addressOf, sessionOf, transcript } from "./reopen.ts";
 import { rexBlockOf } from "./tabs.ts";
@@ -224,7 +224,7 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   const duties = desk.app === "lark" && sure(desk).some((f) => f.kind === "role") ? "\n" + (zh ? "该谁负责，先查 " : "Whose it is: ") + me() + " lark oncall know " + (zh ? "<人、项目、方向或模块>。" : "<person, project, area or module>.") : "";
   const more = (why === "open" || why === "look" ? askFirst : "") + (why === "paused" ? "" : await whoKnows(desk, about, id, zh)) + duties + (why !== "paused" && trustsChat(desk, chat) ? "\n" + trustNote(chat, zh, me(), desk.app) : "");
   const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", addressOf(id), text + more);
-  return out !== null && dmWake(out) !== "parked";
+  return reaches(out, addressOf(id));
 }
 
 /** Open the sessions of chats handed over since the last look. */
