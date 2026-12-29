@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.82.0": {
+    en: "If the user finds idle sessions heavy, shikigami put-away on closes those that only wait for a message; a message opens them again",
+    zh: "用户嫌空闲会话占内存时，可以用 shikigami put-away on 收起只在等消息的会话，来消息会自动打开",
+    ja: "待機中のセッションが重いと言われたら shikigami put-away on。メッセージ待ちのものを閉じ、届くと開き直します",
+    es: "Si las sesiones inactivas pesan, shikigami put-away on cierra las que solo esperan un mensaje; un mensaje las reabre",
+  },
   "0.81.0": {
     en: "To ask a colleague for the user, oncall ask now needs --background, two to four --option, --recommend and --otherwise; without them it is refused",
     zh: "替用户问同事时，oncall ask 现在要写全 --background、2 到 4 个 --option、--recommend 和 --otherwise，缺一样会被挡下",

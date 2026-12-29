@@ -107,6 +107,8 @@ shikigami help
 
 安装脚本还会给这台电脑上的 Claude Code、Codex 和 Pi 装一个 [skill](skills/shikigami/SKILL.md)，`shikigami upgrade` 时一起更新。新开一个会话，直接说要做什么，比如「接管这个飞书群」「现在接管了谁」，不用记命令。`shikigami skill uninstall` 可以删掉它，安装时设 `SHIKIGAMI_INSTALL_SKILL=0` 就不装。
 
+在 Mac 上还会装好 [Mac App](app/README.md) 并打开，剩下的在窗口里点几下就行。不想要就设 `SHIKIGAMI_INSTALL_APP=0`。也可以只装 App，命令行程序由它来装。
+
 Windows x64 用户在 PowerShell 中安装，完成后重新打开终端。
 
 ```powershell

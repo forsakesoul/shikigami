@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -383,4 +384,41 @@ func TestFromItem(t *testing.T) {
 	if how, _ = fromItem(item(bin), "/z"); strings.Contains(strings.Join(how.Env, "\n"), "=/h") {
 		t.Error("the home set by hand lost")
 	}
+}
+
+// An app alone on a Mac fetches shikigami, once, and starts it.
+func TestBegin(t *testing.T) {
+	c, ctx := prepare(t, "ok"), within(t)
+	here, fetched := c.Locate, 0
+	var mu sync.Mutex
+	c.Locate = func() (Command, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if fetched == 0 {
+			return Command{}, errors.New("none")
+		}
+		return here()
+	}
+	c.Fetch = func(context.Context) error { return errors.New("offline") }
+	c.Start()
+	t.Cleanup(c.Close)
+	if _, err := c.Load(ctx); !errors.Is(err, desk.Missing) {
+		t.Fatal(err)
+	}
+	if _, err := c.Do(ctx, desk.Action{Do: desk.Begin}); err == nil || err.Error() != "offline" {
+		t.Fatal(err)
+	}
+	c.Fetch = func(context.Context) error { mu.Lock(); fetched++; mu.Unlock(); return nil }
+	for range 2 {
+		if _, err := c.Do(ctx, desk.Action{Do: desk.Begin}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.Load(ctx); err != nil {
+		t.Error(err)
+	}
+	if mu.Lock(); fetched != 1 {
+		t.Error("fetched", fetched)
+	}
+	mu.Unlock()
 }

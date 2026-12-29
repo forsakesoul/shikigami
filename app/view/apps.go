@@ -23,11 +23,17 @@ func (m *Model) appSection() {
 	t := m.T.Apps
 	ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
 		section(t.Title, func() {
-			ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
-				between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
-				m.appRow(c.App)
-			})
+			m.appRows(nil)
 		})
+	})
+}
+
+// appRows are the chat apps. With risk, the guide to WeChat opens only once
+// the user said that they know it.
+func (m *Model) appRows(risk *ui.Signal[bool]) {
+	ui.For(func() []desk.Connection { return m.snap.Get().Apps }, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+		between(func() bool { l := m.snap.Get().Apps; return len(l) == 0 || l[0].App == c.App })
+		m.appRow(c.App, risk)
 	})
 }
 
@@ -39,7 +45,7 @@ func (m *Model) appName(app desk.App) string {
 	return m.T.Net.Apps[string(app)]
 }
 
-func (m *Model) appRow(app desk.App) {
+func (m *Model) appRow(app desk.App, risk *ui.Signal[bool]) {
 	t := m.T.Apps
 	now := func() desk.Connection {
 		return find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
@@ -100,6 +106,8 @@ func (m *Model) appRow(app desk.App) {
 				return ""
 			case c.Connected && app == desk.Lark:
 				return "retry"
+			case app == desk.Lark && c.State == "missing":
+				return "install"
 			case c.State == "missing" || c.State == "approval":
 				return "see"
 			case app == desk.Lark && c.State == "signin":
@@ -114,7 +122,10 @@ func (m *Model) appRow(app desk.App) {
 			case "retry":
 				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "see":
-				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide[app]) }).Label(t.See + " " + label)
+				button(t.See, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(appsGuide[app]) }).Label(t.See + " " + label).
+					Disabled(func() bool { return risk != nil && app == desk.WeChat && !risk.Get() })
+			case "install":
+				button(m.T.First.Install, nil, primary, do(desk.Connect)).Label(m.T.First.Install + " " + label).Disabled(m.locked)
 			case "signin":
 				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "connect":

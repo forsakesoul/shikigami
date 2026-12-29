@@ -361,6 +361,9 @@ type Snapshot struct {
 	Trial       bool
 	// Apps is nil when shikigami is too old to say.
 	Apps []Connection
+	// First is the step of the first use that the user is at: app, ai, chats or
+	// done. Empty for everybody who did not start in this app.
+	First string
 
 	Asks     []Ask
 	Blocked  []Halted
@@ -517,6 +520,8 @@ const (
 	OpenChat    Verb = "chat"    // opens the chat in its app
 	Retry       Verb = "retry"
 	Connect     Verb = "connect" // signs in to a chat app, or sets it up
+	Begin       Verb = "begin"   // installs shikigami where it is missing, and sets on-call up
+	GoToStep    Verb = "first"   // goes to the step of the first use in Text, "" to end it
 )
 
 // Action is a verb and what it is about.

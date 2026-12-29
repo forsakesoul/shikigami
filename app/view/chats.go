@@ -70,8 +70,15 @@ func typed(ctx context.Context, query string) bool {
 
 // chats is one list to find a chat in and switch it on or off.
 func (m *Model) chats() {
+	t, scope := m.T, ui.NewSignal(0)
+	column(t.Chats, func() { ui.Segmented(scope, t.AllTab, t.PersonTab, t.GroupTab).Label(t.Chats) })
+	sheet(func() { m.finder(scope) })
+}
+
+// finder is the list itself, of all, of people or of groups.
+func (m *Model) finder(scope *ui.Signal[int]) {
 	t := m.T
-	query, scope := ui.NewSignal(""), ui.NewSignal(0)
+	query := ui.NewSignal("")
 	found, searching := ui.NewSignalFunc([]desk.Chat(nil), nil), ui.NewSignal(0)
 	// Somebody may be found by a name that does not show, such as their
 	// English one.
@@ -133,8 +140,7 @@ func (m *Model) chats() {
 		}
 	}
 	ui.Watch(query.Get, func(q, _ string) { look(q) })
-	column(t.Chats, func() { ui.Segmented(scope, t.AllTab, t.PersonTab, t.GroupTab).Label(t.Chats) })
-	sheet(func() {
+	{
 		ui.SearchField(query).Placeholder(t.SearchChats).Label(t.SearchChats).Style(s.Height(34))
 		list := func(title string, of func() []desk.Chat) {
 			ui.Show(func() bool { return len(of()) > 0 }, func() {
@@ -157,7 +163,7 @@ func (m *Model) chats() {
 		ui.Show(func() bool { return searching.Get() == 0 && len(mine())+len(others()) == 0 }, func() {
 			nothing(icons.Search, t.NoMatch, "", nil)
 		})
-	})
+	}
 }
 
 // searched are the apps to look for chats in.

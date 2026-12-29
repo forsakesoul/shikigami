@@ -51,6 +51,7 @@ type Text struct {
 	Year     Year
 	Update   Update
 	Apps     Apps
+	First    First
 	Douyin   Site
 	Net      Net
 	AI       AI

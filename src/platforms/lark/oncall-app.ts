@@ -17,7 +17,7 @@ import { selfCommand } from "../../idle.ts";
 import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
-import { CHAT_APPS, chatApp, localeOf } from "../../i18n.ts";
+import { CHAT_APPS, chatApp, detectLang, localeOf } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
@@ -48,6 +48,7 @@ import { befriend } from "./friends.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { larkSetup } from "./lark-setup.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
@@ -56,7 +57,7 @@ import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FOUND_MS = 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -77,7 +78,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
@@ -128,6 +129,8 @@ export interface Deps {
   /** Lets the running service know, and the status bar. */
   running: () => boolean;
   touched: () => void;
+  /** Sets the service up; on a home made for tests without starting one. */
+  prepare?: () => Promise<void>;
   tabs: () => Tabs;
   hasRex: () => boolean;
   /** Every session on this Mac; made when first asked for. */
@@ -180,7 +183,10 @@ export class AppSession {
   private standing: Standings = [];
   /** Why connecting Lark did not work, in the words of its set-up. */
   private unlinked = "";
-  async lookAtApps(): Promise<void> { if (this.deps.apps) this.standing = await this.deps.apps().catch(() => this.standing); }
+  async lookAtApps(): Promise<void> {
+    if (this.deps.apps) this.standing = await this.deps.apps().catch(() => this.standing);
+    if (await this.deps.mayAct()) this.startWithDrafts();
+  }
   private apps() {
     const fault = this.fault();
     return CHAT_APPS.map((app) => {
@@ -188,19 +194,50 @@ export class AppSession {
       return { app, connected, state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) };
     });
   }
+  /** Where somebody who started in the app stands: "app", "ai", "chats", "done", or "" for everybody else. */
+  first(): string { return this.desk.get<string>("first-use") ?? ""; }
+  /** Sets the service up from the app, where it never was. What is set up already is left as it is. */
+  private async begin(): Promise<undefined> {
+    if (this.desk.isSetUp()) return undefined;
+    await (this.deps.prepare ?? (async () => { await this.deps.run(...(selfCommand() as [string, ...string[]]), "lark", "oncall", "prepare"); }))();
+    if (!this.desk.isSetUp()) throw new Refused("failed", "On-call could not be set up");
+    this.desk.set("begun", this.deps.now());
+    this.desk.set("first-use", "app");
+    await this.lookAtApps();
+    this.changed();
+    return undefined;
+  }
+  private step(to: string): undefined {
+    if (!this.first() || !["app", "ai", "chats", "done", ""].includes(to)) throw new Refused("gone");
+    this.desk.set("first-use", to || null);
+    this.changed();
+    return undefined;
+  }
+  /** Whoever started in the app gets drafts first, in each chat app from the moment it is connected. */
+  private startWithDrafts(): void {
+    if (typeof this.desk.get("begun") !== "number") return;
+    for (const d of this.desks) {
+      if (d.get("begun-trial") === true) continue;
+      const p = d.plan();
+      if (!d.trial() && !p.allSince && Object.keys(p.targets).length === 0) d.setTrial(true);
+      d.set("begun-trial", true);
+    }
+  }
   /** Lark is signed in to first, and set up with the next click. The service finds the others by itself. */
   private async connect(app: Desk["app"]): Promise<undefined> {
     await this.lookAtApps();
     const state = this.standing.find((s) => s.app === app)?.state;
     this.unlinked = "";
     if (app === "lark" && !this.desk.plan()) {
-      if (state === "missing") throw new Refused("gone", "lark-cli is not installed");
-      if (state === "signin") { if ((await this.signIn()) === null) throw new Refused("failed"); }
+      if (state === "missing" || state === "signin") { if ((await this.setUpLark()) === null) throw new Refused("failed"); }
       else try { await this.desk.configure(); } catch (error) { this.unlinked = error instanceof Error ? error.message.slice(0, 200) : ""; this.changed(); throw new Refused("failed", this.unlinked); }
     }
+    this.startWithDrafts();
     this.changed();
     return undefined;
   }
+  /** Terminal shows what is fetched, and has the links that the browser needs. */
+  private setUpLark(): Promise<string | null> { return this.inTerminal("lark-setup.command", larkSetup(this.locale ?? detectLang(), process.env.PATH ?? "/usr/bin:/bin")); }
   private plans(): string { return this.desks.map((d) => d.app + " " + d.plan().epoch).join("\n"); }
   private on(app: Desk["app"]): Desk {
     const d = this.desks.find((x) => x.app === app);
@@ -383,7 +420,10 @@ export class AppSession {
       await this.allowed();
       if (verb === "reopen") return this.open(wish);
       if (verb === "retry") return this.retry();
+      if (verb === "begin") return this.begin();
+      if (verb === "first") return this.step(text(a.text, 16));
       if (verb === "connect") return this.connect(wish.app);
+      this.startWithDrafts();
       if (verb === "agree-once") return this.agreeOnce(wish.id);
       if (verb.startsWith("de-")) return this.decideFor(verb, wish.id, text(a.text, 1_000).trim());
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
@@ -773,9 +813,13 @@ export class AppSession {
       await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
       return "";
     }
-    // Terminal opens a file of this kind without asking to control it.
-    const path = join(home(), "lark-login.command"), quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-    writeFileSync(path, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + login.join(" ") + "\n", { mode: 0o700 });
+    const quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+    return this.inTerminal("lark-login.command", "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + login.join(" ") + "\n");
+  }
+  /** Terminal opens a file of this kind without asking to control it. */
+  private inTerminal(name: string, script: string): Promise<string | null> {
+    const path = join(home(), name);
+    writeFileSync(path, script, { mode: 0o700 });
     chmodSync(path, 0o700);
     return this.deps.run("open", "-a", "Terminal", path);
   }
@@ -948,7 +992,7 @@ export class AppSession {
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
-      apps: this.apps(),
+      apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
@@ -1013,7 +1057,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
   const desk = make(), s = new AppSession(desk, {
-    now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, tabs: () => readTabs(process.env),
+    now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
   });
@@ -1069,6 +1113,8 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());
   every(NAMES_MS, () => greeted && s.lookAtApps());
+  // Somebody waits in front of it for a sign-in to show.
+  every(FIRST_MS, () => greeted && s.first() === "app" && s.lookAtApps());
   if (!trying) every(FACES_MS, () => greeted && look());
   await new Promise(() => {});
 }
