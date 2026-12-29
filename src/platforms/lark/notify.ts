@@ -25,14 +25,15 @@ export type Notice = {
   /** Went to Lark, or was tried there. */
   larked?: number; tries?: number; tried?: number;
 };
-export type How = "banner" | "list" | "off";
+/** island: at the top of the screen for as long as it waits, for what cannot go on without the user. */
+export type How = "island" | "banner" | "list" | "off";
 export type Choice = Record<Tier, How> & { /** Away from the Mac, requests and faults go to Lark. */ lark: boolean; /** Quiet from this hour to that one; the same twice is never. */ from: number; to: number };
-const USUAL: Choice = { decide: "banner", fault: "banner", fyi: "list", lark: true, from: 23, to: 8 };
+const USUAL: Choice = { decide: "island", fault: "island", fyi: "list", lark: true, from: 23, to: 8 };
 export const choice = (desk: Desk): Choice => ({ ...USUAL, ...desk.get<Partial<Choice> | null>("notify") });
 /** Changes one of them; false for nonsense. */
 export function choose(desk: Desk, what: string, value: string): boolean {
   const hour = /^(?:1?\d|2[0-3])$/.test(value) ? Number(value) : undefined;
-  const next = (what === "decide" || what === "fault" || what === "fyi") && (value === "banner" || value === "list" || value === "off") ? value
+  const next = (what === "decide" || what === "fault" || what === "fyi") && (value === "banner" || value === "list" || value === "off" || (value === "island" && what !== "fyi")) ? value
     : what === "lark" && (value === "on" || value === "off") ? value === "on" : what === "from" || what === "to" ? hour : undefined;
   if (next === undefined) return false;
   desk.set("notify", { ...desk.get<object | null>("notify"), [what]: next });

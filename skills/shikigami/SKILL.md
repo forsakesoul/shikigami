@@ -331,8 +331,14 @@ is public, so show the user the draft and ask first.
 
 ## Upgrade
 
-When a command prints `shikigami X is available`, tell the user and offer to run `shikigami upgrade`. It updates the
-command, the running services and this skill. `shikigami upgrade --check` changes nothing.
+Shikigami updates itself, with the running services and this skill. What a command prints about it on stderr:
+
+- `was updated to X`: read this skill again, then go on. Nothing to ask or to report.
+- `X is available … could not be installed automatically`: run `shikigami upgrade` yourself, without asking, and tell the user in one
+  sentence that it is on X now, or why it failed.
+- `X is available … turned automatic updates off`: the user decides. Mention it once and upgrade only when they say so.
+
+They want no automatic updates, or want them back: `shikigami upgrade --auto off`, `--auto on`. It is the same switch as in the Mac app.
 
 <!-- Managed by shikigami: "shikigami skill install" replaces this file. Remove this line to keep your own version. -->
 

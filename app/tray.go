@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image/png"
+	"strings"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -43,12 +44,20 @@ func (a *app) icon() (err error) {
 		if a.shown.Paused {
 			label = a.t.ResumeAll
 		}
-		a.tray.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+		items := []*mygo.MenuItem{
 			{Label: label, Disabled: !a.shown.Ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.m.Toggle() }},
 			{Label: a.t.OpenApp, Click: func(*mygo.MenuItem, *mygo.Window) { a.open() }},
 			mygo.Separator(),
 			{Label: a.t.Quit, Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
-		}))
+		}
+		if t := a.t.Update; a.shown.Newer != "" {
+			do, how := a.fresh.Update, t.Found(a.shown.Newer)+" · "+t.Do
+			if a.shown.Installed {
+				do, how = a.fresh.Restart, t.Ready(a.shown.Newer)+" · "+t.Restart
+			}
+			items = append([]*mygo.MenuItem{{Label: how, Click: func(*mygo.MenuItem, *mygo.Window) { do() }}, mygo.Separator()}, items...)
+		}
+		a.tray.SetMenu(mygo.NewMenu(items))
 		defer a.tray.SetMenu(nil)
 		a.tray.PopUpMenu()
 	})
@@ -74,8 +83,16 @@ func (a *app) show(g view.Glance) {
 		title, asks = fmt.Sprint(g.Asks), g.Asks
 	}
 	_ = a.tray.SetIcon(mark(g.Paused || g.Trouble || !g.Ready), true)
-	a.tray.SetTitle(title)
 	label = a.t.Tray(label, asks)
+	if g.Newer != "" {
+		title = strings.TrimSpace(title + " ↑")
+		how := a.t.Update.Found
+		if g.Installed {
+			how = a.t.Update.Ready
+		}
+		label += " · " + how(g.Newer)
+	}
+	a.tray.SetTitle(title)
 	a.tray.SetToolTip(label)
 	a.tray.SetAccessibilityLabel(label)
 }

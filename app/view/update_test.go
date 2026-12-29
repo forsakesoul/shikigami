@@ -1,39 +1,179 @@
 package view
 
 import (
+	"encoding/json"
+	"image/png"
+	"os"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/words"
 )
 
-// The settings say which version of the app this is, and look for a newer one
-// where the app updates itself.
+type fakeUpdater struct{ did []string }
+
+func (f *fakeUpdater) Update()  { f.did = append(f.did, "update") }
+func (f *fakeUpdater) Restart() { f.did = append(f.did, "restart") }
+func (f *fakeUpdater) SetAuto(on bool) {
+	f.did = append(f.did, map[bool]string{true: "on", false: "off"}[on])
+}
+
+// The settings say which version of both this is, and whether it is the
+// newest, where the app updates itself.
 func TestUpdate(t *testing.T) {
 	for _, tag := range words.Tags {
 		b := open(t, demo.Normal, pageHome)
 		b.speak(tag)
 		b.m.AppVersion = "1.2.3"
-		b.tt = ui.NewTester(b.m.Main, 1080, 2400) // the version is at the end of a long page
+		b.tt = ui.NewTester(b.m.Main, 1080, 3000) // it is near the end of a long page
 		b.m.page.Set(pageSettings)
 		b.settle()
-		if !b.tt.HasText("1.2.3") || b.tt.HasText(b.m.T.CheckUpdates) {
+		w := b.m.T.Update
+		if !b.tt.HasText("1.2.3") || b.tt.HasText(w.Check) {
 			t.Errorf("%s: a build that does not update: %q", tag, b.tt.Texts())
 		}
-		looked := 0
-		b.m.Update = func() { looked++ }
+		f := &fakeUpdater{}
+		b.m.Updater = f
+		b.m.Updates.Set(Updates{Auto: true, Checked: b.m.now.Peek()})
+		b.alter(func(x *desk.Snapshot) { x.Version, x.Update = "0.79.0", &desk.Update{Latest: "0.79.0"} })
 		b.m.page.Set(pageHome)
 		b.settle()
 		b.m.page.Set(pageSettings)
 		b.settle()
-		b.click(b.m.T.CheckUpdates)
-		if looked != 1 || !b.tt.HasText("1.2.3") {
-			t.Errorf("%s: looked %d times: %q", tag, looked, b.tt.Texts())
+		b.has("1.2.3 · "+w.Latest, "0.79.0 · "+w.Latest)
+		b.click(w.Check)
+		b.click(w.Auto)
+		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.80.0", Failed: true} })
+		b.m.Updates.Set(Updates{Auto: true, Found: "1.3.0", Ready: true})
+		b.settle()
+		b.has("1.2.3 · "+w.Waits("1.3.0"), "0.79.0 · "+w.Stuck, w.Ready("1.3.0"))
+		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.79.0"} }) // the other text names the button
+		b.m.Updates.Set(Updates{Auto: true, Busy: true})
+		b.settle()
+		b.has(w.Checking)
+		if b.tt.HasText(w.Check) {
+			t.Errorf("%s: the button is there while it looks", tag)
+		}
+		if !slices.Equal(f.did, []string{"update", "off"}) {
+			t.Errorf("%s: did %q", tag, f.did)
 		}
 		if f := b.foreign(tag); tag != "zh-Hans" && len(f) > 0 {
 			t.Errorf("%s: in Chinese: %q", tag, f)
+		}
+	}
+}
+
+// The line beside every page: only when there is something to do or to read.
+func TestNewer(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	w, f := b.m.T.Update, &fakeUpdater{}
+	b.m.Updater, b.m.AppVersion = f, "1.2.3"
+	at := func(u Updates) { t.Helper(); b.m.Updates.Set(u); b.settle() }
+	at(Updates{Auto: true, Found: "1.3.0"}) // it is on its way by itself
+	if b.tt.HasText(w.Found("1.3.0")) || b.m.Glance().Newer != "" {
+		t.Error("says something while nobody has to do anything")
+	}
+	at(Updates{Auto: true, Found: "1.3.0", Ready: true})
+	b.has(w.Ready("1.3.0"))
+	b.click(w.Restart)
+	if g := b.m.Glance(); g.Newer != "1.3.0" || !g.Installed {
+		t.Error(g)
+	}
+	at(Updates{Found: "1.3.0"})
+	b.has(w.Found("1.3.0"))
+	b.click(w.Do)
+	if !slices.Equal(f.did, []string{"restart", "update"}) {
+		t.Errorf("did %q", f.did)
+	}
+	w.News["9.9.9"] = "Something new."
+	defer delete(w.News, "9.9.9")
+	at(Updates{Auto: true, Fresh: "9.9.9"})
+	b.has(w.Updated("9.9.9"), "Something new.")
+	b.click(w.Close)
+	b.settle()
+	if b.tt.HasText(w.Updated("9.9.9")) {
+		t.Error("cannot be closed")
+	}
+}
+
+func TestUnsaved(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	if b.m.Unsaved() {
+		t.Error("nothing was begun")
+	}
+	draft := ui.NewSignal(" ")
+	b.m.answers = map[string]*ui.Signal[string]{"a": draft}
+	if b.m.Unsaved() {
+		t.Error("an empty answer")
+	}
+	draft.Set("yes, and")
+	if !b.m.Unsaved() {
+		t.Error("an answer would be lost")
+	}
+}
+
+// Every version of the app that is written by hand says what it brought.
+func TestNews(t *testing.T) {
+	b, err := os.ReadFile("../mygo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var app struct{ Version string }
+	if err := json.Unmarshal(b, &app); err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range words.Tags {
+		if n := words.For(tag).Update.News; n[app.Version] == "" && n["next"] == "" {
+			t.Errorf("words/update.go does not say in %s what %s brought", tag, app.Version)
+		}
+	}
+}
+
+// SHOTS=dir draws them, to look at.
+func TestUpdateShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, tag := range words.Tags {
+		for _, dark := range []bool{false, true} {
+			for name, u := range map[string]Updates{
+				"ready": {Auto: true, Found: "0.22.0", Ready: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
+			} {
+				b := open(t, demo.Normal, pageHome)
+				b.d.Speak(tag)
+				b.m.Speak(words.For(tag))
+				b.settle()
+				u.Checked = b.m.now.Peek().Add(-12 * time.Minute)
+				b.m.Updater, b.m.AppVersion = &fakeUpdater{}, "0.21.0"
+				b.m.Updates.Set(u)
+				b.alter(func(x *desk.Snapshot) {
+					x.Version, x.Update = "0.79.0", &desk.Update{Latest: "0.79.0", Checked: u.Checked}
+				})
+				draw := func(what string, w, h float32, view func()) {
+					b.tt = ui.NewTester(view, w, h)
+					b.tt.SetDark(dark)
+					b.settle()
+					b.tt.Advance(time.Second)
+					f, err := os.Create(dir + "/" + name + "-" + what + "-" + tag + map[bool]string{true: "-dark"}[dark] + ".png")
+					if err != nil {
+						t.Fatal(err)
+					}
+					_ = png.Encode(f, b.tt.Image())
+					_ = f.Close()
+				}
+				draw("home", 1080, 720, b.m.Main)
+				draw("panel", 320, 520, b.m.Panel(func() {}, func() {}))
+				if name == "ready" {
+					b.m.page.Set(pageSettings)
+					draw("settings", 1080, 2600, b.m.Main)
+				}
+			}
 		}
 	}
 }

@@ -1,6 +1,7 @@
 // The review of a year, counted from the daily reports (daily.ts) and from the sessions on this Mac. No AI has a part in it:
 // what cannot be counted is left out. Private life is not in it, but for the number of messages sent.
 import { after, dayAt, startOf, type Ledger } from "./daily.ts";
+import { ends, rootOf, standings } from "./daily-ends.ts";
 
 /** A session that somebody worked in: when it was used last, and its project, empty where there is none. */
 export interface Used { at: number; project: string }
@@ -9,7 +10,7 @@ export interface Year {
   year: number;
   /** The days it was counted from and to. */
   from: string; to: string;
-  /** A matter that took several days counts once. */
+  /** What is done by now. A matter that took several days counts once. */
   matters: number; people: number;
   /** Those most matters were with. */
   top: Tally[];
@@ -41,14 +42,18 @@ const topOf = (tally: ReadonlyMap<string, number>, nameOf: (k: string) => string
 export function yearOf(l: Ledger, year: number, now: number, same: (who: string) => string, work: (who: string) => boolean, used: readonly Used[]): Year {
   const first = year + "-01-01", end = year + "-12-31", today = dayAt(now), known = l.mark("first") ?? first;
   const from = known > first ? known : first, to = today < end ? today : end;
-  const matters = new Map<string, Set<string>>(), names = new Map<string, string>(), days: Record<string, number> = {};
+  const at = standings(l, now), later = ends(l), matters = new Map<string, Set<string>>(), names = new Map<string, string>(), days: Record<string, number> = {};
   let answered = 0;
   for (const r of l.reports(from, to)) {
     answered += r.decided.length;
     for (const m of r.matters) {
       if (m.life) continue;
       days[r.day] = (days[r.day] ?? 0) + 1;
-      const id = m.first ?? m.id, on = matters.get(id) ?? new Set<string>();
+      if (at.of(m).state !== "done") continue;
+      // Two days may tell of one matter without knowing it.
+      let id = rootOf(m);
+      for (let i = 0, next = later.get(id); next?.over && next.same && i < 5; i++, next = later.get(id)) id = next.same;
+      const on = matters.get(id) ?? new Set<string>();
       matters.set(id, on);
       for (const p of [...(m.group ? [] : [{ who: m.who, name: m.name }]), ...m.others]) if (p.who !== "" && work(p.who)) { const k = same(p.who); on.add(k); if (p.name) names.set(k, p.name); }
     }

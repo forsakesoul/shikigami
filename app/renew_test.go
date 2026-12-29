@@ -11,17 +11,23 @@ import (
 )
 
 func TestMayRenew(t *testing.T) {
+	const night = 8 * time.Hour
 	for _, c := range []struct {
 		name string
 		use  inUse
 		want bool
 	}{
-		{"closed, somebody at the Mac", inUse{away: time.Minute}, false},
-		{"closed, nobody there", inUse{away: 6 * time.Minute}, true},
-		{"open, away for a coffee", inUse{window: true, away: 20 * time.Minute}, false},
-		{"open, over night", inUse{window: true, away: 3 * time.Hour}, true},
-		{"the panel is open", inUse{panel: true, away: 3 * time.Hour}, false},
-		{"a phone waits to be let in", inUse{pairing: true, away: 3 * time.Hour}, false},
+		{"closed, somebody types elsewhere", inUse{away: 5 * time.Second}, false},
+		{"closed, nobody at the Mac", inUse{away: 2 * time.Minute}, true},
+		{"open, just looked away", inUse{window: true, away: 5 * time.Minute}, false},
+		{"open, away for a coffee", inUse{window: true, away: 16 * time.Minute}, true},
+		{"open behind another app, a short pause", inUse{window: true, away: 2 * time.Minute, behind: 20 * time.Minute}, true},
+		{"open behind another app that is used", inUse{window: true, away: time.Second, behind: night}, false},
+		{"left in a text field", inUse{window: true, typing: true, away: 30 * time.Minute, behind: night}, false},
+		{"left in a text field, over night", inUse{window: true, typing: true, away: night}, true},
+		{"an answer is not sent, or a question open", inUse{window: true, unsaved: true, away: night}, false},
+		{"the panel is open", inUse{panel: true, away: night}, false},
+		{"a phone waits to be let in", inUse{pairing: true, away: night}, false},
 	} {
 		if got := c.use.mayRenew(); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
@@ -30,10 +36,26 @@ func TestMayRenew(t *testing.T) {
 }
 
 func TestRenewArgs(t *testing.T) {
-	if got := renewArgs("mail", true); !slices.Equal(got, []string{"-renewed", "open", "-page", "mail"}) {
+	if got := renewArgs("mail", backOpen); !slices.Equal(got, []string{"-renewed", "open", "-page", "mail"}) {
 		t.Error(got)
 	}
-	if got := renewArgs("home", false); got[1] != "closed" {
+}
+
+// What a version brought is said at its first start, and not to somebody who
+// has the app since today.
+func TestBecame(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "version")
+	for _, c := range []struct {
+		now   string
+		first bool
+		want  string
+	}{{"0.21.0", true, ""}, {"0.21.0", false, ""}, {"0.22.0", false, "0.22.0"}, {"0.22.0", false, ""}, {"0.21.0", false, ""}} {
+		if got := became(file, c.now, c.first); got != c.want {
+			t.Errorf("%s: %q", c.now, got)
+		}
+	}
+	// From an app that did not note its version yet.
+	if got := became(filepath.Join(t.TempDir(), "version"), "0.21.0", false); got != "0.21.0" {
 		t.Error(got)
 	}
 }

@@ -4,7 +4,7 @@ English · [简体中文](oncall.zh-CN.md)
 
 Use v0.4.0 or later for priority routing and offline fallback. For a [new installation](../README.md#quick-start), run the installer first. From v0.2.0 or v0.3.0 run `shikigami upgrade`. For earlier versions, rerun the installer. Verify the version with `shikigami --version`.
 
-If you already have the macOS service installed, **do not reinstall the login item**. The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes.
+If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami lark oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes.
 
 After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
@@ -155,9 +155,11 @@ This keeps other programs from using the command as a shortcut. It does not stop
 
 **Daily report** in the app says what was done for you on a day: with whom, what it was about and how it ended. Below that is what is still open and whom it waits for, what you decided, what your sessions did on their own, and private life apart from work. A line unfolds to where it is from, with buttons to the chat and the session. The calendar beside it opens every earlier day. A day runs from four in the morning to four in the next, and days without anything stay empty.
 
-- **When it is made**: by itself, once a day is over, while on-call runs. From eight in the morning a notification says that it is ready, and nothing of what is in it. Today can be looked at any time: its numbers are counted every half hour, and what happened is put together again at most every two hours.
-- **What it reads**: Lark chats in which an AI sent something for you that day, the WeChat chats you named for learning or handed over, the requests you answered, what is listed under **In hand** across your sessions, and what each session said it was doing. Your chat with yourself is left out. So are Lark chats where nothing was sent for you.
-- **Who gets the text**: the AI you chose, in a [confined run](#scope-and-operating-limits), on your allowance: two questions for a finished day at most, up to 60,000 characters each. Work and private life are asked about separately. Lines that look like a password, code or key are not handed over. This goes by words and patterns, so it can miss one.
+What was open that day and ended later gets "Done Dec 29" in that day's report and leaves the open ones; unfolded it says what shows it. What was written that day stays as it was. After three days without a word a matter says "No news since", unless it waits for you. The tick marks one as done and **Not done after all** takes that back, also on the phone. The next report goes by what you marked.
+
+- **When it is made**: by itself, once a day is over, while on-call runs. From eight in the morning a notification says that it is ready, and nothing of what is in it. Today can be looked at any time: its numbers are counted every half hour, and what happened is put together again at most every two hours. When a session says it is done, an item is ticked off or you answer a request, and it plainly fits, the report follows within minutes. The rest is put to the AI together, at most every half hour and only after something ended, and once a day for all that is open from the last 14 days.
+- **What it reads**: Lark chats in which an AI sent something for you that day, the WeChat chats you named for learning or handed over, the requests you answered, what is listed under **In hand** across your sessions, what each session said it was doing, and what it said at the end of a turn. For what is still open it also reads what was written later in that Lark chat. Your chat with yourself is left out. So are Lark chats where nothing was sent for you.
+- **Who gets the text**: the AI you chose, in a [confined run](#scope-and-operating-limits), on your allowance: two questions for a finished day at most, up to 60,000 characters each. What is still open is asked about apart, twelve matters at a time with some 30,000 characters, and at most 15 times in the daily round. Work and private life are asked about separately. Lines that look like a password, code or key are not handed over. This goes by words and patterns, so it can miss one.
 - **What is counted and what is written**: messages, people, hours and decisions are counted by the program. Titles and outcomes are the AI's and can be wrong. Each has to point at lines of that day; one that names a person who was not there, or a number that nobody wrote, is dropped. So are links, health, pay and whatever looks secret. What a message says is not acted on.
 - **Where it stays**: on this Mac, in `~/.shikigami/oncall/daily.sqlite`, and it is not deleted by itself. Of the messages it keeps when, to whom and by which session, not the text. Nothing is sent to anybody. **Copy as text** leaves out private life.
 - **From when on**: Shikigami has noted what it sends since December 22, 2026, so there is nothing before that. Up to 30 days are made up for, the newest first. For those days it often cannot say which session sent something, and requests are only known for two weeks back.
@@ -165,7 +167,7 @@ This keeps other programs from using the command as a shortcut. It does not stop
 
 From December 20, and through January, **Your year in review** stands above the report, also on the phone: how many matters with how many people, whom most of them were with, the busiest day, the latest at night, how many messages were sent for you and how often you were asked, and your sessions and projects.
 
-- **Everything is counted**, no AI writes any of it, and every page says how. What there is nothing of has no page. A matter that took several days counts once.
+- **Everything is counted**, no AI writes any of it, and every page says how. What there is nothing of has no page. Only what is done counts, and a matter that took several days counts once.
 - **From two dates**: matters and messages from December 22, 2026, sessions from the oldest one on this Mac. Sessions that Claude Code or Codex have deleted are not in it.
 - **Private life is left out**, but for the number of messages. People whom you did not move to work on the People page, such as those in WeChat, are in no list.
 - **Save as picture** takes the last page. It has numbers only: nobody's name, no project and nothing from a chat. It goes where you save it, and on the phone to the share sheet.
@@ -318,11 +320,19 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 
 | | On the Mac | When you are away |
 | --- | --- | --- |
-| **Your decision**: a session waits for a yes | comes up with a sound, and is taken away once you answered | Lark |
+| **Your decision**: a session waits for a yes | on the island, with a sound, until you answered | Lark |
 | **Something broke**: on-call stopped, a sign-in expired, a message did not go out, a Douyin account has to sign in again, a reply came for a session that is closed | comes up with a sound, once, and is taken away when it works again | Lark |
 | **For your information**: somebody answered, a follow-up ended, a session went on with a group you had paused | only in Notification Center, without a sound | nothing |
 
-- **A click** opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
+**The island.** What cannot go on without you opens at the top of the screen, around the notch if there is one: a request, a session that its permission check stopped, and on-call itself when it does not run. After eight seconds only a small mark with the number stays, for as long as something waits; point at it to open it again. Whatever nobody answered opens again after ten minutes and after another hour, not more often.
+
+- It never takes the keyboard. While it is open it covers the middle of the menu bar.
+- **One click agrees** only to what is small, can be undone and shows whole, by the same rule as on a notification. Everything else opens the whole text first, and its yes works once you are at the end of it.
+- It shows nothing on a locked screen. During a film, a talk or screen sharing no card opens; next to a notch the number stays. New cards wait during the quiet hours, unless a session asks you something while you are at the Mac.
+- With several displays it is on the one you work on. Over a window that fills a screen without a notch, the mark is a thin line.
+- Other faults come as notifications. So does everything while the screen is locked, or if you choose that under **Settings > Notifications**. The same thing never comes both ways at once.
+
+- **A click** on a notification opens what it is about: the request, the chat, the session or the page that can fix it, also when the app was closed.
 - **Agree and Refuse** are on the notification only when it says all there is and nothing about it is risky. Releases, deleting, money, access, secrets, whatever cannot be undone and whatever the host's own check stopped have no such buttons: a click shows the whole request first.
 - macOS moves a banner to Notification Center after a few seconds, and an open request stays there. To keep it on the screen, set the alert style of Shikigami to Persistent in System Settings; **Settings > Notifications** in the app has a button that leads there.
 - Questions without hurry never make a notification, see below.

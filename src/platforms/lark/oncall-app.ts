@@ -16,7 +16,8 @@ import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { localeOf } from "../../i18n.ts";
-import { decide, marks, toChat, waitsFor, type Ask } from "./oncall-ask.ts";
+import { keepCurrent, updateView } from "../../auto-update.ts";
+import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Scope } from "./oncall-delegate.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -68,10 +69,10 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "refuse", "later", "reply",
+const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "bd-done"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "bd-done", "dd-done", "dd-open"] as const;
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -100,6 +101,8 @@ export interface DailyPage {
   latest(): object | undefined;
   /** One day: the last one that has something, unless it says which. */
   view(day: string, far?: boolean): object;
+  /** The user says that something in a report is over, or that it is not. False: it is not there. */
+  mark(id: string, over: boolean): boolean;
   /** The review of a year, undefined where there is none. */
   year(year: number): object | undefined;
 }
@@ -345,10 +348,12 @@ export class AppSession {
       await this.allowed();
       if (verb === "reopen") return this.open(wish);
       if (verb === "retry") return this.retry();
+      if (verb === "agree-once") return this.agreeOnce(wish.id);
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
@@ -390,6 +395,16 @@ export class AppSession {
   private reply(id: string, said: string): undefined {
     if (said === "") throw new Refused("unknown");
     if (!sessionAsks(this.desk).some((x) => x.id === id && x.calm) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
+    this.done();
+  }
+  /** The one yes to a request that shows whole and has no risk. That it is one is not the app's word. */
+  private async agreeOnce(id: string): Promise<undefined> {
+    if (!this.notices) throw new Refused("unknown"); // for the window on this Mac, where all of it shows
+    if (await locked(this.deps.run)) throw new Refused("failed");
+    const a = sessionAsks(this.desk).find((x) => x.id === id);
+    if (!a) throw new Refused("gone", "Already answered");
+    if (!yesAtOnce(a)) throw new Refused("expired");
+    if (!decide(this.desk, id, "yes", "tab", undefined, this.deps.now())) throw new Refused("gone", "Already answered");
     this.done();
   }
   /** A click on a notification, a button on it, or its settings. */
@@ -871,7 +886,7 @@ export class AppSession {
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : lark.trial(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       chats: this.desks.flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(),
       delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
@@ -879,7 +894,7 @@ export class AppSession {
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}),
-      ...(marks ? { marks: { on: marks.on } } : {}),
+      ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
@@ -977,6 +992,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
   every(PUSH_MS, () => { if (process.ppid !== parent || self() !== began) process.exit(0); push(); });
+  if (!trying) every(60_000, () => keepCurrent());
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
   every(ROSTER_MS, () => greeted && s.lookAtSessions());

@@ -118,6 +118,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 			ui.SidebarItem(pagePeople, icons.Users, t.People)
 			ui.SidebarItem(pageSettings, icons.Settings, t.Settings)
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
+		m.newer()
 		m.status()
 	})
 }

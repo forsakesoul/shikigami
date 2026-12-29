@@ -38,6 +38,9 @@ func (m *Model) Panel(open func(), quit func()) func() {
 					m.panelBody(open)
 				}
 			})
+			ui.Show(func() bool { return m.Glance().Newer != "" }, func() {
+				ui.Box().Style(s.Padding(0, 6, 12, 6), s.NoShrink(true)).Children(m.newer)
+			})
 			line()
 			ui.Row().Style(s.Padding(6, 8), s.NoShrink(true)).Children(func() {
 				button(t.OpenApp, nil, bare, open)

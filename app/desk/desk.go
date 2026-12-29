@@ -126,6 +126,11 @@ type Ask struct {
 	Left bool
 	// Calm: a question without hurry. It is answered with Reply.
 	Calm bool
+	// Once: one yes is enough where all of Text shows. The service decides
+	// that, and again when the yes comes.
+	Once bool
+	// Final is what of it cannot be undone, in the session's words.
+	Final string
 }
 
 // Rule is what a tag does to messages for the people who have it.
@@ -312,6 +317,14 @@ const (
 	Old      Behind = "old"      // and that waits for the user, or failed
 )
 
+// Update is what shikigami found when it last looked for a newer version of
+// itself. It installs one without being asked, unless the user turned that off.
+type Update struct {
+	Latest  string
+	Checked time.Time
+	Failed  bool // several times in a row
+}
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	Version string
@@ -357,6 +370,9 @@ type Snapshot struct {
 	// AI is nil when shikigami is too old to say, and on a phone.
 	AI *AI
 
+	// Update is nil when shikigami is too old to say.
+	Update *Update
+
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
 	// Behind is the app's own finding, not the service's.
@@ -385,10 +401,12 @@ const (
 	Direct   Verb = "direct"
 	Reopen   Verb = "reopen"
 
-	Agree  Verb = "agree"
-	Refuse Verb = "refuse"
-	Later  Verb = "later" // asks again in the morning
-	Reply  Verb = "reply" // answers a Calm one with Text
+	Agree Verb = "agree"
+	// AgreeOnce agrees without a second question to an Ask with Once.
+	AgreeOnce Verb = "agree-once"
+	Refuse    Verb = "refuse"
+	Later     Verb = "later" // asks again in the morning
+	Reply     Verb = "reply" // answers a Calm one with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"
@@ -421,6 +439,10 @@ const (
 	Unpin Verb = "unpin"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
+	// MarkDone says that something in a daily report is over, MarkOpen that it
+	// is not, whatever was found.
+	MarkDone Verb = "dd-done"
+	MarkOpen Verb = "dd-open"
 
 	Unwatch   Verb = "unwatch"   // stops waiting for a mail
 	MailStart Verb = "mailstart" // looks for new mail again

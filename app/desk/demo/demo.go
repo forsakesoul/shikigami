@@ -50,6 +50,7 @@ type Service struct {
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
+	over      map[string]bool // what the user said of a matter in a report
 	n         int
 }
 
@@ -60,7 +61,7 @@ type asked struct {
 
 // New makes one up in a language of words.Tags.
 func New(scene Scene, lang string) *Service {
-	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}}
+	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}, over: map[string]bool{}}
 	d.scene, d.lang = scene, lang
 	return d
 }
@@ -391,7 +392,10 @@ func (d *Service) apply(a desk.Action) error {
 		x := s.Asks[i]
 		x.CanLater, x.Later = false, time.Date(y, mo, day+1, 9, 0, 0, 0, d.Now().Location())
 		s.Asks = append(slices.Delete(s.Asks, i, i+1), x)
-	case desk.Agree, desk.Refuse, desk.Reply:
+	case desk.AgreeOnce, desk.Agree, desk.Refuse, desk.Reply:
+		if a.Do == desk.AgreeOnce && !slices.ContainsFunc(s.Asks, func(x desk.Ask) bool { return x.ID == a.ID && x.Once }) {
+			return errGone
+		}
 		n := len(s.Asks)
 		s.Asks = slices.DeleteFunc(s.Asks, func(x desk.Ask) bool { return x.ID == a.ID })
 		if len(s.Asks) == n {
@@ -409,6 +413,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Board) == n {
 			return errGone
 		}
+	case desk.MarkDone, desk.MarkOpen:
+		d.over[a.ID] = a.Do == desk.MarkDone
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DateUndo:

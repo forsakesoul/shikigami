@@ -46,6 +46,22 @@ type Handled struct {
 	Session, SessionName string
 	Life                 bool
 	Again                bool // it began on another day
+	Fate
+}
+
+// Fate is what became of something since the report was made. State is as of
+// now; the rest of it is as it was told that day.
+type Fate struct {
+	// Key is what MarkDone and MarkOpen take, empty from an old shikigami.
+	Key string
+	// Ended is when it was over, zero where the report said so itself, and
+	// EndedDay the day that belongs to. EndedBy is where that shows: user,
+	// session, board, chat, report or answer. EndedFrom names it.
+	Ended                                  time.Time
+	EndedDay, EndedBy, EndedFrom, EndedWhy string
+	// Quiet: nothing was heard of it for days, Last was the last time.
+	Quiet bool
+	Last  time.Time
 }
 
 // Decided is what the user said to a request. How is yes, no or words.
@@ -60,6 +76,8 @@ type Decided struct {
 type Unfinished struct {
 	Text, Waits, Session, Name string
 	Since                      time.Time
+	State                      string // done once it is over
+	Fate
 }
 
 // Year is the review of a year, counted and not written by an AI.

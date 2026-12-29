@@ -44,7 +44,7 @@ func TestNoticesDenied(t *testing.T) {
 		b := open(t, demo.Normal, page)
 		asked := 0
 		b.m.AllowNotices = func() { asked++ }
-		b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Allowed = false; s.Notify = &n })
+		b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Allowed, n.Decide = false, desk.Banner; s.Notify = &n })
 		b.settle()
 		b.has(b.m.T.Notify.Denied)
 		b.click(b.m.T.Notify.Allow)
@@ -92,7 +92,14 @@ func TestNoticeShots(t *testing.T) {
 		b.tt = ui.NewTester(b.m.Main, x.w, x.h)
 		b.tt.SetDark(x.dark)
 		b.settle()
-		b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Allowed = !x.denied; s.Notify = &n })
+		b.alter(func(s *desk.Snapshot) {
+			n := *s.Notify
+			n.Allowed = !x.denied
+			if x.denied {
+				n.Decide = desk.Banner
+			}
+			s.Notify = &n
+		})
 		f, err := os.Create(filepath.Join(dir, x.name+".png"))
 		if err != nil {
 			t.Fatal(err)

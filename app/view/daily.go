@@ -169,6 +169,7 @@ func (m *Model) report(x dayView) {
 	done := func(k desk.Handled) bool { return k.State == "done" }
 	m.byWhom(t.Done, of(func(k desk.Handled) bool { return done(k) && !k.Life && k.Name != "" }), x)
 	m.unfinished(of(func(k desk.Handled) bool { return !done(k) && !k.Life && k.Name != "" }), x)
+	m.sinceDone(x)
 	if len(x.Decided) > 0 {
 		section(t.Decided, func() {
 			for i, k := range x.Decided {
@@ -187,7 +188,14 @@ func (m *Model) report(x dayView) {
 				}
 				ui.Row().Style(row, s.Align(s.Start), s.Padding(8, 16)).Children(func() {
 					glyph(icons.SquareTerminal, toneAccent, 32)
-					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() { m.matter(k, x.Day, nil) })
+					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						var tail func()
+						if k.State != "done" {
+							tail = func() { m.whom(k.Waits, k.Fate) }
+						}
+						m.matter(k, x.Day, tail)
+					})
+					m.finish(k.State, k.Fate, k.Title)
 				})
 			}
 		})
@@ -441,7 +449,14 @@ func (m *Model) byWhom(title string, all []desk.Handled, x dayView) {
 						ui.Text(n).Style(small, s.NoWrap(true), s.NoShrink(true))
 					})
 					for _, k := range list {
-						m.matter(k, x.Day, nil)
+						if k.State == "done" {
+							m.matter(k, x.Day, nil)
+							continue
+						}
+						ui.Row().Style(s.Align(s.Start), s.Gap(10)).Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() { m.matter(k, x.Day, func() { m.whom(k.Waits, k.Fate) }) })
+							m.finish(k.State, k.Fate, k.Title)
+						})
 					}
 				})
 			})
@@ -473,7 +488,7 @@ func (m *Model) matter(k desk.Handled, day string, tail func()) {
 			return next
 		})
 	}).Style(s.Gap(9), s.Padding(6, 8), s.Margin(0, -8), s.Radius(8), s.Align(s.Start), s.Justify(s.Start), s.Hover(s.Background(quiet))).Children(func() {
-		if k.Name != "" && (k.State == "done" || tail == nil) {
+		if k.State == "done" || k.Name != "" && tail == nil {
 			icon, ink := icons.Check, green
 			if k.State != "done" {
 				icon, ink = icons.Hourglass, amber
@@ -484,6 +499,9 @@ func (m *Model) matter(k desk.Handled, day string, tail func()) {
 			ui.Text(k.Title).Style(normal)
 			if k.Outcome != "" {
 				ui.Text(k.Outcome).Style(small)
+			}
+			if after := m.endedOn(k.Fate); after != "" {
+				ui.Text(after).Style(small, s.TextColor(green))
 			}
 		})
 		if tail != nil {
@@ -522,8 +540,23 @@ func (m *Model) origin(k desk.Handled) {
 	if x := dotted(by, sent); x != "" {
 		about = append(about, x)
 	}
+	switch by := t.EndedBy[k.EndedBy]; {
+	case !k.Ended.IsZero() && by != nil:
+		about = append(about, t.Basis(dotted(by(k.EndedFrom), k.EndedWhy)))
+	case k.Quiet:
+		waits := ""
+		if k.Waits != "" {
+			waits = t.Waits(k.Waits)
+		}
+		about = append(about, dotted(waits, t.LastHeard(words.DateOf(m.T.Locale, k.Last.Local()))))
+	}
 	ui.Row().Style(s.Margin(2, 0, 8, 0), s.Padding(10, 12), s.Gap(8), s.Radius(9), s.Background(quiet), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		ui.Text(strings.Join(about, "\n")).Style(small, s.LineHeight(1.65), s.Grow(1), s.Basis(180), s.MinWidth(0)).Selectable()
+		if mine := k.Key != "" && !m.day.Peek().Old; mine && k.State != "done" {
+			button(t.Finish, icons.Check, plain, func() { m.Do(desk.Action{Do: desk.MarkDone, ID: k.Key, Name: k.Title}) }).Disabled(m.locked)
+		} else if mine && !k.Ended.IsZero() {
+			button(t.NotYet, icons.RotateCcw, plain, func() { m.Do(desk.Action{Do: desk.MarkOpen, ID: k.Key, Name: k.Title}) }).Disabled(m.locked)
+		}
 		if onPhone {
 			return
 		}
@@ -536,21 +569,62 @@ func (m *Model) origin(k desk.Handled) {
 	})
 }
 
-func (m *Model) unfinished(all []desk.Handled, x dayView) {
+// endedOn says when something was over that was not at the end of its day.
+func (m *Model) endedOn(k desk.Fate) string {
 	t := m.T.Daily
-	if len(all)+len(x.Open) == 0 {
+	if k.Ended.IsZero() {
+		return ""
+	}
+	day := words.DateOf(m.T.Locale, dateOf(k.EndedDay))
+	if k.EndedBy == "answer" {
+		return t.Answered(day)
+	}
+	return t.EndedOn(day)
+}
+
+// whom says how something stands that is not over.
+func (m *Model) whom(who string, k desk.Fate) {
+	t := m.T.Daily
+	switch {
+	case who == "me":
+		pill(t.WaitsYou, toneAccent)
+	case k.Quiet:
+		pill(t.NoNews, toneQuiet)
+	case who == "":
+		pill(t.Going, toneQuiet)
+	default:
+		pill(t.Waits(who), toneWait).Style(s.MaxWidth(200))
+	}
+}
+
+// finish is the button that says that it is over.
+func (m *Model) finish(state string, k desk.Fate, name string) {
+	if state == "done" || k.Key == "" || m.day.Peek().Old {
 		return
 	}
-	whom := func(who string) {
-		switch who {
-		case "":
-			pill(t.Going, toneQuiet)
-		case "me":
-			pill(t.WaitsYou, toneAccent)
-		default:
-			pill(t.Waits(who), toneWait).Style(s.MaxWidth(200))
-		}
+	label := m.T.Daily.Finish
+	b := iconButton(icons.Check, label+" "+name, func() { m.Do(desk.Action{Do: desk.MarkDone, ID: k.Key, Name: name}) }).Tooltip(label).Disabled(m.locked)
+	if onPhone {
+		b.Style(s.Width(40), s.Height(40))
 	}
+}
+
+func (m *Model) unfinished(all []desk.Handled, x dayView) {
+	t := m.T.Daily
+	open := slices.DeleteFunc(slices.Clone(x.Open), func(k desk.Unfinished) bool { return k.State == "done" })
+	if len(all)+len(open) == 0 {
+		return
+	}
+	// What nobody hears of any more comes last.
+	slices.SortStableFunc(all, func(a, b desk.Handled) int {
+		switch {
+		case a.Quiet == b.Quiet:
+			return 0
+		case a.Quiet:
+			return 1
+		}
+		return -1
+	})
 	section(t.Open, func() {
 		for i, k := range all {
 			if i > 0 {
@@ -559,11 +633,12 @@ func (m *Model) unfinished(all []desk.Handled, x dayView) {
 			ui.Row().Style(row, s.Align(s.Start), s.Padding(8, 16)).Children(func() {
 				m.whose(k)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					m.matter(k, x.Day, func() { whom(k.Waits) })
+					m.matter(k, x.Day, func() { m.whom(k.Waits, k.Fate) })
 				})
+				m.finish(k.State, k.Fate, k.Title)
 			})
 		}
-		for i, k := range x.Open {
+		for i, k := range open {
 			if i+len(all) > 0 {
 				line()
 			}
@@ -575,7 +650,36 @@ func (m *Model) unfinished(all []desk.Handled, x dayView) {
 						ui.Text(k.Name).Style(small, oneLine)
 					}
 				})
-				whom(k.Waits)
+				m.whom(k.Waits, k.Fate)
+				// The others are answered where they were asked.
+				if strings.HasPrefix(k.Key, "b:") {
+					m.finish(k.State, k.Fate, k.Text)
+				}
+			})
+		}
+	})
+}
+
+// sinceDone are the items beside the matters that are over by now.
+func (m *Model) sinceDone(x dayView) {
+	over := slices.DeleteFunc(slices.Clone(x.Open), func(k desk.Unfinished) bool { return k.State != "done" })
+	if len(over) == 0 {
+		return
+	}
+	section(m.T.Daily.Closed, func() {
+		for i, k := range over {
+			if i > 0 {
+				line()
+			}
+			ui.Row().Style(row).Children(func() {
+				glyph(icons.Check, toneGood, 32)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(k.Text).Style(normal)
+					ui.Text(dotted(m.endedOn(k.Fate), k.Name)).Style(small, oneLine)
+				})
+				if strings.HasPrefix(k.Key, "b:") && !x.Old {
+					button(m.T.Daily.NotYet, nil, plain, func() { m.Do(desk.Action{Do: desk.MarkOpen, ID: k.Key, Name: k.Text}) }).Disabled(m.locked)
+				}
 			})
 		}
 	})
@@ -634,6 +738,11 @@ func (m *Model) asText(x desk.Daily) string {
 		text += k.Title
 		if k.Outcome != "" {
 			text += " · " + k.Outcome
+		}
+		if after := m.endedOn(k.Fate); after != "" {
+			text += " · " + after
+		} else if k.State != "done" && k.Quiet {
+			text += " · " + t.NoNews
 		}
 		switch {
 		case k.State != "done" && k.Name != "":

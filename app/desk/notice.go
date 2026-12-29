@@ -14,6 +14,8 @@ type Notice struct {
 	Group   string
 	// Image is a file of Net.Faces.
 	Image string
+	// Island: it belongs on the island, if there is one now.
+	Island bool
 }
 
 // Where is what a click on a notification leads to: a page, and there perhaps a
@@ -24,9 +26,10 @@ type Where struct{ Page, Ask string }
 type How string
 
 const (
-	Banner How = "banner"
-	List   How = "list"
-	Never  How = "off"
+	OnIsland How = "island" // at the top of the screen, until it is settled
+	Banner   How = "banner"
+	List     How = "list"
+	Never    How = "off"
 )
 
 // Notify is what the user chose about notifications.

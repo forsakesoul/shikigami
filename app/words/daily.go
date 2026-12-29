@@ -22,6 +22,10 @@ type Daily struct {
 	About, Copy, Copied              string
 	Old, NotKept, NotKeptSub, Failed string
 	Earlier, Later                   string
+	// What became of it since: when it ended, and what shows it.
+	Finish, NotYet, NoNews, Finished, NotFinished, Closed string
+	EndedOn, Answered, Basis, LastHeard                   func(string) string
+	EndedBy                                               map[string]func(from string) string
 	// First is the day a week begins with.
 	First time.Weekday
 }
@@ -57,6 +61,11 @@ var dailyZh = Daily{
 	Since: func(day string) string { return "记录从 " + day + "开始" },
 	About: "数字是从代发、值班和会话记录里数的。内容由 AI 归纳，可能有错，点开能看到出处。", Copy: "复制成文字", Copied: "已复制",
 	Old: "连不上 Mac，这是手机里存着的", NotKept: "这天没存在手机里", NotKeptSub: "连上 Mac 以后就能看", Failed: "日报没读出来", Earlier: "上个月", Later: "下个月", First: time.Monday,
+	Finish: "标成做完", Closed: "后来了结的", NotYet: "其实没完", NoNews: "没有下文", Finished: "标成做完了", NotFinished: "放回没完的里面了",
+	EndedOn: func(day string) string { return day + "做完了" }, Answered: func(day string) string { return day + "答复了" },
+	Basis: func(x string) string { return "依据：" + x }, LastHeard: func(day string) string { return day + "以后没有动静" },
+	EndedBy: map[string]func(string) string{"user": fixed("你标的"), "session": func(x string) string { return "会话「" + x + "」说做完了" }, "board": fixed("「手上的事」里已划掉"),
+		"chat": func(x string) string { return "「" + x + "」的聊天" }, "report": fixed("后来的日报"), "answer": fixed("你答复了")},
 }
 
 var dailyEn = Daily{
@@ -76,6 +85,11 @@ var dailyEn = Daily{
 	Since: func(day string) string { return "On record since " + day },
 	About: "The numbers are counted from what was sent, asked and worked on. The rest is an AI's summary and can be wrong; open a line to see where it is from.", Copy: "Copy as text", Copied: "Copied",
 	Old: "The Mac cannot be reached. This is kept on the phone", NotKept: "This day is not on the phone", NotKeptSub: "It shows once the Mac can be reached", Failed: "The report could not be read", Earlier: "Previous month", Later: "Next month", First: time.Sunday,
+	Finish: "Mark as done", Closed: "Settled since", NotYet: "Not done after all", NoNews: "No news since", Finished: "Marked as done", NotFinished: "Open again",
+	EndedOn: func(day string) string { return "Done " + day }, Answered: func(day string) string { return "Answered " + day },
+	Basis: func(x string) string { return "Shown by: " + x }, LastHeard: func(day string) string { return "Nothing heard since " + day },
+	EndedBy: map[string]func(string) string{"user": fixed("you marked it"), "session": func(x string) string { return "the session " + x + " says it is done" }, "board": fixed("ticked off under In hand"),
+		"chat": func(x string) string { return "the chat " + x }, "report": fixed("a later report"), "answer": fixed("you answered")},
 }
 
 var dailyJa = Daily{
@@ -95,6 +109,11 @@ var dailyJa = Daily{
 	Since: func(day string) string { return "記録は " + day + " から" },
 	About: "数字は送信、当番、セッションの記録から数えています。内容は AI のまとめで、誤りがあるかもしれません。開くと出どころが分かります。", Copy: "テキストでコピー", Copied: "コピーしました",
 	Old: "Mac につながりません。スマホに残っている分です", NotKept: "この日はスマホに残っていません", NotKeptSub: "Mac につながると見られます", Failed: "日報を読めませんでした", Earlier: "前の月", Later: "次の月", First: time.Sunday,
+	Finish: "完了にする", Closed: "その後に片付いたこと", NotYet: "まだ終わっていない", NoNews: "その後の動きなし", Finished: "完了にしました", NotFinished: "未完了に戻しました",
+	EndedOn: func(day string) string { return day + " に完了" }, Answered: func(day string) string { return day + " に回答" },
+	Basis: func(x string) string { return "根拠：" + x }, LastHeard: func(day string) string { return day + " 以降、動きがありません" },
+	EndedBy: map[string]func(string) string{"user": fixed("あなたが完了にしました"), "session": func(x string) string { return "セッション「" + x + "」が完了と報告" }, "board": fixed("「進行中の件」で完了済み"),
+		"chat": func(x string) string { return "「" + x + "」のチャット" }, "report": fixed("後日の日報"), "answer": fixed("あなたが回答しました")},
 }
 
 var dailyEs = Daily{
@@ -114,6 +133,11 @@ var dailyEs = Daily{
 	Since: func(day string) string { return "Hay registro desde el " + day },
 	About: "Los números salen de lo enviado, lo consultado y lo trabajado. El resto lo resume una IA y puede fallar; abre una línea para ver de dónde sale.", Copy: "Copiar como texto", Copied: "Copiado",
 	Old: "No se llega al Mac. Esto es lo guardado en el teléfono", NotKept: "Este día no está en el teléfono", NotKeptSub: "Se verá cuando se llegue al Mac", Failed: "No se pudo leer el informe", Earlier: "Mes anterior", Later: "Mes siguiente", First: time.Monday,
+	Finish: "Marcar como hecho", Closed: "Resuelto después", NotYet: "Aún no está hecho", NoNews: "Sin novedades", Finished: "Marcado como hecho", NotFinished: "Vuelve a estar pendiente",
+	EndedOn: func(day string) string { return "Hecho el " + day }, Answered: func(day string) string { return "Respondido el " + day },
+	Basis: func(x string) string { return "Según: " + x }, LastHeard: func(day string) string { return "Sin noticias desde el " + day },
+	EndedBy: map[string]func(string) string{"user": fixed("lo marcaste tú"), "session": func(x string) string { return "la sesión " + x + " dice que está hecho" }, "board": fixed("tachado en «Entre manos»"),
+		"chat": func(x string) string { return "el chat " + x }, "report": fixed("un informe posterior"), "answer": fixed("respondiste tú")},
 }
 
 // Clock is the time here in hours and minutes.

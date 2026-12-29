@@ -24,8 +24,8 @@ func (c *Client) shows(t *testing.T, ok func(desk.Snapshot) bool) {
 }
 
 func TestOlder(t *testing.T) {
-	for v, want := range map[string]bool{"0.53.9": true, "v0.9.0": true, "0.70.99": true, Wants: false, "0.100.0": false, "1.0.0": false, "zh": false, "": false, "0.70": false} {
-		if older(v, "0.71.0") != want {
+	for v, want := range map[string]bool{"0.53.9": true, "v0.9.0": true, "0.70.99": true, "0.71.0": false, "0.100.0": false, "1.0.0": false, "zh": false, "": false, "0.70": false} {
+		if desk.Older(v, "0.71.0") != want {
 			t.Error(v)
 		}
 	}
@@ -68,6 +68,38 @@ func TestBehindOnce(t *testing.T) {
 	}
 }
 
+// The user's click runs shikigami's own upgrade. That another one is under way
+// is no failure.
+func TestUpdate(t *testing.T) {
+	dir := t.TempDir()
+	c := New()
+	for code, ok := range map[string]bool{"0": true, "75": true, "2": false} {
+		c.Locate = func() (Command, error) {
+			return Command{Args: []string{"/bin/sh", "-c", `echo "$0" >` + dir + `/did; exit ` + code}}, nil
+		}
+		if err := c.Update(within(t)); (err == nil) != ok {
+			t.Errorf("exit %s: %v", code, err)
+		}
+		if b, _ := os.ReadFile(dir + "/did"); string(b) != "upgrade\n" {
+			t.Errorf("ran %q", b)
+		}
+	}
+}
+
+func TestHome(t *testing.T) {
+	c := New()
+	c.Locate = func() (Command, error) {
+		return Command{Env: []string{"SHIKIGAMI_HOME=/a", "SHIKIGAMI_HOME=/b"}}, nil
+	}
+	if got := c.Home(); got != "/b" {
+		t.Error(got)
+	}
+	c.Locate = func() (Command, error) { return Command{Env: []string{"PATH=/bin"}}, nil }
+	if home, _ := os.UserHomeDir(); c.Home() != home+"/.shikigami" {
+		t.Error(c.Home())
+	}
+}
+
 // Wants follows what the changelog says that the app needs.
 func TestWants(t *testing.T) {
 	b, err := os.ReadFile("../../CHANGELOG.md")
@@ -76,7 +108,7 @@ func TestWants(t *testing.T) {
 	}
 	needs := "0.0.0"
 	for _, m := range regexp.MustCompile(`Needs shikigami (\d+\.\d+\.\d+)`).FindAllStringSubmatch(string(b), -1) {
-		if older(needs, m[1]) {
+		if desk.Older(needs, m[1]) {
 			needs = m[1]
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
@@ -67,6 +69,66 @@ func (k memoryDays) Load(day string) (desk.Daily, bool) {
 }
 func (k memoryDays) Save(x desk.Daily) { k[x.Day] = x }
 func (k memoryDays) Clear()            { clear(k) }
+
+// What ended later says so and since when, the user can say it as well, and take
+// it back. The same on a phone.
+func TestDailyEnds(t *testing.T) {
+	for _, far := range []bool{false, true} {
+		b := (*bench)(nil)
+		if far {
+			r := Remote{Forget: func() error { return nil }, Changed: func() {}, Mac: func() string { return "Studio" }}
+			b = phone(t, demo.Normal, pageHome, "zh-Hans", r)
+			b.tt = ui.NewTester(func() { b.m.Phone(r) }, 390, 2600) // all of it, without scrolling
+			b.settle()
+			b.click("日报")
+		} else {
+			b = open(t, demo.Normal, pageDaily)
+		}
+		w := b.m.T.Daily
+		text := func() string { return strings.Join(b.tt.Texts(), "\n") }
+		find := func(title string) desk.Handled {
+			for _, k := range b.m.day.Peek().Matters {
+				if k.Title == title {
+					return k
+				}
+			}
+			t.Fatal("no " + title)
+			return desk.Handled{}
+		}
+		if k := find("图片压缩选型"); k.Ended.IsZero() || !strings.Contains(text(), b.m.endedOn(k.Fate)) {
+			t.Errorf("does not say when it ended: %q", text())
+		}
+		b.click(w.Finish + " 第 3 笔流水的单号")
+		if k := find("第 3 笔流水的单号"); k.State != "done" || k.EndedBy != "user" || strings.Contains(text(), "等 供应商对接") {
+			t.Fatalf("still open: %+v %q", k, text())
+		}
+		b.click("第 3 笔流水的单号")
+		if !strings.Contains(text(), w.Basis("你标的")) {
+			t.Errorf("does not say why: %q", text())
+		}
+		b.click(w.NotYet)
+		if k := find("第 3 笔流水的单号"); k.State == "done" || !strings.Contains(text(), "等 供应商对接") {
+			t.Errorf("not taken back: %+v", k)
+		}
+	}
+}
+
+// What nobody has heard of for days says that, and not that it waits.
+func TestDailyQuiet(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	for day, n := range b.m.day.Peek().Days {
+		if n == 6 {
+			b.m.readDay(day)
+			b.settle()
+		}
+	}
+	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, b.m.T.Daily.NoNews) || strings.Contains(s, "等 供应商对接") {
+		t.Errorf("%q", s)
+	}
+	if s := b.m.asText(b.m.day.Peek().Daily); !strings.Contains(s, b.m.T.Daily.NoNews) {
+		t.Error(s)
+	}
+}
 
 // Without the Mac the phone shows what it looked at, and says so.
 func TestDailyWithoutTheMac(t *testing.T) {

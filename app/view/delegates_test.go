@@ -22,7 +22,7 @@ func TestScopeOf(t *testing.T) {
 // matters take one of their own.
 func TestDelegates(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
-	if n := b.m.Glance().Asks; n != 2 {
+	if n := b.m.Glance().Asks; n != 3 {
 		t.Errorf("%d requests wait for the user: one is put to somebody else", n)
 	}
 	b.click(b.m.T.LookAt)

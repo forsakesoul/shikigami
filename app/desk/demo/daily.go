@@ -140,6 +140,21 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 		case 9:
 			m.App, m.Life = desk.WeChat, true
 		}
+		m.Key = m.ID
+		switch { // two that were not over that day
+		case i == 8 && n == 1:
+			m.Ended, m.EndedBy, m.EndedFrom, m.EndedWhy = d.Now().Add(-time.Hour), "session", m.SessionName, m.Outcome
+		case i == 6 && n > 3:
+			m.Quiet, m.Last = true, m.To
+		}
+		if over, said := d.over[m.Key]; said && over {
+			m.State, m.Quiet, m.Ended, m.EndedBy, m.EndedFrom, m.EndedWhy = "done", false, d.Now(), "user", "", ""
+		} else if said {
+			m.State, m.Quiet, m.Ended, m.EndedBy = "open", false, time.Time{}, ""
+		}
+		if !m.Ended.IsZero() {
+			m.EndedDay = m.Ended.Add(-4 * time.Hour).Format(time.DateOnly)
+		}
 		x.Matters = append(x.Matters, m)
 	}
 	x.Ready, x.Made = true, clock(28, 6)

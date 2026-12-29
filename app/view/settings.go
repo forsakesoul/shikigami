@@ -82,6 +82,9 @@ func (m *Model) settings() {
 			section(t.Dates.Title, func() { setting(t.Dates.Switch, m.datesSub, m.datesSwitch) })
 		})
 		m.lookSection()
+		if m.Updater != nil {
+			m.updateSection()
+		}
 		m.aboutSection()
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))
@@ -147,15 +150,14 @@ func (m *Model) aboutSection() {
 				ui.Text(value).Style(normal, digits, s.TextColor(s.Palette.TextMuted)).Selectable()
 			})
 		}
-		if m.Update != nil {
-			setting(t.AppVersion, m.AppVersion, func() { button(t.CheckUpdates, nil, plain, m.Update) })
-			line()
-		} else if m.AppVersion != "" {
-			fact(t.AppVersion, func() string { return m.AppVersion })
+		if m.Updater == nil {
+			if m.AppVersion != "" {
+				fact(t.AppVersion, func() string { return m.AppVersion })
+				line()
+			}
+			fact(t.Version, func() string { return at().Version })
 			line()
 		}
-		fact(t.Version, func() string { return at().Version })
-		line()
 		fact(t.Running, func() string {
 			if at().Started.IsZero() {
 				return "—"
