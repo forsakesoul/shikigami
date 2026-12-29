@@ -313,8 +313,7 @@ test("another account drops the App-Level Token of the one before", async () => 
 test("an app whose events do not come: found by looking anyway, said, and read by the clock from then on", async () => {
   setSystemTime();
   slack.add("hi Ann", ME, DM, {}, false);
-  await live(USER_TOKEN + " " + APP_TOKEN);
-  await desk.command("take back Ann");
+  await connect(USER_TOKEN + " " + APP_TOKEN);
   await desk.command("cover all slack");
   desk.setTrial(false);
   await desk.round(main);

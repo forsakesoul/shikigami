@@ -346,7 +346,7 @@ func (c *Client) tell(failed error) {
 }
 
 func (c *Client) greeting(lang string) map[string]any {
-	m := map[string]any{"do": "hello", "protocol": protocol, "people": true}
+	m := map[string]any{"do": "hello", "protocol": protocol, "people": true, "apps": desk.Apps}
 	if c.Pairing != nil {
 		m["phones"] = true
 	}
@@ -634,6 +634,30 @@ func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err err
 		err = json.Unmarshal(got.OK, &n)
 	}
 	return n, err
+}
+
+func (c *Client) Where(ctx context.Context, app desk.App) (p desk.Place, err error) {
+	err = c.join(ctx, map[string]any{"step": "where", "app": app}, &p)
+	return p, err
+}
+
+func (c *Client) Join(ctx context.Context, app desk.App, field, key string) (j desk.Joined, err error) {
+	err = c.join(ctx, map[string]any{"step": "connect", "app": app, "field": field, "key": key}, &j)
+	return j, err
+}
+
+func (c *Client) Part(ctx context.Context, app desk.App) (j desk.Joined, err error) {
+	err = c.join(ctx, map[string]any{"step": "disconnect", "app": app}, &j)
+	return j, err
+}
+
+func (c *Client) join(ctx context.Context, m map[string]any, to any) error {
+	m["do"] = "join"
+	got, err := c.call(ctx, m)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(got.OK, to)
 }
 
 // install puts shikigami on this Mac if there is none, and has it started.

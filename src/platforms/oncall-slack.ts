@@ -271,9 +271,10 @@ export class SlackApi extends TalkApi {
   protected override get unfinished(): boolean { return this.queue.length > 0; }
   protected async wroteIn(from: number, _until: number, since: number): Promise<Target[]> {
     const out = new Map<string, Target>();
-    const add = async (chat: string, user?: string) => {
+    // What is found late counts from when it was written, not from this look.
+    const add = async (chat: string, start: number, user?: string) => {
       const im = user ? { chat, user, updated: 0 } : (await this.direct()).find((x) => x.chat === chat);
-      if (im) for (const t of await this.target(im, since)) out.set(chat, t);
+      if (im) for (const t of await this.target(im, Math.max(this.began(), Math.min(since, start)))) out.set(chat, t);
     };
     // Without a line that held since the last look at all of them, every chat is asked, some at a time. With one, now and then.
     if (this.queue.length === 0 && !(this.swept > 0 && this.ears?.unbroken(this.swept) && this.now() - this.swept < SWEEP_MS)) {
@@ -287,10 +288,10 @@ export class SlackApi extends TalkApi {
       this.queue.shift();
       const last = isObject(c) && isObject(c.latest) ? c.latest : {};
       this.compare(im.chat, last);
-      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, im.user);
+      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, this.floor, im.user);
       if (this.queue.length === 0) this.swept = this.queued;
     }
-    for (const [chat, at] of this.arrived) if (at >= from) await add(chat);
+    for (const [chat, at] of this.arrived) if (at >= from) await add(chat, from);
     return [...out.values()];
   }
   async recent(scope: Target["scope"]): Promise<Target[]> {
