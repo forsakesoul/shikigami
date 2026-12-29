@@ -15,6 +15,9 @@ import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { agrees, card, endOwn, leaveNow, ownLeave, ownRound, ownSaid, plan, type Plan } from "../src/platforms/lark/own-leave.ts";
 import { leave } from "../src/platforms/lark/own-leave-cli.ts";
+import { changeMind, leaveView, welcome } from "../src/platforms/lark/leave-back.ts";
+import { note as noteStep, setFree } from "../src/platforms/lark/oncall-mandate.ts";
+import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -231,4 +234,65 @@ test("a session only suggests, with names from Lark, and hears the answer", asyn
   await run("off");
   expect(ownLeave(desk)).toBeUndefined();
   for (const bad of [["on"], ["suggest", "soon", "later"], ["suggest", "2027-01-05", "2026-12-30"], ["suggest", "2026-12-29", "2027-01-05", "--all"], ["suggest", "2026-12-29", "2027-01-05", "--all", ME], ["suggest", "2026-12-29", "2027-01-05", "--all", "ou_nobody"], ["off"]]) await expect(run(...bad)).rejects.toThrow();
+});
+
+/** Somebody named on the card answered. */
+const answered = (id: string, state: "yes" | "no" | "words", at: number, more: Partial<Ask> = {}) => desk.set("ask:" + id, { id, owner: S, text: "Shall we use layout " + id + "?", at: at - HOUR, state, decided: at, told: true, by: { who: "delegate", id: GU, name: "顾言" }, to: { key: "project:星图", scope: PLAN.rules[0]!.scope, people: PLAN.rules[0]!.people, set: NOW, posts: [], closed: true }, ...more } satisfies Ask);
+test("back: what others decided and the sessions did stays for a month, and only what has not begun can be changed", async () => {
+  setFree(desk, true);
+  noteStep(desk, S, "before the leave", "undo it", undefined, NOW - HOUR);
+  await start({ ...PLAN, to: "2027-01-25" });
+  expect(leaveView(desk, "zh")).toMatchObject({ on: true, rules: ["项目「星图」：问 顾言", "项目「对账」：等你回来"] });
+  answered("a1", "words", day(30), { words: "A", begun: day(30, 13) });
+  answered("a2", "yes", day(31)); answered("a3", "no", day(32));
+  setSystemTime(day(30)); noteStep(desk, S, "restarted the test server", "start the old one", undefined, day(30));
+  setSystemTime(day(56)); await pollAsks(desk); noteStep(desk, S, "changed the footer", "change it back", undefined, day(56)); // four weeks on
+  setSystemTime(day(57, 0, 1)); await ownRound(desk, () => []);
+  told.length = 0;
+  await welcome(desk);
+  expect(told).toEqual([]); // not at midnight
+  setSystemTime(day(57, 9, 1)); await welcome(desk); await welcome(desk);
+  expect(told).toHaveLength(1);
+  expect(told[0]).toContain("休假结束了");
+  expect(told[0]).not.toContain("layout"); // not what it was about
+  const v = leaveView(desk, "zh")!;
+  expect(v.on).toBeFalse();
+  expect(v.decided.map((d) => [d.id, d.answer, d.begun, d.change])).toEqual([["a1", "words", true, false], ["a2", "yes", false, true], ["a3", "no", false, false]]);
+  expect(v.did.map((d) => d.text)).toEqual(["restarted the test server", "changed the footer"]);
+  for (const id of ["a1", "a3", "nope"]) expect(changeMind(desk, id)).toBeFalse();
+  woken.length = 0;
+  const b = screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map() }).buttons.flatMap((x) => (x.target.kind === "act" && x.target.act.do === "mind" ? [x.target.act] : []));
+  expect(b).toEqual([{ do: "mind", id: "a2" }]);
+  await perform(desk, b[0]!, undefined);
+  await pollAsks(desk);
+  expect(stored("a2")).toMatchObject({ state: "no", via: "tab", by: { who: "user" } });
+  expect(woken.some((x) => x.includes("a2") && x.includes("不同意"))).toBeTrue();
+  expect(leaveView(desk, "zh")!.decided.map((d) => d.id)).toEqual(["a1", "a3"]);
+  setSystemTime(day(57 + 31)); await pollAsks(desk);
+  expect(leaveView(desk, "zh")).toBeUndefined();
+  expect(desk.get("ask:a1")).toBeUndefined();
+});
+test("the app gets the same, ends the leave and puts the page away; an app that may not act does neither", async () => {
+  const deps: Deps = { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => true, sessions: () => undefined as never };
+  const s = new AppSession(desk, deps), act = (what: string, more: object = {}) => s.handle(JSON.stringify({ id: 1, do: "act", act: { do: what, ...more } })) as Promise<any>, now = () => (s.state() as any).leave;
+  desk.set("heartbeat", Date.now()); desk.set("lastPoll", Date.now());
+  expect(now()).toBeUndefined();
+  await start();
+  expect(now()).toMatchObject({ on: true, rules: ["项目「星图」：问 顾言", "项目「对账」：等你回来"] });
+  answered("a2", "yes", NOW);
+  deps.mayAct = async () => false;
+  for (const x of ["leave-end", "leave-mind", "leave-seen"]) expect(await act(x, { id: "a2" })).toMatchObject({ error: "readonly" });
+  deps.mayAct = async () => true;
+  expect(await act("leave-end")).toEqual({ id: 1, ok: {} });
+  told.length = 0; setSystemTime(day(30, 9, 5)); await welcome(desk);
+  expect(told).toEqual([]); // the user ended it and knows
+  expect(now()).toMatchObject({ on: false, decided: [{ id: "a2", change: true }] });
+  await act("leave-seen");
+  expect(now()).toBeUndefined();
+});
+test("a leave that never began leaves no page", async () => {
+  await start({ ...PLAN, from: "2027-01-02" });
+  endOwn(desk);
+  expect(leaveView(desk, "zh")).toBeUndefined();
+  expect(desk.get("leave-back")).toBeUndefined();
 });

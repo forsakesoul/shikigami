@@ -13,7 +13,7 @@ import { textHash } from "./sent-log.ts";
 import { postponed } from "./oncall-later.ts";
 import { alive, asleep, choice, gist, noticeOf, plain, raise, reached, startApp, tell, toSelf } from "./notify.ts";
 import { delegateWords, isGrave, keyOf, ONLY, settings, still, widenTo, type Asked, type By, type Widen } from "./oncall-delegate.ts";
-import { agrees, card, check, leaveEnded, leaveNow, nextTen, setOwn, setText, ten, words as leaveWords, type Plan } from "./own-leave.ts";
+import { agrees, card, check, keptSince, leaveEnded, leaveNow, nextTen, setOwn, setText, ten, words as leaveWords, type Plan } from "./own-leave.ts";
 import { active, digest, end, freeWords, grant, isFree, isStop, mandateWords, setFree } from "./oncall-mandate.ts";
 
 export { asleep, tell };
@@ -425,11 +425,11 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
 
 const past = (a: Ask) => ({ state: a.state, words: a.words, by: a.by, decided: a.decided });
 /** The user's word after a delegate's: it counts from now on, and the session hears of it. */
-export function overrule(desk: Desk, id: string, state: "yes" | "no" | "words", me: string, said?: string, at = Date.now()): boolean {
+export function overrule(desk: Desk, id: string, state: "yes" | "no" | "words", me: string, said?: string, at = Date.now(), via: "lark" | "tab" = "lark"): boolean {
   return desk.db.transaction(() => {
     const a = desk.get<Ask | null>("ask:" + id);
     if (!a || a.state === "open" || a.by?.who !== "delegate") return false;
-    save(desk, { ...a, state, words: said, via: "lark", decided: at, by: { who: "user", id: me }, before: past(a), told: false, tries: 0, tried: undefined });
+    save(desk, { ...a, state, words: said, via, decided: at, by: { who: "user", id: me }, before: past(a), told: false, tries: 0, tried: undefined });
     return true;
   }).immediate();
 }
@@ -556,10 +556,10 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     const w = leaveWords[lang(desk)];
     if (a.via === "lark" || a.state === "yes") await toSelf(desk, a.state === "yes" ? setText(a.leave, lang(desk)) : w.again).catch(() => {});
   }
-  const calm = new Map<string, Ask[]>();
+  const calm = new Map<string, Ask[]>(), from = keptSince(desk, at);
   for (const a of all(desk)) {
     if (a.state === "open") continue;
-    if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
+    if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS && (a.decided ?? a.at) < from) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
     if (a.told || a.follow || a.reply || a.phone || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", a.owner, answerNote(a, lang(desk)));

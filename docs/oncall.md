@@ -403,7 +403,11 @@ While you are on leave:
 - **Other requests come to you together, once a day at 10:00**, and do not lapse. After your return they stay open for three more days. Pairing a phone and follow-ups that you noted yourself still ask at once.
 - **Messages sent for you start with "[on leave · AI reply]"**. Where Lark says that a chat is inside your company it is "[on leave until Jan 5 · AI reply]". People and chats that you set to no mark stay without one, and a text you approved still says so. Add "no mark" to the sentence if you do not want it.
 
-It ends by itself after the last day, and your usual settings are as before. If you are back earlier, write "I'm back" to yourself or press **End leave** on the on-call tab. Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami lark oncall leave`.
+It ends by itself after the last day, and your usual settings are as before. If you are back earlier, write "I'm back" to yourself, or press **End leave** on the Overview of the app or on the on-call tab.
+
+**Once you are back**, the Overview and the on-call tab have a part "While you were away": what others decided for you, who it was and whether it has begun, and what the sessions did by themselves, with how to undo it. What has not begun you can **Change to no**, and the session is told. What has begun cannot be changed there: tell that session. **Seen** puts the part away; it stays for a month at most. If the leave ended by itself, Lark reminds you once at 9:00, without saying what it was about.
+
+Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami lark oncall leave`.
 
 ## People you trust
 

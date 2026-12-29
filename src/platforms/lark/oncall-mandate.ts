@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { tell, toSelf } from "./notify.ts";
+import { keptSince } from "./own-leave.ts";
 
 export const HOURS = 72;
 /** The user lets every session do what can be undone, until they switch it off. Kept like a mandate for everybody. */
@@ -47,7 +48,7 @@ export function note(desk: Desk, session: string, what: string, undo: string, id
     const mine = covers(desk, session, at), m = id ? mine.find((x) => x.id === id) : mine.find((x) => x.id === FREE) ?? mine[0];
     if (!m) throw Error("No mandate of the user covers this session now. Ask once for a scope: oncall ask --for <hours> [--with <sessions>] '<scope>'");
     if (!id && m.id !== FREE && mine.length > 1) throw Error("Several mandates cover this session: add --under " + mine.map((x) => x.id).join(" or "));
-    const next = { ...m, did: [...m.did.filter((d) => !d.told || at - d.at < KEEP_MS), { at, by: session, what: what.trim(), undo: undo.trim() }] };
+    const since = keptSince(desk, at), next = { ...m, did: [...m.did.filter((d) => !d.told || at - d.at < KEEP_MS || d.at >= since), { at, by: session, what: what.trim(), undo: undo.trim() }] };
     save(desk, next);
     return next;
   }).immediate();
@@ -94,7 +95,7 @@ export type Left = { id: string; owner: string; at: number; text: string; final?
 /** Tells the user what was done and what was left, twice a day and only if there is something. The message, if one went out. */
 export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Promise<{ message: string; left: Left[] } | undefined> {
   const from = slot(at), due = all(desk).filter((m) => m.did.some((d) => !d.told && d.at < from)), l = localeOf(desk.get("locale")), w = mandateWords[l];
-  for (const m of all(desk)) if (at - m.until > KEEP_MS) desk.db.run("delete from local where k=?", ["mandate:" + m.id]);
+  for (const m of all(desk)) if (at - m.until > KEEP_MS && !m.did.some((d) => d.at >= keptSince(desk, at))) desk.db.run("delete from local where k=?", ["mandate:" + m.id]);
   const left = open.filter((a) => a.at < from).slice(0, LEFT);
   // What was left undone has a notification of its own on the Mac.
   if ((due.length === 0 && (left.length === 0 || !desk.plan())) || !desk.isSetUp() || at - (desk.get<number>("digest-tried") ?? 0) < 10 * 60_000 || !desk.isMe()) return;
@@ -124,6 +125,7 @@ export async function digest(desk: Desk, at = Date.now(), open: Left[] = []): Pr
   return message !== undefined ? { message, left } : undefined;
 }
 
+export const didBetween = (desk: Desk, from: number, to: number): Did[] => all(desk).flatMap((m) => m.did).filter((d) => d.at >= from && d.at <= to).sort((a, b) => a.at - b.at);
 /** What the tab shows. */
 export const freeHand = (desk: Desk, at = Date.now()): { count: number; last: { at: number; text: string }[] } | null => {
   const m = active(desk, at).find((x) => x.id === FREE), did = m?.did.filter((d) => d.at >= m.at) ?? [];
