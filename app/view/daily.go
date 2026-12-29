@@ -92,9 +92,19 @@ func dateOf(day string) time.Time {
 
 // daily is what was done for the user: today until now, and every day before.
 func (m *Model) daily() {
-	t := m.T.Daily
 	m.readDay(m.day.Peek().Day)
 	ui.Watch(m.phase.Get, func(phase, phase) { m.readDay(m.day.Peek().Day) })
+	ui.DynamicOn(m.yearOn.Get, func(year int) {
+		if year != 0 {
+			m.review(year)
+			return
+		}
+		m.days()
+	})
+}
+
+func (m *Model) days() {
+	t := m.T.Daily
 	column(t.Title, nil)
 	sheet(func() {
 		ui.DynamicOn(func() int {
@@ -127,6 +137,9 @@ func (m *Model) report(x dayView) {
 			ui.Icon(icons.Unplug).Style(s.Width(16), s.Height(16), s.TextColor(gray), s.NoShrink(true))
 			ui.Text(t.Old).Style(small, s.Grow(1), s.MinWidth(0))
 		})
+	}
+	if x.Year != 0 && !x.Old {
+		m.lookBack(x)
 	}
 	m.top(x)
 	if len(x.Matters)+len(x.Decided)+len(x.Open) == 0 {

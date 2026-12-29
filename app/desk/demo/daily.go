@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -96,9 +97,9 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 	}
 	now := d.Now().Add(-4 * time.Hour)
 	at := func(n int) string { return now.AddDate(0, 0, -n).Format(time.DateOnly) }
-	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24)}
+	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24), Year: review(now)}
 	if d.scene == Empty {
-		x.Day, x.First = x.Today, x.Today
+		x.Day, x.First, x.Year = x.Today, x.Today, 0
 		return x, nil
 	}
 	left := map[int][]int{0: {3, 9}, 1: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, 3: {2}, 4: {1, 5, 7, 8}, 5: {0, 3, 4, 5, 7, 8, 9}, 6: {0, 1, 2, 3, 5, 6}, 7: {4, 7}}
@@ -157,5 +158,45 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 	for _, h := range x.Hours {
 		x.Sent += h
 	}
+	return x, nil
+}
+
+// review is the year that can be looked back on: from late December on, and in
+// January the one before.
+func review(now time.Time) int {
+	switch {
+	case now.Month() == time.December && now.Day() >= 20:
+		return now.Year()
+	case now.Month() == time.January:
+		return now.Year() - 1
+	}
+	return 0
+}
+
+// Year is made up like the rest.
+func (d *Service) Year(ctx context.Context, year int) (desk.Year, error) {
+	if err := d.wait(ctx); err != nil {
+		return desk.Year{}, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.scene == Failed {
+		return desk.Year{}, ErrDown
+	}
+	c := cast[d.lang]
+	day := func(n int) string { return time.Date(year, 12, n, 0, 0, 0, 0, time.Local).Format(time.DateOnly) }
+	x := desk.Year{Year: year, From: day(22), To: day(31), Matters: 87, People: 23, Sent: 1204, Answered: 46, Latest: time.Date(year, 12, 26, 2, 47, 0, 0, time.Local), Days: map[string]int{},
+		Top: []desk.Tally{{Name: c["c1"], N: 21}, {Name: c["c4"], N: 14}, {Name: c["c10"], N: 9}}}
+	if now := d.Now().Add(-4 * time.Hour); now.Year() == year {
+		x.To = now.Format(time.DateOnly)
+	}
+	for i, n := range []int{7, 11, 16, 9, 5, 0, 12, 10, 13, 6} {
+		if n > 0 && day(22+i) <= x.To {
+			x.Days[day(22+i)] = n
+		}
+	}
+	x.Busiest.Day, x.Busiest.N = day(24), 16
+	x.Sessions = &desk.Sessions{From: fmt.Sprintf("%d-07-17", year), Count: 318, Projects: 27, Months: []int{0, 0, 0, 0, 0, 0, 24, 41, 18, 77, 62, 96}, Latest: time.Date(year, 11, 8, 3, 41, 0, 0, time.Local),
+		Top: []desk.Tally{{Name: "starmap", N: 92}, {Name: "ledger", N: 61}, {Name: "tide-app", N: 38}}}
 	return x, nil
 }

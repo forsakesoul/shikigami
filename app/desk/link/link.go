@@ -611,6 +611,14 @@ func (c *Client) Daily(ctx context.Context, day string) (d desk.Daily, err error
 	return d, err
 }
 
+func (c *Client) Year(ctx context.Context, year int) (y desk.Year, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "year", "year": year})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &y)
+	}
+	return y, err
+}
+
 func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err error) {
 	got, err := c.call(ctx, map[string]any{"do": "act", "act": a})
 	if err == nil {

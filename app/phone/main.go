@@ -98,6 +98,7 @@ func main() {
 			},
 			Scan: func(found func(string)) (show, stop func(), err error) { return scan(win, found) },
 		}
+		m.Picture = func() ([]byte, error) { return win.CapturePage() }
 		win = mygo.NewWindow(mygo.WindowOptions{Title: t.AppName, Width: 390, Height: 844, Content: ui.View(func() {
 			m.Phone(remote)
 			ui.Watch(m.Appearance.Get, func(v, _ int) {

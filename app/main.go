@@ -97,6 +97,7 @@ func main() {
 	}
 	a.m.Demo = *made
 	a.m.AppVersion = mygo.App.Version()
+	a.m.Picture = func() ([]byte, error) { return a.win.CapturePage() }
 	// Not a build of one's own, nor one that cannot be written to.
 	if a.updates = !*made && !quietly && mygo.Updater.Enabled(); a.updates {
 		mygo.Use(updater.New(updater.Options{ErrorDetail: func(err error) string {
