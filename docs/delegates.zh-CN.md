@@ -52,14 +52,14 @@
 ## 会话用的命令
 
 ```sh
-shikigami lark oncall delegate                                        # 现在设了谁
-shikigami lark oncall delegate suggest --chat oc_example ou_example   # 也可以 --project <名字> 或 --all，由用户确认
-shikigami lark oncall ask --chat oc_example '<内容>'                  # 跟某个群有关；--reply-to <om_…> 接在群里那条消息下面
-shikigami lark oncall ask --project starmap '<内容>'                  # 不写就按会话所在的仓库
-shikigami lark oncall ask --background '<为什么要定>' --option '<…>' --option '<…>' --recommend A --otherwise '<不答会怎样>' '<问题>'   # 问别人时要写全
-shikigami lark oncall ask --user '<内容>'                             # 不管怎么设，都问用户本人
-shikigami lark oncall asked <id>                                      # 谁答的，凭哪条设置
-shikigami lark oncall start <id>                                      # 动手前运行
+shikigami oncall delegate                                        # 现在设了谁
+shikigami oncall delegate suggest --chat oc_example ou_example   # 也可以 --project <名字> 或 --all，由用户确认
+shikigami oncall ask --chat oc_example '<内容>'                  # 跟某个群有关；--reply-to <om_…> 接在群里那条消息下面
+shikigami oncall ask --project starmap '<内容>'                  # 不写就按会话所在的仓库
+shikigami oncall ask --background '<为什么要定>' --option '<…>' --option '<…>' --recommend A --otherwise '<不答会怎样>' '<问题>'   # 问别人时要写全
+shikigami oncall ask --user '<内容>'                             # 不管怎么设，都问用户本人
+shikigami oncall asked <id>                                      # 谁答的，凭哪条设置
+shikigami oncall start <id>                                      # 动手前运行
 ```
 
 ## 防不住什么

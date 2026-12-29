@@ -83,10 +83,10 @@ mv -f "$stage" "$dest/shikigami"
 if [ "$upgrading" = 1 ] && [ "$os" = darwin ] && [ "${SHIKIGAMI_REFRESH:-1}" = 1 ]; then
   if "$dest/shikigami" --version | awk '$1=="shikigami" {split($2,v,"."); ok=(v[1]+0>0 || v[2]+0>=4)} END {exit !ok}'; then
     SHIKIGAMI_NO_UPDATE_CHECK=1 "$dest/shikigami" lark _refresh ||
-      say 'Installed. Check running services with shikigami lark status and shikigami lark oncall status.' \
-        '已安装。用 shikigami lark status 和 shikigami lark oncall status 看看服务是否正常。' \
-        'インストールしました。shikigami lark status と shikigami lark oncall status でサービスの状態を確認してください。' \
-        'Instalado. Comprueba los servicios con shikigami lark status y shikigami lark oncall status.' >&2
+      say 'Installed. Check running services with shikigami lark status and shikigami oncall status.' \
+        '已安装。用 shikigami lark status 和 shikigami oncall status 看看服务是否正常。' \
+        'インストールしました。shikigami lark status と shikigami oncall status でサービスの状態を確認してください。' \
+        'Instalado. Comprueba los servicios con shikigami lark status y shikigami oncall status.' >&2
   fi
 fi
 if command -v shiki >/dev/null 2>&1 || [ -e "$dest/shiki" ] || [ -L "$dest/shiki" ]; then

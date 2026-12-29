@@ -100,7 +100,7 @@ try {
     $Quiet = $env:SHIKIGAMI_NO_UPDATE_CHECK
     $env:SHIKIGAMI_NO_UPDATE_CHECK = "1"
     & $Target lark _refresh
-    if ($LASTEXITCODE -ne 0) { Write-Host "Installed. Check on-call with shikigami lark oncall status" }
+    if ($LASTEXITCODE -ne 0) { Write-Host "Installed. Check on-call with shikigami oncall status" }
     $env:SHIKIGAMI_NO_UPDATE_CHECK = $Quiet
     $global:LASTEXITCODE = 0
   }

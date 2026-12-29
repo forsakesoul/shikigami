@@ -12,10 +12,10 @@ import type { Desk } from "./oncall.ts";
 
 const again = "brew install " + FORMULA;
 export const stopped: Record<Locale, { title: string; body: string }> = {
-  en: { title: "On-call has stopped", body: "Shikigami was removed from Homebrew. Chats, records and settings are still here. To go on: " + again + ", then shikigami lark oncall prepare" },
-  zh: { title: "值班停了", body: "式神已从 Homebrew 卸载，聊天、记录和设置都还在。想接着用：" + again + "，再运行 shikigami lark oncall prepare" },
-  ja: { title: "当番が止まりました", body: "式神が Homebrew から削除されました。チャット、記録、設定は残っています。続けるには " + again + " の後に shikigami lark oncall prepare を実行してください" },
-  es: { title: "La guardia se detuvo", body: "Se desinstaló Shikigami de Homebrew. Los chats, registros y ajustes siguen aquí. Para continuar: " + again + " y después shikigami lark oncall prepare" },
+  en: { title: "On-call has stopped", body: "Shikigami was removed from Homebrew. Chats, records and settings are still here. To go on: " + again + ", then shikigami oncall prepare" },
+  zh: { title: "值班停了", body: "式神已从 Homebrew 卸载，聊天、记录和设置都还在。想接着用：" + again + "，再运行 shikigami oncall prepare" },
+  ja: { title: "当番が止まりました", body: "式神が Homebrew から削除されました。チャット、記録、設定は残っています。続けるには " + again + " の後に shikigami oncall prepare を実行してください" },
+  es: { title: "La guardia se detuvo", body: "Se desinstaló Shikigami de Homebrew. Los chats, registros y ajustes siguen aquí. Para continuar: " + again + " y después shikigami oncall prepare" },
 };
 export interface PackUp { home: string; program: string; notify: (title: string, body: string) => Promise<unknown>; lark: (text: string) => Promise<unknown>; bootout: () => void; unhook: () => void; unlink: () => void }
 export const ID = "uninstalled";

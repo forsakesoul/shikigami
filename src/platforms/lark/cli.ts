@@ -236,7 +236,7 @@ export function larkWake(lang: Locale): WakeCli {
 
 export function larkHelp(words: string[], lang: Locale): string {
   const L = larkMessages(lang).usage;
-  if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami lark oncall "))!.trim() + "\n\n" + copy[lang].help;
+  if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami oncall "))!.trim() + "\n\n" + copy[lang].help;
   return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
 }
 

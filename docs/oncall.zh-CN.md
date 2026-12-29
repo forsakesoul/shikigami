@@ -16,10 +16,10 @@
 然后在一个可信的 Git 项目目录里运行一次：
 
 ```sh
-shikigami lark oncall install
+shikigami oncall install
 ```
 
-**不用飞书，只用微信**：装好 wechat-use 并登录专用微信，再运行 `shikigami lark oncall prepare`，不需要飞书账号。接管用 `shikigami wechat oncall 接管小林`，要你定的事由 Mac App 提醒，人不在 Mac 前就发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)。以后要加飞书，照上面运行 `install`，微信的接管范围和没答完的请示都会保留。`shikigami lark oncall apps` 会列出每个聊天软件装没装、登没登录。
+**不用飞书，只用微信**：装好 wechat-use 并登录专用微信，再运行 `shikigami oncall prepare`，不需要飞书账号。接管用 `shikigami wechat oncall 接管小林`，要你定的事由 Mac App 提醒，人不在 Mac 前就发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)。以后要加飞书，照上面运行 `install`，微信的接管范围和没答完的请示都会保留。`shikigami oncall apps` 会列出每个聊天软件装没装、登没登录。
 
 Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的标签里运行，登录项负责看着它。
 
@@ -38,15 +38,15 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 - **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本。App 自己更新。
 - **从安装脚本换过来。** 运行 `shikigami upgrade --brew`，或在 App 设置的「更新」里点「换过去」。先装好 Homebrew 那份并确认能运行，再把 `~/.local/bin/shikigami` 换成指向它的链接，登录项和 hook 都不用改，值班重启一次。设置和接管范围不变。哪一步失败了，原来的程序都照常运行。不换也没关系。
 - **两份都在时。** 值班用登录项里写的那份，App 也用它，两份各自更新。式神会提醒一次。
-- **卸载。** 先运行 `shikigami lark oncall uninstall`，再运行 `brew uninstall --cask shikigami-app` 和 `brew uninstall --formula shikigami`。忘了第一步，值班会在十分钟后发现，告诉你一声，再删掉登录项和 hook。要是这段时间电脑一直关着，`~/Library/LaunchAgents` 里会留下一个不起作用的登录项，可以手动删。聊天、记录和设置都留在 `~/.shikigami` 和 `~/.ocs/lark`，加了 `--zap` 也不删，它只清 App 自己存的东西。重新装好后运行 `shikigami lark oncall prepare` 就能接着用。
+- **卸载。** 先运行 `shikigami oncall uninstall`，再运行 `brew uninstall --cask shikigami-app` 和 `brew uninstall --formula shikigami`。忘了第一步，值班会在十分钟后发现，告诉你一声，再删掉登录项和 hook。要是这段时间电脑一直关着，`~/Library/LaunchAgents` 里会留下一个不起作用的登录项，可以手动删。聊天、记录和设置都留在 `~/.shikigami` 和 `~/.ocs/lark`，加了 `--zap` 也不删，它只清 App 自己存的东西。重新装好后运行 `shikigami oncall prepare` 就能接着用。
 
 ## Windows
 
 目前是试用版，只管飞书。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。
 
-先准备好 `lark-cli.exe` 和 Claude Code，两个都要登录。用 Ollama、LM Studio 或 magpie 也行。中文回复还需要 `stop-slop.exe`，电脑上没有的话，安装和更新时会自动装好。没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami lark oncall install`，不在项目目录里也可以，不需要管理员权限。
+先准备好 `lark-cli.exe` 和 Claude Code，两个都要登录。用 Ollama、LM Studio 或 magpie 也行。中文回复还需要 `stop-slop.exe`，电脑上没有的话，安装和更新时会自动装好。没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami oncall install`，不在项目目录里也可以，不需要管理员权限。
 
-值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami lark oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
+值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
 
 还不支持用 Codex 写稿、有人回复时叫醒会话、会话跟进群、Rex 标签、App 和它的通知、微信，也不能给外部群发消息。会话的请示会发到你的飞书。
 
@@ -80,7 +80,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 你在接管中的会话里说一句话，式神就让开五分钟，没发出的草稿会取消。已经在发送途中的那条仍可能送达。五分钟后它自己继续，想一直自己聊就点「暂停」。
 
-也可以在终端操作：`shikigami lark oncall off` 全部交还，`shikigami lark oncall uninstall` 移除登录项。
+也可以在终端操作：`shikigami oncall off` 全部交还，`shikigami oncall uninstall` 移除登录项。
 
 ## Rex 里的值班标签
 
@@ -103,7 +103,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 「全部暂停」期间、暂停的群里和已关闭的聊天里收到的消息，恢复后不补回，也不提醒。「全部暂停」会连同会话在跟的群一起停，恢复时还是原来那些。关掉全局接管后，会回到之前单独选的聊天。关闭一个群就是不再跟进，你仍在群里，会话也不会关。
 
-想让它换种方式回某个人，比如「只是闲聊，跟着开玩笑就行」，在那个人的会话里说一声，会话会用 `shikigami lark oncall note <chat> '<要求>'` 告诉值班（微信把 `lark` 换成 `wechat`）。标签里名字后面的 📝 就是这条要求。暂停时、你自己在聊天里回了话时都保留，关掉这个人的接管才删。值班没回的消息，标签里会写原因。私聊里对方可能还在等的，会叫醒这个聊天的会话来处理。会话没开着，就在飞书提醒你。
+想让它换种方式回某个人，比如「只是闲聊，跟着开玩笑就行」，在那个人的会话里说一声，会话会用 `shikigami oncall note <chat> '<要求>'` 告诉值班（微信用 `shikigami wechat oncall note`）。标签里名字后面的 📝 就是这条要求。暂停时、你自己在聊天里回了话时都保留，关掉这个人的接管才删。值班没回的消息，标签里会写原因。私聊里对方可能还在等的，会叫醒这个聊天的会话来处理。会话没开着，就在飞书提醒你。
 
 ### 试写：先看它会怎么回
 
@@ -114,7 +114,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 - 没通过回复检查的草稿会标出来。
 - 每个聊天一小时最多写 10 次。草稿和你的回复只存在这台 Mac 上，7 天后删掉。
 
-看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami lark oncall trial`（微信把 `lark` 换成 `wechat`，钉钉换成 `dingtalk`，Slack 换成 `slack`），开关是 `trial on` 和 `trial off`。
+看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami oncall trial`（微信、钉钉、Slack 用 `shikigami wechat|dingtalk|slack oncall trial`），开关是 `trial on` 和 `trial off`。
 
 聊天名后面还有两个跳转按钮：
 
@@ -138,7 +138,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 **「设置 > 聊天软件」**列出每个聊天软件：连上没有，接管了几个对话。飞书没装命令行的点「安装并登录」，装了的点「登录」，都在「终端」里照提示做，好了再点「连接」。微信和钉钉的按钮会打开说明。Slack 点「连接」，会有个窗口带你一步步做，token 也贴在那里；连上后点「管理」，可以补 App-Level Token 或者断开。没有飞书时，App 照样能接管微信、钉钉和 Slack 里的聊天、答复请示、暂停和恢复。日报也照样有，从连着的几个软件里整理。「谁负责什么」只会从飞书聊天里自动整理；没有飞书时，在会话里说一句谁负责什么，一样记得住、用得上。
 
-App 会启动 `shikigami lark oncall app`，通过管道通信，一行一条 JSON。哪些操作要你确认，由式神决定：它给 App 一个带编号的问题，App 把编号交回来之前什么都不做。编号只能用一次，两分钟内有效。期间接管范围有别的变化、又问了新的问题，或者式神升级了，编号就作废。App 还会告诉式神自己用哪种语言，式神给它的文字跟着这个走，值班标签和飞书里的语言不变。
+App 会启动 `shikigami oncall app`，通过管道通信，一行一条 JSON。哪些操作要你确认，由式神决定：它给 App 一个带编号的问题，App 把编号交回来之前什么都不做。编号只能用一次，两分钟内有效。期间接管范围有别的变化、又问了新的问题，或者式神升级了，编号就作废。App 还会告诉式神自己用哪种语言，式神给它的文字跟着这个走，值班标签和飞书里的语言不变。
 
 App 的「邮件」页列出[会话在等的邮件](platforms.zh-CN.md)：标题、对方、回信会叫醒哪个会话、还等多久、最近一封什么时候来的。可以在那里停掉，也可以在没有查新邮件时点「开始查」。不显示邮件正文。这一页需要 0.35 之后的式神，旧版本里不出现。手机上没有这一页。
 
@@ -206,13 +206,13 @@ App 的「人脉」页列出你认识的人。第一次点标题旁的「让 AI 
 配对以后，可以在 iPhone 上开关值班、处理请示。有两种连法：
 
 - **在 Mac 旁边**：在 Mac App 的「设置 > 手机」点「显示二维码」，用手机上的式神扫一下。
-- **不在 Mac 旁边**：跟任何一个会话说「给我手机的登录链接」，Mac 锁着屏也可以。会话运行 `shikigami lark oncall phone` 拿到链接给你，在手机上点开。
+- **不在 Mac 旁边**：跟任何一个会话说「给我手机的登录链接」，Mac 锁着屏也可以。会话运行 `shikigami oncall phone` 拿到链接给你，在手机上点开。
 
 手机会显示六位数字。你自己的飞书、值班标签和 Mac App 里会出现同一组数字，在其中一处同意才算配对。在飞书里点 👍，或者直接回复这六位数字。链接 30 分钟内有效，只能连一台手机。可以离开手机上的式神去飞书同意，它会等着，切回来就连上。
 
 能用你飞书账号的人也能在那里同意，和[会话的请示](#会话要你决定的事)一样。没有在飞书开值班时，只能在 Mac 上同意。
 
-手机连的是 Mac App，Mac App 再为它启动一个 `shikigami lark oncall app`，所以上面的规则对手机一样有效。Mac 要开着、联着网，App 也要在运行。手机可以暂停和恢复、接管和移除对话、切换试写、同意或拒绝请示。信任谁、标签、熟悉分工这些只能在 Mac 上设置，手机也不能在 Mac 上打开东西。要移除手机，在同一处删掉，连接会马上断开。
+手机连的是 Mac App，Mac App 再为它启动一个 `shikigami oncall app`，所以上面的规则对手机一样有效。Mac 要开着、联着网，App 也要在运行。手机可以暂停和恢复、接管和移除对话、切换试写、同意或拒绝请示。信任谁、标签、熟悉分工这些只能在 Mac 上设置，手机也不能在 Mac 上打开东西。要移除手机，在同一处删掉，连接会马上断开。
 
 连接用的是 [Tailcat](https://github.com/tailscale/tailcat)，从手机到 Mac 全程加密，不用注册账号。网络允许时直连，否则走 Tailscale 的免费中转。中转看不到内容，但限速，也不保证一直可用。只有配对过手机或者链接还有效时，Mac App 才会连它们。链接打开的是 GitHub 上的一个网页，由它转给手机上的式神。链接里的密钥放在 `#` 后面，浏览器不会把它发出去。
 
@@ -263,17 +263,17 @@ App 的「式神日报」写每天替你办了什么：跟谁、什么事、结�
 - **归并**：同一个人的零碎条目按项目合成一条。升级后先整理一遍，之后大约每周一次。没并进去的留底，不再使用。每个人要让写草稿的模型跑一次。
 - **逐项改**：点「看记住的」，按人看，或者按项目看，每个项目里谁做前端、谁做后端、管哪个模块。点「改」或者点名字，可以换掉其中一项，改过就算你确认，AI 不会再改回去。带「?」的是猜测。
 - **同一个项目两个叫法**：AI 觉得是同一个时会问你，你也可以在按项目看时点「和别的是同一个」。合并后两个叫法都认。合错了用 `know same … off` 拆开叫法，已经合到一起的分工要逐条改回去。
-- **说一次就行**：在任何一个会话里说「Shop 的登录后端现在 Karl 负责」，它会用 `shikigami lark oncall know add` 记下，算已确认。没有飞书也行：名字按钉钉、Slack 或微信里的来认，值班在那个软件里写草稿时会用上。职位、团队和汇报关系只有飞书里的人能记。
+- **说一次就行**：在任何一个会话里说「Shop 的登录后端现在 Karl 负责」，它会用 `shikigami oncall know add` 记下，算已确认。没有飞书也行：名字按钉钉、Slack 或微信里的来认，值班在那个软件里写草稿时会用上。职位、团队和汇报关系只有飞书里的人能记。
 - **用在哪里**：群里的消息提到某个项目或模块时，叫醒会话的说明里会带上负责的人。只提到「登录」这类每个项目都有的词，或者说的是别的项目、别的端，就不带；没确认过的，还要消息或群名里出现那个项目才带。宁可不提示，也不指错人。值班写草稿时也先看这几条。带「?」的是你没确认过的。
 - **你自己的风格**：只从你亲手打的消息里学，agent 用你账号发的不算。
 
 ```sh
-shikigami lark oncall know Shop 后端                             # Shop 的后端是谁，已确认的和猜测分开列
-shikigami lark oncall know Karl                                  # Karl 负责哪些项目和模块
-shikigami lark oncall know add <名字|me> ['<具体负责什么>'] [--project <项目>] [--area <方向>] [--module <模块>] [<被替换的 id>]
-shikigami lark oncall know edit <id> [--project …] [--area …] [--module …] [--text …]   # '' 是清空这一项
-shikigami lark oncall know same '<项目>' '<它的另一个叫法>' [off]
-shikigami lark oncall know wrong <id>
+shikigami oncall know Shop 后端                             # Shop 的后端是谁，已确认的和猜测分开列
+shikigami oncall know Karl                                  # Karl 负责哪些项目和模块
+shikigami oncall know add <名字|me> ['<具体负责什么>'] [--project <项目>] [--area <方向>] [--module <模块>] [<被替换的 id>]
+shikigami oncall know edit <id> [--project …] [--area …] [--module …] [--text …]   # '' 是清空这一项
+shikigami oncall know same '<项目>' '<它的另一个叫法>' [off]
+shikigami oncall know wrong <id>
 ```
 
 ### 每个人是谁、在哪里
@@ -287,11 +287,11 @@ shikigami lark oncall know wrong <id>
 - **发送前检查**：对方和你同一间办公室，却约电话或线上会；或者不在一处，却说「你过来」。这样的消息会被拦下，并说明原因。只在地点比较确定时才拦，对方先提的不拦。值班自己写的草稿会留给你看。
 
 ```sh
-shikigami lark oncall know card <名字|me>
-shikigami lark oncall know set <名字|me> [--title <职位>] [--team <团队>] [--reports-to <名字>] [--city <城市>] [--office <办公室或楼层>] [--same-office yes|no] [--tone <怎么跟对方说话>] [--call <当面叫什么>] [--mention <跟别人提起叫什么>] [--care ask|show]   # '' 是去掉这一项；care：ask 是有请求先给你看，show 是每条都先给你看
-shikigami lark oncall know link <名字> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<账号名>'   # 同一个人的另一个账号；拆开用 know unlink <名字> <平台>
-shikigami lark oncall know private <名字> [--app <wechat|douyin|…>] [--relation <妈妈、朋友…>] [--city <城市>] [--met <怎么认识的>] [--about <一句话>] [--tone <…>]   # 工作以外的人，单独存
-shikigami lark oncall know org        # 按团队和汇报关系列出来，带「?」的是推测
+shikigami oncall know card <名字|me>
+shikigami oncall know set <名字|me> [--title <职位>] [--team <团队>] [--reports-to <名字>] [--city <城市>] [--office <办公室或楼层>] [--same-office yes|no] [--tone <怎么跟对方说话>] [--call <当面叫什么>] [--mention <跟别人提起叫什么>] [--care ask|show]   # '' 是去掉这一项；care：ask 是有请求先给你看，show 是每条都先给你看
+shikigami oncall know link <名字> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<账号名>'   # 同一个人的另一个账号；拆开用 know unlink <名字> <平台>
+shikigami oncall know private <名字> [--app <wechat|douyin|…>] [--relation <妈妈、朋友…>] [--city <城市>] [--met <怎么认识的>] [--about <一句话>] [--tone <…>]   # 工作以外的人，单独存
+shikigami oncall know org        # 按团队和汇报关系列出来，带「?」的是推测
 ```
 
 住址会被拒绝，健康、家庭、收入和对人的评价也要求不记。工作以外的人（家人、朋友、粉丝）另外存：你说「微信里的林秋是我妈妈」，这条只在生活那边，不进工作的草稿，也不叫给会话看。同一个人在几个平台有账号时，对方自己在聊天里说「我的抖音是…」会自动连上，名字一样只会问你，拆开以后不会自己再连。「怎么跟对方说话」从你自己打的字里学，你说过的优先。这张资料不会让谁变成信任的人，也不改变值班能答应什么。
@@ -312,10 +312,10 @@ shikigami lark oncall know org        # 按团队和汇报关系列出来，带�
 - **收回**：跟会话说「这条笔记别再对外讲」，从下一份草稿起生效。已经讲出去的收不回。
 
 ```sh
-shikigami lark oncall memory                                    # 放行了哪些、给谁、上次什么时候用的
-shikigami lark oncall memory allow work/test.md#测试环境 colleagues      # 或者 person <名字>、group <群名>
-shikigami lark oncall memory try '测试环境的域名是啥' colleagues         # 看草稿会拿到什么，不发送
-shikigami lark oncall memory stop <id>
+shikigami oncall memory                                    # 放行了哪些、给谁、上次什么时候用的
+shikigami oncall memory allow work/test.md#测试环境 colleagues      # 或者 person <名字>、group <群名>
+shikigami oncall memory try '测试环境的域名是啥' colleagues         # 看草稿会拿到什么，不发送
+shikigami oncall memory stop <id>
 ```
 
 微信用 `shikigami wechat oncall memory`。和问题对得上的已放行段落会交给写草稿的模型。笔记按相同的词来找，问题和笔记不是同一种语言时可能找不到。没装 memory-use 的，一切照旧。
@@ -325,7 +325,7 @@ shikigami lark oncall memory stop <id>
 只读查询、跑测试、改自己分支上的代码，会话直接做，不来问你。发生产、删数据、花钱、给权限或密钥，或者被宿主（比如 Claude Code）的权限检查拦下时，会话可以把请求发给你，不用停在自己的标签里等。能一次问完的，要求它合成一条：
 
 ```sh
-shikigami lark oncall ask '把 v1.2 发到生产。会重启约 10 秒。撤回：切回 v1.1。'
+shikigami oncall ask '把 v1.2 发到生产。会重启约 10 秒。撤回：切回 v1.1。'
 ```
 
 请求列在值班标签最上面。人在 Mac 前就弹通知，不在就发到你和自己的飞书聊天。点 👍 或 👎，直接回复那条消息，或者点标签上的按钮都行。答复会叫醒提请求的会话。
@@ -342,7 +342,7 @@ shikigami lark oncall ask '把 v1.2 发到生产。会重启约 10 秒。撤回�
 - 一个会话一天里问到第四次，会被要求改成按一类事来问。
 - 单独的请求，答复只对那一条有效。做法变了要重新请示，三天没答复就失效。
 - 统筹别人的会话可以替对方请示：在请求后面加上对方的地址，答复直接发给对方。
-- `shikigami lark oncall asked <id>` 能查到记录下来的答复，会话不用只听别的 agent 转述。
+- `shikigami oncall asked <id>` 能查到记录下来的答复，会话不用只听别的 agent 转述。
 - **只读的不想再问**：会话用 `--read-only` 标明只读的请求，多一个选择：在飞书点 📌，或者点标签上的「这个会话的只读操作，以后不用问」。这等于同意这一条，而且 7 天内这个会话的只读请求会立刻得到同意，不再发飞书。标签上能看到它用了几次、最近做了什么，点「收回」就恢复逐条问。换了会话不继承，别的会话代它请示也不算。
 - 只读是指不写、不删、不发消息、不发布、不花钱、不读密钥的值。这由会话自己标明，式神核实不了，只对你放心的会话这样选。没标只读的照旧一条条问。
 - 它不能代替宿主的权限检查。会话用 `--blocked` 标明「被权限检查拦下」，你就知道为什么来问，这种每次都会问你。你同意后宿主仍然不让做，会话会停下来，要你到那个会话里点同意或者说一句。
@@ -353,7 +353,7 @@ shikigami lark oncall ask '把 v1.2 发到生产。会重启约 10 秒。撤回�
 会话想问你、但现在不等着用的事，比如「蓝色还是绿色」，可以登记下来，不用留在自己的标签里等你翻到：
 
 ```sh
-shikigami lark oncall ask --no-hurry '两张配图你更喜欢哪张？'
+shikigami oncall ask --no-hurry '两张配图你更喜欢哪张？'
 ```
 
 不响，也不发消息。它们列在 Mac App 总览的「不急，有空再答」里，排在等你定的事后面。想答几件就写几件，一次发出，空着的留到下次。每个会话只叫醒一次，带上它的全部答复。值班标签里排在最后，只能点同意或不同意；飞书里的请示汇总会写还有几个。
@@ -365,10 +365,10 @@ shikigami lark oncall ask --no-hurry '两张配图你更喜欢哪张？'
 几个会话同时在办事，每件事卡在谁那里，只记在各自的会话里容易忘，换会话就丢。式神把没办完的放在一处：什么事、哪个会话在办、在等谁、等了多久、下一步。Mac App 总览的「手上的事」列出来，等得最久的在最前面。
 
 ```sh
-shikigami lark oncall board                       # 全部，--by person 按人归在一起
-shikigami lark oncall board add '对字段' --waits 林知夏 --next '拿到就改脚本' --chat oc_xxx
-shikigami lark oncall board set 0b1e --waits me   # 改成在等你
-shikigami lark oncall board done 0b1e
+shikigami oncall board                       # 全部，--by person 按人归在一起
+shikigami oncall board add '对字段' --waits 林知夏 --next '拿到就改脚本' --chat oc_xxx
+shikigami oncall board set 0b1e --waits me   # 改成在等你
+shikigami oncall board done 0b1e
 ```
 
 - **你不用填。** 会话自己写。消息发出去没人回、请示等你定、会话被拦下，这几种式神看得到的自动列出，有了结果自动消失。
@@ -430,7 +430,7 @@ shikigami lark oncall board done 0b1e
 
 **时间**：你没说几点的，只在 9 点到 21 点之间发。Mac 睡过了点，一小时内醒来会补上。隔得更久，或者已经是晚上，就先问你现在还问不问。
 
-值班标签里列着所有跟进，可以「改时间」或「取消」。「全部暂停」和试写时跟进也停。「我回来了」只交还代答，跟进照常。跟进靠值班服务来发，没装或没在运行时，命令会直接说明，不会记下。给会话用的命令是 `shikigami lark oncall followup`（`add`、`list`、`move`、`cancel`、`chase`）。
+值班标签里列着所有跟进，可以「改时间」或「取消」。「全部暂停」和试写时跟进也停。「我回来了」只交还代答，跟进照常。跟进靠值班服务来发，没装或没在运行时，命令会直接说明，不会记下。给会话用的命令是 `shikigami oncall followup`（`add`、`list`、`move`、`cancel`、`chase`）。
 
 微信、钉钉、Slack 连上值班后也能用：`shikigami wechat|dingtalk|slack oncall followup`，或者发「式神 明早九点钉钉上问下小林好了没」。没连飞书时，名字只在一个软件里找得到，就不用写是哪个。不用先接管对方。编号前面带字母：w3 是微信，d3 是钉钉，s3 是 Slack。设了「先给我看」的聊天，写好先给你看；你单独暂停的聊天也一样。标签在这几个软件里不起作用。
 
@@ -474,7 +474,7 @@ TA 回来之前：
 
 **回来以后**，总览和值班标签上有一段「休假这几天」：别人替你定了哪些、谁定的、动手没有，AI 自己做了哪些、怎么撤回。还没动手的可以点「改成不同意」，会话会收到。已经动手的不能在这里改，去跟那个会话说。点「看过了」收起，不点也只留一个月。自动结束的那次，早上 9 点飞书会提醒你一句，不写具体内容。
 
-值班代答不受影响：休假不会替你打开接管，结束休假也不会关掉。要连代答一起停，发「式神 我回来了」。飞书的个人状态要自己改。给会话用的命令是 `shikigami lark oncall leave`。
+值班代答不受影响：休假不会替你打开接管，结束休假也不会关掉。要连代答一起停，发「式神 我回来了」。飞书的个人状态要自己改。给会话用的命令是 `shikigami oncall leave`。
 
 ## 群里的话发出去之前
 
@@ -509,7 +509,7 @@ TA 回来之前：
 - 会话在群里发的消息，拦下后等你同意再发。值班自动代答遇到这种人就不发，提醒你自己回。标签不会让谁变成「信任的人」，那个仍然单独设。
 
 ```sh
-shikigami lark oncall know tag <名字> '<标签>' [off]
+shikigami oncall know tag <名字> '<标签>' [off]
 ```
 
 ## 信任的人和群
@@ -523,7 +523,7 @@ shikigami lark oncall know tag <名字> '<标签>' [off]
 
 信任的人托的事，AI 可以直接答应、直接做，做完告诉你。发生产、删数据、花钱、给权限或密钥仍然先问你。这条是写给 agent 的规则，不是权限控制，agent 自己的权限设置照样要管好。判断的是账号，不是名字。
 
-agent 可以用 `shikigami lark oncall trusted`（微信是 `wechat`）查名单，没有命令能加人。
+agent 可以用 `shikigami oncall trusted`（微信是 `wechat`）查名单，没有命令能加人。
 
 ## 微信
 
@@ -574,14 +574,14 @@ Mac 上配置好 wechat-use（`wechat-use init`）并打开微信后，值班标
 其他工具可以用下面的命令读同一份状态。输出不含聊天名，没装值班时退出码是 1：
 
 ```sh
-shikigami lark oncall bar --json
+shikigami oncall bar --json
 ```
 
 ## 接管时自动开会话
 
 值班只回接管之后的新消息。之前没回的由单独的会话处理：接管一个人或一个群时，式神会自动开一个 Claude Code 会话（没装就用 Codex），标签用聊天名，开在你最后打过字的那个 Rex 窗口里，不抢你正在看的标签。它会读最近的消息，查清事实，把每件事的草稿给你看。
 
-它收到的要求是：查询、跑测试、在自己的分支上改代码可以直接做；你在会话里同意之前，不发消息，也不改别的东西。这是提示词里的要求，不是权限控制，所以仍要看好你自己的工具权限设置。你同意的回复用 `shikigami lark oncall say` 发出，值班会继续代答。微信群的会话不用等你同意，它按上面说的规则自己答，要你定的才来问。
+它收到的要求是：查询、跑测试、在自己的分支上改代码可以直接做；你在会话里同意之前，不发消息，也不改别的东西。这是提示词里的要求，不是权限控制，所以仍要看好你自己的工具权限设置。你同意的回复用 `shikigami oncall say` 发出，值班会继续代答。微信群的会话不用等你同意，它按上面说的规则自己答，要你定的才来问。
 
 ### 接待用新会话，答题用旧会话
 
@@ -589,7 +589,7 @@ shikigami lark oncall bar --json
 
 ## 拿不准的时候
 
-私聊里有些事只有你能答，比如要你点头、问你的看法或者安排。还有些是值班查不到的，或者对方托你去办的。这时值班不回，也不发「我确认下，晚点回你」这种空话，直接告诉你对方要什么、为什么没替你答。这个聊天有会话的，会话先去查，查清了拟好回复给你看。在你答之前，对方收不到任何回复。哪个聊天想先应一声，就在它的会话里说「这个聊天先应一声，说我晚点回」，或者运行 `shikigami lark oncall note <chat> '答不了的先应一声，说我晚点回'`（微信、钉钉、Slack 把 `lark` 换成 `wechat`、`dingtalk`、`slack`）。内容留空就是取消。你直接回复那条消息，说一句怎么答，值班写好发过去，发完告诉你。👍 是答应，👎 是不用回。
+私聊里有些事只有你能答，比如要你点头、问你的看法或者安排。还有些是值班查不到的，或者对方托你去办的。这时值班不回，也不发「我确认下，晚点回你」这种空话，直接告诉你对方要什么、为什么没替你答。这个聊天有会话的，会话先去查，查清了拟好回复给你看。在你答之前，对方收不到任何回复。哪个聊天想先应一声，就在它的会话里说「这个聊天先应一声，说我晚点回」，或者运行 `shikigami oncall note <chat> '答不了的先应一声，说我晚点回'`（微信、钉钉、Slack 用 `shikigami wechat|dingtalk|slack oncall note`）。内容留空就是取消。你直接回复那条消息，说一句怎么答，值班写好发过去，发完告诉你。👍 是答应，👎 是不用回。
 
 - 你已经自己去聊天里说了，这件事就算完，不会再替你发。
 - 你回得再短，发出去之前也照样检查账号、收件人和口气。写了三次都不合格，或者 30 分钟还没发出去，会让你自己回。
@@ -600,7 +600,7 @@ shikigami lark oncall bar --json
 
 接管整个 IM 和演练时不会自动开，没装 Rex 也不会开。
 
-会话默认在安装值班时的目录里启动。想换项目，运行 `shikigami lark oncall project ~/code/app`。
+会话默认在安装值班时的目录里启动。想换项目，运行 `shikigami oncall project ~/code/app`。
 
 ## 跟进群的会话关闭后
 
@@ -638,15 +638,15 @@ shikigami lark oncall bar --json
 - 文字和富文本都会读，模型可以选择不回。图片、文件和语音读不了：私聊会发飞书提醒你去看，群里只记一条，之后的消息照常处理。
 - 草稿没通过检查、不确定有没有发出去等情况，会暂停这个会话，等你处理。值班标签的「待确认」里写着原因。
 - Mac 休眠、合盖、退出登录或授权过期时，值班会中断。它不会部署，不保证解决故障，也不会呼叫其他人。
-- 值班读消息时卡住，十分钟没有进展就自己重启，几秒内接着读。`shikigami lark oncall status` 的 `stuck` 记着上次卡在哪一步。App 上说「值班没有在运行」时，点「启动值班」也会重启它。
+- 值班读消息时卡住，十分钟没有进展就自己重启，几秒内接着读。`shikigami oncall status` 的 `stuck` 记着上次卡在哪一步。App 上说「值班没有在运行」时，点「启动值班」也会重启它。
 - 登录身份会记住一分钟，只用于读消息。每次发消息前都重新核对，换了账号就不发。
 - 群里已有会话跟进时由它优先回复。全局接管期间，本机的会话掉线后由值班接上。
-- `shikigami lark oncall status` 会列出最近一次轮询、接管范围、暂停的会话和过去 24 小时的正常分钟数。记录存在 `~/.shikigami/oncall`，事件保留七天。
+- `shikigami oncall status` 会列出最近一次轮询、接管范围、暂停的会话和过去 24 小时的正常分钟数。记录存在 `~/.shikigami/oncall`，事件保留七天。
 
 ## 用另一个账号演练
 
 ```sh
-shikigami lark oncall install drill ou_test_contact oc_direct_chat oc_two_person_group
+shikigami oncall install drill ou_test_contact oc_direct_chat oc_two_person_group
 ```
 
 三个参数依次是测试账号、和它的私聊、只有你们两人的群。演练时即使发「接管整个 IM」，也只会处理这两个会话。依次试私聊提问、群里提问、起草时你自己回复、追问和重启，并在另一个账号上确认收到。

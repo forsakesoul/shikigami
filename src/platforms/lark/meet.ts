@@ -36,9 +36,9 @@ export function misfits(text: string, near: boolean | undefined, theirs: readonl
 export function misfitText(lang: Locale, name: string, near: boolean, hits: readonly string[]): string {
   const list = hits.map((x) => "· " + x).join("\n");
   return {
-    zh: () => "shikigami lark: 没发出去。" + name + (near ? "和用户在同一间办公室，这条却约电话、语音或线上会" : "和用户不在一处，这条却约当面见") + "。改掉这句再发。资料记错了，用户说了实际情况，就用 shikigami lark oncall know set 改。用户明确要这么约，加 --need '<用户怎么说的>'。\n" + list,
-    en: () => "shikigami lark: not sent. " + name + (near ? " works in the user's office, but this proposes a call or an online meeting" : " does not work where the user does, but this proposes to meet in person") + ". Change that part. If the note is wrong and the user said how it is: shikigami lark oncall know set. If the user wants exactly this: --need '<what the user said>'.\n" + list,
-    ja: () => "shikigami lark: 送信していません。" + name + (near ? "さんはユーザーと同じオフィスですが、電話やオンライン会議を提案しています" : "さんはユーザーとは別の場所ですが、対面を提案しています") + "。その部分を直してください。記録が誤りなら shikigami lark oncall know set で直します。ユーザーの希望なら --need '<ユーザーの言葉>' を付けます。\n" + list,
-    es: () => "shikigami lark: no se envió. " + name + (near ? " trabaja en la oficina del usuario, pero esto propone una llamada o una reunión en línea" : " no trabaja donde el usuario, pero esto propone verse en persona") + ". Cambia esa parte. Si el dato es erróneo y el usuario lo aclaró: shikigami lark oncall know set. Si el usuario quiere justo esto: --need '<lo que dijo>'.\n" + list,
+    zh: () => "shikigami lark: 没发出去。" + name + (near ? "和用户在同一间办公室，这条却约电话、语音或线上会" : "和用户不在一处，这条却约当面见") + "。改掉这句再发。资料记错了，用户说了实际情况，就用 shikigami oncall know set 改。用户明确要这么约，加 --need '<用户怎么说的>'。\n" + list,
+    en: () => "shikigami lark: not sent. " + name + (near ? " works in the user's office, but this proposes a call or an online meeting" : " does not work where the user does, but this proposes to meet in person") + ". Change that part. If the note is wrong and the user said how it is: shikigami oncall know set. If the user wants exactly this: --need '<what the user said>'.\n" + list,
+    ja: () => "shikigami lark: 送信していません。" + name + (near ? "さんはユーザーと同じオフィスですが、電話やオンライン会議を提案しています" : "さんはユーザーとは別の場所ですが、対面を提案しています") + "。その部分を直してください。記録が誤りなら shikigami oncall know set で直します。ユーザーの希望なら --need '<ユーザーの言葉>' を付けます。\n" + list,
+    es: () => "shikigami lark: no se envió. " + name + (near ? " trabaja en la oficina del usuario, pero esto propone una llamada o una reunión en línea" : " no trabaja donde el usuario, pero esto propone verse en persona") + ". Cambia esa parte. Si el dato es erróneo y el usuario lo aclaró: shikigami oncall know set. Si el usuario quiere justo esto: --need '<lo que dijo>'.\n" + list,
   }[lang]();
 }

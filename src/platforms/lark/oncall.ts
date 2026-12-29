@@ -1316,7 +1316,7 @@ export class Desk {
     if (text.length > 500) return "Too long for a chat: at most 500 characters";
     if (deniesAi(text)) return "Never deny that an AI is writing. Ask the user what to say";
     if (history.includes(text)) return "The same text was sent already";
-    if (!agreed && hits.length > 0) return "It promises something for the user (" + hits.join(", ") + "). Say it without that, or ask them first with lark oncall ask and send what they agreed to with --agreed at the end";
+    if (!agreed && hits.length > 0) return "It promises something for the user (" + hits.join(", ") + "). Say it without that, or ask them first with oncall ask and send what they agreed to with --agreed at the end";
     const slop = slopHits(text, process.env, history, undefined, this.around(p, messages));
     if (slop && slop.length > 0) return "Rewrite it, it does not read like a person:\n" + slop.join("\n");
     if (await this.astray(p, t, text, messages)) return "It tells something from the user's private notes. Leave that out";
