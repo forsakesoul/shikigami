@@ -88,6 +88,14 @@ func fake(kind string) {
 			default:
 				say(`{"id":%d,"ok":{"protocol":%d,"can":["chat","pause"]}}`, m.ID, m.Protocol)
 			}
+			if kind == "behind" || kind == "stuck" {
+				version := "0.53.9"
+				if _, err := os.Stat(file); err == nil && kind == "behind" {
+					version = "1.2.3"
+				}
+				say(`{"event":"state","state":{"version":%q}}`, version)
+				continue
+			}
 			say("not a message")
 			if kind == "setup" {
 				say(`{"event":"state","state":{"version":"1.2.3","fault":"setup"}}`)

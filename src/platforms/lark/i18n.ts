@@ -1,5 +1,5 @@
 import { firstWord, replyStyle } from "../../reply-style.ts";
-import { lateLine, repeatLine, sentAt } from "../../local-time.ts";
+import { cutLine, lateLine, repeatLine, sentAt } from "../../local-time.ts";
 import type { AlsoHere, NoteText, Topic } from "../../wake.ts";
 import type { Locale } from "../../i18n.ts";
 import { wakeMessages, type WakeNames } from "../../i18n-wake.ts";
@@ -284,4 +284,4 @@ const es: typeof en = {
   hookNoHost: "shikigami lark: no existen ni ~/.claude ni $CODEX_HOME (~/.codex); no hay dónde instalarlo",
 };
 const texts: Record<Locale, typeof en> = { en, zh, ja, es };
-export const larkMessages = (lang: Locale): typeof en & { late: NonNullable<NoteText["late"]>; again: string } => ({ ...texts[lang], late: (times, now) => lateLine(times, now, lang), again: repeatLine[lang] });
+export const larkMessages = (lang: Locale): typeof en & { late: NonNullable<NoteText["late"]>; again: string; cut: (command: string) => string } => ({ ...texts[lang], late: (times, now) => lateLine(times, now, lang), again: repeatLine[lang], cut: cutLine[lang] });

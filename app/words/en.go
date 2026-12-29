@@ -131,6 +131,7 @@ var en = Text{
 	HowTo:  "Installation guide",
 	Failed: "Nothing changed. Try again", Expired: "Things have changed. Please confirm again",
 	Blocked: "Rex refused to switch. Turn on Remote Control in Rex Settings > General > Client Info", Gone: "Could not open it. It may be closed or gone", Unsure: "It may be open already, so it was not opened", Copied: "Copied. Paste it into a terminal",
+	Behind: "Shikigami itself is still an old version, so some of this app is missing", BehindNow: "It is being updated. On-call and the covered chats stay the same.", BehindSub: "Update it to see everything. On-call and the covered chats stay the same.", BehindDo: "Update Shikigami",
 	ReadOnly: "This is a test build: it can look, not change", ReadOnlySub: "This test build is not signed for release. It shows on-call and cannot change it. Use the on-call tab in the terminal for that.",
 	DemoOpen: "Made-up data: there is nothing to open", CopyCommand: "Copy the command that resumes it",
 

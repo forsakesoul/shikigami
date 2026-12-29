@@ -276,6 +276,16 @@ var (
 	ErrUnsure   = errors.New("unsure")    // it may be open already
 )
 
+// Behind tells how a shikigami stands that works but is too old for some of
+// what this app shows.
+type Behind string
+
+const (
+	UpToDate Behind = ""
+	Renewing Behind = "renewing" // it is being brought up to date
+	Old      Behind = "old"      // and that waits for the user, or failed
+)
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	Version string
@@ -321,12 +331,17 @@ type Snapshot struct {
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
+	// Behind is the app's own finding, not the service's.
+	Behind Behind `json:"-"`
 }
 
 // Verb is something the user can do.
 type Verb string
 
 const (
+	// Renew brings an old shikigami up to date. The app does that itself.
+	Renew Verb = "renew"
+
 	Pause      Verb = "pause"
 	Resume     Verb = "resume"
 	CoverAll   Verb = "all"

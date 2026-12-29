@@ -16,6 +16,8 @@ go tool mygo build                          # build/darwin-arm64/Shikigami.app a
 
 The app needs `shikigami` with the command `lark oncall app`. It takes the one that the on-call service
 runs, else looks in `~/.local/bin` and Homebrew's directories. `SHIKIGAMI_BIN` names another one.
+One that is older than `Wants` in `desk/link/behind.go` is updated with `shikigami upgrade`, by itself unless
+automatic updates are off. Raise `Wants` together with "Needs shikigami …" in `CHANGELOG.md`; a test compares them.
 
 **A build of your own can look at on-call and not change it.** Shikigami takes orders only from an app
 signed by its author. Going back to a session works in every build. To try the switches, give the app a

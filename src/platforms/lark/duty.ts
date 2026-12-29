@@ -88,6 +88,28 @@ export function fit(d: Duty, text: string, also: Record<string, string[]>): numb
   const part = d.module !== undefined && mentions(text, d.module);
   return !project && !part ? 0 : Number(project) * 2 + Number(part) * 2 + Number(d.area !== undefined && said(d.area).some((n) => mentions(text, n)));
 }
+/** Modules that nearly every product has: the word alone tells nobody whose it is. */
+const COMMON = new Set(["登录", "登陆", "注册", "账号", "支付", "首页", "搜索", "消息", "通知", "设置", "配置", "权限", "接口", "发布", "上线", "部署", "测试", "后台",
+  "login", "log in", "sign in", "signin", "sign up", "account", "accounts", "auth", "payment", "payments", "home", "search", "messages", "notifications", "settings", "config", "permissions", "api", "release", "releases", "deploy", "deployment", "admin",
+  "ログイン", "登録", "アカウント", "決済", "ホーム", "検索", "メッセージ", "設定", "権限", "リリース", "デプロイ",
+  "inicio de sesión", "registro", "cuenta", "pago", "pagos", "inicio", "búsqueda", "mensajes", "notificaciones", "ajustes", "permisos", "publicación", "despliegue"].map(key));
+const common = (module: string): boolean => COMMON.has(key(module).replace(/(?:功能|模块|页面|页|機能|画面|page|module)$/u, ""));
+/** As fit(), for naming somebody to a session, where a wrong name is worse than none (#215). A module has to come with its
+ * product or its side. Alone it is enough when the user confirmed the duty, the word is not one that every product has, no
+ * other product has such a module, and the text speaks of no other product or side. group: the title of the chat. */
+export function surely(d: Duty, sure: boolean, text: string, group: string, all: readonly Duty[], also: Record<string, string[]>): number {
+  const n = fit(d, text, also), speaks = (t: string, p: string) => [p, ...(also[p] ?? [])].some((x) => mentions(t, x));
+  if (n === 0) return 0;
+  const area = d.area !== undefined && said(d.area).some((w) => mentions(text, w)), part = d.module !== undefined && mentions(text, d.module);
+  if (d.project !== undefined && speaks(text, d.project)) return sure || part || area || (d.module === undefined && d.area === undefined) ? n : 0;
+  const others = all.filter((x) => x.project !== undefined && projectKey(x.project) !== projectKey(d.project));
+  if (others.some((x) => speaks(text, x.project!))) return 0;
+  if (d.project !== undefined && speaks(group, d.project)) return n + 1;
+  const sides = areasIn(text).filter((a) => a === "frontend" || a === "backend" || a === "client");
+  if (d.area !== undefined && !area && sides.length > 0) return 0;
+  if (!sure) return area && d.project === undefined ? n : 0;
+  return area || (!common(d.module!) && !others.some((x) => key(x.module) === key(d.module))) ? n : 0;
+}
 /** Looking something up by area, in any language. An entry without parts may have it in its sentence. */
 export function inArea(d: Duty, word: string): boolean {
   const area = known(word);

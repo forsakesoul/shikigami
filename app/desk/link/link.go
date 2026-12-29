@@ -42,6 +42,9 @@ type Client struct {
 	telling sync.Mutex
 	// Notices, when set, shows notifications on this Mac.
 	Notices *Notices
+	// Renews, when set, tells whether an old shikigami may be brought up to
+	// date without asking.
+	Renews func() bool
 
 	mu       sync.Mutex
 	proc     *proc // nil while none answers
@@ -54,7 +57,9 @@ type Client struct {
 	watchers map[int]func()
 	n        int
 	stop     context.CancelFunc
-	cut      context.CancelFunc // ends the connection there is
+	cut      context.CancelFunc // ends the connection there is, or the child
+	renewing bool
+	renewed  time.Time // the last try
 }
 
 // Pairing is the Mac's side of a new phone.
@@ -210,6 +215,9 @@ func (c *Client) run(ctx context.Context) (why desk.Fault, answered bool) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	c.mu.Lock()
+	c.cut = cancel
+	c.mu.Unlock()
 	cmd := how.command(ctx, "lark", "oncall", "app")
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -395,6 +403,7 @@ func (c *Client) read(p *proc, out io.Reader) {
 				if s.Fault == desk.NotSetUp {
 					c.fault, c.snap = desk.NotSetUp, nil
 				} else {
+					s.Behind = c.behind(s.Version)
 					c.fault, c.snap = desk.NoFault, &s
 				}
 			})
@@ -544,6 +553,9 @@ func (c *Client) call(ctx context.Context, m map[string]any) (answer, error) {
 }
 
 func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
+	if a.Do == desk.Renew {
+		return nil, c.renew(ctx)
+	}
 	if a.Do == desk.Retry {
 		if done, err := c.repair(ctx); done {
 			return nil, err

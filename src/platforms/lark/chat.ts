@@ -127,6 +127,7 @@ export const LARK_CHAT: ChatPlatform = {
   quotes: true,
   replyCommand: (message, inThread) =>
     "shikigami lark reply -- --message-id " + String(message.message_id) + (inThread ? " --reply-in-thread" : "") + " --text '…'",
+  readCommand: (message) => "shikigami lark party read " + String(message.chat_id) + " " + String(message.message_id),
   source: larkChatSource,
 };
 

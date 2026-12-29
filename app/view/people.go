@@ -76,6 +76,7 @@ func (m *Model) contacts() {
 		})
 	}
 	sheet(func() {
+		m.behind()
 		ui.SearchField(query).Placeholder(t.SearchPeople).Label(t.SearchPeople).Style(s.Height(34))
 		ui.Show(func() bool { return len(of()) > 0 }, func() {
 			ui.Column().Style(card).Children(func() {

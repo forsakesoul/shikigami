@@ -65,6 +65,7 @@ type Text struct {
 	HowTo                                          string
 	Failed, Expired, Blocked, Gone, Unsure, Copied string
 	ReadOnly, ReadOnlySub, DemoOpen, CopyCommand   string
+	Behind, BehindNow, BehindSub, BehindDo         string
 
 	// Waiting for the user.
 	ForYou, NothingWaits, NothingWaitsSub string
