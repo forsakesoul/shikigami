@@ -65,6 +65,16 @@ export const TELL_AFTER = 3;
 
 // ---- one at a time --------------------------------------------------------------------------------------------
 
+/** Does somebody install right now? */
+export function installing(env: Env = process.env): boolean {
+  const path = join(cacheDir(env), "update-lock.sqlite");
+  if (!existsSync(path)) return false;
+  try {
+    const lock = new Database(path);
+    try { lock.exec("pragma busy_timeout=0"); lock.exec("begin immediate"); return false; } finally { lock.close(); }
+  } catch (error) { return String((error as { code?: unknown }).code).startsWith("SQLITE_BUSY"); }
+}
+
 /** Runs work while nobody else installs. The system gives the lock back even when its holder is killed. null: somebody else still had it after waitMs. */
 export async function alone<T>(env: Env, waitMs: number, waiting: () => void, work: () => Promise<T>): Promise<T | null> {
   mkdirSync(cacheDir(env), { recursive: true });

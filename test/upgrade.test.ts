@@ -52,6 +52,7 @@ test("upgrade pins the tag, installs in place, reads the version back, and the b
   const seen = readFileSync(join(dir, "installer-env"), "utf8");
   expect(seen).toContain("SHIKIGAMI_VERSION=v0.4.0");
   expect(seen).toContain("SHIKIGAMI_INSTALL_DIR=" + dir);
+  expect(seen).toContain("SHIKIGAMI_INSTALL_APP=0");
   expect(before).not.toBeNull();
   expect(binaryStamp(bin)).not.toBe(before); // a running serve sees this and hands over
 });
