@@ -42,7 +42,9 @@ func TestNoticeSettings(t *testing.T) {
 func TestNoticeOwnChat(t *testing.T) {
 	b := open(t, demo.NoLark, pageSettings)
 	w := b.m.T.Notify
-	b.alter(func(s *desk.Snapshot) { s.Notify = &desk.Notify{Decide: desk.Banner, Fault: desk.Banner, FYI: desk.List, Lark: true} })
+	b.alter(func(s *desk.Snapshot) {
+		s.Notify = &desk.Notify{Decide: desk.Banner, Fault: desk.Banner, FYI: desk.List, Lark: true}
+	})
 	b.settle()
 	b.has(w.Denied, w.DeniedIsland)
 	if b.tt.HasText(w.Lark) || b.tt.HasText(w.Away("WeChat")) {
