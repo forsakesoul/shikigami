@@ -457,7 +457,7 @@ export class Desk {
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
       asking: this.app === "lark" && this.plan() ? askingView(this) : [],
-      leave: this.app === "lark" && this.plan() ? leaveView(this, localeOf(this.get("locale"))) ?? null : null,
+      leave: this.app === "lark" && this.isSetUp() ? leaveView(this, localeOf(this.get("locale"))) ?? null : null,
       asks: openAsks(this).map((a) => ({ id: a.id, owner: a.owner, at: a.at, text: a.text, readOnly: a.readOnly, blocked: a.blocked, offer: a.offer, widen: a.widen, mandate: a.mandate, final: a.final, left: a.left, later: a.later, follow: a.follow, to: a.to, moved: a.moved, calm: a.calm })).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)),
       mandates: this.isSetUp() ? given(this) : [],
       free: this.isSetUp() ? freeHand(this) : null,
@@ -2003,7 +2003,7 @@ export class Desk {
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
-      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); await welcome(this).catch(() => {}); await Bun.sleep(5000); }
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); if (this.plan()) await welcome(this).catch(() => {}); await Bun.sleep(5000); }
     })();
     let errors = 0;
     while (!this.stopping) {

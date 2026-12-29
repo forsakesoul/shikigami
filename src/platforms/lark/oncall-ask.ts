@@ -208,7 +208,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   if (off && choice(desk).lark) { save(desk, { ...a, lark: { at: nextTen(at), key: randomUUID() } }); return a; }
   if (about.reply && asleep(at, desk)) { save(desk, { ...a, lark: { at, key: randomUUID() } }); return a; } // in the morning
   // One sentence as the answer is written in Lark, also by somebody at the Mac.
-  if (!p && !(about.leave && owner === SELF) && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
+  if (!p && !(about.leave && owner === SELF && desk.plan()) && !(about.reply && choice(desk).lark) && (await atTheMac(desk))) { await showFirst(desk, [a.id], at); return desk.get<Ask>("ask:" + a.id)!; }
   try {
     const message = await toSelf(desk, alone(a, lang(desk)));
     if (message !== undefined) {
@@ -557,7 +557,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     }
     for (const x of put.values()) await toSelf(desk, laterWords[lang(desk)].ok(laterTime(x.at, lang(desk)), x.n)).catch(() => {}); // they wrote there
   }
-  for (const a of all(desk)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
+  if (me) for (const a of all(desk)) if (a.leave && !a.back && (a.state === "yes" || a.state === "no")) {
     save(desk, { ...a, back: true });
     const w = leaveWords[lang(desk)];
     if (a.via === "lark" || a.state === "yes") await toSelf(desk, a.state === "yes" ? setText(a.leave, lang(desk)) : w.again).catch(() => {});
