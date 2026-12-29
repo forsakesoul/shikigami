@@ -1,15 +1,16 @@
-// Away from the Mac, without Lark: requests and faults go to the user's own WeChat or DingTalk, and an answer there counts.
+// Away from the Mac, without Lark: requests and faults go to the user's own chat in the app they use, and an answer there counts.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatApp } from "../src/i18n.ts";
-import { all, ask, decide, type Ask } from "../src/platforms/lark/oncall-ask.ts";
+import { all, ask, decide, hold, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { choose, notices, tell } from "../src/platforms/lark/notify.ts";
 import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
+import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
 import { answerIn, ownRound, toUser, userWords } from "../src/platforms/own-chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -25,8 +26,7 @@ const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
 const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }> = {
   wechat: { owner: "wxid_me0001", make: () => new WechatDesk(new WechatApi("wechat-use", async (args) => {
     if (args[0] === "send") { if (broken) return { code: 1, stdout: "", stderr: "错误码：wechat_in_foreground" }; add(value(args, "--text"), true); return ok({ ok: true, submitted: true }); }
-    reads++;
-    return ok({ rows: rows.map((r) => ({ server_id_str: String(1000 + r.id), create_time: Math.floor(r.at / 1000), display_text: r.text, message_kind: "text", sender_is_self: true })).toReversed() });
+    throw Error("WeChat was read");
   }, (chat) => ({ expected_account: "wxid_me0001", resolved_wxid: chat }), 1), join(tempDir("own-"), "wechat")) },
   dingtalk: { owner: "corp1:77", make: () => new DingtalkDesk(new DingtalkApi(async (args) => {
     const what = args.slice(0, 3).join(" ");
@@ -40,7 +40,18 @@ const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }
     reads++;
     return ok({ messages: rows.map((r) => ({ messageId: "msg" + String(r.id).padStart(6, "0"), conversationId: "cidMe0123456789==", senderId: "openMe0001", text: r.text, messageType: "text", createTime: r.at, ...(r.ai ? { messageAiSendFlag: "1" } : {}) })) });
   }, () => ok({ profiles: [{ corpId: "corp1", userId: "77", isCurrent: true }] })), join(tempDir("own-"), "dingtalk")) },
+  slack: { owner: "T01:U0ME00001", make: () => new SlackDesk(new SlackApi(async (args) => {
+    const param = (k: string) => args.find((a) => a.startsWith(k + "="))?.slice(k.length + 1) ?? "";
+    if (args[0] === "conversations.open") return ok(param("users") === "U0ME00001" ? { ok: true, channel: { id: "D0ME00001" } } : { ok: false, error: "x" });
+    if (args[0] === "chat.postMessage") { if (broken) return ok({ ok: false, error: "restricted_action" }); return ok({ ok: true, channel: "D0ME00001", ts: ts(rows[add(param("text"), true) - 1]!) }); }
+    expect([args[0], param("channel")]).toEqual(["conversations.history", "D0ME00001"]);
+    reads++;
+    return ok({ ok: true, messages: rows.map((r) => ({ type: "message", ts: ts(r), user: "U0ME00001", text: r.text, ...(r.ai ? { app_id: "A1", bot_id: "B1" } : {}) })).toReversed() });
+  }, () => ({ team: "T01", user: "U0ME00001", print: "p" }) as never), join(tempDir("own-"), "slack")) },
 };
+const ts = (r: Row) => (r.at / 1000).toFixed(3) + String(r.id).padStart(3, "0");
+/** Where an answer counts. */
+const HEARS = Object.keys(MAKE).filter((a) => a !== "wechat") as (keyof typeof MAKE)[];
 const APPS = Object.keys(MAKE) as (keyof typeof MAKE)[];
 beforeEach(() => {
   setSystemTime(NOON);
@@ -68,7 +79,7 @@ const state = (a: Ask) => all(main).find((x) => x.id === a.id)!;
 const last = () => rows.at(-1)!.text;
 const request = (text: string, more = {}) => ask(main, OWNER, text, Date.now(), undefined, more);
 
-for (const app of APPS) {
+for (const app of HEARS) {
   test(app + ": away, a request goes to the user's own chat once, and yes there counts", async () => {
     use(app);
     const a = await request("Rename the draft page");
@@ -137,6 +148,22 @@ for (const app of APPS) {
     await pass();
     expect(state(a).state).toBe("open");
   });
+  test(app + ": a yes to a message lets exactly that text out, once", async () => {
+    use(app);
+    const m = { chat: "c1", title: "Zhou", text: "The report is done" };
+    const a = await hold(main, OWNER, m) as Ask;
+    await pass();
+    expect(last()).toContain("The report is done");
+    add("yes #1");
+    await pass();
+    expect(state(a).state).toBe("yes");
+    expect(await hold(main, OWNER, { ...m, text: "The report is late" })).not.toBe("go");
+    expect(await hold(main, OWNER, { ...m, chat: "c2" })).not.toBe("go");
+    expect(await hold(main, OWNER, m)).toBe("go");
+    expect(await hold(main, OWNER, m)).not.toBe("go");
+  });
+}
+for (const app of APPS) {
   test(app + ": at the Mac it waits five minutes there; at night and when turned off it stays there", async () => {
     use(app);
     here = true;
@@ -181,13 +208,13 @@ for (const app of APPS) {
   test(app + ": the settings name the app, and other code can write and read there", async () => {
     use(app);
     const n = new Notices(main, { now: Date.now, say: () => {}, locked: async () => false, here: async () => true, stopped: () => false, name: (o) => o, person: () => undefined, face: () => undefined, locale: () => "en" });
-    expect(n.view()).toMatchObject({ lark: true, app: app === "wechat" ? "WeChat" : "DingTalk" });
+    expect(n.view()).toMatchObject({ lark: true, app: { wechat: "WeChat", dingtalk: "DingTalk", slack: "Slack" }[app] });
     expect(await toUser(main, "hello")).toBe(app);
     add("a note");
-    expect((await userWords(main, NOON))!.map((m) => m.text)).toEqual(["a note"]);
+    expect((await userWords(main, NOON))?.map((m) => m.text)).toEqual(app === "wechat" ? undefined : ["a note"]);
   });
 }
-for (const app of APPS) test(app + ": the user can note there what to ask later, and other notes are left alone", async () => {
+for (const app of HEARS) test(app + ": the user can note there what to ask later, and other notes are left alone", async () => {
   use(app);
   await pass();
   add("milk, eggs"); add("shikigami follow ups");
@@ -197,12 +224,30 @@ for (const app of APPS) test(app + ": the user can note there what to ask later,
   await pass(); await pass();
   expect(rows).toHaveLength(4);
 });
+test("in WeChat, where a session's words look like the user's, nothing counts and nothing is read", async () => {
+  use("wechat");
+  const a = await request("Rename the draft page");
+  await pass();
+  expect(last()).toContain("Replies here do not count");
+  expect(last()).not.toContain("yes #");
+  add("yes"); add("yes #1");
+  await pass(); await pass();
+  expect(state(a).state).toBe("open");
+  expect(rows).toHaveLength(3);
+});
+test("an app where the user can answer comes first", async () => {
+  use("wechat");
+  const wechat = side;
+  use("dingtalk");
+  expect(await toUser(main, "hello")).toBe("dingtalk");
+  wechat.db.close();
+});
 test("where replies cannot be read back, the message says where to answer", async () => {
   use("dingtalk");
   readable = false;
   await request("Rename the draft page");
   await pass();
-  expect(last()).toContain("Replies here cannot be read");
+  expect(last()).toContain("Replies here do not count");
   expect(last()).not.toContain("yes #");
   await pass();
   expect(reads).toBe(0);

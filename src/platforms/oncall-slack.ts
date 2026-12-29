@@ -13,6 +13,7 @@ import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
+import type { OwnChat } from "./own-chat.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, type Listen } from "./oncall-side.ts";
 import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJson, slackRunner, toSlackMessage, tsPosition } from "./slack/chat.ts";
 import { appTokenFile, slackAccount, userTokenFile, type SlackAccount } from "./slack/connect.ts";
@@ -89,7 +90,7 @@ export class SlackApi extends TalkApi {
     this.refused = r.ok ? "" : a.print;
     return r.ok && r.value.team_id + ":" + r.value.user_id === a.team + ":" + a.user;
   }
-  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.queue = []; this.swept = this.queued = 0; this.ims = undefined; this.folk = undefined; this.names.clear(); }
+  protected override forget(): void { this.logs.clear(); this.walks.clear(); this.waiting.clear(); this.arrived.clear(); this.queue = []; this.swept = this.queued = 0; this.mineOwn = ""; this.ims = undefined; this.folk = undefined; this.names.clear(); }
 
   /** Slack counts every method for itself. */
   private limits = new Map<string, number>();
@@ -303,6 +304,22 @@ export class SlackApi extends TalkApi {
     return { scope, chat, name, peer: hits[0]!.id, since: this.now() };
   }
 
+  private mineOwn = "";
+  /** The user's chat with themselves. Slack names the app on everything that was sent with a token, so what a session wrote is known. */
+  async ownChat(): Promise<OwnChat | null> {
+    if (!this.owner) return null;
+    const chat = this.mineOwn ||= await this.chatWith(this.me);
+    if (chat === "") return null;
+    return {
+      send: async (body, id) => { await this.deliver(chat, this.me, body, id, true); },
+      // Where Slack rations reading, the chats with others need all of it.
+      ...(this.rationed ? {} : { read: async (since: number) =>
+        list((await this.call("conversations.history", "channel=" + chat, "limit=" + PAGE, "oldest=" + (Math.floor(since / 1000) + ".000000"))).messages).flatMap((raw) => {
+          const m = toSlackMessage(raw, chat);
+          return m === null || raw.user !== this.me || raw.bot_id !== undefined || raw.app_id !== undefined || raw.bot_profile !== undefined || m.msg_type !== "text" || m.deleted ? [] : [{ id: m.message_id!, at: tsPosition(raw.ts as string) / 1000, text: readable(m.content ?? "").trim() }];
+        }) }),
+    };
+  }
   protected async deliver(chat: string, peer: string, body: string, id: string, approved = false): Promise<string | null> {
     if (!SLACK_USER_RE.test(peer) || !SLACK_CHAT_RE.test(chat)) throw Error("Unknown recipient");
     if (this.limited(POST)) throw new NotSent("Not sent: " + texts.en.limit);

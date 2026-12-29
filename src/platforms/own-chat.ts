@@ -19,23 +19,23 @@ export interface OwnWord { id: string; at: number; text: string }
 export interface OwnChat {
   /** NotSent: it certainly did not go out. After any other error it may have. */
   send(text: string, id: string): Promise<void>;
-  /** What the user wrote there since then, oldest first, without what went out from here. Missing: it cannot be read back. */
+  /** What the user wrote there since then, without what any program sent there in their name. Missing where that cannot be told apart: then nothing there counts. */
   read?(since: number): Promise<OwnWord[]>;
 }
 /** A desk that can say where that is; null: the app cannot write to the user. */
-export type WithOwn = { own(): Promise<OwnChat | null> };
+export type WithOwn = { own(): Promise<OwnChat | null>; /** Can the user answer there? An app where they can is taken first. */ readonly hears: boolean };
 type Side = Exclude<ChatApp, "lark">;
 
 const MAC_MS = 5 * 60_000, BETWEEN_MS = 10 * 60_000, AGAIN_MS = 60_000, TRIES = 5, AT_ONCE = 5, OLD_MS = 12 * 3_600_000, READ_MS = 15_000, NOTES_MS = 60_000, NOTES_BACK_MS = 60 * 60_000, HEARD = 100;
 
 const words: Record<Locale, { title: (n: number) => string; how: (n: number) => string; many: string; app: string; only: string; yes: (n: number) => string; no: (n: number) => string; said: (n: number) => string; which: (n: string) => string; gone: (n: number) => string; there: (n: number) => string }> = {
-  zh: { title: (n) => (n === 1 ? "🙋 有件事等你决定" : "🙋 有 " + n + " 件事等你决定"), how: (n) => "回「同意 #" + n + "」或「不同意 #" + n + "」。想说别的，就回「#" + n + " 你的话」。", many: "一次答一件，带上编号，比如「同意 #1」。想说别的，就回「#1 你的话」。", app: "这件要在 Mac 或手机的式神 App 里点，在这里回不算。", only: "请到 Mac 或手机的式神 App 里答，这里读不到你的回复。",
+  zh: { title: (n) => (n === 1 ? "🙋 有件事等你决定" : "🙋 有 " + n + " 件事等你决定"), how: (n) => "回「同意 #" + n + "」或「不同意 #" + n + "」。想说别的，就回「#" + n + " 你的话」。", many: "一次答一件，带上编号，比如「同意 #1」。想说别的，就回「#1 你的话」。", app: "这件要在 Mac 或手机的式神 App 里点，在这里回不算。", only: "请到 Mac 或手机的式神 App 里答，在这里回不算。",
     yes: (n) => "好，#" + n + " 同意了。", no: (n) => "好，#" + n + " 不做。", said: (n) => "好，#" + n + " 你的话已经转给会话。", which: (n) => "有几件在等你，说的是哪一件？请带上编号：" + n, gone: (n) => "#" + n + " 已经有结果了，或者没有这个编号。", there: (n) => "#" + n + " 要在 Mac 或手机的式神 App 里点，在这里回不算。" },
-  en: { title: (n) => (n === 1 ? "🙋 One thing waits for your decision" : "🙋 " + n + " things wait for your decision"), how: (n) => "Reply “yes #" + n + "” or “no #" + n + "”. To say something else: “#" + n + " your words”.", many: "Answer one at a time, with its number, such as “yes #1”. To say something else: “#1 your words”.", app: "Decide this one in the Shikigami app on the Mac or the phone. A reply here does not count.", only: "Please answer in the Shikigami app on the Mac or the phone. Replies here cannot be read.",
+  en: { title: (n) => (n === 1 ? "🙋 One thing waits for your decision" : "🙋 " + n + " things wait for your decision"), how: (n) => "Reply “yes #" + n + "” or “no #" + n + "”. To say something else: “#" + n + " your words”.", many: "Answer one at a time, with its number, such as “yes #1”. To say something else: “#1 your words”.", app: "Decide this one in the Shikigami app on the Mac or the phone. A reply here does not count.", only: "Please answer in the Shikigami app on the Mac or the phone. Replies here do not count.",
     yes: (n) => "OK, #" + n + " is agreed.", no: (n) => "OK, #" + n + " will not be done.", said: (n) => "OK, the session gets your words on #" + n + ".", which: (n) => "Several things wait for you. Which one is it? Please add the number: " + n, gone: (n) => "#" + n + " is already settled, or there is no such number.", there: (n) => "Decide #" + n + " in the Shikigami app on the Mac or the phone. A reply here does not count." },
-  ja: { title: (n) => "🙋 判断待ちが " + n + " 件あります", how: (n) => "「承認 #" + n + "」か「却下 #" + n + "」と返信してください。ほかに伝えたいことは「#" + n + " 内容」で返信できます。", many: "1 件ずつ番号を付けて答えてください（例:「承認 #1」）。ほかに伝えたいことは「#1 内容」で返信できます。", app: "この件は Mac かスマホの式神アプリで答えてください。ここへの返信は無効です。", only: "Mac かスマホの式神アプリで答えてください。ここへの返信は読み取れません。",
+  ja: { title: (n) => "🙋 判断待ちが " + n + " 件あります", how: (n) => "「承認 #" + n + "」か「却下 #" + n + "」と返信してください。ほかに伝えたいことは「#" + n + " 内容」で返信できます。", many: "1 件ずつ番号を付けて答えてください（例:「承認 #1」）。ほかに伝えたいことは「#1 内容」で返信できます。", app: "この件は Mac かスマホの式神アプリで答えてください。ここへの返信は無効です。", only: "Mac かスマホの式神アプリで答えてください。ここへの返信は無効です。",
     yes: (n) => "#" + n + " を承認しました。", no: (n) => "#" + n + " は実行しません。", said: (n) => "#" + n + " の内容をセッションに伝えます。", which: (n) => "判断待ちが複数あります。どの件か、番号を付けてください: " + n, gone: (n) => "#" + n + " はすでに決まったか、その番号はありません。", there: (n) => "#" + n + " は Mac かスマホの式神アプリで答えてください。ここへの返信は無効です。" },
-  es: { title: (n) => (n === 1 ? "🙋 Una cosa espera tu decisión" : "🙋 " + n + " cosas esperan tu decisión"), how: (n) => "Responde «sí #" + n + "» o «no #" + n + "». Para decir otra cosa: «#" + n + " tus palabras».", many: "Responde de una en una, con su número, por ejemplo «sí #1». Para decir otra cosa: «#1 tus palabras».", app: "Esta se decide en la app Shikigami del Mac o del teléfono. Una respuesta aquí no cuenta.", only: "Responde en la app Shikigami del Mac o del teléfono. Aquí no se pueden leer tus respuestas.",
+  es: { title: (n) => (n === 1 ? "🙋 Una cosa espera tu decisión" : "🙋 " + n + " cosas esperan tu decisión"), how: (n) => "Responde «sí #" + n + "» o «no #" + n + "». Para decir otra cosa: «#" + n + " tus palabras».", many: "Responde de una en una, con su número, por ejemplo «sí #1». Para decir otra cosa: «#1 tus palabras».", app: "Esta se decide en la app Shikigami del Mac o del teléfono. Una respuesta aquí no cuenta.", only: "Responde en la app Shikigami del Mac o del teléfono. Aquí no cuentan tus respuestas.",
     yes: (n) => "Vale, #" + n + " aceptada.", no: (n) => "Vale, #" + n + " no se hará.", said: (n) => "Vale, la sesión recibe lo que dices de #" + n + ".", which: (n) => "Hay varias cosas esperando. ¿Cuál es? Añade el número: " + n, gone: (n) => "#" + n + " ya está decidida o no existe.", there: (n) => "#" + n + " se decide en la app Shikigami del Mac o del teléfono. Una respuesta aquí no cuenta." },
 };
 
@@ -56,17 +56,19 @@ export const answerable = (a: Ask): boolean =>
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
 const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (d.get<string[]>("held-chats") ?? []).length > 0 || d.rooms().length > 0); };
 const ownOf = async (d: Desk): Promise<OwnChat | null> => (await (d as Desk & Partial<WithOwn>).own?.().catch(() => null)) ?? null;
-/** The first app that is in use, works, and can write to the user. */
+/** The apps in use, those first where the user can answer. */
+const inUse = (main: Desk): Desk[] => main.others.filter(used).sort((a, b) => Number((b as Desk & Partial<WithOwn>).hears === true) - Number((a as Desk & Partial<WithOwn>).hears === true));
+/** The first of them that works and can write to the user. */
 async function place(main: Desk): Promise<{ desk: Desk; chat: OwnChat } | undefined> {
-  for (const desk of main.others) {
-    if (!used(desk) || desk.get("error")) continue;
+  for (const desk of inUse(main)) {
+    if (desk.get("error")) continue;
     const chat = await ownOf(desk);
     if (chat) return { desk, chat };
   }
   return undefined;
 }
 /** Which app that is, for the settings. Asks nothing over the network. */
-export const ownApp = (main: Desk): Side | undefined => (main.plan() ? undefined : main.others.find((d) => used(d) && typeof (d as Desk & Partial<WithOwn>).own === "function")?.app as Side | undefined);
+export const ownApp = (main: Desk): Side | undefined => (main.plan() ? undefined : inUse(main).find((d) => typeof (d as Desk & Partial<WithOwn>).own === "function")?.app as Side | undefined);
 
 /** To the user's own chat, in Lark or else in the app they use. The app it went to; undefined: nowhere to send it. */
 export async function toUser(main: Desk, text: string, id: string = randomUUID()): Promise<ChatApp | undefined> {
