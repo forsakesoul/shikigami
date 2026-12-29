@@ -132,7 +132,7 @@ func TestDatesShots(t *testing.T) {
 		name, lang string
 		scene      demo.Scene
 		dark       bool
-	}{{"dates-zh", "zh-Hans", demo.Normal, false}, {"dates-dark", "zh-Hans", demo.Normal, true}, {"dates-es", "es", demo.Normal, false}, {"dates-ja", "ja", demo.Offline, false}, {"dates-off", "en", demo.Empty, false}} {
+	}{{"dates-zh", "zh-Hans", demo.Normal, false}, {"dates-dark", "zh-Hans", demo.Normal, true}, {"dates-en", "en", demo.Normal, false}, {"dates-en-dark", "en", demo.Normal, true}, {"dates-es", "es", demo.Normal, false}, {"dates-ja", "ja", demo.Offline, false}, {"dates-off", "en", demo.Empty, false}} {
 		b := open(t, x.scene, pageDates)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))

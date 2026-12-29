@@ -7,7 +7,7 @@ import { alike, change, entryOf, fresh, goes, look, over, same, setPlace, type D
 const MINUTE = 60_000, AGAIN = 10 * MINUTE;
 
 /** Why the calendar cannot be used now. */
-export class Shut extends Error { constructor(public why: Exclude<Stuck, "gone">) { super("calendar: " + why); } }
+export class Shut extends Error { constructor(public why: Exclude<Stuck, "gone">, cause?: unknown) { super("calendar: " + why, { cause }); } }
 /** An entry as it stands there. `mark` tells whether anything about it that a user may change is different. */
 export interface Read extends Entry { mark: string }
 /** Something in the user's own calendar. */

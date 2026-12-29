@@ -38,6 +38,10 @@ test("deleted is known by its state; an answer that says nothing is not taken fo
   const row = { event_id: "e1", summary: "Review", start_time: { timestamp: String(AT / 1000) }, end_time: { timestamp: String(AT / 1000 + 3600) }, status: "confirmed" };
   const read = (more: object) => lark(() => ({ event: { ...row, ...more } })).cal.read("cal", "e1");
   expect(await read({ status: "cancelled" })).toBeUndefined();
+  // How Lark says it when the attendees are asked for too; any other refusal is not a deletion.
+  const refused = (code: number) => lark(() => { throw Error("events failed " + code); }).cal.read("cal", "e1");
+  expect(await refused(193003)).toBeUndefined();
+  await expect(refused(193000)).rejects.toThrow(Shut);
   const as = (await read({}))!.mark;
   expect((await read({}))!.mark).toBe(as);
   for (const more of [{ summary: "x" }, { description: "x" }, { reminders: [{ minutes: 5 }] }, { location: { name: "Room" } }, { attendees: [{ attendee_id: "u" }] }, { recurrence: "FREQ=DAILY" }]) expect((await read(more))!.mark).not.toBe(as);

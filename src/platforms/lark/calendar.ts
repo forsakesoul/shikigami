@@ -20,7 +20,7 @@ const ms = (t: Row | undefined): number => Number(t?.timestamp) * 1000;
 function why(e: unknown): Shut {
   if (e instanceof Shut) return e;
   const s = String(e);
-  return new Shut(/scope|permission|9999167[29]/i.test(s) ? "scope" : /login|auth|token|sign/i.test(s) ? "signin" : "failed");
+  return new Shut(/scope|permission|9999167[29]/i.test(s) ? "scope" : /login|auth|token|sign/i.test(s) ? "signin" : "failed", e);
 }
 
 export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): Calendar {
@@ -63,7 +63,8 @@ export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): 
     },
     async there(book) { return (await call("calendars", "get", { calendar_id: book })).is_deleted !== true; },
     async read(book, id) {
-      const e = (await call("events", "get", { calendar_id: book, event_id: id, need_attendee: true })).event as Row | undefined;
+      // A deleted one is refused when its attendees are asked for as well, and else comes as cancelled.
+      const e = (await call("events", "get", { calendar_id: book, event_id: id, need_attendee: true }).catch((x: Shut) => { if (/\b193003\b/.test(String(x.cause))) return { event: { event_id: id, status: "cancelled" } }; throw x; })).event as Row | undefined;
       if (!e || e.event_id === undefined) throw new Shut("failed"); // not the same as deleted
       return e.status === "cancelled" ? undefined : readOf(e);
     },
