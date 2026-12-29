@@ -3,7 +3,7 @@ import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent } from "../../auto-update.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
-import { packUp } from "./pack-up.ts";
+import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
@@ -1892,6 +1892,7 @@ export class Desk {
     watch.unref();
     this.set("started", now());
     this.event("", "online");
+    clear(this, UNINSTALLED);
     const bar = watchBar(this), changed = watchProgram();
     let cut = 0;
     const monitor = async () => {

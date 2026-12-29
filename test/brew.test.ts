@@ -147,7 +147,7 @@ test("after it was removed on-call tells the user, then takes its login item awa
   const plist = servicePlist(home), done: string[] = [], bin = join(prefix, "bin", "shikigami");
   mkdirSync(dirname(plist), { recursive: true });
   const kept: Record<string, unknown> = { plan: { owner: "ou_1" }, generation: "g" }, desk = { get: (k: string) => kept[k], set: (k: string, v: unknown) => { kept[k] = v; }, plan: () => kept.plan } as never;
-  const given = { home, program: bin, notify: (a: string, b: string) => { done.push("mac " + (existsSync(plist) ? "before" : "after") + " " + /brew install [\w/-]+/.exec(b)?.[0]); void a; }, lark: async () => { done.push("lark"); throw Error("offline"); }, unhook: () => { done.push("hooks"); throw Error("no file"); }, unlink: () => { done.push("links"); }, bootout: () => { done.push("bootout " + existsSync(plist)); } };
+  const given = { home, program: bin, notify: async (a: string, b: string) => { done.push("mac " + (existsSync(plist) ? "before" : "after") + " " + /brew install [\w/-]+/.exec(b)?.[0]); void a; }, lark: async () => { done.push("lark"); throw Error("offline"); }, unhook: () => { done.push("hooks"); throw Error("no file"); }, unlink: () => { done.push("links"); }, bootout: () => { done.push("bootout " + existsSync(plist)); } };
   writeFileSync(plist, "<string>/somewhere/else</string>");
   expect(await packUp(desk, given)).toBeFalse();
   writeFileSync(plist, "<string>" + bin + "</string>");
