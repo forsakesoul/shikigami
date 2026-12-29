@@ -5,6 +5,8 @@ import "time"
 // Dates are the meetings and deadlines found in messages and mails.
 type Dates struct {
 	On bool
+	// Reads are the places it looks at, by name.
+	Reads []string
 	// Trouble is why it does not look now: the names are those of words.Dates.
 	Trouble string
 	// Made are those that are kept, Gone those that others called off.

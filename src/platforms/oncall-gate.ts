@@ -59,6 +59,8 @@ function wrote(env: NodeJS.ProcessEnv, app: string): string[] {
   try { const x: unknown = JSON.parse(readFileSync(wrotePath(env, app), "utf8")); return Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
 }
 const print = (text: string) => textHash(text.replace(/\s+/g, ""));
+/** Did a session write this through here? */
+export const wroteHere = (env: NodeJS.ProcessEnv, app: string, text: string): boolean => wrote(env, app).includes(print(text));
 function noteWrote(env: NodeJS.ProcessEnv, app: string, text: string): void {
   mkdirSync(platformDir(env, app), { recursive: true, mode: 0o700 });
   writeFileSync(wrotePath(env, app), JSON.stringify([print(text), ...wrote(env, app)].slice(0, 50)), { mode: 0o600 });

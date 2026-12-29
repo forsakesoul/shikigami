@@ -747,6 +747,10 @@ export class Desk {
       .all()
       .map((r) => JSON.parse((r as any).v) as State);
   }
+  /** Did this message of the user's account go out from on-call, rather than being typed by them? */
+  fromHere(chat: string, m: LarkMessage): boolean {
+    return m.marked === true || (this.get<string[] | null>("said:" + chat) ?? []).includes(textHash(m.content ?? "")) || this.get<State | null>("room:" + chat)?.own.includes(m.message_id!) === true;
+  }
   save(p: Plan, r: State, status: string, why?: Reason) {
     this.db
       .transaction(() => {

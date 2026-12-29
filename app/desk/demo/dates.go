@@ -58,7 +58,7 @@ func dates(scene Scene, now time.Time, lang string) *desk.Dates {
 	p[2].When, p[2].Moved = at(1, 10), true
 	p[3].When = at(next(time.Saturday), 16)
 	p[4].Day, p[4].To = now.AddDate(0, 0, 12).Format(time.DateOnly), now.AddDate(0, 0, 14).Format(time.DateOnly)
-	d := &desk.Dates{On: true, Place: "far", Reach: scene != NoLark, Made: append(slices.Clone(p[:3]), p[4]), Gone: slices.Clone(p[3:4])}
+	d := &desk.Dates{On: true, Reads: []string{"Lark", "Mail"}, Place: "far", Reach: scene != NoLark, Made: append(slices.Clone(p[:3]), p[4]), Gone: slices.Clone(p[3:4])}
 	if scene == NoLark {
 		d.Place = "mac"
 	}

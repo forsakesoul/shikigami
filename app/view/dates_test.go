@@ -40,6 +40,7 @@ func TestDates(t *testing.T) {
 	if l := b.m.dates().Made[3]; !strings.Contains(b.m.when(l.When), " – ") || b.tt.HasText("“”") {
 		t.Errorf("%q", b.m.when(l.When))
 	}
+	b.has("正在看：Lark、Mail。要加后来连上的，关掉再打开一次")
 	b.click("撤销 新版首页评审")
 	b.click("恢复 看场地")
 	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 4 || d.Made[3].Title != "看场地" {
