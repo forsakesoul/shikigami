@@ -28,6 +28,7 @@ const (
 
 const (
 	pageHome     = "home"
+	pageDaily    = "daily"
 	pageChats    = "chats"
 	pageSessions = "sessions"
 	pageMail     = "mail"
@@ -78,6 +79,13 @@ type Model struct {
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
 
+	// day is the daily report that shows, and dayOpen the matters of it that
+	// are unfolded. Kept, on a phone, are those it looked at last.
+	day     *ui.Signal[dayView]
+	dayOpen *ui.Signal[map[string]bool]
+	dayLook context.CancelFunc
+	Kept    Kept
+
 	question *ui.Signal[*desk.Question]
 	// wanting is what waits for the user to choose an AI.
 	wanting *ui.Signal[*desk.Action]
@@ -127,6 +135,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
+		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), sending: ui.NewSignal(false), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
@@ -139,8 +148,11 @@ func (m *Model) Start() {
 	m.stop = m.svc.Watch(func() {
 		m.post(func() {
 			m.load()
-			if m.page.Peek() == pageSessions {
+			switch m.page.Peek() {
+			case pageSessions:
 				m.remember(0)
+			case pageDaily:
+				m.readDay(m.day.Peek().Day)
 			}
 		})
 	})

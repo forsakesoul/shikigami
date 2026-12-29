@@ -79,6 +79,7 @@ func sift(line []byte) (on, answer []byte) {
 		App      string          `json:"app"`
 		Scope    string          `json:"scope"`
 		Query    string          `json:"query"`
+		Day      string          `json:"day"`
 		Question string          `json:"question"`
 		Act      struct {
 			Do   string `json:"do"`
@@ -107,6 +108,8 @@ func sift(line []byte) (on, answer []byte) {
 		out["protocol"], out["locale"] = m.Protocol, m.Locale
 	case "find":
 		out["app"], out["scope"], out["query"] = m.App, m.Scope, m.Query
+	case "daily":
+		out["day"] = m.Day
 	case "confirm":
 		// It can only be to a question that this phone's own service asked.
 		out["question"] = m.Question

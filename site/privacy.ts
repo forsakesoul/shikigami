@@ -7,8 +7,8 @@ export const privacyZh: Policy = {
   lead: "式神没有自己的服务器，也不用注册账号。开发者收不到你的消息、联系人或使用记录。App 里没有广告，也没有统计和跟踪。",
   parts: [
     ["iPhone App", [
-      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。这些内容不存在手机上，断开就没有了。",
-      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字，还有你选的语言。密钥放在 iOS 的钥匙串里，不会同步到别的设备。",
+      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报，这些内容不存在手机上，断开就没有了。",
+      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报。密钥放在 iOS 的钥匙串里，不会同步到别的设备。日报是加密的，解除配对时删掉。",
       "相机只用来扫配对二维码，画面不保存，也不发出去。点「粘贴链接」时才读剪贴板。",
       "「先看看演示」里全是编的数据，不连接任何东西。",
     ]],
@@ -39,8 +39,8 @@ export const privacyEn: Policy = {
   lead: "Shikigami has no server of its own and needs no account. Its developer receives none of your messages, contacts or usage. The apps have no ads, no analytics and no tracking.",
   parts: [
     ["The iPhone app", [
-      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. None of that is stored on the phone, and it is gone once you disconnect.",
-      "The phone keeps only the key that connects it to your Mac, the name of that Mac, and the language you chose. The key is in the iOS keychain and is not synced to other devices.",
+      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, none of that is stored on the phone, and it is gone once you disconnect.",
+      "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, and the 14 daily reports you looked at last. The key is in the iOS keychain and is not synced to other devices. The reports are encrypted, and deleted when you unpair.",
       "The camera is used only to scan the pairing code. Its picture is neither saved nor sent. The clipboard is read only when you tap “Paste link”.",
       "Everything in “Try it with made-up data” is invented, and it connects to nothing.",
     ]],

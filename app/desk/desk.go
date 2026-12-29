@@ -478,6 +478,8 @@ type Service interface {
 	Sessions(ctx context.Context, query string, all bool) (History, error)
 	// Find lists chats that are not covered yet.
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
+	// Daily is the report of a day, empty for the last one.
+	Daily(ctx context.Context, day string) (Daily, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

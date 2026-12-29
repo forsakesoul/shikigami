@@ -43,6 +43,7 @@ type Text struct {
 	Dates  Dates
 	Notify Notify
 	Calm   Calm
+	Daily  Daily
 	Douyin Site
 	Net    Net
 	AI     AI

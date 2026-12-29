@@ -1,0 +1,161 @@
+package demo
+
+import (
+	"context"
+	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
+
+// report is what a made-up day says: ten matters with how they ended, the
+// headline, and the texts of the requests.
+type report struct {
+	matters  [10][2]string
+	headline string
+	// yes and which are what the user decided, blue what they said to which.
+	yes, which, blue, live string
+}
+
+var reports = map[string]report{
+	"zh-Hans": {
+		matters: [10][2]string{
+			{"八月流水少的 3 笔查清了", "两笔是漏推，已经补上。一笔要供应商给单号"},
+			{"导出接口改成每页 50 条", "按对方说的改了，测试环境可以试"},
+			{"月报的截止时间", "推到周三"},
+			{"登录页在旧手机上点不动", "修好了，对方确认过"},
+			{"登录改造上线", "15:20 发完，没有报错"},
+			{"新首页配图", "定了蓝色那张"},
+			{"第 3 笔流水的单号", "找供应商要单号，等回话"},
+			{"修复时区错误", "改完了，测试都过"},
+			{"图片压缩选型", "比了三种，结论写在会话里"},
+			{"周末爬山的集合时间", "定在周六 8 点，北门"},
+		},
+		headline: "登录改造上线了，对账还差 1 笔在等供应商给单号",
+		yes:      "把登录改造发到生产", which: "新首页用哪张配图", blue: "蓝色", live: "星图 v1.8.2 发到生产",
+	},
+	"en": {
+		matters: [10][2]string{
+			{"The 3 missing payments", "Two were skipped and are in now. One needs a number from the supplier"},
+			{"Export with 50 rows a page", "Changed as asked, ready to try in the test environment"},
+			{"Due date of the monthly report", "Moved to Wednesday"},
+			{"Sign-in page stuck on old phones", "Fixed and confirmed"},
+			{"New sign-in went live", "Out at 15:20, no errors"},
+			{"Pictures for the new home page", "The blue one it is"},
+			{"Number of the third payment", "Asked the supplier, no answer yet"},
+			{"Time zone bug", "Fixed, all tests pass"},
+			{"Choosing an image compressor", "Compared three, the result is in the session"},
+			{"Where to meet for the hike", "Saturday at 8, north gate"},
+		},
+		headline: "The new sign-in is live; one payment waits for the supplier",
+		yes:      "Release the new sign-in to production", which: "Which picture for the home page", blue: "the blue one", live: "Release Starmap v1.8.2 to production",
+	},
+	"ja": {
+		matters: [10][2]string{
+			{"足りない入金 3 件を確認", "2 件は送信漏れで登録済み。1 件は取引先の番号待ち"},
+			{"エクスポートを 1 ページ 50 件に", "依頼どおり変更し、テスト環境で試せます"},
+			{"月次レポートの締め切り", "水曜に延期"},
+			{"古いスマホでログインできない", "修正し、確認してもらいました"},
+			{"新しいログイン画面を公開", "15:20 に完了、エラーなし"},
+			{"新トップページの画像", "青いほうに決まりました"},
+			{"3 件目の入金番号", "取引先に問い合わせ中"},
+			{"タイムゾーンの不具合", "直して、テストも通りました"},
+			{"画像圧縮の比較", "3 種類を比べ、結果はセッションに"},
+			{"週末ハイキングの集合", "土曜 8 時、北門"},
+		},
+		headline: "新しいログイン画面を公開。入金 1 件は取引先の返事待ち",
+		yes:      "新しいログイン画面を本番へ出す", which: "トップページの画像はどちらか", blue: "青いほう", live: "スターマップ v1.8.2 を本番へ出す",
+	},
+	"es": {
+		matters: [10][2]string{
+			{"Los 3 pagos que faltaban", "Dos se habían saltado y ya están. Uno espera un número del proveedor"},
+			{"Exportar con 50 filas por página", "Cambiado como pidió, listo para probar"},
+			{"Fecha del informe mensual", "Pasa al miércoles"},
+			{"El acceso fallaba en móviles viejos", "Arreglado y confirmado"},
+			{"El nuevo acceso está en marcha", "Salió a las 15:20, sin errores"},
+			{"Imágenes de la nueva portada", "Se queda la azul"},
+			{"Número del tercer pago", "Preguntado al proveedor, sin respuesta"},
+			{"Error de zona horaria", "Arreglado, pasan todas las pruebas"},
+			{"Elegir un compresor de imágenes", "Comparados tres; el resultado está en la sesión"},
+			{"Punto de encuentro de la excursión", "Sábado a las 8, puerta norte"},
+		},
+		headline: "El nuevo acceso está en marcha; un pago espera al proveedor",
+		yes:      "Publicar el nuevo acceso en producción", which: "Qué imagen va en la portada", blue: "la azul", live: "Publicar Starmap v1.8.2 en producción",
+	},
+}
+
+// Daily has a report for yesterday, a shorter one for every other day of the
+// last week but one, and today until now.
+func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
+	if err := d.wait(ctx); err != nil {
+		return desk.Daily{}, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.scene == Failed {
+		return desk.Daily{}, ErrDown
+	}
+	now := d.Now().Add(-4 * time.Hour)
+	at := func(n int) string { return now.AddDate(0, 0, -n).Format(time.DateOnly) }
+	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24)}
+	if d.scene == Empty {
+		x.Day, x.First = x.Today, x.Today
+		return x, nil
+	}
+	left := map[int][]int{0: {3, 9}, 1: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, 3: {2}, 4: {1, 5, 7, 8}, 5: {0, 3, 4, 5, 7, 8, 9}, 6: {0, 1, 2, 3, 5, 6}, 7: {4, 7}}
+	for n, which := range left {
+		x.Days[at(n)] = len(which)
+	}
+	if x.Days[x.Day] == 0 && x.Day != at(2) && x.Day != x.Today {
+		x.Day = at(1)
+	}
+	n := 0
+	for ; at(n) != x.Day; n++ {
+	}
+	which := left[n]
+	if len(which) == 0 {
+		return x, nil
+	}
+	c, r := cast[d.lang], reports[d.lang]
+	y, mo, dd := now.AddDate(0, 0, -n).Date()
+	clock := func(h, m int) time.Time { return time.Date(y, mo, dd, h, m, 0, 0, now.Location()) }
+	who := [10]string{"c1", "c1", "c1", "c4", "c4", "c7", "c10", "", "", "c6"}
+	sessions := [10]string{"s1", "s3", "s1", "s4", "s4", "", "s1", "s8", "s7", ""}
+	for _, i := range which {
+		m := desk.Handled{ID: x.Day + string(rune('a'+i)), Title: r.matters[i][0], Outcome: r.matters[i][1], State: "done", App: desk.Lark, From: clock(9+i%4, 12), To: clock(13+i%5, 40), Sent: 2 + i%5, Session: sessions[i], SessionName: c[sessions[i]]}
+		if k := who[i]; k != "" {
+			m.Chat, m.Name = k, c[k]
+			m.Group = k == "c7"
+			if !m.Group {
+				m.Who = k
+			}
+		} else {
+			m.App, m.Sent = "", 0
+		}
+		switch i {
+		case 0:
+			m.Where, m.Sent = c["c2"], 6
+		case 6:
+			m.State, m.Waits, m.Again = "waits", c["c10"], true
+		case 9:
+			m.App, m.Life = desk.WeChat, true
+		}
+		x.Matters = append(x.Matters, m)
+	}
+	x.Ready, x.Made = true, clock(28, 6)
+	x.Hours = []int{1, 0, 0, 0, 0, 0, 0, 0, 1, 4, 7, 5, 2, 3, 8, 9, 6, 4, 3, 0, 2, 3, 1, 0}
+	x.Headline, x.People = r.matters[which[0]][1], min(len(which), 5)
+	switch n {
+	case 0:
+		x.Partial, x.Made, x.People = true, d.Now().Add(-25*time.Minute), 2
+		x.Hours = make([]int, 24)
+		x.Hours[now.Add(3*time.Hour).Hour()], x.Hours[now.Add(4*time.Hour).Hour()] = 3, 4
+	case 1:
+		x.Headline = r.headline
+		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Since: clock(17, 0)}}
+		x.Decided = []desk.Decided{{Text: r.yes, How: "yes", At: clock(15, 2), Session: "s4", Name: c["s4"]}, {Text: r.which, How: "words", Words: r.blue, At: clock(11, 30), Session: "s4", Name: c["s4"]}}
+	}
+	for _, h := range x.Hours {
+		x.Sent += h
+	}
+	return x, nil
+}

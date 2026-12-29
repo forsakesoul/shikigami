@@ -35,6 +35,7 @@ import { WechatDesk, wechatDesk } from "../oncall-wechat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
+import { dailyPage, followDaily } from "../oncall-daily.ts";
 
 const withWechat = (desk: Desk) => {
   const wechat = wechatDesk();
@@ -58,7 +59,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage());
+  if (args[0] === "app") return app(() => withWechat(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk));
   const desk = withWechat(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
@@ -67,6 +68,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followDouyin(desk);
     void followMail(desk);
     void followDates(desk);
+    void followDaily(desk);
     showScreen(desk);
     return serving;
   }
