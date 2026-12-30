@@ -377,7 +377,7 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 					ui.Text(label).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 						if text == "" {
-							ui.Text(t.Unknown).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
+							ui.Text(cmp.Or(t.By[p.By], t.Unknown)).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 							return
 						}
 						e := ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.5))
@@ -390,6 +390,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 						} else if !p.Sure && p.By != "once" {
 							from = t.Perhaps + from
 						}
+						if what == "relation" {
+							from = w.grounds(p)
+						}
 						if from != "" {
 							ui.Text(from).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(s.Palette.TextMuted))
 						}
@@ -398,10 +401,41 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 				if text != "" && !p.Sure {
 					iconButton(icons.Check, t.Confirm+" "+label, func() { set(p.Text, p.To) }).Disabled(w.locked)
 				}
+				if what == "relation" && text == "" {
+					ui.Show(func() bool { l := w.account(key).Learn; return l != nil && !l.On }, func() {
+						button(t.LearnThem, nil, plain, func() { w.learnWith(desk.Action{Do: desk.NoteLearn, ID: key, Text: "on"}) }).Disabled(w.locked)
+					})
+				}
 			})
 			ui.Show(open, func() { w.choices(label, what, key, circle, p, set) })
 		})
 	})
+}
+
+// grounds is what a relation rests on: its kind, where the word is another, and
+// for a guess the days and the sorts of talk that show it.
+func (w *webbing) grounds(p desk.Part) string {
+	t := w.T.Net
+	kind := t.Relates[p.Kind]
+	if kind == p.Text {
+		kind = ""
+	}
+	if p.Sure {
+		return dotted(kind, t.By[p.By])
+	}
+	var days, signs []string
+	for _, d := range p.Why.Days {
+		days = append(days, strings.TrimPrefix(d, d[:min(len(d), 5)]))
+	}
+	for _, x := range p.Why.Signs {
+		if t.Signs[x] != "" {
+			signs = append(signs, t.Signs[x])
+		}
+	}
+	if len(signs) == 0 {
+		signs = []string{t.By[p.By]}
+	}
+	return dotted(w.T.Guess, kind, strings.Join(days, t.And), strings.Join(signs, t.And))
 }
 
 // duty is one thing somebody takes care of. A click opens it to be changed.

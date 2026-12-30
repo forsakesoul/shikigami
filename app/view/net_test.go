@@ -75,6 +75,54 @@ func TestChangeDuty(t *testing.T) {
 	}
 }
 
+// What a guess rests on is said beside it, one that led to nothing too, and
+// one click makes it the user's word.
+func TestRelation(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
+	n := b.m.T.Net
+	at := b.known("wechat:o8").Sides[0].Of("relation")
+	b.click("阿澈")
+	b.has(dotted(b.m.T.Guess, at.Why.Days[0][5:], n.Signs["hobby"]+n.And+n.Signs["daily"]))
+	b.click(n.Confirm + " " + n.Parts["relation"])
+	if x := b.known("wechat:o8").Sides[0].Of("relation"); !x.Sure || x.Text != at.Text {
+		t.Fatalf("%+v", x)
+	}
+	w := &webbing{Model: b.m}
+	if x := w.grounds(desk.Part{Text: "表哥", Kind: "family", Sure: true, By: "said"}); x != "家人亲戚 · 你说的" {
+		t.Error(x)
+	}
+	if x := w.grounds(desk.Part{Text: "同事", Kind: "colleague", By: "company"}); x != b.m.T.Guess+" · 和飞书里是同一个人" {
+		t.Error(x)
+	}
+}
+
+// Private life is grouped by what people are, colleagues and former ones too,
+// and by how much one talks to them where nothing is known of that.
+func TestByRelation(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	n := b.m.T.Net
+	b.alter(func(s *desk.Snapshot) {
+		x := *s.Net
+		x.People = slices.Clone(x.People)
+		for i, kind := range []string{"former", "colleague", "", "colleague"} {
+			key := "wechat:k" + itoa(i)
+			x.People = append(x.People, desk.Known{ID: key, Name: "旧友" + itoa(i), Talk: talk(1 + i%3), Sides: []desk.Side{{Circle: desk.Life, App: "wechat", Key: key, Parts: []desk.Part{{What: "relation", Text: n.Relates[kind], Kind: kind}}}}})
+		}
+		s.Net = &x
+	})
+	b.click(n.Life)
+	b.click(n.List)
+	b.has(n.Relates["family"], n.Relates["friend"], n.Relates["colleague"], n.Relates["former"], n.NoKind)
+	b.alter(func(s *desk.Snapshot) {
+		x := *s.Net
+		x.People = []desk.Known{{ID: "wechat:k", Name: "旧友", Talk: talk(1), Sides: []desk.Side{{Circle: desk.Life, App: "wechat", Key: "wechat:k"}}}}
+		s.Net = &x
+	})
+	b.has(n.OftenIs(b.m.web().Counted.Often))
+}
+
 func TestUnlink(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
@@ -449,6 +497,7 @@ func TestShots(t *testing.T) {
 		{"card", "zh-Hans", 0, 1320, 860, "p1", 0, false}, {"room", "zh-Hans", 0, 1320, 860, "wechat:o8", 0, false}, {"room-dark", "zh-Hans", 0, 1320, 860, "wechat:o8", 0, true}, {"card-dark", "zh-Hans", 0, 1320, 860, "p1", 0, true},
 		{"crowd", "zh-Hans", 0, 1320, 860, "", 30, false}, {"crowd-card", "zh-Hans", 0, 1320, 860, "m4", 30, false},
 		{"crowd-dark", "zh-Hans", 0, 1320, 860, "", 30, true},
+		{"life-graph", "zh-Hans", 0, 1320, 860, "", 138, false}, {"life-graph-es", "es", 0, 1120, 860, "", 60, true}, {"life-list", "zh-Hans", 1, 1320, 860, "", 60, false},
 		{"min", "zh-Hans", 0, 860, 560, "", 0, false}, {"min-card", "zh-Hans", 0, 860, 560, "p2", 0, false}, {"min-crowd", "zh-Hans", 0, 860, 560, "", 30, false},
 		{"full", "zh-Hans", 0, 1728, 1080, "", 0, false}, {"full-crowd", "zh-Hans", 0, 1728, 1080, "", 30, false},
 		{"list", "zh-Hans", 1, 1320, 860, "p2", 0, false}, {"list-dark", "zh-Hans", 1, 1320, 860, "", 0, true},
@@ -521,6 +570,10 @@ func TestShots(t *testing.T) {
 			b.m.told.Set(told{which: desk.Which{Key: "p4", Name: "白鹭", Text: "小白"}})
 			b.settle()
 		}
+		if strings.HasPrefix(x.name, "life") {
+			b.click(b.m.T.Net.Life)
+			b.settle()
+		}
 		if x.name == "session-list" {
 			b.click("列表")
 		}
@@ -563,6 +616,9 @@ func crowded(n int) (out []desk.Known) {
 			if i > 6 {
 				k.Sides[0].Parts = append(k.Sides[0].Parts, desk.Part{What: "boss", To: "m" + itoa(i%7), Sure: i%2 == 0})
 			}
+		}
+		if kind := kinds[i%len(kinds)]; circle == desk.Life && kind != "" {
+			k.Sides[0].Parts = []desk.Part{{What: "relation", Text: words.For("zh-Hans").Net.Relates[kind], By: "read", Kind: kind}}
 		}
 		out = append(out, k)
 	}

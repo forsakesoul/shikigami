@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸">
+</p>
+
 <h1 align="center">
   <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
 </h1>

@@ -5,7 +5,7 @@ import { defaultChatPlatform, handedTo, moveSenders, readState, updateState, typ
 import type { ChatPlatform } from "../types.ts";
 import type { handoffMessages } from "./handoff.ts";
 import { answersDirect, presence } from "./routing.ts";
-import { below, inChinese, voiceLine } from "../../reply-style.ts";
+import { below, beside, inChinese } from "../../reply-style.ts";
 
 /** Woken this short before the last look that found it, the session may not have read the message: ocs holds one back for two minutes. */
 export const UNREAD_MS = 150_000;
@@ -60,7 +60,7 @@ export async function passOn(env: NodeJS.ProcessEnv, me: string | undefined, liv
     const name = s.name ?? chat;
     if (s.gone === undefined) {
       const ids = new Set(s.waiting.map((x) => x.id)), open = s.waiting.filter((x) => x.done !== true), back = T.back(name, chat, open.map((x) => x.id), open.some((x) => x.to !== undefined), s.waiting.filter((x) => x.done === true).map((x) => x.id));
-      const code = await deliver(w.owner, below(back, voiceLine(env, inChinese(T.data))));
+      const code = await deliver(w.owner, below(back, beside(env, { chat, person: s.peer === undefined ? undefined : P.id === "lark" ? s.peer : P.id + ":" + s.peer }, inChinese(T.data))));
       if (code !== null && code !== 1) mark((x) => { x.waiting = x.waiting?.filter((m) => !ids.has(m.id)); });
       continue;
     }

@@ -835,6 +835,15 @@ export function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: T
     } finally { db.close(); }
   } catch { return null; }
 }
+/** Whether a chat with somebody is the user's work: by its app, unless they moved the person. Not when that cannot be read. */
+export function atWork(env: NodeJS.ProcessEnv, app: AppName, peer: string | undefined): boolean {
+  if (peer === undefined) return false;
+  if (!existsSync(deskPath(env))) return HOME[app] === "work";
+  return outside(env, (_facts, _traits, db) => {
+    const row = db.query("select v from local where k='circles'").get() as { v: string } | null, k = keyOf(app, peer);
+    return ((row ? JSON.parse(row.v) as Record<string, string> | null : null)?.[k] ?? HOME[appOf(k)]) === "work";
+  }) === true;
+}
 const changed = (line: string | undefined, name: string, lang: Locale): string => ({
   zh: line === undefined ? name + "：之前告诉你的资料已经去掉，别再用。" : "资料变了，以这条为准：" + line,
   en: line === undefined ? name + ": what you were told about them no longer holds." : "Changed since you were told, this holds now: " + line,

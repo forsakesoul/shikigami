@@ -5,7 +5,7 @@ export const es: typeof zh = {
   lang: "es", name: "Español", root: "../", path: "es/",
   title: "Shikigami: secretario con IA que responde por ti en Lark y WeChat",
   description: "Shikigami es un secretario con IA, de código abierto, que funciona en tu propio ordenador. Cuando no estás, responde en Lark (Feishu) y WeChat desde tus cuentas, sigue con tu trabajo en Claude Code o Codex y solo pregunta cuando tienes que decidir.",
-  brand: "Shikigami", docs: "Guías", docsUrl: `${GH}#readme`, skip: "Ir al contenido",
+  brand: "Shikigami", say: "shi-ki-GA-mi", docs: "Guías", docsUrl: `${GH}#readme`, skip: "Ir al contenido",
   you: "Estás tú", on: "Shikigami de guardia",
   h1: "Tú te vas<br>Shikigami sigue", lead: "Shikigami es tu secretario con IA. Responde en Lark y WeChat desde tus propias cuentas, sigue con tu trabajo y solo pregunta cuando tienes que decidir. Slack, DingTalk, Telegram y WhatsApp también se conectan, a prueba.",
   whileH: "Mientras estabas en una reunión", whileNote: "Ilustración",

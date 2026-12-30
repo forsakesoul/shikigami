@@ -6,7 +6,7 @@ export const ko: typeof zh = {
   lang: "ko", name: "한국어", root: "../", path: "ko/",
   title: "시키가미 (Shikigami): 내 계정으로 대신 답장하는 AI 비서",
   description: "시키가미(Shikigami, 式神)는 내 컴퓨터에서 돌아가는 오픈소스 AI 비서입니다. Slack(슬랙), Telegram(텔레그램) 등에서 내 계정으로 대신 답장하고, 클로드 코드(Claude Code)나 코덱스(Codex)로 일을 이어 가며, 결정이 필요할 때만 물어봅니다. Slack과 Telegram은 시험판입니다.",
-  brand: "시키가미", docs: "문서", docsUrl: `${GH}#readme`, skip: "본문으로 건너뛰기",
+  brand: "시키가미", say: "Shikigami", docs: "문서", docsUrl: `${GH}#readme`, skip: "본문으로 건너뛰기",
   you: "직접 답하는 중", on: "시키가미가 당번",
   h1: "자리를 비워도<br>대신 답합니다", lead: "시키가미(Shikigami)는 내 계정으로 대신 답장하는 AI 비서입니다. 하던 일을 이어 가고, 결정이 필요할 때만 물어봅니다. Slack, Telegram, WhatsApp, DingTalk는 시험판이고 Lark와 WeChat에서도 됩니다.",
   whileH: "회의하던 한 시간 동안", whileNote: "예시",

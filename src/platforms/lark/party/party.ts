@@ -9,7 +9,7 @@ import { verdict } from "../verdict.ts";
 import { concerned, knows, whoLines } from "../know.ts";
 import { pronounLine } from "../pronoun.ts";
 import { noteTold, remembered, type Context } from "../../../told.ts";
-import { below, voiced, voiceLine } from "../../../reply-style.ts";
+import { below, beside, habits, voiced, voiceLine } from "../../../reply-style.ts";
 import { voiceOf } from "../../../voice.ts";
 import { asks, pressing, TROUBLE, WAIT_MS, type Wait } from "./pressing.ts";
 import type { Locale } from "../oncall-view.ts";
@@ -30,7 +30,7 @@ import type { DeskNote } from "../desk.ts";
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated, unclear } from "../../../unsettled.ts";
-import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
@@ -352,6 +352,8 @@ export interface PartyNoteText {
   /** Line before the people whose duties fit the messages, as the user confirmed them; `duties` is that line, filled in per wake. */
   whose?: (people: string) => string;
   duties?: string;
+  /** How the owner writes. Where the note gets too long for it, the quoted text gives way. */
+  habits?: string;
   /** What our last messages there all did, so that the next one does not. */
   worn?: (x: { many: boolean; open: string[]; close: string[] }) => string;
   /** The message came because of these words. */
@@ -420,6 +422,7 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
     ...(left > 0 ? [T.more !== undefined ? T.more(left) : left + " earlier message(s) not shown:"] : []),
     ...guidance(member, T, latest, "<om_id>", items.some((x) => x.kind !== "message"), brief),
     ...trust,
+    ...(T.habits ? [T.habits] : []),
     "",
     T.quoted,
     ...chosen.flatMap((x) => ["", ...item(x, cap)]),
@@ -471,6 +474,7 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
     (message.goes_on_from !== undefined && T.wentOn !== undefined ? T.wentOn : kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
     ...guidance(member, T, String(message.message_id), String(message.message_id), kind !== "message", brief),
     ...trust,
+    ...(T.habits ? [T.habits] : []),
     ...cutNote(message, content, member.chat, T),
     "",
     T.quoted,
@@ -752,7 +756,7 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
     if (((found.data.items as ReactionItem[] | undefined) ?? []).some((i) => i.operator?.operator_id === self)) { drop(); return; }
   } catch { return; }
   if (!drop()) return; // before the wake: never twice
-  const code = await deps.deliver(open.owner, below(deps.text.remind(chat, open.id, member.title ?? chat), voiceLine(deps.env, deps.text.lang === "zh")));
+  const code = await deps.deliver(open.owner, below(deps.text.remind(chat, open.id, member.title ?? chat), beside(deps.env, { chat }, deps.text.lang === "zh")));
   deps.log("party: reminded " + open.owner + " to answer " + open.id + " in " + chat + " (dm exit " + String(code) + ")");
 }
 
@@ -1010,10 +1014,10 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   tells.push(...tired.tells);
   const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
     history: listed, current: items.at(-1)!.message}, deps.env);
-  const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh");
-  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh"), own = habits(deps.env, { chat: member.chat }, deps.text.lang === "zh");
+  const text = { ...deps.text, ...(voice.asks || own ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
-  const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
+  const note = withHabits(own, (habits) => partyBatchNote(items, { ...member, label }, { ...text, habits }, brief, people, kept && items.every((x) => x.kind === "message")));
   // A long batch leaves older messages out of the note, never the last.
   markOut(deps.env, LARK_CHAT, keys, member.owner, note, String(items.at(-1)!.message.message_id), deps.now());
   const code = await deps.deliver(member.owner, note, kept);

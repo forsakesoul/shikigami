@@ -25,6 +25,9 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	}
 	n, w := cast[lang], notes[lang]
 	said := func(what, text string) desk.Part { return desk.Part{What: what, Text: text, Sure: true, By: "said"} }
+	is := func(kind, text string) desk.Part {
+		return desk.Part{What: "relation", Text: text, Sure: true, By: "said", Kind: kind}
+	}
 	read := func(what, text string) desk.Part { return desk.Part{What: what, Text: text, By: "read"} }
 	boss := func(key, name string) desk.Part {
 		return desk.Part{What: "boss", Text: name, To: key, Sure: true, By: "book"}
@@ -61,13 +64,13 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
 		duty(of(1, 1, at("lark", "p1", n["c1"], said("title", w["backend"]), said("team", w["t1"]), boss("p2", n["c4"]), said("city", w["c1"]), said("near", "yes"), read("tone", "direct"),
 			said("call", w["call"]), desk.Part{What: "mention", Text: w["mention"], By: "read", Also: []string{w["nick2"]}}, read("pron", "she")),
-			at("wechat", "wechat:p1w", n["c1"], said("relation", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
+			at("wechat", "wechat:p1w", n["c1"], is("friend", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
 		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("pron", "he"), said("care", "ask"))),
 		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
 		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
 		of(2, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
-		of(2, 30, at("wechat", "wechat:p6", n["c6"], said("relation", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
-		of(2, 44, at("wechat", "wechat:o8", n["o8"], said("relation", w["friend"]))),
+		of(2, 30, at("wechat", "wechat:p6", n["c6"], is("family", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
+		of(2, 44, at("wechat", "wechat:o8", n["o8"], desk.Part{What: "relation", Text: w["friend"], By: "read", Kind: "friend", Why: desk.Why{Days: []string{now.AddDate(0, 0, -44).Format(time.DateOnly)}, Signs: []string{"hobby", "daily"}}})),
 		of(2, 26, at("douyin", "douyin:v1", n["v1"], said("about", w["old"]))),
 		met(of(3, 50, at("lark", "p7", n["p7"], said("title", w["pm"]), said("team", w["t2"]), boss("p2", n["c4"]))), 0),
 		met(of(3, 60, at("lark", "o1", n["o1"], read("title", w["qa"]), read("team", w["t1"]))), 3),
