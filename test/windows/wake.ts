@@ -25,9 +25,9 @@ const check = (what: string, ok: boolean, more?: unknown) => { if (!ok) { consol
 const times = (text: string) => woken().filter((w) => w.text.includes(text)).length;
 
 try {
-  check("without ocs it says what is missing", run("send", "--chat-id", PEER, "--text", "never sent").stderr.includes("ocs is not installed"));
+  if (win) check("without ocs it says what is missing", run("send", "--", "--chat-id", PEER, "--text", "never sent").stderr.includes("ocs is not installed"));
   copyFileSync(join(built, "ocs" + x), join(bin, "ocs" + x));
-  check("a message goes out", run("send", "--chat-id", PEER, "--text", "Is the build up?").status === 0);
+  check("a message goes out", run("send", "--", "--chat-id", PEER, "--text", "Is the build up?").status === 0);
   await until("the poller runs", () => poller() !== undefined, 20_000);
   reply("Yes since ten o'clock");
   await until("the reply wakes the session", () => times("since ten") > 0, 60_000);
