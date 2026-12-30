@@ -1,6 +1,5 @@
 // The agent session for a covered chat: opened in Rex when one person or group is handed over, so it can deal with
 // what was already waiting. The receiver itself only answers messages that arrive after the hand-over.
-import { splitChat } from "../wechat/accounts.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -25,10 +24,10 @@ import { voiceOf, type Voice } from "../../voice.ts";
 const OPEN_MS = 10 * 60_000;
 const KEEP = 20;
 
-/** How a session reads the recent messages of a chat. */
+/** How a session reads the recent messages of a chat. account: of two in one app the one to read in, which may stand in front of the chat's id. */
 const READ: Record<ChatApp, (chat: string, self: string, account?: string) => string> = {
   lark: (chat) => "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions",
-  wechat: (chat, _self, account = "") => "wechat-use " + (account ? "--account " + account + " " : "") + "history " + splitChat(chat).chat + " --brief --full --strip-xml --no-images -n 30",
+  wechat: (chat, _self, account = "") => "wechat-use " + (account ? "--account " + account + " " : "") + "history " + chat.slice(chat.indexOf("~") + 1) + " --brief --full --strip-xml --no-images -n 30",
   dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
   slack: (chat, self) => self + " slack read " + chat,
 };
