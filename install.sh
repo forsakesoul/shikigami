@@ -80,7 +80,7 @@ install -m 755 shikigami "$stage"
 upgrading=0
 if [ -x "$dest/shikigami" ]; then upgrading=1; fi
 mv -f "$stage" "$dest/shikigami"
-if [ "$upgrading" = 1 ] && [ "$os" = darwin ] && [ "${SHIKIGAMI_REFRESH:-1}" = 1 ]; then
+if [ "$upgrading" = 1 ] && [ "${SHIKIGAMI_REFRESH:-1}" = 1 ]; then
   if "$dest/shikigami" --version | awk '$1=="shikigami" {split($2,v,"."); ok=(v[1]+0>0 || v[2]+0>=4)} END {exit !ok}'; then
     SHIKIGAMI_NO_UPDATE_CHECK=1 "$dest/shikigami" lark _refresh ||
       say 'Installed. Check running services with shikigami lark status and shikigami oncall status.' \
