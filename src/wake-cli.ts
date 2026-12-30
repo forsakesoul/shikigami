@@ -24,8 +24,9 @@ import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
 import { backgroundName } from "./background-name.ts";
-import { detectLang } from "./i18n.ts";
+import { APPS, detectLang, isChatApp } from "./i18n.ts";
 import { wholeLine } from "./i18n-wake.ts";
+import { outageRound } from "./outage.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -663,10 +664,14 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     if (!once) goHome();
     const clean = larkEnvironment(env);
     const record: PollerRecord = { pid: process.pid, interval, started: Date.now(), code: codeStamp() };
+    // Told of before this one was started: it has to work first.
+    const cutOff = readState(env, P).outage;
+    if (cutOff) record.failing = cutOff.since;
     const call = cli.runner(bin, clean);
     const run: CliRun = async (args) => {
       const r = await call(args);
-      if (r.code === 0) delete record.failing; else record.failing ??= Date.now();
+      // Which accounts there are is known without WeChat.
+      if (r.code !== 0) record.failing ??= Date.now(); else if (args[0] !== "accounts") delete record.failing;
       return r;
     };
     writePoller(record, env);
@@ -736,6 +741,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           stamp("round failed: " + record.lastError);
         }
         writePoller(record, env);
+        if (isChatApp(P.id)) await outageRound({ env, P, name: APPS[P.id][detectLang()], failing: record.failing, why: record.lastError, deliver }).catch((e) => stamp("outage: " + String(e)));
         if (once || stopping) break;
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
         keepCurrent(env);

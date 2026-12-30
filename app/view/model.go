@@ -87,6 +87,8 @@ type Model struct {
 	past *ui.Signal[desk.History]
 	// unread: the last search failed, and past is from before it.
 	unread *ui.Signal[bool]
+	// bare: there never was a session on this Mac.
+	bare   *ui.Signal[bool]
 	wanted *ui.Signal[string]
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
@@ -198,7 +200,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
-		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
+		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
 		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
@@ -215,6 +217,9 @@ func (m *Model) Start() {
 	m.stop = m.svc.Watch(func() {
 		m.post(func() {
 			m.load()
+			if m.bare.Peek() {
+				m.anySession()
+			}
 			switch m.page.Peek() {
 			case pageSessions:
 				m.remember(0)
@@ -228,7 +233,22 @@ func (m *Model) Start() {
 		})
 	})
 	m.load()
+	m.anySession()
 }
+
+// anySession finds out whether there is one at all.
+func (m *Model) anySession() {
+	go func() {
+		got, err := m.svc.Sessions(context.Background(), "", false)
+		if err != nil || got.Reading || got.Old {
+			return
+		}
+		m.post(func() { m.bare.Set(len(got.Items) == 0 && got.Hidden == 0) })
+	}()
+}
+
+// showsSessions: somebody who only chats has none, and the page takes no room.
+func (m *Model) showsSessions() bool { return !m.bare.Get() || m.page.Get() == pageSessions }
 
 // remember looks up the sessions for the page of them, after a while: the
 // next letter may already be on its way.
@@ -466,6 +486,10 @@ func (m *Model) Go(page string) {
 		m.dayOf(subject{}, "")
 	}
 	m.page.Set(page)
+	// An AI that was signed in to meanwhile is found.
+	if x := m.snap.Peek().AI; page == pageHome && x != nil && !x.Usable() && !m.locked.Peek() {
+		go func() { _, _ = m.svc.Do(context.Background(), desk.Action{Do: desk.LookAI}) }()
+	}
 }
 
 // Page is the one that shows.

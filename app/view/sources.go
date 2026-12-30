@@ -79,7 +79,7 @@ func (w *webbing) sources() {
 				w.findFriend(a)
 			})
 		})
-		ui.Show(func() bool { return at().Douyin != nil }, func() {
+		ui.Show(func() bool { return len(m.site().Accounts) > 0 }, func() {
 			line()
 			setting(t.FansFrom, t.FansSub, func() {})
 		})

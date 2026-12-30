@@ -218,6 +218,8 @@ export interface WakeState {
   sorted?: Record<string, SortedRow>;
   /** direct chat → sessions that read it with `party read`, and when. */
   readers?: Record<string, Record<string, number>>;
+  /** The app cannot be read (outage.ts). */
+  outage?: import("./outage.ts").Outage;
 }
 /** One message that no rule settled. It is not asked about twice, and a session that passed it on is not named again soon. */
 export interface SortedRow {

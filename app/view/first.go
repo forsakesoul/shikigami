@@ -108,12 +108,18 @@ func (m *Model) firstUse(at string) {
 			button(t.Later, nil, bare, m.step(""))
 			ui.Spacer()
 			next := func() string {
-				if !m.more().Busy && m.left(on) != "" {
+				if !m.more().Busy && left(on, m.more().Items) != "" {
 					return t.Skip
 				}
 				return t.Next
 			}
-			button(next, nil, plain, m.step("app")).Disabled(m.locked)
+			button(next, nil, plain, func() {
+				// Whoever goes on without Rex is not asked again on the overview.
+				if x := ui.Untrack(m.rexItem); x.State == "missing" && !x.Declined {
+					m.Do(desk.Action{Do: desk.NoRex})
+				}
+				m.step("app")()
+			}).Disabled(m.locked)
 		}
 	case "ai":
 		pick := m.newPick()
@@ -238,11 +244,16 @@ func (m *Model) stepDone() {
 		if !connected() {
 			return t.NotYet
 		}
+		if bad := m.noAI(); bad != nil {
+			return bad.title
+		}
 		return t.Done
 	}, func() string {
-		switch x := m.snap.Get(); {
+		switch x, bad := m.snap.Get(), m.noAI(); {
 		case x.NoApp():
 			return t.Waits
+		case bad != nil:
+			return bad.sub
 		case m.covered() == 0 && !x.All && !x.WeChatAll:
 			return t.DoneNone
 		case x.Trial:
