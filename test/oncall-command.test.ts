@@ -31,6 +31,6 @@ test("a reply that the user agreed to is taken with --agreed at the end, in ever
     const say = (...more: string[]) => run(at, env, app, "oncall", "say", "wxid_lin0001", "好的，周五给你", ...more).err;
     // It got as far as looking for the session of that chat.
     for (const more of [[], ["--agreed"], ["--", "--agreed"]]) expect([app, more, say(...more)]).toEqual([app, more, expect.stringContaining("No on-call session for this chat")]);
-    expect([app, say("--agree")]).toEqual([app, expect.stringContaining("say <chat> <text> [--agreed]")]);
+    expect([app, say("--agree")]).toEqual([app, expect.stringMatching(/say <chat> <text> .*\[--agreed\]/)]);
   }
 }, 120_000);

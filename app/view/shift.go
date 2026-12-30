@@ -204,7 +204,7 @@ func (m *Model) changeNote() {
 		case r.now.Get().Sub(d.Moving.At) < settles:
 			return note{t.Moving(to.name()), t.MovingSub}
 		}
-		if x, _ := same(to.duties(), d); slices.Contains(x.Took, d.Moving.ID) {
+		if x, _ := same(to.duties(), d); x.On || slices.Contains(x.Took, d.Moving.ID) {
 			return note{}
 		}
 		return note{t.Half, t.HalfSub}

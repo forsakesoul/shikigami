@@ -106,6 +106,22 @@ func TestHalfway(t *testing.T) {
 	}
 }
 
+// The Mac that it was on its way to is on call by other means: somebody answers,
+// so nobody says otherwise.
+func TestHalfwayButOn(t *testing.T) {
+	b, x := several(t, demo.Normal, "zh-Hans", demo.Normal)
+	b.m.shifted = time.Now()
+	if _, err := x.there["a"].Shift(t.Context(), desk.ShiftStep{Do: "give", App: desk.Lark, Who: "me", ID: "s", To: &desk.Mac{ID: "mac-here", Name: "Laptop"}}); err != nil {
+		t.Fatal(err)
+	}
+	b.m.now.Set(time.Now().Add(time.Minute))
+	b.settle()
+	b.onCall(true, false)
+	if b.tt.HasText("换值班没做完，两台现在都没有回复") {
+		t.Error("says that nobody answers")
+	}
+}
+
 // One that cannot be reached may still answer. The user can have this one all
 // the same, and the other stops once it is there again.
 func TestAlone(t *testing.T) {
