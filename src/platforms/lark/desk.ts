@@ -28,7 +28,7 @@ const en = {
   left: (name: string) => "  left out the MCP server " + name + ": not set up on this computer for this project, or not allowed yet. Allow it in Claude Code in the project, then open the desk again",
   noFile: (name: string) => "  left out " + name + ": no such file in the project",
   noRule: (rule: string) => "  left out the project's permission rule " + rule + ": a path with ../ or ! cannot be carried over. Write it as an absolute path, //like/this",
-  trust: (dir: string) => "  Claude Code may ask once in the new tab whether to trust " + dir + ". Answer there; this waits up to five minutes",
+  trust: (dir: string) => "  Claude Code may ask in the new tab whether to trust " + dir + ". The user has to choose the answer that begins with Yes there and press Enter; this waits up to five minutes",
   noTab: "this needs Rex, and no tab could be opened there. Nothing changed. If the user has no Rex, they can install it: shikigami recommend install rex",
   notUp: (address: string) => "the new session " + address + " did not come up in time. Nothing changed. Look at its tab: it may ask something. Then close it and run the command again",
   keeps: "this group is followed already and keeps its settings. Leave out --all; change them with: shikigami lark party join",
@@ -79,7 +79,7 @@ const zh: typeof en = {
   left: (name) => "  没带 MCP " + name + "：这台电脑上没给这个项目配过，或者还没允许。先在项目里的 Claude Code 允许它，再重新开",
   noFile: (name) => "  没带 " + name + "：项目里没有这个文件",
   noRule: (rule) => "  没带项目的权限规则 " + rule + "：带 ../ 或 ! 的路径换了目录带不过来。要生效就写成绝对路径，//这样/开头",
-  trust: (dir) => "  新标签里 Claude Code 可能会问一次要不要信任 " + dir + "，在那里回答。这边最多等五分钟",
+  trust: (dir) => "  新标签里 Claude Code 可能会问要不要信任 " + dir + "，要用户在那里选「Yes」开头的那项、回车。这边最多等五分钟",
   noTab: "要有 Rex 才行，没能在里面打开标签，未改动。没装的话，用户可以运行 shikigami recommend install rex 装上",
   notUp: (address) => "新会话 " + address + " 没有及时起来，未改动。看一下它的标签，可能在等人确认。处理完关掉它，再运行一次",
   keeps: "这个群已经有会话在跟，设置不变。去掉 --all；要改用 shikigami lark party join",
@@ -238,7 +238,6 @@ export function clearDesks(members: readonly { chat: string; desk?: DeskNote }[]
     try { if (of === chat || at - statSync(join(dir, name)).mtimeMs >= LAID_MS) rmSync(join(dir, name), { force: true }); } catch { /* gone already, or next time */ }
   }
 }
-export const trusted = (env: NodeJS.ProcessEnv): boolean => json(join(env.HOME || homedir(), ".claude.json")).projects?.[deskDir(env)]?.hasTrustDialogAccepted === true;
 
 /** Is it time to tell this desk to let a fresh session go on? */
 export function overgrown(d: DeskNote | undefined, size: { now: number; start: number | null } | null, at: number): boolean {

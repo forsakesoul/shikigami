@@ -12,9 +12,9 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
 const A_DAY = 10, HALF = 3, EACH = 2, FIRST = 5;
 /** So long one that found no room is tried again. */
 const TRIES = 3 * DAY;
-/** Between two looks, questions a day, and how long a busy computer can put a look off. */
+/** Between two looks, and questions a day. */
 export const EVERY = 30 * 60_000;
-const ASKS = 12, PUT_OFF = 4 * HOUR;
+const ASKS = 12;
 const SEEN = 30 * DAY, KEEP = 180 * DAY, DEALT = 365 * DAY, MOST = 500;
 
 /** auto: noted by itself. list: only shown, the user picks. off: nothing is read by itself. */
@@ -104,13 +104,11 @@ export function setLevel(env: NodeJS.ProcessEnv, level: Level, now: number): boo
     return true;
   });
 }
-/** Is it time for a look? A busy computer puts it off, but not for ever: some are always busy. */
-export function ready(s: Todos, now: number, busy: boolean): boolean {
+/** Is it time for a look? */
+export function ready(s: Todos, now: number): boolean {
   if (!active(s)) return false;
   if (s.failed && now - s.failed.at < HOUR * 2 ** Math.min(s.failed.n - 1, 2)) return false;
-  if (s.looked === undefined) return !busy || now - s.on!.at >= PUT_OFF;
-  const gone = now - s.looked;
-  return gone >= EVERY && (!busy || gone >= PUT_OFF);
+  return s.looked === undefined || now - s.looked >= EVERY;
 }
 export const asksLeft = (s: Todos, now: number): number => ASKS - (s.asked?.day === dayOf(now) ? s.asked.n : 0);
 export function countAsk(s: Todos, now: number): void { const day = dayOf(now); s.asked = { day, n: (s.asked?.day === day ? s.asked.n : 0) + 1 }; }

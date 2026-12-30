@@ -103,6 +103,9 @@ func main() {
 		}
 		a.link.Pairing = a.pairing()
 		a.notices()
+		if runtime.GOOS == "darwin" {
+			a.permits()
+		}
 		a.m.Phones = a.host
 		a.m.Counter = link.Stats
 		a.m.Reporter = link.Problems
@@ -192,6 +195,12 @@ func (a *app) ready() {
 	if a.fresh != nil {
 		a.win.OnFocus(a.fresh.soon)
 	}
+	// Back from the system's settings.
+	a.win.OnFocus(func() {
+		if a.m.Permits.Peek() != nil {
+			a.m.LookPermits()
+		}
+	})
 	sees := func(on bool) func() { return func() { a.focused = on; a.inFront() } }
 	a.win.OnFocus(sees(true))
 	a.win.OnBlur(sees(false))

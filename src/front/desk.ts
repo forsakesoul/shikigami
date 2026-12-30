@@ -49,7 +49,7 @@ export interface Case {
 export const LEVELS = ["me", "common", "all"] as const;
 export type Level = (typeof LEVELS)[number];
 export interface State {
-  account?: string; paused?: true;
+  account?: string;
   /** Where the channel goes on. Saved together with what came before it. */
   mark?: number;
   looked?: number; trouble?: { why: Why; since: number; failures: number };
@@ -58,8 +58,6 @@ export interface State {
   groups: Group[]; items: Item[];
   /** Drafts of today, for the limits. */
   drafts: { at: number; who: string; group: string }[];
-  /** At most so many a day. */
-  cap: number;
   told?: { at: number; item: string };
   level: Level;
   /** The user's files to answer from, and their public repository on GitHub. */
@@ -72,7 +70,8 @@ export interface State {
 }
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-export const CAPS = [20, 50, 100, 200, 500] as const, REPLY_MAX = 2_000;
+/** Drafts a day at most, and how long an answer can be. */
+export const CAP = 100, REPLY_MAX = 2_000;
 /** Drafts in an hour, for one person and for one group. Whoever writes more waits; nothing is dropped. */
 export const PERSON = 5, GROUP = 30;
 /** Telegram and others let a message be taken back for so long. */
@@ -87,12 +86,14 @@ export class FrontDesk {
   constructor(readonly env: NodeJS.ProcessEnv = process.env, readonly now: () => number = Date.now) {}
   private path(): string { return join(frontDir(this.env), "desk.json"); }
   state(): State {
-    let s: Partial<State> = {};
+    let s: Partial<State> & { paused?: true; cap?: number } = {};
     try { s = JSON.parse(readFileSync(this.path(), "utf8")) as Partial<State>; } catch (e) {
       // Not to be taken for empty: what waits would be gone.
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    return { ...s, groups: s.groups ?? [], items: s.items ?? [], drafts: s.drafts ?? [], cap: s.cap ?? 100, level: s.level ?? "me", files: s.files ?? [], cases: s.cases ?? [] };
+    // Up to 0.85 the desk had a pause of its own. Whoever used it must not find it answering again.
+    const { paused, cap: _cap, ...rest } = s;
+    return { ...rest, groups: (s.groups ?? []).map((g) => (paused ? { ...g, on: undefined } : g)), items: s.items ?? [], drafts: s.drafts ?? [], level: s.level ?? "me", files: s.files ?? [], cases: s.cases ?? [] };
   }
   change<T>(fn: (s: State) => T): T {
     mkdirSync(frontDir(this.env), { recursive: true, mode: 0o700 });
@@ -126,15 +127,13 @@ export class FrontDesk {
     if (s.missed && now - s.missed.to > 3 * DAY) s.missed = undefined;
   }
   /** Forgets everything of the account that was there. */
-  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "cap" && k !== "files" && k !== "repo" && k !== "fixer") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [], cases: [], level: "me" }); }); }
+  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "files" && k !== "repo" && k !== "fixer") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [], cases: [], level: "me" }); }); }
   /** Begins with this account. Another one's is forgotten; the same one with a new key goes on. */
   begin(account: string): void {
     const who = (x = "") => x.slice(0, x.lastIndexOf(":"));
     if (who(this.state().account) !== who(account)) this.forget();
     this.change((s) => { s.account = account; s.trouble = undefined; });
   }
-  pause(on: boolean): void { this.change((s) => { s.paused = on || undefined; if (on) for (const i of s.items) i.run = undefined; }); }
-  cap(n: number): boolean { if (!(CAPS as readonly number[]).includes(n)) return false; this.change((s) => { s.cap = n; }); return true; }
   level(to: string): boolean { if (!(LEVELS as readonly string[]).includes(to)) return false; this.change((s) => { s.level = to as Level; }); return true; }
   file(path: string, on: boolean): boolean {
     return this.change((s) => {
@@ -217,7 +216,7 @@ export class FrontDesk {
   /** Why no draft is begun for this one now. */
   held(s: State, i: Item): "person" | "group" | "day" | undefined {
     const now = this.now(), hour = s.drafts.filter((d) => now - d.at < HOUR);
-    return s.drafts.filter((d) => dayOf(d.at) === dayOf(now)).length >= s.cap ? "day"
+    return s.drafts.filter((d) => dayOf(d.at) === dayOf(now)).length >= CAP ? "day"
       : hour.filter((d) => d.group === i.group && d.who === i.who).length >= PERSON ? "person"
       : hour.filter((d) => d.group === i.group).length >= GROUP ? "group" : undefined;
   }
@@ -241,7 +240,7 @@ export class FrontDesk {
     if (i?.draft !== undefined && this.byItself(this.state(), i)) await this.out(channel, id, i.draft, (s, x) => x.draft === i.draft && this.byItself(s, x), true);
   }
   byItself(s: State, i: Item): boolean {
-    if (s.level === "me" || s.paused || i.state !== "open" || i.draft === undefined || !s.groups.some((g) => g.id === i.group && g.on) || everythingPaused(this.env)) return false;
+    if (s.level === "me" || i.state !== "open" || i.draft === undefined || !s.groups.some((g) => g.id === i.group && g.on) || everythingPaused(this.env)) return false;
     // Money, codes, accounts and bans are the user's at every level.
     if (delicate([...i.before, ...i.lines].map((l) => l.text).join("\n") + "\n" + i.draft)) return false;
     return s.level === "all" || i.sure === true;

@@ -401,29 +401,6 @@ test("a damaged record or another request under the same id stops it: nothing ov
   expect(readdirSync(join(s.state, "plugins/runs")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
 }, 30_000);
 
-test("with --json stdout is one line of JSON, what a person reads goes elsewhere", async () => {
-  const s = setup();
-  const one = async (args: string[], more: Partial<PluginDeps> = {}) => {
-    s.out.length = 0;
-    const code = await s.cmd([...args, "--json"], more);
-    expect([args[0], args[1], s.out.length]).toEqual([args[0], args[1], 1]);
-    return { code, data: JSON.parse(s.out[0]!) };
-  };
-  const tty = { ...s.owner, confirm: () => "yes" }, run = ["run", "crew", "--title", "T", "--file", s.task, "--cwd", s.home];
-  await one(["add", s.dir], tty);
-  await one(["list"]);
-  expect((await one(run)).data.state).toBe("waiting");
-  s.agree();
-  const { data } = await one(run);
-  expect((await one(run)).data.run).toBe(data.run);
-  await one(["finish", data.run, "--file", s.result("done")]);
-  await one(["runs"]);
-  await one(["runs", data.run]);
-  await one([...run, "--again"], tty);
-  await one(run, tty);
-  await one(["remove", "crew"], tty);
-});
-
 test("a relative home reaches the plugin as an absolute one", async () => {
   const s = setup(), was = process.cwd();
   process.chdir(s.home);

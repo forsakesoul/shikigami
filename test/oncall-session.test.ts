@@ -4,7 +4,8 @@ import type { Exec } from "../src/platforms/lark/oncall-jump.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { openHandovers, project, rememberSessions, say, sessionFor, setProject } from "../src/platforms/lark/oncall-session.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -101,7 +102,11 @@ test("sessions start in the project the user set", () => {
 test("a closed session opens with its earlier conversation, and looks at the chat again only after a hand-over", async () => {
   const { desk, at, rex } = setup(), dir = tempDir("oncall-again-"), found = () => "file";
   setProject(desk, dir);
+  // The user trusts it. What happens in a folder that is not: room.test.ts.
+  const config = join(homedir(), ".claude.json");
+  writeFileSync(config, JSON.stringify({ projects: { [dir]: { hasTrustDialogAccepted: true } } }));
   await sessionFor(desk, "oc_lin", "小林", rex, true, found);
+  rmSync(config);
   const first = at.runs[0]!;
   if (!first.includes("claude")) return desk.db.close(); // no Claude Code on this machine: Codex opens a new one
   const id = first[first.indexOf("--session-id") + 1]!;

@@ -32,8 +32,6 @@ Every link says why it is there. When Shikigami is not sure, it makes no link.
 - **Forget** a matter, and it is gone with its links and its search entries. It is not built again. The daily report, the session and the note it came from stay where they are.
 
 ```sh
-shikigami recall rename <id> <new name>
-shikigami recall unlink <id> <person|session|chat|note> <ref>
 shikigami recall forget <id>
 ```
 

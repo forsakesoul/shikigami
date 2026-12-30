@@ -126,6 +126,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"next": "settings: With the AI mark others can tell you and the AI apart. Without it, replies are written as you. Pick one for everybody, or for one person or group",
 		"0.29.0": "chats: Who waits for you, from all your chat apps, in one list. The AI drafts a reply, you change it and send it from here" + "\n" +
 			"chats: Switch a chat off and no AI gets in, on-call or session, until you switch it on again. In the “…” menu for chats that no AI has touched too" + "\n" +
 			"people: People of the groups you handed over appear by themselves, and colleagues you never wrote with are found" + "\n" +
@@ -167,6 +168,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"next": "settings: 替你发的消息分两种：带标记，对方分得清是你还是 AI；不带标记，就用你本人的口气说。可以统一选，也能给某个人、某个群单独选",
 		"0.29.0": "chats: 几个聊天软件里谁在等你回，一栏看完。点「帮我写」，AI 写好草稿，你改好就从这里发" + "\n" +
 			"chats: 关掉一个聊天，AI 就进不去了，值班和会话都不行，直到你自己打开。还没有 AI 碰过的聊天，在「…」里也能先挡住" + "\n" +
 			"people: 交出去接管的群，聊过的人会自动进来；没聊过的同事也搜得到了" + "\n" +
@@ -208,6 +210,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"next": "settings: AI の印を付けると、あなたと AI を相手が見分けられます。付けないと、あなた自身の言葉として書きます。全体でも、人やグループごとでも選べます",
 		"0.29.0": "chats: すべてのチャットアプリの返信待ちを 1 つの一覧に。AI に下書きを頼み、直してここから送れます" + "\n" +
 			"chats: チャットをオフにすると、オンに戻すまで当番もセッションも AI は入れません。まだ AI が触れていないチャットも「…」で止められます" + "\n" +
 			"people: 任せたグループで話した人が自動で入り、やり取りのない同僚も探せます" + "\n" +
@@ -249,6 +252,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"next": "settings: Con la marca, los demás distinguen entre tú y la IA. Sin ella, se escribe como si fueras tú. Elige para todos o para una persona o un grupo",
 		"0.29.0": "chats: Quién espera tu respuesta, de todas tus apps, en una lista. La IA redacta, tú lo cambias y lo envías desde aquí" + "\n" +
 			"chats: Apaga un chat y ninguna IA entra, ni la guardia ni una sesión, hasta que lo enciendas. También en «…» para chats que ninguna IA ha tocado" + "\n" +
 			"people: Las personas de los grupos que cediste aparecen solas, y se encuentran colegas con quienes nunca escribiste" + "\n" +

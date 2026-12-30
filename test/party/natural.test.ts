@@ -183,11 +183,11 @@ test("#46, #47: a long message needs --long, a marked group marks it, and the sh
   expect(r.out).toContain("5 of the last 13 messages");
   const rules = (await s.cmd(["rules", CHAT])).out;
   expect(rules).toContain("[sent by AI]");
-  expect(rules).not.toContain("no AI marker");
+  expect(rules).not.toContain("no AI mark:");
   joinParty({ chat: CHAT, owner: "claude-bbbb0002", cursor: 0, tenant: null, takeover: true }, s.env);
   expect(isMarked({ chat: CHAT }, s.env)).toBeTrue();
   await s.cmd(["label", CHAT, "off"]);
-  expect((await s.cmd(["rules", CHAT])).out).toContain("no AI marker");
+  expect((await s.cmd(["rules", CHAT])).out).toContain("no AI mark:");
 });
 
 test("the same “on it” twice in a short time is refused; another wording, facts and older ones pass", () => {

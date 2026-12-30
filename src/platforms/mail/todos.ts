@@ -69,14 +69,13 @@ export interface Deps {
   env: NodeJS.ProcessEnv; now: () => number; mail: () => CliRun | null; ask: Asker;
   /** Addresses of the people the user has. */
   people: () => ReadonlySet<string>;
-  busy: () => boolean;
   /** Whom the user writes to, by mailbox: looked up once a day. */
   written: Map<string, { at: number; to: Set<string> }>;
 }
 /** One look, if it is time for one. */
 export async function todoRound(d: Deps, signal: AbortSignal): Promise<void> {
   const { env } = d, s = look(env, d.now());
-  if (!ready(s, d.now(), d.busy())) return;
+  if (!ready(s, d.now())) return;
   change(env, d.now(), (x) => { x.looked = d.now(); });
   let ok = false;
   try { ok = await read(d, s.on!, signal); } catch { /* the next look */ }

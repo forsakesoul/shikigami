@@ -4,7 +4,7 @@
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
-import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -48,7 +48,9 @@ import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-c
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { agent, project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { confirmCommand, noProject, unconfirmed } from "./room.ts";
+import { deskDir } from "./desk.ts";
 import { addressOf, reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
@@ -97,8 +99,8 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "admit", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
-  "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
+  "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -627,6 +629,7 @@ export class AppSession {
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
+      if (verb === "tr-open") return this.confirmFolder();
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
@@ -790,7 +793,9 @@ export class AppSession {
       this.done();
       return undefined;
     }
-    const to = n.opened(id), other = to.chat ?? to.session;
+    const to = n.opened(id);
+    if (to.block !== undefined) { await jump({ kind: "pane", block: to.block }, async () => null, this.deps.run); return {}; }
+    const other = to.chat ?? to.session;
     if (other === undefined) return { page: to.page ?? "home", ...(to.ask ? { ask: to.ask } : {}) };
     try { await this.open({ do: to.chat ? "chat" : "session", id: other, app: to.app ?? "lark", tag: "", rule: "", person: "" }); return {}; }
     catch { return { page: to.chat ? "chats" : "home" }; } // the page that has it, at least
@@ -913,7 +918,7 @@ export class AppSession {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
     const alone = verb === "ml-work" && !this.deps.hasRex();
     if (alone && this.offersRex()) throw new Refused("rex", "Rex is not installed");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, cwd) => (await this.deps.sessions().start(randomUUID(), title, workCommand(prompt), cwd)) !== null } : {}) }));
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, dir) => { const { command, cwd } = workCommand(prompt, dir, this.lang()); return (await this.deps.sessions().start(randomUUID(), title, command, cwd)) !== null; } } : {}) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
@@ -1128,12 +1133,28 @@ export class AppSession {
   /** In a tab of Rex, else in Terminal, which every Mac has (#233). */
   private async signIn(): Promise<string | null> {
     const login = ["lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
-    if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", "--", ...login)) !== null) {
+    return this.inTab("lark-login.command", login);
+  }
+  private async inTab(file: string, command: string[], dir?: string): Promise<string | null> {
+    if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", ...(dir ? ["--cwd", dir] : []), "--", ...command)) !== null) {
       await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
       return "";
     }
     const quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-    return this.inTerminal("lark-login.command", "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + login.join(" ") + "\n");
+    return this.inTerminal(file, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\n" + (dir ? "cd " + quoted(dir) + "\n" : "") + "exec " + command.join(" ") + "\n");
+  }
+  /** Whether a folder is still to be confirmed: "needed" when it is the one in which the next session for a chat would start. */
+  private folder(): "needed" | "open" | undefined {
+    const dir = project(this.desk), next = unconfirmed(dir);
+    return next === undefined || agent() !== "claude" ? undefined : next === dir || noProject(dir) ? "needed" : "open";
+  }
+  /** Claude Code asks there, the user answers, and the tab closes by itself. */
+  private async confirmFolder(): Promise<undefined> {
+    const dir = unconfirmed(project(this.desk));
+    if (dir === undefined) throw new Refused("gone");
+    if (dir === deskDir(process.env)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if ((await this.inTab("confirm-folder.command", confirmCommand, dir)) === null) throw new Refused("failed");
+    return undefined;
   }
   /** Terminal opens a file of this kind without asking to control it. */
   private inTerminal(name: string, script: string): Promise<string | null> {
@@ -1386,6 +1407,7 @@ export class AppSession {
       all: s.coverage.mode === "all" || lark.get<Paused | null>("paused")?.all === true,
       ...(this.desks.some((d) => d.label) ? { accounts: this.desks.filter((d) => d.label && this.shows(d)).map((d) => ({ app: d.app, id: d.acct, name: d.label, all: d.plan().allSince > 0 || d.get<Paused | null>("paused")?.all === true })) } : {}),
       ...(this.withPeople && wechat !== undefined && !this.desk.get(WECHAT_NEWS) ? { weChatNews: true } : {}),
+      ...(this.withPeople && this.folder() ? { folder: this.folder() } : {}),
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),

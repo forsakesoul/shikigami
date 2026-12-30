@@ -3,7 +3,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked } from "../src/mark.ts";
+import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked, wayToWrite, wentBare } from "../src/mark.ts";
+import { handoverPrompt } from "../src/platforms/lark/oncall-session.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { guidance } from "../src/platforms/lark/party/party.ts";
 import { chatMark, larkOut, recipientOf, setChatMark } from "../src/platforms/lark/mark.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
@@ -257,6 +260,41 @@ test("Slack, Telegram and DingTalk: what is set for one person or group holds fo
   for (const [send, ...args] of [[slackSend, "--channel", "D0FAKELIN"], [telegramSend, "--chat", "@lin_test"], [dingtalkSend, "--group", "cidLin0123456789=="]] as const) {
     expect([args, await go(send as never, "send", ...args), calls.length]).toEqual([args, "行", 1]); // nothing is asked for nothing
   }
+});
+
+test("a chat's drafts and sessions are told which of the two ways holds there", () => {
+  const desk = Object.create(Desk.prototype) as Desk, lin = { chat: DIRECT, peer: ANN };
+  Object.defineProperty(desk, "app", { value: "lark", configurable: true });
+  expect([desk.way(lin), desk.way(lin, true)]).toEqual([wayToWrite(false, false), wayToWrite(false, true)]);
+  setMark("people", [ANN], true, env);
+  expect([desk.way(lin), desk.way({ chat: GROUP })]).toEqual([wayToWrite(true, false), wayToWrite(false, false)]);
+  Object.defineProperty(desk, "app", { value: "telegram" });
+  setMark("people", ["telegram:12345"], true, env);
+  expect(desk.way({ chat: "12345", peer: "12345" }, true)).toBe(wayToWrite(true, true));
+  for (const [app, chat] of [["lark", DIRECT], ["wechat", "1@chatroom"], ["slack", "D1"]] as const) for (const lang of ["zh", "en"] as const)
+    expect(handoverPrompt(chat, "A", lang, "shikigami", app, false, undefined, "", "", wayToWrite(true, lang === "zh"))).toContain(wayToWrite(true, lang === "zh"));
+});
+test("where the mark is wanted, what could have text with it is not sent alone, and what cannot goes out with a word to the session", async () => {
+  const quiet = [console.error, process.stdout.write] as const, LAB = "12345678@chatroom";
+  let sent = 0, said = "";
+  const run = async (args: readonly string[]) => {
+    if (args.includes("--dry-run")) return { code: 0, stdout: JSON.stringify({ resolved_wxid: LAB }), stderr: "" };
+    if (args.includes("--media-id") || args.includes("--file") || args.includes("--image")) sent++;
+    return { code: 1, stdout: "{}", stderr: "" };
+  };
+  const go = async (f: () => Promise<unknown>) => {
+    sent = 0; said = ""; process.exitCode = 0; console.error = (x: string) => { said += x; }; process.stdout.write = () => true;
+    try { await f(); } finally { [console.error, process.stdout.write] = quiet; }
+    return [sent, process.exitCode === 4, said.includes(wentBare.zh)];
+  };
+  const dingtalk = (...what: string[]) => go(() => dingtalkSend(run, "send", ["--group", "cid", ...what], "zh", env)), PIC = ["--media-id", "m1"], DOC = ["--file", "a.pdf"], wechat = () => go(() => wechatSend(run, "send", ["--image", "a.png", "--recipient", "联调群"], "zh"));
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[1, false, false], [1, false, false], [1, false, false]]);
+  setMark("chats", [LAB], true, env);
+  expect(await wechat()).toEqual([1, false, true]);
+  setMark("all", [], true, env);
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[0, true, false], [1, false, true], [1, false, true]]);
+  setMark("chats", [LAB], false, env);
+  expect(await wechat()).toEqual([1, false, false]);
 });
 
 test("a note to oneself changes it, and says what", () => {

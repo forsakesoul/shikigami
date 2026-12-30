@@ -32,8 +32,6 @@ shikigami recall show <编号>          # 看一件事的来龙去脉
 - **忘掉**：这件事连同关联和搜索记录一起删掉，以后也不再整理出来。原来的日报、会话和笔记不动。
 
 ```sh
-shikigami recall rename <编号> <新名字>
-shikigami recall unlink <编号> <person|session|chat|note> <ref>
 shikigami recall forget <编号>
 ```
 

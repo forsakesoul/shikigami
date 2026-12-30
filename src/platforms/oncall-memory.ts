@@ -115,18 +115,18 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
   };
 }
 
-const words: Record<Locale, { none: string; empty: string; weak: string; forgot: (t: string) => string; renamed: (t: string) => string; cut: string; usage: string; gone: string; kinds: Record<Hit["kind"] | "chat", string>; why: Record<string, string>; waits: (w: string) => string; note: string }> = {
-  zh: { none: "没找到。", empty: "还没有记下的事。式神日报每天整理一次，有了日报就有。", weak: "没有完全对得上的，这些可能有关：", forgot: (t) => "已忘掉「" + t + "」，以后也不会再整理出来。日报、聊天和会话记录都还在。", renamed: (t) => "已改名为「" + t + "」。", cut: "已断开，以后不会再连上。", gone: "没有这件事。",
-    usage: "recall [<想找的话>] [--json] | recall show <编号> | recall rename <编号> <新名字> | recall unlink <编号> <person|session|chat|note> <ref> | recall forget <编号>", kinds: { matter: "事", person: "人", session: "会话", note: "笔记", chat: "聊天" },
+const words: Record<Locale, { none: string; empty: string; weak: string; forgot: (t: string) => string; usage: string; gone: string; kinds: Record<Hit["kind"] | "chat", string>; why: Record<string, string>; waits: (w: string) => string; note: string }> = {
+  zh: { none: "没找到。", empty: "还没有记下的事。式神日报每天整理一次，有了日报就有。", weak: "没有完全对得上的，这些可能有关：", forgot: (t) => "已忘掉「" + t + "」，以后也不会再整理出来。日报、聊天和会话记录都还在。", gone: "没有这件事。",
+    usage: "recall [<想找的话>] [--json] | recall show <编号> | recall forget <编号>", kinds: { matter: "事", person: "人", session: "会话", note: "笔记", chat: "聊天" },
     why: { with: "跟这个人聊的", asked: "在这里聊过", named: "这个人在聊天里", worked: "是它做的", cited: "会话里写到了这条笔记" }, waits: (w) => "等 " + w, note: "只存在这台电脑上。" },
-  en: { none: "Nothing found.", empty: "Nothing kept yet. It comes from the daily report, once a day.", weak: "Nothing fits fully. These may be related:", forgot: (t) => "Forgot “" + t + "”. It will not be put together again. The daily report, chats and sessions stay as they are.", renamed: (t) => "Now called “" + t + "”.", cut: "Unlinked, for good.", gone: "No such matter.",
-    usage: "recall [<words>] [--json] | recall show <id> | recall rename <id> <new name> | recall unlink <id> <person|session|chat|note> <ref> | recall forget <id>", kinds: { matter: "matter", person: "person", session: "session", note: "note", chat: "chat" },
+  en: { none: "Nothing found.", empty: "Nothing kept yet. It comes from the daily report, once a day.", weak: "Nothing fits fully. These may be related:", forgot: (t) => "Forgot “" + t + "”. It will not be put together again. The daily report, chats and sessions stay as they are.", gone: "No such matter.",
+    usage: "recall [<words>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "matter", person: "person", session: "session", note: "note", chat: "chat" },
     why: { with: "talked with them", asked: "talked about here", named: "took part in the chat", worked: "did the work", cited: "a session wrote about this note" }, waits: (w) => "waiting for " + w, note: "Kept on this computer only." },
-  ja: { none: "見つかりませんでした。", empty: "まだ記録がありません。日報から 1 日 1 回まとめます。", weak: "ぴったりのものはありません。関係がありそうなもの：", forgot: (t) => "「" + t + "」を忘れました。もう作り直しません。日報、チャット、セッションはそのままです。", renamed: (t) => "「" + t + "」に変えました。", cut: "つながりを外しました。もうつなぎません。", gone: "その件はありません。",
-    usage: "recall [<探す言葉>] [--json] | recall show <番号> | recall rename <番号> <新しい名前> | recall unlink <番号> <person|session|chat|note> <ref> | recall forget <番号>", kinds: { matter: "件", person: "人", session: "セッション", note: "メモ", chat: "チャット" },
+  ja: { none: "見つかりませんでした。", empty: "まだ記録がありません。日報から 1 日 1 回まとめます。", weak: "ぴったりのものはありません。関係がありそうなもの：", forgot: (t) => "「" + t + "」を忘れました。もう作り直しません。日報、チャット、セッションはそのままです。", gone: "その件はありません。",
+    usage: "recall [<探す言葉>] [--json] | recall show <番号> | recall forget <番号>", kinds: { matter: "件", person: "人", session: "セッション", note: "メモ", chat: "チャット" },
     why: { with: "この人と話した", asked: "ここで話した", named: "チャットにいた", worked: "作業した", cited: "セッションがこのメモに触れた" }, waits: (w) => w + "待ち", note: "このパソコンにだけ保存しています。" },
-  es: { none: "No se ha encontrado nada.", empty: "Aún no hay nada guardado. Sale del informe diario, una vez al día.", weak: "Nada encaja del todo. Esto puede tener que ver:", forgot: (t) => "Olvidado: «" + t + "». No se volverá a crear. El informe diario, los chats y las sesiones siguen igual.", renamed: (t) => "Ahora se llama «" + t + "».", cut: "Separado para siempre.", gone: "No existe ese asunto.",
-    usage: "recall [<palabras>] [--json] | recall show <id> | recall rename <id> <nombre nuevo> | recall unlink <id> <person|session|chat|note> <ref> | recall forget <id>", kinds: { matter: "asunto", person: "persona", session: "sesión", note: "nota", chat: "chat" },
+  es: { none: "No se ha encontrado nada.", empty: "Aún no hay nada guardado. Sale del informe diario, una vez al día.", weak: "Nada encaja del todo. Esto puede tener que ver:", forgot: (t) => "Olvidado: «" + t + "». No se volverá a crear. El informe diario, los chats y las sesiones siguen igual.", gone: "No existe ese asunto.",
+    usage: "recall [<palabras>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "asunto", person: "persona", session: "sesión", note: "nota", chat: "chat" },
     why: { with: "se habló con esta persona", asked: "se habló aquí", named: "estaba en el chat", worked: "hizo el trabajo", cited: "una sesión escribió sobre esta nota" }, waits: (w) => "espera a " + w, note: "Solo se guarda en este ordenador." },
 };
 const day = (ms: number) => { const d = new Date(ms), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
@@ -137,11 +137,9 @@ export function recall(args: string[], lang: Locale, open: () => Matters, say: (
   const m = open();
   try {
     m.sync();
-    if (["show", "rename", "unlink", "forget"].includes(first ?? "") && m.get(id)) {
+    if (["show", "forget"].includes(first ?? "") && m.get(id)) {
       const t = m.get(id)!;
       if (first === "forget") { m.forget(id); say(w.forgot(t.title)); return 0; }
-      if (first === "rename") { if (!m.rename(id, rest.join(" "))) { say(w.usage); return 1; } say(w.renamed(m.get(id)!.title)); return 0; }
-      if (first === "unlink") { const ok = m.unlink(id, rest[0] ?? "", rest[1] ?? ""); say(ok ? w.cut : w.none); return ok ? 0 : 1; }
       if (json) return out({ ...row(t), steps: m.steps(id).map((s) => ({ ...s, at: iso(s.at) })), links: m.links(id).map((l) => ({ ...l, at: iso(l.at) })) });
       say(t.title + (t.waits ? " (" + w.waits(t.waits) + ")" : "") + "\n" + t.outcome);
       for (const s of m.steps(id)) say("  " + day(s.at) + "  " + s.text + (s.where ? "  (" + s.where + ")" : ""));
@@ -149,7 +147,7 @@ export function recall(args: string[], lang: Locale, open: () => Matters, say: (
       return 0;
     }
     // Nothing was changed, and that must not look like a search that found nothing.
-    if (["rename", "unlink"].includes(first ?? "") || (first === "forget" && rest.length === 0)) { say(id === "" ? w.usage : w.gone); return 1; }
+    if (first === "forget" && rest.length === 0) { say(id === "" ? w.usage : w.gone); return 1; }
     const q = args.filter((a) => a !== "--json").join(" ").trim();
     if (q === "") {
       const all = m.list(), over = (t: Thing) => Number(t.state === "done"), list = all.sort((a, b) => over(a) - over(b)).slice(0, 20);
