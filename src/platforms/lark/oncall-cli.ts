@@ -48,7 +48,7 @@ import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } fr
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
-import { backupPage, followBackup } from "../oncall-backup.ts";
+import { backupPage, followBackup, stoppedThere } from "../oncall-backup.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
 import { ownTerminal } from "./own-terminal.ts";
@@ -318,7 +318,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       try { id = session?.() ?? id; } catch { /* no session that can be named */ }
       who = { session: id, typed: lastWord(await askOcs(process.env, ["peek", id, "--last-human", "--json"])) };
     }
+    if (turn === "resume" && ownTerminal(session) && !stoppedThere(desk, detectLang(), (q) => prompt(q))) return;
     const { text, ok } = await switchCommand(desk, turn, detectLang(), who);
+    if (turn === "resume" && ok) desk.set("moved", null);
     touchBar();
     console.log(text);
     if (!ok) process.exitCode = 1;

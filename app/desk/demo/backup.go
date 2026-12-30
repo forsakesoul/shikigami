@@ -14,6 +14,16 @@ func backup(now time.Time) *desk.Backup {
 	return &desk.Backup{List: []desk.Copy{at("b1", 3, "day", "0.88.0"), at("b2", 20, "update", "0.87.1"), at("b3", 27, "day", "0.87.1"), at("b4", 51, "day", "0.87.1")}}
 }
 
+// The demo has no files: this password is the right one for all of them.
+const Password = "demo password"
+
+func fits(password string) error {
+	if password != Password {
+		return desk.ErrPassword
+	}
+	return nil
+}
+
 // goBack pauses everything, and keeps what there was.
 func (d *Service) goBack(id string) error {
 	for _, c := range d.s.Backup.List {

@@ -250,7 +250,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
         for (const chat of back) delete exceptions[chat];
         const all = old.all || q.allSince > 0;
         return { allSince: all ? now : 0, targets: since({ ...old.targets, ...q.targets }, now), excluded: q.excluded.filter((c) => !back.has(c)), exceptions };
-      }, "start", () => desk.set("paused", null));
+      }, "start", () => { desk.set("paused", null); ((desk as { main?: Desk }).main ?? desk).set("moved", null); });
       return undefined;
     }
   }

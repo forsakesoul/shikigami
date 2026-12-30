@@ -1,6 +1,9 @@
 package desk
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Backup is the copies of the user's data on this Mac.
 type Backup struct {
@@ -28,8 +31,25 @@ type Copy struct {
 type WentBack struct {
 	At, To time.Time
 	Other  []string
+	// Moved: what is here now is from another computer. Failed: part of it
+	// could not be put in place.
+	Moved, Failed bool
 }
 
 // GoBack has the choices, the covered chats and what is known of people be as
 // in the copy with the ID, and pauses everything. It asks first.
 const GoBack Verb = "bk-back"
+
+// SaveCopy writes one file to take along, OpenCopy goes back to what is in
+// one and asks first. ID is its path, Text the password, which is kept nowhere.
+const (
+	SaveCopy Verb = "bk-save"
+	OpenCopy Verb = "bk-open"
+)
+
+// What can be wrong with such a file.
+var (
+	ErrPassword = errors.New("wrong password") // or it was damaged: nobody can tell
+	ErrFile     = errors.New("no backup")
+	ErrNewer    = errors.New("from a newer version")
+)

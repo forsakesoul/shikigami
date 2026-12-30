@@ -50,6 +50,59 @@ func TestBackup(t *testing.T) {
 	}
 }
 
+// One file to take along: two times the same password to save it, the right one
+// to open it, and a question before anything changes.
+func TestBackupFile(t *testing.T) {
+	from, to := copyFrom, copyTo
+	defer func() { copyFrom, copyTo = from, to }()
+	copyFrom = func(string, string) string { return "/Users/nora/old.sgbackup" }
+	copyTo = func(_, _, name string) string { return "/Users/nora/" + name }
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T.Backup
+	b.tt = ui.NewTester(b.m.Main, 1080, 3400)
+	b.settle()
+	enter := func(field, text string) {
+		b.click(field)
+		b.tt.Type(text)
+		b.settle()
+	}
+	b.click(w.Save)
+	b.has(w.SaveSub)
+	enter(w.Password, "short")
+	b.click(w.Save)
+	b.has(w.Short)
+	enter(w.Password, " and longer")
+	b.click(w.Save)
+	b.has(w.Differ)
+	enter(w.Again, "short and longer")
+	b.click(w.Save)
+	b.has(b.m.T.Done[desk.SaveCopy](""))
+	if b.m.packing.Peek() != nil {
+		t.Fatal("the dialog stays")
+	}
+
+	b.click(w.Open)
+	enter(w.Password, "wrong")
+	b.click(w.Next)
+	b.has(w.Wrong)
+	b.m.packing.Set(nil)
+	b.settle()
+	b.click(w.Open)
+	enter(w.Password, demo.Password)
+	b.click(w.Next)
+	q := b.m.question.Peek()
+	if q == nil || q.Action.Text != "" || b.m.snap.Peek().Backup.Last != nil {
+		t.Fatalf("no question, or the password is kept, or it is done already: %+v", q)
+	}
+	b.click(b.m.T.Ask[desk.OpenCopy].Yes)
+	b.has(w.Moved)
+	for err, say := range map[error]string{desk.ErrFile: w.NoFile, desk.ErrNewer: w.Newer, desk.ErrGone: b.m.T.Gone} {
+		if got := b.m.copyTrouble(err); got != say {
+			t.Errorf("%v: %q", err, got)
+		}
+	}
+}
+
 // SHOTS=dir draws it, to look at.
 func TestBackupShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
@@ -66,5 +119,10 @@ func TestBackupShots(t *testing.T) {
 		b.settle()
 		b.tt.Advance(time.Second)
 		shoot(t, filepath.Join(dir, "backup-"+lang+".png"), b.tt.Image())
+		b.tt = ui.NewTester(b.m.Main, 900, 640)
+		b.m.packing.Set(&packing{save: true, path: "/x"})
+		b.settle()
+		b.tt.Advance(time.Second)
+		shoot(t, filepath.Join(dir, "backup-save-"+lang+".png"), b.tt.Image())
 	}
 }
