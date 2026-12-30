@@ -15,7 +15,7 @@ const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); retu
 
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followTodos(main: Desk, d: Deps = {
-  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter(), written: new Map(),
+  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter("mail"), written: new Map(),
   people: () => new Set(persons(main.db).flatMap((p) => p.accounts.flatMap((a) => (a.key.startsWith("mail:") ? [a.key.slice(5)] : [])))),
 }): Promise<void> {
   const over = new AbortController();

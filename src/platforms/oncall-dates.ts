@@ -156,7 +156,7 @@ export function remindHeard(main: Desk, env: NodeJS.ProcessEnv = process.env, no
 }
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter(), careful: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays, mailDays: () => active(lookTodos(process.env, Date.now())), along: hearsay(main) }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter("dates"), careful: asking(undefined, undefined, false, "dates"), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays, mailDays: () => active(lookTodos(process.env, Date.now())), along: hearsay(main) }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();

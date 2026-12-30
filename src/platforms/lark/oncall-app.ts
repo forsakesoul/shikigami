@@ -73,6 +73,7 @@ import { choose } from "./notify.ts";
 import { Recommended } from "../../recommended.ts";
 import { outcomes, type Outcome } from "../../plugins.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
+import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
 import { Notices } from "./oncall-notices.ts";
@@ -760,7 +761,7 @@ export class AppSession {
     if (!this.ais) return undefined;
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true;
     return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small, saves,
-      sort: levelOf(process.env) };
+      sort: levelOf(process.env), spent: spent(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
   private saveUp(to: string): undefined {

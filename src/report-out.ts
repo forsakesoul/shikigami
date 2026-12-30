@@ -24,7 +24,7 @@ export function reportLater(env: Env = process.env, self = selfCommand()): void 
 
 export interface OutDeps { fetch: (url: string, init: RequestInit) => Promise<Response>; ask: Asker; now: () => number; version: string; lang: Locale; me: () => string | undefined; tell: (owner: string, text: string) => void }
 const deps = (env: Env): OutDeps => ({
-  fetch, ask: sorter(), now: Date.now, version, lang: detectLang(env as NodeJS.ProcessEnv), me: () => whoAmI(env as NodeJS.ProcessEnv).find((a) => /^[a-z]+-[0-9a-f]{8}$/.test(a)),
+  fetch, ask: sorter("other"), now: Date.now, version, lang: detectLang(env as NodeJS.ProcessEnv), me: () => whoAmI(env as NodeJS.ProcessEnv).find((a) => /^[a-z]+-[0-9a-f]{8}$/.test(a)),
   tell: (owner, text) => { spawnSync("ocs", ["dm", "--json", "--as", "shikigami", "--", owner, text], { env: env as NodeJS.ProcessEnv, timeout: 30_000 }); },
 });
 

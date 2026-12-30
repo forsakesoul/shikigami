@@ -57,7 +57,7 @@ export async function frontTells(main: Desk, d: FrontDesk): Promise<void> {
 }
 
 /** Runs in the service of on-call. While it is paused it still listens, because the app keeps messages for a day only; no AI reads them then. */
-export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking(), fetchImpl: typeof fetch = fetch, h: Hub = hub(d.env)): void {
+export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking(undefined, undefined, false, "front"), fetchImpl: typeof fetch = fetch, h: Hub = hub(d.env)): void {
   const over = new AbortController(), library = new Library(fetchImpl);
   const ready = async (id: string) => { const c = channelOf(d.env, fetchImpl); if (c) await d.auto(c, id); };
   void (async () => {

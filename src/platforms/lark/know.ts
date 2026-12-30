@@ -472,7 +472,7 @@ function tidy(desk: Desk, now: number): boolean {
   const list = facts(desk).filter((f) => f.who === who && f.kind === "role" && live(f)).sort((a, b) => Number(b.state === "yes") - Number(a.state === "yes") || b.seen - a.seen || b.last - a.last).slice(0, MANY), id = randomUUID();
   desk.set("tidy", { ...t, run: { id, until: now + RUN_MS, who, ids: list.map((f) => f.id) } } satisfies Tidy);
   try {
-    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", id, "--", tidyPrompt(localeOf(desk.get("locale")), cardOf(traitsIn(desk.db), who, now), list, projectNames(desk))).id !== id) throw Error("Run mismatch");
+    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", id, "--", tidyPrompt(localeOf(desk.get("locale")), cardOf(traitsIn(desk.db), who, now), list, projectNames(desk))).id !== id) throw Error("Run mismatch");
   } catch { desk.set("tidy", { done: t.done, later: { ...t.later, [who]: now + DAY } } satisfies Tidy); }
   return true;
 }
@@ -556,7 +556,7 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now(), full =
     if (why !== undefined && why !== "failed") return rest(run, why);
     if (why !== undefined || state === "wait") {
       const probe = { id: randomUUID(), until: now + PROBE_MS, job: run.job, upTo: run.upTo, ...(run.past ? { past: true } : {}) };
-      try { if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", probe.id, "--", TRIAL).id !== probe.id) throw Error("Run mismatch"); } catch (e) { return rest(run, troubleIn(e) ?? "start"); }
+      try { if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", probe.id, "--", TRIAL).id !== probe.id) throw Error("Run mismatch"); } catch (e) { return rest(run, troubleIn(e) ?? "start"); }
       return put(desk, { ...l, run: undefined, probe });
     }
     if (state === "ready" || state === "drained") try { apply(desk, run, JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""))); } catch { /* nothing usable: on to the next chat */ }
@@ -648,7 +648,7 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
   if (beside && friends(desk).some((f) => f.auto && keyOf(appOf(f.key), f.chat) === job.chat)) asked(desk, now);
   const alias = (who: string) => Object.entries(people).find(([, p]) => p.who === who)?.[0];
   try {
-    const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now)), Object.fromEntries(Object.entries(others).map(([k, p]) => [k, p.name])), old || beside || heardOff(desk) ? "" : heardPart(desk, heardLinesOf(run), speak[localeOf(desk.get("locale"))], now), beside));
+    const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now)), Object.fromEntries(Object.entries(others).map(([k, p]) => [k, p.name])), old || beside || heardOff(desk) ? "" : heardPart(desk, heardLinesOf(run), speak[localeOf(desk.get("locale"))], now), beside));
     if (made.id !== run.id) throw Error("Run mismatch");
     if (old) { const p = past(desk); if (p) desk.set("past", { ...p, used: p.used + 1 } satisfies Past); }
   } catch (e) {

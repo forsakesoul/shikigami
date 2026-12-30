@@ -80,7 +80,7 @@ export function wecomDrafts(d: Wecom, agent: Desk["agent"], locale: Locale, env 
     return chosen.map((i) => ({ i: { ...i }, c: s.chats.find((c) => c.chat === i.chat) }));
   });
   for (const { i, c } of next) {
-    try { agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", i.run!.id, "--", prompt(i, c, env, main && restingBeside(main, "lark", { chat: i.chat }, new Set(), textOf(i), now))); }
+    try { agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", i.run!.id, "--", prompt(i, c, env, main && restingBeside(main, "lark", { chat: i.chat }, new Set(), textOf(i), now))); }
     catch (error) { d.change((s) => { const x = s.items.find((y) => y.chat === i.chat); if (x?.run?.id === i.run!.id) Object.assign(x, { run: undefined, tried: now, why: whyRun(troubleOf(error)) }); }); }
   }
 }

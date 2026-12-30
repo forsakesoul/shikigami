@@ -235,7 +235,7 @@ function like<T extends Thing>(all: readonly T[], who: string): T[] {
 export async function followAssistant(main: Desk): Promise<void> {
   const sys = systemDeps(), deps: Deps = { now: Date.now, mayAct: async () => true, run: sys.run, running: () => true, touched: touchBar, tabs: () => readTabs(process.env), hasRex: () => false, sessions: () => { throw Error("Not here"); } };
   // The app was asked whether it may act when it wrote the sentence down.
-  const a = new Assistant(main, new AppSession(main, deps), sorter(undefined, PATIENCE_MS));
+  const a = new Assistant(main, new AppSession(main, deps), sorter("assistant", undefined, PATIENCE_MS));
   a.begin();
   for (; !main.stopping; await Bun.sleep(500)) await a.round().catch(() => {});
 }
