@@ -23,6 +23,7 @@ import { lastTyped, type Knower } from "../../sessions/near.ts";
 import { clip, MARK_BYTES, WAKE_BYTES, within } from "../../wake.ts";
 import { askedRule, below, promptTail, voiceLine } from "../../reply-style.ts";
 import { dwsCommand } from "../oncall-dws.ts";
+import { sessionAi } from "../../ai.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
 
 /** A hand-over older than this is not opened any more, e.g. after a time without Rex. */
@@ -195,7 +196,8 @@ async function tab(run: Exec, cwd: string, beside: string | undefined, command: 
   return block === undefined ? null : { block, name: (title) => run("rex", "window", "rename", made.window_id, "-s", block, "--", title) };
 }
 const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
-export const workCommand = (prompt: string): string[] => [agent(), prompt];
+/** The session of a chat stays with agent(): only one of Claude Code is known by its id, and can be woken and resumed. */
+export const workCommand = (prompt: string): string[] => [sessionAi(process.env) ?? agent(), prompt];
 /** A new session for a piece of work that belongs to no chat. */
 export async function sessionWith(run: Exec, cwd: string, title: string, prompt: string, beside: () => string | undefined = lastTyped): Promise<string | null> {
   const made = await tab(run, cwd, besideOf({ beside }), workCommand(prompt));
