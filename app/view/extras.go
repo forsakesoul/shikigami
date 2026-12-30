@@ -111,11 +111,19 @@ func (m *Model) extraRows(t ticks, list func() []desk.Extra) {
 				})
 			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-				ui.Text(was.Title).Style(strong)
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(was.Title).Style(strong)
+					if was.Best {
+						pill(w.Best, toneAccent)
+					}
+				})
 				ui.Text(was.Line).Style(small)
-				if was.Note != "" {
-					ui.Text(was.Note).Style(small)
-				}
+				ui.Text(func() string {
+					if x := now(); x.State == "here" {
+						return x.Next
+					}
+					return was.Note
+				}).Style(small)
 				ui.Show(func() bool { return now().State == "failed" }, func() {
 					ui.Text(func() string { return w.Faults[now().Fault] }).Style(small, s.TextColor(red))
 				})

@@ -7,10 +7,11 @@ import { cmdRecommend, download, EXTRAS, newestRex, Recommended, RELEASES, sumOf
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-let there: Set<string>, apps: Set<string>, ran: string[], ends: Partial<Record<ExtraId, Fault | "nothing" | "throws">>, ready: boolean;
-beforeEach(() => { there = new Set(); apps = new Set(); ran = []; ends = {}; ready = true; });
+let there: Set<string>, apps: Set<string>, ran: string[], ends: Partial<Record<ExtraId, Fault | "nothing" | "throws">>, ready: boolean, mark: string;
+beforeEach(() => { mark = ""; there = new Set(); apps = new Set(); ran = []; ends = {}; ready = true; });
 const deps = (more: Partial<ExtraDeps> = {}): ExtraDeps => ({
   env: {}, platform: "darwin", arch: "arm64", kernel: "25.1.0",
+  rex: () => mark, settle: (w) => { mark = w; },
   has: (n) => there.has(n), app: (...n) => n.some((x) => apps.has(x)),
   ais: () => [...(ready ? [{ id: "opencode" as const, name: "OpenCode", ready: true }] : []), ...(["codex", "claude"] as const).filter((x) => there.has(x)).map((id) => ({ id, name: id, ready: false }))],
   install: Object.fromEntries(EXTRAS.map((x) => [x.id, async (percent: (a: number, b: number) => void) => {
@@ -129,4 +130,27 @@ test("files and checksums are named as their makers name them", () => {
   expect(sumOf("b".repeat(64) + "  other\n" + s + " *mine\n", "mine")).toBe(s);
   expect(sumOf(s + "\n", "mine")).toBe(s);
   expect(sumOf("<html>", "mine")).toBeUndefined();
+});
+
+test("a session may bring Rex up once, never after a no, and not where it is there or cannot run", async () => {
+  const out: string[] = [], go = (d = deps(), ...a: string[]) => { out.length = 0; return cmdRecommend(a, "en", new Recommended(d), (s) => { out.push(s); }, () => {}); };
+  expect(await go(deps({ arch: "x64" }), "offer")).toBe(0);
+  expect([out.length, mark]).toEqual([0, ""]); // nothing said, nothing noted
+  await go(deps(), "offer");
+  expect(out.join("\n")).toContain("shikigami recommend no");
+  expect(mark).toBe("said");
+  await go(deps(), "offer");
+  expect(out).toEqual([]);
+  await go(deps(), "no");
+  expect(mark).toBe("no");
+  expect(list()[0]).toMatchObject({ id: "rex", best: true, declined: true, state: "missing" }); // still to be had
+  mark = ""; apps.add("Rex");
+  await go(deps(), "offer");
+  expect([out.length, ran.length, mark]).toEqual([0, 0, ""]);
+});
+
+test("after Rex is installed the command says what the user does next", async () => {
+  const out: string[] = [];
+  expect(await cmdRecommend(["install", "rex"], "en", new Recommended(deps()), (s) => { out.push(s); }, () => {})).toBe(0);
+  expect(out.at(-1)).toContain("Remote Control");
 });

@@ -53,6 +53,8 @@ The adapter follows the dws message contract (`im.message-list.v1`) and the 1.0.
 
 ## WeChat
 
+**Sending through wechat-use puts the WeChat account at risk**, also when only a session sends: [what WeChat announced](oncall.md#wechat). Do not use an account that matters to you.
+
 WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat database, which means WeChat must be running and set up with `wechat-use init`.
 
 - A chat is a wxid or `<n>@chatroom`; a message id is WeChat's `server_id`.

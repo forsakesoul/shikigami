@@ -133,6 +133,7 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 - **Recommended with it** comes first: programs that go well with Shikigami and are not on this Mac yet, with what each is for and about how large it is. One press installs all that are ticked. Listed are Rex, chrome-use and ocs, the program for each chat app found on the Mac (all of them when none is found), stop-slop if the app speaks Chinese, and an AI only if there is none. What does not run on this computer is left out.
 - They come from their own makers: Rex, lark-cli and dws are installed only with the right signature, downloads from GitHub only with the published checksum, and Codex and Claude Code by their own installers. Nothing that is there already is replaced. By installing Rex you accept [its terms](https://www.superlogical.com/terms). wechat-use is not ticked, because of its risk and its activation code.
 - If one fails, the others go on; the page says which and why, and you can try again. You can skip the step: the **Tools** page shows what is still missing, and `shikigami recommend` lists it in a terminal, also on Windows and Linux. `shikigami recommend install` installs what is ticked, `shikigami recommend install rex` only that one.
+- **Rex** comes first in the list. Where it can be installed and is not, the overview and the top of the **Sessions** page offer it too, until you press **No, thanks** once. What needs it, such as opening the session of a covered chat or having a mail worked on, then asks whether to install Rex and goes on afterwards. After a no, or on a Mac that cannot run Rex, it opens the Mac's own terminal instead. An agent may mention it once on a computer (`shikigami recommend offer`) and does not install it. If on-call was set up before Rex, its tab and the sessions opened by themselves at a hand-over come with the next `shikigami oncall install`.
 - You sign in, scan codes and allow permissions yourself. An AI that is installed but signed out has a button that opens its sign-in in Terminal.
 - Lark is set up in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
 - If you choose WeChat, the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
@@ -523,6 +524,8 @@ Agents can read the list with `shikigami oncall trusted` (or `shikigami wechat o
 
 ## WeChat
 
+> **Your WeChat account is at risk.** According to [press reports](https://ithome.com/1/036/601.htm) (in Chinese), WeChat announced on December 3, 2026 that it bans tools that operate WeChat by simulated key presses, automation scripts or a protocol of their own. It names automatic replies and running several WeChats as typical cases, and penalises accounts by how serious it is. Replies by Shikigami and the second WeChat that wechat-use needs both fall under this. Do not use a WeChat account that matters to you. To be more careful, stay on trial, where replies are only drafted, and send them yourself. That lowers the risk and does not remove it, because the second WeChat still runs.
+
 On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call tab has a second part for WeChat. It works like the one for Lark, with its own coverage:
 
 - **Cover a person** and **Cover a group** list recent chats. Every new chat asks you to confirm. Or run `shikigami wechat oncall cover <name>`, `cover group <name>` and `take back <name>`.
@@ -542,7 +545,7 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - A chat in the second account has the account in front of its id: `<account>~<chat>`.
 - With two accounts Shikigami does not open a closed WeChat by itself. It only tells you.
 
-Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
+Replies go out through your personal WeChat account, with the risk described above. Start with one chat that you can keep an eye on.
 
 ## DingTalk
 

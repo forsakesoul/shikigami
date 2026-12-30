@@ -1,6 +1,7 @@
 import { copy, language } from "./oncall-view.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
+import { rexApp } from "./tabs.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -266,7 +267,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     } else await desk.configure(drill);
     const rex = [
       Bun.which("rex"),
-      "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
+      rexApp(),
     ].find((f) => f && existsSync(f));
     const argv = [
       ...selfCommand(),

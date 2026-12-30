@@ -334,6 +334,7 @@ var (
 	ErrBlocked  = errors.New("blocked")   // the terminal app refuses to be controlled
 	ErrGone     = errors.New("gone")      // no longer there
 	ErrUnsure   = errors.New("unsure")    // it may be open already
+	ErrNoRex    = errors.New("no rex")    // it needs Rex, which is not installed
 )
 
 // Behind tells how a shikigami stands that works but is too old for some of
@@ -377,6 +378,8 @@ type Snapshot struct {
 	All         bool // everything in Lark is covered
 	WeChatAll   bool // and every direct chat in WeChat
 	WeChatReady bool
+	// Rex is installed.
+	Rex bool
 	// Accounts is empty while there is only one in each app.
 	Accounts []Seat
 	Trial    bool
