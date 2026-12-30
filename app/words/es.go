@@ -154,7 +154,7 @@ var es = Text{
 	YoursUntil:    func(t time.Time) string { return "escribiste allí, sigue a las " + clock(t) },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("en pausa, %d sin responder", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Se agotó tu cuota de {AI}, no se escribió nada", desk.ReasonModel: "{AI} no puede usar su modelo actual, no se escribió nada", desk.ReasonSignIn: "{AI} no tiene la sesión iniciada, no se escribió nada", desk.ReasonStart: "{AI} no arranca, no se escribió nada", desk.ReasonOld: "{AI} es demasiado antiguo para ejecutarse restringido, actualízalo primero",
+		desk.ReasonQuota: "Se agotó tu cuota de {AI}, no se escribió nada", desk.ReasonModel: "{AI} no puede usar su modelo actual, no se escribió nada", desk.ReasonKey: "A {AI} le falta la clave, no se escribió nada. Los ajustes dicen cuál", desk.ReasonNet: "{AI} no llega a su servidor, no se escribió nada. Revisa la red y el proxy", desk.ReasonSignIn: "{AI} no tiene la sesión iniciada, no se escribió nada", desk.ReasonStart: "{AI} no arranca, no se escribió nada", desk.ReasonOld: "{AI} es demasiado antiguo para ejecutarse restringido, actualízalo primero",
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
 		desk.ReasonUnsure: "No es seguro que la respuesta llegara", desk.ReasonOffline: "Su sesión está cerrada",
 		desk.ReasonGap: "Demasiados mensajes para leerlos todos", desk.ReasonRun: "No se generó el borrador", desk.ReasonSender: "Remitente sin confirmar",

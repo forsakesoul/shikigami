@@ -148,7 +148,7 @@ var zh = Text{
 	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "{AI} 额度用完了，没有写", desk.ReasonModel: "{AI} 现在的模型用不了，没有写", desk.ReasonSignIn: "{AI} 没有登录，没有写", desk.ReasonStart: "{AI} 打不开，没有写", desk.ReasonOld: "{AI} 版本太旧，不支持受限运行，请先升级",
+		desk.ReasonQuota: "{AI} 额度用完了，没有写", desk.ReasonModel: "{AI} 现在的模型用不了，没有写", desk.ReasonKey: "{AI} 缺 key，没有写。设置里写着缺哪个", desk.ReasonNet: "{AI} 连不上它的服务器，没有写。检查网络和代理", desk.ReasonSignIn: "{AI} 没有登录，没有写", desk.ReasonStart: "{AI} 打不开，没有写", desk.ReasonOld: "{AI} 版本太旧，不支持受限运行，请先升级",
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",

@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { chosen, confined, confinedArgs, readRun, whyNot } from "../src/confined.ts";
+import { findAis } from "../src/ai.ts";
+import { chosen, confined, confinedArgs, readRun, signInScript, whyNot } from "../src/confined.ts";
+import { kindOf } from "../src/run-trouble.ts";
+import { forgetShell, withShell } from "../src/shell-env.ts";
 import { styleFor } from "../src/reply-style.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { followups, note } from "../src/platforms/lark/followup.ts";
@@ -238,4 +241,85 @@ test("the owner's way of writing comes along for Chinese only, cut to a size", (
   expect(styleFor("发了吗")).toContain("好嘞");
   writeFileSync(file, "一行习惯\n".repeat(5000));
   expect(styleFor("发了吗").length).toBeLessThan(5500);
+});
+
+// The service is started by the system: what the user sets in their shell is not there.
+const relay = 'model_provider = "relay"\n[model_providers.relay]\nbase_url = "http://127.0.0.1:9"\nenv_key = "MADE_UP_KEY"\nenv_http_headers = { "X-Team" = "MADE_UP_TEAM" }\n';
+const shell = (body: string) => { writeFileSync(join(root, "bin", "sh-of-user"), "#!/bin/sh\necho started >>" + JSON.stringify(join(root, "shells")) + "\n" + body + "\n"); chmodSync(join(root, "bin", "sh-of-user"), 0o755); };
+const shells = () => (existsSync(join(root, "shells")) ? readFileSync(join(root, "shells"), "utf8").split("\n").length - 1 : 0);
+const PROXIES = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"].flatMap((k) => [k, k.toLowerCase()]);
+const service = async (fn: () => Promise<void>) => {
+  const names = ["TERM", "SHELL", "MADE_UP_KEY", ...PROXIES], had = Object.fromEntries(names.map((k) => [k, process.env[k]]));
+  for (const k of names) delete process.env[k];
+  process.env.SHELL = join(root, "bin", "sh-of-user");
+  forgetShell();
+  try { await fn(); } finally { forgetShell(); for (const k of names) if (had[k] === undefined) delete process.env[k]; else process.env[k] = had[k]; }
+};
+const everything = (dir: string): string => (readdirSync(dir, { recursive: true }) as string[]).map((f) => { try { return readFileSync(join(dir, f), "utf8"); } catch { return ""; } }).join("\n");
+
+test.skipIf(process.platform === "win32")("a key and a proxy that only the login shell knows reach Codex, and stay in memory", () => service(async () => {
+  writeFileSync(join(root, "home/.codex/config.toml"), relay);
+  shell('echo "Welcome back"; export MADE_UP_KEY="s3cret = x" MADE_UP_TEAM=blue MADE_UP_OTHER=mine https_proxy=http://127.0.0.1:7; shift 3; eval "$1"; echo bye');
+  expect(findAis(process.env).find((x) => x.id === "codex")).toMatchObject({ ready: true });
+  for (const n of [1, 2]) { const run = id(); confined("spawn", "/", "--run-id", run, "--", "x " + n); expect((await over(run)).state).toBe("ended"); }
+  const s = started()[0]!;
+  for (const x of ["MADE_UP_KEY=s3cret = x", "MADE_UP_TEAM=blue", "https_proxy=http://127.0.0.1:7"]) expect(s.env).toContain("\n" + x + "\n");
+  expect(s.env).not.toContain("MADE_UP_OTHER"); // only what the settings name
+  expect(s.args.join(" ")).not.toContain("s3cret");
+  expect(everything(join(root, "shiki"))).not.toContain("s3cret");
+  expect(process.env.MADE_UP_KEY).toBeUndefined();
+}));
+
+test.skipIf(process.platform === "win32")("a key that is nowhere: Codex is not started, and the variable is named", () => service(async () => {
+  writeFileSync(join(root, "home/.codex/config.toml"), relay);
+  shell('shift 3; eval "$1"');
+  expect(findAis(process.env).find((x) => x.id === "codex")).toEqual({ id: "codex", name: "Codex", ready: false, why: "key", lacks: "MADE_UP_KEY" });
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "key" }));
+  expect(started()).toEqual([]);
+  // Put there meanwhile: found the next time, without a restart.
+  shell('export MADE_UP_KEY=k; shift 3; eval "$1"');
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--", "x");
+  expect((await over(run)).state).toBe("ended");
+}));
+
+test.skipIf(process.platform === "win32")("a shell that hangs or leaves something running is not waited for", () => service(async () => {
+  for (const body of ["sleep 20", 'sleep 20 & export MADE_UP_KEY=k; shift 3; eval "$1"']) {
+    shell(body); forgetShell();
+    const at = Date.now();
+    withShell(process.env, ["MADE_UP_KEY"], 700);
+    expect(Date.now() - at).toBeLessThan(5_000);
+  }
+  const before = shells();
+  withShell({ ...process.env, TERM: "xterm" }, ["MADE_UP_KEY"]); // started from a terminal
+  expect(shells()).toBe(before);
+  withShell(process.env, ["x; touch " + join(root, "no")]);
+  expect(existsSync(join(root, "no"))).toBeFalse();
+}), 20_000);
+
+test.skipIf(process.platform === "win32")("a login in the keychain is told from none, and one made for Shikigami alone is kept", () => service(async () => {
+  shell('shift 3; eval "$1"');
+  rmSync(join(root, "home/.codex/auth.json"));
+  const is = () => findAis(process.env).find((x) => x.id === "codex");
+  const program = readFileSync(join(root, "bin", "codex"), "utf8"), status = (code: number) => writeFileSync(join(root, "bin", "codex"), program.replace('case "$1 $2" in', 'case "$1 $2" in "login status") exit ' + code + ';;'));
+  status(1);
+  expect(is()).toMatchObject({ ready: false, why: "signin" });
+  status(0);
+  expect(is()).toMatchObject({ ready: false, why: "keychain" });
+  const own = join(root, "shiki/oncall/codex"), script = signInScript("codex", true, process.env)!;
+  expect(script).toContain("export CODEX_HOME='" + own + "'");
+  expect(signInScript("codex", false, process.env)).not.toContain("CODEX_HOME");
+  expect(signInScript("pi", false, process.env)).toBeNull();
+  expect(existsSync(join(own, "auth.json"))).toBeFalse(); // no link that signing in would write through
+  writeFileSync(join(own, "auth.json"), '{"made":"here"}');
+  expect(is()).toMatchObject({ ready: true });
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--", "x");
+  await over(run);
+  expect(readFileSync(join(own, "auth.json"), "utf8")).toBe('{"made":"here"}');
+}));
+
+test("a key, a server out of reach and a sign-in are told apart", () => {
+  for (const [said, is] of [["Missing environment variable: `MADE_UP_KEY`.", "key"], ["stream disconnected before completion: error sending request for url (https://x/responses)", "net"], ["tcp connect error: Connection refused (os error 61)", "net"],
+    ["unsupported_country_region_territory", "net"], ["401 Unauthorized", "signin"], ["You've hit your usage limit", "quota"], ["something else", "failed"]] as const) expect(kindOf(said)).toBe(is);
 });

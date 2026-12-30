@@ -17,6 +17,9 @@ type FoundAI struct {
 	ID, Name string
 	// Ready: signed in, or running with a model.
 	Ready bool
+	// Why it is not ready: signin, key (Lacks names the variable that is not
+	// there) or keychain (its login is out of reach). Empty: just not signed in.
+	Why, Lacks string
 	// Models are those of a server on this Mac.
 	Models []string
 }
@@ -28,6 +31,11 @@ const (
 	// LookAI looks again for what is there.
 	LookAI Verb = "ai-look"
 )
+
+// Signs tells whether SignInAI can help this one.
+func (x FoundAI) Signs() bool {
+	return !x.Ready && x.Why != "key" && (x.ID == "codex" || x.ID == "claude")
+}
 
 // Of returns the one with an ID.
 func (a *AI) Of(id string) (FoundAI, bool) {

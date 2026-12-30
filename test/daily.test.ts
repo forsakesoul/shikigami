@@ -115,6 +115,10 @@ test("without an AI the numbers stay, and it is tried again, but not for ever", 
   now += 2 * 3_600_000;
   expect(due(ledger, DAY, now)).toBeUndefined();
 });
+test("an AI without a key: the day waits until the user has put it right", async () => {
+  for (let i = 0; i < 5; i++) { expect((await run(day([word("a"), ai("b")]), () => ({ ok: false, why: "key" })))!.trouble).toBe("key"); now += 2 * 3_600_000; }
+  expect(due(ledger, DAY, now)).toBe(DAY);
+});
 
 test("a day with nothing is not padded, and nobody is asked", async () => {
   const r = (await run(day([]), () => { throw Error("asked"); }))!;

@@ -13,11 +13,12 @@ import type { Desk } from "./oncall.ts";
 import { draftState } from "./oncall-policy.ts";
 import { apart, appOf, circleOf, HOME, setApart, type ApartWhat, type AppName } from "./people.ts";
 import { readsAsAi } from "./style.ts";
+import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
 /** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read. */
 export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number }
 interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[] }
-interface Friends { list: Friend[]; run?: Run }
+interface Friends { list: Friend[]; run?: Run; /** Why the reading rests, since when: the AI is out of order. */ trouble?: { why: RunTrouble; at: number } }
 export interface FriendReader {
   /** The newest messages with that person, newest first. Fails when another account is signed in. */
   past(chat: string, n: number): Promise<LarkMessage[]>;
@@ -27,18 +28,22 @@ export interface FriendReader {
   /** Did on-call write this? */
   ours(text: string): boolean;
 }
-const DAY = 86_400_000, RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, OWN = 3, FIRST = 90 * DAY;
+const DAY = 86_400_000, REST_MS = 3_600_000, RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, OWN = 3, FIRST = 90 * DAY;
 const READ = ["relation", "city", "met", "about", "tone", "call"] as const satisfies readonly ApartWhat[];
 
 const of = (desk: Desk): Friends => desk.get<Friends | null>("friends") ?? { list: [] };
 export const friends = (desk: Desk): Friend[] => of(desk).list;
 export const friend = (desk: Desk, key: string): Friend | undefined => friends(desk).find((f) => f.key === key);
+/** Why nobody is read now, while somebody is to be. */
+export const friendTrouble = (desk: Desk): RunTrouble | undefined => { const s = of(desk); return s.list.length > 0 ? s.trouble?.why : undefined; };
+/** The AI was seen to: go on at once. */
+export function friendsAgain(desk: Desk): void { const s = of(desk); if (s.trouble) desk.set("friends", { ...s, trouble: undefined } satisfies Friends); }
 /** The user's word, for one person. Off keeps what was noted: they can clear it line by line. */
 export function befriend(desk: Desk, f: { key: string; chat: string; peer?: string; name: string }, on: boolean, now = Date.now()): void {
   const s = of(desk);
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
-    desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}) } satisfies Friends);
+    desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}), ...(s.trouble ? { trouble: s.trouble } : {}) } satisfies Friends);
   } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now }] } satisfies Friends);
 }
 
@@ -70,15 +75,18 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   const s = of(desk);
   if (s.run) {
     const run = s.run, f = s.list.find((x) => x.key === run.key);
-    let state: ReturnType<typeof draftState> = "wait", reply = "";
-    try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); } catch { /* judged by the time limit */ }
+    let state: ReturnType<typeof draftState> = "wait", reply = "", why: RunTrouble | undefined;
+    try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r); } catch { /* judged by the time limit */ }
     if (state === "wait" && now < run.until) return;
     if (state === "wait") try { desk.agent("cancel", run.id); } catch { /* over already */ }
+    // It would fail for the next one too: all of them wait, and nobody counts as looked at.
+    if (why !== undefined && why !== "failed") return desk.set("friends", { list: s.list, trouble: { why, at: now } } satisfies Friends);
     let ok = false;
     if (f && (state === "ready" || state === "drained")) try { apply(desk, f, run, reply, now); ok = true; } catch { /* nothing usable */ }
     desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, at: now, wait: now + DAY, ...(ok ? { read: run.upTo } : {}) } : x)) } satisfies Friends);
     return;
   }
+  if (s.trouble && now - s.trouble.at < REST_MS) return;
   const f = s.list.find((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0));
   if (!f || reader.owner === "") return;
   const later = (ms: number) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, wait: now + ms } : x)) } satisfies Friends); };
@@ -101,10 +109,10 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     if (own && !agent) mine.push(lines.length);
   }
   const run: Run = { id: randomUUID(), key: f.key, until: now + RUN_MS, upTo: messageTime(rows[0]!)!, mine, lines: lines.length, days: picked.map(({ m }) => new Date(messageTime(m)!).toISOString().slice(0, 10)) };
-  desk.set("friends", { ...of(desk), run } satisfies Friends);
+  desk.set("friends", { list: of(desk).list, run } satisfies Friends);
   try {
     if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines)).id !== run.id) throw Error("Run mismatch");
-  } catch { const n = of(desk); desk.set("friends", { list: n.list } satisfies Friends); later(3_600_000); }
+  } catch (e) { desk.set("friends", { list: of(desk).list, trouble: { why: troubleIn(e) ?? "start", at: now } } satisfies Friends); }
 }
 
 /** For a draft in the direct chat with somebody: what is noted about that account, and nothing from another app. at: their account. */

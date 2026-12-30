@@ -55,7 +55,7 @@ func TestDates(t *testing.T) {
 func TestDatesWords(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
 		w := words.For(lang).Dates
-		for _, why := range []string{"quota", "signin", "unread", "failed", "model"} {
+		for _, why := range []string{"quota", "signin", "key", "net", "old", "start", "unread", "failed", "model"} {
 			if w.Because(why) == "" {
 				t.Errorf("%s has no words for %s", lang, why)
 			}
