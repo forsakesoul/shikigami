@@ -113,7 +113,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   if (unsure) { console.error("shikigami dingtalk: " + unsureWho[lang]("--group <cid…> | --open-dingtalk-id <id>")); process.exitCode = 4; return null; }
   const to = { chat: goal, person: person === undefined ? undefined : "dingtalk:" + person };
   const out = outgoingArgs(args, to, env);
-  if (out.bare) console.error("shikigami dingtalk: " + noMark[lang]);
+  if (out.bare) { console.error("shikigami dingtalk: " + noMark[lang]); process.exitCode = 4; return null; }
   // DingTalk's own "sent by AI" badge is on unless it is refused: it follows the same setting as the mark in the text.
   const flags = [...out.args.filter((a) => a !== "--ai-tag" && !a.startsWith("--ai-tag=")), "--ai-tag=" + isMarked(to, env)];
   if (!args.includes("--wait-delivery")) flags.push("--wait-delivery");

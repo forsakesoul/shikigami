@@ -576,7 +576,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
     const out = larkArgs(args, await recipientOf(run, { chat: at("--chat-id"), user: at("--user-id"), message: at("--message-id") }, env), env);
-    if (out.bare) console.error("shikigami lark: " + noMark[lang]);
+    if (out.bare) { console.error("shikigami lark: " + noMark[lang]); process.exitCode = 4; return; }
     args = out.args;
   }
   const command = sub === "send" ? "+messages-send" : "+messages-reply";

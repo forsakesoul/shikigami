@@ -442,7 +442,7 @@ export function guidance(member: PartyMember, T: PartyNoteText, id: string, reac
     T.answer + " shikigami lark party send " + member.chat + " --reply-to " + id + " -- '…'",
     ...(addressed ? (T.notice !== undefined ? [T.notice(member.chat, reactTo)] : []) : T.quiet !== undefined ? [T.quiet] : []),
     T.silent,
-    member.label === true && T.marked !== undefined ? only.replace(T.unmarked ?? "", "") + " " + T.marked : only,
+    member.label === true && T.marked !== undefined ? only.replace(T.unmarked ?? "", "").trimStart() + " " + T.marked : only,
   ];
 }
 

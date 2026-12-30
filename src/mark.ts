@@ -61,11 +61,20 @@ const DENIALS = [
 /** Does it say that no AI is writing? No text that an AI wrote may. */
 export const deniesAi = (text: string): boolean => DENIALS.some((r) => r.test(unmark(text).trim()));
 
+/** How to write, by the setting: as the user themselves, or told apart from them. For drafts and for sessions. */
+const WAYS = {
+  en: ["No AI mark here: what you write is the owner speaking. First person, their voice, going on from what they said last; never \"I will ask them\" or \"once they confirm\".",
+    "Marked here as sent by an AI, by the program, never by you, so that you and the owner are told apart. Do not claim that the owner did, saw or thinks something unless it is known. In a reply you may say that something is for the owner to decide."],
+  zh: ["这里不带 AI 标记，你写的就是本人说的：用第一人称和本人的口气，接着本人刚说过的往下说，不写「我帮你问下本人」「等本人确认」。",
+    "这里带 AI 标记（程序自动加，你别写），对方分得清你和本人：没查实就别说本人做过、看过、觉得什么。要回的话里，可以说「这个要等本人定」。"],
+} as const;
+export const wayToWrite = (marked: boolean, zh: boolean): string => WAYS[zh ? "zh" : "en"][marked ? 1 : 0];
+
 export const noMark: Record<Locale, string> = {
-  en: "the user wants AI messages marked, and there is no text in this one to put the mark in",
-  zh: "用户要求 AI 发的消息带标记，这条里没有文字可以加标记",
-  ja: "ユーザーは AI の送信に印を付ける設定にしていますが、このメッセージには印を入れる文字がありません",
-  es: "el usuario quiere marcar los mensajes de la IA, y este no tiene texto donde poner la marca",
+  en: "not sent: the user wants AI messages marked here, and there is no text in this one to put the mark in. Put a line of text into the same message, or ask the user to send it",
+  zh: "没有发送：用户要求这里的 AI 消息带标记，这条里没有文字可以加。在同一条里加一句话，或者请用户自己发",
+  ja: "送信していません。ここでは AI の送信に印を付ける設定ですが、このメッセージには印を入れる文字がありません。同じメッセージに一文を入れるか、ユーザーに送ってもらってください",
+  es: "no enviado: aquí el usuario quiere marcar los mensajes de la IA, y este no tiene texto donde poner la marca. Añade una línea de texto al mismo mensaje o pide al usuario que lo envíe",
 };
 
 /** The user's setting. People are named by their key on the People page, chats by their id; both only where they differ. */

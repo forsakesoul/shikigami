@@ -152,7 +152,7 @@ func TestBrew(t *testing.T) {
 		b, f := open(t, demo.Normal, pageHome), &fakeUpdater{}
 		b.speak(tag)
 		b.m.Updater = f
-		b.tt = ui.NewTester(b.m.Main, 1080, 3000)
+		b.tt = ui.NewTester(b.m.Main, 1080, 3400)
 		show := func(u Updates) {
 			b.m.page.Set(pageHome)
 			b.settle()

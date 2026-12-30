@@ -723,15 +723,20 @@ Write in a covered conversation yourself and on-call keeps quiet in just that on
 
 ## Say that an AI wrote it
 
-Whether messages sent for you say so is up to you. In the Mac app: **Settings > Messages an AI sends for me**. By default nothing is added. With the mark on, a message starts with "[sent by AI]", or "[sent by AI, approved by me]" when you said yes to that text. The words follow the language of the message (Chinese, English, Japanese, Spanish). A change holds from the next message on and can be undone.
+There are two ways to have messages sent for you. Choose in the Mac app under **Settings > Messages an AI sends for me**; without a choice there is no mark.
+
+- **Marked, told apart**: a message starts with "[sent by AI]", or "[sent by AI, approved by me]" when you said yes to that text. The AI does not claim that you did something, and may say that a thing is yours to decide. What cannot carry the mark is not sent, and the session hears why.
+- **No mark, it is you**: the AI writes in the first person and in your voice, and goes on from what you said last. It never says that it will ask you.
+
+On-call drafts, follow-ups and the sessions that follow a chat write by the setting of that chat. The words of the mark follow the language of the message (Chinese, English, Japanese, Spanish). A change holds from the next message on and can be undone.
 
 - **Exceptions**: one person on their card on the **People** page, one group in its menu under **Chats**. Both can follow the general setting, have the mark, or not. A group's own setting comes before everything else. Somebody's setting counts for direct chats and all their linked accounts.
 - **By message**: write to yourself in Lark "Use AI marks", "Don't add AI marks", "No AI mark for Alex". The answer says what changed, and "undo" takes it back. The name has to be written in full.
 - **What is covered**: on-call replies, messages you approved, follow-ups, first messages, groups that sessions follow, and what a session sends with `shikigami` in Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp, X and by mail, and drafted replies on Douyin. What you type yourself is never marked, also a Douyin draft that you changed.
-- **What is not**: a picture, file or card has no text to put it in front of; `shikigami` says so when it sends one. A session that calls `lark-cli` or another tool directly goes past Shikigami.
+- **What is not**: a picture, file or card has no text to put it in front of. Where the mark is wanted, `shikigami` refuses to send one by itself. It also sends nothing when some people or chats have their own setting and it cannot tell whom the message goes to. A session that calls `lark-cli` or another tool directly goes past Shikigami.
 - The program adds the mark, not the model, once, where the message leaves. It is taken off again before Shikigami reads your messages, so it is not learned as your way of writing.
 
-No mark only leaves the words out. When somebody seriously asks whether an AI is writing, drafts are told not to deny it and to leave the answer to you. A text that denies it in the usual phrases is not sent.
+Either way, money, access and promises are still put to you first. When somebody seriously asks whether an AI is writing, drafts are told not to deny it and to leave the answer to you. A text that denies it in the usual phrases is not sent.
 
 ## See who is covered
 
