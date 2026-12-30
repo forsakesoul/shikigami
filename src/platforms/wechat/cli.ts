@@ -1,7 +1,7 @@
 // `shikigami wechat …`: message wake for WeChat on the shared command layer (src/wake-cli.ts).
 import { APPS, detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
-import { isMarked, marksOf, noMark, outgoing } from "../../mark.ts";
+import { apartIn, marksOf, noMark, outgoing, unsureWho } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { cliRunner } from "../run.ts";
@@ -26,12 +26,6 @@ function target(args: string[]): { text: string; recipient: string; at: number }
   return text !== undefined && recipient !== undefined ? { text, recipient, at } : null;
 }
 
-const whose: Record<Locale, string> = {
-  en: "not sent: some chats have their own setting for the AI mark, and WeChat did not say which chat this is. Use the chat's id: --wxid <id>",
-  zh: "没有发送：有的聊天单独设了 AI 标记，这次没认出是哪个聊天。请改用聊天 id：--wxid <id>",
-  ja: "送信していません。AI の印を個別に設定したチャットがあり、どのチャットか確認できませんでした。チャットの ID を指定してください: --wxid <id>",
-  es: "no enviado: algunos chats tienen su propio ajuste de la marca de IA y no se pudo saber cuál es este. Usa el id del chat: --wxid <id>",
-};
 /** Which account a send is for. account: in front of the chat's id here, "" for the first or only one. */
 type Route = { run: CliRun; args: string[]; account: string };
 /** With two accounts one must be named, by --account or in the chat's id. It is never guessed: then this is the reason. */
@@ -95,9 +89,9 @@ export async function send(base: CliRun, kind: "send" | "reply", said: string[],
   let t = given;
   if (given !== null) {
     // Who it is counts only when something else is set for somebody here. Then nothing goes out until that is known.
-    const m = marksOf(), all = isMarked({}), differs = [...Object.entries(m.chats).filter(([k]) => k.endsWith("@chatroom")), ...Object.entries(m.people).filter(([k]) => k.startsWith("wechat:"))].some(([, on]) => on !== all);
+    const differs = apartIn("wechat", (k) => k.endsWith("@chatroom")).any;
     const id = (args.some((a) => /^--wxid(?:=|$)/.test(a)) && !args.some((a) => /^--recipient(?:=|$)/.test(a))) || /^(?:\d{1,20}@chatroom|wxid_[A-Za-z0-9_-]{4,40})$/.test(given.recipient) ? given.recipient : differs ? (await resolved(run, args.filter((a) => a !== "--dry-run"))).chat : undefined;
-    if (id === undefined && differs) { console.error("shikigami wechat: " + whose[lang]); process.exitCode = 4; return null; }
+    if (id === undefined && differs) { console.error("shikigami wechat: " + unsureWho[lang]("--wxid <id>")); process.exitCode = 4; return null; }
     const here = id === undefined ? undefined : joinChat(account, id);
     t = { ...given, text: outgoing(given.text, { chat: here, person: here === undefined || here.endsWith("@chatroom") ? undefined : "wechat:" + here }) };
     args = args.map((a, i) => (i !== given.at ? a : a.startsWith("--text=") ? "--text=" + t!.text : t!.text));
