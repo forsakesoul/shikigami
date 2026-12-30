@@ -153,6 +153,7 @@ func withoutLark(s *desk.Snapshot) {
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
 		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1
 	})
+	n.Heard = slices.DeleteFunc(slices.Clone(n.Heard), func(h desk.Heard) bool { return h.Circle != desk.Life })
 	s.Net = &n
 }
 

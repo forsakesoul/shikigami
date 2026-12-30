@@ -75,6 +75,7 @@ func (m *Model) net() {
 			w.header()
 			sheet(func() {
 				w.sources()
+				w.heardSetting()
 				m.tagRules()
 			})
 			return
@@ -107,7 +108,7 @@ func (m *Model) net() {
 					}
 					switch tab {
 					case 1:
-						ui.Show(func() bool { return len(w.shown()) > 0 }, w.list, none)
+						ui.Show(func() bool { return len(w.shown())+len(w.hearsay()) > 0 }, w.list, none)
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
@@ -124,6 +125,9 @@ func (m *Model) net() {
 			}
 			ui.DynamicOn(func() side {
 				id, wide := w.person(w.chosen.Get()).ID, size.Get().Width
+				if h, ok := strings.CutPrefix(w.chosen.Get(), heardMark); ok && w.heardOne(h).ID != "" {
+					id = heardMark + h
+				}
 				x := side{id, wide < 780}
 				if session := w.worker.Get(); m.peopleTab.Get() == 3 && session != "" {
 					if x.id = "session " + session; x.narrow && !strings.HasPrefix(w.edit.Get(), "matter|") {
@@ -149,6 +153,8 @@ func (m *Model) net() {
 						ui.Column().Style(s.Width(s.Fill), s.Padding(20, 20, 28, 20)).Children(func() {
 							if id, ok := strings.CutPrefix(x.id, "session "); ok {
 								w.workerCard(id, x.narrow)
+							} else if id, ok := strings.CutPrefix(x.id, heardMark); ok {
+								w.heardCard(id)
 							} else if x.id != "" {
 								w.card(x.id)
 							} else {
