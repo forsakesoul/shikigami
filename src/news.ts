@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.87.1": {
+    en: "Without the AI mark, a text far longer than usual comes back once: write it shorter. `shikigami doctor` says why on-call is silent. Replies wake you on Windows",
+    zh: "不带 AI 标记时，比平时长很多的消息会退回一次：写短再发。`shikigami doctor` 能查出值班为什么不回。Windows 上有人回复也会叫醒你",
+    ja: "AI の印がないチャットでは、普段よりずっと長い文は一度戻ります。短く書き直すこと。`shikigami doctor` は当番が返信しない理由を示します。Windows でも返信で起きます",
+    es: "Sin la marca de IA, un texto mucho más largo de lo usual vuelve una vez: acórtalo. `shikigami doctor` dice por qué calla la guardia. En Windows te despiertan",
+  },
   "0.87.0": {
     en: "`shikigami wechat status` and the like say which session has which chat. A typed @name in a group is stopped before sending: leave it out or mention for real",
     zh: "`shikigami wechat status` 等命令会列出哪个会话在盯哪个群。群消息里手打的「@名字」发出前会被拦下：去掉它，或者真的 @ 到人",

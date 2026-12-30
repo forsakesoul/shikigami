@@ -10,7 +10,7 @@ export function cliRunner(bin: string, env: NodeJS.ProcessEnv, timeoutMs = 60_00
     let stdout = "";
     let stderr = "";
     let settled = false;
-    const child = spawn(bin, [...args], { env, stdio: ["ignore", "pipe", "pipe"], ...(cwd ? { cwd } : {}) });
+    const child = spawn(bin, [...args], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...(cwd ? { cwd } : {}) });
     const timer = setTimeout(() => { child.kill("SIGTERM"); finish(null); }, timeoutMs);
     const finish = (code: number | null) => {
       if (settled) return;

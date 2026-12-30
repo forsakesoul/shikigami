@@ -204,6 +204,15 @@ export function move(desk: Desk, id: string, time: string, now = Date.now()): Fo
     return { ...next, repeat, due: at };
   });
 }
+/** Leaves out the next time of a repeating one. */
+export function skip(desk: Desk, id: string): Followup {
+  return change(desk, id, (f) => {
+    const due = f.repeat ? nextTime(f.repeat, f.before ?? f.due) : null;
+    if (due === null || f.state !== "set") throw Error("There is no time to skip");
+    const next: Followup = { ...fresh(f), due };
+    return putOff(desk, next, due) ?? next;
+  });
+}
 export function chase(desk: Desk, id: string, on: boolean): Followup {
   return change(desk, id, (f) => {
     if (f.repeat && on) throw Error("It repeats already");
@@ -300,8 +309,10 @@ export const words: Record<Locale, Words> = {
 export const clockText = (at: number, l: Locale): string => new Date(at).toLocaleString(l, { month: l === "zh" || l === "ja" ? "numeric" : "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** When it is due, with its days if it repeats. */
 export function timeText(f: { due: number; repeat?: Repeat | null }, l: Locale): string {
-  const r = f.repeat, w = words[l];
-  if (!r) return clockText(f.due, l);
+  return f.repeat ? everyText(f.repeat, l) : clockText(f.due, l);
+}
+export function everyText(r: Repeat, l: Locale): string {
+  const w = words[l];
   const days = r.days.length === 7 ? w.every : r.days.join() === "1,2,3,4,5" ? w.workdays : r.days.map((d) => new Date(2026, 1, 1 + d).toLocaleDateString(l, { weekday: "short" })).join(l === "zh" || l === "ja" ? "、" : ", ");
   return days + " " + String(r.hour).padStart(2, "0") + ":" + String(r.minute).padStart(2, "0") + " (" + w.until + " " + new Date(r.until).toLocaleDateString(l, { month: "numeric", day: "numeric" }) + ")";
 }
@@ -535,7 +546,7 @@ async function begin(main: Desk, desk: Desk, f: Followup, at: number): Promise<v
   try {
     const hint = await conversationBrief({chat:f.chat, me:desk.plan().owner, group:f.scope==="group",
       history:messages.slice().reverse(), proactive:true});
-    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", (hint ? hint + "\n" : "") + prompt(desk, f, messages, at));
+    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "follow", "--run-id", run, "--", (hint ? hint + "\n" : "") + prompt(desk, f, messages, at));
     if (job.id !== run) throw Error("Run mismatch");
   } catch (error) { return again(main, desk, next, "run", at, troubleOf(error)); }
 }

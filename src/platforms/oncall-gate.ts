@@ -6,6 +6,7 @@ import type { ChatApp, Locale } from "../i18n.ts";
 import { deniesAi, unmark } from "../mark.ts";
 import { handedTo, platformDir, readState } from "../wake.ts";
 import { whoAmI } from "../wake-cli.ts";
+import { mayBeLong, tooLong, USUAL_MS, usualTexts } from "./length.ts";
 import { shutWhy } from "./shut.ts";
 import { plainAt, plainAtNow, plainAtWhy } from "./plain-at.ts";
 import { takenBy } from "./take.ts";
@@ -15,7 +16,7 @@ import { requestHits } from "./lark/request.ts";
 import { atClock, untilText } from "./lark/away.ts";
 import { awayAll, reviewed } from "./lark/know.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
-import { appOf } from "./lark/people.ts";
+import { appOf, keyOf } from "./lark/people.ts";
 import { REST_MS } from "./lark/routing.ts";
 import { recordSent, textHash } from "./lark/sent-log.ts";
 import type { ChatPlatform, CliRun } from "./types.ts";
@@ -146,11 +147,20 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
   const asks = (text: string) => { const hits = g.now || (g.need?.trim().length ?? 0) >= 8 ? [] : requestHits(text); return hits.length > 0 ? w.request(hits.join(", ")) : undefined; };
   const early = asks(where?.text ?? g.args.join("\n"));
   if (early !== undefined) return early;
-  if (!existsSync(join(dir, "desk.sqlite"))) return undefined;
+  const long = async (to: Goes, ours?: (id: string, text: string) => boolean) => {
+    if (g.now || to.chat === undefined || !mayBeLong(to.text)) return undefined;
+    const r = await g.P.source(g.run).listChat("user", to.chat, new Date(at - USUAL_MS).toISOString()), known = new Set(wrote(env, app));
+    if (!r.ok) return undefined; // then the send fails by itself, or it goes out as it did before
+    const { own, others } = usualTexts(r.value.messages, await g.me(), env, (id, text) => known.has(print(text)) || ours?.(id, text) === true);
+    // Of a group this is no person that anybody has set something for.
+    return tooLong({ env, app, chat: to.chat, person: keyOf(app, to.person ?? to.chat), text: to.text, lang: g.lang, own: own.slice(-20), others: others.slice(-20) }, at);
+  };
+  const plain = async () => (g.args.some(mayBeLong) ? long(where ??= await (await GOES[app]())(g.run, g.kind, g.args)) : undefined);
+  if (!existsSync(join(dir, "desk.sqlite"))) return plain();
   const desk = new Desk(undefined, dir);
   try {
     const p = desk.plan();
-    if (!p) return undefined;
+    if (!p) return await plain();
     const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null;
     const to = where ?? await (await GOES[app]())(g.run, g.kind, g.args), late = asks(to.text);
     if (late !== undefined) return late;
@@ -166,8 +176,11 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
     } else {
       if (!g.now && stopped) return w.paused;
       const texts = new Set(desk.get<string[] | null>("ours") ?? []), ids = new Set((desk.get<{ id: string }[] | null>("sent") ?? []).map((x) => x.id));
-      const last = g.now ? undefined : await spoke(g.P, g.run, await g.me(), chat, (id, text) => ids.has(id) || texts.has(String(Bun.hash(text.replace(/\s+/g, "")))), env, at);
+      const ours = (id: string, text: string) => ids.has(id) || texts.has(String(Bun.hash(text.replace(/\s+/g, ""))));
+      const last = g.now ? undefined : await spoke(g.P, g.run, await g.me(), chat, ours, env, at);
       if (last !== undefined) return w.rests(new Date(last + REST_MS).toTimeString().slice(0, 5));
+      const much = await long({ ...to, chat, person: to.person ?? known.find((t) => t.chat === chat)?.peer }, ours);
+      if (much !== undefined) return much;
       // In a trial nothing goes out unseen, also from a session that has the whole chat. One that nobody ever ended or chose does not count.
       if (first.includes(chat) || (desk.trial() && desk.get("untried") !== true && handedTo(readState(env, g.P), chat, at) !== undefined)) {
         if (!running()) return w.off;

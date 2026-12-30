@@ -68,7 +68,7 @@ test("an update goes through Homebrew, for this package alone, and the services 
   expect(await cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0") })).toBe(0);
   expect(version(join(prefix, "bin", "shikigami"))).toBe("shikigami 0.4.0");
   expect(calls()).toEqual(["0.4.0 lark _refresh"]);
-  expect(brews().filter((l) => /^(upgrade|install|cleanup|update)/.test(l))).toEqual(["upgrade --formula leeguooooo/tap/shikigami", "cleanup leeguooooo/tap/shikigami"]);
+  expect(brews().filter((l) => /^(fetch|upgrade|install|cleanup|update)/.test(l))).toEqual(["fetch --formula leeguooooo/tap/shikigami", "upgrade --formula leeguooooo/tap/shikigami", "cleanup leeguooooo/tap/shikigami"]);
 });
 
 /** Homebrew that takes the link away and then does not get on. */
@@ -103,8 +103,31 @@ for (const how_ of ["takes too long", "is told to stop"]) test("an upgrade that 
   expect(await run).toBe(2);
   expect(version(link())).toBe("shikigami 0.3.0");
   for (const f of ["child", "grandchild"]) expect(gone(readFileSync(join(home, f), "utf8").trim())).toBeTrue();
+  expect(brews().filter((l) => l.startsWith("upgrade"))).toHaveLength(how_ === "takes too long" ? 3 : 1);
   expect(process.listenerCount("SIGTERM")).toBe(listen);
-}, 30_000);
+}, 60_000);
+test("an upgrade that hangs is tried again: what it left running is ended, its part of the new version goes, and the command is there meanwhile", async () => {
+  // Hangs the first two times. The one that hangs has lost its parent, as in the sandbox of Homebrew.
+  cut('n=$(grep -c ^upgrade "' + home + '/brews"); "' + prefix + '/bin/shikigami" --version >> "' + home + '/seen" 2>&1; [ "$n" -gt 2 ] && { /bin/sh "' + prefix + '/pour" 0.4.0; exit 0; }; rm -f "' + prefix + '/bin/shikigami"; (/bin/sh -c \'echo $$ >> "' + home + '/left"; sleep 2; sleep 300 & echo $! >> "' + home + '/left"; wait\' &); sleep 300');
+  const brew = join(prefix, "bin", "brew");
+  writeFileSync(brew, readFileSync(brew, "utf8").replace('upgrade) rm -f "' + prefix + '/bin/shikigami"; mkdir -p "' + prefix + '/Cellar/shikigami/0.4.0";', 'upgrade) ls "' + prefix + '/Cellar/shikigami" >> "' + home + '/kegs"; mkdir -p "' + prefix + '/Cellar/shikigami/0.4.0";'));
+  expect(await cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0"), patience: 4000 })).toBe(0);
+  expect(version(link())).toBe("shikigami 0.4.0");
+  expect(brews().filter((l) => /^(fetch|upgrade)/.test(l)).map((l) => l.split(" ")[0])).toEqual(["fetch", "upgrade", "upgrade", "upgrade"]);
+  expect(readFileSync(join(home, "seen"), "utf8").trim().split("\n")).toEqual(Array(3).fill("shikigami 0.3.0"));
+  expect(readFileSync(join(home, "kegs"), "utf8").trim().split("\n")).toEqual(Array(3).fill("0.3.0"));
+  const left = readFileSync(join(home, "left"), "utf8").trim().split("\n");
+  expect(left).toHaveLength(4);
+  for (const pid of left) expect(gone(pid)).toBeTrue();
+}, 60_000);
+test("without the download nothing is taken apart", async () => {
+  pour("0.3.0"); tap("0.4.0");
+  const brew = join(prefix, "bin", "brew");
+  writeFileSync(brew, readFileSync(brew, "utf8").replace('case "$1" in', 'case "$1" in fetch) exit 1 ;;'));
+  expect(await cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0") })).toBe(2);
+  expect(brews().some((l) => l.startsWith("upgrade"))).toBeFalse();
+  expect(version(link())).toBe("shikigami 0.3.0");
+});
 test("upgraded with Homebrew by hand: asked to upgrade, on-call that runs since before moves on, and only then", async () => {
   pour("0.4.0"); tap("0.4.0");
   const go = () => cmdUpgrade("0.4.0", { check: false, json: false }, { ...how(), execPath: keg("0.4.0") });

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { running, Sessions, type Deps } from "../src/sessions/index.ts";
 import { hostOf, openTab, script, split, type Proc } from "../src/sessions/windows.ts";
@@ -30,7 +30,7 @@ test("a new tab of Windows Terminal, else a window of its own", () => {
   expect(openTab(file, "x", () => true, start(""))).toBeNull();
 });
 
-const A = "12222222-2222-4222-8222-222222222222", B = "32222222-2222-4222-8222-222222222222";
+const A = "12222222-2222-4222-8222-222222222222", B = "32222222-2222-4222-8222-222222222222", C = "42222222-2222-4222-8222-222222222222";
 test("a closed session opens once; one that runs is found and never opened twice", async () => {
   const root = realpathSync(tempDir("sessions-win-")), dir = join(root, "work"), claude = join(root, "claude"), codex = join(root, "codex");
   for (const d of [dir, join(claude, "sessions"), join(claude, "projects", "x"), join(codex, "sessions", "2026"), join(root, "home")]) mkdirSync(d, { recursive: true });
@@ -39,8 +39,9 @@ test("a closed session opens once; one that runs is found and never opened twice
   writeFileSync(join(codex, "sessions", "2026", "rollout-2026-12-30T00-00-00-" + B + ".jsonl"), JSON.stringify({ type: "session_meta", payload: { id: B, cwd: dir, originator: "codex_cli_rs" } }) + "\n");
   let procs: Proc[] | null = [{ pid: 5, ppid: 1, name: "WindowsTerminal.exe", line: "" }];
   const opened: string[] = [];
+  let terminal: string | null = "Windows Terminal";
   const deps: Deps = { env: { OCS_HOME: join(root, "ocs"), PATH: "" }, roots: { claude, codex, db: join(root, "home", "sessions.sqlite") }, run: async () => null, look: () => null, now: Date.now, start: async (pid) => ({ id: A, pid, cwd: dir, args: [] }), kill: (pid) => { procs = procs!.filter((p) => p.pid !== pid); }, sleep: async () => {}, has: () => false, mac: false,
-    windows: { processes: () => procs, alive: (pid) => (procs ?? []).some((p) => p.pid === pid), tab: (_, text) => { opened.push(text); return "Windows Terminal"; } } };
+    windows: { processes: () => procs, alive: (pid) => (procs ?? []).some((p) => p.pid === pid), tab: (_, text) => { opened.push(text); return terminal; }, self: ["C:\\shikigami.exe"] } };
   const s = new Sessions(deps);
   expect(await s.open(A)).toMatchObject({ how: "resumed" });
   expect(opened[0]).toContain("'claude' '--resume' '" + A + "'");
@@ -57,6 +58,15 @@ test("a closed session opens once; one that runs is found and never opened twice
   procs = null;
   await expect(s.open(B)).rejects.toMatchObject({ code: "unsure" });
   expect(opened).toHaveLength(1);
+  // The first message of a new one is handed over in a file, not through PowerShell, and nothing of it stays when no window opens.
+  const command = ["claude", "--session-id", C, 'Read "this"\nfirst'], what = join(root, "home", "open-" + C.slice(0, 8) + ".json");
+  expect(await s.start(C, "Owen", command, dir)).toBe("Windows Terminal");
+  expect(opened[1]).toContain("& 'C:\\shikigami.exe' '_open' '" + what + "'");
+  expect(opened[1]).not.toContain("this");
+  expect(JSON.parse(readFileSync(what, "utf8"))).toEqual(command);
+  terminal = null;
+  expect(await s.start(C, "Owen", command, dir)).toBeNull();
+  expect(existsSync(what)).toBeFalse();
   s.history.close(); // Windows deletes no file that is open
 });
 

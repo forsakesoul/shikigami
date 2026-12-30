@@ -100,7 +100,7 @@ export async function answer(m: Matters, question: string, hits: readonly Hit[],
 }
 
 /** The app's part of it. */
-export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.env, ask: Asker = sorter(), open: () => Matters = () => new Matters(memoryPath(env), sourcesOf(desk, env))): MemoryPage {
+export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.env, ask: Asker = sorter("memory"), open: () => Matters = () => new Matters(memoryPath(env), sourcesOf(desk, env))): MemoryPage {
   let m: Matters | undefined;
   const at = () => { m ??= open(); m.sync(); return m; };
   return {

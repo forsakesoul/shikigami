@@ -181,7 +181,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   desk.set("friends", { list: of(desk).list, run } satisfies Friends);
   asked(desk, now);
   try {
-    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines, hintsOf(remark ?? "", Object.values(metIn(desk.db).find((m) => m.who === f.key)?.groups ?? {})))).id !== run.id) throw Error("Run mismatch");
+    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines, hintsOf(remark ?? "", Object.values(metIn(desk.db).find((m) => m.who === f.key)?.groups ?? {})))).id !== run.id) throw Error("Run mismatch");
   } catch (e) { desk.set("friends", { list: of(desk).list, trouble: { why: troubleIn(e) ?? "start", at: now } } satisfies Friends); }
 }
 

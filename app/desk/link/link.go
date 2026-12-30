@@ -549,6 +549,8 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 			return a, desk.ErrNewer
 		case "moved":
 			return a, &desk.Moved{Dir: a.Message}
+		case "unclear":
+			return a, &desk.Unclear{Say: a.Message}
 		}
 		return a, errors.New(a.Error)
 	case <-p.gone:

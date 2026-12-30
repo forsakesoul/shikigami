@@ -2,7 +2,7 @@
 // A platform supplies a WakeCli (its ChatPlatform, CLI binary, text and optional extras such as Lark's
 // agent party); this file runs send/reply registration, watch, the poller and its login service.
 import { spawn, spawnSync } from "node:child_process";
-import { openSync, readFileSync, statSync, writeFileSync, renameSync, unlinkSync, mkdirSync } from "node:fs";
+import { openSync, readFileSync, statSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { spawnDetached } from "./detach.ts";
@@ -19,13 +19,14 @@ import {
 } from "./wake.ts";
 import { settleInflight } from "./unsettled.ts";
 import { goHome } from "./place.ts";
-import { acquireLock } from "./store.ts";
+import { acquireLock, replaceFile } from "./store.ts";
+import { runs } from "./windows-pid.ts";
 import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
 import { backgroundName } from "./background-name.ts";
 import { APPS, detectLang, isChatApp } from "./i18n.ts";
-import { wholeLine } from "./i18n-wake.ts";
+import { noOcs, wholeLine } from "./i18n-wake.ts";
 import { outageRound } from "./outage.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
@@ -52,8 +53,12 @@ export const SESSION_KEYS = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_CODE
 
 /** PATH with the usual install places: login items start with /usr/bin:/bin and no interactive shell setup. */
 export function toolPath(env: NodeJS.ProcessEnv, ...first: string[]): NodeJS.ProcessEnv {
-  const dirs = [...(env.PATH ?? "").split(delimiter), ...first, dirname(program()), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
-  return { ...env, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter) };
+  // Windows calls it Path, and a copy of the environment has no second spelling of it.
+  const key = Object.keys(env).find((k) => k === "PATH") ?? Object.keys(env).find((k) => process.platform === "win32" && /^path$/i.test(k)) ?? "PATH";
+  const { [key]: path, ...rest } = env;
+  if (process.platform === "win32") for (const k of Object.keys(rest)) if (/^path$/i.test(k)) delete rest[k];
+  const dirs = [...(path ?? "").split(delimiter), ...first, dirname(program()), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+  return { ...rest, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter) };
 }
 
 /** The poller's environment: no agent session variables, ocs on PATH, and ocs speaks as the platform. */
@@ -69,7 +74,7 @@ export function cleanEnvironment(env: NodeJS.ProcessEnv, sender: string): NodeJS
 export interface WakeText extends NoteText {
   reaction: NonNullable<NoteText["reaction"]>;
   usage: string;
-  windows: string;
+  windows?: string;
   noCli: string;
   noOwner: string;
   badOwner: (v: string) => string;
@@ -213,7 +218,8 @@ export function platformAutostartPlan(id: string, env: NodeJS.ProcessEnv, platfo
     args: [id, "serve"],
     unit: "shikigami-" + id + ".service",
     description: "Shikigami " + (id === "lark" ? "Lark" : id === "dingtalk" ? "DingTalk" : id === "wechat" ? "WeChat" : id === "slack" ? "Slack" : id === "telegram" ? "Telegram" : id === "whatsapp" ? "WhatsApp" : id === "x" ? "X" : id) + " poller",
-    windows: null,
+    // It starts the poller without a window and ends.
+    windows: { value: "shikigami-" + id, args: [id, "start"] },
     log: wakePollerLogPath(env, id),
     restartOnFailure: true,
   };
@@ -240,7 +246,7 @@ export function readSpawned(out: string | null): Map<string, string> {
 export function askOcs(env: NodeJS.ProcessEnv, args: readonly string[] = ["who", "--json"]): Promise<string | null> {
   return new Promise((resolve) => {
     let out = "";
-    const child = spawn("ocs", [...args], { env: cleanEnvironment(env, "ocs"), stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn("ocs", [...args], { env: cleanEnvironment(env, "ocs"), stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     const finish = (value: string | null) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { child.kill("SIGTERM"); finish(null); }, 30_000);
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
@@ -347,7 +353,7 @@ export function whoAmI(env: NodeJS.ProcessEnv): string[] {
 let waits: boolean | undefined;
 /** Can this ocs hold a message back until a busy session's turn ends (0.9.53)? Asked once per process: an older one would refuse the flag. */
 function canHoldBack(env: NodeJS.ProcessEnv): boolean {
-  return waits ??= (spawnSync("ocs", ["dm", "--help"], { env, encoding: "utf8", timeout: 10_000 }).stdout ?? "").includes("--as-result");
+  return waits ??= (spawnSync("ocs", ["dm", "--help"], { env, encoding: "utf8", timeout: 10_000, windowsHide: true }).stdout ?? "").includes("--as-result");
 }
 
 /** The ocs-facing wake commands of one platform. */
@@ -367,6 +373,7 @@ function resolveOwner(explicit: string | undefined, L: WakeText, env: NodeJS.Pro
   }
   // The stable short id, not a renameable name: a later rename must not strand the watch.
   const who = spawnSync("ocs", ["whoami", "--json"], { env: toolPath(env), encoding: "utf8", timeout: 10000 });
+  if ((who.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") throw new Error("shikigami " + P.id + ": " + noOcs[detectLang()]);
   let id: unknown;
   try { id = JSON.parse(who.stdout).id; } catch { /* no verified owner */ }
   if (who.status !== 0 || typeof id !== "string" || !OWNER_RE.test(id) || id.toLowerCase() === P.id) throw new Error(L.noOwner);
@@ -396,8 +403,7 @@ function readPoller(env: NodeJS.ProcessEnv): PollerRecord | null {
   try {
     const record = JSON.parse(readFileSync(pollerPath(env), "utf8")) as PollerRecord;
     if (!Number.isInteger(record.pid) || record.pid <= 0) return null;
-    process.kill(record.pid, 0);
-    return record;
+    return runs(record.pid) ? record : null;
   } catch {
     return null;
   }
@@ -406,7 +412,7 @@ function readPoller(env: NodeJS.ProcessEnv): PollerRecord | null {
 function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
   const tmp = pollerPath(env) + "." + process.pid + ".tmp";
   writeFileSync(tmp, JSON.stringify(record), { mode: 0o600 });
-  renameSync(tmp, pollerPath(env));
+  replaceFile(tmp, pollerPath(env));
 }
 
 
@@ -476,6 +482,8 @@ async function stop(L: WakeText, env: NodeJS.ProcessEnv): Promise<void> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline && readPoller(env) !== null) await new Promise((r) => setTimeout(r, 100));
   if (readPoller(env) !== null) throw new Error(L.stopTimeout);
+  // On Windows it ends at once and cannot clear up. A record that stays means that it crashed (deaf in wake.ts).
+  if (process.platform === "win32") try { unlinkSync(pollerPath(env)); } catch { /* none */ }
   console.log(L.pollerStopped);
 }
 
@@ -627,7 +635,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
   thaw(owner, env);
   return new Promise((resolve) => {
     let done = false;
-    const child = spawn(command!, [...args, "dm", "--json", "--as", P.id, ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command!, [...args, "dm", "--json", "--as", P.id, ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "";
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
     child.stderr.on("data", (c: Buffer) => { out += c.toString("utf8"); });
@@ -656,6 +664,11 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     mkdirSync(larkDir(env), { recursive: true, mode: 0o700 });
     // One poller per platform and OCS_HOME: a lock file held for the process lifetime (stale ones are broken by pid).
     let unlock: () => void;
+    // On Windows a poller that is stopped cannot take its lock away.
+    if (process.platform === "win32") try {
+      const holder = Number(readFileSync(pollerPath(env) + ".lock", "utf8"));
+      if (holder > 0 && !runs(holder)) unlinkSync(pollerPath(env) + ".lock");
+    } catch { /* none */ }
     try {
       unlock = acquireLock(pollerPath(env) + ".lock", { ...env, OCS_LOCK_TIMEOUT_MS: "300" });
     } catch {
@@ -822,7 +835,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
-  if (process.platform === "win32" && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
+  if (process.platform === "win32" && !isChatApp(P.id) && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
   switch (sub) {
     case "list": if (rest.length > 1) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env, rest[0]);
     case "status": if (rest.length !== 0) throw new Error(L.usage); return W.status(parsed.flags.has("json"), L, env);

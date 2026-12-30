@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -145,6 +146,7 @@ func (d *Service) wait(ctx context.Context) error {
 func (d *Service) fill() {
 	if d.s.Version == "" {
 		d.s = snapshot(d.scene, d.Now(), d.lang)
+		d.s.Follow = follow(d.scene, d.Now(), d.lang, d.s.Chats)
 		d.past = threads(d.scene, d.Now(), cast[d.lang])
 	}
 }
@@ -420,7 +422,34 @@ func (d *Service) apply(a desk.Action) error {
 		if c == nil {
 			return errGone
 		}
-		c.Review = a.Do == desk.ReviewOn
+		c.Review, c.Level = a.Do == desk.ReviewOn, desk.Normal
+		if c.Review {
+			c.Level = desk.Careful
+		}
+	case desk.ChatLevel:
+		c, to := d.chat(a.ID), desk.Level(a.Text)
+		if c == nil || !slices.Contains(c.Levels, to) {
+			return errGone
+		}
+		c.Level, c.Review = to, to == desk.Careful
+		if !c.Followed {
+			c.Limit = &desk.Limit{Most: map[bool]int{true: 20, false: 10}[to == desk.Casual]}
+		}
+	case desk.ChatLimit:
+		c := d.chat(a.ID)
+		if c == nil || c.Limit == nil {
+			return errGone
+		}
+		to := desk.Limit{Most: 10, Free: c.Limit.Free}
+		if n, err := strconv.Atoi(a.Text); err == nil {
+			to.Most = n
+		} else if to.Free {
+			to.Most = 0
+		}
+		c.Limit = &to
+	case desk.NoteMark:
+		_, err := d.note(a)
+		return err
 	case desk.Reopen:
 		// Either a session, or the one that follows a chat.
 		for i := range d.past {
@@ -485,6 +514,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:
 		s.Dates.Place = a.Text
+	case desk.FollowMove, desk.FollowSkip, desk.FollowCancel:
+		return d.askLater(a)
 	case desk.DateNoted:
 		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
 	case desk.TodoLevel, desk.TodoKeep, desk.TodoDone, desk.TodoUndone, desk.TodoDrop, desk.TodoOpen, desk.TodoShut, desk.TodoAllow:

@@ -171,6 +171,12 @@ export function autostartState(plan: AutostartPlan): "on" | "stale" | "off" {
       return "off";
     }
   }
+  // reg answers in the code page of the console, where the letters of a Chinese user name cannot be told.
+  if (/[^\x20-\x7e]/.test(plan.data)) {
+    const seen = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; [Console]::Write([Microsoft.Win32.Registry]::GetValue($env:OCS_KEY, $env:OCS_VALUE, ''))"],
+      { env: { ...process.env, OCS_KEY: plan.key.replace(/^HKCU/, "HKEY_CURRENT_USER"), OCS_VALUE: plan.value }, encoding: "utf8", windowsHide: true });
+    return seen.status !== 0 || !seen.stdout ? "off" : seen.stdout === plan.data ? "on" : "stale";
+  }
   const out = spawnSync("reg", ["query", plan.key, "/v", plan.value], { encoding: "utf8", windowsHide: true });
   if (out.status !== 0 || typeof out.stdout !== "string") return "off";
   return out.stdout.includes(plan.data) ? "on" : "stale";

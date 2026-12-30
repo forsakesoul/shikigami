@@ -42,7 +42,7 @@ func (d *Service) things() []desk.Thing {
 		of("t1", 0, "waits", c["c10"], 1, who("p1", "c1", "with"), who("p2", "c4", "named"), chat("c2"), session("s1"),
 			desk.Tie{Kind: "date", Ref: "d1", ID: "d1", App: "lark", Name: said[d.lang][1][0], At: at(1, 11), Why: "agreed"},
 			desk.Tie{Kind: "note", Ref: "work/ledger.md", ID: "work/ledger.md", Name: "ledger", At: at(1, 16), Why: "cited"}),
-		of("t2", 6, "open", "", 1, who("p4", "c9", "with"), session("s4")),
+		of("t2", 6, "waits", "me", 1, who("p4", "c9", "with"), session("s4")),
 		of("t3", 1, "done", "", 1, who("p1", "c1", "with"), session("s3")),
 		of("t4", 4, "done", "", 2, who("p2", "c4", "with"), chat("c3"), session("s2")),
 		of("t5", 7, "done", "", 3, session("s8")),

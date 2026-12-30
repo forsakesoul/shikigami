@@ -95,9 +95,11 @@ type Model struct {
 	look   context.CancelFunc
 
 	// memo is what the page of memory shows, and memoAsk what is asked there.
-	memo     *ui.Signal[memoed]
-	memoAsk  *ui.Signal[string]
-	memoLook context.CancelFunc
+	memo    *ui.Signal[memoed]
+	memoAsk *ui.Signal[string]
+	// datesOpen: the settings of the page of dates show.
+	datesOpen *ui.Signal[bool]
+	memoLook  context.CancelFunc
 
 	// day is the daily report that shows, and dayOpen the matters of it that
 	// are unfolded. Kept, on a phone, are those it looked at last.
@@ -217,6 +219,8 @@ type Model struct {
 	// leaving is the user's own leave in its window, and absent a colleague's.
 	leaving *ui.Signal[*planned]
 	absent  *ui.Signal[*absent]
+	// tuning is the chat whose way of being answered shows (tune.go).
+	tuning *ui.Signal[*desk.Chat]
 	// whatsNew: what the last versions brought shows.
 	whatsNew *ui.Signal[bool]
 	// remote is set on a phone, and invited is the link that it was opened with.
@@ -246,7 +250,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -452,6 +456,10 @@ func (m *Model) words(err error) string {
 	var moved *desk.Moved
 	if errors.As(err, &moved) {
 		return m.T.Moved(moved.Dir)
+	}
+	var unclear *desk.Unclear
+	if errors.As(err, &unclear) && unclear.Say != "" {
+		return unclear.Say
 	}
 	for _, x := range []struct {
 		is   error
