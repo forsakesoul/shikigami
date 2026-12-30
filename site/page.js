@@ -1,4 +1,7 @@
+import { count } from "./count.ts";
 import { scene } from "./scene.js";
+
+count(window);
 
 const $ = (s, at = document) => at.querySelector(s), $$ = (s, at = document) => [...at.querySelectorAll(s)];
 const words = JSON.parse($("#words").textContent), body = document.body;
