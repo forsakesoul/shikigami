@@ -181,27 +181,89 @@ test("closed with on-call on: on-call goes on after the session's last message, 
   expect(desk.available(plan, target)).toBe(false);
 });
 
-test("closed with on-call on: what came for the closed session is really answered, once", async () => {
-  const s = setup(), both = s.roster(GIVER, TAKER), left = s.roster(GIVER), start = Date.now(), sent: string[] = [];
-  const plan = { owner: ME, epoch: "one", allSince: start - 60 * S, targets: {}, excluded: [] as string[] };
-  const api = new OncallApi(ME);
-  api.run = s.run as typeof api.run;
-  api.identity = () => ME;
-  api.discover = async () => [];
-  api.membership = async () => {};
-  api.send = async (_t, _m, body, _id, guard, mark) => { await guard(); mark(); sent.push(body); s.say(body, ME); return null as never; };
-  const desk = new Desk(api, join(s.env.OCS_HOME, "oncall"));
-  desk.exec = async () => null;
+/** On-call as the service runs it, for a session that is closed; the drafts and the way out are made up. */
+async function standsIn() {
+  const s = setup(), both = s.roster(GIVER, TAKER), left = s.roster(GIVER), sent: string[] = [], how: { fail?: Error; drafts: number } = { drafts: 0 };
+  const plan = { owner: ME, epoch: "one", allSince: Date.now() - 60 * S, targets: {}, excluded: [] as string[] };
+  const open = () => {
+    const api = new OncallApi(ME);
+    api.run = s.run as typeof api.run;
+    api.identity = () => ME;
+    // Its search finds only what is new.
+    api.discover = async (since) => (s.chat.some((m) => m.sender!.id === KIM && Number(new Date(m.create_time!.replace(" ", "T"))) >= since) ? [{ chat: CHAT, scope: "person" as const, name: "Kim", peer: KIM, since }] : []);
+    api.membership = async () => {};
+    api.send = async (_t, _m, body, _id, guard, mark) => { await guard(); mark(); if (how.fail) throw how.fail; sent.push(body); s.say(body, ME); return null as never; };
+    const d = new Desk(api, join(s.env.OCS_HOME, "oncall"));
+    d.exec = async () => null;
+    d.activeService = true;
+    d.agent = ((...a: string[]) => a[0] === "spawn" || a[0] === "resume" ? (how.drafts++, { id: a[a.indexOf("--run-id") + 1] }) : a[0] === "cancel" ? {} : { id: a[1], host: "codex", session: "s", state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify({ reply: "Answer " + how.drafts }) }) as unknown as typeof d.agent;
+    return d;
+  };
+  let desk = open();
   desk.set("plan", plan);
-  desk.activeService = true;
-  desk.agent = ((...a: string[]) => a[0] === "spawn" ? { id: a[a.indexOf("--run-id") + 1] } : a[0] === "cancel" ? {} : { id: a[1], host: "codex", session: "s", state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify({ reply: "Yes, it works on the phone" }) }) as unknown as typeof desk.agent;
+  const rounds = async (n = 6, ms = 5 * S) => { for (let i = 0; i < n; i++) { publish(s.env, plan); await desk.tick().catch(() => {}); await s.round(left, ms); } };
   await s.round(both);
   await s.round(left); await s.round(left);
-  s.say("and on the phone?");
-  await s.round(left); // the poller notes it as handled: nobody is there
-  for (let i = 0; i < 6; i++) { publish(s.env, plan); await desk.tick(); await s.round(left, 5 * S); }
-  expect(sent).toEqual(["Yes, it works on the phone"]);
-  desk.db.close();
+  return { ...s, left, sent, how, rounds, restart: () => { desk.db.close(); desk = open(); }, room: () => desk.get<{ status: string; why?: string }>("room:" + CHAT), alert: () => desk.get<{ why?: string; wants?: { asked: string } }>("alert:" + CHAT), close: () => desk.db.close() };
+}
+
+test("closed with on-call on: what came for the closed session is really answered, and only once, also after a restart", async () => {
+  const o = await standsIn();
+  const id = o.say("and on the phone?");
+  await o.round(o.left); // the poller notes it as dealt with: nobody is there
+  expect(readState(o.env).handled).toContain(id);
+  await o.rounds();
+  expect(o.sent).toEqual(["Answer 1"]);
+  await o.rounds();
+  o.restart();
+  await o.rounds(8, 60 * S);
+  expect(o.sent).toEqual(["Answer 1"]);
+  expect(o.how.drafts).toBe(1);
+  o.close();
+});
+
+test("closed with on-call on: what piled up long ago is not answered out of the blue; the user is told, and new messages are answered", async () => {
+  const o = await standsIn();
+  o.say("and on the phone?");
+  await o.round(o.left);
+  await o.round(o.left, 3 * 3_600_000); // the version before could not send it all that time
+  await o.rounds();
+  expect(o.sent).toEqual([]);
+  expect(o.how.drafts).toBe(0);
+  expect(o.room()).toMatchObject({ status: "silent", why: "open" });
+  expect(o.alert()).toMatchObject({ why: "open", wants: { asked: expect.stringContaining("and on the phone?") } });
+  o.restart();
+  await o.rounds();
+  expect(o.sent).toEqual([]);
+  o.say("still there?");
+  await o.rounds(8);
+  expect(o.sent).toEqual(["Answer 1"]);
+  o.close();
+});
+
+test("closed with on-call on: the user answered themselves meanwhile, so on-call does not", async () => {
+  const o = await standsIn();
+  o.say("and on the phone?");
+  await o.round(o.left);
+  o.say("yes, there too", ME);
+  await o.rounds(8, 60 * S);
+  expect(o.sent).toEqual([]);
+  o.close();
+});
+
+test("closed with on-call on: it may be out, or the service died while sending: not sent again, the user is told", async () => {
+  const o = await standsIn();
+  o.say("and on the phone?");
+  await o.round(o.left);
+  o.how.fail = Error("Timed out");
+  await o.rounds(3);
+  o.how.fail = undefined;
+  expect(o.room()?.status).toBe("sending");
+  o.restart();
+  await o.rounds(8, 30 * S);
+  expect(o.sent).toEqual([]);
+  expect(o.alert()).toMatchObject({ why: "sent" });
+  o.close();
 });
 
 /** The user chose a Skill as their voice. */

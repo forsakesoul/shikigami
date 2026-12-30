@@ -1131,6 +1131,14 @@ export class Desk {
       if (!m || r.fingerprint === fingerprint) return this.save(p, r, "review", "run");
     }
     if (!m) return;
+    // Nobody saw it while its session was closed, and by now an answer out of the blue would be odd: the user hears of it.
+    if (!assignment && action === "draft" && now() - writtenAt(m) > AGAIN_FOR_MS && this.missed(t, m.message_id!)) {
+      if (r.run) stopRun(r.run);
+      r.run = r.previous = r.ready = r.look = undefined;
+      r.cursor = m.message_id;
+      r.wants = { asked: asked([...fresh].reverse()).slice(0, 300) };
+      return this.save(p, r, "silent", "open");
+    }
     if (r.status === "waiting" && r.ready) {
       if (r.fingerprint === fingerprint && action === "draft") {
         if (now() - r.ready.since > AGAIN_FOR_MS) { r.ready = undefined; return this.save(p, r, "review", "front"); }
@@ -1736,6 +1744,11 @@ export class Desk {
         this.save(p, r, "changed");
       } else this.event(t.chat, report(e));
     }
+  }
+  /** Did it come for a session that was closed by then? */
+  private missed(t: Target, id: string): boolean {
+    const wakes = this.wakes();
+    return unseen(wakes === undefined ? readState() : readState(process.env, wakes), t.in ?? t.chat, id);
   }
   /** Nothing went out: a session may have the message. */
   private unclaim(id: string): void {

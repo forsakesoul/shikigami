@@ -117,6 +117,20 @@ for (const which of APPS) {
     expect(sent).toEqual(["Answer 1"]);
   });
 
+  test(which + ": what piled up for a closed session long ago is not answered out of the blue: the user is told", async () => {
+    start(which);
+    const id = add(KIM, "Is the build out?");
+    change((s) => { s.watches = [watch()]; s.handled.push(id); s.orphans = { [CHAT]: { owner: SESSION, name: "Kim", from: KIM, p2p: true, since: NOON, items: [{ id, at: NOON, position: 1 }] } }; });
+    setSystemTime(NOON + 3 * 3_600_000);
+    await rounds(6);
+    expect(sent).toEqual([]);
+    expect(drafts).toBe(0);
+    expect(room()).toMatchObject({ status: "silent", why: "open" });
+    add(KIM, "Still there?");
+    await rounds(6);
+    expect(sent).toEqual(["Answer 1"]);
+  });
+
   test(which + ": surely not sent: the note is taken back, and the same reply goes out later", async () => {
     start(which);
     const id = add(KIM, "Is the build out?");
