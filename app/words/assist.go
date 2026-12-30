@@ -10,6 +10,8 @@ type Assist struct {
 	// Ask are the sentences to tap: who waits, who is covered, pause, go on.
 	// test/assistant.test.ts checks that they are understood without an AI.
 	Ask [4]string
+	// AskCover and AskHold are sentences to tap with somebody's name in them.
+	AskCover, AskHold func(name string) string
 	// Did and Already are by the act: hold, cover, pause, resume or skip.
 	Did, Already                       map[string]func(name string) string
 	Undone, Moved                      string
@@ -29,7 +31,7 @@ type Assist struct {
 var assistZh = Assist{
 	Title: "助手", Hint: "问一句，或者让它做一件事", Send: "发送", Working: "正在处理…", Lost: "没有做完。先看看现在的状态，需要的话再说一次。", Unsent: "没有发到 Mac", SendAgain: "重新发送",
 	Hello: "想知道什么，直接说", HelloSub: "可以问谁在等你、接管了谁，也可以停掉或恢复接管某个人、全部暂停。能撤销的直接做，做完有按钮可以撤销。",
-	Ask:     [4]string{"谁在等我", "接管了谁", "全部暂停", "恢复值班"},
+	Ask: [4]string{"谁在等我", "接管了谁", "全部暂停", "恢复值班"}, AskCover: named("接管 %s"), AskHold: named("停止接管 %s"),
 	Did:     map[string]func(string) string{"hold": named("已停止接管「%s」，AI 进不去"), "cover": named("已接管「%s」"), "pause": fixed("已全部暂停"), "resume": fixed("已恢复值班"), "skip": named("「%s」不用回，已收起")},
 	Already: map[string]func(string) string{"hold": named("本来就没有接管「%s」"), "cover": named("「%s」已经在接管"), "pause": fixed("现在就是全部暂停"), "resume": fixed("没有暂停，值班照常")},
 	Undone:  "已撤销", Moved: "后来又改过，没有撤销", Which: named("有几个「%s」，是哪一个？"), Nobody: named("没有找到「%s」"),
@@ -43,7 +45,7 @@ var assistZh = Assist{
 var assistEn = Assist{
 	Title: "Assistant", Hint: "Ask, or say what to do", Send: "Send", Working: "Working on it…", Lost: "This was not finished. Look at how things are now, and say it again if needed.", Unsent: "Did not reach the Mac", SendAgain: "Send again",
 	Hello: "Just say what you want to know", HelloSub: "Ask who is waiting for you or who is covered, stop or start covering somebody, or pause everything. What can be undone is done at once, with a button to undo it.",
-	Ask:     [4]string{"Who is waiting for me?", "Who is covered?", "Pause everything", "Resume"},
+	Ask: [4]string{"Who is waiting for me?", "Who is covered?", "Pause everything", "Resume"}, AskCover: named("Cover %s"), AskHold: named("Stop covering %s"),
 	Did:     map[string]func(string) string{"hold": named("Stopped covering “%s”. No AI gets in"), "cover": named("Covering “%s”"), "pause": fixed("Everything is paused"), "resume": fixed("On duty again"), "skip": named("“%s” needs no reply, put away")},
 	Already: map[string]func(string) string{"hold": named("“%s” was not covered"), "cover": named("“%s” is covered already"), "pause": fixed("Everything is paused already"), "resume": fixed("Nothing is paused")},
 	Undone:  "Undone", Moved: "It was changed since, so it was not undone", Which: named("There are several “%s”. Which one?"), Nobody: named("Nobody found by “%s”"),
@@ -57,7 +59,7 @@ var assistEn = Assist{
 var assistJa = Assist{
 	Title: "アシスタント", Hint: "質問や、頼みたいことをどうぞ", Send: "送信", Working: "処理しています…", Lost: "最後まで終わりませんでした。今の状態を確認し、必要ならもう一度どうぞ。", Unsent: "Mac に届いていません", SendAgain: "もう一度送る",
 	Hello: "知りたいことをそのままどうぞ", HelloSub: "誰が返信を待っているか、誰に対応しているかを聞けます。特定の相手への対応の停止と再開、すべての一時停止もできます。取り消せることはすぐに実行し、後から取り消せます。",
-	Ask:     [4]string{"誰が待っていますか", "誰に対応していますか", "すべて一時停止", "再開"},
+	Ask: [4]string{"誰が待っていますか", "誰に対応していますか", "すべて一時停止", "再開"}, AskCover: named("%sさんへの対応を始めて"), AskHold: named("%sさんへの対応を止めて"),
 	Did:     map[string]func(string) string{"hold": named("「%s」への対応を止めました。AI は入れません"), "cover": named("「%s」に対応しています"), "pause": fixed("すべて一時停止しました"), "resume": fixed("再開しました"), "skip": named("「%s」は返信不要にしました")},
 	Already: map[string]func(string) string{"hold": named("「%s」にはもともと対応していません"), "cover": named("「%s」にはすでに対応しています"), "pause": fixed("すでに一時停止中です"), "resume": fixed("一時停止していません")},
 	Undone:  "取り消しました", Moved: "その後に変更されたため、取り消していません", Which: named("「%s」が複数あります。どれですか？"), Nobody: named("「%s」は見つかりませんでした"),
@@ -71,7 +73,7 @@ var assistJa = Assist{
 var assistEs = Assist{
 	Title: "Asistente", Hint: "Pregunta o pide algo", Send: "Enviar", Working: "En ello…", Lost: "No se terminó. Mira cómo está todo ahora y dilo otra vez si hace falta.", Unsent: "No llegó al Mac", SendAgain: "Enviar otra vez",
 	Hello: "Di lo que quieres saber", HelloSub: "Pregunta quién te espera o a quién cubre, deja de cubrir a alguien o vuelve a hacerlo, o pausa todo. Lo que se puede deshacer se hace al momento, con un botón para deshacerlo.",
-	Ask:     [4]string{"Quién me espera", "A quién cubres", "Pausar todo", "Reanudar"},
+	Ask: [4]string{"Quién me espera", "A quién cubres", "Pausar todo", "Reanudar"}, AskCover: named("Cubre a %s"), AskHold: named("Deja de cubrir a %s"),
 	Did:     map[string]func(string) string{"hold": named("Ya no se cubre «%s». Ninguna IA entra"), "cover": named("Cubriendo «%s»"), "pause": fixed("Todo en pausa"), "resume": fixed("De guardia otra vez"), "skip": named("«%s» no necesita respuesta, guardado")},
 	Already: map[string]func(string) string{"hold": named("«%s» no se cubría"), "cover": named("«%s» ya se cubre"), "pause": fixed("Todo está ya en pausa"), "resume": fixed("No hay nada en pausa")},
 	Undone:  "Deshecho", Moved: "Se cambió después, así que no se deshizo", Which: named("Hay varios «%s». ¿Cuál?"), Nobody: named("No se encontró «%s»"),

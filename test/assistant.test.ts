@@ -252,6 +252,24 @@ test("the sentences to tap in the app are plain ones", () => {
   const asks = [...readFileSync(join(import.meta.dir, "../app/words/assist.go"), "utf8").matchAll(/Ask:\s+\[4\]string(\{.*\}),/g)].map((m) => JSON.parse(m[1]!.replace("{", "[").replace("}", "]")) as string[]);
   expect(asks).toHaveLength(4);
   for (const ask of asks) expect(ask.map((x) => [x, plain(x)])).toEqual(ask.map((x, i) => [x, { do: [{ act: (["waiting", "covered", "pause", "resume"] as const)[i]! }] }]));
+  // And those with a name in them.
+  const source = readFileSync(join(import.meta.dir, "../app/words/assist.go"), "utf8");
+  for (const [key, act] of [["AskCover", "cover"], ["AskHold", "hold"]] as const) {
+    const list = [...source.matchAll(new RegExp(key + ': named\\("(.*?)"\\)', "g"))].map((m) => m[1]!);
+    expect(list).toHaveLength(4);
+    for (const [i, name] of ["林知夏", "Lin Moor", "林", "Lucía"].entries()) expect(plain(list[i]!.replace("%s", name))).toEqual({ do: [{ act, who: name, nth: 0 }] });
+  }
+});
+
+test("what the user has had it do is known after the sentences are gone", async () => {
+  const { talkView, say } = await import("../src/platforms/talk.ts"), desk = new Desk(undefined, tempDir("talk-used-")), DAY = 86_400_000, t0 = 1_800_000_000_000;
+  expect(say(desk, "sentence-1", "谁在等我", "mac", t0)).toBeTrue();
+  desk.set("talk:sentence-1", { ...desk.get<object>("talk:sentence-1"), state: "done", parts: [{ kind: "waiting" }, { kind: "did", act: "pause" }, { kind: "ask", act: "cover", state: "no" }] });
+  expect(talkView(desk, t0)).not.toHaveProperty("used");
+  say(desk, "sentence-2", "你好", "mac", t0 + 8 * DAY);
+  expect(talkView(desk, t0 + 8 * DAY).entries.map((e) => e.id)).toEqual(["sentence-2"]);
+  expect(talkView(desk, t0 + 8 * DAY)).toMatchObject({ used: ["waiting", "pause"] });
+  desk.db.close();
 });
 
 test("an answer that is not from the list does nothing", () => {

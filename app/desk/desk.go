@@ -514,7 +514,12 @@ type Snapshot struct {
 }
 
 // Assist is the conversation with the assistant, the same on the Mac and a phone.
-type Assist struct{ Entries []Spoken }
+type Assist struct {
+	Entries []Spoken
+	// Used is what the user had it do in sentences that are gone by now: waiting,
+	// covered or an act of an Outcome.
+	Used []string
+}
 
 // Spoken is a sentence of the user and what came of it. State is asked, working,
 // done or lost: nobody was there to do it, or not to its end.

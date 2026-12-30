@@ -24,7 +24,7 @@ export type Press = { do: "pick" | "yes" | "no" | "undo"; part: number; n?: numb
 /** lost: the service was not there, or ended while it was at it. Nothing is ever done a second time by itself. */
 export interface Entry { id: string; at: number; from: "mac" | "phone"; said: string; state: "asked" | "working" | "done" | "lost"; since: number; parts: Part[]; press?: Press }
 
-const KEY = "talk:", DAY = 86_400_000, KEEP_MS = 7 * DAY, KEEP = 200, ASKED_MS = 60_000, WORK_MS = 180_000, QUEUE = 5;
+const KEY = "talk:", USED = "talk-used", DAY = 86_400_000, KEEP_MS = 7 * DAY, KEEP = 200, ASKED_MS = 60_000, WORK_MS = 180_000, QUEUE = 5;
 /** As long as perform() gives a question. */
 export const ANSWER_MS = 120_000;
 export const MAX_SAID = 1_000;
@@ -45,6 +45,8 @@ export function change(desk: Desk, id: string, from: Entry["state"], now: number
     return true;
   }).immediate();
 }
+/** What the user has had it do, so that the app does not suggest it again: also after the sentence itself is gone. */
+const did = (list: readonly Entry[]): string[] => list.flatMap((e) => e.parts.flatMap((p) => (p.kind === "waiting" || p.kind === "covered" ? [p.kind] : p.act !== undefined && (p.kind === "did" || p.kind === "already") ? [p.act] : [])));
 /** The app made up the id, so that a sentence that it sends again is not done again. */
 export function say(desk: Desk, id: string, said: string, from: Entry["from"], now: number): boolean {
   if (!/^[\w-]{8,64}$/.test(id) || said === "" || said.length > MAX_SAID) return false;
@@ -52,7 +54,9 @@ export function say(desk: Desk, id: string, said: string, from: Entry["from"], n
     if (desk.get(KEY + id)) return true;
     const all = entries(desk, now);
     if (all.filter((e) => e.state === "asked" || e.state === "working").length >= QUEUE) return false;
-    for (const [i, e] of all.entries()) if (now - e.at > KEEP_MS || all.length - i >= KEEP) desk.db.run("delete from local where k=?", [KEY + e.id]);
+    const old = all.filter((e, i) => now - e.at > KEEP_MS || all.length - i >= KEEP);
+    for (const e of old) desk.db.run("delete from local where k=?", [KEY + e.id]);
+    if (old.length > 0) desk.set(USED, [...new Set([...(desk.get<string[] | null>(USED) ?? []), ...did(old)])]);
     desk.set(KEY + id, { id, at: Math.max(now, (all.at(-1)?.at ?? 0) + 1), from, said, state: "asked", since: now, parts: [] } satisfies Entry);
     return true;
   }).immediate();
@@ -62,4 +66,4 @@ export const pressable = (p: Part | undefined, x: Press): boolean =>
   x.do === "undo" ? p?.undo === "can" : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask");
 export const press = (desk: Desk, id: string, x: Press, now: number): boolean => change(desk, id, "done", now, (e) => (pressable(e.parts[x.part], x) ? { state: "asked", press: x } : undefined));
 /** What the app gets. */
-export const talkView = (desk: Desk, now: number) => ({ entries: entries(desk, now).map(({ since: _, press: _p, at, parts, ...e }) => ({ ...e, at: new Date(at).toISOString(), parts: parts.map(({ fresh: _f, ...p }) => p) })) });
+export const talkView = (desk: Desk, now: number) => ({ ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}), entries: entries(desk, now).map(({ since: _, press: _p, at, parts, ...e }) => ({ ...e, at: new Date(at).toISOString(), parts: parts.map(({ fresh: _f, ...p }) => p) })) });
