@@ -204,6 +204,15 @@ test("a failure without a reason: something harmless is asked before a chat coun
   expect(desk.get<number>("learned:oc_a")).toBeGreaterThan(0); // it is the chat: not again and again
   desk.agent = well;
 });
+test("chats that an older version took for read although the AI had failed are read again, once", async () => {
+  start(desk);
+  desk.set("learned:oc_a", T0 + HOUR); // failed, and marked all the same
+  await round(T0 + HOUR);
+  await round(T0 + HOUR + 60_000);
+  expect(prompts).toHaveLength(1);
+  expect(only()).toMatchObject({ who: KARL });
+  expect(desk.get<number>("reread")).toBe(T0 + HOUR);
+});
 test("chats that an older version took for read are read once more, only where nothing was ever learned", async () => {
   start(desk);
   desk.set("learned:oc_a", T0 + HOUR);

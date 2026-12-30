@@ -53,6 +53,12 @@ func TestLackingAI(t *testing.T) {
 	}
 	is(desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
 	b.has(w.Lack("keychain", "Codex", ""), b.m.T.Extras.SignIn("Codex"))
+	// None is in use yet, since the only one here is not ready.
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{Found: []desk.FoundAI{{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"}}}
+	})
+	b.settle()
+	b.has(w.Lack("key", "Codex", "RELAY_KEY"))
 	is(desk.FoundAI{ID: "codex", Name: "Codex", Ready: true})
 	if b.tt.HasText(b.m.T.Extras.SignIn("Codex")) {
 		t.Error("offers to sign in")

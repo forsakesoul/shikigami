@@ -128,7 +128,12 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 		})
 		ui.Show(func() bool { return p.Get().id == "" }, func() {
 			ui.Text(t.None).Style(strong)
-			ui.Text(t.NoneSub).Style(small)
+			ui.Text(func() string {
+				if x, ok := m.snap.Get().AI.Lacking(); ok && x.Why != "signin" && x.Why != "" {
+					return t.Lack(x.Why, x.Name, x.Lacks)
+				}
+				return t.NoneSub
+			}).Style(small)
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				m.aiSignIns()
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
@@ -145,9 +150,8 @@ func (m *Model) lacking() {
 		signs              bool
 	}
 	ui.DynamicOn(func() lack {
-		a := m.snap.Get().AI
-		x, ok := a.Of(on(a))
-		if !ok || x.Ready {
+		x, ok := m.snap.Get().AI.Lacking()
+		if !ok {
 			return lack{}
 		}
 		return lack{x.ID, x.Name, x.Why, x.Lacks, x.Signs()}

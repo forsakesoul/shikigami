@@ -202,7 +202,7 @@ func (m *Model) aiSignIns() {
 		var l []desk.FoundAI
 		if x := m.snap.Get().AI; x != nil && m.snap.Get().Extras != nil {
 			for _, y := range x.Found {
-				if !y.Ready && (y.ID == "codex" || y.ID == "claude") {
+				if y.Signs() {
 					l = append(l, y)
 				}
 			}

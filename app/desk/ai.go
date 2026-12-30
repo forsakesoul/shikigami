@@ -37,6 +37,22 @@ func (x FoundAI) Signs() bool {
 	return !x.Ready && x.Why != "key" && (x.ID == "codex" || x.ID == "claude")
 }
 
+// Lacking is the one in use when it is not ready, or where none is in use the
+// first that says what it lacks.
+func (a *AI) Lacking() (FoundAI, bool) {
+	if a == nil {
+		return FoundAI{}, false
+	}
+	if x, ok := a.Of(a.On); ok {
+		return x, !x.Ready
+	}
+	i := slices.IndexFunc(a.Found, func(x FoundAI) bool { return x.Why != "" })
+	if i < 0 {
+		return FoundAI{}, false
+	}
+	return a.Found[i], true
+}
+
 // Of returns the one with an ID.
 func (a *AI) Of(id string) (FoundAI, bool) {
 	if a == nil {
