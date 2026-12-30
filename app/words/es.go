@@ -311,7 +311,7 @@ var es = Text{
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.ToolFix: fixed("Mira la ventana que se acaba de abrir, te guía paso a paso"), desk.MailStart: fixed("Buscando correo nuevo"),
 		desk.BrowserConnect: fixed("Mira la ventana de Chrome que se acaba de abrir y luego actualiza"), desk.AccountOff: named("«%s» ya no se cubre"), desk.AccountRemove: named("«%s» quitada"),
-		desk.Reopen: named("La sesión de «%s» está abierta otra vez"), desk.LearnAll: fixed("Aprendiendo de WeChat"), desk.StopAll: fixed("Detenido"), desk.ForgetAll: fixed("Olvidado"), desk.Forget: fixed("Todo olvidado"), desk.ForgetThing: fixed("Olvidado"), desk.NameThing: fixed("Nombre cambiado"), desk.Untie: fixed("Separado"),
+		desk.Reopen: named("La sesión de «%s» está abierta otra vez"), desk.LearnAll: fixed("Aprendiendo de WeChat"), desk.StopAll: fixed("Detenido"), desk.ForgetAll: fixed("Olvidado"), desk.Forget: fixed("Todo olvidado"), desk.SameThing: fixed(memoryEs.SameDone), desk.OtherThing: fixed(memoryEs.OtherDone), desk.SplitThing: fixed(memoryEs.SplitDone), desk.ForgetThing: fixed("Olvidado"), desk.NameThing: fixed("Nombre cambiado"), desk.Untie: fixed("Separado"),
 	},
 
 	OpenApp: "Abrir Shikigami", Quit: "Salir", MenuDuty: "Guardia", MenuView: "Visualización", MenuScenes: "Demo",

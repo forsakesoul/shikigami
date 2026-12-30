@@ -27,7 +27,7 @@ export const keyOf = (x: Open): string => (x.id ? "b:" + x.id : "o:" + hash([x.s
 type Row = { id: string; over: number; at: number; by: By; source: string; why: string; same: string };
 const endOf = ({ same, over, ...r }: Row): End => ({ ...r, over: over === 1, ...(same ? { same } : {}) });
 export const ends = (l: Ledger): Map<string, End> => new Map((l.db.query("select * from ends").all() as Row[]).map((r) => [r.id, endOf(r)]));
-const save = (l: Ledger, e: End): void => { l.db.query("insert or replace into ends values(?,?,?,?,?,?,?)").run(e.id, e.over ? 1 : 0, e.at, e.by, e.source, e.why, e.same ?? ""); };
+export const save = (l: Ledger, e: End): void => { l.db.query("insert or replace into ends values(?,?,?,?,?,?,?)").run(e.id, e.over ? 1 : 0, e.at, e.by, e.source, e.why, e.same ?? ""); };
 /** Found, not said by the user: their word stands against everything that was known when they gave it. `from`: when what shows it was said. */
 export function close(l: Ledger, e: Omit<End, "over">, from = e.at): boolean {
   return l.db.transaction(() => {

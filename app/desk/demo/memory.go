@@ -50,6 +50,9 @@ func (d *Service) things() []desk.Thing {
 	}
 	list[5].Quiet = true
 	list[0].From = at(3, 10)
+	if !d.over["split:t1"] {
+		list[0].Steps[0].ID, list[0].Steps[0].Apart = "t1b", true
+	}
 	list[0].Steps = append([]desk.Turn{{At: at(3, 10), Text: r.matters[6][1], Where: c["c2"], App: "lark"}}, list[0].Steps...)
 	var out []desk.Thing
 	for _, t := range list {
@@ -84,7 +87,16 @@ func (d *Service) Things(ctx context.Context, who string) (desk.Things, error) {
 			return !slices.ContainsFunc(t.People, func(p desk.Someone) bool { return p.ID == who })
 		})
 	}
-	return desk.Things{Matters: all, Total: len(all)}, err
+	x := desk.Things{Matters: all, Total: len(all)}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	at := func(id string) int { return slices.IndexFunc(all, func(t desk.Thing) bool { return t.ID == id }) }
+	if i, j := at("t1"), at("t2"); who == "" && i >= 0 && j >= 0 && !d.over["asked"] {
+		x.Pair = &desk.Pair{ID: "t1:t2"}
+		x.Pair.A.ID, x.Pair.A.Title, x.Pair.A.Outcome, x.Pair.A.To = "t1", all[i].Title, all[i].Outcome, all[i].To
+		x.Pair.B.ID, x.Pair.B.Title, x.Pair.B.Outcome, x.Pair.B.To = "t2", all[j].Title, all[j].Outcome, all[j].To
+	}
+	return x, err
 }
 
 func (d *Service) Thing(ctx context.Context, id string) (desk.Thing, error) {

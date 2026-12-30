@@ -501,6 +501,19 @@ func (d *Service) apply(a desk.Action) error {
 		d.over[a.ID] = a.Do == desk.MarkDone
 	case desk.ForgetThing:
 		d.over["gone:"+a.ID] = true
+	case desk.OtherThing:
+		d.over["asked"] = true
+	case desk.SameThing:
+		switch {
+		case a.ID != "t1:t2":
+			d.over["split:t1"] = false
+		case d.over["asked"]:
+			d.over["asked"] = false
+		default:
+			d.over["asked"], d.over["gone:t2"] = true, true
+		}
+	case desk.SplitThing:
+		d.over["split:t1"] = true
 	case desk.Untie:
 		d.over["cut:"+a.ID+a.Tag+a.Text] = true
 	case desk.NameThing:

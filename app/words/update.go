@@ -127,7 +127,8 @@ var updateEn = Update{
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
 		"next": "memory: A date is linked to the matter it is about, also when it was agreed in another chat" + "\n" +
-			"memory: What nothing was heard of for a week stands below the rest, and is not taken for done",
+			"memory: What nothing was heard of for a week stands below the rest, and is not taken for done" + "\n" +
+			"memory: A matter that was called something else on another day is joined. When it is unclear you are asked once, and a wrong join can be split off",
 		"0.31.1": "chats: Under “…”, How to reply has three levels: Careful shows you every message first, Normal is as before, Small talk joins in now and then in a group" + "\n" +
 			"chats: Set the AI mark and the most messages an hour for one chat, on a phone too" + "\n" +
 			"chats: Below a message that waits for you stands which session got it, when, and whether it is working now" + "\n" +
@@ -190,7 +191,8 @@ var updateZh = Update{
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
 		"next": "memory: 换个聊天约好的日期，也会挂到同一件事上" + "\n" +
-			"memory: 一周没动静的事沉到最下面，不当成办完",
+			"memory: 一周没动静的事沉到最下面，不当成办完" + "\n" +
+			"memory: 同一件事换了说法也能接上。拿不准才问你一句，合错了点「拆开」",
 		"0.31.1": "chats: 对话「…」里的「怎么回」有三档：谨慎，每条先给你看；正常，和以前一样；闲聊群，偶尔也接一句" + "\n" +
 			"chats: 带不带 AI 标记、一小时最多发几条，可以给一个对话单独设，手机上也能改" + "\n" +
 			"chats: 「等你回」的消息交给了哪个会话、几点、现在在不在干活，下面写着" + "\n" +
@@ -253,7 +255,8 @@ var updateJa = Update{
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
 		"next": "memory: 別のチャットで決めた予定も、同じ件につながります" + "\n" +
-			"memory: 1 週間動きのない件は一番下に移ります。完了扱いにはしません",
+			"memory: 1 週間動きのない件は一番下に移ります。完了扱いにはしません" + "\n" +
+			"memory: 日によって呼び方が変わった件も 1 つにまとめます。迷ったときだけ確認し、間違いは切り離せます",
 		"0.31.1": "chats: チャットの「…」の「返信のしかた」が 3 段階に。慎重はすべて先に見せ、標準は今までどおり、雑談はグループで時々ひとこと参加します" + "\n" +
 			"chats: AI の印と 1 時間の上限をチャットごとに決められます。スマホでもできます" + "\n" +
 			"chats: 返信待ちのメッセージの下に、どのセッションにいつ渡し、今作業中かを表示します" + "\n" +
@@ -316,7 +319,8 @@ var updateEs = Update{
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
 		"next": "memory: Una fecha se une a su asunto aunque se acordara en otro chat" + "\n" +
-			"memory: Lo que lleva una semana sin novedades baja al final, sin darse por terminado",
+			"memory: Lo que lleva una semana sin novedades baja al final, sin darse por terminado" + "\n" +
+			"memory: Se une un asunto que otro día se llamó de otra forma. Solo pregunta si hay duda, y lo mal unido se puede separar",
 		"0.31.1": "chats: En «…», Cómo responder tiene tres niveles: Con cuidado te enseña antes cada mensaje, Normal sigue igual y Charla comenta algo de vez en cuando en un grupo" + "\n" +
 			"chats: Fija la marca de IA y el máximo de mensajes por hora de un solo chat, también en el teléfono" + "\n" +
 			"chats: Bajo cada mensaje que espera respuesta se ve qué sesión lo recibió, cuándo y si trabaja ahora" + "\n" +

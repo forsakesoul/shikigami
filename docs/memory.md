@@ -28,10 +28,15 @@ What nothing was heard of for a week stands below the rest, under "Nothing heard
 
 Every link says why it is there. When Shikigami is not sure, it makes no link.
 
+## One matter under several names
+
+A matter that goes on for days is often called something else each day. The daily report joins its days when it is made, and looks back a month for that. What it missed is joined later: without an AI where the words and the place are the same, else in the question for the next report, so it takes no extra one. When the AI cannot tell, the page asks you, at most once a day, and it can wait. After two weeks it stops asking.
+
 ## Put it right
 
 - **Rename** a matter, and it keeps your name for it.
 - **Cut** a link, and it does not come back.
+- **Split off** a day that is about something else. It becomes a matter of its own and is not joined again.
 - **Forget** a matter, and it is gone with its links and its search entries. It is not built again. The daily report, the session and the note it came from stay where they are.
 
 ```sh

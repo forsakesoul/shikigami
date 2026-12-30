@@ -3,7 +3,8 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { sorter, type Asker } from "../confined.ts";
 import { clean, dailyPath, grounded, Ledger, numbers, speak } from "../daily.ts";
-import { ends, standings } from "../daily-ends.ts";
+import { ends, rootOf, standings } from "../daily-ends.ts";
+import { split, told, wondered } from "../daily-kin.ts";
 import { dayOf, look as datesOf, type Time } from "../dates.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { Matters, memoryPath, type Agreed, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
@@ -104,16 +105,21 @@ export async function answer(m: Matters, question: string, hits: readonly Hit[],
 export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.env, ask: Asker = sorter("memory"), open: () => Matters = () => new Matters(memoryPath(env), sourcesOf(desk, env))): MemoryPage {
   let m: Matters | undefined;
   const at = () => { m ??= open(); m.sync(); return m; };
+  const kept = <T>(fn: (l: Ledger) => T): T | undefined => { if (!existsSync(dailyPath(env))) return undefined; const l = new Ledger(dailyPath(env)); try { return fn(l); } finally { l.close(); } };
+  /** Whatever it changed shows at once. */
+  const anew = <T>(got: T): T => { m ??= open(); m.sync(Date.now(), 0); return got; };
+  const side = (id: string) => { const t = at().get(id); return t && { id, title: t.title, outcome: t.outcome, to: iso(t.to) }; };
   return {
     view(who) {
-      const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet);
-      return { matters: [...list.filter((t) => !t.quiet).slice(0, who ? 50 : 60), ...quiet.slice(0, 20)].map((t) => ({ ...row(t), people: at().links(t.id).filter((l) => l.kind === "person").slice(0, 3).map((l) => ({ id: l.ref, name: l.name })) })), total: list.length };
+      const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet), doubt = who ? undefined : kept((l) => wondered(l, Date.now()));
+      const a = doubt && side(rootOf(doubt.a)), b = doubt && side(rootOf(doubt.b));
+      return { ...(a && b ? { pair: { id: doubt.id, a, b } } : {}), matters: [...list.filter((t) => !t.quiet).slice(0, who ? 50 : 60), ...quiet.slice(0, 20)].map((t) => ({ ...row(t), people: at().links(t.id).filter((l) => l.kind === "person").slice(0, 3).map((l) => ({ id: l.ref, name: l.name })) })), total: list.length };
     },
     one(id) {
       const s = at(), t = s.get(id);
       if (!t) return undefined;
       const links = s.links(id).map((l) => ({ ...l, at: iso(l.at), ...(l.kind === "person" ? { id: s.person(l.ref)?.key ?? l.ref, name: l.name || s.person(l.ref)?.name || "" } : l.kind === "session" ? { id: s.session(l.ref)?.id ?? "", name: s.session(l.ref)?.title || l.name } : { id: l.ref }) }));
-      return { ...row(t), quiet: s.quiet(t), steps: s.steps(id).map((x) => ({ ...x, at: iso(x.at) })), links };
+      return { ...row(t), quiet: s.quiet(t), steps: s.steps(id).map((x) => ({ ...x, at: iso(x.at), ...(x.id !== id ? { apart: true } : {}) })), links };
     },
     find(q) { return { hits: at().search(q).map((h) => ({ ...h, at: h.at ? iso(h.at) : "" })) }; },
     async answer(q, lang, signal) { const s = at(), got = await answer(s, q, s.search(q), lang, ask, signal); return got ? { text: got.text, from: got.from.map((h) => ({ kind: h.kind, ref: h.ref, title: h.title })) } : { text: "", from: [] }; },
@@ -121,6 +127,8 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
     unlink: (id, kind, ref) => at().unlink(id, kind, ref),
     title: (id) => at().get(id)?.title,
     forget: (id) => at().forget(id),
+    same: (pair, one) => anew(kept((l) => told(l, pair, one, Date.now())) ?? false),
+    split: (id, step) => anew(at().steps(id).some((s) => s.id === step) && kept((l) => split(l, step, Date.now())) !== undefined),
   };
 }
 

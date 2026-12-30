@@ -70,6 +70,38 @@ func TestMemoryQuiet(t *testing.T) {
 	}
 }
 
+// Two that may be one are asked about once, and either answer can be taken back.
+func TestMemorySame(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	b.has(w.Same, w.SameYes, w.SameNo)
+	b.click(w.SameNo)
+	if b.tt.HasText(w.Same) {
+		t.Fatal("asked again")
+	}
+	b.click(b.m.T.Undo)
+	b.has(w.Same)
+	b.click(w.SameYes)
+	if b.tt.HasText(w.Same) || len(b.m.memo.Peek().List.Matters) != 5 {
+		t.Errorf("shown: %q", b.tt.Texts())
+	}
+}
+
+// A day that does not belong there is taken out, and put back.
+func TestMemorySplit(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	b.m.openThing("t1")
+	b.settle()
+	x := find(b.m.memo.Peek().One.Steps, func(x desk.Turn) bool { return x.Apart })
+	b.click(w.Split + " " + x.Text)
+	if b.tt.HasText(w.Split) {
+		t.Fatal("still there")
+	}
+	b.click(b.m.T.Undo)
+	b.has(w.Split)
+}
+
 // A date that was agreed there is one of its links and opens the page of dates.
 func TestMemoryDate(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
