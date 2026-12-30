@@ -234,7 +234,14 @@ export type Line = { from: string; wxid?: string; text: string };
 async function whoKnows(desk: Desk, about: string, own: string, zh: boolean): Promise<string> {
   const list: Knower[] = about.trim() === "" ? [] : await desk.knowers(about, [own]).catch(() => []);
   if (list.length === 0) return "";
-  const names = list.map((k) => "「" + clip(safe(k.title), 60) + "」 " + k.address + (k.closed ? (zh ? "（已关，先运行 " : " (closed, first run ") + selfTyped() + " open " + k.address + " --behind" + (zh ? "）" : ")") : "")).join(zh ? "；" : "; ");
+  // With several closed sessions, give the open command once. A long installation
+  // path repeated for each address can otherwise crowd the messages out.
+  const shared = list.filter((k) => k.closed).length > 1;
+  const open = (address: string) => selfTyped() + " open " + address + " --behind";
+  const names = list.map((k) => "「" + clip(safe(k.title), 60) + "」 " + k.address + (!k.closed ? "" : shared
+    ? (zh ? "（已关）" : " (closed)")
+    : (zh ? "（已关，先运行 " : " (closed, first run ") + open(k.address) + (zh ? "）" : ")"))).join(zh ? "；" : "; ")
+    + (shared ? (zh ? "。已关的先运行 " : ". For closed sessions first run ") + open(zh ? "<地址>" : "<address>") : "");
   return "\n" + (zh ? `用户的这些会话可能知道：${names}。没把握的先问它：ocs dm <地址> '<问题>'，只要事实，它答了会叫醒你。对外说什么由你定，内部的事不带出去。不对口就自己查。`
     : `These sessions of the user may know: ${names}. Where you are not sure, ask first: ocs dm <address> '<question>', for facts only; the answer wakes you. What is said outside is up to you, and nothing internal goes out. If it does not know, look it up yourself.`);
 }
