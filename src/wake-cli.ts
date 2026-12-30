@@ -432,7 +432,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
       if (context !== null) { contexts[owner] = context.now; contextStarts[owner] = context.start; }
     }
     // Whole chats, with the session each has: is anybody watching there?
-    const whole = live.flatMap((w) => (w.sole === undefined ? [] : [{ chat: w.chat, name: w.sole.name ?? w.chat, owner: w.owner, state: missing.includes(w.owner) ? "gone" as const : poller === null || poller.failing !== undefined ? "deaf" as const : "on" as const }]));
+    const whole = live.flatMap((w) => (w.sole === undefined ? [] : [{ chat: w.chat, name: w.sole.name ?? w.chat, owner: w.owner, state: missing.includes(w.owner) ? "gone" as const : poller === null || poller.failing !== undefined ? "deaf" as const : running === null ? "unknown" as const : "on" as const }]));
     if (json) {
       console.log(JSON.stringify({ poller, watches: live.length, autostart, whole, ...extra.json,
         notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, unclear, contexts, contextStarts }));
