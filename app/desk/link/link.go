@@ -780,22 +780,25 @@ func (c *Client) install(ctx context.Context) error {
 	return nil
 }
 
-// fetch runs shikigami's own installer, as the guide has it. It checks what it
-// downloads. The app is here already.
-func fetch(ctx context.Context) error {
-	const get = `set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT
+// installer gets shikigami's own installer and runs it, as the guide has it.
+var installer = `set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh -o "$f"; /bin/sh "$f"`
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", get)
+
+// fetch runs the installer, which checks what it downloads. The app is here
+// already.
+func fetch(ctx context.Context) error {
+	// Who has the app from Homebrew gets the command from there too. If that does
+	// not work, the installer has it as well, and Homebrew can take over later.
+	if p := brewPrefix(); fromBrew(p) && (brewInstall(ctx, p) == nil || ctx.Err() != nil) {
+		return ctx.Err()
+	}
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", installer)
 	if runtime.GOOS == "windows" {
 		cmd = exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
 			"irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex")
 		quietly(cmd)
 	}
 	cmd.Env = env("SHIKIGAMI_INSTALL_APP", "0", "SHIKIGAMI_INSTALL_DIR", "", "SHIKIGAMI_VERSION", "")
-	// Who has the app from Homebrew gets the command from there too.
-	if p := brewPrefix(); fromBrew(p) {
-		cmd = brewInstall(ctx, p)
-	}
 	cmd.WaitDelay = 3 * time.Second
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return errors.Join(err, errors.New(string(out)))
