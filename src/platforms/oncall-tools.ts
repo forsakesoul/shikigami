@@ -7,7 +7,7 @@ import type { Accounts, Toolbox } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { project } from "./lark/oncall-session.ts";
 
-export function toolsPage(desk: Desk, accounts?: Accounts): Toolbox {
+export function toolsPage(desk: Desk, accounts?: Accounts, wecom?: Accounts): Toolbox {
   let past: Sessions | undefined;
   const look = (address: string) => {
     const now = (past ??= new Sessions(systemDeps())).history.doing(address);
@@ -15,7 +15,8 @@ export function toolsPage(desk: Desk, accounts?: Accounts): Toolbox {
   };
   const uses = (): Record<string, string[]> => {
     const mail = readState(process.env, chatPlatform("mail")).watches.some((w) => w.expires > Date.now()), douyin = accounts?.view() as { accounts?: unknown[] } | undefined;
-    return { ocs: ["sessions"], ...(mail ? { "mail-use": ["mail"] } : {}), ...(douyin?.accounts?.length ? { "chrome-use": ["douyin"] } : {}), ...(desk.others.some((d) => d.app === "wechat" && d.plan()) ? { "wechat-use": ["wechat"] } : {}) };
+    const wechat = [...(desk.others.some((d) => d.app === "wechat" && d.plan()) ? ["wechat"] : []), ...((wecom?.view() as { on?: boolean } | undefined)?.on ? ["wecom"] : [])];
+    return { ocs: ["sessions"], ...(mail ? { "mail-use": ["mail"] } : {}), ...(douyin?.accounts?.length ? { "chrome-use": ["douyin"] } : {}), ...(wechat.length > 0 ? { "wechat-use": wechat } : {}) };
   };
   return new Tools(toolDeps(process.env, () => project(desk), look), uses);
 }

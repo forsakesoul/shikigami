@@ -13,6 +13,7 @@ import { draftState, type Target } from "../src/platforms/lark/oncall-policy.ts"
 import { reasons } from "../src/platforms/lark/oncall-view.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { drafts } from "../src/platforms/oncall-douyin.ts";
+import { wecomDrafts } from "../src/platforms/oncall-wecom.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -149,7 +150,7 @@ function desk(messages: LarkMessage[]): Desk {
 }
 const line = (i: number, from: string, content: string, at = Date.now() - 60_000 * (20 - i), chat_id = "oc_lin") => ({ message_id: "om_" + i, chat_id, msg_type: "text", content, time: at, create_time: String(at), sender: { id: from, name: from.slice(3), sender_type: "user" } }) as unknown as LarkMessage;
 
-test("every run that reads what others wrote is confined: chat drafts, a trial, follow-ups, what is learned, friends, Douyin", async () => {
+test("every run that reads what others wrote is confined: chat drafts, a trial, follow-ups, what is learned, friends, Douyin, WeCom", async () => {
   const kinds: string[] = [], look = async (kind: string) => { await allOver(); const all = started(); expect(all.length).toBeGreaterThan(kinds.length); for (const s of all.slice(kinds.length)) { expectConfined(s, s.args[1] === "resume"); kinds.push(kind); } };
   // A chat, and going on in it.
   const messages = [line(1, "ou_lin", "Is the build out?")], d = desk(messages);
@@ -183,7 +184,10 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   const comments = Array.from({ length: 9 }, (_, i) => ({ id: "@" + i, uid: "u", from: "P" + i, text: "Where is this? " + i, title: "A walk", at: Date.now() - i * 60_000, state: "open" })), state = { comments, drafts: [], accounts: [] };
   drafts({ paused: () => false, state: () => state, change: (f: (s: unknown) => unknown) => f(state) } as never, d.agent, "en");
   await look("Douyin");
-  expect([...new Set(kinds)]).toEqual(["draft", "trial", "follow-up", "learn", "friend", "Douyin"]);
+  const waits = { on: true, chats: [], drafts: [], items: [{ chat: "c", before: [], lines: [{ id: "1", at: 1, from: "P", text: "Is it out?" }], at: 1 }] };
+  wecomDrafts({ now: () => Date.now(), paused: () => false, state: () => waits, change: (f: (s: unknown) => unknown) => f(waits) } as never, d.agent, "en");
+  await look("WeCom");
+  expect([...new Set(kinds)]).toEqual(["draft", "trial", "follow-up", "learn", "friend", "Douyin", "WeCom"]);
   expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeTrue();
   expect(facts(d)).toEqual([]);
   d.db.close();
