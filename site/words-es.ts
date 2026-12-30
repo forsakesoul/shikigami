@@ -35,7 +35,7 @@ export const es: typeof zh = {
   sameAsk: "Todos preguntan por la exportación", note: "Ilustración",
   people: [["Jefe", "La API está lista. Falta corregir un error de paginación y hasta entonces no la publicamos."], ["Colega", "la api ya está, la paginación no. no la conectes aún"], ["Equipo", "La paginación aún falla. Espera un poco, así no lo haces dos veces"]],
 
-  leaveH: "Te vas de viaje<br>y todo sigue", leaveP: "Envíate una frase: hasta cuándo y quién decide qué. La aceptas y ya vale. Lo que queda abierto va a una nota de traspaso, que tus colegas reciben solo cuando pulsas enviar.",
+  leaveH: "Te vas de viaje<br>y todo sigue", leaveP: "En la página Fechas de la app pulsa Poner vacaciones, o envíate una frase: hasta cuándo y quién decide qué. La aceptas y ya vale. Lo que queda abierto va a una nota de traspaso, que tus colegas reciben solo cuando pulsas enviar.",
   leaveTabs: ["Durante", "A la vuelta"], leaveSay: "Estoy de vacaciones hasta el 5 de enero, lo de Starmap a Andrés, los pagos me esperan", leaveTo: "Mensaje para ti",
   leaves: [["¿50 o 100 filas por página en la exportación?", "Preguntó a Andrés y lo cambió a 50", "Hecho"], ["Error de acceso en el entorno de pruebas", "Arreglado, con una nota para deshacerlo", "Hecho"], ["Faltan 3 pagos por añadir", "Dijiste que esto te esperaba", "Para ti"]],
   leaveAlt: "Mientras no estabas: Andrés Lozano decidió tres cosas por ti, y la que no ha empezado aún se puede cambiar a no",
@@ -89,7 +89,7 @@ export const es: typeof zh = {
 
   connectH: "Conecta la app<br>que ya usas", connectP: "Lark, WeChat, DingTalk, Slack, Telegram o WhatsApp: con una basta para empezar, y no tiene que ser Lark. Responder, decidir y el informe diario funcionan con cualquiera.",
   connect: [
-    ["La ventana te guía", "Conecta en Ajustes, Apps de chat. En WeChat, ábrelo e inicia sesión. En WhatsApp, escanea un código. Telegram y Slack te llevan paso a paso."],
+    ["La ventana te guía", "Conecta en Ajustes, Apps de chat. En WeChat, ábrelo e inicia sesión. En WhatsApp, escanea un código. Telegram te lleva paso a paso. En Slack, envía un comando ya copiado, confirma y copia el código."],
     ["Primero, borradores", "Una conexión nueva solo escribe borradores y no envía ninguno. Cuando te guste lo que lees, deja que responda de verdad."],
     ["Se ve cuál se cayó", "Si una app se queda sin sesión, el icono de la barra de menús dice cuál, con un botón para entrar otra vez."],
   ],
