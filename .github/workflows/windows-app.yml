@@ -12,6 +12,16 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  unit:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: go test ./...
+        working-directory: app
   app:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -35,6 +45,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "out/*.png", retention-days: 5 }
-      - if: always()
-        working-directory: app
-        run: go test ./...
