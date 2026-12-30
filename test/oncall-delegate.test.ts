@@ -488,6 +488,7 @@ test("their answer is the asking session's: on-call and the group's session leav
   expect(isAnswer(state, { reply_to: null, sender: { id: KIT } })).toBe(false);
 
   const t: Target = { chat: G, scope: "group", name: "Team", since: 1 }, api = new OncallApi(ME), d = new Desk(api, tempDir("answer-desk-"));
+  api.get = async () => ({}); // never the lark-cli of this computer
   const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: { [G]: t }, excluded: [] };
   d.set("plan", plan);
   asking(process.env, G, [KIT], "om_q");
