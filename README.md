@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars">
+</p>
+
 <h1 align="center">
   <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
 </h1>
