@@ -2,7 +2,7 @@
 // the user scans with their phone, and their two-step password if they have one. No phone number and no login code is
 // typed. What comes in goes to Telegram and into the session file, and is in no answer, error or log.
 import type { Locale } from "../../i18n.ts";
-import type { Step } from "../lark/oncall-app.ts";
+import type { Step } from "../step.ts";
 import { newClient, readSession, telegramSessionPath, writeSession, type SessionFile } from "./gramjs.ts";
 import { words } from "./setup.ts";
 

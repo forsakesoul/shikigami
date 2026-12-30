@@ -1,6 +1,7 @@
 // `shikigami oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
+import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -130,18 +131,7 @@ type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: P
 type Asked = { question: string; name: string; detail?: string; why?: string };
 type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
-/** What came of a step, and which one is next: the window sends `next` back once the user did what this one asks. All its words come from here. */
-export interface Step {
-  done: boolean; live?: boolean; text: string;
-  /** "scan" and "wait" are asked again every two seconds, "again" is a button. With any other name the user agrees, or fills in what `ask` lists: that comes back one a line. */
-  next?: string;
-  /** What went wrong. The step stays as it is. */
-  wrong?: string;
-  /** To be scanned. May be another one each time. */
-  qr?: string;
-  ask?: { label: string; secret?: boolean }[];
-  link?: { url: string; label: string };
-}
+export type { Step };
 /** Connecting a chat app with a key that the user pastes, or step by step. Handed in like the accounts. */
 export interface Joining {
   /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
