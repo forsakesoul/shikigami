@@ -1,0 +1,158 @@
+package view
+
+import (
+	"errors"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+type fakeReports struct {
+	now  desk.Problems
+	told [][]string
+	err  error
+}
+
+func (f *fakeReports) say(words ...string) (desk.Problems, error) {
+	if len(words) > 0 {
+		f.told = append(f.told, words)
+	}
+	if f.err != nil {
+		return desk.Problems{}, f.err
+	}
+	if len(words) == 2 && words[0] == "mode" {
+		f.now.Mode = words[1]
+	}
+	return f.now, nil
+}
+
+func noted() desk.Problems {
+	at := time.Now().Add(-time.Hour)
+	return desk.Problems{Mode: desk.ProblemsAsk, Drafts: []desk.Problem{
+		{ID: "aaaa0001", Title: "party read stops at 50", Body: "Wanted all messages. Read it twice.", At: at, Times: 3, Same: 12},
+		{ID: "aaaa0002", Title: "watch says nothing on failure", Body: "No error was shown.", At: at, Times: 1, Private: true},
+		{ID: "aaaa0003", Title: "already out", Body: "b", At: at, Times: 1, URL: "https://example.com/1"},
+	}}
+}
+
+func reportsOn(t *testing.T, page string, x desk.Problems) (*bench, *fakeReports) {
+	b, f := open(t, demo.Normal, page), &fakeReports{now: x}
+	b.tt = ui.NewTester(b.m.Main, 1080, 3200) // the settings are long
+	b.m.Reporter = f.say
+	b.m.ReadProblems()
+	b.settle()
+	return b, f
+}
+
+func TestProblemsInSettings(t *testing.T) {
+	b, f := reportsOn(t, pageSettings, noted())
+	w := b.m.T.Problems
+	if !b.tt.HasText(w.Waiting(2)) || !b.tt.HasText("party read stops at 50") || !b.tt.HasText(w.About(3, 12)) || !b.tt.HasText(w.Private) {
+		t.Fatal("does not show what waits")
+	}
+	if b.tt.HasText("already out") || b.tt.HasText("Wanted all messages. Read it twice.") {
+		t.Error("shows what is out, or a text before it is asked for")
+	}
+	b.click(w.Look + " party read stops at 50")
+	b.settle()
+	if !b.tt.HasText("Wanted all messages. Read it twice.") {
+		t.Error("the text cannot be read before it goes out")
+	}
+	b.click(w.SendAll)
+	b.settle()
+	if !slices.Equal(f.told[len(f.told)-1], []string{"send", "all"}) {
+		t.Errorf("told %v", f.told)
+	}
+	b.click(w.Modes[2])
+	b.settle()
+	if !slices.Equal(f.told[len(f.told)-1], []string{"mode", desk.ProblemsLocal}) || !b.tt.HasText(w.Subs[2]) || b.tt.HasText(w.SendAll) {
+		t.Errorf("told %v", f.told)
+	}
+}
+
+func TestProblemsOpenInTheBrowser(t *testing.T) {
+	b, f := reportsOn(t, pageSettings, noted())
+	var pages []string
+	b.m.Browse = func(p string) error { pages = append(pages, p); return nil }
+	f.now.Open = []string{"https://example.com/new"}
+	b.click(b.m.T.Problems.Send + " party read stops at 50")
+	b.settle()
+	if !slices.Equal(f.told[0], []string{"send", "aaaa0001"}) || len(pages) != 1 {
+		t.Errorf("told %v, opened %v", f.told, pages)
+	}
+	b.m.ReadProblems()
+	b.settle()
+	if len(b.m.Problems.Peek().Open) != 0 {
+		t.Error("keeps the pages")
+	}
+}
+
+func TestProblemsInTheDailyReport(t *testing.T) {
+	b, _ := reportsOn(t, pageDaily, noted())
+	if !b.tt.HasText(b.m.T.Problems.Daily(2)) {
+		t.Error("the daily report does not mention them")
+	}
+	for _, mode := range []string{desk.ProblemsAuto, desk.ProblemsLocal, ""} {
+		x := noted()
+		x.Mode = mode
+		if b, _ := reportsOn(t, pageDaily, x); b.tt.HasText(b.m.T.Problems.Daily(2)) {
+			t.Errorf("mentions them with %q", mode)
+		}
+	}
+}
+
+func TestAnOlderShikigamiHasNoProblems(t *testing.T) {
+	b, f := open(t, demo.Normal, pageSettings), &fakeReports{err: errors.New("usage")}
+	b.m.Reporter = f.say
+	b.m.ReadProblems()
+	b.settle()
+	if b.tt.HasText(b.m.T.Problems.Title) {
+		t.Error("shows a setting that does nothing")
+	}
+}
+
+func TestProblemsInEveryLanguage(t *testing.T) {
+	for _, tag := range words.Tags {
+		b, _ := reportsOn(t, pageSettings, noted())
+		b.speak(tag)
+		w := b.m.T.Problems
+		b.has(w.Title, w.Waiting(2), w.Public, w.SendAll)
+		if x := b.foreign(tag); tag != "zh-Hans" && len(x) > 0 {
+			t.Errorf("%s: in Chinese: %q", tag, x)
+		}
+	}
+}
+
+func TestProblemShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip("SHOTS is not set")
+	}
+	for name, x := range map[string]struct{ lang, page string }{"problems-zh": {"zh-Hans", pageSettings}, "problems-es": {"es", pageSettings}, "problems-daily": {"zh-Hans", pageDaily}} {
+		b, _ := reportsOn(t, x.page, noted())
+		b.d.Speak(x.lang)
+		b.m.Speak(words.For(x.lang))
+		b.settle()
+		if x.page == pageSettings {
+			b.click(b.m.T.Problems.Look + " party read stops at 50")
+		} else {
+			b.tt = ui.NewTester(b.m.Main, 1080, 500)
+		}
+		b.tt.Advance(time.Second)
+		f, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = png.Encode(f, b.tt.Image())
+		_ = f.Close()
+	}
+}

@@ -68,6 +68,7 @@ type Text struct {
 	AI        AI
 	Voice     Voice
 	Stats     Stats
+	Problems  Problems
 
 	// Pages.
 	Home, Chats, People, Settings string

@@ -10,10 +10,11 @@ import (
 const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos siguen dependiendo de ti."
 
 var es = Text{
-	AI:     aiEs,
-	Voice:  voiceEs,
-	Stats:  statsEs,
-	Locale: "es", Space: " ", AppName: "Shikigami",
+	AI:       aiEs,
+	Voice:    voiceEs,
+	Stats:    statsEs,
+	Problems: problemsEs,
+	Locale:   "es", Space: " ", AppName: "Shikigami",
 	AllTab: "Todos", Covered: "Añadidos", NotCovered: "Otros chats", SomeChats: "Chats sueltos", Trusted: "Puede aceptar por ti", TrustIt: "Confiar en lo que pida",
 	Sessions2: "Sesiones", SearchSessions: "Buscar por título, carpeta o contenido", NoSessions: "No hay sesiones", NoSessionsSub: "Aquí aparecen las sesiones de Claude Code y Codex usadas en este Mac",
 	SessionsSub: "Cierra las sesiones cuando quieras. Se vuelven a abrir desde aquí, con la misma conversación. No se borra nada.", ReadingSessions: "Leyendo las sesiones de este Mac. Estas son las leídas hasta ahora", DirGone: "Su carpeta ya no existe, no se puede abrir",

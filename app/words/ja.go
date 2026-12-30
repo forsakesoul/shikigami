@@ -10,10 +10,11 @@ import (
 const stillAsksJa = "本番リリース、データ削除、お金、権限や秘密情報は引き続き確認します。"
 
 var ja = Text{
-	AI:     aiJa,
-	Voice:  voiceJa,
-	Stats:  statsJa,
-	Locale: "ja", AppName: "式神",
+	AI:       aiJa,
+	Voice:    voiceJa,
+	Stats:    statsJa,
+	Problems: problemsJa,
+	Locale:   "ja", AppName: "式神",
 	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",
 	SessionsSub: "閉じたセッションは、いつでもここから同じ会話の続きとして開けます。記録は消えません。", ReadingSessions: "この Mac のセッションを読み込んでいます。読めたものから表示します", DirGone: "フォルダが削除済みで開けません",
