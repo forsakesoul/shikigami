@@ -25,7 +25,7 @@ func TestFirstUse(t *testing.T) {
 	b.has(b.m.T.Extras.Title, b.m.T.Extras.Size(55))
 	b.click(w.Skip)
 	b.settle()
-	b.has(w.Which, w.Browser)
+	b.has(w.Which)
 	next := func() { b.click(w.Next); b.settle() }
 	next()
 	b.has(w.Which) // nothing is connected yet
@@ -50,7 +50,7 @@ func TestFirstUse(t *testing.T) {
 	next()
 	b.click(w.Finish)
 	b.settle()
-	b.has(w.Done, w.DoneNone, b.m.T.Tools.Want)
+	b.has(w.Done, w.DoneNone)
 	b.click(w.Open)
 	b.settle()
 	b.has(b.m.T.Trying)
@@ -65,14 +65,14 @@ func TestWeChatRisk(t *testing.T) {
 	b.settle()
 	b.click(w.Skip)
 	b.settle()
-	if b.tt.HasText(w.Risk) {
+	if b.tt.HasText(w.Risk) || b.tt.HasText(w.Needs) {
 		t.Error("told without being asked")
 	}
 	way := w.Install + " " + b.m.T.Net.Apps["wechat"]
 	connected := func() bool { return b.m.snap.Peek().Apps[1].Connected }
 	b.click(way)
 	b.settle()
-	b.has(w.Risk)
+	b.has(w.Needs, w.Risk)
 	if x, ok := b.tt.AccessNamed(way); !ok || !x.Disabled || connected() {
 		t.Error("goes on without the tick")
 	}
@@ -82,6 +82,64 @@ func TestWeChatRisk(t *testing.T) {
 	b.settle()
 	if !connected() {
 		t.Error("does not go on")
+	}
+}
+
+// The activation code takes up to a day. Meanwhile the rest can be set up, and
+// nothing says that it is ready.
+func TestWeChatWaits(t *testing.T) {
+	b := open(t, demo.Fresh, pageHome)
+	w := b.m.T.First
+	b.click(w.Start)
+	b.settle()
+	b.click(w.Skip)
+	b.settle()
+	b.alter(func(s *desk.Snapshot) {
+		s.Apps = []desk.Connection{{App: desk.Lark, State: "missing"}, {App: desk.WeChat, State: "unclear"}}
+	})
+	b.settle()
+	b.has(w.Meanwhile, b.m.T.Apps.WeChatUnset)
+	b.click(w.Next)
+	b.settle()
+	b.has(w.AI)
+	b.click(w.Next)
+	b.settle()
+	b.has(w.Chats, w.Waits)
+	if b.tt.HasText(w.DraftSub) {
+		t.Error("offers chats of no app")
+	}
+	b.click(w.Finish)
+	b.settle()
+	b.has(w.NotYet, w.Waits)
+	for _, no := range []string{w.Done, w.DoneNone, w.Here} {
+		if b.tt.HasText(no) {
+			t.Errorf("says %q", no)
+		}
+	}
+	b.alter(func(s *desk.Snapshot) { s.Apps[1].Connected, s.Apps[1].State, s.WeChatReady = true, "ready", true })
+	b.settle()
+	b.has(w.Done, w.Here, w.HereWeChat)
+}
+
+// What WeChat cannot do is said before a chat there is taken on, and only there.
+func TestWeChatLimits(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T
+	about := w.Ask[desk.Cover].Body(desk.WeChat)
+	for _, x := range []struct {
+		app   desk.App
+		scope desk.Scope
+		want  string
+	}{
+		{desk.WeChat, desk.Person, about + w.Space + w.First.WeChatLimits},
+		{desk.WeChat, desk.Group, about + w.Space + w.First.WeChatGroup + w.Space + w.First.WeChatLimits},
+		{desk.Lark, desk.Group, about},
+	} {
+		b.m.question.Set(&desk.Question{ID: "q", Action: desk.Action{Do: desk.Cover, App: x.app, Name: "x", Scope: x.scope}})
+		b.settle()
+		b.has(x.want)
+		b.m.question.Set(nil)
+		b.settle()
 	}
 }
 

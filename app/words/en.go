@@ -154,7 +154,7 @@ var en = Text{
 	ReadOnly: "This is a test build: it can look, not change", ReadOnlySub: "This test build is not signed for release. It shows on-call and cannot change it. Use the on-call tab in the terminal for that.",
 	DemoOpen: "Made-up data: there is nothing to open", CopyCommand: "Copy the command that resumes it",
 
-	ForYou: "Waiting for you", NothingWaits: "Nothing waits for you", NothingWaitsSub: "Sessions ask here before a release, deleting data and the like",
+	ForYou: "Waiting for you", NothingWaits: "Nothing waits for you", NothingWaitsSub: "You are asked here before money is spent, something is deleted and the like",
 	Runs:        map[string]string{"starting": "Starting", "accepted": "Started, no result yet", "completed": "Done", "failed": "Failed", "unknown": "Not clear whether it started"},
 	WantsTo:     named("%s wants to do something"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s wants to write in “%s”", who, chat) },
@@ -259,7 +259,7 @@ var en = Text{
 	NoCamera:        "The camera cannot be used. Choose “Copy link” on the Mac and paste it here",
 	Connecting:      "Connecting…",
 	CompareTitle:    "Compare the number",
-	CompareSub:      "If your Lark or the Mac shows the same number, agree there. This page waits while you go to Lark.",
+	CompareSub:      "If your chat app or the Mac shows the same number, agree there. This page waits while you look.",
 	TurnedAway:      "This phone was not allowed to connect",
 	NoAnswer:        "Cannot reach the Mac. The code or link may have expired: get a new one",
 	MacSection:      "Paired Mac",

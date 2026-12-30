@@ -140,7 +140,7 @@ var zh = Text{
 	ReadOnly: "这个 App 是测试版，只能看，不能改", ReadOnlySub: "这是没有正式签名的测试版，只能看，不能改值班。要操作，请用终端里的值班标签。",
 	DemoOpen: "演示数据，没有内容可以打开", CopyCommand: "复制恢复命令",
 
-	ForYou: "等你决定", NothingWaits: "没有事等你决定", NothingWaitsSub: "会话要发版、删数据这类事，会先来这里问你",
+	ForYou: "等你决定", NothingWaits: "没有事等你决定", NothingWaitsSub: "要花钱、删东西这类事，会先来这里问你",
 	Runs:        map[string]string{"starting": "正在启动", "accepted": "已启动，等它交回结果", "completed": "做完了", "failed": "没做成", "unknown": "不确定有没有启动"},
 	WantsTo:     named("%s 想做一件事"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s 想在「%s」发消息", who, chat) },
@@ -245,7 +245,7 @@ var zh = Text{
 	NoCamera:        "用不了相机。可以在 Mac 上点「复制链接」，再到这里粘贴",
 	Connecting:      "正在连接…",
 	CompareTitle:    "核对数字",
-	CompareSub:      "和你飞书里收到的、或者 Mac 上显示的是同一组数字，就在那里同意。去飞书时这里会等着。",
+	CompareSub:      "和你在聊天软件里收到的、或者 Mac 上显示的是同一组数字，就在那里同意。去看的时候这里会等着。",
 	TurnedAway:      "没有同意连接这台手机",
 	NoAnswer:        "连不上 Mac。二维码或链接可能过期了，请重新取一个",
 	MacSection:      "已配对的 Mac",

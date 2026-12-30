@@ -692,39 +692,3 @@ func pointer(p *ui.Painter, x, y, n float32) {
 	p.FillPath(path, s.Hex("#17204a"))
 	p.StrokePath(path, 1.6, white)
 }
-
-// wants offers two tools that are not here yet, once, at the end of the first
-// use. Those that get to see passwords or chats are not among them.
-func (m *Model) wants() {
-	if ui.Untrack(m.snap.Get).Tools == nil {
-		return
-	}
-	if !m.locked.Peek() {
-		m.Do(desk.Action{Do: desk.ToolsList})
-	}
-	some := func() []desk.Tool {
-		var out []desk.Tool
-		for _, x := range m.box().Items {
-			if len(out) < 2 && x.State == desk.ToolNone && x.Group != "more" && !x.Sensitive && !x.Unsupported {
-				out = append(out, x)
-			}
-		}
-		return out
-	}
-	t := m.T.Tools
-	ui.Show(func() bool { return len(some()) > 0 }, func() {
-		section(t.Want, func() {
-			ui.For(some, func(x desk.Tool) string { return x.ID }, func(x desk.Tool) {
-				between(func() bool { l := some(); return len(l) == 0 || l[0].ID == x.ID })
-				ui.Row().Style(row).Children(func() {
-					tile(x, 36)
-					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-						ui.Text(x.Title).Style(strong)
-						ui.Text(x.Line).Style(small)
-					})
-					button(t.Look, nil, plain, func() { m.Go(pageTools); m.showTool(x.ID) }).Label(t.Look + " " + x.Title)
-				})
-			})
-		})
-	})
-}

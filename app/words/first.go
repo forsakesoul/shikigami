@@ -2,22 +2,31 @@ package words
 
 // First is the first use: from an app that was just opened to being on call.
 type First struct {
-	Title, Sub                              string
-	Service, ServiceGet, ServiceHere        string
-	Skill, SkillSub, Quiet, QuietSub        string
-	Anytime, Start, Starting, Fetching      string
-	Failed, FailedSub, Details              string
-	Steps                                   [5]string
-	Which, WhichSub, Browser, Install       string
-	Risk, RiskYes                           string
+	Title, Sub                         string
+	Service, ServiceGet, ServiceHere   string
+	Skill, SkillSub, Quiet, QuietSub   string
+	Anytime, Start, Starting, Fetching string
+	Failed, FailedSub, Details         string
+	Steps                              [5]string
+	Which, WhichSub, Install           string
+	// Needs is what WeChat takes, told before its risk.
+	Needs, Risk, RiskYes string
+	// Meanwhile and Waits are said while WeChat is being set up and nothing
+	// else is connected.
+	Meanwhile, Waits, NotYet                string
 	AI, AISub, AISafe                       string
 	Chats, ChatsSub, Drafts, Live, DraftSub string
 	Done, DoneTrial, DoneLive, DoneNone     string
 	Speak, SpeakSub, Asleep, AsleepSub      string
-	Icon, IconSub, Here, HereSub            string
-	Back, Next, Skip, Later, Finish, Open   string
+	Icon, IconSub                           string
+	// Here is where reminders go without Lark.
+	Here, HereSub, HereWeChat             string
+	Back, Next, Skip, Later, Finish, Open string
 	// AskTrial is said of a chat that is taken on while only drafts are written.
 	AskTrial string
+	// WeChatGroup is said before a group in WeChat is taken on, and
+	// WeChatLimits before any chat there.
+	WeChatGroup, WeChatLimits string
 }
 
 var firstZh = First{
@@ -29,8 +38,8 @@ var firstZh = First{
 	Failed: "没有装好", FailedSub: "多半是网络断了，或者连不上 GitHub。可以直接再点一次「开始」。", Details: "复制错误详情",
 	Steps: [5]string{"推荐安装", "聊天软件", "选 AI", "选对话", "开始值班"},
 	Which: "你用什么聊天", WhichSub: "先连一个就能开始，以后在设置里随时能再加。连上以后也不会马上回消息，后面还要你选对话。",
-	Browser: "连飞书要在飞书的页面上点两次同意，用浏览器或者手机扫码都行。有的公司要管理员批准新应用。", Install: "安装并登录",
-	Risk:    "微信要另装 wechat-use 和一个专用微信，还要用 Telegram 申请激活码，人工审核 1 到 24 小时，只支持 Apple 芯片的 Mac。这不是腾讯的工具，专用微信会被重新签名。据媒体报道，微信 12 月 3 日公告把自动回复和账号多开列为外挂，代答和专用微信都算，账号可能被处置，重要的号别用。只写草稿、自己发，风险会小一些，但还在。后果要自己承担。",
+	Install: "安装并登录", Needs: "先准备好：Apple 芯片的 Mac，和一个 Telegram 账号。激活码在 Telegram 里申请：先关注频道 t.me/wechatuse，再私聊 @WechatCliBot。审核是人工的，要 1 到 24 小时。装的是 wechat-use 和一个专用微信，不动你平时用的那个。系统如果提示要装苹果的开发者工具，装完回来再点一次。",
+	Risk:    "这不是腾讯的工具，专用微信会被重新签名。据媒体报道，微信 12 月 3 日公告把自动回复和账号多开列为外挂，代答和专用微信都算，账号可能被处置，重要的号别用。只写草稿、自己发，风险会小一些，但还在。后果要自己承担。",
 	RiskYes: "我知道有风险，用自己的账号试",
 	AI:      "谁来写回复", AISub: "用你已有的 AI，额度算在你自己的账号上。以后可以在设置里换。", AISafe: "写回复时，AI 只拿到这个对话里要用的内容，用不了你的文件、终端和网络。",
 	Chats: "先交给它哪几个对话", ChatsSub: "没选的照旧，只有你自己回。随时能加能减。",
@@ -39,9 +48,12 @@ var firstZh = First{
 	Speak: "想自己回就直接说话", SpeakSub: "你在对话里说一句，式神让开五分钟。点「暂停」就一直归你",
 	Asleep: "Mac 睡着时不值班", AsleepSub: "合上盖子或断网就停，醒来后接着看",
 	Icon: "图标在屏幕右上角", IconSub: "在那里全部暂停，或者打开这个窗口",
-	Here: "人不在 Mac 前时收不到提醒", HereSub: "要你定的事会留着等你回来。连上飞书后，离开时会发到飞书",
+	Here: "人不在 Mac 前时，提醒发到你和自己的聊天", HereSub: "接管对话以后，要你定的和出事的会发过去。要你定的事会一直留着，回来在 App 里也能答", HereWeChat: "接管对话以后，要你定的和出事的会发到文件传输助手。手机不一定会响，微信掉线时发不出去。要你定的事会一直留着，回来在 App 里答",
+	Meanwhile: "微信还没连上也可以点「下一步」，先把 AI 选好。", Waits: "微信还没连上。收到激活码后，到「设置」的「聊天软件」里接着设置微信，再去「对话」里选人。", NotYet: "还差连上微信",
 	Back: "上一步", Next: "下一步", Skip: "先跳过", Later: "以后再说", Finish: "完成", Open: "打开总览",
-	AskTrial: "现在是试写：新消息来了只写草稿给你看，不会发出去。",
+	AskTrial:     "现在是试写：新消息来了只写草稿给你看，不会发出去。",
+	WeChatGroup:  "群里有人 @你或者回复你，它会接；别的话值班先看，值得接的才接，默认一小时最多回 10 条。",
+	WeChatLimits: "图片、语音、转账留给你回。专用微信的窗口在最前面时发不出去，等你切走再发，过了 30 分钟就不发了，会提醒你。",
 }
 
 var firstEn = First{
@@ -53,8 +65,8 @@ var firstEn = First{
 	Failed: "It was not installed", FailedSub: "Most likely the network broke off, or GitHub cannot be reached. Just press Start again.", Details: "Copy the error",
 	Steps: [5]string{"Extras", "Chat app", "AI", "Chats", "On call"},
 	Which: "Where do you chat?", WhichSub: "One is enough to begin, and you can add more in the settings. Nothing is answered yet once it is connected: you choose the chats two steps on.",
-	Browser: "To connect Lark you agree twice on its own pages, in the browser or by scanning a code. In some companies an admin has to approve a new app.", Install: "Install and sign in",
-	Risk:    "WeChat needs wechat-use, a second WeChat of its own, and an activation code that you ask for in Telegram and a person approves within 1 to 24 hours. It works only on Macs with Apple silicon. This is not a Tencent tool, and the second WeChat is signed anew. According to press reports, WeChat announced on December 3 that automatic replies and running several WeChats count as banned tools. Both apply here, so the account may be penalised: do not use one that matters to you. Sending the drafts yourself lowers the risk but does not remove it. You bear it.",
+	Install: "Install and sign in", Needs: "Have these ready: a Mac with Apple silicon and a Telegram account. You ask for the activation code in Telegram: follow the channel t.me/wechatuse, then write to @WechatCliBot. A person approves it, which takes 1 to 24 hours. This installs wechat-use and a second WeChat, and leaves your everyday one alone. If macOS offers to install Apple's developer tools, let it finish, then come back and click again.",
+	Risk:    "This is not a Tencent tool, and the second WeChat is signed anew. According to press reports, WeChat announced on December 3 that automatic replies and running several WeChats count as banned tools. Both apply here, so the account may be penalised: do not use one that matters to you. Sending the drafts yourself lowers the risk but does not remove it. You bear it.",
 	RiskYes: "I know the risk and try it with my own account",
 	AI:      "Who writes the replies?", AISub: "An AI you already have, on your own allowance there. You can change it in the settings.", AISafe: "To write a reply, the AI gets only what it needs from that chat. It cannot use your files, terminal or network.",
 	Chats: "Which chats does it take first?", ChatsSub: "The others stay as they are, and only you answer them. Add or remove some at any time.",
@@ -63,9 +75,12 @@ var firstEn = First{
 	Speak: "To answer yourself, just write", SpeakSub: "After a word of yours in a chat, Shikigami stays out of it for five minutes. Pause keeps it yours",
 	Asleep: "Off call while the Mac sleeps", AsleepSub: "It stops with the lid closed or no network, and catches up afterwards",
 	Icon: "The icon is at the top right of the screen", IconSub: "Pause everything there, or open this window",
-	Here: "No reminders away from this Mac", HereSub: "What needs your decision waits for you. With Lark connected, it reaches you there",
+	Here: "Away from this Mac, reminders go to your chat with yourself", HereSub: "Once a chat is covered, decisions and faults are sent there. What needs your decision also stays in the app until you answer", HereWeChat: "Once a chat is covered, decisions and faults are sent to File Transfer. Your phone may not ring, and nothing goes out while WeChat is signed out. What needs your decision stays in the app until you answer there",
+	Meanwhile: "You can press Next before WeChat is connected, and choose the AI in the meantime.", Waits: "WeChat is not connected yet. Once you have the activation code, go on with WeChat in Settings under Chat apps, then choose people under Chats.", NotYet: "WeChat still has to be connected",
 	Back: "Back", Next: "Next", Skip: "Skip", Later: "Later", Finish: "Finish", Open: "Open the overview",
-	AskTrial: "You are on trial: for new messages it only shows you a draft and sends nothing.",
+	AskTrial:     "You are on trial: for new messages it only shows you a draft and sends nothing.",
+	WeChatGroup:  "In a group it answers when somebody mentions you with @ or replies to you. Of the rest it takes up only what is worth an answer, by default at most 10 messages an hour.",
+	WeChatLimits: "Pictures, voice messages and transfers are left to you. Nothing can be sent while the window of the second WeChat is in front: the reply waits until you switch away, and after 30 minutes it is dropped and you are told.",
 }
 
 var firstJa = First{
@@ -77,8 +92,8 @@ var firstJa = First{
 	Failed: "インストールできませんでした", FailedSub: "ネットワークが切れたか、GitHub に接続できないようです。もう一度「始める」を押してください。", Details: "エラーをコピー",
 	Steps: [5]string{"おすすめ", "チャットアプリ", "AI", "チャット", "当番開始"},
 	Which: "どのアプリでチャットしますか？", WhichSub: "1 つ接続すれば始められます。あとから設定で追加できます。接続してもすぐには返信しません。先にチャットを選びます。",
-	Browser: "Lark の接続では、公式ページで 2 回同意します。ブラウザーでも、コードの読み取りでもできます。会社によっては、新しいアプリに管理者の承認が必要です。", Install: "入れてログイン",
-	Risk:    "WeChat には wechat-use と専用の WeChat が別に必要です。Telegram で有効化コードを申請し、人による審査に 1〜24 時間かかります。Apple シリコンの Mac だけで使えます。Tencent のツールではなく、専用の WeChat は署名し直されます。報道によると、WeChat は 12 月 3 日の公告で自動返信と複数起動を不正ツールに挙げました。どちらにも当たるため、アカウントが処分されるおそれがあります。大切なアカウントでは使わないでください。下書きを自分で送れば危険は減りますが、なくなりません。責任は自分で負うことになります。",
+	Install: "入れてログイン", Needs: "先に用意するもの：Apple シリコンの Mac と Telegram のアカウント。有効化コードは Telegram で申請します。チャンネル t.me/wechatuse をフォローしてから、@WechatCliBot にメッセージを送ってください。人が審査し、1〜24 時間かかります。wechat-use と専用の WeChat を入れますが、普段の WeChat には触れません。macOS が Apple の開発者ツールのインストールを求めたら、終わってからもう一度クリックしてください。",
+	Risk:    "Tencent のツールではなく、専用の WeChat は署名し直されます。報道によると、WeChat は 12 月 3 日の公告で自動返信と複数起動を不正ツールに挙げました。どちらにも当たるため、アカウントが処分されるおそれがあります。大切なアカウントでは使わないでください。下書きを自分で送れば危険は減りますが、なくなりません。責任は自分で負うことになります。",
 	RiskYes: "リスクを理解し、自分のアカウントで試します",
 	AI:      "返信を書く AI", AISub: "すでにお使いの AI を使い、利用枠もそちらのものです。あとから設定で変えられます。", AISafe: "返信を書くとき、AI に渡るのはそのチャットの必要な内容だけです。ファイル、ターミナル、ネットワークは使えません。",
 	Chats: "最初にどのチャットを任せますか？", ChatsSub: "選ばないチャットは今までどおり、返信するのは自分だけです。いつでも増減できます。",
@@ -87,9 +102,12 @@ var firstJa = First{
 	Speak: "自分で返すときは、そのまま書くだけ", SpeakSub: "チャットに一言書くと、式神は 5 分間手を引きます。「一時停止」でずっと自分のものになります",
 	Asleep: "Mac のスリープ中は当番も休みます", AsleepSub: "ふたを閉じるかネットワークが切れると止まり、復帰後に続きを確認します",
 	Icon: "アイコンは画面の右上にあります", IconSub: "そこからすべて一時停止したり、このウィンドウを開いたりできます",
-	Here: "Mac から離れると通知は届きません", HereSub: "判断が必要なことは、戻るまで残ります。Lark を接続すると、離席中は Lark に届きます",
+	Here: "Mac から離れているときは、自分とのチャットに通知します", HereSub: "チャットを任せると、判断が必要なことと問題をそこに送ります。判断が必要なことはアプリにも残り、戻ってから答えられます", HereWeChat: "チャットを任せると、判断が必要なことと問題をファイル転送に送ります。スマホが鳴らないことがあり、WeChat がログアウトしている間は送れません。判断が必要なことはアプリに残るので、戻ってから答えてください",
+	Meanwhile: "WeChat がつながる前でも「次へ」で進み、先に AI を選べます。", Waits: "WeChat はまだつながっていません。有効化コードが届いたら、「設定」の「チャットアプリ」で WeChat の設定を続け、「チャット」で相手を選んでください。", NotYet: "あとは WeChat の接続だけです",
 	Back: "戻る", Next: "次へ", Skip: "スキップ", Later: "あとで", Finish: "完了", Open: "概要を開く",
-	AskTrial: "今は試し書き中です。新着には下書きを見せるだけで、送信しません。",
+	AskTrial:     "今は試し書き中です。新着には下書きを見せるだけで、送信しません。",
+	WeChatGroup:  "グループでは、@ であなたに呼びかけた人や、あなたに返信した人に答えます。ほかの発言は、答える価値があるものだけに返信します。初期設定では 1 時間に最大 10 件です。",
+	WeChatLimits: "画像、音声、送金には返信せず、あなたに任せます。専用の WeChat のウィンドウが最前面にある間は送信できません。別のウィンドウに切り替えると送り、30 分を過ぎると送信をやめて知らせます。",
 }
 
 var firstEs = First{
@@ -101,8 +119,8 @@ var firstEs = First{
 	Failed: "No se pudo instalar", FailedSub: "Seguramente se cortó la red o no se llega a GitHub. Pulsa Empezar otra vez.", Details: "Copiar el error",
 	Steps: [5]string{"Extras", "App de chat", "IA", "Chats", "De guardia"},
 	Which: "¿Dónde chateas?", WhichSub: "Con una basta para empezar; las demás se añaden en los ajustes. Al conectarla aún no responde a nadie: antes eliges los chats.",
-	Browser: "Para conectar Lark aceptas dos veces en sus páginas, en el navegador o escaneando un código. En algunas empresas un administrador debe aprobar la app nueva.", Install: "Instalar y entrar",
-	Risk:    "WeChat necesita wechat-use, otro WeChat aparte y un código de activación que se pide en Telegram y una persona aprueba en 1 a 24 horas. Solo funciona en Mac con Apple silicon. No es una herramienta de Tencent y ese WeChat se vuelve a firmar. Según la prensa, WeChat anunció el 3 de diciembre que las respuestas automáticas y tener varios WeChat abiertos cuentan como herramientas prohibidas. Aquí se dan ambas cosas y la cuenta puede recibir una sanción: no uses una que te importe. Enviar tú los borradores reduce el riesgo, pero no lo elimina. El riesgo es tuyo.",
+	Install: "Instalar y entrar", Needs: "Ten preparado un Mac con Apple silicon y una cuenta de Telegram. El código de activación se pide en Telegram: sigue el canal t.me/wechatuse y escribe a @WechatCliBot. Lo aprueba una persona en 1 a 24 horas. Se instalan wechat-use y otro WeChat, sin tocar el tuyo de siempre. Si macOS ofrece instalar las herramientas de desarrollo de Apple, espera a que termine y vuelve a pulsar.",
+	Risk:    "No es una herramienta de Tencent y ese WeChat se vuelve a firmar. Según la prensa, WeChat anunció el 3 de diciembre que las respuestas automáticas y tener varios WeChat abiertos cuentan como herramientas prohibidas. Aquí se dan ambas cosas y la cuenta puede recibir una sanción: no uses una que te importe. Enviar tú los borradores reduce el riesgo, pero no lo elimina. El riesgo es tuyo.",
 	RiskYes: "Conozco el riesgo y lo pruebo con mi propia cuenta",
 	AI:      "¿Quién redacta las respuestas?", AISub: "Una IA que ya tengas, con tu propia cuota. Puedes cambiarla en los ajustes.", AISafe: "Para redactar, la IA recibe solo lo necesario de ese chat. No puede usar tus archivos, la terminal ni la red.",
 	Chats: "¿Qué chats le dejas primero?", ChatsSub: "Los demás siguen igual y solo respondes tú. Añade o quita cuando quieras.",
@@ -111,7 +129,10 @@ var firstEs = First{
 	Speak: "Para responder tú, solo escribe", SpeakSub: "Tras un mensaje tuyo, Shikigami deja ese chat cinco minutos. Con Pausar queda en tus manos",
 	Asleep: "Con el Mac en reposo no hay guardia", AsleepSub: "Se para con la tapa cerrada o sin red, y al volver se pone al día",
 	Icon: "El icono está arriba a la derecha", IconSub: "Páusalo todo desde ahí o abre esta ventana",
-	Here: "Lejos de este Mac no llegan avisos", HereSub: "Lo que debes decidir te espera. Con Lark conectado, te llega allí",
+	Here: "Lejos de este Mac, los avisos van a tu chat contigo mismo", HereSub: "Cuando cubra algún chat, las decisiones y los fallos se envían allí. Lo que debes decidir también se queda en la app hasta que respondas", HereWeChat: "Cuando cubra algún chat, las decisiones y los fallos se envían a la transferencia de archivos. Puede que el móvil no suene, y nada sale si WeChat está sin sesión. Lo que debes decidir se queda en la app hasta que respondas allí",
+	Meanwhile: "Puedes pulsar Siguiente antes de que WeChat se conecte y elegir la IA mientras tanto.", Waits: "WeChat aún no está conectado. Cuando tengas el código de activación, sigue con WeChat en Ajustes, Apps de chat, y luego elige personas en Chats.", NotYet: "Falta conectar WeChat",
 	Back: "Atrás", Next: "Siguiente", Skip: "Omitir", Later: "Más tarde", Finish: "Terminar", Open: "Abrir el resumen",
-	AskTrial: "Estás en prueba: ante un mensaje nuevo solo te enseña un borrador y no envía nada.",
+	AskTrial:     "Estás en prueba: ante un mensaje nuevo solo te enseña un borrador y no envía nada.",
+	WeChatGroup:  "En un grupo responde cuando alguien te menciona con @ o te contesta. Del resto solo atiende lo que merece respuesta, por defecto con 10 mensajes por hora como máximo.",
+	WeChatLimits: "Las imágenes, los audios y las transferencias te los deja a ti. No puede enviar mientras la ventana del otro WeChat está delante: la respuesta espera a que cambies de ventana, y a los 30 minutos se descarta y se te avisa.",
 }

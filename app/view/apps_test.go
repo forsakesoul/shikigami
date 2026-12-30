@@ -171,6 +171,7 @@ func TestWeChatRow(t *testing.T) {
 		{desk.Connection{State: "unclear"}, w.WeChatUnset, w.SetUp + " " + name},
 		{desk.Connection{Connected: true, State: "trouble", How: "It broke"}, "It broke", w.SetUp + " " + name},
 		{desk.Connection{State: "ready"}, w.Almost, ""},
+		{desk.Connection{State: "unfit"}, w.Unfit, ""},
 	} {
 		x.c.App = desk.WeChat
 		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{s.Apps[0], x.c} })
@@ -178,6 +179,13 @@ func TestWeChatRow(t *testing.T) {
 		b.has(x.text)
 		if b.tt.HasText("a command") {
 			t.Errorf("%+v shows a command", x.c)
+		}
+		if x.c.State == "unfit" {
+			for _, no := range []string{b.m.T.First.Install, w.SetUp, w.Again, w.See} {
+				if _, ok := b.tt.AccessNamed(no + " " + name); ok {
+					t.Errorf("offers %q where it cannot work", no)
+				}
+			}
 		}
 		if x.button != "" {
 			if at, ok := b.tt.AccessNamed(x.button); !ok || at.Disabled {

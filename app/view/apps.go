@@ -41,6 +41,15 @@ var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, d
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
 
+// weChatWaits tells that its setting up began and nothing else is connected. A
+// person approves the activation code, which can take a day.
+func (m *Model) weChatWaits() bool {
+	x := m.snap.Get()
+	return x.NoApp() && slices.ContainsFunc(x.Apps, func(c desk.Connection) bool {
+		return c.App == desk.WeChat && (c.State == "unclear" || c.State == "signin" || c.State == "ready")
+	})
+}
+
 // appless tells that there is no chat app to learn from. Any one will do.
 func (m *Model) appless() bool { return m.noLark() && len(m.learnApps()) == 0 }
 
@@ -84,7 +93,7 @@ type risk struct{ asked, known *ui.Signal[bool] }
 
 func newRisk() *risk { return &risk{asked: ui.NewSignal(false), known: ui.NewSignal(false)} }
 
-// askRisk tells it under the row of WeChat, once somebody asked for that.
+// askRisk tells it, and what has to be there first, under the row of WeChat, once somebody asked for that.
 func (m *Model) askRisk(r *risk) {
 	missing := func() bool {
 		c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.WeChat })
@@ -92,6 +101,7 @@ func (m *Model) askRisk(r *risk) {
 	}
 	ui.Show(func() bool { return r.asked.Get() && missing() }, func() {
 		ui.Column().Style(s.Padding(0, 16, 14, 16), s.Gap(10)).Children(func() {
+			hint(icons.Info, toneQuiet, m.T.First.Needs)
 			hint(icons.CircleAlert, toneWait, m.T.First.Risk)
 			ui.Row().Style(s.Padding(0, 4)).Children(func() { ui.Checkbox(r.known, m.T.First.RiskYes) })
 		})
@@ -139,6 +149,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 	about := func() string {
 		c, x := now(), m.snap.Get()
 		switch {
+		case c.State == "unfit":
+			return t.Unfit
 		case app == desk.WeChat && c.State == "signin":
 			return t.WeChatShut
 		case c.Connected && c.State == "signin":
@@ -193,10 +205,14 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				return "trouble"
 			} else if c.Connected {
 				return "on"
+			} else if c.State == "unfit" {
+				return "unfit"
 			}
 			return ""
 		}, func(k string) {
 			switch k {
+			case "unfit":
+				glyph(icons.Info, toneQuiet, 32)
 			case "trouble":
 				glyph(icons.CircleAlert, toneWait, 32)
 			case "on":
@@ -211,6 +227,9 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		})
 		ui.DynamicOn(func() string {
 			c := now()
+			if c.State == "unfit" {
+				return "" // nothing to press helps
+			}
 			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
 				switch {
 				case app == desk.Lark && !c.Connected && c.State == "ready":
