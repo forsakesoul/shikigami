@@ -110,7 +110,7 @@ const all = (desk: Desk): Followup[] => (desk.db.query("select v from local wher
 const open = (f: Followup) => f.state !== "done";
 /** Chats in which one is due or waits for an answer. Their app has to be reachable, whether or not anybody is covered there. */
 export const pressing = (desk: Desk, at = Date.now()): string[] => all(desk).filter((f) => open(f) && (f.state !== "set" || f.due <= at)).map((f) => f.chat);
-const PREFIX: Record<ChatApp, string> = { lark: "", wechat: "w", dingtalk: "d", slack: "s" };
+const PREFIX: Record<ChatApp, string> = { lark: "", wechat: "w", dingtalk: "d", slack: "s", telegram: "t" };
 /** Its number, as the user writes it. Every app counts for itself. */
 const numbered = (desk: Desk, f: Pick<Followup, "id">): string => PREFIX[desk.app] + f.id;
 class Changed extends Error {}

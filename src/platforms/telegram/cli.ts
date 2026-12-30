@@ -3,20 +3,22 @@ import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { outgoing } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
-import { WAKE_SPEC, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import type { Goes } from "../oncall-gate.ts";
+import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { TELEGRAM_CHAT, TELEGRAM_CHAT_RE, splitTelegramId, telegramId, telegramJson, type TelegramRow } from "./chat.ts";
-import { closeTelegram, telegramLogin, telegramRunner, telegramSessionPath } from "./gramjs.ts";
+import { closeTelegram, telegramRunner, telegramSessionPath } from "./gramjs.ts";
 
 export const TELEGRAM_SPEC = WAKE_SPEC;
 
 const names = {
   id: "telegram", name: { en: "Telegram", zh: "Telegram", ja: "Telegram", es: "Telegram" }, cli: "telegram.json",
-  install: { en: "sign in once with shikigami telegram login, in a terminal of your own (docs/platforms.md, \"Telegram\")",
-    zh: "先在你自己的终端里运行一次 shikigami telegram login 登录，见 docs/platforms.zh-CN.md 的 Telegram 一节",
-    ja: "自分のターミナルで一度 shikigami telegram login を実行してログインしてください。docs/platforms.md の Telegram を参照",
-    es: "inicia sesión una vez con shikigami telegram login en tu propia terminal; ver Telegram en docs/platforms.md" },
-  login: { en: "shikigami telegram login", zh: "shikigami telegram login", ja: "shikigami telegram login", es: "shikigami telegram login" },
+  install: { en: "sign in once with shikigami telegram connect, in a terminal of your own (docs/platforms.md, \"Telegram\")",
+    zh: "先在你自己的终端里运行一次 shikigami telegram connect 登录，见 docs/platforms.zh-CN.md 的 Telegram 一节",
+    ja: "自分のターミナルで一度 shikigami telegram connect を実行してログインしてください。docs/platforms.md の Telegram を参照",
+    es: "inicia sesión una vez con shikigami telegram connect en tu propia terminal; ver Telegram en docs/platforms.md" },
+  login: { en: "shikigami telegram connect", zh: "shikigami telegram connect", ja: "shikigami telegram connect", es: "shikigami telegram connect" },
   idHint: { en: "a Telegram message id: <chat>/<id>, e.g. -1001234567890/42", zh: " Telegram 消息号（<chat>/<id>，例如 -1001234567890/42）", ja: "Telegram のメッセージ ID（<chat>/<id>、例: -1001234567890/42）", es: "un identificador de mensaje de Telegram (<chat>/<id>, p. ej. -1001234567890/42)" },
   passThrough: "--chat <id|@username> --text <text>  (reply: --reply-to <chat>/<id> --text <text>)",
 };
@@ -39,6 +41,15 @@ export function sendFlags(args: string[], T = sendMessages(detectLang())): { ok:
     i++;
   }
   return { ok: true, flags, dryRun };
+}
+
+/** Where a send or a reply goes, without sending. A direct chat has the id of the person. */
+export async function goes(run: CliRun, kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const parsed = sendFlags([...args]), flags = parsed.ok ? parsed.flags : new Map<string, string>(), text = flags.get("text") ?? "";
+  let chat = kind === "reply" ? splitTelegramId(flags.get("reply-to") ?? "")?.chat : flags.get("chat");
+  if (chat?.startsWith("@")) { const r = telegramJson(await run(["info", chat])); chat = r.ok && typeof r.value.id === "string" ? r.value.id : undefined; }
+  if (chat === undefined || !TELEGRAM_CHAT_RE.test(chat)) return { text };
+  return { chat, ...(chat.startsWith("-") ? {} : { person: chat }), text };
 }
 
 /** Send as you; reply quotes the message. No retry: a timeout may have sent it. */
@@ -77,7 +88,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   if (row === undefined || !Number.isInteger(row.id) || !TELEGRAM_CHAT_RE.test(sentChat)) return fail(T.noId("Telegram"), 1);
   const id = telegramId(sentChat, row.id);
   console.log(JSON.stringify({ ok: true, chat: sentChat, message_id: row.id, id, reply_to: replyTo }));
-  return { id, chat: sentChat, as: "user", position: row.id, thread: null };
+  return { id, chat: sentChat, as: "user", position: row.id, thread: null, ...(sentChat.startsWith("-") ? {} : { direct: true as const }) };
 }
 
 export function telegramWake(lang: Locale): WakeCli {
@@ -87,13 +98,18 @@ export function telegramWake(lang: Locale): WakeCli {
     binary: (env) => telegramSessionPath(env),
     runner: (path) => telegramRunner(path),
     selfIds,
+    ...closedSessions("telegram", lang),
+    sent: async (sent, env) => (await import("../oncall-gate.ts")).sessionSent("telegram", sent, env),
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: TELEGRAM_CHAT, lang, me: async () => { const { user } = await selfIds(c.run); return user ? [user] : []; } }, env),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }
 
 export async function cmdTelegram(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   try {
-    if (parsed.positional[0] === "login") return await telegramLogin(env, parsed.flags, lang);
+    const op = parsed.positional[0] ?? "";
+    if (["connect", "login", "disconnect", "read"].includes(op)) return await (await import("./setup.ts")).telegramSetup(parsed.positional, parsed.flags, lang, env);
+    if (op === "oncall" && parsed.flags.size === 0) return await (await import("../oncall-telegram.ts")).telegramOncall(parsed.positional.slice(1), (explicit) => { const cli = telegramWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
     return await wakeCommand(telegramWake(lang), parsed, env);
   } finally {
     await closeTelegram();

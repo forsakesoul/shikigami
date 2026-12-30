@@ -7,6 +7,7 @@ import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
+import { TelegramApi, TelegramDesk } from "../src/platforms/oncall-telegram.ts";
 import type { TalkDesk } from "../src/platforms/oncall-side.ts";
 import { background, dutiesBeside, forget, know } from "../src/platforms/lark/know.ts";
 import { Ledger } from "../src/daily.ts";
@@ -32,6 +33,11 @@ const MAKE = {
     asked.push(args.find((a) => a.startsWith("channel="))!.slice(8));
     return ok({ ok: true, has_more: false, messages: lines().map((l, i) => ({ type: "message", ts: (l.at / 1000).toFixed(3) + String(i).padStart(3, "0"), user: l.mine ? "U0ME00001" : "U0LIN0001", text: l.text })) });
   }, () => ({ team: "T01", user: "U0ME00001", print: "p" }) as never), join(tempDir("study-"), "slack")) },
+  telegram: { owner: "700000009", peer: "700000001", chat: "700000001", make: () => new TelegramDesk(new TelegramApi(async (args) => {
+    if (args[0] !== "latest" && args[0] !== "between") return ok({ chats: [] });
+    asked.push(args[1]!);
+    return ok({ messages: lines().map((l, i) => ({ id: 1000 - i, date: Math.floor(l.at / 1000), text: l.text, out: l.mine, sender: l.mine ? { id: "700000009", name: "Me" } : { id: "700000001", name: "Lin" }, reply_to: null, service: false })) });
+  }, () => ({ user: "700000009", print: "p" })), join(tempDir("study-"), "telegram")) },
 };
 beforeEach(() => {
   asked = []; prompts = [];
@@ -46,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => { main.db.close(); side.db.close(); });
 
-for (const app of ["dingtalk", "slack"] as const) {
+for (const app of ["dingtalk", "slack", "telegram"] as const) {
   const { owner, peer, chat, make } = MAKE[app], key = app + ":" + peer, target = { scope: "person" as const, chat, peer, name: "Lin", since: 0 };
   const start = () => { side = make(); side.main = main; main.others.push(side); side.set("plan", { owner, epoch: "e", allSince: 0, targets: {}, excluded: [] }); };
   test(app + ": nobody is read before the user names them; then their chat teaches how the user writes to them", async () => {
@@ -109,7 +115,8 @@ for (const app of ["dingtalk", "slack"] as const) {
     side.wake = () => ({ watches: [{ id: "m1", chat, owner: "claude-1a2b3c4d", created: now - 3_600_000, expires: now + 3_600_000, as: "user", p2p: true }] }) as never;
     expect(await deps.sent(now - DAY, now, signal)).toMatchObject([{ app, chat, name: "Lin", agent: true }]);
     const day = (await deps.gather(now - 3_600_000, now, signal))!;
-    expect(day.open).toMatchObject([{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
+    // Telegram counts as private life, as WeChat does: what is open there is not listed.
+    expect(day.open).toMatchObject(app === "telegram" ? [] : [{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
   });
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();

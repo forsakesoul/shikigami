@@ -114,7 +114,7 @@ shikigami runs
 
 普通会话收到提醒后，式神会提示它在起草和发送前看最近的对话。中文用 stop-slop-zh。如果你在 `~/.config/stop-slop-zh/chat-style.md` 写了自己的习惯，会话能读到这个文件时才用得上。只写你愿意让模型看到的偏好。提醒里不带文件内容，隔离的执行进程默认也读不到你个人目录里的文件。值班写中文草稿时由式神读这个文件，把前 4000 字左右放进提示词。
 
-想让回复更像你，可以让会话学你亲手打的消息。`shikigami lark style samples <群ID> --direct --days 30` 只读你点名的群和最近的私聊，把对方的话和你的回复配成对，剔除 AI 代发和明显像 AI 写的内容。交给 stop-slop-zh 学习后，你确认过的习惯才会写进 `chat-style.md`。`style stats` 只给数字，可以看你给 AI 补话的比例有没有下降。微信、钉钉和 Slack 用 `shikigami wechat|dingtalk|slack oncall style samples --direct`，只读你在「人脉」里点名学习的和交给值班的私聊。说明见[飞书消息跟进](lark.md#learning-how-you-write)。
+想让回复更像你，可以让会话学你亲手打的消息。`shikigami lark style samples <群ID> --direct --days 30` 只读你点名的群和最近的私聊，把对方的话和你的回复配成对，剔除 AI 代发和明显像 AI 写的内容。交给 stop-slop-zh 学习后，你确认过的习惯才会写进 `chat-style.md`。`style stats` 只给数字，可以看你给 AI 补话的比例有没有下降。微信、钉钉、Slack 和 Telegram 用 `shikigami wechat|dingtalk|slack|telegram oncall style samples --direct`，只读你在「人脉」里点名学习的和交给值班的私聊。说明见[飞书消息跟进](lark.md#learning-how-you-write)。
 
 ### 用 Skill 决定语气
 

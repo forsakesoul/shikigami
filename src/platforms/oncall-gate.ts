@@ -22,6 +22,7 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   wechat: async () => (await import("./wechat/cli.ts")).goes,
   dingtalk: async () => (await import("./dingtalk/cli.ts")).goes,
   slack: async () => (await import("./slack/cli.ts")).goes,
+  telegram: async () => (await import("./telegram/cli.ts")).goes,
 };
 
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; away: (name: string, until: string, keep: string) => string }> = {

@@ -27,6 +27,8 @@ export interface TelegramRow {
   reply_to: number | null;
   /** A service message (joined, pinned, title changed…). */
   service: boolean;
+  /** image, audio, media, file, sticker or other: there is more than the text. */
+  media?: string;
 }
 
 export const telegramId = (chat: string, id: number | string) => chat + "/" + id;
@@ -36,7 +38,7 @@ export function splitTelegramId(id: string): { chat: string; id: number } | null
   return { chat, id: Number(n) };
 }
 
-/** A person has to fix these: sign in again (shikigami telegram login). */
+/** A person has to fix these: sign in again (shikigami telegram connect). */
 const AUTH = /^(not_authed|session_invalid|AUTH_KEY_UNREGISTERED|AUTH_KEY_INVALID|AUTH_KEY_DUPLICATED|AUTH_KEY_PERM_EMPTY|SESSION_REVOKED|SESSION_EXPIRED|SESSION_PASSWORD_NEEDED|USER_DEACTIVATED|USER_DEACTIVATED_BAN|API_ID_INVALID|API_ID_PUBLISHED_FLOOD|PHONE_NUMBER_BANNED)$/;
 
 type Json = Record<string, unknown>;
@@ -55,7 +57,7 @@ export function telegramJson(result: CliResult): ChatResult<Json> {
   return { ok: false, error };
 }
 
-function rows(value: Json): TelegramRow[] {
+export function rowsOf(value: Json): TelegramRow[] {
   return Array.isArray(value.messages) ? value.messages.filter((m): m is TelegramRow => isObject(m) && Number.isInteger(m.id) && (m.id as number) > 0) : [];
 }
 
@@ -89,7 +91,7 @@ export function telegramChatSource(run: CliRun): ChatSource {
       for (const [chat, list] of byChat) {
         const r = telegramJson(await run(["get", chat, ...list.map(String)]));
         if (!r.ok) return r;
-        found.push(...rows(r.value).map((row) => toTelegramMessage(row, chat)));
+        found.push(...rowsOf(r.value).map((row) => toTelegramMessage(row, chat)));
       }
       return { ok: true, value: found };
     },
@@ -102,7 +104,7 @@ export function telegramChatSource(run: CliRun): ChatSource {
       const since = Math.max(0, Math.floor(Date.parse(start) / 1000));
       const r = telegramJson(await run(["history", chat, String(since), String(LIMIT)]));
       if (!r.ok) return r;
-      const messages = rows(r.value).map((row) => toTelegramMessage(row, chat)).sort((a, b) => Number(a.message_position) - Number(b.message_position));
+      const messages = rowsOf(r.value).map((row) => toTelegramMessage(row, chat)).sort((a, b) => Number(a.message_position) - Number(b.message_position));
       return { ok: true, value: { messages, hasMore: r.value.more === true } };
     },
     // Replies are quotes in the chat itself (reply_to), so there is no separate thread to read.

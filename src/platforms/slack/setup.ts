@@ -1,5 +1,6 @@
 // `shikigami slack connect | disconnect | read`: what a person or a session does with Slack besides messages and on-call.
 import type { Locale } from "../../i18n.ts";
+import { hidden } from "../hidden.ts";
 import { SLACK_CHAT_RE, slackChatSource, slackRunner, slackTokenPath } from "./chat.ts";
 import { APPS_PAGE, connectSlack, disconnectSlack, manifestLink, sayProblem } from "./connect.ts";
 
@@ -38,26 +39,6 @@ const words: Record<Locale, Words> = {
     page: "La app de Slack y su App-Level Token se borran aquí: " + APPS_PAGE, stopped: "Ya no se cubre a nadie en Slack.", usage: "uso: shikigami slack connect | connect channels | connect link [channels] | connect user | connect app | disconnect | read <chat>", signin: "Slack no está conectado: shikigami slack connect",
   },
 };
-
-/** One line that is not shown. */
-function hidden(ask: string): Promise<string> {
-  process.stderr.write(ask);
-  const { stdin } = process;
-  stdin.setRawMode(true);
-  stdin.resume();
-  return new Promise((done, stop) => {
-    let line = "";
-    const end = () => { stdin.setRawMode(false); stdin.pause(); stdin.off("data", on); process.stderr.write("\n"); };
-    const on = (d: Buffer) => {
-      for (const c of d.toString("utf8").replace(/\x1b\[20[01]~/g, "")) {
-        if (c === "\r" || c === "\n") { end(); return done(line); }
-        if (c === "\x03") { end(); return stop(Error("cancelled")); }
-        line = c === "\x7f" || c === "\b" ? line.slice(0, -1) : line + c;
-      }
-    };
-    stdin.on("data", on);
-  });
-}
 
 /** connect [user|app|channels]: the token comes through standard input. The answer is for a program with user or app, else for a person. */
 export async function slackSetup(args: string[], lang: Locale, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, input?: () => Promise<string>): Promise<void> {
