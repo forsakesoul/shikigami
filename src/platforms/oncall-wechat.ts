@@ -38,7 +38,7 @@ import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
-import { accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
+import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
@@ -369,6 +369,17 @@ export class WechatApi implements DeskApi {
 /** A text without what WeChat may change about it. */
 const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")));
 
+// Read only the foreground bundle. setup --json cannot select a second account.
+function frontBundle(): string | undefined {
+  if (process.platform !== "darwin") return;
+  const read = (...args: string[]) => Bun.spawnSync(["/usr/bin/lsappinfo", ...args], { timeout: 1000, stderr: "ignore" }).stdout.toString();
+  try {
+    const front = read("front").trim();
+    if (!front.startsWith("ASN:")) return;
+    return /bundleID="([^"]+)"/i.exec(read("info", "-only", "bundleID", front))?.[1];
+  } catch { return; } // wechat-use retains its own foreground guard
+}
+
 export class WechatDesk extends Desk {
   override app = "wechat" as const;
   constructor(public override api: WechatApi, dir = join(home(), api.account ? "wechat~" + api.account : "wechat")) {
@@ -384,6 +395,38 @@ export class WechatDesk extends Desk {
     const me = this.acct ? list.find((a) => a.id === this.acct) ?? { id: this.acct, alias: "" } : first;
     if (!this.acct) this.api.pin = first?.id ?? "";
     this.label = me ? title(me) : "";
+    this.bundle = list.find(a => a.id === me?.id)?.bundle ?? (this.acct ? undefined : ORIGINAL);
+  }
+  bundle: string | undefined = ORIGINAL;
+  front = frontBundle;
+  waitForWindow = () => Bun.sleep(2000);
+
+  // Wait before the first send, outside the quota transaction. No replay of a request.
+  async waitBeforeSay(chat: string) {
+    const bundle = this.bundle;
+    if (!bundle || this.front() !== bundle) return;
+    const session = this.get("session:" + chat), plan = this.plan();
+    const target = plan?.targets[chat] ?? this.rooms().find(r => r.target.chat === chat)?.target;
+    if (!session || !target || !plan || !this.available(plan, target) || this.trial())
+      throw new NotSent("Not sent. Check that this WeChat session still covers the chat");
+    this.api.owner = plan.owner;
+    const snapshot = async () => {
+      const messages = await this.api.past(chat, 5);
+      if (!messages[0]?.message_id) throw new NotSent("Not sent. Could not verify the latest WeChat message");
+      return JSON.stringify(messages.map(m => [m.message_id, m.sender?.id, m.content, m.deleted]));
+    };
+    const before = await snapshot();
+    for (let i = 0; i < 15; i++) {
+      await this.waitForWindow();
+      const front = this.front();
+      if (!front || front === bundle) continue;
+      if (before !== await snapshot()) throw new NotSent("Not sent. WeChat conversation changed while waiting. Read it again");
+      if (this.plan()?.owner !== plan.owner || !this.available(plan, target) || this.trial() ||
+          JSON.stringify(session) !== JSON.stringify(this.get("session:" + chat)))
+        throw new NotSent("Not sent. WeChat coverage or session changed while waiting");
+      return;
+    }
+    throw new NotSent("Not sent. Switch away from the dedicated WeChat window and check the chat before sending (wechat_in_foreground)");
   }
   readonly hears = false;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
@@ -548,7 +591,7 @@ export function wechatDesks(env: NodeJS.ProcessEnv = process.env): WechatDesk[] 
   const one = new WechatDesk(new WechatApi(bin));
   let list: Account[] = [];
   try { list = signedIn(invoke(bin, ["accounts", "--json"])); } catch { /* looked at again while it runs */ }
-  if (list.length < 2) return [one];
+  if (list.length < 2) { one.bundle = list[0]?.bundle ?? ORIGINAL; return [one]; }
   const first = firstOf(list, one.plan()?.owner);
   one.named(list, first);
   return [one, ...beside(one, list, first, bin)];
@@ -612,6 +655,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "say") {
     const agreed = rest[2] === "--agreed";
     if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
+    await desk.waitBeforeSay(rest[0]!);
     return say(desk, rest[0]!, rest[1]!, agreed);
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
