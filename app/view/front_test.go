@@ -40,11 +40,11 @@ func TestFront(t *testing.T) {
 	if of("fi1").State != "open" {
 		t.Fatal("it was sent")
 	}
-	b.click(w.Send + " Karl")
+	b.click(w.Send + " Owen")
 	if x := of("fi1"); x.State != "sent" || x.Said != "🤖 Which version do you have?" {
 		t.Errorf("sent %+v", x)
 	}
-	b.click(w.Back + " Karl")
+	b.click(w.Back + " Owen")
 	b.has(w.TakenBack)
 	b.click(w.Done + " Mara")
 	if of("fi2").ID != "" {

@@ -49,6 +49,69 @@
   <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
 </section>
 
+<section id="memory" data-high class="act" data-shape="book" data-day="2" data-time="09:30" data-x="0.5" data-y="0.06" data-size="0.92">
+  <div class="col">
+    <h2>{{memH}}</h2>
+    <p class="lead">{{memP}}</p>
+    <div class="says" role="group" data-count="pictures" aria-label="{{tabs}}">{{#memTabs}}<small hidden>{{made}}</small></div>
+    <div class="panels">
+      <div class="chat while">
+        <p class="bar"><b>{{memBar}}</b><span>{{trial}} · {{note}}</span></p>
+        <p class="said"><span>{{memAsk}}</span></p>
+        <p class="found">{{memSaid}}</p>
+        <dl class="same">{{#mem}}</dl>
+      </div>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/memory.{{lang2}}.phone.webp" width="387" height="440"><img src="{{root}}assets/memory.{{lang2}}.webp" width="587" height="440" loading="lazy" alt="{{memAlt}}"></picture>
+    </div>
+    <p class="small">{{memSmall}}</p>
+  </div>
+</section>
+
+<section id="front" data-high class="act" data-shape="dolls" data-day="2" data-time="11:20" data-x="0.5" data-y="0.06" data-size="0.92">
+  <div class="col">
+    <h2>{{frontH}}</h2>
+    <p class="lead">{{frontP}}</p>
+    <div class="says" role="group" data-count="pictures" aria-label="{{tabs}}">{{#frontTabs}}<small hidden>{{made}}</small></div>
+    <div class="panels">
+      <div class="chat while">
+        <p class="bar"><b>{{frontBar}}</b><span>{{trial}} · {{note}}</span></p>
+        <ul>{{#front}}</ul>
+      </div>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/front.{{lang2}}.phone.webp" width="387" height="440"><img src="{{root}}assets/front.{{lang2}}.webp" width="587" height="440" loading="lazy" alt="{{frontAlt}}"></picture>
+    </div>
+    <p class="small">{{frontSmall}}</p>
+  </div>
+</section>
+
+<section id="mail" data-high class="act" data-shape="plane" data-day="2" data-time="14:10" data-x="0.5" data-y="0.06" data-size="0.92">
+  <div class="col">
+    <h2>{{mailH}}</h2>
+    <p class="lead">{{mailP}}</p>
+    <div class="says" role="group" data-count="pictures" aria-label="{{tabs}}">{{#mailTabs}}<small hidden>{{made}}</small></div>
+    <div class="panels">
+      <div class="chat while">
+        <p class="bar"><b>{{mailBar}}</b><span>{{trial}} · {{note}}</span></p>
+        <ul>{{#mail}}</ul>
+      </div>
+      <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/todos.{{lang2}}.phone.webp" width="387" height="440"><img src="{{root}}assets/todos.{{lang2}}.webp" width="587" height="440" loading="lazy" alt="{{mailAlt}}"></picture>
+    </div>
+    <p class="small">{{mailSmall}}</p>
+  </div>
+</section>
+
+<section id="less" data-high class="act" data-shape="pause" data-day="0" data-time="16:30" data-x="0.5" data-y="0.05" data-size="0.92">
+  <div class="col">
+    <h2>{{lessH}}</h2>
+    <p class="lead">{{lessP}}</p>
+    <div class="chat while">
+      <p class="bar"><b>{{lessBar}}</b><span>{{note}}</span></p>
+      <ul>{{#lessRows}}</ul>
+    </div>
+    <dl>{{#less}}</dl>
+    <p class="small">{{lessSmall}}</p>
+  </div>
+</section>
+
 <section id="cover" class="act" data-shape="plane" data-day="0" data-time="18:42" data-x="0.48" data-y="0.12" data-size="0.92">
   <div class="col">
     <h2>{{coverH}}</h2>
@@ -97,13 +160,6 @@
       <div class="ios" aria-hidden="true"><div class="dyn"><img src="{{root}}assets/fox.webp" width="26" height="26" alt=""><time>08:30</time><b data-wait>{{isleWait}}</b><span data-names>{{isleNames}}</span></div></div>
     </div>
     <p class="small">{{askSmall}}</p>
-  </div>
-</section>
-
-<section id="hold" class="act" data-shape="pause" data-day="2" data-time="09:10" data-x="0.5" data-y="0.05" data-size="0.92">
-  <div class="col">
-    <h2>{{holdH}}</h2>
-    <dl>{{#hold}}</dl>
   </div>
 </section>
 
@@ -174,13 +230,6 @@
       <picture class="off"><source media="(max-width: 820px)" srcset="{{root}}assets/away.{{lang2}}.phone.webp" width="387" height="400"><img src="{{root}}assets/away.{{lang2}}.webp" width="587" height="400" loading="lazy" alt="{{leaveAlt}}"></picture>
     </div>
     <p class="small">{{leaveSmall}}</p>
-  </div>
-</section>
-
-<section id="dawn" class="act" data-shape="plane" data-day="2" data-time="08:30" data-x="0.44" data-y="0.06" data-size="1">
-  <div class="col">
-    <h2>{{dawnH}}</h2>
-    <p class="lead">{{dawnP}}</p>
   </div>
 </section>
 
