@@ -524,6 +524,8 @@ Agents can read the list with `shikigami oncall trusted` (or `shikigami wechat o
 
 ## WeChat
 
+> **Your WeChat account is at risk.** According to [press reports](https://ithome.com/1/036/601.htm) (in Chinese), WeChat announced on December 3, 2026 that it bans tools that operate WeChat by simulated key presses, automation scripts or a protocol of their own. It names automatic replies and running several WeChats as typical cases, and penalises accounts by how serious it is. Replies by Shikigami and the second WeChat that wechat-use needs both fall under this. Do not use a WeChat account that matters to you. To be more careful, stay on trial, where replies are only drafted, and send them yourself. That lowers the risk and does not remove it, because the second WeChat still runs.
+
 On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call tab has a second part for WeChat. It works like the one for Lark, with its own coverage:
 
 - **Cover a person** and **Cover a group** list recent chats. Every new chat asks you to confirm. Or run `shikigami wechat oncall cover <name>`, `cover group <name>` and `take back <name>`.
@@ -543,7 +545,7 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - A chat in the second account has the account in front of its id: `<account>~<chat>`.
 - With two accounts Shikigami does not open a closed WeChat by itself. It only tells you.
 
-Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
+Replies go out through your personal WeChat account, with the risk described above. Start with one chat that you can keep an eye on.
 
 ## DingTalk
 
