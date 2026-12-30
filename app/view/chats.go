@@ -386,6 +386,9 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.Resume).OnClick(m.about(c, desk.Cover))
 		menu.Separator()
 	}
+	if m.tunes(c) {
+		menu.Item(t.Tune.Item).OnClick(func() { m.tuning.Set(&c) })
+	}
 	if c.Followed {
 		menu.Item(t.Review).Checked(c.Review).OnClick(flip(c.Review, desk.ReviewOn, desk.Direct))
 	}
@@ -397,16 +400,6 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		return
 	}
 	menu.Item(t.TrustIt).Checked(c.Trusted).OnClick(flip(c.Trusted, desk.Trust, desk.Distrust))
-	if m.snap.Peek().Marks != nil && c.Scope == desk.Group {
-		n := t.Net
-		menu.Submenu(n.MarkTitle, func(sub *ui.Menu) {
-			for i, label := range []string{m.follow(), n.MarkOn, n.MarkOff} {
-				sub.Item(label).Radio(c.Mark == marks[i]).OnClick(func() {
-					m.note(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
-				})
-			}
-		})
-	}
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))

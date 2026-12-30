@@ -9,10 +9,15 @@ export function groupLimit(desk: Desk, chat: string): number {
   return desk.get<number | null>("send-limit:" + chat) ?? 10;
 }
 
+/** Null: the default. */
+export const setGroupLimit = (desk: Desk, chat: string, to: number | null): void => desk.set("send-limit:" + chat, to);
+/** As the user writes it, 1 to 60. */
+export const isLimit = (value: string): boolean => /^(?:[1-9]|[1-5][0-9]|60)$/.test(value);
+
 export function changeLimit(desk: Desk, chat: string, value: string, session?: (explicit?: string) => string) {
   if (!ownTerminal(session)) throw Error("Only the user can change this limit in their own terminal");
-  if (value !== "default" && !/^(?:[1-9]|[1-5][0-9]|60)$/.test(value)) throw Error("Choose 1-60 or default");
-  desk.set("send-limit:" + chat, value === "default" ? null : Number(value));
+  if (value !== "default" && !isLimit(value)) throw Error("Choose 1-60 or default");
+  setGroupLimit(desk, chat, value === "default" ? null : Number(value));
 }
 
 export const limitRisk: Record<Locale, string> = {

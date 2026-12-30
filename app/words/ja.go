@@ -64,6 +64,7 @@ var ja = Text{
 	Front:     frontJa,
 	Memory:    memoryJa,
 	Net:       netJa,
+	Tune:      tuneJa,
 	Assist:    assistJa,
 	Round:     roundJa,
 	Board:     boardJa,
@@ -162,7 +163,7 @@ var ja = Text{
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",
-		desk.ReasonLimit: "1 時間に 10 件返信済み", desk.ReasonLong: "メッセージが長すぎます", desk.ReasonPace: "アカウントが制限されるおそれがあるため未送信。返信は通知にあります", desk.ReasonFront: "WeChat が前面にあり、送信できませんでした",
+		desk.ReasonLimit: "この 1 時間の送信件数が上限に達しました", desk.ReasonLong: "メッセージが長すぎます", desk.ReasonPace: "アカウントが制限されるおそれがあるため未送信。返信は通知にあります", desk.ReasonFront: "WeChat が前面にあり、送信できませんでした",
 		desk.ReasonOpen: "返信していません。相手が待っているかもしれません", desk.ReasonLook: "「確認します」と返しました。ご確認ください", desk.ReasonTag: "タグにより送信していません。ご自身で返信してください",
 	},
 

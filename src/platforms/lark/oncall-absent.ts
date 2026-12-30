@@ -39,6 +39,9 @@ export interface PartyActions {
   cursor?: (chat: string) => number | undefined;
   /** Does this message wait for an answer from the user's side? */
   wants?: (chat: string, m: Message, me: string, direct: boolean) => boolean;
+  /** How many messages an hour the user allows there (null: no limit), and when the next can go out if they are used up. Nothing where they are not counted by the hour. */
+  hourly?: (chat: string) => { limit: number | null; until?: number } | undefined;
+  allow?: (chat: string, limit: number | null) => void;
 }
 type Waiting = { id: string; name: string; at: number; text: string };
 type Absence = {

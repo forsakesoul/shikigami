@@ -73,6 +73,7 @@ type Text struct {
 	Front     Front
 	Memory    Memory
 	Net       Net
+	Tune      Tune
 	AI        AI
 	Voice     Voice
 	Stats     Stats

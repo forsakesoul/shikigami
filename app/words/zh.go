@@ -68,6 +68,7 @@ var zh = Text{
 	Front:     frontZh,
 	Memory:    memoryZh,
 	Net:       netZh,
+	Tune:      tuneZh,
 	Assist:    assistZh,
 	Round:     roundZh,
 	Board:     boardZh,
@@ -162,7 +163,7 @@ var zh = Text{
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",
-		desk.ReasonLimit: "一小时已经回了 10 条", desk.ReasonLong: "消息太长", desk.ReasonPace: "再多发账号可能被限制，没有发，回复在提醒里", desk.ReasonFront: "微信窗口一直在最前面，没发出去",
+		desk.ReasonLimit: "这一小时的条数用完了", desk.ReasonLong: "消息太长", desk.ReasonPace: "再多发账号可能被限制，没有发，回复在提醒里", desk.ReasonFront: "微信窗口一直在最前面，没发出去",
 		desk.ReasonOpen: "没有回，对方可能还在等", desk.ReasonLook: "已经应了一声，要你去处理", desk.ReasonTag: "按标签要你先看，请你来回",
 	},
 

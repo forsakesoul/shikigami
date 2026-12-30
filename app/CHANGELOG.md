@@ -4,6 +4,7 @@
 
 - **Your other Macs.** Connect them once, under Settings, Devices, and switch between them at the top left of the window: see how on-call stands there, pause it, choose chats and answer requests. Both sides show the same number and both have to agree. If two of them are on call for the same account, the app says so.
 - **Change the Mac on call.** On the Overview of a Mac on standby, choose "Put this Mac on call". The other one stops, finishes what it is sending, and this one goes on with the same chats and the messages that have no answer yet. If the connection drops halfway, neither answers until it is clear which one does.
+- **How to reply**, in the "…" menu of a chat, on a phone too: with or without the AI mark there, and how many messages an hour go out at most.
 
 ## 0.30.1
 

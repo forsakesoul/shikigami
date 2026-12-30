@@ -69,6 +69,7 @@ var es = Text{
 	Front:     frontEs,
 	Memory:    memoryEs,
 	Net:       netEs,
+	Tune:      tuneEs,
 	Assist:    assistEs,
 	Round:     roundEs,
 	Board:     boardEs,
@@ -168,7 +169,7 @@ var es = Text{
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
 		desk.ReasonUnsure: "No es seguro que la respuesta llegara", desk.ReasonOffline: "Su sesión está cerrada",
 		desk.ReasonGap: "Demasiados mensajes para leerlos todos", desk.ReasonRun: "No se generó el borrador", desk.ReasonSender: "Remitente sin confirmar",
-		desk.ReasonLimit: "10 respuestas en una hora", desk.ReasonLong: "Mensajes demasiado largos", desk.ReasonPace: "No se envió: más mensajes podrían restringir la cuenta. La respuesta está en el aviso", desk.ReasonFront: "WeChat siguió en primer plano, no se envió",
+		desk.ReasonLimit: "Se agotaron los mensajes de esta hora", desk.ReasonLong: "Mensajes demasiado largos", desk.ReasonPace: "No se envió: más mensajes podrían restringir la cuenta. La respuesta está en el aviso", desk.ReasonFront: "WeChat siguió en primer plano, no se envió",
 		desk.ReasonOpen: "Sin responder, quizá esperan tu respuesta", desk.ReasonLook: "Se contestó que lo estás mirando, échale un vistazo", desk.ReasonTag: "No se envió por una etiqueta, contesta tú",
 	},
 

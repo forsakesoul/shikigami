@@ -206,7 +206,7 @@ var netZh = Net{
 	No:     "不是",
 	Duties: "负责",
 	HowTo:  "怎么说话", LastSaid: named("最后活动：%s"),
-	MarkTitle: "AI 替我发的消息", MarkSub: "从下一条起生效。你自己打的字不会标。单个人在人物卡片里改，单个群在「对话」页的「…」里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
+	MarkTitle: "AI 替我发的消息", MarkSub: "从下一条起生效。你自己打的字不会标。单个人在人物卡片里改，单个对话在「对话」页「…」的「怎么回」里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
 	MarkWord: "[AI 代发] ", MarkOnSub: "对方分得清哪句是你说的，哪句是 AI 代发的。你点过同意再发的，写「[AI 代发，本人已确认]」。图片和文件要配一句话一起发；有的合不到一条，比如微信里的，就不带标记照发。", MarkOnEg: "文件在群文档里，价格要等本人定",
 	MarkOffSub: "代发的就是你说的，用你的口气，对方不会觉得换了人。认真问是不是 AI，不会否认，会转给你来答。", MarkOffEg: "文件在群文档里，价格我来定", MarkSet: "改好了",
 
@@ -369,7 +369,7 @@ var netEn = Net{
 	No:     "No",
 	Duties: "Takes care of",
 	HowTo:  "How you talk", LastSaid: named("Last active: %s"),
-	MarkTitle: "Messages an AI sends for me", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
+	MarkTitle: "Messages an AI sends for me", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one chat under Chats, “…”, How to reply", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
 	MarkWord: "[sent by AI] ", MarkOnSub: "Others can tell what you wrote from what an AI sent for you. With your yes to the text it reads “[sent by AI, approved by me]”. Pictures and files need a line of text with them. Where an app cannot combine the two, as in WeChat, they go out unmarked.", MarkOnEg: "The file is in the group docs. The price is for the owner to decide",
 	MarkOffSub: "What is sent is you speaking, in your own voice, as if nobody else wrote. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkOffEg: "The file is in the group docs. I decide on the price", MarkSet: "Changed",
 
@@ -532,7 +532,7 @@ var netJa = Net{
 	No:     "いいえ",
 	Duties: "担当",
 	HowTo:  "話し方", LastSaid: named("最後の動き：%s"),
-	MarkTitle: "AI が代わりに送るメッセージ", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
+	MarkTitle: "AI が代わりに送るメッセージ", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、チャットごとにはチャット画面の「…」の「返信のしかた」で変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
 	MarkWord: "[AI 代理送信] ", MarkOnSub: "あなたの言葉と AI の代理送信を、相手が見分けられます。あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。画像やファイルには一文を添えて送ります。WeChat のように一緒に送れない場合は、印なしで送ります。", MarkOnEg: "ファイルはグループの資料にあります。価格は本人が決めます",
 	MarkOffSub: "あなた自身の言葉として、あなたの口調で送ります。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkOffEg: "ファイルはグループの資料にあります。価格は私が決めます", MarkSet: "変更しました",
 
@@ -697,7 +697,7 @@ var netEs = Net{
 	No:     "No",
 	Duties: "Se encarga de",
 	HowTo:  "Cómo le hablas", LastSaid: named("Última actividad: %s"),
-	MarkTitle: "Mensajes que la IA envía por mí", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
+	MarkTitle: "Mensajes que la IA envía por mí", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un chat en Chats, «…», Cómo responder", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "General",
 	MarkWord: "[enviado por IA] ", MarkOnSub: "Los demás distinguen lo que escribes tú de lo que envía la IA. Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]». Las imágenes y los archivos van con una línea de texto. Donde no se pueden combinar, como en WeChat, salen sin marca.", MarkOnEg: "El archivo está en los documentos del grupo. El precio lo decide el titular",
 	MarkOffSub: "Lo enviado eres tú, con tu forma de hablar, como si nadie más escribiera. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkOffEg: "El archivo está en los documentos del grupo. El precio lo decido yo", MarkSet: "Cambiado",
 

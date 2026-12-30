@@ -13,6 +13,9 @@ import { facts, setTag } from "../src/platforms/lark/know.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { held } from "../src/platforms/lark/routing.ts";
+import { hourlyOf, setLimit } from "../src/platforms/lark/party/party.ts";
+import { groupLimit } from "../src/platforms/lark/wechat-limit.ts";
+import { marksOf, setMark } from "../src/mark.ts";
 import { chooseVoice, dropVoice, voiceCandidates, voiceOf } from "../src/voice.ts";
 import { Trouble, type Sessions } from "../src/sessions/index.ts";
 import { meets, OUR_APP } from "../src/signed-parent.ts";
@@ -70,7 +73,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["limit", "oc_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -744,6 +747,49 @@ test("the mark on what an AI sends: for all, a person and a group, each taken ba
   await act("pp-undo", { id: all.ok.undo });
   expect(state().marks).toEqual({ on: false });
   for (const bad of [{ tag: "x", text: "on" }, { tag: "all", text: "" }, { tag: "all", text: "maybe" }, { tag: "chats", id: "oc_unknown", text: "on" }]) expect(await act("pp-mark", bad)).toHaveProperty("error");
+});
+
+test("the mark of a direct chat is that of the person, the same as on their card", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect((s.state() as any).marks).toEqual({ on: false }); // a phone shows it too
+  const lin = () => (chat("oc_lin") as any).mark;
+  const one = await act("pp-mark", { tag: "chats", id: "oc_lin", text: "on" });
+  expect(lin()).toBe("on");
+  expect(marksOf()).toMatchObject({ people: { ou_lin: true }, chats: {} });
+  await act("pp-undo", { id: one.ok.undo });
+  expect(lin()).toBeUndefined();
+  // What was set for this very chat counts first, so that is what changes.
+  setMark("chats", ["oc_lin"], true);
+  await act("pp-mark", { tag: "chats", id: "oc_lin", text: "off" });
+  expect(lin()).toBe("off");
+  expect(marksOf()).toMatchObject({ people: {}, chats: { oc_lin: false } });
+});
+
+test("how many messages an hour: on-call's own number, or that of the group a session follows", async () => {
+  const limit = (id: string) => (chat(id) as any).limit;
+  expect(limit("oc_lin")).toEqual({ most: 10 });
+  await act("limit", { id: "oc_lin", app: "lark", text: "30" });
+  expect([limit("oc_lin"), groupLimit(desk, "oc_lin")]).toEqual([{ most: 30 }, 30]);
+  await act("limit", { id: "oc_lin", app: "lark", text: "" });
+  expect(limit("oc_lin")).toEqual({ most: 10 });
+  for (const text of ["0", "61", "1.5", "off", "-1"]) expect(await act("limit", { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "unknown" });
+  expect(await act("limit", { id: "oc_nobody", app: "lark", text: "20" })).toMatchObject({ error: "gone" });
+
+  // Nothing counts by the hour in a group that a session only joined for a while.
+  desk.party = { members: () => [], leave: () => true, transfer: () => true, hourly: (c) => hourlyOf(readState(), c), allow: (c, n) => { setLimit(c, n, process.env); } };
+  expect(limit("oc_g")).toBeUndefined();
+  expect(await act("limit", { id: "oc_g", app: "lark", text: "20" })).toMatchObject({ error: "gone" });
+  const group = (fn: (m: any, p: any) => void) => updateState(process.env, (x) => { const p = (x as any).party; fn(p.members[0], p); });
+  group((m) => { m.active = 1; m.keep = true; });
+  expect(limit("oc_g")).toEqual({ most: 0, free: true });
+  await act("limit", { id: "oc_g", app: "lark", text: "20" });
+  expect(limit("oc_g")).toEqual({ most: 20, free: true });
+  expect((readState() as any).party.members[0].limit).toBe(20);
+  const first = Date.now() - 20 * 60_000;
+  group((_, p) => { p.times = { oc_g: Array.from({ length: 20 }, (_, i) => first + i) }; });
+  expect(limit("oc_g").until).toBe(new Date(Math.ceil((first + 3_600_000) / 60_000) * 60_000).toISOString());
+  await act("limit", { id: "oc_g", app: "lark", text: "" });
+  expect(limit("oc_g")).toEqual({ most: 0, free: true });
 });
 
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
