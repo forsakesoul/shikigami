@@ -181,6 +181,29 @@ test("closed with on-call on: on-call goes on after the session's last message, 
   expect(desk.available(plan, target)).toBe(false);
 });
 
+test("closed with on-call on: what came for the closed session is really answered, once", async () => {
+  const s = setup(), both = s.roster(GIVER, TAKER), left = s.roster(GIVER), start = Date.now(), sent: string[] = [];
+  const plan = { owner: ME, epoch: "one", allSince: start - 60 * S, targets: {}, excluded: [] as string[] };
+  const api = new OncallApi(ME);
+  api.run = s.run as typeof api.run;
+  api.identity = () => ME;
+  api.discover = async () => [];
+  api.membership = async () => {};
+  api.send = async (_t, _m, body, _id, guard, mark) => { await guard(); mark(); sent.push(body); s.say(body, ME); return null as never; };
+  const desk = new Desk(api, join(s.env.OCS_HOME, "oncall"));
+  desk.exec = async () => null;
+  desk.set("plan", plan);
+  desk.activeService = true;
+  desk.agent = ((...a: string[]) => a[0] === "spawn" ? { id: a[a.indexOf("--run-id") + 1] } : a[0] === "cancel" ? {} : { id: a[1], host: "codex", session: "s", state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify({ reply: "Yes, it works on the phone" }) }) as unknown as typeof desk.agent;
+  await s.round(both);
+  await s.round(left); await s.round(left);
+  s.say("and on the phone?");
+  await s.round(left); // the poller notes it as handled: nobody is there
+  for (let i = 0; i < 6; i++) { publish(s.env, plan); await desk.tick(); await s.round(left, 5 * S); }
+  expect(sent).toEqual(["Yes, it works on the phone"]);
+  desk.db.close();
+});
+
 /** The user chose a Skill as their voice. */
 const withVoice = (env: NodeJS.ProcessEnv) => {
   env.SHIKIGAMI_HOME = tempDir("voice-");
