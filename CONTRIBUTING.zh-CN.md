@@ -32,6 +32,8 @@ bun src/cli.ts help
 bun test test/engine.test.ts
 ```
 
+测试用的是单独的目录。别的脚本要调用 `src` 里的代码，用 `bun test/apart.ts <脚本>` 运行；直接用 `bun` 跑，读写的是你真实的式神。
+
 | 模块 | 代码 | 测试 |
 | --- | --- | --- |
 | 任务与授权 | [引擎](src/engine.ts), [策略](src/policy.ts) | [引擎测试](test/engine.test.ts) |
