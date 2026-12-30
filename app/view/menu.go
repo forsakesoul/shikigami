@@ -38,11 +38,11 @@ func (m *Model) places() []Place {
 	talks := has(func(x desk.Snapshot) bool { return x.Talk != nil })
 	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
-	return []Place{
+	all := []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
 		{pageAssist, t.Assist.Title, icons.Sparkles, 0, 0, talks, talks},
 		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
-		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
+		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, m.showsSessions},
 		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},
 		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
 		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},
@@ -55,6 +55,10 @@ func (m *Model) places() []Place {
 		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
 		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},
 	}
+	if m.host != nil {
+		return slices.DeleteFunc(all, func(p Place) bool { return !slices.Contains(farPages, p.ID) })
+	}
+	return all
 }
 
 // Places are the pages that the sidebar shows now.
@@ -141,6 +145,8 @@ type trouble struct {
 	do  desk.Action
 	// lead is the app whose own window leads through signing in, instead of do.
 	lead desk.App
+	// page is where the step is taken, instead of do.
+	page string
 }
 
 // trouble is the worst there is now, nil for none. An app that cannot be read
@@ -152,7 +158,7 @@ func (m *Model) trouble() *trouble {
 	case desk.NoFault:
 	case desk.LarkOffline:
 		out := &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
-		if !onPhone {
+		if !m.afar() {
 			out.lead = desk.Lark
 		}
 		return out
@@ -185,12 +191,15 @@ func (m *Model) trouble() *trouble {
 		default:
 			continue
 		}
-		if onPhone {
+		if m.afar() {
 			out.fix = "" // that is done at the Mac
 		}
 		return out
 	}
-	return nil
+	if x.NoApp() {
+		return nil // that comes first
+	}
+	return m.noAI()
 }
 
 // looksAfter tells that on-call has something to do in an app.
@@ -235,6 +244,11 @@ func (m *Model) Mend(open func()) {
 	if x.lead != "" {
 		open()
 		m.connect(x.lead)
+		return
+	}
+	if x.page != "" {
+		open()
+		m.Go(x.page)
 		return
 	}
 	if m.locked.Peek() {

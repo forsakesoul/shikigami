@@ -759,14 +759,9 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
     expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
     expect(ai().saves).toBeTrue();
-    // Whose a message is: nothing is set at first, and then it goes by whether a small model is asked.
-    expect(ai().sort).toBe("auto");
-    await act("ai-small", { text: "off" });
-    expect(ai().sort).toBe("hint");
+    expect(ai().sort).toBe("hint"); // whose a message is: nothing is set at first
     expect(await act("ai-sort", { text: "maybe" })).toMatchObject({ error: "unknown" });
     for (const to of ["off", "auto", "hint"]) { expect(await act("ai-sort", { text: to })).toEqual({ id: 1, ok: {} }); expect(ai().sort).toBe(to); }
-    await act("ai-small", { text: "on" });
-    expect(ai().sort).toBe("hint");
     may = false;
     expect(await act("ai-small", { text: "off" })).toMatchObject({ error: "readonly" });
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
@@ -921,6 +916,20 @@ test("one snapshot reads a desk once, however many chats and requests there are"
   expect(rooms).toBeLessThanOrEqual(3);
 });
 
+test("another Mac can tell the same account, on duty or not, and learns no ID", async () => {
+  const duty = () => (s.state() as { duty: { app: string; who: string; on: boolean }[] }).duty.find((d) => d.app === "lark");
+  desk.set("self", "oc_self_chat");
+  const plan = desk.plan();
+  desk.set("plan", { ...plan, allSince: 1 });
+  const on = duty()!;
+  expect(on.on).toBe(true);
+  expect(on.who).toMatch(/^[0-9a-f]{16}$/);
+  desk.set("plan", { ...plan, owner: "ou_the_same_user_in_another_app", allSince: 0, targets: {} });
+  expect(duty()).toMatchObject({ who: on.who, on: false });
+  desk.set("self", "oc_somebody_else");
+  expect(duty()!.who).not.toBe(on.who);
+});
+
 test("who connected WeChat before is told once what it announced, and who connects it now read it already", async () => {
   const news = () => (s.state() as { weChatNews?: boolean }).weChatNews;
   const lines = { id: 1, do: "hello", protocol: PROTOCOL, people: true };
@@ -997,14 +1006,6 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   may = true;
   expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
-});
-
-test("the board shows reported progress without sending message ids, references or event logs to the app", async () => {
-  put(desk, undefined, { what: "check", chat: "oc_sample", message: "om_sample", pr: "demo/private#9", event: "ci:passed" });
-  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
-  const state = JSON.stringify((s.state() as { board?: unknown }).board);
-  expect(state).toContain("CI");
-  expect(state).not.toMatch(/om_sample|demo\/private|events/);
 });
 
 test("what became of a plugin run is for the Mac, not for a phone", async () => {

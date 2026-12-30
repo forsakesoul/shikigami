@@ -237,3 +237,52 @@ func TestAssistShots(t *testing.T) {
 		shoot(t, dir+"/assist-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 	}
 }
+
+// What is said counts for the Mac that is looked at, and the reply names it.
+func TestAssistOnAnotherMac(t *testing.T) {
+	b, x := several(t, demo.Normal, "zh-Hans", demo.Normal)
+	w, there := b.m.T.Assist, b.m.fars["a"].m
+	held := func(m *Model) bool { return m.chatOf("c1").State == desk.Held }
+	b.m.see("a")
+	there.Go(pageAssist)
+	b.settle()
+	there.tell("停止接管 林知夏")
+	b.settle()
+	b.has(w.Did["hold"]("林知夏"), "在「Studio」上")
+	if !held(there) || held(b.m) || len(b.m.snap.Peek().Talk.Entries) != 0 {
+		t.Fatalf("held there %v, here %v, said here %v", held(there), held(b.m), b.m.snap.Peek().Talk.Entries)
+	}
+	b.click(b.m.T.Undo + " " + w.Did["hold"]("林知夏"))
+	if held(there) {
+		t.Error("not undone there")
+	}
+	b.m.see("")
+	b.m.Go(pageAssist)
+	b.settle()
+	if b.tt.HasText("停止接管 林知夏") {
+		t.Error("the conversation of the other Mac")
+	}
+	b.tells("停止接管 林知夏")
+	b.has("在「Laptop」上")
+	if !held(b.m) || held(there) {
+		t.Errorf("held here %v, there %v", held(b.m), held(there))
+	}
+	// Two on call for one account: that is said here too, also after going on.
+	twice := b.m.T.Macs.Twice(b.m.T.Net.Apps["lark"])
+	b.has(twice)
+	b.tells("全部暂停")
+	if b.tt.HasText(twice) {
+		t.Error("this one is paused")
+	}
+	b.tells("恢复值班")
+	b.has(twice)
+	if x.there["a"] == nil {
+		t.Fatal("gone")
+	}
+	// Somebody with one Mac does not read its name.
+	_ = x.Part("a")
+	b.settle()
+	if b.tt.HasText("在「Laptop」上") {
+		t.Error("names the only Mac")
+	}
+}

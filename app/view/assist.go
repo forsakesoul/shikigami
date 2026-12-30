@@ -148,6 +148,10 @@ func (m *Model) assist() {
 			})
 		})
 	})
+	// Going on here while another Mac is on call would answer people twice.
+	ui.Show(func() bool { p, _ := m.twice(); return !far() && (p != nil || m.root().changing.Get() != "") }, func() {
+		inPage().Children(m.twiceNote)
+	})
 	ui.DynamicOn(func() bool { return len(all()) == 0 }, func(none bool) {
 		if none {
 			nothing(icons.Sparkles, t.Hello, t.HelloSub, nil)
@@ -230,6 +234,11 @@ func (m *Model) remark(r remark, far func() bool) {
 	busy := ui.NewSignal(r.State != "done")
 	ui.Watch(m.undone.Get, func(int, int) { busy.Set(r.State != "done") })
 	shut := func() bool { return far() || m.locked.Get() || busy.Get() }
+	if r.out == nil && (r.State == "done" || r.State == "lost") {
+		ui.Show(func() bool { return len(m.root().others.Get()) > 0 }, func() {
+			ui.Text(func() string { return t.On(m.name()) }).Style(small)
+		})
+	}
 	for i, p := range r.Parts {
 		m.part(p, shut, func(do desk.Verb, text string) {
 			busy.Set(true)

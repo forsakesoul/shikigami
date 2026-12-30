@@ -114,12 +114,13 @@ something you typed and the third step found nobody, or it quotes nothing and an
 
 - It sees the message, up to five lines before it, and of up to eight sessions their name, folder and what they work on now, never
   a transcript. A filter skips messages with recognizable signs of secrets. It can miss unlabeled codes and passwords.
-- The session it names is woken, with the reason and the `lark pass` command to give the message back; what comes next goes there too. If it names
+- The message goes on by the fourth step, and its session is told whose it may be, with the reason. Choose in the app that it goes there by itself,
+  and the session it names is woken, with the `lark pass` command to give the message back; what comes next goes there too. If it names
   none or cannot tell, the fourth step applies. So it does after 8 seconds; a later answer is one more line to the session that got the message.
 - A private chat, one with somebody you moved out of work, is only for sessions that follow it or wrote there. That holds for the third step as well.
 - A session that passes on what it was given this way is not named again in that chat for a day, until it writes there itself.
 - **Whose message it is** in the settings of the app says what becomes of the answer: the message goes there, its session is only told, or
-  nothing is asked. As long as you have not chosen, only what GPT-6.1 Terra or Haiku finds is handed over; any other model was not tried and only says so.
+  nothing is asked. As long as you have not chosen, its session is only told.
 
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.

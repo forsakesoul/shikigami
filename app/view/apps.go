@@ -41,6 +41,15 @@ var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, d
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
 
+// works tells that there is something of a company to show: a chat app that is
+// used for work, or what was noted of it already.
+func (m *Model) works() bool {
+	x := m.snap.Get()
+	return !m.noLark() || x.WeCom != nil && x.WeCom.On || len(m.web().Me) > 0 ||
+		slices.ContainsFunc(x.Apps, func(c desk.Connection) bool { return c.Connected && (c.App == desk.DingTalk || c.App == desk.Slack) }) ||
+		slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Work) })
+}
+
 // weChatWaits tells that its setting up began and nothing else is connected. A
 // person approves the activation code, which can take a day.
 func (m *Model) weChatWaits() bool {
@@ -61,6 +70,7 @@ func (m *Model) appSection() {
 		section(t.Title, func() {
 			r := newRisk()
 			m.appRows(r, true)
+			m.siteRow()
 		})
 	})
 }
@@ -230,7 +240,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			if c.State == "unfit" {
 				return "" // nothing to press helps
 			}
-			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
+			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !m.afar() {
 				switch {
 				case app == desk.Lark && !c.Connected && c.State == "ready":
 					return "connect" // signed in already
@@ -243,7 +253,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				}
 				return "join"
 			}
-			if app == desk.WeChat && !onPhone { // each of them leads on
+			if app == desk.WeChat && !m.afar() { // each of them leads on
 				switch {
 				case c.State == "signin":
 					return "open"
@@ -319,7 +329,7 @@ func (m *Model) needsApp() {
 			ui.Text(m.T.Apps.Who).Style(heading)
 			ui.Text(m.T.Apps.WhoSub).Style(small)
 		})
-		if !onPhone { // it is connected on the Mac
+		if !m.afar() { // it is connected on the Mac
 			button(m.T.Apps.GoConnect, nil, plain, func() { m.Go(pageSettings) })
 		}
 	})

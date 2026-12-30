@@ -3,7 +3,7 @@
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -36,7 +36,6 @@ import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { summary as boardSummary } from "./board-progress.ts";
 import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
@@ -47,6 +46,7 @@ import { schtasks, taskName } from "./oncall-task.ts";
 import type { Folk, Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
+import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
@@ -79,7 +79,7 @@ import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, UNNAMED_MS = 10 * 60_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, UNNAMED_MS = 10 * 60_000, LINE_MAX = 256 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -246,6 +246,12 @@ const iso = (at: unknown): string | undefined => (typeof at === "number" && at >
 
 /** A row shows the first line of a request: with what they wrote there, not only that they wait. */
 export const firstLine = (text: string): string => text.replace(/([:：])\n> /, (_, c: string) => (c === ":" ? ": " : c));
+
+/** Whose account it is, for another Mac of the user to tell that it is the same one. In Lark the user has another id in every app of their own, and the same chat with themselves. */
+function whose(d: Desk): string {
+  const id = d.app === "lark" ? d.get<string | null>("self") : d.plan()?.owner;
+  return id ? createHash("sha256").update(d.app + ":" + id).digest("hex").slice(0, 16) : "";
+}
 
 export class AppSession {
   private question?: Open;
@@ -419,6 +425,7 @@ export class AppSession {
         case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
         case "front": { const was = this.front; this.front = m.on !== false; if (this.front && !was) this.changed(); return { id, ok: {} }; }
         case "confirm": await this.confirm(m.question); return { id, ok: {} };
+        case "shift": return { id, ok: await this.inTurn(() => this.shift(m)) };
         default: throw new Refused("unknown");
       }
     } catch (error) {
@@ -713,6 +720,11 @@ export class AppSession {
   }
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  /** Something was installed. The first AI is looked at, so that the user can sign in to it. */
+  extrasChanged(): void {
+    if (this.ais?.length === 0 && (this.deps.extras?.view(this.lang()).items as { id: string; state: string }[] | undefined)?.some((x) => (x.id === "codex" || x.id === "claude") && x.state === "here")) this.lookAtAis();
+    this.changed();
+  }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
   private voices?: { at: number; key: string; found: Pick<Candidate, "id" | "name" | "path">[] };
   private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
@@ -748,8 +760,7 @@ export class AppSession {
     if (!this.ais) return undefined;
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true;
     return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small, saves,
-      // Not set: as gives() in triage.ts has it.
-      sort: levelOf(process.env) ?? (small !== "" && saves ? "auto" : "hint") };
+      sort: levelOf(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
   private saveUp(to: string): undefined {
@@ -843,6 +854,40 @@ export class AppSession {
     return { people: chosen ? people : people.filter((p) => p.id === "me" || (p.state !== "blank" && p.state !== "unseen")).slice(0, BESIDE + 1) };
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
+
+  /** One step of changing the Mac that answers for an account (shift.ts). Only the user's own Macs may ask. */
+  private async shift(m: Record<string, unknown>): Promise<object> {
+    await this.allowed();
+    const who = text(m.who), desk = this.desks.find((d) => d.app === m.app && who !== "" && whose(d) === who), id = text(m.shift), now = this.deps.now();
+    if (!desk) throw new Refused("gone");
+    if (!id && m.step !== "alone") throw new Refused("unknown");
+    this.desk.activeService = this.deps.running();
+    // Nobody answers where the service does not run or cannot read the app.
+    const ready = () => { if (!this.fit(desk)) throw new Refused("failed", "Not ready"); };
+    try {
+      switch (m.step) {
+        case "give": { const to = m.to as { id?: unknown; name?: unknown } | undefined; return give(desk, id, { id: text(to?.id), name: text(to?.name) }, now); }
+        case "take": ready(); return { missing: await take(desk, id, m.cover as Cover, now) };
+        case "void": return { took: callOff(desk, id) };
+        case "back": return { back: back(desk, id, now) };
+        case "done": done(desk, id); return {};
+        case "alone": ready(); return { missing: await alone(desk, m.cover as Reach, now) };
+        default: throw new Refused("unknown");
+      }
+    } catch (error) { throw error instanceof NoShift ? new Refused("failed", error.message) : error; } finally { this.done(); }
+  }
+  private fit(d: Desk): boolean {
+    const fault = this.fault();
+    return !d.trial() && fault !== "stopped" && fault !== "setup" && (d.app === "lark" ? fault !== "lark" : !this.sideTrouble(d.app));
+  }
+  /** The accounts here, for another Mac of the user. */
+  private duty(): object[] {
+    return this.desks.filter(this.shows).flatMap((d) => {
+      const who = whose(d), h = handed(d), on = this.statusOf(d).coverage.mode !== "standby" && !d.get<Paused | null>("paused") && !d.trial();
+      return who ? [{ app: d.app, who, on, mac: macId(this.desk), can: this.fit(d), took: took(d).slice(0, 5),
+        ...(on || (h && !h.done) ? { scope: reachNow(d) } : {}), ...(on ? { groups: followed(d).map((g) => g.name) } : {}), ...(h && !h.done ? { moving: { id: h.id, to: h.to, at: iso(h.at) } } : {}) }] : [];
+    });
+  }
 
   /** Acts, unless perform() wants the user's yes first: then nothing has changed and the question comes back. */
   private async carryOut(parts: Part[], name = "", detail?: string): Promise<Asked | undefined> {
@@ -1290,7 +1335,7 @@ export class AppSession {
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
-    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, ...(x.progress ? { progress: boardSummary(x.progress, this.locale ?? localeOf(this.desk.get("locale"))) } : {}), session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
+    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
   shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }
@@ -1456,6 +1501,7 @@ export class AppSession {
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
+      duty: this.duty(),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
@@ -1552,7 +1598,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   };
   s.talked = tell;
   if (box) box.changed = push;
-  if (extras) extras.changed = push;
+  if (extras) extras.changed = () => s.extrasChanged();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line.trim() === "") return;

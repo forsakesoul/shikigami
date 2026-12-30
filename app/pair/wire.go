@@ -31,7 +31,7 @@ const (
 	beat     = 5 * time.Second
 	patience = 16 * time.Second
 
-	lineMax   = 64 << 10
+	lineMax   = 256 << 10
 	phonesMax = 8
 )
 
@@ -40,12 +40,15 @@ var (
 	ErrRefused  = errors.New("the Mac turned this phone away")
 	ErrLink     = errors.New("not a pairing link")
 	ErrVersion  = errors.New("the two apps do not fit together")
+	ErrSelf     = errors.New("the link of this very Mac")
 )
 
 // greeting is the first line of a phone.
 type greeting struct {
 	Phone int    `json:"phone"` // version
 	Name  string `json:"name"`
+	// Mac: it is no phone but another Mac, which can be looked at in turn.
+	Mac bool `json:"mac,omitempty"`
 }
 
 // verdict is what the Mac says to it, before anything else. With a code the
@@ -69,6 +72,32 @@ var verbs = map[string]bool{
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"de-pick": true, "de-say": true, "de-drop": true,
 	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true,
+}
+
+// shift is a step of moving on-call between Macs of the user, written anew, or
+// nil if the line is something else. It is only for a Mac.
+func shift(line []byte) []byte {
+	var m struct {
+		ID    json.RawMessage `json:"id"`
+		Do    string          `json:"do"`
+		App   string          `json:"app"`
+		Who   string          `json:"who"`
+		Step  string          `json:"step"`
+		Shift string          `json:"shift"`
+		To    *struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"to,omitempty"`
+		Cover json.RawMessage `json:"cover,omitempty"`
+	}
+	if json.Unmarshal(line, &m) != nil || m.Do != "shift" || len(m.ID) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 // sift reads one line of a phone. It returns what goes on to the service,

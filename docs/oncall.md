@@ -147,6 +147,7 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 - If a name fits several chats, you pick one. If it fits none, it says so.
 - **"Stop covering me", written by somebody else in a chat, does nothing.** The assistant listens only to what you type on this page. Usual sentences need no AI. For others an AI is asked what you mean: it sees the few sentences you typed, never a chat or the names in it, and can only choose from a fixed list of actions. A name that you did not write does not count.
 - When the AI is out of quota, signed out or missing, it says why. The usual sentences, picking, confirming and undoing still work.
+- **With several Macs, what you say counts for the one you are looking at.** Each has a conversation of its own, and the replies name the Mac.
 - A time, a condition or an exception, such as "stop until tomorrow morning", "once they answered" or "everybody but Lin", is not possible yet. The assistant says so and changes nothing, rather than stopping at once and for good.
 - It cannot yet answer questions about people and matters, send messages for you, or give work to sessions.
 - The conversation is kept for 7 days, on this Mac. What you say while shikigami is not running lapses after a minute, so nothing happens long after you asked. A phone that cannot reach the Mac shows the last conversation with nothing to press. A sentence that did not get through is marked, and goes out again only when you tap it.
@@ -249,14 +250,14 @@ Only an app signed by the author of Shikigami may change anything. The signature
 
 The Mac app can let your iPhone switch on-call and answer requests. There are two ways to connect it:
 
-- **At the Mac**: in the app's settings, choose Phone > Show code and scan it with Shikigami on the phone.
+- **At the Mac**: in the app's settings, choose Devices > Show code and link and scan it with Shikigami on the phone.
 - **From anywhere**: ask any session for the login link of your phone, also while the Mac is locked. It runs `shikigami oncall phone` and gives you the link. Open it on the phone.
 
 The phone then shows six digits. You get the same digits in your own Lark chat, on the on-call tab and in the Mac app, and nothing is paired until you agree in one of these places. In Lark, react with 👍 or reply with the digits. A link works for 30 minutes and for one phone. You may leave the phone's app to answer: it waits, and connects when you come back.
 
 Whoever can use your Lark account can agree there, as with [requests of sessions](#decisions-that-sessions-need-from-you). Without on-call in Lark, you agree on the Mac.
 
-The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, talk to the assistant, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Remove a phone in the same settings, and its connection ends at once.
+The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, talk to the assistant, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
@@ -265,6 +266,28 @@ While something waits for you, the **Dynamic Island** keeps the fox and the numb
 **Try it with made-up data** on the phone shows the app without a Mac. What the phone keeps and whom the connection passes through is in the [privacy policy](https://shikigami.leeguoo.com/en/privacy/).
 
 There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
+
+### Your other Macs
+
+With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.
+
+After that a menu at the top left of the window switches between the Macs. It says for each whether it can be reached, whether it is on call and how much waits for you. While you look at another Mac, a blue line at the top names it: everything you click there happens on that Mac. The menu bar, the island and the notifications stay with the Mac in front of you.
+
+Another Mac shows and does what a phone may (above): the Overview, Chats and the Daily report. Sessions, People, To-dos, Dates, Memory, Tools and Mail, whom to trust and which chat apps are connected have to be seen and changed on that Mac itself.
+
+**One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen, with a button to keep either one. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
+
+**Changing the Mac on call.** On the Overview of a Mac on standby, choose **Put this Mac on call…**. For each chat app that both are signed in to with the same account:
+
+1. The other Mac stops and finishes what it is sending. That can take a minute or two, and up to two minutes more if its service ended while it sent something.
+2. This one takes over the chats it looked after, and those you switched off stay off. It goes on from the messages without an answer, at most 10 minutes back. Chats that it cannot open are named and not covered.
+3. Only if this one says for certain that it did not begin does the other go on. If the connection drops in between, neither answers. Both say so, and the change is brought to an end by itself once an app that is in use sees both.
+
+Groups that sessions follow on the other Mac pause with it and go on when it is on call again. Follow-ups, sessions, settings and notes stay on the Mac they are on. A chat app that this Mac is not signed in to, or only drafts for, stays on call where it is. Both Macs need a version with this feature.
+
+If the other Mac cannot be reached, **Put this Mac on call anyway…** starts here from now on, for the chats that the other one looked after when this app last saw it. The question lists them. The app keeps that list in the keychain of this Mac. Without one there is no such button, and you choose the chats yourself. The other may still answer, so people may get two answers. Once this app sees it again, it stops it.
+
+Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after, or until a change of the Mac on call is done. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. After the update, pair the two once more: the older app let the Mac in as a phone, and it stays one until you agree to it as a Mac. Until then on-call cannot be moved between the two either. It is for Macs only so far.
 
 ### What this does not stop
 
@@ -448,21 +471,6 @@ shikigami oncall board done 0b1e
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
-
-**Trace a message.** Replace 0b1e with the ID returned by add. Report one observed result at a time. These commands do not contact GitHub or send messages. The app shows reported progress and marks missing results unknown. Other activity in the chat does not count as a reply.
-
-```sh
-shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
-shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
-shikigami oncall board set 0b1e --event ci:passed
-shikigami oncall board trace om_demo
-shikigami oncall board trace demo/app#2 --json
-shikigami oncall board trace --filter unreplied
-```
-
-`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
-
-Look up an item, message, past session, issue or PR to include retained finished items. Each item keeps up to 64 events. Handoffs reset delivery and turn status. Filters cover open board items only. Use `approval` for items waiting for you, `delivery` for failed or unclear delivery and `unreplied` for ended turns with no successful reply recorded.
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
@@ -805,6 +813,7 @@ Control replies use the language of the command. The latest recognized self-chat
 - The daily report, the dates and going through mail use a smaller model, to save your allowance: GPT-6.1 Terra with Codex, Haiku with Claude Code. Drafts that come with the mail list are written by it too; replies in chats, learning and follow-ups keep your model. It also says [whose a direct Lark message is](lark.md#who-gets-an-answer) when no rule does. A message with a deadline in which the small model finds nothing is read once more by yours. Now and then it notes a matter that waits for somebody as one that goes on. Switch it off under **Small model for sorting** in the settings. If your account may not use the small model, yours does the work. Nothing changes if you use another provider or already a small model.
 - With a personal ChatGPT account, whether chats may be used for training goes by the setting in your ChatGPT account.
 - The command lines of Grok and Gemini are not used for now: Grok still loads your skills and instructions with its tools off, and Gemini has not been tried.
+- When your AI allowance is used up, the chat waits for your review and you are told once. The same message is tried again every ten minutes and a new one at once, so replies go on by themselves when the allowance resets. A message older than half an hour is not answered late: it is left to you.
 - If the chosen AI is too old for that, on-call writes no drafts. The chat waits for your review, and Lark and the app say why. Upgrade it, or choose another, to go on.
 - A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.
 - Full coverage uses Lark message search with overlapping time windows. Search visibility, indexing delays, service quotas and connectivity affect delivery. Existing [Party groups](party.md#transferring-a-group) take priority, with global fallback for offline local owners. Independent watches keep their own routing. Separate foreground cover commands should be stopped before starting service coverage.

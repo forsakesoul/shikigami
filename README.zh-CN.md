@@ -1,76 +1,143 @@
 <p align="center">
-  <img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸">
+  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸"></a>
 </p>
 
-<h1 align="center">
-  <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
-</h1>
-
-<p align="center"><sub>式神 shì shén，英文名 Shikigami 读 shee-kee-GAH-mee</sub></p>
-
-<p align="center"><strong>开源的 AI 秘书，你不在的时候，用你自己的账号替你回消息。</strong><br>回复由你已经装好的 Claude Code 或 Codex 来写。</p>
-
-<h3 align="center">飞书 / Lark &nbsp;·&nbsp; 微信 &nbsp;·&nbsp; 钉钉 &nbsp;·&nbsp; Slack &nbsp;·&nbsp; Telegram &nbsp;·&nbsp; WhatsApp</h3>
+<h1 align="center">Shikigami · 式神</h1>
 
 <p align="center">
-  <img src="site/assets/app.zh.webp" width="720" alt="Mac App 的总览页：正在值班，接管 6 个对话，下面列着等你点同意或不同意的事">
-  <br><sub>Mac App 的总览页，图中的人和项目都是编的。</sub>
+  <strong>开源的 AI 秘书，你不在的时候，用你自己的账号替你回消息。</strong><br>
+  <sub>式神读 shì shén，英文名 Shikigami 读 shee-kee-GAH-mee</sub>
 </p>
 
+<p align="center">
+  <a href="https://github.com/leeguooooo/shikigami/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/shikigami?filter=v*&style=flat-square&label=release&color=2b55d3" alt="最新版本"></a>
+  <a href="https://github.com/leeguooooo/shikigami/stargazers"><img src="https://img.shields.io/github/stars/leeguooooo/shikigami?style=flat-square&label=stars&color=e3b341" alt="GitHub Star 数"></a>
+  <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/leeguooooo/shikigami/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-14264a?style=flat-square" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows-%E8%AF%95%E7%94%A8-8a94a8?style=flat-square" alt="Linux 和 Windows 试用">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="https://shikigami.leeguoo.com/">官网</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="docs/guide.zh-CN.md">使用指南</a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="https://github.com/leeguooooo/shikigami/releases">更新记录</a> ·
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+</p>
+
+<p align="center">
+  <a href="docs/oncall.zh-CN.md"><img src="https://img.shields.io/badge/%E9%A3%9E%E4%B9%A6%20%2F%20Lark-3370FF?style=for-the-badge" alt="飞书 / Lark"></a>
+  <a href="docs/oncall.zh-CN.md#微信"><img src="https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-07A650?style=for-the-badge" alt="微信"></a>
+  <a href="docs/oncall.zh-CN.md#钉钉"><img src="https://img.shields.io/badge/%E9%92%89%E9%92%89-1677FF?style=for-the-badge" alt="钉钉"></a>
+  <a href="docs/oncall.zh-CN.md#slack"><img src="https://img.shields.io/badge/Slack-4A154B?style=for-the-badge" alt="Slack"></a>
+  <a href="docs/oncall.zh-CN.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge" alt="Telegram"></a>
+  <a href="docs/oncall.zh-CN.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge" alt="WhatsApp"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/demo.zh-CN.gif" width="100%" alt="示意动画：小林在群里说登录报 500，式神用你的账号要 request ID；问题解决后不再回；问到要不要发版时停下等你；你自己说话后它不出声">
+</p>
+
+式神跑在你自己的电脑上，回复由你已经装好的 **Claude Code** 或 **Codex** 来写。你开会、睡觉或者手上有事时，它接着回消息；你一开口，它就让开。
+
+## 它能做什么
+
+- **用你自己的账号回。** 不用拉机器人进群，同事照常找你。草稿按[你的聊天习惯](docs/configuration.zh-CN.md#聊天风格)写。
+- **知道什么时候不用回。** 问题已经解决，或者只是随口一句，它就不出声。
+- **你一开口它就让开。** 从你最后一句算起，它在这个聊天里安静五分钟。想一直自己聊，点「暂停」。
+- **拿不准就停下等你。** 某个聊天它拿不准，就先停下。发版这类事，会话会先请示，都列在一处等你点。
+- **接着办手上的事。** 同事在群里回了话，原来那个 Claude Code 或 Codex 会话会被叫醒，带着上下文接着做。
+- **邮件里的事也不漏。** 要你办的邮件会变成待办，能同步到提醒事项。
+- **先试写，再真发。** 新接的聊天软件先只写草稿给你看，你点了「直接替我回」才真的发。
+
 ## 快速开始
+
+需要 macOS 13 以上，和已经登录的 [Claude Code](https://code.claude.com/docs) 或 [Codex](https://developers.openai.com/codex)。
 
 ```sh
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-在 Mac 上打开「式神」，点**开始**，先选一个测试聊天。这时只写草稿给你看，你点了**直接替我回**才真的发。
+1. 打开「式神」，点**开始**，连上一个聊天软件。
+2. 选一个测试聊天，请人发条消息，看看它写的草稿。
+3. 满意了，点**直接替我回**。
 
-[Linux、Windows 和不用 Homebrew 的装法](docs/guide.zh-CN.md#安装和更新) · [官网](https://shikigami.leeguoo.com/) · [使用指南](docs/guide.zh-CN.md) · [English](README.md)
+Linux、Windows 和不用 Homebrew 的装法见[安装和更新](docs/guide.zh-CN.md#安装和更新)。
 
-### 支持的聊天软件
+## 看看界面
+
+<table>
+  <tr>
+    <td colspan="2"><strong>人脉</strong><br>谁是谁、谁负责什么，回消息时用得上<br><br><img src="site/assets/people.zh.webp" width="100%" alt="人脉页：关系图和一个人的资料"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" width="100%" alt="总览：在办的三件事，各自到了哪一步"></td>
+    <td width="50%" valign="top"><strong>日报</strong><br>它今天替你办了什么，发了多少条<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：一天的摘要和数字"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>截图里的人和项目都是编的。</sub></p>
+
+## 支持的聊天软件
 
 连上一个就能用，互相不依赖。
 
-| | Mac | Linux | Windows | 私聊 | 群 | 状态 |
-| --- | --- | --- | --- | --- | --- | --- |
-| [飞书 / Lark](docs/oncall.zh-CN.md) | 能用 | 试用 | 试用 | 挑几个，或者全部 | 挑几个，或者全部 | 正式 |
-| [微信](docs/oncall.zh-CN.md#微信) | 只支持 Apple 芯片 | 不能 | 不能 | 挑几个，或者你说过话的全部 | 一个个挑 | 正式，**账号有被处置的风险** |
-| [钉钉](docs/oncall.zh-CN.md#钉钉) | 能用 | 试用 | 试用 | 挑几个，或者你说过话的全部 | 一个个挑 | 试用，没用真实账号跑过 |
-| [Slack](docs/oncall.zh-CN.md#slack) | 能用 | 试用 | 试用 | 挑几个，或者你说过话的全部 | 挑频道，@你才回 | 试用，没用真实工作区跑过 |
-| [Telegram](docs/oncall.zh-CN.md#telegram) | 能用 | 试用 | 试用 | 挑几个，或者你说过话的全部 | 一个个挑，@你或回复你才回 | 试用，没用真实账号跑过 |
-| [WhatsApp](docs/oncall.zh-CN.md#whatsapp) | macOS 15 以上 | 试用 | 不能 | 挑几个，或者聊过的全部 | 一个个挑 | 试用，没用真实账号跑过，账号可能被限制 |
+| | 能在哪跑 | 状态 |
+| --- | --- | --- |
+| [飞书 / Lark](docs/oncall.zh-CN.md) | Mac，Linux 和 Windows 试用 | ✅ 正式 |
+| [微信](docs/oncall.zh-CN.md#微信) | Apple 芯片的 Mac | ✅ 正式，**账号有被处置的风险** |
+| [钉钉](docs/oncall.zh-CN.md#钉钉) | Mac，Linux 和 Windows 试用 | 🧪 试用 |
+| [Slack](docs/oncall.zh-CN.md#slack) | Mac，Linux 和 Windows 试用 | 🧪 试用 |
+| [Telegram](docs/oncall.zh-CN.md#telegram) | Mac，Linux 和 Windows 试用 | 🧪 试用 |
+| [WhatsApp](docs/oncall.zh-CN.md#whatsapp) | macOS 15 以上，Linux 试用 | 🧪 试用，账号可能被限制 |
 
-钉钉、Slack 和 Telegram 在 Windows 上还没有人试过。
-
-邮件和抖音不算聊天代答。装了 [mail-use](https://github.com/leeguooooo/mail-use)，等的邮件有了回信会叫醒会话，邮件里要你办的事也能记成待办。装了 [chrome-use](https://github.com/leeguooooo/chrome-use)，Mac App 会看你抖音作品下的新评论，写好回复草稿，每一条都由你点发送。
-
-<p align="center">
-  <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-20375D" alt="MIT License"></a>
-  <a href="#先看这两条"><img src="https://img.shields.io/badge/status-preview-B83A30" alt="开发预览"></a>
-</p>
-
-## 先看这两条
+标「试用」的四个还没用真实账号跑过，[欢迎试了告诉我们](https://github.com/leeguooooo/shikigami/issues)。每个软件能接哪些私聊和群，见[值班说明](docs/oncall.zh-CN.md)。
 
 > [!WARNING]
-> **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用，见[值班说明](docs/oncall.zh-CN.md#微信)。[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 也可能限制账号。
+> **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用。[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 也可能限制账号。
 
-> [!NOTE]
-> **现在是开发预览版。** 一个聊天开始真发以后，消息就以你的名义发出去。先拿一个测试聊天试，或者[用另一个账号演练](docs/oncall.zh-CN.md#用另一个账号演练)。
+## 它怎么工作
 
-## 它能做什么
+<p align="center">
+  <img src="docs/assets/flow.zh-CN.png" width="100%" alt="新消息从你自己的聊天账号到你电脑上的式神，由你的 Claude Code 或 Codex 判断要不要回并写草稿，再从你的账号回出去；拿不准的和要你定的交给你">
+</p>
 
-- **用你自己的账号回。** 不用拉机器人进群，同事照常找你。草稿按[你的聊天习惯](docs/configuration.zh-CN.md#聊天风格)写。
-- **你一开口它就让开。** 你在某个聊天里说了话，从最后一句算起，它安静五分钟再继续。想一直自己聊，就点「暂停」。
-- **要你定的才来问你。** 发版这类事，会话会先来请示，都列在一处等你点。某个聊天它拿不准，就先停下等你看。
-- **接着办手上的事。** 同事在群里回了话，原来那个 Claude Code 或 Codex 会话会被叫醒，带着上下文接着做。
-- **跑在你自己的电脑上，只用你自己的账号。** 它只读写你本人登录的账号里的数据。它不带模型，写回复和写代码都交给你已经装好的 AI 工具。
+记录留在你的电脑上。要回的内容会交给你选的那个 AI。每天最多发一次[匿名计数](docs/guide.zh-CN.md#匿名统计)，不含账号、名字和聊天内容，你看过说明以后才开始，`shikigami stats off` 关掉。更细的结构见[系统架构](docs/guide.zh-CN.md#系统架构)。
 
-半夜，同事说「登录又报 500 了」。如果还缺请求 ID，式神就问一句「把报错那次的 request ID 发我下」。同事接着说「找到了，刚才连错环境了」，那就不用回了。
+## 常见问题
 
-## 24 小时值班
+<details>
+<summary><strong>它会不会乱发？</strong></summary>
 
-一台不休眠的 Mac，连上一个你在用的聊天软件就行。在 App 里选聊天，或者在终端里运行：
+新接的聊天软件先是试写，只给你看草稿。真发以后，消息就以你的名义发出去，所以先拿一个测试聊天试，或者[用另一个账号演练](docs/oncall.zh-CN.md#用另一个账号演练)。随时能[暂停、取消、全部停掉](docs/guide.zh-CN.md#控制与安全)。现在还是开发预览版。
+
+</details>
+
+<details>
+<summary><strong>要另外买 API key 么？</strong></summary>
+
+不用。它用你已经登录的 Claude Code 或 Codex，用量算在你自己的账号上。
+
+</details>
+
+<details>
+<summary><strong>电脑关了还能回么？</strong></summary>
+
+不能。电脑休眠、断网或者登录过期时，值班会中断。要 24 小时值班，得有一台不休眠的电脑。
+
+</details>
+
+<details>
+<summary><strong>不用飞书能用么？</strong></summary>
+
+能。六个软件连上任意一个就行，在 App 里选聊天。
+
+</details>
+
+<details>
+<summary><strong>能在终端里用么？</strong></summary>
 
 ```sh
 shikigami oncall 接管小林
@@ -78,32 +145,60 @@ shikigami oncall 状态
 shikigami oncall 我回来了
 ```
 
-用飞书的，给自己发「式神 接管小林」也行。微信这一段由 [wechat-use](https://github.com/leeguooooo/wechat-use) 在你的 Mac 上收发，要不要回、回什么由式神定。Mac 休眠、断网或登录过期时，值班会中断。[Linux](docs/oncall.zh-CN.md#linux) 和 [Windows](docs/oncall.zh-CN.md#windows) 有试用版，Windows 上接不了微信。
+</details>
 
 ## 文档
 
-| | |
-| --- | --- |
-| [使用指南](docs/guide.zh-CN.md) | 怎么交接、[系统架构](docs/guide.zh-CN.md#系统架构)、[配 Rex 用](docs/guide.zh-CN.md#推荐配-rex-用)、[安装和更新](docs/guide.zh-CN.md#安装和更新) |
-| [24 小时值班](docs/oncall.zh-CN.md) | 每个聊天软件怎么连，有哪些限制 |
-| [配置](docs/configuration.zh-CN.md) · [运维](docs/operations.zh-CN.md) | 权限、执行任务、出问题后怎么恢复 |
-| [控制与安全](docs/guide.zh-CN.md#控制与安全) | 暂停、取消、全部停掉 |
-| [插件](docs/plugins.zh-CN.md) · [平台](docs/platforms.zh-CN.md) | 扩展功能，接入别的聊天软件 |
-
-**隐私。** 式神的记录存在你自己的电脑上，要回的内容会交给你选的 AI。它每天最多报一次[匿名统计](docs/guide.zh-CN.md#匿名统计)，不含编号、名字和聊天内容，你看过说明以后才会报。`shikigami stats off` 可以关掉。
+- [使用指南](docs/guide.zh-CN.md)：怎么交接、[系统架构](docs/guide.zh-CN.md#系统架构)、[配 Rex 用](docs/guide.zh-CN.md#推荐配-rex-用)
+- [24 小时值班](docs/oncall.zh-CN.md)：每个聊天软件怎么连，有哪些限制
+- [配置](docs/configuration.zh-CN.md) · [运维](docs/operations.zh-CN.md)：权限、执行任务、出问题后怎么恢复
+- [插件](docs/plugins.zh-CN.md) · [平台](docs/platforms.zh-CN.md)：加功能，或者接另一个聊天软件
 
 ## 一起用的项目
 
-这几个单独装也能用。
+都能单独用。
 
-- [wechat-use](https://github.com/leeguooooo/wechat-use)：翻微信聊天记录，或者从脚本、AI 助手里发一条微信。式神接微信要靠它，上面说的账号风险它也有。
-- [mail-use](https://github.com/leeguooooo/mail-use)：在终端里查邮件、发邮件，Gmail、QQ、163 和别的 IMAP 邮箱都行。
-- [chrome-use](https://github.com/leeguooooo/chrome-use)：让 AI 助手在你已经登录的网站上操作。
-- [iphone-use](https://github.com/leeguooooo/iphone-use)：只有手机上能做的事，让会话去你的 iPhone 上点。式神不装它也能跑。
-- [Open Cross Session](https://github.com/leeguooooo/open-cross-session)：让 Claude Code 和 Codex 的会话互相发消息、互相叫醒。式神叫醒会话用的就是它。
+- **[wechat-use](https://github.com/leeguooooo/wechat-use)**：在命令行里查微信记录、发消息。式神接微信要用它，上面的账号风险同样适用
+- **[mail-use](https://github.com/leeguooooo/mail-use)**：在终端里查、读、发邮件，支持 Gmail、QQ、163 和其他 IMAP 邮箱
+- **[chrome-use](https://github.com/leeguooooo/chrome-use)**：让 AI 在你已经登录的网站上干活
+- **[iphone-use](https://github.com/leeguooooo/iphone-use)**：让会话操作真的 iPhone
+- **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)**：让 Claude Code 和 Codex 的会话互相发消息、互相叫醒。式神靠它叫醒你的会话
 
-## 参与项目
+## 参与
 
-欢迎提交 [Issue](https://github.com/leeguooooo/shikigami/issues) 或 Pull Request。请先阅读[贡献指南](CONTRIBUTING.zh-CN.md)。报告问题前，请移除会话内容、账号标识和凭据。
+碰到问题或者想要什么功能，[提个 issue](https://github.com/leeguooooo/shikigami/issues/new/choose)。想改代码，先看[贡献指南](CONTRIBUTING.zh-CN.md)。贴日志前请去掉聊天内容、账号标识和密钥。
 
-本项目采用 [MIT 许可证](LICENSE)，和同名的桌面宠物、Steam 软件无关。
+谢谢参与过的每个人：
+
+<a href="https://github.com/leeguooooo/shikigami/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=leeguooooo/shikigami" alt="贡献者">
+</a>
+
+## 赞助
+
+式神免费，功能对所有人都一样。要是它帮你省了时间，想请作者喝杯咖啡，可以扫码：
+
+<p>
+  <img src="docs/assets/sponsor/wechat.webp" height="300" alt="微信支付收款码">
+  &nbsp;&nbsp;
+  <img src="docs/assets/sponsor/alipay.webp" height="300" alt="支付宝收款码">
+</p>
+
+在国外可以用银行卡走 GitHub Sponsors：
+
+<a href="https://github.com/sponsors/leeguooooo"><img src="https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+
+## Star 趋势
+
+觉得有用，欢迎点个 Star，更多人能看到它。
+
+<a href="https://www.star-history.com/#leeguooooo/shikigami&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date" width="640" alt="Star 趋势图">
+  </picture>
+</a>
+
+## 许可证
+
+[MIT](LICENSE)。与同名的桌面宠物和 Steam 应用无关。

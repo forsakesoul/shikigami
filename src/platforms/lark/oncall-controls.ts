@@ -14,6 +14,7 @@ import { leftIn } from "./left.ts";
 import { changeMind, seen } from "./leave-back.ts";
 import { answerAsking, dropAsking } from "./asked-of-me.ts";
 import { endOwn } from "./own-leave.ts";
+import { followed } from "./shift.ts";
 import { dayKey, endLeave, leaves, plus, setLeave } from "./away.ts";
 
 const PANEL_MS = 2 * 60_000;
@@ -232,7 +233,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "unhold": if (!desk.unshut(act.chat)) throw Error("Changed"); return undefined;
     case "admit": desk.admit(act.chat); return undefined;
     case "pause": {
-      const groups = desk.status().coverage.separate.filter((x) => x.party && x.priority !== "manual").map((x) => ({ chat: x.chat, name: x.name || x.chat }));
+      const groups = followed(desk);
       desk.replan((q) => ({
         allSince: 0, targets: {}, excluded: [...new Set([...q.excluded, ...groups.map((g) => g.chat)])],
         exceptions: { ...q.exceptions, ...Object.fromEntries(groups.map((g) => [g.chat, { ...g, scope: "group" as const, since: now }])) },

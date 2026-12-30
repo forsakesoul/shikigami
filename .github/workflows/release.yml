@@ -183,9 +183,9 @@ jobs:
           test "$#" = 10
           notes="docs/releases/$TAG.md"
           if [ -f "$notes" ]; then
-            gh release create "$TAG" --verify-tag -R "$GITHUB_REPOSITORY" --notes-file "$notes" "$@"
+            gh release create "$TAG" --verify-tag --title "Shikigami ${TAG#v}" -R "$GITHUB_REPOSITORY" --notes-file "$notes" "$@"
           else
-            gh release create "$TAG" --verify-tag -R "$GITHUB_REPOSITORY" --generate-notes "$@"
+            gh release create "$TAG" --verify-tag --title "Shikigami ${TAG#v}" -R "$GITHUB_REPOSITORY" --generate-notes "$@"
           fi
         env:
           GH_TOKEN: ${{ github.token }}

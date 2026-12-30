@@ -42,8 +42,14 @@ type Service struct {
 	Delay time.Duration
 	// Now is the clock; time.Now unless a test sets it.
 	Now func() time.Time
+	// Mac tells this one from others, and Groups, Missing, OnStep and OnStepped
+	// are what a test wants of Shift.
+	Mac               string
+	Groups, Missing   []string
+	OnStep, OnStepped func(desk.ShiftStep) error
 
 	mu        sync.Mutex
+	shift     shift
 	scene     Scene
 	lang      string
 	s         desk.Snapshot
@@ -86,7 +92,7 @@ func (d *Service) Speak(lang string) {
 // Show changes to another scene.
 func (d *Service) Show(scene Scene) {
 	d.mu.Lock()
-	d.scene, d.s, d.begun = scene, desk.Snapshot{}, false
+	d.scene, d.s, d.begun, d.shift = scene, desk.Snapshot{}, false, shift{}
 	clear(d.questions)
 	d.mu.Unlock()
 	d.changed()
@@ -215,6 +221,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 			c.Trusts = append(c.Trusts, desk.Trusted{ID: x.ID, Name: x.Name, App: x.App})
 		}
 	}
+	c.Duty = d.shifts(c)
 	return c, nil
 }
 

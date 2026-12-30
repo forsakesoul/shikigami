@@ -6,6 +6,7 @@ package desk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -242,7 +243,6 @@ type Halted struct {
 
 // Pending is something that is not finished: who has it and whom it waits for.
 type Pending struct {
-	Progress string // optional localized report, without message or repository identifiers
 	// ID is empty for one that is only seen, such as a message without an
 	// answer. It goes away by itself.
 	ID, What string
@@ -476,6 +476,8 @@ type Snapshot struct {
 
 	// Update is nil when shikigami is too old to say.
 	Update *Update
+	// Duty is every account here, for another Mac to tell the same one.
+	Duty []Shift
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
@@ -514,6 +516,56 @@ type Whom struct {
 	ID   string
 	App  App
 	Name string
+}
+
+// Shift is an account of the user, and whether it is answered for. Who is the
+// same on every Mac, and says nothing else.
+type Shift struct {
+	App App
+	Who string
+	On  bool
+	// Mac is the one it is on. Empty: shikigami there is too old to hand over.
+	Mac string
+	// Can: nothing keeps this Mac from answering for it.
+	Can bool
+	// Scope is what is looked after, or was until it moved. See Reach.
+	Scope json.RawMessage
+	// Groups are those that sessions here follow. They wait when it moves.
+	Groups []string
+	// Took are the changes by which it came here, the last first, and Moving
+	// is the one by which it left, as long as nobody said that it arrived.
+	Took   []string
+	Moving *Moving
+}
+
+// Same tells whether it is the same account.
+func (s Shift) Same(x Shift) bool { return s.App == x.App && s.Who == x.Who }
+
+// Reach is the part of Shift.Scope that a person wants to know. The service on
+// the other Mac gets the whole of it.
+type Reach struct {
+	All          bool
+	Targets, Off []struct{ Chat, Name string }
+}
+
+// Reach is empty if nobody knows what is looked after.
+func (s Shift) Reach() (r Reach, ok bool) {
+	if json.Unmarshal(s.Scope, &r) != nil {
+		return Reach{}, false
+	}
+	return r, r.All || len(r.Targets) > 0
+}
+
+// Moving is on-call on its way to another Mac.
+type Moving struct {
+	ID string
+	To Mac
+	At time.Time
+}
+
+type Mac struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // NoLark tells that Lark was never connected here: what needs it says so then,
@@ -740,6 +792,8 @@ type Service interface {
 	// user gives up. What they typed must not be kept, shown or logged.
 	Join(ctx context.Context, app App, field, key string) (Joined, error)
 	Part(ctx context.Context, app App) (Joined, error)
+	// Shift is one step of moving on-call to another Mac; see MoveShift.
+	Shift(ctx context.Context, s ShiftStep) (ShiftDone, error)
 }
 
 // Place is a chat app that is connected.

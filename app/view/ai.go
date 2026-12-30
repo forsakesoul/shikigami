@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"slices"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -18,6 +19,70 @@ func (m *Model) ai(text string) string {
 		name = x.Name
 	}
 	return words.Named(text, name)
+}
+
+// quotaFor is how long a chat without a reply still tells that the allowance is
+// used up. What comes in later says so anew.
+const quotaFor = 5 * time.Hour
+
+// noAI says that no replies can be written, for want of an AI or of allowance;
+// nil where they can. An older service does not tell.
+func (m *Model) noAI() *trouble {
+	x, t := m.snap.Get(), m.T.AI
+	if x.AI == nil {
+		return nil
+	}
+	out := &trouble{title: t.Missing, sub: t.NoReplies + m.T.Space + t.MissingSub, fix: t.HowTo, page: pageSettings}
+	if !x.AI.Usable() {
+		if y, ok := x.AI.Lacking(); ok {
+			out.sub = t.NoReplies + m.T.Space + t.Lack(y.Why, y.Name, y.Lacks)
+		}
+	} else {
+		n := 0
+		for _, c := range x.Chats {
+			if c.State == desk.Stuck && c.Reason == desk.ReasonQuota && m.now.Get().Sub(c.Last) < quotaFor {
+				n++
+			}
+		}
+		if n == 0 {
+			return nil
+		}
+		out.title, out.sub = m.ai(m.T.Net.Troubles["quota"]), t.QuotaSub(n)
+	}
+	if m.afar() {
+		out.fix = "" // that is done at the Mac
+	}
+	return out
+}
+
+// getAI installs the one that is recommended, where this Mac has none.
+func (m *Model) getAI() {
+	of := func() []desk.Extra { return m.firstAI() }
+	on := newTicks()
+	ui.Show(func() bool { return len(of()) > 0 }, func() {
+		ui.Column().Style(card).Children(func() { m.extraRows(on, of) })
+		m.getExtras(on, of)
+	})
+}
+
+func (m *Model) firstAI() (out []desk.Extra) {
+	if x := m.snap.Get().AI; m.afar() || x == nil || len(x.Found) > 0 {
+		return nil
+	}
+	for _, x := range m.more().Items {
+		if x.ID == "codex" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// howAI says how to come by one.
+func (m *Model) howAI() string {
+	if len(m.firstAI()) > 0 {
+		return m.T.AI.Others
+	}
+	return m.T.AI.NoneSub
 }
 
 // picked is an AI that the user is about to choose.
@@ -134,8 +199,9 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 				if x, ok := m.snap.Get().AI.Lacking(); ok && x.Why != "signin" && x.Why != "" {
 					return t.Lack(x.Why, x.Name, x.Lacks)
 				}
-				return t.NoneSub
+				return m.howAI()
 			}).Style(small)
+			m.getAI()
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				m.aiSignIns()
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
@@ -164,7 +230,7 @@ func (m *Model) lacking() {
 		ui.Column().Style(s.Gap(8), s.Padding(0, 16, 14, 16)).Children(func() {
 			ui.Text(t.Lack(x.why, x.name, x.key)).Style(small, s.TextColor(amber)).Selectable()
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				if x.signs && !onPhone {
+				if x.signs && !m.afar() {
 					button(m.T.Extras.SignIn(x.name), nil, primary, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: x.id}) }).Disabled(m.locked)
 				}
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
@@ -279,6 +345,12 @@ func (m *Model) aiSetting() {
 			})
 		})
 		m.lacking()
+		ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && len(x.Found) == 0 }, func() {
+			ui.Column().Style(s.Gap(10), s.Padding(0, 16, 14, 16)).Children(func() {
+				ui.Text(m.howAI).Style(small)
+				m.getAI()
+			})
+		})
 		line()
 	})
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.Small != "" }, func() {

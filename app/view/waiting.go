@@ -141,7 +141,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 				ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0), s.Wrap(true)).Children(buttons)
 			}
 		})
-		if !onPhone {
+		if !m.afar() {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
 			buttons()
 		}

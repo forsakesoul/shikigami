@@ -88,6 +88,8 @@ type Model struct {
 	past *ui.Signal[desk.History]
 	// unread: the last search failed, and past is from before it.
 	unread *ui.Signal[bool]
+	// bare: there never was a session on this Mac.
+	bare   *ui.Signal[bool]
 	wanted *ui.Signal[string]
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
@@ -167,6 +169,33 @@ type Model struct {
 	phones  *ui.Signal[pair.Status]
 	linking *ui.Signal[bool] // the code for a new one shows
 	opening *ui.Signal[bool]
+	// Macs are the user's other ones; nil where none can be looked at. Reach
+	// connects to the service of one, until end.
+	Macs  Macs
+	Reach func(id string) (svc desk.Service, end func())
+	// host is the model of this Mac in one of another Mac, else nil. The rest
+	// is only in the former: showing is the ID of the one to look at, empty for
+	// this one, and near whether the others are connected.
+	host     *Model
+	fars     map[string]*far
+	others   *ui.Signal[[]pair.Other]
+	showing  *ui.Signal[string]
+	near     bool
+	fronts   int
+	meeting  *ui.Signal[meeting]
+	met      context.CancelFunc
+	sure     chan struct{}
+	renaming *ui.Signal[renamed]
+	// relief is the change of the Mac on call that the user is asked about, and
+	// changing the name of the Mac that it goes to. shifted is when the last one
+	// ended, and cutOff one that somebody else began, seen since.
+	relief   *ui.Signal[*change]
+	changing *ui.Signal[string]
+	shifted  time.Time
+	cutOff   string
+	since    time.Time
+	// heard is told of every state that was read, or nil.
+	heard func(desk.Snapshot)
 	// AppVersion is this app's own. Updater brings a newer one; nil where
 	// something else does.
 	AppVersion string
@@ -204,7 +233,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
-		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
+		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
@@ -212,6 +241,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
+		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
 	}
@@ -222,6 +252,9 @@ func (m *Model) Start() {
 	m.stop = m.svc.Watch(func() {
 		m.post(func() {
 			m.load()
+			if m.bare.Peek() {
+				m.anySession()
+			}
 			switch m.page.Peek() {
 			case pageSessions:
 				m.remember(0)
@@ -235,7 +268,22 @@ func (m *Model) Start() {
 		})
 	})
 	m.load()
+	m.anySession()
 }
+
+// anySession finds out whether there is one at all.
+func (m *Model) anySession() {
+	go func() {
+		got, err := m.svc.Sessions(context.Background(), "", false)
+		if err != nil || got.Reading || got.Old {
+			return
+		}
+		m.post(func() { m.bare.Set(len(got.Items) == 0 && got.Hidden == 0) })
+	}()
+}
+
+// showsSessions: somebody who only chats has none, and the page takes no room.
+func (m *Model) showsSessions() bool { return !m.bare.Get() || m.page.Get() == pageSessions }
 
 // remember looks up the sessions for the page of them, after a while: the
 // next letter may already be on its way.
@@ -322,6 +370,9 @@ func (m *Model) load() {
 			m.keep(got.Waiting)
 			m.keepTalk(got.Talk)
 			m.phase.Set(ready)
+			if m.heard != nil {
+				m.heard(got)
+			}
 		})
 	}()
 }
@@ -329,11 +380,23 @@ func (m *Model) load() {
 // Speak changes the language.
 func (m *Model) Speak(t *words.Text) {
 	m.T = t
+	for _, f := range m.fars {
+		f.m.Speak(t)
+		if f.end != nil { // what the service there says is in the language too
+			f.rest()
+			f.start()
+		}
+	}
 	m.spoken.Set(t.Locale)
 }
 
 // Tick moves the times shown on.
-func (m *Model) Tick() { m.now.Set(time.Now()) }
+func (m *Model) Tick() {
+	m.now.Set(time.Now())
+	for _, f := range m.fars {
+		f.m.Tick()
+	}
+}
 
 // Do asks the service to act. It answers with the question to ask first, or
 // is done.
@@ -466,14 +529,19 @@ func (m *Model) Ask(id string) { m.Do(desk.Action{Do: desk.Agree, ID: id}) }
 // Fail says why something did not happen.
 func (m *Model) Fail(err error) { m.fail(err) }
 
-// Go shows a page.
+// Go shows a page, and of this Mac when the menus ask for it.
 func (m *Model) Go(page string) {
+	m.showing.Set("")
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
 	if m.day.Peek().Of.Key != "" {
 		m.dayOf(subject{}, "")
 	}
 	m.page.Set(page)
+	// An AI that was signed in to meanwhile is found.
+	if x := m.snap.Peek().AI; page == pageHome && x != nil && !x.Usable() && !m.locked.Peek() {
+		go func() { _, _ = m.svc.Do(context.Background(), desk.Action{Do: desk.LookAI}) }()
+	}
 }
 
 // Page is the one that shows.

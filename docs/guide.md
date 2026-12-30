@@ -139,7 +139,6 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 To find a closed Claude Code or Codex session and carry on with it, see [Go back to a session](sessions.md).
 
-Use `shikigami oncall board trace` to [find the session and reported progress](oncall.md#what-is-in-hand) by Lark message, issue or PR.
 
 To find what was settled, with whom and in which session, see [What Shikigami remembers](memory.md).
 
