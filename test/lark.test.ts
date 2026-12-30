@@ -432,6 +432,7 @@ test("brief is available before delivery, not sent as a reply, and uses only thi
   const {env,fake,woken,deps} = setup();
   const file = join(env.OCS_HOME,"brief");
   writeFileSync(file, "#!/bin/sh\n[ \"$1 $2 $3\" = 'brief --conversation -' ] || exit 1\ncat > \"$0.input\"\necho '先看是否需要回复'\n",{mode:0o700});
+  Bun.spawnSync([file]); // macOS looks a new program over before its first run, which can take longer than a wake waits for the brief
   deps.env = {...env, OCS_STOP_SLOP:file};
   registerWatch({id:ORIGIN,chat:CHAT,as:"user",owner:OWNER,ttlMs:3600000,chatWide:true},env,1000000);
   fake.mode = "p2p";
