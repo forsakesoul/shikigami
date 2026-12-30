@@ -28,11 +28,11 @@
 
 <p align="center">
   <a href="docs/oncall.zh-CN.md"><img src="https://img.shields.io/badge/%E9%A3%9E%E4%B9%A6%20%2F%20Lark-3370FF?style=for-the-badge" alt="飞书 / Lark"></a>
-  <a href="docs/oncall.zh-CN.md#微信"><img src="https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-07A650?style=for-the-badge&logo=wechat&logoColor=white" alt="微信"></a>
+  <a href="docs/oncall.zh-CN.md#微信"><img src="https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1-07A650?style=for-the-badge" alt="微信"></a>
   <a href="docs/oncall.zh-CN.md#钉钉"><img src="https://img.shields.io/badge/%E9%92%89%E9%92%89-1677FF?style=for-the-badge" alt="钉钉"></a>
   <a href="docs/oncall.zh-CN.md#slack"><img src="https://img.shields.io/badge/Slack-4A154B?style=for-the-badge" alt="Slack"></a>
-  <a href="docs/oncall.zh-CN.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
-  <a href="docs/oncall.zh-CN.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp"></a>
+  <a href="docs/oncall.zh-CN.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge" alt="Telegram"></a>
+  <a href="docs/oncall.zh-CN.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge" alt="WhatsApp"></a>
 </p>
 
 <p align="center">
@@ -48,6 +48,7 @@
 - **你一开口它就让开。** 从你最后一句算起，它在这个聊天里安静五分钟。想一直自己聊，点「暂停」。
 - **拿不准就停下等你。** 某个聊天它拿不准，就先停下。发版这类事，会话会先请示，都列在一处等你点。
 - **接着办手上的事。** 同事在群里回了话，原来那个 Claude Code 或 Codex 会话会被叫醒，带着上下文接着做。
+- **邮件里的事也不漏。** 要你办的邮件会变成待办，能同步到提醒事项。
 - **先试写，再真发。** 新接的聊天软件先只写草稿给你看，你点了「直接替我回」才真的发。
 
 ## 快速开始
@@ -68,12 +69,11 @@ Linux、Windows 和不用 Homebrew 的装法见[安装和更新](docs/guide.zh-C
 
 <table>
   <tr>
-    <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" alt="总览：在办的三件事，各自到了哪一步"></td>
-    <td width="50%" valign="top"><strong>人脉</strong><br>谁是谁、谁负责什么，回消息时用得上<br><br><img src="site/assets/people.zh.webp" alt="人脉页：关系图和一个人的资料"></td>
+    <td colspan="2"><strong>人脉</strong><br>谁是谁、谁负责什么，回消息时用得上<br><br><img src="site/assets/people.zh.webp" width="100%" alt="人脉页：关系图和一个人的资料"></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><strong>日报</strong><br>它今天替你办了什么，发了多少条<br><br><img src="site/assets/daily.zh.webp" alt="日报页：一天的摘要和数字"></td>
-    <td width="50%" valign="top"><strong>邮件里的待办</strong><br>要你办的邮件变成待办，能同步到提醒事项<br><br><img src="site/assets/todos.zh.webp" alt="待办页：从邮件里找出来的两件事"></td>
+    <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" width="100%" alt="总览：在办的三件事，各自到了哪一步"></td>
+    <td width="50%" valign="top"><strong>日报</strong><br>它今天替你办了什么，发了多少条<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：一天的摘要和数字"></td>
   </tr>
 </table>
 
@@ -99,15 +99,9 @@ Linux、Windows 和不用 Homebrew 的装法见[安装和更新](docs/guide.zh-C
 
 ## 它怎么工作
 
-```mermaid
-flowchart LR
-  A["聊天软件<br>你自己的账号"] -->|新消息| B["式神<br>在你的电脑上"]
-  B -->|要不要回、怎么回| C["你的 Claude Code<br>或 Codex"]
-  C -->|草稿| B
-  B -->|回复| A
-  B -->|拿不准、要你定的| D["你"]
-  D -->|同意、改、接手| B
-```
+<p align="center">
+  <img src="docs/assets/flow.zh-CN.png" width="100%" alt="新消息从你自己的聊天账号到你电脑上的式神，由你的 Claude Code 或 Codex 判断要不要回并写草稿，再从你的账号回出去；拿不准的和要你定的交给你">
+</p>
 
 记录留在你的电脑上。要回的内容会交给你选的那个 AI。每天最多发一次[匿名计数](docs/guide.zh-CN.md#匿名统计)，不含账号、名字和聊天内容，你看过说明以后才开始，`shikigami stats off` 关掉。更细的结构见[系统架构](docs/guide.zh-CN.md#系统架构)。
 
@@ -163,13 +157,11 @@ shikigami oncall 我回来了
 
 都能单独用。
 
-| | |
-| :-- | :-- |
-| **[wechat-use](https://github.com/leeguooooo/wechat-use)** | 在命令行里查微信记录、发消息。式神接微信要用它，上面的账号风险同样适用 |
-| **[mail-use](https://github.com/leeguooooo/mail-use)** | 在终端里查、读、发邮件，支持 Gmail、QQ、163 和其他 IMAP 邮箱 |
-| **[chrome-use](https://github.com/leeguooooo/chrome-use)** | 让 AI 在你已经登录的网站上干活 |
-| **[iphone-use](https://github.com/leeguooooo/iphone-use)** | 让会话操作真的 iPhone |
-| **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)** | 让 Claude Code 和 Codex 的会话互相发消息、互相叫醒。式神靠它叫醒你的会话 |
+- **[wechat-use](https://github.com/leeguooooo/wechat-use)**：在命令行里查微信记录、发消息。式神接微信要用它，上面的账号风险同样适用
+- **[mail-use](https://github.com/leeguooooo/mail-use)**：在终端里查、读、发邮件，支持 Gmail、QQ、163 和其他 IMAP 邮箱
+- **[chrome-use](https://github.com/leeguooooo/chrome-use)**：让 AI 在你已经登录的网站上干活
+- **[iphone-use](https://github.com/leeguooooo/iphone-use)**：让会话操作真的 iPhone
+- **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)**：让 Claude Code 和 Codex 的会话互相发消息、互相叫醒。式神靠它叫醒你的会话
 
 ## 参与
 

@@ -28,11 +28,11 @@
 
 <p align="center">
   <a href="docs/oncall.md"><img src="https://img.shields.io/badge/Lark%20%2F%20Feishu-3370FF?style=for-the-badge" alt="Lark / Feishu"></a>
-  <a href="docs/oncall.md#wechat"><img src="https://img.shields.io/badge/WeChat-07A650?style=for-the-badge&logo=wechat&logoColor=white" alt="WeChat"></a>
+  <a href="docs/oncall.md#wechat"><img src="https://img.shields.io/badge/WeChat-07A650?style=for-the-badge" alt="WeChat"></a>
   <a href="docs/oncall.md#dingtalk"><img src="https://img.shields.io/badge/DingTalk-1677FF?style=for-the-badge" alt="DingTalk"></a>
   <a href="docs/oncall.md#slack"><img src="https://img.shields.io/badge/Slack-4A154B?style=for-the-badge" alt="Slack"></a>
-  <a href="docs/oncall.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
-  <a href="docs/oncall.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp"></a>
+  <a href="docs/oncall.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge" alt="Telegram"></a>
+  <a href="docs/oncall.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge" alt="WhatsApp"></a>
 </p>
 
 <p align="center">
@@ -48,6 +48,7 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 - **Steps aside when you speak.** It keeps quiet in that chat until five minutes after your last message. Pause the chat to keep it to yourself.
 - **Stops when it is unsure.** It pauses that chat until you look. Requests from your sessions, such as a release, wait in one list for your yes or no.
 - **Carries on with your work.** When a colleague answers in a group, the Claude Code or Codex session that asked wakes up and continues with its context.
+- **Finds to-dos in your mail.** Mails that need something from you become to-dos, in Apple Reminders too.
 - **Drafts first.** A chat app that you connect starts on trial: you see drafts, and nothing is sent until you choose **Answer for real**.
 
 ## Quick start
@@ -68,12 +69,11 @@ For Linux, Windows or without Homebrew, see [installing and updating](docs/guide
 
 <table>
   <tr>
-    <td width="50%" valign="top"><strong>Matters in hand</strong><br>What waits for you, what is in work, who has answered<br><br><img src="site/assets/board.en.webp" alt="Overview with three matters and how far each one is"></td>
-    <td width="50%" valign="top"><strong>People</strong><br>Who is who and who does what, for better replies<br><br><img src="site/assets/people.en.webp" alt="People page: a graph of relations and the details of one person"></td>
+    <td colspan="2"><strong>People</strong><br>Who is who and who does what, for better replies<br><br><img src="site/assets/people.en.webp" width="100%" alt="People page: a graph of relations and the details of one person"></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><strong>Daily report</strong><br>What it did for you today and how much it sent<br><br><img src="site/assets/daily.en.webp" alt="Daily report: the summary and numbers of one day"></td>
-    <td width="50%" valign="top"><strong>To-dos from mail</strong><br>Mails that need you become to-dos, in Apple Reminders too<br><br><img src="site/assets/todos.en.webp" alt="To-do page: two things found in mails"></td>
+    <td width="50%" valign="top"><strong>Matters in hand</strong><br>What waits for you and what is in work<br><br><img src="site/assets/board.en.webp" width="100%" alt="Overview with three matters and how far each one is"></td>
+    <td width="50%" valign="top"><strong>Daily report</strong><br>What it did for you and how much it sent<br><br><img src="site/assets/daily.en.webp" width="100%" alt="Daily report: the summary and numbers of one day"></td>
   </tr>
 </table>
 
@@ -99,15 +99,9 @@ The four on trial have not yet run with a real account. [Tell us how it goes](ht
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A["Chat apps<br>your own accounts"] -->|new message| B["Shikigami<br>on your computer"]
-  B -->|answer or not, and what| C["Your Claude Code<br>or Codex"]
-  C -->|draft| B
-  B -->|reply| A
-  B -->|unsure, or yours to decide| D["You"]
-  D -->|agree, change, take over| B
-```
+<p align="center">
+  <img src="docs/assets/flow.en.png" width="100%" alt="A message goes from your own chat account to Shikigami on your computer. Your Claude Code or Codex says whether to answer and drafts it, and the reply goes out from your account. What is unsure or yours to decide comes to you">
+</p>
 
 Records stay on your computer. What it answers goes to the AI you chose. Once a day at most it sends an [anonymous count](docs/guide.md#the-anonymous-count) without ids, names or anything from your chats, and not before you have seen the explanation. `shikigami stats off` turns it off. The details are under [architecture](docs/guide.md#architecture).
 
@@ -163,13 +157,11 @@ shikigami oncall take back
 
 Each works on its own, too.
 
-| | |
-| :-- | :-- |
-| **[wechat-use](https://github.com/leeguooooo/wechat-use)** | Search your WeChat history and send messages from the command line. Shikigami needs it for WeChat, and the account risk above applies to it as well |
-| **[mail-use](https://github.com/leeguooooo/mail-use)** | Search, read and send mail from Gmail, QQ, 163 or any IMAP account in the terminal |
-| **[chrome-use](https://github.com/leeguooooo/chrome-use)** | Let an agent work on websites where you are already signed in |
-| **[iphone-use](https://github.com/leeguooooo/iphone-use)** | Let a session operate a real iPhone |
-| **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)** | Let Claude Code and Codex sessions message and wake each other. Shikigami wakes your sessions through it |
+- **[wechat-use](https://github.com/leeguooooo/wechat-use)**: Search your WeChat history and send messages from the command line. Shikigami needs it for WeChat, and the account risk above applies to it as well
+- **[mail-use](https://github.com/leeguooooo/mail-use)**: Search, read and send mail from Gmail, QQ, 163 or any IMAP account in the terminal
+- **[chrome-use](https://github.com/leeguooooo/chrome-use)**: Let an agent work on websites where you are already signed in
+- **[iphone-use](https://github.com/leeguooooo/iphone-use)**: Let a session operate a real iPhone
+- **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)**: Let Claude Code and Codex sessions message and wake each other. Shikigami wakes your sessions through it
 
 ## Contributing
 
