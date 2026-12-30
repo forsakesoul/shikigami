@@ -4,19 +4,19 @@ English · [简体中文](oncall.zh-CN.md)
 
 On-call answers your chats from your own account while you are away. Until you choose a chat it only stands by and answers nobody.
 
-**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal.
+**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal. **You do not need Lark**: any one of Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp is enough, see [Without Lark](#without-lark).
 
 ## Set it up from a terminal
 
 If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
-After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
+With Lark: after signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
 ```sh
 shikigami oncall install
 ```
 
-**WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
+<a id="without-lark"></a>**Without Lark:** run `shikigami oncall prepare`. It lists how to connect each chat app, and one is enough. No Lark account is needed. It starts without any chat app too, if you only use sessions and mail. For WeChat, install wechat-use and sign in to its WeChat first, then cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
 **From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Karl`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
 - `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
@@ -41,13 +41,15 @@ About once a month Homebrew cleans up after an installation. That can take minut
 
 ## Windows
 
-A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
+A trial version. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
-You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, in a project or anywhere else. Administrator rights are not needed.
+You need Claude Code, signed in, or Ollama, LM Studio or magpie. With Lark you also need `lark-cli.exe`, signed in. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, or `shikigami oncall prepare` if you have no Lark, in a project or anywhere else. Administrator rights are not needed.
+
+**Without Lark** you can connect Slack (`shikigami slack connect`), Telegram (`shikigami telegram connect`) or DingTalk (install `dws.exe`, then `dws auth login`). After that everything is done in a terminal: `shikigami oncall cover Karl`, `status`, `pause`, `resume`, and `answer` for the requests of your sessions. A session can run these for you, except `answer`, which is yours alone. **Nobody has tried these three on Windows yet**: the automatic test only makes sure that on-call starts there without Lark. WeChat and WhatsApp cannot be connected on Windows yet. Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
-Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. Requests of sessions come to you in Lark.
+Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
 ## Tap to choose
 
@@ -561,7 +563,7 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 - **Before each reply** it reads the chat again. When Telegram gives no answer to a send, the chat's history decides, and nothing is sent a second time. With another account it starts over on standby and on trial.
 - **When Telegram asks for fewer requests**, on-call waits as long as it says and goes on by itself.
 - **Signed out**, for example because you ended the session under Devices, on-call stops there and you hear of it once.
-- Without Lark, what needs you goes to Saved Messages. Answer it in the app: what is written there is not read.
+- Without Lark, what needs you goes to Saved Messages. Answer it in the app or with `shikigami oncall answer`: what is written there is not read.
 - People in Telegram count as private life until you move them to work on their card, and what is open there is not listed in the daily report.
 - Messages of covered chats go to the AI that writes the replies, as in every chat app. Telegram's terms ask for the consent of those concerned.
 

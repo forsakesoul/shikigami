@@ -22,15 +22,15 @@
 
 A teammate messages you at 2 a.m. “Login is returning 500 again.” If the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
 
-**Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. Ask a teammate to send a question, then reply in that same chat to take over. Check the [controls](#controls-and-safety) before you add a group or all of Lark.
+**Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. Ask a teammate to send a question, then reply in that same chat to take over. Check the [controls](#controls-and-safety) before you add a group or all chats.
 
 ## You and it, interchangeably
 
 You go into a meeting, to bed or on to something else, and Shikigami steps in. When you come back, you carry on from where it stopped.
 
-- **Your own accounts.** It answers Lark and WeChat from the account you are signed in to. There is no bot to add to a group, and colleagues keep writing to you where they always do.
-- **You keep working the way you do.** Chats stay in Lark, code stays in Claude Code or Codex. When a colleague answers in the group, the coding session that asked wakes up and carries on with its context.
-- **Handing over and taking back are quick.** Send yourself `Shikigami cover Alex` in Lark, confirm, and it answers. Say something in that chat, and it steps aside for five minutes. Pause the chat to keep it to yourself.
+- **Your own accounts.** It answers Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp, whichever you connect, from the account you are signed in to. There is no bot to add to a group, and colleagues keep writing to you where they always do.
+- **You keep working the way you do.** Chats stay in the app they are in, code stays in Claude Code or Codex. When a colleague answers in the group, the coding session that asked wakes up and carries on with its context.
+- **Handing over and taking back are quick.** Press Cover in the app, or run `shikigami oncall cover Alex`. With Lark, sending yourself `Shikigami cover Alex` does it too. Say something in that chat, and it steps aside for five minutes. Pause the chat to keep it to yourself.
 - **You can see it work.** With [Rex](docs/oncall.md), a chat you hand over is a tab. Open it to see what is going on, or type into it. On-call also runs without Rex.
 - **It learns how you write and who does what.** Drafts follow [your chat style](docs/configuration.md#chat-style). It learns [duties](docs/oncall.md#who-does-what) from chats only if you turn that on, and uses only what you confirmed. You can also [let a Skill of yours set the voice of replies](docs/configuration.md#a-skill-as-your-voice).
 - **Light to run.** One program on your own computer. It brings no model: replies and code are written by the AI tools you already have.
@@ -40,9 +40,11 @@ You go into a meeting, to bed or on to something else, and Shikigami steps in. W
 
 ## On call around the clock
 
-Let Shikigami answer Lark from your account while you are asleep, in a meeting or off work. It runs on one Mac that stays awake and needs no second account. Connecting Lark creates an app there that only you use: you agree twice in the browser.
+Let Shikigami answer from your own account while you are asleep, in a meeting or off work. It runs on one Mac that stays awake and needs no second account. You do not need Lark: any one chat app that you use is enough. Connecting Lark creates an app there that only you use: you agree twice in the browser.
 
-Send yourself `Shikigami` in Lark and tap a reaction below the menu: ☕ for a person, 🎉 for a group, 🔥 for all chats, then ✅ to confirm. Or send one line:
+**Without Lark**, choose chats in the Mac app, or run `shikigami oncall cover Alex`, `shikigami oncall status` and `shikigami oncall take back` in a terminal.
+
+**With Lark**, send yourself `Shikigami` and tap a reaction below the menu: ☕ for a person, 🎉 for a group, 🔥 for all chats, then ✅ to confirm. Or send one line:
 
 | Send to yourself | Result |
 | --- | --- |

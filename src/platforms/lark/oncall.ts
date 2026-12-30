@@ -196,10 +196,10 @@ const followsOn = (line: string): boolean => { const f = /^式神/.test(line) ? 
 const report = (error: unknown) =>
   error instanceof Error ? error.message.slice(0, 100) : "check service";
 const stillOn: Record<Locale, (apps: string) => string> = {
-  en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". Pause it in the Shikigami app, or take back everything once more.",
-  zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。请在式神 App 里暂停，或者再收回一次。",
-  ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。式神アプリで一時停止するか、もう一度すべて解除してください。",
-  es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". Páusala en la app Shikigami o vuelve a retomarlo todo.",
+  en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". Pause it with shikigami oncall pause or in the Shikigami app, or take back everything once more.",
+  zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。请运行 shikigami oncall 暂停，或在式神 App 里暂停，也可以再收回一次。",
+  ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。shikigami oncall pause か式神アプリで一時停止するか、もう一度すべて解除してください。",
+  es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". Páusala con shikigami oncall pause o en la app Shikigami, o vuelve a retomarlo todo.",
 };
 /** Whether a receiver holds the service lock. `ps` cannot tell: on a busy Mac it may leave out a live process's arguments. */
 export function receiverRunning(dir = home()): boolean {

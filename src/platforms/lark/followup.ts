@@ -406,8 +406,8 @@ const usage = "followup add <name|chat id|'group <name>'> '<time>' '<what to ask
 /** `oncall followup …`, for sessions. */
 export async function followup(desk: Desk, args: string[], running: () => boolean, session?: (explicit?: string) => string, now = Date.now()): Promise<void> {
   const [op = "list", ...rest] = args;
-  const setup = "Follow-ups are sent by the on-call service on this Mac";
-  if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "lark" ? "" : " for " + APPS[desk.app].en) + ". Nothing was noted. Tell the user; once they agree, run: shikigami oncall install");
+  const setup = "Follow-ups are sent by the on-call service on this computer";
+  if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "lark" ? "" : " for " + APPS[desk.app].en) + ". Nothing was noted. Tell the user; once they agree, run: shikigami oncall " + (desk.app === "lark" ? "install" : "prepare"));
   if (op === "list" && rest.length === 0) return console.log(JSON.stringify(followList(desk, now)));
   const l = lang(desk), said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : "") + (f.knew ? " [" + goneWord[l] + ": tell the user]" : ""));
   if (op === "cancel" && rest.length === 1) { cancel(desk, rest[0]!, now); return console.log("Cancelled"); }
