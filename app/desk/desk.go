@@ -380,6 +380,9 @@ type Snapshot struct {
 	All         bool // everything in Lark is covered
 	WeChatAll   bool // and every direct chat in WeChat
 	WeChatReady bool
+	// WeChatNews: the user connected WeChat and was not told yet what it
+	// announced about automatic replies.
+	WeChatNews bool
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -545,6 +548,8 @@ const (
 	// Sessions that only wait are put away, or stay open.
 	PutAwayOn  Verb = "pa-on"
 	PutAwayOff Verb = "pa-off"
+	// WeChatSeen says that the user read what WeChat announced.
+	WeChatSeen Verb = "wx-seen"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it

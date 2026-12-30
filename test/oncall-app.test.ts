@@ -826,3 +826,27 @@ test("a live Codex task overrides a stale closed tab; reopen uses the group's ow
   await s.lookAtSessions();
   expect(chat("oc_g")).toMatchObject({ state: "covered", session: "idle" });
 });
+
+test("who connected WeChat before is told once what it announced, and who connects it now read it already", async () => {
+  const news = () => (s.state() as { weChatNews?: boolean }).weChatNews;
+  const lines = { id: 1, do: "hello", protocol: PROTOCOL, people: true };
+  await send(lines);
+  expect(news()).toBeUndefined(); // no WeChat
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: {}, excluded: [] });
+  desk.others = [wechat];
+  expect(news()).toBe(true);
+  may = false;
+  expect(await act("wx-seen")).toMatchObject({ error: "readonly" });
+  may = true;
+  expect(await act("wx-seen")).toEqual({ id: 1, ok: {} });
+  expect(news()).toBeUndefined();
+  s = new AppSession(desk, deps);
+  await send(lines);
+  expect(news()).toBeUndefined();
+  // Another computer, where the app says it before it connects.
+  desk.set("wechat-news", null);
+  s = new AppSession(desk, { ...deps, apps: async () => [{ app: "wechat", state: "missing" }] });
+  await send(lines);
+  await act("connect", { app: "wechat" });
+  expect(desk.get<number | null>("wechat-news")).toBe(now);
+});

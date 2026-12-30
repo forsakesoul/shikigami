@@ -66,7 +66,7 @@ var ja = Text{
 	Notify: notifyJa,
 	Leaves: leaveJa,
 	Away:   awayJa, Handover: handoverJa, Decide: decideJa,
-	Calm: calmJa, Island: islandJa,
+	Calm: calmJa, WxNews: weChatJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa, Menu: menuJa,

@@ -70,7 +70,7 @@ var zh = Text{
 	Notify: notifyZh,
 	Leaves: leaveZh,
 	Away:   awayZh, Handover: handoverZh, Decide: decideZh,
-	Calm: calmZh, Island: islandZh,
+	Calm: calmZh, WxNews: weChatZh, Island: islandZh,
 	Daily:  dailyZh,
 	Year:   yearZh,
 	Update: updateZh, Menu: menuZh,
