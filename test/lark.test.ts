@@ -1,12 +1,13 @@
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { expect, test } from "bun:test";
 import { readState, registerWatch, routeChatMessage, pollOnce, updateState, isAuthError, removeWatch, type PollDeps } from "../src/wake.ts";
+import { settleInflight } from "../src/unsettled.ts";
 import { inOrder } from "../src/wake-cli.ts";
 import { allowReaction } from "../src/platforms/lark/cli.ts";
 import { moveChat } from "../src/platforms/lark/handoff.ts";
 import { parseLarkJson, larkNote, larkTime, larkHookContext, isExternalChatError, EXTERNAL_CHAT_CODES, LARK_CHAT, type LarkMessage, type LarkRun, type LarkWatch } from "../src/platforms/lark/chat.ts";
 import { installLarkHook, uninstallLarkHook } from "../src/platforms/lark/hooks.ts";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir, autoCleanupTempDirs } from "./tmp";
 
@@ -117,6 +118,67 @@ test("poll: exit 1 is retried, a stored or unknown outcome is never resent", asy
   expect(woken).toHaveLength(3);
   expect(readState(env).inflight).toEqual([]);
   expect(readState(env).handled).toEqual(expect.arrayContaining(["om_reply0001", "om_reply0002"]));
+});
+
+/** A wake as ocs keeps it on this computer. */
+const store = (env: NodeJS.ProcessEnv, body: string, from = "lark") => {
+  const dir = join(env.OCS_HOME!, "channels");
+  mkdirSync(dir, { recursive: true });
+  appendFileSync(join(dir, "dm.jsonl"), JSON.stringify({ from, body, ts: new Date().toISOString() }) + "\n");
+};
+
+test("poll: a wake without an answer in time is not counted as arrived, not resent, also after a restart, and ends --once only when it is found", async () => {
+  const { env, fake, woken, deps } = setup(["timeout"]);
+  registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10, once: true }, env, 1_000_000);
+  fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
+  expect(await pollOnce(deps)).toMatchObject({ delivered: 0, failed: 0, unclear: 1 });
+  expect(readState(env).unclear).toMatchObject({ om_reply0001: { owner: OWNER, by: "om_reply0001", watch: ORIGIN } });
+  expect(readState(env).watches).toHaveLength(1);
+  // Another round, and what a poller does when it starts.
+  settleInflight(env, () => {}, undefined, readState(env).inflight, 1_000_000 + 3_600_000);
+  expect(await pollOnce(deps)).toMatchObject({ delivered: 0 });
+  store(env, "somebody else wrote om_reply0001", "claude-x");
+  await pollOnce(deps);
+  expect([woken.length, readState(env).watches.length]).toEqual([1, 1]);
+  store(env, woken[0]!.text);
+  expect(await pollOnce(deps)).toMatchObject({ delivered: 1 });
+  expect(readState(env).watches).toEqual([]);
+  expect(readState(env).unclear).toEqual({});
+  await pollOnce(deps);
+  expect(woken).toHaveLength(1);
+});
+
+test("poll: while a wake is unclear, the next reply still wakes and settles --once", async () => {
+  const { env, fake, woken, deps } = setup(["timeout", 0]);
+  registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10, once: true }, env, 1_000_000);
+  fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
+  await pollOnce(deps);
+  fake.chat.push(msg("om_reply0002", 12, { reply_to: ORIGIN }));
+  await pollOnce(deps);
+  expect(woken.map((w) => w.text.includes("text of om_reply0002"))).toEqual([false, true]);
+  expect(readState(env).watches).toEqual([]);
+});
+
+test("poll: ocs answers after the timeout: stored settles it, nothing stored sends it once more", async () => {
+  for (const code of [0, 3, 1] as const) {
+    const { env, fake, deps } = setup();
+    registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10, once: true }, env, 1_000_000);
+    fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN }), msg("om_chatter01", 12)];
+    const sent: string[] = [];
+    let late: ((code: number | null) => void) | undefined;
+    deps.deliver = async (_owner, text, _later, hear) => { sent.push(text); if (sent.length > 1) return 0; late = hear; return "timeout"; };
+    await pollOnce(deps);
+    await pollOnce(deps);
+    expect(sent).toHaveLength(1);
+    late!(code);
+    late!(code); // heard twice counts once
+    expect(readState(env).unclear).toEqual({});
+    expect(readState(env).watches).toHaveLength(code === 1 ? 1 : 0);
+    await pollOnce(deps);
+    await pollOnce(deps);
+    expect(sent).toHaveLength(code === 1 ? 2 : 1);
+    expect(readState(env).watches).toEqual([]);
+  }
 });
 
 test("poll: gives up after 5 failed attempts instead of looping forever", async () => {

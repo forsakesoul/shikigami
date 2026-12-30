@@ -9,8 +9,9 @@ import { conversationBrief } from "./conversation-brief.ts";
 // `ocs dm --as <platform>`.
 //
 // Delivery follows the receiver rules (cursor-worker): an id is marked in flight before the dm
-// runs; exit 0/2/3 or a timeout counts as handed over and is never resent; only exit 1 (nothing
-// stored) or a failed spawn is retried, at most MAX_ATTEMPTS times. What a poller that was ended left in
+// runs; exit 0/2/3 counts as handed over; only exit 1 (nothing
+// stored) or a failed spawn is retried, at most MAX_ATTEMPTS times. After a timeout nobody knows: it is not resent, and stays
+// noted as unclear until its channel or a late answer tells. What a poller that was ended left in
 // flight is looked up in the channels of ocs and goes out again unless it arrived (unsettled.ts).
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -20,7 +21,7 @@ import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
 import type { LateRead } from "./late.ts";
-import { DM_MS, handing, landed, markOut, stored, told as repeated } from "./unsettled.ts";
+import { answered, arrived, DM_MS, handing, landed, markOut, settleUnclear, stored, told as repeated, unclear, type Unclear } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import { voiced } from "./reply-style.ts";
 import { voiceOf } from "./voice.ts";
@@ -180,6 +181,8 @@ export interface WakeState {
   inflight: string[];
   /** Those of them that ocs was called with. `by`: the message id by which the wake is found in its channel. */
   out?: Record<string, { at: number; owner: string; by?: string }>;
+  /** Handed to ocs, which did not answer in time: not sent again, and not counted as arrived. */
+  unclear?: Record<string, Unclear>;
   /** Handed over once with an unknown outcome: the next note says that it may be a repetition. */
   twice?: string[];
   attempts: Record<string, number>;
@@ -681,7 +684,8 @@ export interface PollDeps {
   source?: ChatSource;
   /** Runs `ocs dm --as <platform> -- <owner> <text>`; null = it never started (retryable). `later`: a busy session gets it
    * when its turn ends, together with what else waits. */
-  deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
+  /** `late`: what ocs answered after the timeout, if this process still hears it. */
+  deliver: (owner: string, text: string, later?: boolean, late?: (code: number | null) => void) => Promise<Delivered>;
   /** Whose a message of a direct chat is that answers `typed`, a message sent from the user's account without a session on
    * record. null: an agent sent that after all, or nobody can tell. */
   topic?: (message: Message, typed: Message, follower: string, chat: string) => Promise<Topic | null>;
@@ -710,7 +714,8 @@ export async function each<T>(items: Iterable<T>, work: (item: T) => Promise<voi
   }));
 }
 
-export interface PollReport { delivered: number; failed: number; errors: string[]; watches: number }
+/** `unclear`: ocs did not answer in time, so nobody knows yet. */
+export interface PollReport { delivered: number; failed: number; unclear?: number; errors: string[]; watches: number }
 
 /** Did the message reach the watch only because its session follows the chat? */
 const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
@@ -719,7 +724,7 @@ const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
 };
 
 /** Wake one session for one message, at most once. `gone`: the closed session it would have been for. */
-export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
+export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed" | "unclear">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
   const { env, now } = deps, platform = deps.platform ?? defaultChatPlatform(), source = deps.source ?? platform.source(deps.run);
   const id = String(message.message_id);
   let watch = routed, aside: string | undefined;
@@ -766,9 +771,14 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   } catch { /* the wake matters more */ }
   const note = wakeNote(shown, watch, inThread, text, platform);
   markOut(env, platform, [id], watch.owner, note, id, now());
-  const code = await deps.deliver(watch.owner, note, deps.patient?.(message, watch) === true);
-  const retry = code === null || code === 1;
+  const code = await deps.deliver(watch.owner, note, deps.patient?.(message, watch) === true, (code) => {
+    if (code !== null && code !== 1) {
+      if (updateState(env, platform, (state) => arrived(state, id, now()))) deps.log("wake for " + id + " had no answer in time: it had arrived (dm exit " + String(code) + ")");
+    } else if (updateState(env, platform, (state) => again(state, message, watch, inThread))) deps.log("wake for " + id + " had no answer in time: nothing was stored, it goes out again");
+  });
+  const retry = code === null || code === 1, open = code === "timeout";
   const gaveUp = updateState(env, platform, (state) => {
+    if (open) unclear(state, [id], watch.owner, now(), watch.id);
     landed(state, [id]);
     if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? [])], context, now());
     if (retry) {
@@ -789,17 +799,20 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       const talk = { n: (old !== undefined && now() - old.at < TALK_MS ? old.n : 0) + 1, at: now(), ...(aside !== undefined || old?.hinted === true ? { hinted: true as const } : {}) };
       state.talks = Object.fromEntries([...Object.entries(others), [key, talk] as const].slice(-TALKS_KEEP));
     }
-    const w = state.watches.find((x) => x.id === watch.id), sent = state.senders?.[watch.id];
-    if (sent?.once === true && !retry) sent.over = true;
-    if (w !== undefined && w.once === true && !retry) {
-      state.watches = state.watches.filter((x) => x.id !== w.id);
-    } else if (w !== undefined) {
+    // Settled only by an answer that surely arrived.
+    if (!retry && !open) answered(state, watch.id, now());
+    const w = state.watches.find((x) => x.id === watch.id);
+    if (w !== undefined) {
       w.replies = [...w.replies, id].slice(-REPLIES_KEEP);
-      if (!retry) w.answered = now();
       w.expires = Math.max(w.expires, Math.min(now() + DEFAULT_TTL_MS, w.created + MAX_LIFETIME_MS));
     }
     return retry;
   });
+  if (open) {
+    report.unclear = (report.unclear ?? 0) + 1;
+    deps.log("no answer in time from ocs for " + id + " → " + watch.owner + ": not known whether it arrived, not resent");
+    return "done";
+  }
   if (!retry) {
     report.delivered++;
     deps.log("woke " + watch.owner + " for " + id + " (dm exit " + String(code) + ")");
@@ -809,6 +822,23 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   deps.log((gaveUp ? "gave up on " : "will retry ") + id + " → " + watch.owner + " (dm exit " + String(code) + ")");
   return gaveUp ? "done" : "retry";
   });
+}
+
+/** ocs said after all that it stored nothing: the message is read once more. What came after it is handled already. */
+function again(state: WakeState, message: Message, watch: Watch, inThread: boolean): boolean {
+  const id = String(message.message_id), position = num(inThread ? message.thread_message_position : message.message_position), attempts = (state.attempts[id] ?? 0) + 1;
+  if (state.unclear?.[id] === undefined || position === null || attempts >= MAX_ATTEMPTS) return false;
+  const thread = typeof message.thread_id === "string" ? message.thread_id : "", chat = watch.as + ":" + watch.chat, before = position - 1;
+  if (inThread ? state.threads[thread] === undefined : state.chats[chat] === undefined) return false; // nobody listens there any more
+  delete state.unclear[id];
+  state.attempts[id] = attempts;
+  state.handled = state.handled.filter((x) => x !== id);
+  if (inThread) state.threads[thread] = Math.min(state.threads[thread]!, before); else {
+    state.chats[chat] = Math.min(state.chats[chat]!, before);
+    const at = messageTime(message);
+    if (at !== null && state.polled[chat] !== undefined) state.polled[chat] = Math.min(state.polled[chat]!, at);
+  }
+  return true;
 }
 
 /** One poll round. Network calls run outside the state lock; every state change re-reads under it. */
@@ -839,6 +869,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     return before - state.watches.length;
   });
   if (pruned > 0) deps.log("expired " + pruned + " watch(es)");
+  if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now());
   let snapshot = readState(env, platform);
   report.watches = snapshot.watches.length;
   if (snapshot.watches.length === 0) return report;
@@ -1205,8 +1236,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       }
     });
     if (retry) report.failed++;
+    else if (code === "timeout") report.unclear = (report.unclear ?? 0) + 1;
     else report.delivered++;
-    deps.log((retry ? "reaction wake failed for " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
+    deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;
 }

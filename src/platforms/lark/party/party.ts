@@ -29,7 +29,7 @@ import type { DeskNote } from "../desk.ts";
 // lark-cli runs and the send is marked pending, so a message the poller lists before its id is
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
-import { handing, landed, markOut, told as repeated } from "../../../unsettled.ts";
+import { handing, landed, markOut, told as repeated, unclear } from "../../../unsettled.ts";
 import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
@@ -511,7 +511,7 @@ export interface PartyPollDeps {
   ended?: (chat: string, title: string) => Promise<void>;
 }
 
-export interface PartyReport { delivered: number; failed: number; members: number; errors: string[]; /** Groups Lark would not let us read. */ unread: string[]; /** Groups whose messages wait for the next ones. */ settling: number }
+export interface PartyReport { delivered: number; failed: number; unclear?: number; members: number; errors: string[]; /** Groups Lark would not let us read. */ unread: string[]; /** Groups whose messages wait for the next ones. */ settling: number }
 
 /** Whose message this answers, when that is not the session that follows the group. */
 const claimed = (deps: PartyPollDeps, member: PartyMember, ids: ReadonlyArray<string | null | undefined>): Claim | undefined => {
@@ -886,6 +886,7 @@ async function pollAsks(deps: PartyPollDeps, self: string, report: PartyReport):
     const code = await deps.deliver(ask.owner, note);
     const retry = code === null || code === 1;
     const done = updateState(env, (state) => {
+      if (code === "timeout") unclear(state, [key], ask.owner, now());
       landed(state, [key]);
       const attempts = retry ? (state.attempts[key] ?? 0) + 1 : MAX_ATTEMPTS;
       if (retry && attempts < MAX_ATTEMPTS) { state.attempts[key] = attempts; return false; }
@@ -896,7 +897,8 @@ async function pollAsks(deps: PartyPollDeps, self: string, report: PartyReport):
       return true;
     });
     if (done) await unmarkAsk(deps, self, ask.id, items);
-    if (!retry) { report.delivered++; deps.log("party: woke " + ask.owner + " with your " + (v === "yes" ? "yes" : "no") + " on " + ask.id); }
+    if (code === "timeout") { report.unclear = (report.unclear ?? 0) + 1; deps.log("party: no answer in time from ocs for decision " + ask.id + ": not known whether it arrived, not resent"); }
+    else if (!retry) { report.delivered++; deps.log("party: woke " + ask.owner + " with your " + (v === "yes" ? "yes" : "no") + " on " + ask.id); }
     else { report.failed++; deps.log("party: " + (done ? "gave up on" : "will retry") + " decision " + ask.id); }
   });
 }
@@ -1017,6 +1019,7 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const code = await deps.deliver(member.owner, note, kept);
   const retry = code === null || code === 1;
   const gaveUp = updateState(deps.env, (state) => {
+    if (code === "timeout") unclear(state, keys, member.owner, deps.now());
     landed(state, keys);
     if (retry) {
       const attempts = Math.max(...keys.map((k) => (state.attempts[k] ?? 0) + 1));
@@ -1036,6 +1039,11 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     } }
     return retry;
   });
+  if (code === "timeout") {
+    report.unclear = (report.unclear ?? 0) + 1;
+    deps.log("party: no answer in time from ocs for " + ids + " in " + member.chat + ": not known whether it arrived, not resent");
+    return waits ? "retry" : "done";
+  }
   if (!retry) {
     report.delivered++;
     deps.log("party: woke " + member.owner + " for " + ids + " in " + member.chat + " (dm exit " + String(code) + ")");
