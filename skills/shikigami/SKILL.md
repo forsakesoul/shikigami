@@ -113,8 +113,9 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
 - The wake says that the session which sent the quoted message is closed: read the chat first, then answer. Do not guess what it had promised.
 - Not every message needs an answer. Stay silent when it is settled or meant for someone else.
 - Think before you ask for something. Can you find it, decide it, or leave it empty or as a setting and go on? Is this the
-  person who has it? Never give a superior work or tell them what to do. `party send` refuses requests without
-  `--need '<what you checked, and why this person>'`. Held for the user: wait for the answer, do not reword it to get past.
+  person who has it? Never give a superior work or tell them what to do. `party send`, and `send` and `reply` in every chat app,
+  refuse requests without `--need '<what you checked, and why this person>'` (before the `--`). Exact words the user told you to
+  send now need none: `--now`, in Lark `--anyway`. Held for the user: wait for the answer, do not reword it to get past.
 - Before you tell somebody to stop, close, block or delete something, look who uses it: logs, code, scheduled jobs, other
   sessions. `party send` wants `--checked '<where you looked, and what still uses it>'`. Do not know? Say so.
 - The user wrote in the group: `party send` waits five minutes, and says until when. Do not work around it. You said
@@ -306,6 +307,16 @@ that know (`ocs dm`). What can be taken back you decide yourself: do it, then sa
 for what only they can give: what cannot be undone, money, access and secrets, their own wishes and plans. Then ask everything
 at once, with what you looked up and what you advise. The same holds for a question in your own tab, and before you end a turn
 waiting for the user: is there work left that needs no answer? Do that first.
+
+- **Never stop to ask whether to go on, start, or take the next step** of what the user already asked for. Go on.
+- **A technical choice is yours.** Take what you advise and say in your report what you chose and how to change it.
+- **Merging and releasing.** With a free hand (`oncall mandate` lists `free`) and a way to undo it: `oncall act` with how to undo it,
+  then do it. Without a free hand it waits for the user. What cannot be undone always waits for them. The project's own rules on
+  who merges and releases come first.
+- **Only they can sign in, give access or touch the device?** Finish everything else first. Then ask once for all of it: each step,
+  where to click, what they will see. Not one login now and the next in an hour.
+- **Taste, wording, how something looks:** make it the way you advise, show it, and say what is easy to change. Do not stop with a list of options.
+- End a turn with `[ocs-status: needs-user]` only when nothing is left that you can do without them.
 
 Looking things up, running tests and changing code on your own branch need no question: just do them, without
 `oncall ask`. Ask only for production releases, deleting data, money, and access or secrets, or when your host's permission

@@ -92,3 +92,22 @@ test("the command hands back once, and lets through what only the user can give"
     expect(asks().length).toBeGreaterThan(1);
   } finally { lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });
+
+test("a direct message in Lark that asks for something needs a reason too", async () => {
+  const home = tempDir("ask-less-lark-"), log = join(home, "calls"), bin = join(home, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "lark-cli"), "#!/bin/sh\necho \"$@\" >> '" + log + "'\necho '{\"ok\":false,\"error\":{\"type\":\"x\",\"message\":\"made up\"}}'\nexit 1\n", { mode: 0o755 });
+  const send = async (text: string, ...flags: string[]) => {
+    writeFileSync(log, "");
+    const p = Bun.spawn([process.execPath, join(import.meta.dir, "..", "src", "cli.ts"), "lark", "send", "--to", "claude-aaaa0001", ...flags, "--", "--user-id", "ou_zhou000001", "--text", text], { env: { ...process.env, PATH: bin + ":" + process.env.PATH, HOME: home, SHIKIGAMI_HOME: home, OCS_HOME: join(home, "ocs"), SHIKIGAMI_NO_UPDATE_CHECK: "1", LANG: "en_US.UTF-8" }, stdout: "pipe", stderr: "pipe" });
+    const err = await new Response(p.stderr).text();
+    await p.exited;
+    return { err, tried: readFileSync(log, "utf8").includes("+messages-send") };
+  };
+  const text = "Could you send me the report?";
+  const no = await send(text);
+  expect(no.err).toContain("--need");
+  expect(no.tried).toBe(false);
+  expect((await send(text, "--need", "not in the shared folder; Zhou wrote it")).tried).toBe(true);
+  expect((await send("Which of the two fails?")).tried).toBe(true);
+}, 60_000);

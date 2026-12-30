@@ -16,21 +16,23 @@ const FOR: Text = ["how long to wait for replies, 24h if left out", "等多久�
 const WIDE: Text = ["in a group, also wake on later messages that answer nothing", "群里后来的消息，不是回复的也叫醒", "グループで、返信ではない後続のメッセージでも起こす", "en un grupo, despierta también con mensajes posteriores que no responden a nada"];
 const ONCE: Text = ["the first reply ends it", "有一条回复就不再等", "最初の返信で終わる", "la primera respuesta lo termina"];
 const CHECK: Text = ["only check the draft, send nothing", "只检查草稿，不发", "下書きを調べるだけで送らない", "solo revisa el borrador, no envía nada"];
+const NEED: Text = ["when it asks somebody for something: what you looked up, and why them", "向别人要东西时写：自己查过什么，为什么问这个人", "相手に何かを頼むとき: 調べたことと、この人に聞く理由", "si pide algo a alguien: qué miraste y por qué a esa persona"];
+const ANYWAY: Text = ["only when the user told you to send exactly this now", "只在用户明确说现在就原样发这条时用", "今この文面で送るようユーザーが言ったときだけ", "solo si el usuario te dijo que envíes justo esto ahora"];
 const JSON_: Text = ["for a program", "给程序读", "プログラム向け", "para un programa"];
 const EVERY: Text = ["how often to look, 5 to 3600", "多久看一次，5 到 3600", "確認する間隔。5〜3600", "cada cuánto mira, de 5 a 3600"];
 
 interface Command { forms: readonly string[]; about: Text; flags?: Readonly<Record<string, Text>>; more?: Text }
 const COMMANDS: Record<string, Command> = {
   send: {
-    forms: ["send [--to <address>] [--for <time>] [--wide] [--once] [--check] -- --chat-id <oc_chat>|--user-id <ou_id> --text '…'"],
+    forms: ["send [--to <address>] [--for <time>] [--wide] [--once] [--check] [--need '…'] [--anyway] -- --chat-id <oc_chat>|--user-id <ou_id> --text '…'"],
     about: ["Sends a message as the user and wakes a session when somebody answers.", "用用户的账号发一条消息，有人回复就叫醒会话。", "ユーザーのアカウントで送り、返信が来たらセッションを起こします。", "Envía un mensaje como el usuario y despierta una sesión cuando alguien responde."],
-    flags: { "--to": TO, "--for": FOR, "--wide": WIDE, "--once": ONCE, "--check": CHECK },
+    flags: { "--to": TO, "--for": FOR, "--wide": WIDE, "--once": ONCE, "--check": CHECK, "--need": NEED, "--anyway": ANYWAY },
     more: ["What follows -- goes to lark-cli im +messages-send.", "-- 后面的原样交给 lark-cli im +messages-send。", "-- の後ろは lark-cli im +messages-send に渡します。", "Lo que sigue a -- pasa a lark-cli im +messages-send."],
   },
   reply: {
-    forms: ["reply [--to <address>] [--for <time>] [--once] [--check] -- --message-id <om_id> --text '…'"],
+    forms: ["reply [--to <address>] [--for <time>] [--once] [--check] [--need '…'] [--anyway] -- --message-id <om_id> --text '…'"],
     about: ["Answers a message as the user and wakes a session when somebody answers that.", "用用户的账号回一条消息，有人再回就叫醒会话。", "ユーザーのアカウントで返信し、さらに返事が来たらセッションを起こします。", "Responde a un mensaje como el usuario y despierta una sesión cuando contestan."],
-    flags: { "--to": TO, "--for": FOR, "--once": ONCE, "--check": CHECK },
+    flags: { "--to": TO, "--for": FOR, "--once": ONCE, "--check": CHECK, "--need": NEED, "--anyway": ANYWAY },
     more: ["What follows -- goes to lark-cli im +messages-reply.", "-- 后面的原样交给 lark-cli im +messages-reply。", "-- の後ろは lark-cli im +messages-reply に渡します。", "Lo que sigue a -- pasa a lark-cli im +messages-reply."],
   },
   watch: {

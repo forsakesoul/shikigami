@@ -67,6 +67,7 @@ import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
+import { requestHits } from "./request.ts";
 
 /** Kept: it reads of each transcript only what is new. */
 let past: History | undefined;
@@ -87,7 +88,7 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 /** The flags of each command but `party` and `oncall`, which check their own. */
 export const LARK_FLAGS: Record<string, readonly string[]> = {
-  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway"], reply: ["to", "for", "once", "check", "need", "anyway"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
   migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
   party: [],
 };
@@ -550,6 +551,9 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     }
     const wrong = await unfit(args, at.chat, run, env, lang, (flag("need")?.trim().length ?? 0) >= 8, parsed.flags.has("anyway")).catch(() => null);
     if (wrong !== null) { console.error(wrong); process.exitCode = 4; return; }
+    // Asking others for something, or giving them work, needs a reason first, as in a group (party/cli.ts).
+    const requests = as === "user" && !parsed.flags.has("anyway") && (flag("need")?.trim().length ?? 0) < 8 ? requestHits(draft ?? "") : [];
+    if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
   }
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
