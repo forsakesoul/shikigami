@@ -205,6 +205,7 @@ func (m *Model) stepApp() {
 	titled(t.Which, t.WhichSub)
 	ui.Column().Style(card).Children(func() { m.appRows(r, false) })
 	ui.Show(m.weChatWaits, func() { hint(icons.Info, toneQuiet, t.Meanwhile) })
+	m.bringCopy()
 }
 
 func (m *Model) stepAI(pick *ui.Signal[picked]) {

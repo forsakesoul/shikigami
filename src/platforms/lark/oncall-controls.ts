@@ -1,4 +1,5 @@
 // What the switches on the on-call tab do. Anything that starts automatic replies in a new place asks first.
+import { forgetCopies } from "../../backup.ts";
 import type { Desk } from "./oncall.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { binding } from "./routing.ts";
@@ -160,7 +161,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       if (act.what === "stop") { stop(desk); return undefined; }
       if (act.what === "again") { again(desk); return undefined; }
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined) throw Error("Expired");
-      if (act.what === "start") start(desk); else forget(desk);
+      if (act.what === "start") start(desk); else { forget(desk); forgetCopies(); }
       return undefined;
     case "edit": return edit(act.id);
     case "part": return edit(amend(desk, act.id, { [act.part]: act.value }, now).id);
@@ -249,7 +250,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
         for (const chat of back) delete exceptions[chat];
         const all = old.all || q.allSince > 0;
         return { allSince: all ? now : 0, targets: since({ ...old.targets, ...q.targets }, now), excluded: q.excluded.filter((c) => !back.has(c)), exceptions };
-      }, "start", () => desk.set("paused", null));
+      }, "start", () => { desk.set("paused", null); ((desk as { main?: Desk }).main ?? desk).set("moved", null); });
       return undefined;
     }
   }

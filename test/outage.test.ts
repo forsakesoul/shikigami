@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { CUT_MS, outageHint, outageRound, WELL_MS } from "../src/outage.ts";
 import { TELEGRAM_CHAT } from "../src/platforms/telegram/chat.ts";
 import { WECHAT_CHAT } from "../src/platforms/wechat/chat.ts";
+import { wechatWake } from "../src/platforms/wechat/cli.ts";
 import type { ChatPlatform } from "../src/platforms/types.ts";
 import { pollerPath, readState, updateState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -77,3 +78,13 @@ test.skipIf(process.platform === "win32")("a poller that is started anew does no
   await child.exited;
   expect(readState(env, WECHAT_CHAT).outage).toEqual({ since: START - 30 * MIN, why: "x", told: ["claude-aaaa0001"] });
 }, 20_000);
+test("a WeChat in which nobody writes, and one that wechat-use works on, are no outage", () => {
+  const { excused } = wechatWake("en"), home = process.env.HOME, r = (stderr: string) => excused!({ code: 1, stdout: "", stderr });
+  try {
+    process.env.HOME = tempDir("outage-home-");
+    expect([r("（错误码：wechat_progress_unconfirmed）"), r("（错误码：wechat_ui_timeout）"), r("WeChat is not running")]).toEqual([true, false, false]);
+    mkdirSync(join(process.env.HOME, ".wx-rs"));
+    writeFileSync(join(process.env.HOME, ".wx-rs", "maintenance.json"), JSON.stringify({ schema: "wechat-use/maintenance/v1", until_unix_ms: Date.now() + MIN }));
+    expect(r("WeChat is not running")).toBeTrue();
+  } finally { if (home === undefined) delete process.env.HOME; else process.env.HOME = home; }
+});

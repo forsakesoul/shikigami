@@ -100,7 +100,9 @@ import { canWait, deaf, handedTo, hangs, holder, updateState, readState, type Te
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { People } from "./people-view.ts";
 import { selfNote } from "./self-note.ts";
+import { later } from "../later.ts";
 import { readSent } from "./sent-log.ts";
+import { adopt, unnamed } from "./moved.ts";
 
 type State = {
   cursor?: string;
@@ -625,7 +627,8 @@ export class Desk {
       );
     }
     // What the user switched off stays off.
-    const first = !this.plan(), shut = shutOf(this.plan());
+    const first = !this.plan();
+    let shut = shutOf(this.plan());
     this.db
       .transaction(() => {
         for (const r of this.rooms())
@@ -635,6 +638,7 @@ export class Desk {
         this.db.exec(
           "delete from local where k glob 'room:*'" + (first ? "" : " or k glob 'alert:*'"),
         );
+        if (adopt(this, owner, me[0]!.chat_id!)) shut = shut.map(unnamed);
         this.set("generation", randomUUID());
         this.set("plan", {
           owner,
@@ -2175,7 +2179,7 @@ export class Desk {
         } catch (e) {
           if (p.epoch === this.plan().epoch) {
             failure = report(e);
-            this.event(t.chat, failure);
+            if (!later(e)) this.event(t.chat, failure);
           }
         }
       }

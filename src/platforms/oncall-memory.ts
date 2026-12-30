@@ -105,6 +105,7 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
   let m: Matters | undefined;
   const at = () => { m ??= open(); m.sync(); return m; };
   return {
+    renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; },
     view(who) {
       const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet);
       return { matters: [...list.filter((t) => !t.quiet).slice(0, who ? 50 : 60), ...quiet.slice(0, 20)].map((t) => ({ ...row(t), people: at().links(t.id).filter((l) => l.kind === "person").slice(0, 3).map((l) => ({ id: l.ref, name: l.name })) })), total: list.length };

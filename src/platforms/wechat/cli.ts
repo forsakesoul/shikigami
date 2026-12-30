@@ -8,6 +8,7 @@ import { cliRunner } from "../run.ts";
 import type { Goes } from "../oncall-gate.ts";
 import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
+import { maintenance, UNCONFIRMED } from "./hold.ts";
 import { accountWords, as, joinChat, splitChat, told } from "./accounts.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, find, history, isObject, json, wechatCliPath } from "./chat.ts";
 
@@ -158,6 +159,7 @@ export function wechatWake(lang: Locale): WakeCli {
     }),
     binary: wechatCliPath,
     runner: (bin, env) => cliRunner(bin, env, 120_000),
+    excused: (r) => maintenance() || UNCONFIRMED.test(r.stderr),
     selfIds: async () => ({ user: WECHAT_SELF }),
     find,
     may: async ({ env, ...c }) => {
