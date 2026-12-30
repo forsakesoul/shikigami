@@ -64,11 +64,14 @@ function meant(m: LarkMessage, owner: string, own: ReadonlySet<string>): boolean
 }
 /** Lark tells the minute only. Within it the place in the chat decides, so that an answer in the same minute is seen as one. */
 const timeOf = (m: LarkMessage): number | null => { const at = messageTime(m); return at === null || typeof (m as { time?: number }).time === "number" ? at : at + ((Number(m.message_position) || 0) % 59_999); };
-/** The messages of a chat, as an app gives them. */
+/** The messages of a chat, as an app gives them: the newest first. */
 export function heardIn(t: Pick<Target, "chat" | "scope" | "name">, messages: readonly LarkMessage[], owner: string): Heard[] {
   const own = new Set(messages.filter((m) => m.sender?.id === owner).map((m) => m.message_id!));
-  return messages.flatMap((m): Heard[] => {
-    const at = timeOf(m), mine = m.sender?.id === owner;
+  // Several in one second, as WeChat counts them, keep their order.
+  const times = messages.map(timeOf);
+  for (let i = times.length - 2; i >= 0; i--) { const a = times[i], older = times[i + 1]; if (typeof a === "number" && typeof older === "number" && a <= older && older - a < 1_000) times[i] = older + 1; }
+  return messages.flatMap((m, i): Heard[] => {
+    const at = times[i]!, mine = m.sender?.id === owner;
     if (at === null || m.deleted || m.msg_type === "system" || !m.sender?.id || (!mine && (m.sender.sender_type ?? "user") !== "user") || (t.scope === "group" && !mine && !meant(m, owner, own))) return [];
     return [{ chat: t.chat, scope: t.scope, name: t.name, mine, who: t.scope === "group" && !mine ? m.sender.name ?? "" : "", ...(t.scope === "person" && !mine ? { peer: m.sender.id } : {}), text: mine ? "" : m.content ?? "", type: mine ? "text" : m.msg_type ?? "text", at }];
   });
