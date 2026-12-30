@@ -126,6 +126,8 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"0.30.1": "people: Who does what is worked out from any chat app, not only Lark. Change or confirm it on the card of a person" + "\n" +
+			"sessions: A covered chat can have a session before anybody writes there",
 		"0.30.0": "daily: The report is by project, person or group. Each has a report of its own" + "\n" +
 			"people: Learn from all of WeChat once, about the people you talk with most, in groups too. Nothing starts before you agree" + "\n" +
 			"sessions: Opening a session goes to its tab in Terminal, iTerm and Ghostty. macOS asks once for each" + "\n" +
@@ -171,6 +173,8 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"0.30.1": "people: 谁负责什么，从哪个聊天软件都能整理，不再只认飞书。在人脉卡片上可以改和确认" + "\n" +
+			"sessions: 接管的聊天还没人说话，也能先开会话",
 		"0.30.0": "daily: 日报按项目、人或群分着看，每个都有自己的日报" + "\n" +
 			"people: 微信可以「全部学一次」，学和你聊得多的人，群里常聊的也算。你同意了才开始" + "\n" +
 			"sessions: 打开会话会直接切到它在「终端」、iTerm 或 Ghostty 里的标签。macOS 会对每个程序问一次" + "\n" +
@@ -216,6 +220,8 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"0.30.1": "people: 誰が何の担当かを、Lark だけでなくどのチャットアプリからもまとめます。人のカードで直す、確認することもできます" + "\n" +
+			"sessions: 任せたチャットは、まだ誰も書いていなくてもセッションを作れます",
 		"0.30.0": "daily: 日報をプロジェクト、人、グループで分けて見られます。それぞれの日報もあります" + "\n" +
 			"people: WeChat 全体から一度に学べます。グループも含め、よく話す人が対象です。同意するまで始まりません" + "\n" +
 			"sessions: セッションを開くと、ターミナル、iTerm、Ghostty の該当するタブに切り替わります。macOS がアプリごとに 1 回確認します" + "\n" +
@@ -261,6 +267,8 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"0.30.1": "people: Quién hace qué se deduce de cualquier app de chat, no solo de Lark. Se cambia o confirma en la ficha de cada persona" + "\n" +
+			"sessions: Un chat encargado puede tener sesión antes de que nadie escriba",
 		"0.30.0": "daily: El informe va por proyecto, persona o grupo, y cada uno tiene el suyo" + "\n" +
 			"people: Aprende una vez de todo WeChat, de las personas con las que más hablas, también en grupos. No empieza hasta que aceptas" + "\n" +
 			"sessions: Abrir una sesión lleva a su pestaña en Terminal, iTerm y Ghostty. macOS pregunta una vez por cada uno" + "\n" +
