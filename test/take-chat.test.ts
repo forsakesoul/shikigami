@@ -1,5 +1,6 @@
 // A session has a whole chat in WeChat, DingTalk, Slack, Telegram and WhatsApp. Made-up people; nothing was tried with a real account.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatApp } from "../src/i18n.ts";
 import { handed } from "../src/platforms/lark/absent-holder.ts";
@@ -106,6 +107,24 @@ for (const which of APPS) {
     expect(words(ONE)).not.toContain(" unwatch ");
     expect(state().handled).toContain(next);
     expect(sent).toEqual([]);
+  });
+
+  test(which + ": how the user writes stands beside the hand-over and every message after it, unless the chat has the mark", async () => {
+    start(which); open(false);
+    const home = tempDir("take-user-"), env = { ...process.env, HOME: home }, notes = join(home, ".config", "stop-slop-zh");
+    mkdirSync(notes, { recursive: true }); writeFileSync(join(notes, "chat-style.md"), "No greeting.");
+    add(kim, "Is the build out?");
+    const d = { ...as(ONE), env };
+    await take(d, CHAT);
+    expect(d.said[0]).toContain('"No greeting."');
+    const was = process.env.HOME; process.env.HOME = home;
+    try {
+      for (const text of ["And on the phone?", "And on the web?"]) { add(kim, text); await poll(roster(ONE)); expect(woken.at(-1)!.text).toContain('"No greeting."'); }
+      mkdirSync(process.env.OCS_HOME!, { recursive: true }); writeFileSync(join(process.env.OCS_HOME!, "ai-mark.json"), JSON.stringify({ on: true, people: {}, chats: {} }));
+      add(kim, "Thanks"); await poll(roster(ONE));
+      expect(woken).toHaveLength(3);
+      expect(woken.at(-1)!.text).not.toContain("No greeting.");
+    } finally { if (was === undefined) delete process.env.HOME; else process.env.HOME = was; }
   });
 
   test(which + ": on-call was first: its answer goes out once, and the session is told not to answer", async () => {

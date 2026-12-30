@@ -63,7 +63,7 @@ test("so many people, and so many questions a day", async () => {
 });
 test("of family only what they are is noted, and they are not read again", async () => {
   person("wx_mum", 9);
-  answer = () => [{ what: "about", value: "聊做饭", proof: [1] }, { what: "relation", value: "妈妈", proof: [1] }];
+  answer = () => [{ what: "about", value: "聊做饭", proof: [1] }, { what: "relation", value: "妈妈", kind: "family", signs: ["address"], proof: [1] }];
   sweep(main, true, NOW);
   await run(10);
   chats.wx_mum = [...talk("wx_mum", 9).map((m) => ({ ...m, time: Number((m as { time?: number }).time) + 5 * DAY }) as unknown as LarkMessage), ...chats.wx_mum!];

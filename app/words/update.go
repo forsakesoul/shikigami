@@ -127,6 +127,8 @@ var updateEn = Update{
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
 		"next": "settings: Connect your other Macs and switch between them at the top left. Both sides have to agree once",
+		"0.30.1": "people: Who does what is worked out from any chat app, not only Lark. Change or confirm it on the card of a person" + "\n" +
+			"sessions: A covered chat can have a session before anybody writes there",
 		"0.30.0": "daily: The report is by project, person or group. Each has a report of its own" + "\n" +
 			"people: Learn from all of WeChat once, about the people you talk with most, in groups too. Nothing starts before you agree" + "\n" +
 			"sessions: Opening a session goes to its tab in Terminal, iTerm and Ghostty. macOS asks once for each" + "\n" +
@@ -137,6 +139,7 @@ var updateEn = Update{
 			"chats: The row of a chat says which session has it. Press it to go there",
 		"0.28.0": "memory: What was settled, with whom and in which session: ask in your own words, or open it from somebody's card" + "\n" +
 			"todos: What a mail wants you to do is noted here, and in Apple Reminders if you like" + "\n" +
+			"settings: When no rule says which session a Lark message is for, the AI looks which one works on it" + "\n" +
 			"settings: The daily report, dates and mail use a small model, which saves allowance. You can switch back" + "\n" +
 			"people: Choose he, she or neither for the people you mention, for several at once if you like. What you wrote about them yourself counts too" + "\n" +
 			"settings: Lark connects in this app now, with a link or a code to scan. Terminal is no longer needed",
@@ -173,6 +176,8 @@ var updateZh = Update{
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
 		"next": "settings: 连接你的另一台 Mac，在窗口左上角来回切换。两边各同意一次就行",
+		"0.30.1": "people: 谁负责什么，从哪个聊天软件都能整理，不再只认飞书。在人脉卡片上可以改和确认" + "\n" +
+			"sessions: 接管的聊天还没人说话，也能先开会话",
 		"0.30.0": "daily: 日报按项目、人或群分着看，每个都有自己的日报" + "\n" +
 			"people: 微信可以「全部学一次」，学和你聊得多的人，群里常聊的也算。你同意了才开始" + "\n" +
 			"sessions: 打开会话会直接切到它在「终端」、iTerm 或 Ghostty 里的标签。macOS 会对每个程序问一次" + "\n" +
@@ -183,6 +188,7 @@ var updateZh = Update{
 			"chats: 聊天那一行写明是哪个会话在管，点一下就过去",
 		"0.28.0": "memory: 新的「记忆」页：直接问一句，就能找到什么事定了什么、跟谁、在哪个会话；人脉资料里也能点过去" + "\n" +
 			"todos: 邮件里要你办的事会记到这里，也能同步到「提醒事项」" + "\n" +
+			"settings: 飞书消息规则定不了归谁时，让 AI 看是哪个会话在做的事" + "\n" +
 			"settings: 日报、认日程和看邮件改用小模型，省额度，可以换回来" + "\n" +
 			"people: 人脉里可以选提到一个人时用「他」「她」还是不指定，也能几个人一起选；你自己发的消息里写清楚了，会自动填上" + "\n" +
 			"settings: 飞书可以直接在 App 里连，点链接或者扫码都行，不用再去终端",
@@ -219,6 +225,8 @@ var updateJa = Update{
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
 		"next": "settings: 別の Mac をつなぎ、ウインドウの左上で切り替えられます。両方で一度ずつ同意します",
+		"0.30.1": "people: 誰が何の担当かを、Lark だけでなくどのチャットアプリからもまとめます。人のカードで直す、確認することもできます" + "\n" +
+			"sessions: 任せたチャットは、まだ誰も書いていなくてもセッションを作れます",
 		"0.30.0": "daily: 日報をプロジェクト、人、グループで分けて見られます。それぞれの日報もあります" + "\n" +
 			"people: WeChat 全体から一度に学べます。グループも含め、よく話す人が対象です。同意するまで始まりません" + "\n" +
 			"sessions: セッションを開くと、ターミナル、iTerm、Ghostty の該当するタブに切り替わります。macOS がアプリごとに 1 回確認します" + "\n" +
@@ -229,6 +237,7 @@ var updateJa = Update{
 			"chats: チャットの行に担当のセッションが出ます。押すと開きます",
 		"0.28.0": "memory: 何が、誰と、どのセッションで決まったかを、ふつうの言葉で探せます。人のカードからも開けます" + "\n" +
 			"todos: メールで頼まれたことをここに記録します。リマインダーにも入れられます" + "\n" +
+			"settings: Lark のメッセージの担当がルールで決まらないとき、AI がどのセッションの件か見ます" + "\n" +
 			"settings: 日報、予定、メールは小さいモデルで利用枠を節約します。元に戻せます" + "\n" +
 			"people: 人を話に出すときに「彼」「彼女」を使うか、指定しないかを選べます。何人かまとめて選ぶこともでき、自分で送ったメッセージから分かれば自動で入ります" + "\n" +
 			"settings: Lark もこのアプリの中で接続できます。リンクかコードの読み取りで進み、ターミナルは不要です",
@@ -265,6 +274,8 @@ var updateEs = Update{
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
 		"next": "settings: Conecta tus otros Mac y cambia entre ellos arriba a la izquierda. Hay que aceptar una vez en cada uno",
+		"0.30.1": "people: Quién hace qué se deduce de cualquier app de chat, no solo de Lark. Se cambia o confirma en la ficha de cada persona" + "\n" +
+			"sessions: Un chat encargado puede tener sesión antes de que nadie escriba",
 		"0.30.0": "daily: El informe va por proyecto, persona o grupo, y cada uno tiene el suyo" + "\n" +
 			"people: Aprende una vez de todo WeChat, de las personas con las que más hablas, también en grupos. No empieza hasta que aceptas" + "\n" +
 			"sessions: Abrir una sesión lleva a su pestaña en Terminal, iTerm y Ghostty. macOS pregunta una vez por cada uno" + "\n" +
@@ -275,6 +286,7 @@ var updateEs = Update{
 			"chats: La fila de un chat dice qué sesión lo lleva. Púlsala para ir",
 		"0.28.0": "memory: Qué se decidió, con quién y en qué sesión: pregunta con tus palabras o ábrelo desde la ficha de una persona" + "\n" +
 			"todos: Lo que un correo te pide hacer se anota aquí y, si quieres, en Recordatorios" + "\n" +
+			"settings: Si ninguna regla dice de qué sesión es un mensaje de Lark, la IA mira cuál trabaja en eso" + "\n" +
 			"settings: El informe, las fechas y el correo usan un modelo pequeño que ahorra cuota. Puedes volver atrás" + "\n" +
 			"people: Elige si al mencionar a alguien se escribe él, ella o ninguno, también para varias personas a la vez. Cuenta además lo que tú hayas escrito" + "\n" +
 			"settings: Lark se conecta aquí mismo, con un enlace o un código. Ya no hace falta Terminal",

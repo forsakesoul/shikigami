@@ -7,7 +7,7 @@ import { cutLine, sentAt } from "../../local-time.ts";
 import { clip, follow, LEAST_BYTES, WAKE_BYTES, within, originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
 import { larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
-import { inChinese, voiceLine } from "../../reply-style.ts";
+import { beside, inChinese } from "../../reply-style.ts";
 
 /** A note over 4096 bytes would arrive as a short preview. */
 const NOTE_BYTES = 3600, SAID_BYTES = 1200, WORDS_BYTES = 700, LINE_BYTES = 240, AROUND_MS = 60 * 60_000;
@@ -151,7 +151,7 @@ export async function pass(id: string, to: string, note: string | undefined, dep
   const command = group !== undefined ? "shikigami lark party send " + chat + " --reply-to " + id + " -- '…'"
     : "shikigami lark reply -- --message-id " + id + (inThread ? " --reply-in-thread" : "") + " --text '…'";
   const keeper = group ?? state.watches.find((w) => w.chat === chat && w.sole !== undefined)?.owner ?? deps.me[0];
-  const how = voiceLine(env, inChinese(T.only));
+  const how = beside(env, { chat }, inChinese(T.only));
   const build = (room: number) => {
   const lines = [T.got(deps.me[0] ?? T.user, who(m) + sentAt(at), id, chat), T.answer + " " + command, T.rest(keeper), T.only, T.read(chat), ...(how ? [how, ...(clip(m.content ?? "", room) !== (m.content ?? "") ? [T.cut("shikigami lark party read " + chat + " " + id)] : [])] : []),
     ...(note?.trim() ? ["", T.note, clip(note.trim(), WORDS_BYTES)] : []),
@@ -187,7 +187,11 @@ export async function pass(id: string, to: string, note: string | undefined, dep
     });
     throw new Error(T.undone(owner));
   }
-  if (!inThread) updateState(env, (s) => follow(s, chat, owner, Date.now()));
+  updateState(env, (s) => {
+    if (!inThread) follow(s, chat, owner, Date.now());
+    const x = s.sorted?.[id];
+    if (x !== undefined) { x.passed = owner; x.passedAt = Date.now(); }
+  });
   deps.say(T.done(id, owner));
   if (code !== 0 && code !== "deferred") deps.say(T.unsure(owner));
 }

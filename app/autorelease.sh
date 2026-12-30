@@ -111,6 +111,10 @@ if [ -n "$notes" ]; then export VERSION="$version" NOTES="$notes"; fi
 if GOFLAGS=-p=3 nice sh app/release.sh --publish; then
   rm -f "$tried"
   say "released $version"
+elif [ $? = 75 ]; then
+  # Not a failure: the command line that this app needs is not out yet.
+  awk -v s="$sha" '$1!=s' "$tried" >"$tried.new" && mv "$tried.new" "$tried"
+  say "$version waits for a release of the command line"
 else
   say "could not release $version"
   osascript -e "display notification \"See ~/Library/Logs/shikigami-autorelease.log\" with title \"Shikigami for Mac $version was not released\"" || true

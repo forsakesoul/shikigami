@@ -10,7 +10,7 @@ import { handoverPrompt, note, openHandovers, say } from "../src/platforms/lark/
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { notices } from "../src/platforms/lark/notify.ts";
 import { deskSource } from "../src/platforms/oncall-dates.ts";
-import { WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
+import { WechatApi, WechatDesk, wechatTrouble, wechatOncall } from "../src/platforms/oncall-wechat.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
 import { chmodSync, writeFileSync } from "node:fs";
@@ -35,6 +35,7 @@ beforeEach(() => {
   calls = []; history = []; account = ME; resolved = undefined; sendResult = { code: 0, stdout: '{"ok":true,"sent":true}' };
   const run = async (args: readonly string[]) => {
     calls.push([...args]);
+    if (args[0] === "--build-info") return { code: 0, stdout: JSON.stringify({ schema: "wechat-use/build-info/v1", publicRelease: true, sourceDirty: false, version: "1.19.49" }), stderr: "" };
     if (args[0] === "history" && busy > 0) { busy--; return { code: 1, stdout: "", stderr: "错误：暂时读不到聊天记录（错误码：receive_unavailable）\n详情：receive_unavailable: validated database generation unavailable" }; }
     const rows = args[0] === "history" ? history
       : args[0] === "contacts" ? [{ username: LIN, remark: "小林", nick_name: "Lin", display_name: "小林" }, { username: "gh_news", nick_name: "小林", display_name: "小林" }]
@@ -641,7 +642,7 @@ test("in a group the session gets what is said to the user at once, and of the r
   await come({ ...row(201, "@我 登录接口好了吗"), is_mentioned: true, sender_display_name: "林知夏" });
   expect(prompts).toEqual([]);
   expect(woken).toHaveLength(1);
-  for (const part of ["登录接口好了吗", "林知夏", "wechat oncall say " + GROUP, " oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
+  for (const part of ["登录接口好了吗", "林知夏", LIN, "--mention", "wechat oncall say " + GROUP, " oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
   expect(room()).toMatchObject({ status: "silent", cursor: "201" });
   await wechat.round(desk);
   expect(woken).toHaveLength(1);
@@ -705,6 +706,34 @@ test("only WeChat group drafts choose one message when topics differ", async () 
   const other = { ...wechat.plan().targets[GROUP]!, chat: "oc_group" };
   expect(desk["prompt"](other, "hello", "", false, new Set())).not.toContain(rule);
   expect(wechat["prompt"]({ ...other, scope: "person" }, "hello", "", false, new Set())).not.toContain(rule);
+});
+
+test("WeChat group mentions are explicit, never downgraded or retried", async () => {
+  const { come } = await group();
+  await come({ ...row(350, "@我 怎么样了"), is_mentioned: true });
+  const run = (...args: string[]) => wechatOncall(["say", ...args], undefined, [wechat]);
+  const sent = () => calls.filter(c => c[0] === "send");
+  await expect(run(LIN, "在的", "--mention", LIN)).rejects.toThrow("say <chat>");
+  await expect(run(GROUP, "在的", "--mention", "@all")).rejects.toThrow("say <chat>");
+  await expect(run(GROUP, "在的", "--mention")).rejects.toThrow("say <chat>");
+  expect(sent()).toHaveLength(0);
+  sendResult = { code: 2, stdout: '{"reason":"native_mentions_unsupported","submitted":false}' };
+  await expect(run(GROUP, "在的", "--mention", LIN)).rejects.toThrow("native_mentions_unsupported");
+  expect(sent()).toHaveLength(1);
+  sendResult = { code: 0, stdout: '{"sent":true}' };
+  await expect(run(GROUP, "已经看了", "--mention", LIN)).rejects.toThrow("unconfirmed");
+  expect(sent()).toHaveLength(2);
+  sendResult = { code: 0, stdout: '{"sent":true,"diagnostic":{"mention_status":"supported"}}' };
+  await run(GROUP, "我来改这个接口", "--mention", LIN, "--agreed");
+  expect(sent()).toHaveLength(3);
+  expect(wechat.get("sends:" + GROUP)).toHaveLength(2);
+  wechat.set("send-limit:" + GROUP, 2);
+  await expect(run(GROUP, "还没结束", "--mention", LIN, "--agreed")).rejects.toThrow("Try again at");
+  expect(sent()).toHaveLength(3);
+  for (const args of sent()) {
+    expect(args[args.indexOf("--mention") + 1]).toBe(LIN);
+    expect(args[args.indexOf("--wxid") + 1]).toBe(GROUP);
+  }
 });
 
 test("the session of a group is told to answer by itself", () => {
@@ -912,4 +941,61 @@ test("an interrupted WeChat sender holds quota until its original hour expires",
     expect(wechat.get("sending-group:" + GROUP)).toEqual({});
     expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
   } finally { setSystemTime(); }
+});
+
+
+const toolWindow = "com.tencent.xinWeChat419WechatUse";
+async function foregroundGroup() {
+  const { come } = await group();
+  await come({ ...row(710, "登录好了吗？"), is_mentioned: true });
+  let front = toolWindow, waits = 0;
+  wechat.front = () => front;
+  wechat.waitForWindow = async () => { waits++; };
+  const send = () => wechatOncall(["say", GROUP, "已经好了"], undefined, [wechat]);
+  return { send, move: (app: string) => { front = app; }, waits: () => waits, sent: () => calls.filter(c => c[0] === "send") };
+}
+
+test("say waits for its own WeChat window before one submission, without reserving quota", async () => {
+  const { send, move, sent } = await foregroundGroup();
+  let waited = false;
+  wechat.waitForWindow = async () => {
+    expect(sent()).toHaveLength(0);
+    expect(wechat.get("sending-group:" + GROUP)).toBeUndefined();
+    waited = true;
+    move("com.tencent.xinWeChat");
+  };
+  await send();
+  expect(waited).toBeTrue();
+  expect(sent()).toHaveLength(1);
+  expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+});
+
+test("say never submits if its WeChat stays in front", async () => {
+  const { send, waits, sent } = await foregroundGroup();
+  await expect(send()).rejects.toThrow("wechat_in_foreground");
+  expect(waits()).toBe(15);
+  expect(sent()).toHaveLength(0);
+  expect(wechat.get("sends:" + GROUP)).toBeUndefined();
+});
+
+test("a different WeChat in front does not delay say or cause a retry", async () => {
+  const { send, move, waits, sent } = await foregroundGroup();
+  move(toolWindow + "2");
+  sendResult = { code: null, stdout: "" };
+  await expect(send()).rejects.toThrow("Unconfirmed send");
+  expect(waits()).toBe(0);
+  expect(sent()).toHaveLength(1);
+});
+
+for (const change of ["chat", "session", "account"]) test("say cancels when the " + change + " changes during foreground wait", async () => {
+  const { send, move, sent } = await foregroundGroup();
+  wechat.waitForWindow = async () => {
+    if (change === "chat") history.unshift(row(711, "我自己来", true));
+    if (change === "session") wechat.set("session:" + GROUP, null);
+    if (change === "account") account = "wxid_another";
+    move("example.Editor");
+  };
+  await expect(send()).rejects.toThrow("changed");
+  expect(sent()).toHaveLength(0);
+  expect(wechat.get("sends:" + GROUP)).toBeUndefined();
 });

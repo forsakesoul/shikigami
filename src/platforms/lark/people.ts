@@ -6,6 +6,7 @@ import type { Database } from "bun:sqlite";
 import { redact } from "../../report.ts";
 import { clean, key } from "./duty.ts";
 import { traitsIn } from "./card.ts";
+import type { Kind, Relation, Why } from "./relation.ts";
 
 export const APPS = ["lark", "wechat", "dingtalk", "slack", "telegram", "whatsapp", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"] as const;
 export type AppName = (typeof APPS)[number];
@@ -94,12 +95,12 @@ export function ownAccounts(text: string): { app: AppName; key: string; name: st
 export const APART = ["relation", "city", "met", "about", "tone", "call", "mention", "care"] as const;
 export type ApartWhat = (typeof APART)[number];
 /** read: found in a chat the user named for it. Without it, the user said it. */
-export interface ApartNote { key: string; name: string; what: ApartWhat; text: string; at: number; by?: "read" }
-const SIZE: Record<ApartWhat, number> = { relation: 16, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
+export interface ApartNote { key: string; name: string; what: ApartWhat; text: string; at: number; by?: "read"; /** Of a relation: which kind, and what shows it. */ kind?: Kind; why?: Why }
+const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|入院|手術|妊娠|離婚|うつ|給料|給与|年収|借金|住所|丁目|番地|マンション|アパート|マイナンバー|パスポート|salario|sueldo|ingresos|enferm[oea]|embaraz|divorci|pasaporte|domicilio|(?<!\p{L})calle \p{L}|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
 export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k glob 'apart:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");
-export function setApart(desk: Store, k: string, name: string, what: ApartWhat, value: string, now = Date.now(), by?: "read"): void {
+export function setApart(desk: Store, k: string, name: string, what: ApartWhat, value: string, now = Date.now(), by?: "read", more?: Pick<Relation, "kind" | "why">): void {
   if (appOf(k) === "lark") throw Error("Work is noted with know set");
   const text = clean(value), at = "apart:" + k + "|" + what;
   // The user's word stays, also that there is nothing to note: no reading brings back what they cleared.
@@ -108,7 +109,9 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
   if (text === "") { if (old) desk.set(at, { key: k, name, what, text, at: now } satisfies ApartNote); return; }
   if (text.length > SIZE[what]) throw Error("At most " + SIZE[what] + " characters for " + what);
   if (PRIVATE.test(text) || redact(text).text !== text) throw Error("Health, money, papers and addresses are not noted");
-  desk.set(at, { key: k, name, what, text, at: now, ...(by ? { by } : {}) } satisfies ApartNote);
+  // Confirmed as it was, it stays of that kind.
+  const kind = more?.kind ?? (by === undefined && old?.text === text ? old.kind : undefined);
+  desk.set(at, { key: k, name, what, text, at: now, ...(by ? { by } : {}), ...(kind ? { kind } : {}), ...(more ? { why: more.why } : {}) } satisfies ApartNote);
 }
 
 /** Who was in the chats that were read: directly, or only among others. */

@@ -16,7 +16,7 @@ import (
 // Wants is the oldest shikigami that has all that this app shows. An older one
 // answers, but pages stay empty or fall back to what they were long ago, so it
 // is brought up to date. It is the highest one that CHANGELOG.md needs.
-const Wants = "0.86.0"
+const Wants = "0.86.1"
 
 const (
 	renewWithin = 10 * time.Minute
@@ -27,7 +27,11 @@ const (
 // behind says how a snapshot of this version stands, and begins to renew an old
 // shikigami when that may happen without asking. c.mu is held.
 func (c *Client) behind(version string) desk.Behind {
-	if c.Dial != nil || !desk.Older(version, Wants) {
+	if c.Dial != nil {
+		return desk.UpToDate
+	}
+	if !desk.Older(version, Wants) {
+		c.catchUp(version)
 		return desk.UpToDate
 	}
 	if !c.renewing && c.Renews != nil && c.Renews() && time.Since(c.renewed) >= renewAgain {
@@ -56,13 +60,14 @@ func (c *Client) renew(ctx context.Context) error {
 	return c.fetch(ctx)
 }
 
-// fetch installs the newest release with shikigami's own installer, which also
-// moves the services to it, and starts the child from it.
+// fetch installs the shikigami that came with this app, or else the newest
+// release with shikigami's own installer. Either moves the services to it. Then
+// the child starts from it.
 func (c *Client) fetch(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, renewWithin)
 	defer cancel()
 	how, err := c.Locate()
-	if err == nil {
+	if err == nil && c.replace(ctx, how, false) != nil {
 		err = how.command(ctx, "upgrade").Run()
 	}
 	// The newest there is may still be older than this app wants: one that was

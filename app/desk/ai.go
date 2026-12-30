@@ -15,6 +15,9 @@ type AI struct {
 	// and mail; empty when there is none to choose. Saves: it does.
 	Small string
 	Saves bool
+	// Sort is what becomes of a message for which no rule names a session and
+	// a model does: "auto", "hint" or "off". Empty: an older Shikigami.
+	Sort string
 }
 
 type FoundAI struct {
@@ -34,6 +37,8 @@ const (
 	UseAI Verb = "ai-set"
 	// SmallAI has the small model sort and find, or not: Text is "on" or "off".
 	SmallAI Verb = "ai-small"
+	// SortBy has Text "auto", "hint" or "off", see AI.Sort.
+	SortBy Verb = "ai-sort"
 	// LookAI looks again for what is there.
 	LookAI Verb = "ai-look"
 )

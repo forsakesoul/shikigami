@@ -11,18 +11,21 @@ import (
 type Net struct {
 	Calm, Hint, Counting, CountOff, NotCounted, NeverTalked, NoteIt, Other, Unknown, Perhaps, WillDo, Matters, NoMatter, TalksTo, PickOne, AsMap, AsList, NoFree string
 	// Left and the others are about who left the company.
-	Left, BossLeft, NoHeir, DontKnow                    string
-	LeftN, WhoNow                                       func(int) string
-	LeftSeen                                            func(string) string
-	OrphanAsk                                           func(boss string, n int) string
-	Followers, MoreAsks                                 func(int) string
-	Count                                               func(work, life int) string
-	Talked                                              func(days int, last string) string
-	OftenIs, Together, NeverBut, Day                    func(int) string
-	Rings                                               map[int]string
-	LastTalk, InGroups, Example, Sent, SentBy, Project  func(string) string
-	By, Egs, Rules                                      map[string]string
-	Relations                                           []string
+	Left, BossLeft, NoHeir, DontKnow                   string
+	LeftN, WhoNow                                      func(int) string
+	LeftSeen                                           func(string) string
+	OrphanAsk                                          func(boss string, n int) string
+	Followers, MoreAsks                                func(int) string
+	Count                                              func(work, life int) string
+	Talked                                             func(days int, last string) string
+	OftenIs, Together, NeverBut, Day                   func(int) string
+	Rings                                              map[int]string
+	LastTalk, InGroups, Example, Sent, SentBy, Project func(string) string
+	By, Egs, Rules                                     map[string]string
+	Relations                                          []string
+	// Relates names each Kind of relation, Signs what shows it, And joins them.
+	Relates, Signs                                      map[string]string
+	And                                                 string
 	Place                                               map[string]string
 	WrittenBy, WrittenNone, Rewrite, Rewriting, SeeCard string
 	// WhoIs asks whom a nickname means, WhichWay when it is used.
@@ -100,10 +103,12 @@ var netZh = Net{
 		return fmt.Sprintf("工作 %d 人，生活 %d 人", a, b)
 	},
 	Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
-	By:        map[string]string{"group": "一起聊的群", "said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
+	By:        map[string]string{"group": "一起聊的群", "said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的", "company": "和飞书里是同一个人", "unclear": "看不出来，点一下选"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
 	Rules:     map[string]string{"left": "不推荐这个人负责事情，也不让别人去找。你自己照常能找", "yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
-	Relations: []string{"家人", "朋友", "同学", "邻居"},
+	Relations: []string{"家人", "朋友", "同学", "同事", "前同事", "客户", "邻居", "网友"},
+	Relates:   map[string]string{"family": "家人亲戚", "friend": "朋友", "classmate": "同学", "colleague": "同事", "former": "前同事", "client": "客户或合作方", "service": "邻居或服务", "online": "粉丝或网友"},
+	Signs:     map[string]string{"address": "称呼", "home": "家事", "school": "上学", "work": "工作", "trade": "买卖或服务", "hobby": "共同爱好", "daily": "日常聊天", "remark": "备注名"}, And: "、",
 	Place:     map[string]string{"yes": "和你同一间", "no": "和你不在一处"},
 	WrittenBy: "按：", WrittenNone: "还没有记这个人的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
 	SettleTeam: func(team, boss string, n int) string {
@@ -259,10 +264,12 @@ var netEn = Net{
 	Followers: func(n int) string { return fmt.Sprintf("Audience %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("%d more", n) },
 	Count:   func(a, b int) string { return fmt.Sprintf("Work %d, private %d", a, b) },
 	Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
-	By:        map[string]string{"group": "A group you talk in together", "said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title"},
+	By:        map[string]string{"group": "A group you talk in together", "said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title", "company": "The same person as in Lark", "unclear": "Cannot tell, click to choose"},
 	Egs:       map[string]string{"brief": "Login does not ship today: the payment callback is not verified. You have the result by noon tomorrow.", "direct": "Not today, callback still unverified. Tomorrow noon.", "polite": "Login cannot go live today, as we are still verifying the payment callback. I will send you the result by noon tomorrow.", "casual": "won't make it today, tomorrow then"},
 	Rules:     map[string]string{"left": "Not named as responsible, and nobody is sent to them. You can still write to them", "yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
-	Relations: []string{"Family", "Friend", "Schoolmate", "Neighbour"},
+	Relations: []string{"Family", "Friend", "Schoolmate", "Colleague", "Former colleague", "Client", "Neighbour", "Online friend"},
+	Relates:   map[string]string{"family": "Family", "friend": "Friend", "classmate": "Schoolmate", "colleague": "Colleague", "former": "Former colleague", "client": "Client or partner", "service": "Neighbour or service", "online": "Fan or online"},
+	Signs:     map[string]string{"address": "how you address each other", "home": "family matters", "school": "school", "work": "work", "trade": "buying or a service", "hobby": "a shared hobby", "daily": "everyday talk", "remark": "the name you gave them"}, And: ", ",
 	Place:     map[string]string{"yes": "in your office", "no": "not where you work"},
 	WrittenBy: "Written for: ", WrittenNone: "nothing noted about them yet", Rewrite: "Rewrite by this", Rewriting: "The session writes it anew by these notes and shows it to you again", SeeCard: "Open the card",
 	SettleTeam: func(team, boss string, n int) string {
@@ -416,10 +423,12 @@ var netJa = Net{
 		return fmt.Sprintf("仕事 %d 人、私生活 %d 人", a, b)
 	},
 	Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
-	By:        map[string]string{"group": "一緒に話しているグループ", "said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
+	By:        map[string]string{"group": "一緒に話しているグループ", "said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測", "company": "Lark の同じ人", "unclear": "わかりません。押して選ぶ"},
 	Egs:       map[string]string{"brief": "ログインは本日出せません。決済コールバックの検証が残っています。明日の正午までに結果をお伝えします。", "direct": "今日は無理です。コールバック未検証、明日の昼までに", "polite": "ログイン機能は本日の公開が難しい状況です。決済コールバックを検証中で、明日の正午までに結果をご報告いたします。", "casual": "今日は終わらない、明日やる"},
 	Rules:     map[string]string{"left": "担当者として挙げず、この人に聞くよう案内もしません。あなたからは普段どおり連絡できます", "yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
-	Relations: []string{"家族", "友人", "同級生", "近所の人"},
+	Relations: []string{"家族", "友人", "同級生", "同僚", "元同僚", "取引先", "近所の人", "ネットの知り合い"},
+	Relates:   map[string]string{"family": "家族・親戚", "friend": "友人", "classmate": "同級生", "colleague": "同僚", "former": "元同僚", "client": "取引先", "service": "近所・サービス", "online": "ファン・ネット"},
+	Signs:     map[string]string{"address": "呼び方", "home": "家のこと", "school": "学校", "work": "仕事", "trade": "売買やサービス", "hobby": "共通の趣味", "daily": "日常の会話", "remark": "登録名"}, And: "、",
 	Place:     map[string]string{"yes": "同じオフィス", "no": "別の場所"},
 	WrittenBy: "宛先の情報：", WrittenNone: "まだ記録がありません", Rewrite: "これで書き直す", Rewriting: "今の情報で書き直すよう伝えました。もう一度確認できます", SeeCard: "カードを開く",
 	SettleTeam: func(team, boss string, n int) string {
@@ -579,10 +588,12 @@ var netEs = Net{
 		return fmt.Sprintf("Trabajo %d, vida privada %d", a, b)
 	},
 	Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
-	By:        map[string]string{"group": "Un grupo en el que habláis", "said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
+	By:        map[string]string{"group": "Un grupo en el que habláis", "said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo", "company": "La misma persona que en Lark", "unclear": "No se puede saber, pulsa para elegir"},
 	Egs:       map[string]string{"brief": "El acceso no sale hoy: falta comprobar el aviso de pago. Tendrás el resultado mañana antes del mediodía.", "direct": "Hoy no sale, falta comprobar el aviso de pago. Mañana a mediodía", "polite": "El acceso no puede publicarse hoy, pues seguimos comprobando el aviso de pago. Le informaré del resultado mañana antes del mediodía.", "casual": "hoy no llego, mañana lo hago"},
 	Rules:     map[string]string{"left": "No se le nombra como responsable ni se manda a nadie a hablar con esa persona. Tú puedes escribirle igual", "yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
-	Relations: []string{"Familia", "Amigo", "Compañero de clase", "Vecino"},
+	Relations: []string{"Familia", "Amigo", "Compañero de clase", "Compañero de trabajo", "Excompañero de trabajo", "Cliente", "Vecino", "Conocido de internet"},
+	Relates:   map[string]string{"family": "Familia", "friend": "Amistad", "classmate": "Compañero de clase", "colleague": "Compañero de trabajo", "former": "Excompañero de trabajo", "client": "Cliente o socio", "service": "Vecino o servicio", "online": "Fan o de internet"},
+	Signs:     map[string]string{"address": "cómo os llamáis", "home": "asuntos de familia", "school": "estudios", "work": "trabajo", "trade": "compras o servicios", "hobby": "una afición común", "daily": "charla diaria", "remark": "el nombre que le pusiste"}, And: ", ",
 	Place:     map[string]string{"yes": "en tu oficina", "no": "no trabaja donde tú"},
 	WrittenBy: "Escrito para: ", WrittenNone: "aún no hay nada anotado", Rewrite: "Reescribir con esto", Rewriting: "La sesión lo reescribe con estas notas y te lo enseña otra vez", SeeCard: "Abrir la ficha",
 	SettleTeam: func(team, boss string, n int) string {

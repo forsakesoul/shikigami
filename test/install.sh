@@ -67,6 +67,20 @@ test "$(cat "$skill")" = mine
 rm "$skill"
 SHIKIGAMI_INSTALL_SKILL=0 sh "$root/install.sh"
 [ ! -e "$skill" ]
+# The third way in: the Mac app brings the same program along. It ends where the installer does, without a network.
+apphome="$tmp/apphome"
+mkdir -p "$apphome/.claude" "$tmp/App/Contents/Resources/bin"
+cp "$tmp/shikigami" "$tmp/App/Contents/Resources/bin/shikigami-x64"
+place() { env -u SHIKIGAMI_INSTALL_DIR HOME="$apphome" SHIKIGAMI_HOME="$apphome/.shikigami" "$tmp/App/Contents/Resources/bin/shikigami-x64" _place "$@"; }
+place
+cmp "$apphome/.local/bin/shikigami" "$tmp/bin/shikigami"
+[ "$(readlink "$apphome/.local/bin/shiki")" = "$(readlink "$tmp/bin/shiki")" ]
+cmp "$apphome/.claude/skills/shikigami/SKILL.md" "$root/skills/shikigami/SKILL.md"
+[ ! -e "$apphome/Library/LaunchAgents" ]
+if place; then exit 1; else [ $? = 77 ]; fi
+if place "$tmp/bin/shikigami"; then exit 1; else [ $? = 77 ]; fi # after install.sh there is nothing to do
+rm -rf "$tmp/App"
+"$apphome/.local/bin/shiki" --version # it does not need the app
 rm "$tmp/bin/shiki"
 printf '#!/bin/sh\necho occupied\n' > shiki
 chmod +x shiki
