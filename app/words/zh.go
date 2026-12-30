@@ -170,7 +170,7 @@ var zh = Text{
 	Kind: func(app desk.App, scope desk.Scope) string {
 		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）", desk.Telegram: "Telegram（试用）", desk.WhatsApp: "WhatsApp（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
 	},
-	OpenSession: "打开会话", Reopen: "重新打开会话",
+	OpenSession: "打开会话", NewSession: "开一个会话，先读聊天记录，再跟你一起处理", Reopen: "重新打开会话",
 	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram", desk.WhatsApp: "打开 WhatsApp"},
 	Resume:   "恢复", Leave: "不再跟进…", Cover: "接管",
 

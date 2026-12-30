@@ -176,7 +176,7 @@ var es = Text{
 	Kind: func(app desk.App, scope desk.Scope) string {
 		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.Telegram: "Telegram (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app]
 	},
-	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
+	OpenSession: "Abrir la sesión", NewSession: "Una sesión para este chat: lee lo hablado y lo resuelve contigo", Reopen: "Reabrir la sesión",
 	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack", desk.Telegram: "Abrir Telegram", desk.WhatsApp: "Abrir WhatsApp"},
 	Resume:   "Reanudar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 

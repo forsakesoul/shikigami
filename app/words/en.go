@@ -184,7 +184,7 @@ var en = Text{
 	Kind: func(app desk.App, scope desk.Scope) string {
 		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.Telegram: "Telegram (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app] + map[desk.Scope]string{desk.Person: " direct chat", desk.Group: " group"}[scope]
 	},
-	OpenSession: "Open the session", Reopen: "Reopen the session",
+	OpenSession: "Open the session", NewSession: "A session for this chat: it reads what was said and deals with it with you", Reopen: "Reopen the session",
 	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack", desk.Telegram: "Open Telegram", desk.WhatsApp: "Open WhatsApp"},
 	Resume:   "Resume", Leave: "Stop following…", Cover: "Cover",
 
