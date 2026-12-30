@@ -1,6 +1,6 @@
 // To-dos beside on-call (todos.ts): the service looks for them in new mails, and the app shows them and passes on what the user says.
 import { cpus, loadavg } from "node:os";
-import { asking } from "../confined.ts";
+import { sorter } from "../confined.ts";
 import { active, change, decide, look, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
 import { persons } from "./lark/people.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -14,7 +14,7 @@ const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); retu
 
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followTodos(main: Desk, d: Deps = {
-  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: asking(), written: new Map(), busy: () => loadavg()[1]! > cpus().length,
+  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter(), written: new Map(), busy: () => loadavg()[1]! > cpus().length,
   people: () => new Set(persons(main.db).flatMap((p) => p.accounts.flatMap((a) => (a.key.startsWith("mail:") ? [a.key.slice(5)] : [])))),
 }): Promise<void> {
   const over = new AbortController();
