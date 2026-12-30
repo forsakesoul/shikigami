@@ -33,13 +33,14 @@ func TestVersions(t *testing.T) {
 	}
 }
 
-// Every language has the same things for "next", in the same order, on pages
+// Every language has the same things for the newest version, or "next", in the same order, on pages
 // that there are: they are noted by their place.
 func TestNextNews(t *testing.T) {
 	pages := []string{"", "home", "chats", "sessions", "people", "daily", "dates", "tools", "mail", "douyin", "settings"}
-	en := For("en").Update.Items("next")
+	newest := For("en").Update.Versions()[0]
+	en := For("en").Update.Items(newest)
 	for _, tag := range Tags {
-		got := For(tag).Update.Items("next")
+		got := For(tag).Update.Items(newest)
 		if len(got) != len(en) {
 			t.Errorf("%s: %d things, not %d", tag, len(got), len(en))
 			continue

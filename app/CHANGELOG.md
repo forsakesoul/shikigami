@@ -1,5 +1,18 @@
 # Shikigami for Mac
 
+## 0.27.0
+
+- **Recommended programs** come first when you start: Rex, chrome-use, ocs and what your chat apps need. One press installs those that are ticked. Later they are on the Tools page.
+- **Your leave, on the Dates page.** Choose the days, and who decides meanwhile: as usual, somebody by name for everything, a group or a project, or all of it waits for you. Colleagues' leave is there too. A phone shows your leave and can end it, but cannot set one.
+- **Slack, Telegram and WhatsApp connect in the app** (beta), one step at a time. For Slack you send one command, confirm, and copy a code.
+- **A count without names**, once a day at most, starts 24 hours after you say "Got it" on the Overview. Settings > General shows what is sent and turns it off.
+- **Updates keep quiet.** They install themselves in a quiet moment, say why when one fails, and show once what is new.
+- **The language** changes in two clicks, from every page and menu.
+- The sidebar and the menus have one order, and ⌘1 to ⌘9 follow it. When a chat app cannot be read, the Overview says which one and signs you in again.
+- When the AI does not work, Settings say what it lacks: a sign-in, a key by its name, or the network.
+- The Tools page opens at once.
+- Needs shikigami 0.85.0.
+
 ## 0.26.0
 
 - **More works without Lark.** The daily report covers WeChat, DingTalk, Slack and your sessions. You can agree to your own leave on the Overview. Naming somebody who decides for you meanwhile still needs Lark.
