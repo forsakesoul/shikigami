@@ -122,7 +122,7 @@ const locale = (desk: Desk): Locale => { const l = desk.get<string>("locale"); r
 // ---- what is said about it ----
 
 const words: Record<Locale, { back: (n: string) => string; ask: string; until: (day: string) => string; heard: (who: string, days: string, where: string) => string }> = {
-  zh: { back: (n) => n + " 休假回来了，这几件事在等 TA：", ask: "要我去问的话，跟任何一个会话说一声。", until: (d) => "休假到 " + d, heard: (n, d, w) => n + " " + d + "休假，TA 自己" + (w ? "在「" + w + "」里" : "") + "说的。这段时间会话不找 TA。不对就到「日程」页撤销。" },
+  zh: { back: (n) => n + " 休假回来了，这几件事一直等着：", ask: "要我去问的话，跟任何一个会话说一声。", until: (d) => "休假到 " + d, heard: (n, d, w) => n + " " + d + "休假，本人" + (w ? "在「" + w + "」里" : "") + "说的。这段时间会话不去打扰。不对就到「日程」页撤销。" },
   en: { back: (n) => n + " is back from leave. This waited for them:", ask: "Tell any session if it should ask.", until: (d) => "on leave until " + d, heard: (n, d, w) => n + " is on leave " + d + ", as they said" + (w ? " in “" + w + "”" : "") + ". Sessions leave them alone until then. If that is wrong, undo it on the Dates page." },
   ja: { back: (n) => n + " さんが休暇から戻りました。待っていた用件：", ask: "確認が必要なら、どのセッションにでも伝えてください。", until: (d) => d + " まで休暇", heard: (n, d, w) => n + " さんは " + d + " 休暇です（" + (w ? "「" + w + "」での" : "") + "本人の発言）。その間、セッションは連絡しません。違う場合は「予定」ページで元に戻せます。" },
   es: { back: (n) => n + " ha vuelto de vacaciones. Esto le esperaba:", ask: "Si hay que preguntarle, díselo a cualquier sesión.", until: (d) => "de vacaciones hasta el " + d, heard: (n, d, w) => n + " está de vacaciones " + d + ", según dijo" + (w ? " en «" + w + "»" : "") + ". Las sesiones no le escriben mientras tanto. Si no es así, deshazlo en la página Fechas." },
@@ -136,7 +136,7 @@ export const untilText = (l: Pick<Leave, "to">, lang: Locale): string => words[l
 export function leaveText(lang: Locale, list: readonly Leave[]): string {
   const who = list.map((l) => l.name + " (" + untilText(l, lang) + ")").join(", "), keep = list.map((l) => "shikigami oncall away '" + l.name.replace(/'/g, "") + "' later '…'").join("\n");
   return {
-    zh: "shikigami lark: 没发出去。" + who + "，别打扰 TA。不急的事先记下，TA 回来那天会提醒用户：\n" + keep + "\n急的话，看有没有别人能答（shikigami oncall know）。用户明确说现在就要发给 TA，才加 --anyway 再发；不要自己决定。",
+    zh: "shikigami lark: 没发出去。" + who + "，别去打扰。不急的事先记下，人回来那天会提醒用户：\n" + keep + "\n急的话，看有没有别人能答（shikigami oncall know）。用户明确说现在就要发，才加 --anyway 再发；不要自己决定。",
     en: "shikigami lark: not sent. " + who + ": leave them alone. Keep what can wait; the user is reminded on the day they are back:\n" + keep + "\nIf it cannot wait, see who else can answer (shikigami oncall know). Send with --anyway only if the user said in so many words that it goes to them now; do not decide that yourself.",
     ja: "shikigami lark: 送信していません。" + who + "。休暇中は連絡しないでください。急がない用件は控えておくと、復帰日にユーザーへ知らせます:\n" + keep + "\n急ぎなら、ほかに答えられる人を探してください（shikigami oncall know）。--anyway は、今送るようユーザーがはっきり言ったときだけ付けてください。",
     es: "shikigami lark: no enviado. " + who + ": no le molestes. Guarda lo que pueda esperar; el día que vuelva se le recuerda al usuario:\n" + keep + "\nSi no puede esperar, mira quién más puede responder (shikigami oncall know). Usa --anyway solo si el usuario dijo claramente que se envíe ahora; no lo decidas tú.",

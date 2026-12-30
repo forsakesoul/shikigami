@@ -60,7 +60,7 @@ var leaveZh = Leave{
 	Set: "设休假…", Edit: "修改…", Soon: "还没开始", Marked: "替你发的消息会写明休假中", Unmarked: "替你发的消息不写休假",
 	NotCover: "没有接管任何聊天，休假时不会自动回消息", CoveredAll: "接管都开着，休假时照常回", Choose: "去选要接管的聊天", Covered: oneOrMany("现在接管着 1 个对话，休假时照常回", "现在接管着 %d 个对话，休假时照常回"),
 	NoOthers: "没有同事在休假", Add: "加一位…", Days: "改日期…", IsBack: "回来了",
-	Until: func(d, b string) string { return d + "，" + b + "回来上班" }, Kept: oneOrMany("有 1 件事等 TA 回来", "有 %d 件事等 TA 回来"),
+	Until: func(d, b string) string { return d + "，" + b + "回来上班" }, Kept: oneOrMany("有 1 件事等人回来再说", "有 %d 件事等人回来再说"),
 	SetTitle: "设休假", When: "哪几天", Quick: [4]string{"今天", "明天", "下周", "明天起一周"}, Length: oneOrMany("一天", "共 %d 天"),
 	PickDays: "点第一天，再点最后一天。只休一天就点两下", Over: "这几天已经过了", TooFar: "最多设到 120 天以后",
 	Who: "这几天的事谁替你定", Usual: "按平时", Name: "指定人", Wait: "等我回来", Cancel: "取消休假", Cancelled: fixed("休假取消了"),

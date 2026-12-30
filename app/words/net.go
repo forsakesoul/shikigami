@@ -67,16 +67,16 @@ type Net struct {
 }
 
 var netZh = Net{
-	Left: "已离职", BossLeft: "上级已离职", NoHeir: "不用接了", DontKnow: "还不知道", LeftN: func(n int) string { return fmt.Sprintf("已离职 %d 人", n) }, WhoNow: func(n int) string { return fmt.Sprintf("这 %d 块没人接了，现在谁负责？", n) }, LeftSeen: named("%s发现 TA 已离职，资料都还在"),
+	Left: "已离职", BossLeft: "上级已离职", NoHeir: "不用接了", DontKnow: "还不知道", LeftN: func(n int) string { return fmt.Sprintf("已离职 %d 人", n) }, WhoNow: func(n int) string { return fmt.Sprintf("这 %d 块没人接了，现在谁负责？", n) }, LeftSeen: named("%s发现已离职，资料都还在"),
 	OrphanAsk: func(boss string, n int) string {
-		return fmt.Sprintf("%s已离职，原来向 TA 汇报的 %d 个人，现在归谁？", boss, n)
+		return fmt.Sprintf("%s已离职，原来向这个人汇报的 %d 个人，现在归谁？", boss, n)
 	},
 	WhoIs: named("你跟别人说的「%s」是谁？"), WhichWay: named("「%s」是当面叫，还是跟别人提起时叫？"), Nobody: "都不是", NoNick: "不用昵称", ToFace: "当面叫", ToOthers: "跟别人提起",
 	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "从飞书学过以后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
 	OftenIs: func(n int) string { return fmt.Sprintf("常聊 · 近 30 天 %d 天以上", n) }, Together: func(n int) string { return fmt.Sprintf("同在 %d 个群", n) }, NeverBut: func(n int) string { return fmt.Sprintf("没单独聊过，同在 %d 个群", n) },
 	Talked: func(n int, last string) string {
 		return fmt.Sprintf("近 30 天私聊了 %d 天，上次是%s", n, last)
-	}, LastTalk: named("上次私聊是%s"), InGroups: named("没单独聊过，上次在群里找 TA 是%s"),
+	}, LastTalk: named("上次私聊是%s"), InGroups: named("没单独聊过，上次在群里找这个人是%s"),
 	Day: func(n int) string {
 		switch n {
 		case 0:
@@ -96,10 +96,10 @@ var netZh = Net{
 	Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
 	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
-	Rules:     map[string]string{"left": "不推荐 TA 负责事情，也不让别人去找 TA。你自己照常能找 TA", "yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
+	Rules:     map[string]string{"left": "不推荐这个人负责事情，也不让别人去找。你自己照常能找", "yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
 	Relations: []string{"家人", "朋友", "同学", "邻居"},
 	Place:     map[string]string{"yes": "和你同一间", "no": "和你不在一处"},
-	WrittenBy: "按：", WrittenNone: "还没有记 TA 的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
+	WrittenBy: "按：", WrittenNone: "还没有记这个人的资料", Rewrite: "按这个重写", Rewriting: "已请会话按现在的资料重写，写好会再给你看", SeeCard: "看资料",
 	SettleTeam: func(team, boss string, n int) string {
 		return fmt.Sprintf("%s的 %d 个人都向 %s 汇报吗？", team, n, boss)
 	},
@@ -107,10 +107,10 @@ var netZh = Net{
 		return fmt.Sprintf("%d 个团队的负责人都向 %s 汇报吗？", n, boss)
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("确认这 %d 个", n) },
-	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向 TA 汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向 TA 汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向 TA 汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
-	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向 TA 汇报",
+	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向这个人汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向这个人汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向这个人汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
+	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向这个人汇报",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
-	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习 TA",
+	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习这个人",
 	ReadWhat: "读什么", NotRead: "还不能读",
 	Picked: func(n int) string {
 		if n == 0 {
@@ -125,9 +125,9 @@ var netZh = Net{
 	Sources:    "学习",
 	From:       "资料从哪里来",
 	Study:      named("从%s聊天里学习"),
-	StudySub:   "只读你和 TA 的私聊。学习每天最多一次，内容交给写草稿的模型，结果只存在这台 Mac，只在那里回 TA 时用。值班替你回过 TA 的话，式神日报也会把聊天交给你选的 AI 整理。",
-	StudyOn:    "会开始读和 TA 的私聊",
-	StudyOff:   "不再读和 TA 的私聊。记下的还在，可以逐条清掉",
+	StudySub:   "只读你们两个人的私聊。学习每天最多一次，内容交给写草稿的模型，结果只存在这台 Mac，只在你们的私聊里写回复时用。值班在那里替你回过话的，式神日报也会把聊天交给你选的 AI 整理。",
+	StudyOn:    "会开始读你们的私聊",
+	StudyOff:   "不再读你们的私聊。记下的还在，可以逐条清掉",
 	YouSaid:    "你说的",
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
@@ -190,7 +190,7 @@ var netZh = Net{
 	SetFor:   "一起改",
 	Apply:    "改好",
 	Unsorted: "还不知道归谁",
-	Reports:  func(n int) string { return fmt.Sprintf("%d 人向 TA 汇报", n) },
+	Reports:  func(n int) string { return fmt.Sprintf("%d 人向这个人汇报", n) },
 	Back: func(t time.Time) string {
 		return fmt.Sprintf("聊天读到 %s，还在往前读", i18n.FormatDate("zh-Hans", t.Local(), i18n.DateOptions{Skeleton: "yMMMd"}))
 	},

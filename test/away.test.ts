@@ -61,7 +61,7 @@ test("days and spans are read in four languages, and nothing is guessed", () => 
 
 test("a sentence to oneself notes it, says the days back, and is undone with a word; the chat is not covered", () => {
   const got = selfNote(people, "林知夏休假到1月5日", "zh")!;
-  expect(got.say).toBe("已记下：林知夏 · 休假 12月29日 – 1月5日。这段时间会话不找 TA，落在里面的跟进顺延到 TA 回来。不对就回「撤销」。");
+  expect(got.say).toBe("已记下：林知夏 · 休假 12月29日 – 1月5日。这段时间会话不去打扰，落在里面的跟进顺延到休假结束。不对就回「撤销」。");
   expect(leaves(desk.db, NOW)).toMatchObject([{ who: LIN, from: "2026-12-29", to: "2027-01-05" }]);
   expect(desk.plan()!.targets).toEqual({});
   expect(peopleView(desk, [], NOW, "zh").people.find((p) => p.id === LIN)!.away).toEqual({ from: "2026-12-29", to: "2027-01-05", now: true });
