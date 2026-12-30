@@ -733,11 +733,11 @@ test("a session cannot ask a colleague without all four parts; the user gets the
   try {
     await expect(run("Which header?")).rejects.toThrow("A colleague decides this");
     await expect(run("--option", "x", "--option", "y", "--recommend", "C", "Which header?")).rejects.toThrow("Missing or not usable: --background, --recommend, --otherwise");
-    await expect(run("--no-hurry", "--background", "x", "Which header?")).rejects.toThrow("ask [--short");
+    await expect(run("--no-hurry", "--background", "x", "Which header?")).rejects.toThrow("ask --checked <");
     // What cannot be undone is not sent before the session has looked for a way that can.
     await expect(run("--final", "the rows are gone", "Delete the old rows")).rejects.toThrow("first look for a way that can be undone");
     await expect(run("--final", "the rows are gone", "--no-other-way", " ", "Delete the old rows")).rejects.toThrow("Not asked yet");
-    await expect(run("--no-other-way", "no room for a copy", "Delete the old rows")).rejects.toThrow("ask [--short");
+    await expect(run("--no-other-way", "no room for a copy", "Delete the old rows")).rejects.toThrow("ask --checked <");
     await run("--final", "the rows are gone", "--no-other-way", "no room for a copy", "Delete the old rows");
   } finally { lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });

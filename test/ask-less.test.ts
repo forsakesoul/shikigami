@@ -1,11 +1,13 @@
 // What a session can find out itself does not go to the user. All names and matters here are made up.
 import { mkdirSync, readFileSync, statSync, utimesSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { stopsInTabs } from "../src/sessions/asked.ts";
 import { backText, handBack, kindOf, lacksWork, workWords } from "../src/platforms/lark/ask-less.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { marks } from "../src/platforms/lark/oncall-ask.ts";
+import { oncall } from "../src/platforms/lark/oncall-cli.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -67,4 +69,26 @@ test("how often a session stops for the user in its tab is counted, without a wo
   expect(readFileSync(kept, "utf8")).not.toContain("private");
   if (process.platform !== "win32") expect(statSync(kept).mode & 0o077).toBe(0);
   expect(await stopsInTabs(0, { ...at, claude: join(home, "none") }, now)).toEqual([]);
+});
+
+test("the command hands back once, and lets through what only the user can give", async () => {
+  const old = process.env.SHIKIGAMI_HOME, dir = tempDir("ask-less-home-");
+  process.env.SHIKIGAMI_HOME = dir;
+  const here = new Desk(new OncallApi("ou_me"), join(dir, "oncall"));
+  here.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: {}, excluded: [] });
+  here.db.close();
+  const lock = new Database(join(dir, "oncall", "service.sqlite"));
+  lock.exec("begin exclusive"); // a service that seems to run
+  const run = (...args: string[]) => oncall(["ask", "--user", ...args], undefined, () => S), work = ["--checked", "the code and the log, nothing there", "--advise", "take the blue one"];
+  const asks = () => { const d = new Database(join(dir, "oncall", "desk.sqlite"), { readonly: true }); try { return (d.query("select v from local where k like 'ask:%'").all() as { v: string }[]).map((x) => JSON.parse(x.v)); } finally { d.close(); } };
+  try {
+    await expect(run("Release v2 to production")).rejects.toThrow("--checked");
+    await expect(run(...work, "Where is the login handler?")).rejects.toThrow("can be found out");
+    expect(asks()).toEqual([]);
+    await run(...work, "Where is the login handler?");
+    expect(asks()).toMatchObject([{ checked: work[1], advise: work[3] }]);
+    await run("--blocked", "Where is the login handler of the other team?");
+    await run("--final", "the rows are gone", "--no-other-way", "no room for a copy", "Delete the old rows");
+    expect(asks().length).toBeGreaterThan(1);
+  } finally { lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });

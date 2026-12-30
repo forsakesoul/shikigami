@@ -321,8 +321,10 @@ shikigami oncall ask --blocked '<…>'                                      # yo
 shikigami oncall asked <id>                                               # the recorded answer
 ```
 
-- `--checked` and `--advise` belong to every request, also `--no-hurry`, `--single` and `--user`; only `--read-only`, `--blocked`, `--final` and `--for` do without. The user reads both: write what is true.
+- `--checked` and `--advise` belong to every request to the user, also with `--no-hurry`, `--single` or `--user`, though the short examples
+  here leave them out. Only `--read-only`, `--blocked`, `--final` and `--for` do without. The user reads both: write what is true.
 - "Not asked yet: this reads like …" comes once. Find it out or decide it. If only the user can say it, run the same command again.
+  Without a free hand, a production release or a change to a test environment others use still needs their yes.
 - `--final` is not for what you made yourself in this job and nobody else uses: scratch files, test data, your own branch.
 
 More than one step of the same job, such as an incident or a rollout: ask **once** for the whole kind of work, early and

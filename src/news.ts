@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "next": {
+    en: "oncall ask needs --checked (where you looked) and --advise. Find out facts yourself; decide what can be taken back, then tell the user",
+    zh: "oncall ask 要写 --checked（查过哪里）和 --advise（建议）。能查到的自己查，能撤回的自己定，做完告诉用户",
+    ja: "oncall ask には --checked（調べた場所）と --advise（提案）が必要です。事実は自分で調べ、取り消せることは自分で決めて後で伝えます",
+    es: "oncall ask exige --checked (dónde miraste) y --advise. Averigua tú los hechos; decide lo que se puede deshacer y luego cuéntalo",
+  },
   "0.85.0": {
     en: "An anonymous count, once a day, starts after the user saw what it says: shikigami stats show, stats off. Never agree for them",
     zh: "每天报一次匿名统计，用户看过说明才开始。看内容 shikigami stats show，关掉 stats off。不要替用户同意",

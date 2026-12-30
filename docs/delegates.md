@@ -75,7 +75,7 @@ shikigami oncall delegate suggest --chat oc_example ou_example   # or --project 
 shikigami oncall ask --chat oc_example '<text>'                  # about a group; --reply-to <om_…> answers a message there
 shikigami oncall ask --project starmap '<text>'                  # default: the repository the session works in
 shikigami oncall ask --background '<why>' --option '<…>' --option '<…>' --recommend A --otherwise '<without an answer>' '<question>'   # to somebody else: all of it is needed
-shikigami oncall ask --user '<text>'                             # the user, whatever is set
+shikigami oncall ask --user --checked '<…>' --advise '<…>' '<text>'   # the user, whatever is set; what reaches them needs both
 shikigami oncall asked <id>                                      # who answered, and under which setting
 shikigami oncall start <id>                                      # right before beginning
 ```

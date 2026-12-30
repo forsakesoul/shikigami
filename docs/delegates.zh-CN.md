@@ -75,7 +75,7 @@ shikigami oncall delegate suggest --chat oc_example ou_example   # 也可以 --p
 shikigami oncall ask --chat oc_example '<内容>'                  # 跟某个群有关；--reply-to <om_…> 接在群里那条消息下面
 shikigami oncall ask --project starmap '<内容>'                  # 不写就按会话所在的仓库
 shikigami oncall ask --background '<为什么要定>' --option '<…>' --option '<…>' --recommend A --otherwise '<不答会怎样>' '<问题>'   # 问别人时要写全
-shikigami oncall ask --user '<内容>'                             # 不管怎么设，都问用户本人
+shikigami oncall ask --user --checked '<…>' --advise '<…>' '<内容>'   # 不管怎么设，都问用户本人；送到用户的都要写这两样
 shikigami oncall asked <id>                                      # 谁答的，凭哪条设置
 shikigami oncall start <id>                                      # 动手前运行
 ```
