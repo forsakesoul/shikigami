@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { chatPlatform, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { chatPlatform, onCallDoctor, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -149,7 +149,7 @@ async function main() {
   if (!existsSync(join(home, "config.json"))) {
     // Without the task worker the question is why on-call does not answer.
     if (cmd !== "doctor") throw Error(text[detectLang()].none);
-    if (!(await (await import("./platforms/oncall-doctor.ts")).doctor(detectLang()))) process.exitCode = 2;
+    if (!(await onCallDoctor(detectLang()))) process.exitCode = 2;
     return;
   }
   const cfg = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
