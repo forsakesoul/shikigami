@@ -1,6 +1,8 @@
 // The to-dos in Apple Reminders. The program is played here, with the rules of the real one (reminders-use 0.2). Everything is made up.
 import { beforeEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { todosPage } from "../src/platforms/oncall-todos.ts";
 import { refuseReminders, Reminders } from "../src/reminders.ts";
 import { answered, change, decide, fill, look, offer, saidDone, turnOn, type Offer, type Todo } from "../src/todos.ts";
 import { tempDir } from "./tmp.ts";
@@ -187,6 +189,24 @@ test("turned off: nothing new goes there, what the user ticks off is still heard
   user(K(1), "completed"); await pass(11 * MIN);
   expect(items.has(K(2))).toBe(false);
   expect(all()[0]!.state).toBe("done");
+});
+
+test("the user's press has macOS ask for access, and a no is said as such", async () => {
+  put(found(1)); refuse = "not_authorized"; await sync();
+  const bin = join(env.OCS_HOME!, "reminders-use"), p = todosPage({ ...env, OCS_REMINDERS_CLI: bin }, () => null, () => now);
+  const press = async (access: string, ok: () => boolean) => {
+    writeFileSync(bin, "#!/bin/sh\n[ \"$1\" = authorize ] && echo '" + JSON.stringify({ ok: access === "granted", status: { access } }) + "'\n", { mode: 0o755 });
+    expect(await p.act("td-allow", "", "", "en")).toBeUndefined();
+    for (let i = 0; i < 100 && !ok(); i++) await Bun.sleep(50);
+  };
+  const trouble = () => look(env, now).app?.trouble;
+  await press("denied", () => trouble() === "denied");
+  expect(trouble()).toBe("denied");
+  now += 11 * MIN; await sync();
+  expect(trouble()).toBe("denied");
+  await press("granted", () => trouble() === undefined);
+  refuse = undefined; await sync();
+  expect(items.has(K(1))).toBe(true);
 });
 
 test("it can neither open nor remove a list, nor ask for access", () => {

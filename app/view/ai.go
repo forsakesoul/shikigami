@@ -25,7 +25,9 @@ type picked struct{ id, model string }
 
 // takes tells whether a question is about handing texts to the AI, so that it
 // is chosen there.
-func takes(v desk.Verb) bool { return v == desk.Learn || v == desk.DatesOn || v == desk.MailRound }
+func takes(v desk.Verb) bool {
+	return v == desk.Learn || v == desk.DatesOn || v == desk.TodoLevel || v == desk.MailRound
+}
 
 // newPick begins with the AI in use, and looks again for what is there.
 func (m *Model) newPick() *ui.Signal[picked] {

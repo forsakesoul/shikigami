@@ -73,8 +73,8 @@ export interface Todos {
   seen: Record<string, number>;
   /** Senders with whom the user dealt with something, by hash. */
   dealt: Record<string, number>;
-  /** The app for reminders. cursor: what was heard of it. trouble: none, it is not installed. access: it was not allowed yet. list: our list is gone, or one of the user's has its name. */
-  app?: { cursor: number; list?: string; trouble?: "none" | "access" | "list" | "failed" };
+  /** The app for reminders. cursor: what was heard of it. trouble: none, it is not installed. access: it was not allowed yet. denied: the user said no. list: our list is gone, or one of the user's has its name. */
+  app?: { cursor: number; list?: string; trouble?: "none" | "access" | "denied" | "list" | "failed" };
   todos: Todo[];
 }
 /** One finding, as a channel hands it in. Its words are cleaned already. */
