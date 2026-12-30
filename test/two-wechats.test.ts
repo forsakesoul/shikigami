@@ -23,16 +23,16 @@ const both = { default: [COPY, A], accounts: [
 let run: CliRun; // new in each test, as who is signed in is remembered for half a minute
 let calls: string[][], listed: unknown, offline: string, desk: Desk, one: WechatDesk;
 const saved: Record<string, string | undefined> = {};
-const fail = (error: object) => ({ code: 1, stdout: JSON.stringify({ error }), stderr: "wechat-use: no" });
+const fail = (error_code: string, error: string, target: object) => ({ code: 1, stdout: JSON.stringify({ ok: false, error, error_code, target, exit_code: 1 }), stderr: "wechat-use: no" });
 /** What wechat-use does with `--account` in front, as agreed in #299. */
 const answer = async (args: readonly string[]) => {
   calls.push([...args]);
   const ok = (v: unknown) => ({ code: 0, stdout: JSON.stringify(v), stderr: "" });
   if (args[0] === "accounts") return ok(listed);
   const account = args[0] === "--account" ? args[1]! : "", rest = account ? args.slice(2) : args, two = signedIn(listed).length > 1;
-  if (two && !account) return fail({ code: "WXS-TARGET-AMBIGUOUS", message: "配置了两个专用微信", instances: [{ account: A, alias: "工作", bundle_id: COPY, pid: 1, logged_in: true }, { account: B, alias: "客服", bundle_id: COPY + "2", pid: null, logged_in: offline !== B }] });
-  if (account && ![A, B].includes(account)) return fail({ code: "WXS-TARGET-UNKNOWN", message: "没有这个账号", account });
-  if (account && account === offline) return fail({ code: "WXS-TARGET-OFFLINE", message: "指定的专用微信不在线", account });
+  if (two && !account) return fail("WXS-TARGET-AMBIGUOUS", "配置了两个专用微信，请用 --account 指定", { instances: [{ account: A, alias: "工作", bundle_id: COPY, pid: 1, logged_in: true }, { account: B, alias: "客服", bundle_id: COPY + "2", ...(offline === B ? {} : { pid: 2 }), logged_in: offline !== B }] });
+  if (account && ![A, B].includes(account)) return fail("WXS-TARGET-UNKNOWN", "没有这个账号", { account });
+  if (account && account === offline) return fail("WXS-TARGET-OFFLINE", "指定的专用微信不在线", { account });
   const mine = account || A, now = Math.ceil(Date.now() / 1000);
   if (rest[0] === "sessions") return ok({ rows: [{ username: rest.includes("group") ? GROUP : LIN, display_name: rest.includes("group") ? "登录联调" : "小林", last_timestamp: now }] });
   if (rest[0] === "contacts") return ok({ rows: [{ username: LIN, remark: "小林", display_name: "小林", avatar: "https://example.com/" + mine }] });
@@ -40,7 +40,7 @@ const answer = async (args: readonly string[]) => {
   if (rest[0] === "send") return ok({ ok: true, sent: !rest.includes("--dry-run"), expected_account: mine, resolved_wxid: LIN });
   return ok({});
 };
-const rehearse = (me: () => string) => (chat: string, pin = "") => { if ((pin || me()) === offline) throw wechatTrouble(JSON.stringify({ error: { code: "WXS-TARGET-OFFLINE", message: "不在线" } }), ""); return { expected_account: pin || me(), resolved_wxid: chat }; };
+const rehearse = (me: () => string) => (chat: string, pin = "") => { if ((pin || me()) === offline) throw wechatTrouble(fail("WXS-TARGET-OFFLINE", "不在线", {}).stdout, ""); return { expected_account: pin || me(), resolved_wxid: chat }; };
 /** No test starts a model. */
 const still = <D extends Desk>(d: D): D => { d.agent = () => { throw Error("not in tests"); }; return d; };
 const make = (account = "") => still(new WechatDesk(new WechatApi("wechat-use", run, rehearse(() => A), 1, () => false, account)));
@@ -73,7 +73,9 @@ test("who is signed in now counts, one for each copy of WeChat; the first is who
   expect(joinChat("", LIN)).toBe(LIN);
   for (const id of [LIN, GROUP, joinChat(B, LIN), joinChat(B, GROUP)]) expect(WECHAT_CHAT_RE.test(id)).toBeTrue();
   for (const id of ["a~" + LIN, B + "~", B + "~x~" + LIN, "~" + LIN]) expect(WECHAT_CHAT_RE.test(id)).toBeFalse();
-  expect(told({ stdout: '{"error":"receive_unavailable"}' })).toBeUndefined(); // as wechat-use says it today
+  expect(told({ stdout: '{"error":"receive_unavailable"}' })).toBeUndefined(); // as wechat-use says it for everything else
+  expect(told(fail("WXS-TARGET-AMBIGUOUS", "两个", { instances: [{ account: A, bundle_id: COPY, pid: 1, logged_in: true }, { bundle_id: COPY + "2", logged_in: false }] }))).toEqual({ code: "WXS-TARGET-AMBIGUOUS", message: "两个", instances: [{ account: A, alias: "", online: true }, { account: "", alias: "", online: false }] });
+  expect([told(fail("WXS-TARGET-UNKNOWN", "没有", { account: "wxid_zzz" }))?.instances, told({ stdout: '{"error":"x","error_code":"WXS-SEND-FAILED"}' }), told({ stdout: "null" }), told({ stdout: "no" })]).toEqual([[], undefined, undefined, undefined]);
 });
 
 test("with one account no command names one, and the ids stay as they are", async () => {
