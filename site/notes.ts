@@ -4,6 +4,9 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Updates, Documents and recommended tools: fixed": { zh: "修复：更新、文稿弹窗和推荐工具", ja: "修正：更新、書類の確認、おすすめツール", es: "Corregido: actualizaciones, Documentos y herramientas recomendadas", ko: "수정: 업데이트, 문서 폴더 질문, 추천 도구" },
+  "Who does what, from any chat app": { zh: "谁负责什么，哪个聊天软件都能整理", ja: "誰が何の担当か、どのチャットアプリからでも", es: "Quién hace qué, desde cualquier app de chat", ko: "누가 무엇을 맡는지, 어느 채팅 앱에서든" },
+  "A session for a chat before anybody writes there": { zh: "还没人说话，也能先开会话", ja: "誰も書いていないチャットにもセッションを", es: "Una sesión antes de que nadie escriba", ko: "아무도 말하지 않은 대화에도 세션 열기" },
   "The daily report by project, person or group": { zh: "日报按项目、人或群看", ja: "プロジェクト、人、グループごとの日報", es: "El informe diario por proyecto, persona o grupo", ko: "프로젝트, 사람, 그룹별 일일 보고" },
   "Learn from all of WeChat once": { zh: "从全部微信聊天里学一次", ja: "WeChat 全体から一度に学ぶ", es: "Aprender una vez de todo WeChat", ko: "WeChat 전체에서 한 번에 배우기" },
   "People you only hear about, and agreed dates": { zh: "听说过的人，和约好的日期", ja: "話に聞く人と、決めた日程", es: "Personas de las que oyes hablar y fechas acordadas", ko: "전해 들은 사람과 약속한 날짜" },
@@ -32,6 +35,15 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Updates, Documents and recommended tools: fixed": {
+    ko: "Homebrew 업데이트가 중간에 실패해도 `shikigami` 명령이 사라지지 않습니다. 직접 `brew upgrade`를 실행했다면 `shikigami upgrade`로 당번을 바로 새 버전으로 바꿀 수 있습니다. 세션 목록을 만들 때 문서, 데스크탑, 다운로드 폴더를 더 이상 들여다보지 않으므로 macOS가 이 때문에 묻는 일은 없어질 것입니다. 다만 저희 쪽에서는 그 질문을 재현하지 못했습니다. `use`가 오래된 컴퓨터에서는 reminders-use 같은 추천 도구를 설치할 수 없었는데, 이제 `use`를 먼저 업데이트합니다.",
+  },
+  "Who does what, from any chat app": {
+    ko: "누가 무엇을 맡는지 이제 WeChat, DingTalk, Slack, Telegram, WhatsApp 대화에서도 정리합니다. 하나만 연결하면 되고 Lark는 없어도 됩니다. Lark가 아닌 앱에서는 Shikigami에 맡긴 대화와 배우기로 고른 사람만 읽습니다. 가족과 친구의 담당은 적지 않습니다. 학습을 이미 켜 두었다면 업데이트 뒤 자동으로 시작합니다. 원하지 않으면 설정에서 Learn from chats를 끄세요. 사람 카드에서 맡은 일을 고치거나 확인하거나 지울 수 있고, 되돌릴 수도 있습니다. Telegram 그룹에서는 나를 언급하거나 나에게 답한 메시지만 읽을 수 있어 찾는 내용이 적습니다. 만든 대화로만 시험했습니다. 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "A session for a chat before anybody writes there": {
+    ko: "막 맡긴 대화는 첫 메시지가 올 때까지 세션이 없었고, 직접 열 방법도 없었습니다. 이제 그 줄의 버튼을 누르면 세션이 열립니다. 세션은 이전 대화를 먼저 읽고 나와 함께 처리합니다.",
+  },
   "The daily report by project, person or group": {
     ko: "맨 위에 숫자 세 개가 있습니다. 대신 답한 수, 끝난 수, 나를 기다리는 수입니다. 나를 기다리는 일이 먼저 나오고, 나머지는 프로젝트, 사람, 그룹 중 고른 기준으로 나뉩니다. 고른 기준은 기억합니다. 한 줄마다 끝난 일과 남은 일의 수가 있고, 누르면 내용이 펼쳐집니다. 프로젝트, 사람, 그룹마다 자기 보고가 있어 이전 날짜도 볼 수 있습니다. 사람 카드와 대화의 '…' 메뉴에서도 열 수 있습니다. 오늘 내용이 정리되면 오늘 보고가 열립니다. 전에는 어제 보고였습니다. 휴대폰에서도 볼 수 있지만 Mac의 세션은 열 수 없습니다. Mac에 연결되지 않으면 저장된 하루 전체 보고만 보입니다.",
   },

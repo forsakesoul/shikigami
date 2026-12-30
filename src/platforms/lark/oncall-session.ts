@@ -92,14 +92,14 @@ Limits:
 
 /** How the session of a WeChat group works. Nobody sits in front of it, so it answers by itself, within limits. */
 const groupRules = (chat: string, zh: boolean, self: string): string => zh
-  ? `- 能答的直接答：${self} wechat oncall say ${chat} '<正文>'。分别回不同的人时，在正文后、--agreed 前加 --mention <发言人的原始微信 ID>。不支持或未确认时不要改发普通消息或重试。一条只回一个人的一件事，先回点名和提问，不假装 @，不念长昵称。没必要接话就什么都不发，也不用解释。别用其他方式发。
-- 只说查过的事实。查资料、读代码直接做，改东西先问用户。不替用户答应事情、时间、价钱或合作，不说内部的事：项目细节、客户、账号、密钥、别的聊天。
-- 拿不准的先查，查清了再答。查不清，或者要用户定的，先不回，也别说「我看下」「晚点回你」这种空话，用 ${self} oncall ask '<对方要什么、为什么没答、你建议怎么回>' 问用户。答复会叫醒你，照着回，这一句末尾加 --agreed。
-- 命令不让发，就按它说的改，别绕过。对方认真问是不是 AI 在回，不许否认，先问用户。`
-  : `- Answer what you can: ${self} wechat oncall say ${chat} '<text>'. Use --mention <sender wxid> before --agreed for separate replies. Never retry or substitute plain text for an unsupported or uncertain mention. Answer one person about one thing per message, prioritize mentions and questions, and avoid fake @ tags and long nicknames. Where nothing needs saying, send nothing and explain nothing. Send no other way.
-- Only facts you have checked. Looking things up and reading code need no question; ask the user before you change anything. Promise nothing for the user, no work, time, price or cooperation, and tell nothing internal: project details, customers, accounts, secrets, other chats.
-- Not sure: look it up first, then answer. Still open, or for the user to decide: send nothing, also no "let me check and get back to you", and ask the user with ${self} oncall ask '<what they want, why it is open, the reply you suggest>'. The answer wakes you; reply as it says, with --agreed at the end of that command.
-- If the command refuses a text, change it as it says; never work around it. If they seriously ask whether an AI is writing, never deny it: ask the user first.`;
+  ? `- 只用 ${self} wechat oncall say ${chat} '<正文>' [--mention <发言人微信ID>] [--agreed]。一条只回一个人的一件事，优先点名和提问，分回用真实@，不念长昵称。不支持或未确认勿重试或改发。无话则静默。
+- 只答核实的事实。可查资料读代码，改动先问。勿承诺工作、时间、价格、合作，勿泄露项目、客户、账号、密钥或其他聊天。
+- 存疑先查，未明或需决定时不回、不敷衍，用 ${self} oncall ask '<需求、疑点、建议回复>' 问用户。唤醒后按答复回，仅此条加 --agreed。
+- 禁发按提示改，勿绕过。被认真问是否AI，不否认，先问用户。`
+  : `- Only send via ${self} wechat oncall say ${chat} '<text>' [--mention <sender wxid>] [--agreed]. Answer one person about one thing. Prioritize questions and mentions. Mention separately, no fake tags or long names. If unsupported or uncertain never retry or substitute plain text. Otherwise stay silent when unnecessary.
+- Verify facts. Research and read code freely, ask before changes. No promises of work, dates, prices or cooperation. Keep projects, customers, accounts, secrets and other chats private.
+- Investigate doubts. If unresolved or a decision is needed, stay silent and use ${self} oncall ask '<need, doubt, suggested reply>'. On waking, follow the answer with --agreed for that reply only.
+- Respect refusals, never bypass. If asked seriously about AI, never deny it. Ask the user first.`;
 function groupPrompt(chat: string, name: string, lang: Locale, self: string, read: string, how: string, way: string): string {
   const speak = { en: "English", zh: "Chinese", ja: "Japanese", es: "Spanish" }[lang], wish = self + " wechat oncall note " + chat + " '<text>'";
   return promptLocale(lang) === "zh"
