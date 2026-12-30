@@ -158,6 +158,46 @@ test("a second account gets a desk of its own, and what was set for the first st
   expect(one.rooms().every((r) => one.holds(r.target.chat)) && two.rooms().every((r) => two.holds(r.target.chat))).toBeTrue();
 });
 
+test("the second account signs in while on-call runs: the first goes on at once, and nothing is missed", async () => {
+  listed = { accounts: both.accounts.slice(0, 2) };
+  const refuse = (chat: string, pin = "") => { if (!pin && signedIn(listed).length > 1) throw wechatTrouble(fail("WXS-TARGET-AMBIGUOUS", "两个", { instances: [{ account: A, logged_in: true }, { account: B, logged_in: true }] }).stdout, ""); return { expected_account: pin || A, resolved_wxid: chat }; };
+  const start = () => { const d = still(new First(new WechatApi("wechat-use", run, refuse, 1, () => false))); d.main = desk; return d; };
+  one.db.close(); one = start(); desk.others = [one];
+  await one.command("cover 小林");
+  await one.round(desk);
+  const source = wechatChatSource(run), read = async () => { const r = await source.listChat("user", LIN, new Date(0).toISOString()); return r.ok ? r.value.messages.length : r.error.message; };
+  expect([one.api.pin, await read()]).toEqual(["", 2]);
+
+  listed = both; calls = []; // both still remember the one account for half a minute
+  expect((await one.api.past(LIN, 5)).length).toBe(2); // the first thing it reads
+  expect(one.api.pin).toBe(A);
+  (one as unknown as { account: undefined }).account = undefined; // the minute is over
+  await one.round(desk);
+  expect([one.get("error"), one.api.pin, Object.keys(one.plan().targets)]).toEqual([null, A, [LIN]]);
+  expect(calls.filter((c) => c.includes("history")).at(-1)!.slice(0, 4)).toEqual(["--account", A, "history", LIN]);
+  calls = [];
+  await one.api.say(LIN, "好的");
+  expect(calls.filter((c) => c.includes("send")).map((c) => c.slice(0, 3))).toEqual([["--account", A, "send"]]);
+  expect(await read()).toBe(2);
+
+  // The same when it was started again in between.
+  one.db.close(); one = start(); desk.others = [one];
+  await one.round(desk);
+  expect([one.get("error"), one.api.pin, one.plan().owner]).toEqual([null, A, A]);
+});
+
+test("a send that meets the second account is sent once, from the first; without the first, not at all", async () => {
+  const refuse = (_: string, pin = "") => ({ expected_account: pin || A, resolved_wxid: LIN });
+  const api = new WechatApi("wechat-use", run, refuse, 1, () => false);
+  api.owner = A;
+  await api.say(LIN, "好的");
+  expect(calls.filter((c) => c.includes("send")).map((c) => c[0])).toEqual(["send", "--account"]); // the first try was refused
+  const other = new WechatApi("wechat-use", run, () => ({ expected_account: "wxid_gone1", resolved_wxid: LIN }), 1, () => false);
+  other.owner = "wxid_gone1"; calls = [];
+  await expect(other.say(LIN, "好的")).rejects.toThrow("Unconfirmed send");
+  expect([other.pin, calls.some((c) => c.includes("--account"))]).toEqual(["", false]);
+});
+
 test("an account that is signed out is said by name; the other goes on, and neither loses its settings", async () => {
   const two = await second();
   await one.command("cover 小林"); await two.command("cover 小林");
