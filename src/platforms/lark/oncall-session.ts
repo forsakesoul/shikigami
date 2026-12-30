@@ -88,11 +88,11 @@ Limits:
 
 /** How the session of a WeChat group works. Nobody sits in front of it, so it answers by itself, within limits. */
 const groupRules = (chat: string, zh: boolean, self: string): string => zh
-  ? `- 能答的直接答：${self} wechat oncall say ${chat} '<正文>'。没必要接话就什么都不发，也不用解释。别用其他方式发。
+  ? `- 能答的直接答：${self} wechat oncall say ${chat} '<正文>'。分别回不同的人时，每人一条，在正文后、--agreed 前加 --mention <发言人的原始微信 ID>。不支持或未确认时不要改发普通消息或重试。没必要接话就什么都不发，也不用解释。别用其他方式发。
 - 只说查过的事实。查资料、读代码直接做，改东西先问用户。不替用户答应事情、时间、价钱或合作，不说内部的事：项目细节、客户、账号、密钥、别的聊天。
 - 拿不准的先查，查清了再答。查不清，或者要用户定的，先不回，也别说「我看下」「晚点回你」这种空话，用 ${self} oncall ask '<对方要什么、为什么没答、你建议怎么回>' 问用户。答复会叫醒你，照着回，这一句末尾加 --agreed。
 - 命令不让发，就按它说的改，别绕过。对方认真问是不是 AI 在回，不许否认，先问用户。`
-  : `- Answer what you can: ${self} wechat oncall say ${chat} '<text>'. Where nothing needs saying, send nothing and explain nothing. Send no other way.
+  : `- Answer what you can: ${self} wechat oncall say ${chat} '<text>'. For separate replies use one per sender with --mention <sender wxid> before --agreed. Never retry or fall back to plain text on an unsupported or uncertain mention. Where nothing needs saying, send nothing and explain nothing. Send no other way.
 - Only facts you have checked. Looking things up and reading code need no question; ask the user before you change anything. Promise nothing for the user, no work, time, price or cooperation, and tell nothing internal: project details, customers, accounts, secrets, other chats.
 - Not sure: look it up first, then answer. Still open, or for the user to decide: send nothing, also no "let me check and get back to you", and ask the user with ${self} oncall ask '<what they want, why it is open, the reply you suggest>'. The answer wakes you; reply as it says, with --agreed at the end of that command.
 - If the command refuses a text, change it as it says; never work around it. If they seriously ask whether an AI is writing, never deny it: ask the user first.`;
@@ -217,7 +217,7 @@ export function rememberSessions(desk: Desk, home = homedir(), blockOf = rexBloc
 }
 
 /** A message in a group, for its session. */
-export type Line = { from: string; text: string };
+export type Line = { from: string; wxid?: string; text: string };
 /** Whom of the user's sessions it can ask, for the session of a chat. It decides itself what is said outside. */
 async function whoKnows(desk: Desk, about: string, own: string, zh: boolean): Promise<string> {
   const list: Knower[] = about.trim() === "" ? [] : await desk.knowers(about, [own]).catch(() => []);
@@ -279,7 +279,7 @@ export async function openHandovers(desk: Desk, run: Exec, now = Date.now()): Pr
 
 /** Send a reply from the chat's session. It is noted first, so the receiver never takes it for the user speaking.
  * `agreed`: the user has said yes to it; it only matters where the session writes by itself (Desk.vet). */
-export async function say(desk: Desk, chat: string, text: string, agreed = false): Promise<void> {
+export async function say(desk: Desk, chat: string, text: string, agreed = false, mention?: string): Promise<void> {
   if (!text.trim()) throw Error("Nothing to send");
   if (!desk.get("session:" + chat)) throw Error("No on-call session for this chat");
   if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error(APPS[desk.app].en + " account changed");
@@ -288,10 +288,13 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
     const taken = takenBy(process.env, CHATS[desk.app], { chat }, () => whoAmI(process.env), localeOf(desk.get("locale")));
     if (taken !== undefined) throw Error(taken);
   }
+  if (mention !== undefined && (desk.app !== "wechat" || !chat.endsWith("@chatroom") || !desk.api.mention))
+    throw Error("Not sent. This chat does not support WeChat mentions");
   const no = await desk.vet(chat, text, agreed);
   if (no !== undefined) throw Error("Not sent. " + no);
   await withGroupLimit(desk, chat, async () => {
     desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
+    if (mention !== undefined) return desk.api.mention!(chat, text, mention);
     const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
     await desk.api.say(chat, text, peer);
   });

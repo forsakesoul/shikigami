@@ -17,7 +17,9 @@ import { larkOut, unmarked } from "./mark.ts";
 import type { Block } from "./free.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
-export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
+export type DeskApi = Omit<OncallApi, "bin" | "run"> & {
+  mention?(chat: string, text: string, wxid: string): Promise<void>;
+  /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
   /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]> };

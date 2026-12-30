@@ -1,6 +1,8 @@
 import type { Desk } from "./oncall.ts";
 import { ownTerminal } from "./own-terminal.ts";
 
+export class SubmittedWithoutMention extends Error {}
+
 const HOUR = 3_600_000;
 
 export function groupLimit(desk: Desk, chat: string): number {
@@ -33,6 +35,9 @@ export async function withGroupLimit(desk: Desk, chat: string, send: () => Promi
   try {
     await send();
     sent = true;
+  } catch (error) {
+    sent = error instanceof SubmittedWithoutMention;
+    throw error;
   } finally {
     desk.db.transaction(() => {
       desk.set(pending, Object.fromEntries(slots().filter(([id]) => id !== token)));

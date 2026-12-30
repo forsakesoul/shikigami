@@ -15,6 +15,7 @@ import { messageTime, readState } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
+import { SubmittedWithoutMention } from "./lark/wechat-limit.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
@@ -74,6 +75,7 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 type Session = Target & { at: number; type: unknown };
 
+const validMember = (id: string) => /^wxid_[A-Za-z0-9_-]{4,40}$/.test(id);
 export class WechatApi implements DeskApi {
   owner = "";
   constructor(readonly bin: string, private base: CliRun = cliRunner(bin, process.env, 120_000), 
@@ -255,6 +257,19 @@ export class WechatApi implements DeskApi {
     // No message id comes back: the receiver finds the reply in the chat before it counts as delivered.
     return null;
   }
+  async mention(chat: string, text: string, wxid: string): Promise<void> {
+    if (!chat.endsWith("@chatroom") || !validMember(wxid)) throw new NotSent("Expected a WeChat group and member wxid");
+    this.check(chat);
+    // Older or private builds may replace a mention with a visual prefix.
+    const info = await this.base(["--build-info"]);
+    let build: unknown;
+    try { build = JSON.parse(info.stdout); } catch { /* refuse unknown builds */ }
+    if (info.code !== 0 || !isObject(build) || build.publicRelease !== true || build.sourceDirty !== false ||
+        build.schema !== "wechat-use/build-info/v1" || typeof build.version !== "string" ||
+        !/^\d+\.\d+\.\d+$/.test(build.version) || Bun.semver.order(build.version, "1.19.49") < 0)
+      throw new NotSent("Not sent. WeChat mentions require a public wechat-use build (1.19.49 or newer)");
+    await this.deliver(chat, text, randomUUID(), false, wxid);
+  }
   async say(chat: string, text: string): Promise<void> {
     this.check(chat);
     await this.deliver(chat, text, randomUUID());
@@ -275,11 +290,21 @@ export class WechatApi implements DeskApi {
   }
   /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
   wrote: (text: string) => void = () => {};
-  private async deliver(chat: string, text: string, id: string, approved = false): Promise<void> {
+  private async deliver(chat: string, text: string, id: string, approved = false, mention?: string): Promise<void> {
     this.wrote(unmark(text));
-    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), "--request-id", id, "--json"]);
+    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), ...(mention ? ["--mention", mention] : []), "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
+    if (mention) {
+      const status = isObject(out) && isObject(out.diagnostic) ? out.diagnostic.mention_status : undefined;
+      if (isObject(out) && (out.sent === true || out.submitted === true)) {
+        if (status === "supported") return;
+        throw new SubmittedWithoutMention("WeChat mention unconfirmed after submission. Do not resend. Request " + id);
+      }
+      if (/\bnative_mentions_unsupported\b/.test(result.stdout + result.stderr) && isObject(out) && out.submitted !== true && out.sent !== true)
+        throw new NotSent("Not sent. native_mentions_unsupported. This WeChat runtime cannot mention a member");
+      throw Error("WeChat mention unconfirmed. Do not resend or substitute plain text. Request " + id);
+    }
     // "submitted_unconfirmed" exits non-zero although the message usually went out.
     if (result.code === 0 || (isObject(out) && (out.submitted === true || out.sent === true))) return;
     const code = codeOf(result.stdout + "\n" + result.stderr);
@@ -552,9 +577,12 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }
   if (op === "say") {
-    const agreed = rest[2] === "--agreed";
-    if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
-    return say(desk, rest[0]!, rest[1]!, agreed);
+    const agreed = rest.length > 2 && rest.at(-1) === "--agreed";
+    if (agreed) rest.pop();
+    const mention = rest[2] === "--mention" ? rest[3] : undefined;
+    if (rest.length !== 2 && (rest.length !== 4 || !mention || !validMember(mention) || !rest[0]!.endsWith("@chatroom")))
+      throw Error("say <chat> <text> [--mention <wxid>] [--agreed]");
+    return say(desk, rest[0]!, rest[1]!, agreed, mention);
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
