@@ -223,7 +223,10 @@ export async function cmdToBrew(current: string, deps: UpgradeDeps & { app?: () 
   const code = await alone(env, deps.wait ?? 10 * 60_000, () => log(NAME + ": " + w.busy), async () => {
     const fail = (why: string) => { err(NAME + ": " + w.kept(why)); return 2; };
     if (hasFormula(b)) { if (!refreshTap(b, env)) return fail(w.tap); runBrew(b, ["upgrade", "--formula", FORMULA], env); }
-    else if (runBrew(b, ["install", "--formula", FORMULA], env).status !== 0) return fail("brew install");
+    else {
+      refreshTap(b, env); // one that was added long ago may not have Shikigami yet; without any, the installation adds it
+      if (runBrew(b, ["install", "--formula", FORMULA], env).status !== 0) return fail("brew install");
+    }
     const got = versionOf(b.bin, env), v = parseVersion(got), have = parseVersion(versionOf(bin, env)) ?? parseVersion(current);
     if (!v) return fail("shikigami --version");
     if (have && compareVersions(v, have) < 0) { err(NAME + ": " + w.older(have.join("."), got)); return 2; }

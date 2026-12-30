@@ -265,14 +265,14 @@ func (u *updates) Brew() {
 	if u.a.m.Updates.Peek().Brewing {
 		return
 	}
-	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Brewing = true; return x })
+	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Brewing, x.Unbrewed = true, false; return x })
 	go func() {
 		err := u.a.link.Brew(context.Background())
 		can := u.a.link.CanBrew()
 		if err != nil {
 			log.Println("update:", err)
 		}
-		u.show(func(x *view.Updates) { x.Brewing, x.Brew, x.Failed = false, can, err != nil })
+		u.show(func(x *view.Updates) { x.Brewing, x.Brew, x.Unbrewed = false, can, err != nil })
 	}()
 }
 
