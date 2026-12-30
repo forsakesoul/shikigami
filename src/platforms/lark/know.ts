@@ -24,7 +24,7 @@ import { behindIn, meant, PLAIN, says, type Behind } from "./names.ts";
 import { routes } from "./oncall-view.ts";
 import { redact } from "../../report.ts";
 import { forgetFaces } from "./faces.ts";
-import { HEARD_FORM, heardCommand, heardIn, heardPart, takeHeard, type Line } from "../heard.ts";
+import { HEARD_FORM, heardCommand, heardIn, heardOff, heardPart, takeHeard, type Line } from "../heard.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 import { TRIAL } from "../../confined.ts";
 import { messageTime } from "../../wake.ts";
@@ -624,7 +624,7 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
   put(desk, { ...rest, run });
   const alias = (who: string) => Object.entries(people).find(([, p]) => p.who === who)?.[0];
   try {
-    const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now)), Object.fromEntries(Object.entries(others).map(([k, p]) => [k, p.name])), old ? "" : heardPart(desk, heardLinesOf(run), speak[localeOf(desk.get("locale"))], now)));
+    const made = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", learnPrompt(localeOf(desk.get("locale")), job.name, people, shown, facts(desk), alias, projectNames(desk).map((p) => [p, ...(projects(desk).also[p] ?? [])]), Object.values(people).map((p) => cardOf(traitsIn(desk.db), p.who, now)), Object.fromEntries(Object.entries(others).map(([k, p]) => [k, p.name])), old || heardOff(desk) ? "" : heardPart(desk, heardLinesOf(run), speak[localeOf(desk.get("locale"))], now)));
     if (made.id !== run.id) throw Error("Run mismatch");
     if (old) { const p = past(desk); if (p) desk.set("past", { ...p, used: p.used + 1 } satisfies Past); }
   } catch (e) {

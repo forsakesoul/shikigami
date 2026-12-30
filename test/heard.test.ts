@@ -8,7 +8,7 @@ import { apply, concerned, forget, know, learnPrompt, type Learning } from "../s
 import { befriend } from "../src/platforms/lark/friends.ts";
 import { link, setApart } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
-import { dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, nameOk, quietApps, setQuiet, takeHeard, type Line } from "../src/platforms/heard.ts";
+import { dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, heardOff, nameOk, setHeard, takeHeard, type Line } from "../src/platforms/heard.ts";
 import { hearsay, remindHeard } from "../src/platforms/oncall-dates.ts";
 import { look as lookTodos, turnOn as todosOn } from "../src/todos.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -134,16 +134,16 @@ test("a draft repeats it only where it was heard and to whoever passed it on; th
   expect(concerned(env, "老秦的接口好了吗", "zh", NOW).join()).toContain("据顾言");
 });
 
-test("WeChat only through those the user named, and no app that the user switched off", () => {
+test("WeChat only through those the user named, and nobody once the user turned it off", () => {
   const wx = { app: "wechat" as const, by: "wechat:wxid_lu", byName: "陆遥", chat: "wxid_lu" };
   twice("老秦", {}, wx); // 24
   expect(names()).toEqual([]);
   befriend(desk, { key: "wechat:wxid_lu", chat: "wxid_lu", name: "陆遥" }, true, NOW);
   twice("老秦", {}, wx);
   expect(heard(desk.db, NOW)).toMatchObject([{ name: "老秦", circle: "life" }]);
-  setQuiet(desk, "slack", true);
+  setHeard(desk, false);
   twice("Tomas");
-  expect([names(), quietApps(desk)]).toEqual([["老秦"], ["slack"]]);
+  expect([names(), heardOff(desk)]).toEqual([["老秦"], true]);
 });
 
 test("the user says whom to ask and who is not wanted, and what is forgotten is not made again", async () => {
@@ -192,7 +192,7 @@ test("read along with the question about dates, never with one of its own", asyn
   found = [find("老秦", "周六不行")];
   await round();
   expect(names()).toEqual(["老秦"]);
-  setQuiet(desk, "slack", true); // then the question is as it was
+  setHeard(desk, false); // then the question is as it was
   said.push(say("老秦说周日也不行", now - MIN));
   await round();
   expect([asked.length, asked[2]!.includes("heard"), schemas[2].required]).toEqual([3, false, ["items"]]);
@@ -218,18 +218,20 @@ test("the page of people: shown with whom each word is from, changed, and taken 
   const p = new People(desk, () => [{ key: GU, app: "slack", name: "顾言" }, { key: MARA, app: "slack", name: "Mara" }], () => NOW), view = () => peopleView(desk, [], NOW, "zh", new Set());
   const [a, b] = [view().heard.find((h) => h.name === "老秦")!, view().heard.find((h) => h.name === "Tomas")!];
   expect(a).toMatchObject({ circle: "work", via: [{ key: GU }], words: [{ by: "顾言", kind: "todo" }, { by: "顾言", kind: "said" }] });
-  p.heard(a.id, "via", "", MARA);
+  p.heard(a.id, "via", MARA);
   expect(view().heard.find((h) => h.id === a.id)).toMatchObject({ via: [{ name: "Mara" }] });
-  const is = p.heard(a.id, "is", "", GU);
+  const is = p.heard(a.id, "is", GU);
   expect(view().heard).toHaveLength(1);
   expect(p.undo(is.undo)).toBeTrue();
-  const gone = p.heard(b.id, "drop", "", "");
+  const gone = p.heard(b.id, "drop", "");
   expect([view().heard.length, desk.get("heard-no") === undefined]).toEqual([1, false]);
   expect(p.undo(gone.undo)).toBeTrue();
   expect(view().heard).toHaveLength(2);
-  p.heard("slack", "quiet", "off", "");
-  expect(view().quiet).toEqual(["slack"]);
-  for (const [id, what, text, other] of [["nobody", "drop", "", ""], [a.id, "via", "", "slack:U0NOBODY1"], [a.id, "rename", "x", ""], ["icq", "quiet", "off", ""]]) expect(() => p.heard(id!, what!, text!, other!)).toThrow("noted");
+  const off = p.heard("", "off");
+  expect(view().heardOff).toBeTrue();
+  expect(p.undo(off.undo)).toBeTrue();
+  expect(view().heardOff).toBeUndefined();
+  for (const [id, what, other] of [["nobody", "drop"], [a.id, "via", "slack:U0NOBODY1"], [a.id, "rename"]]) expect(() => p.heard(id!, what!, other)).toThrow("noted");
 });
 
 test("oncall know heard works without Lark", async () => {

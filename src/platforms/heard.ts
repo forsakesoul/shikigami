@@ -47,12 +47,12 @@ export const heardOne = (db: Database, id: string): Heard | undefined => all(db)
 
 // ---- where it is looked for
 
-/** Apps in which nobody is to be recognised this way. */
-export const quietApps = (desk: Pick<Store, "get">): AppName[] => desk.get<AppName[] | null>("heard-off") ?? [];
-export function setQuiet(desk: Store, app: AppName, quiet: boolean): void { desk.set("heard-off", [...quietApps(desk).filter((a) => a !== app), ...(quiet ? [app] : [])]); }
+/** Off: nobody is noted this way any more. */
+export const heardOff = (desk: Pick<Store, "get">): boolean => desk.get<boolean | null>("heard-off") === true;
+export const setHeard = (desk: Store, on: boolean): void => desk.set("heard-off", !on);
 /** Of WeChat only what people pass on whom the user named for learning. */
 export function mayPass(desk: Desk, l: Pick<Line, "app" | "by" | "mine" | "aside">): boolean {
-  return !l.mine && !l.aside && l.by !== undefined && !quietApps(desk).includes(l.app) && (l.app !== "wechat" || friends(desk).some((f) => f.key === l.by));
+  return !l.mine && !l.aside && l.by !== undefined && !heardOff(desk) && (l.app !== "wechat" || friends(desk).some((f) => f.key === l.by));
 }
 // ---- the question
 
@@ -204,7 +204,7 @@ export const heardIn = (db: Database, text: string, lang: Locale, now = Date.now
 
 // ---- in a terminal
 
-export const heardUsage = "know heard [<name>] | know heard via <id> <who is in touch with them> | know heard is <id> <name of somebody known>|off | know heard drop <id> | know heard in <lark|slack|mail|…> on|off";
+export const heardUsage = "know heard [<name>] | know heard via <id> <who is in touch with them> | know heard is <id> <name of somebody known>|off | know heard drop <id> | know heard on|off";
 /** `oncall know heard`. find: somebody known, by name. */
 export async function heardCommand(desk: Desk, args: string[], lang: Locale, find: (name: string) => Promise<[string, string]>, now = Date.now()): Promise<string> {
   const [verb = "", id = "", ...rest] = args, bad = () => Error(heardUsage), gone = () => Error("No such person: " + id);
@@ -222,15 +222,13 @@ export async function heardCommand(desk: Desk, args: string[], lang: Locale, fin
     return who ? "Noted. Nothing more is noted of them here; know heard is " + id + " off takes it back" : "Noted";
   }
   if (verb === "drop") { if (rest.length > 0) throw bad(); if (!forgetHeard(desk, id)) throw gone(); return "Forgotten, and not noted again"; }
-  if (verb === "in") {
-    const app = appNamed(id);
-    if (!app || rest.length !== 1 || !["on", "off"].includes(rest[0]!)) throw bad();
-    setQuiet(desk, app, rest[0] === "off");
-    return rest[0] === "off" ? "Nobody is noted from there any more. Those noted stay" : "People heard about there are noted" + (app === "wechat" ? ", from those the user picked for learning only" : "");
+  if (args.length === 1 && (verb === "on" || verb === "off")) {
+    setHeard(desk, verb === "on");
+    return verb === "on" ? "People heard about are noted" : "Nobody is noted any more. Those noted stay";
   }
   if (args.some((a) => a.startsWith("--"))) throw bad();
   const words = args.join(" ").toLowerCase(), list = heard(desk.db, now).filter((h) => [h.name, h.side ?? "", h.does ?? "", ...h.via.map((v) => v.name)].join(" ").toLowerCase().includes(words));
-  return JSON.stringify({ heard: list.slice(0, 40).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), via: h.via.map((v) => v.name), said: h.words.slice(-8).reverse().map((w) => ({ by: viaName(h, w.by), day: dayOf(w.at), where: w.where, kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) })), ...(quietApps(desk).length ? { "not noted from": quietApps(desk) } : {}) });
+  return JSON.stringify({ heard: list.slice(0, 40).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), via: h.via.map((v) => v.name), said: h.words.slice(-8).reverse().map((w) => ({ by: viaName(h, w.by), day: dayOf(w.at), where: w.where, kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) })), ...(heardOff(desk) ? { off: true } : {}) });
 }
 
 // ---- what is due

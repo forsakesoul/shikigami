@@ -23,6 +23,6 @@ type Hearsay struct {
 	Done            bool
 }
 
-// NoteHeard changes one of them. Tag is via or is with the Person, drop, or
-// quiet, where ID is an app and Text on or off.
+// NoteHeard changes one of them: Tag is via or is with the Person, or drop.
+// With on or off, and no ID, it is about noting anybody of that kind.
 const NoteHeard Verb = "pp-heard"

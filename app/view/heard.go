@@ -93,9 +93,9 @@ func (w *webbing) hearsayRow(x desk.Hearsay) {
 	})
 }
 
-func (w *webbing) onHeard(id, what, text, other string) {
+func (w *webbing) onHeard(id, what, other string) {
 	w.edit.Set("")
-	w.note(desk.Action{Do: desk.NoteHeard, ID: id, Tag: what, Text: text, Person: other})
+	w.note(desk.Action{Do: desk.NoteHeard, ID: id, Tag: what, Person: other})
 }
 
 // heardPart is something to put right about them, by choosing somebody.
@@ -120,7 +120,7 @@ func (w *webbing) heardPart(h desk.Heard, what, label string, now func() string)
 		})
 		ui.Show(on, func() {
 			ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 8, 10, 8)).Children(func() {
-				w.offered(label, h.Name, "", nil, func(_, key string) { w.onHeard(h.ID, what, "", key) })
+				w.offered(label, h.Name, "", nil, func(_, key string) { w.onHeard(h.ID, what, key) })
 			})
 		})
 	})
@@ -161,7 +161,7 @@ func (w *webbing) heardCard(id string) {
 	head(t.Told)
 	ui.For(func() []desk.Hearsay { return now().Words }, func(x desk.Hearsay) string { return fmt.Sprint(x) }, w.hearsayRow)
 	ui.Row().Style(s.Margin(18, 0, 0, 0)).Children(func() {
-		button(t.Drop, icons.Trash2, danger, func() { w.onHeard(id, "drop", "", "") }).Disabled(w.locked)
+		button(t.Drop, icons.Trash2, danger, func() { w.onHeard(id, "drop", "") }).Disabled(w.locked)
 	})
 }
 
@@ -182,39 +182,13 @@ func (w *webbing) passedOn(now func() desk.Known) {
 	})
 }
 
-// heardFrom is where they are noted from, app by app.
-func (w *webbing) heardFrom() {
-	t, m := w.T.Heard, w.Model
-	apps := func() (out []string) {
-		if !m.noLark() {
-			out = append(out, "lark")
-		}
-		for _, a := range m.learnApps() {
-			out = append(out, string(a))
-		}
-		return append(out, "mail")
-	}
-	section(t.From, func() {
-		ui.Row().Style(row).Children(func() { ui.Text(t.FromSub).Style(small, s.Grow(1), s.MinWidth(0)) })
-		ui.For(apps, func(a string) string { return a }, func(a string) {
-			label, sub := t.In(w.T.Net.Apps[a]), t.DatesSub
-			switch a {
-			case "lark":
-				sub = t.LarkSub
-			case "wechat":
-				sub = t.WeChat
-			}
-			ui.Column().Children(func() {
-				line()
-				setting(label, sub, func() {
-					m.toggle(label, func() bool { return !slices.Contains(m.web().Quiet, a) }, func(on bool) {
-						to := "off"
-						if on {
-							to = "on"
-						}
-						w.onHeard(a, "quiet", to, "")
-					})
-				})
+// heardSetting turns it on and off.
+func (w *webbing) heardSetting() {
+	t := w.T.Heard
+	section(t.Title, func() {
+		setting(t.Keep, t.KeepSub, func() {
+			w.toggle(t.Keep, func() bool { return !w.web().HeardOff }, func(on bool) {
+				w.onHeard("", map[bool]string{true: "on", false: "off"}[on], "")
 			})
 		})
 	})

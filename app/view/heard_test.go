@@ -42,16 +42,16 @@ func TestHeard(t *testing.T) {
 	}
 }
 
-func TestHeardFrom(t *testing.T) {
+func TestHeardOff(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.tt = ui.NewTester(b.m.Main, 1320, 2400)
 	b.settle()
 	w := b.m.T.Heard
 	b.click(b.m.T.Net.Sources)
-	b.has(w.FromSub, w.LarkSub, w.WeChat, w.DatesSub)
-	b.click(w.In("飞书"))
-	if q := b.m.web().Quiet; len(q) != 1 || q[0] != "lark" {
-		t.Error(q)
+	b.has(w.KeepSub)
+	b.click(w.Keep)
+	if !b.m.web().HeardOff {
+		t.Error("still on")
 	}
 }
 
@@ -80,6 +80,6 @@ func TestHeardShots(t *testing.T) {
 		b.settleFor(80 * time.Millisecond)
 		shot("card")
 		b.click(b.m.T.Net.Sources)
-		shot("from")
+		shot("setting")
 	}
 }

@@ -33,11 +33,8 @@ func heard(now time.Time, lang string) []desk.Heard {
 
 // noteHeard changes them as the real service does.
 func noteHeard(x *desk.Net, a desk.Action) error {
-	if a.Tag == "quiet" {
-		x.Quiet = slices.DeleteFunc(slices.Clone(x.Quiet), func(y string) bool { return y == a.ID })
-		if a.Text != "on" {
-			x.Quiet = append(x.Quiet, a.ID)
-		}
+	if a.Tag == "on" || a.Tag == "off" {
+		x.HeardOff = a.Tag == "off"
 		return nil
 	}
 	x.Heard = slices.Clone(x.Heard)

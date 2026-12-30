@@ -75,7 +75,7 @@ func (m *Model) net() {
 			w.header()
 			sheet(func() {
 				w.sources()
-				w.heardFrom()
+				w.heardSetting()
 				m.tagRules()
 			})
 			return
