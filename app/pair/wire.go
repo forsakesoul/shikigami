@@ -67,7 +67,7 @@ type verdict struct {
 // chats.
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
-	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true,
+	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true,
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"de-pick": true, "de-say": true, "de-drop": true,
@@ -167,7 +167,7 @@ func sift(line []byte) (on, answer []byte) {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
 		switch m.Act.Do { // the only others with words of the user
-		case "limit", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
+		case "limit", "level", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

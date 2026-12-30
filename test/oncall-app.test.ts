@@ -829,6 +829,24 @@ test("how many messages an hour: on-call's own number, or that of the group a se
   expect(limit("oc_g")).toEqual({ most: 0, free: true });
 });
 
+test("how freely a chat is answered: a level the user picks, with its own number", async () => {
+  expect(chat("oc_lin")).toMatchObject({ level: "normal", levels: ["careful", "normal"], review: false });
+  await act("limit", { id: "oc_lin", app: "lark", text: "30" });
+  await act("level", { id: "oc_lin", app: "lark", text: "careful" });
+  expect(chat("oc_lin")).toMatchObject({ level: "careful", review: true, limit: { most: 10 } });
+  // Small talk is for groups, and a session that follows one goes by its own settings.
+  for (const id of ["oc_lin", "oc_g"]) expect(await act("level", { id, app: "lark", text: "casual" })).toMatchObject({ error: "unknown" });
+  expect(await act("level", { id: "oc_nobody", app: "lark", text: "careful" })).toMatchObject({ error: "gone" });
+  await act("review", { id: "oc_g" });
+  expect(chat("oc_g")).toMatchObject({ level: "careful", levels: ["careful", "normal"] });
+  await act("level", { id: "oc_g", app: "lark", text: "normal" });
+  expect(chat("oc_g")).toMatchObject({ level: "normal", review: false });
+  const p = desk.plan();
+  desk.set("plan", { ...p, targets: { ...p.targets, oc_ride: { chat: "oc_ride", scope: "group", name: "周末骑行", since: 1 } } });
+  await act("level", { id: "oc_ride", app: "lark", text: "casual" });
+  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
+});
+
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
   deps.doing = (id) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "差三笔，等补单", from: "summary", at: now - 7_200_000, last: now, stale: true } : undefined);
   (s as any).live = [{ id: "claude-a", name: "ledger-a9", project: "ledger", busy: false, keys: ["claude-a"] }];

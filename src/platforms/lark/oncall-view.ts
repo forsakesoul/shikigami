@@ -217,9 +217,9 @@ export const copy: Record<Locale, typeof en> = {
 };
 export type { Locale };
 /** Why a chat waits for the user. */
-export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "notes" | "pace" | Exclude<RunTrouble, "failed">;
-/** Stopped until the AI allowance is back, or until another message may go out this hour. Nobody has to press Resume. */
-export const goesOn = (r: { status: string; why?: Reason }): boolean => r.status === "review" && (r.why === "quota" || r.why === "limit");
+export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "notes" | "pace" | "shown" | Exclude<RunTrouble, "failed">;
+/** Stopped until the AI allowance is back, until another message may go out this hour, or until the user sends the draft or somebody writes again. Nobody has to press Resume. */
+export const goesOn = (r: { status: string; why?: Reason }): boolean => r.status === "review" && (r.why === "quota" || r.why === "limit" || r.why === "shown");
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
     ...troubleText.en,
@@ -238,6 +238,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "On-call said you are on it. It cannot do that itself: please take a look",
     request: "They may be asking you to decide something. Nothing was answered, please answer yourself",
     tag: "Held back because of the tag on this person: answer yourself",
+    shown: "A reply is written. It goes out once you press Send, in the app under Chats",
   },
   zh: {
     ...troubleText.zh,
@@ -256,12 +257,14 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "已经替你应了一声，值班自己处理不了，要你去看",
     request: "对方可能在请你拿主意，没有替你答，请你自己回",
     tag: "这个人的标签要你先看，没有自动发，请你来回",
+    shown: "回复写好了，在 App 的「对话」里点发送才会发",
   },
   ja: {
     ...troubleText.ja,
     unread: "画像かファイルです。ご確認ください",
     request: "判断を求められている可能性があります。返信していないので、ご自身でお答えください",
     tag: "相手のタグにより自動送信しませんでした。ご自身で返信してください",
+    shown: "返信の下書きができました。アプリの「チャット」で送信を押すと送られます",
     sent: "返信が届いたか不明",
     gap: "新着が多く、すべて読めていません",
     run: "下書きを作成できませんでした",
@@ -292,6 +295,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "Se contestó que lo estás mirando. No puede hacerlo por sí solo: échale un vistazo",
     request: "Quizá te piden que decidas algo. No se respondió: contesta tú",
     tag: "No se envió por la etiqueta de esta persona: contesta tú",
+    shown: "Hay una respuesta escrita. Sale cuando pulses Enviar, en Chats de la app",
   },
 };
 export const clockAt = (at: number) => new Date(at + 59_999).toTimeString().slice(0, 5);

@@ -13,7 +13,9 @@ import (
 
 // tunes tells whether anything about how a chat is answered can be set. An
 // older shikigami knows of none of it.
-func (m *Model) tunes(c desk.Chat) bool { return c.Limit != nil || m.snap.Peek().Marks != nil }
+func (m *Model) tunes(c desk.Chat) bool {
+	return len(c.Levels) > 0 || c.Limit != nil || m.snap.Peek().Marks != nil
+}
 
 // most are the numbers of messages an hour to choose from: none first where
 // that is possible, and the one that holds now if it is another.
@@ -38,11 +40,13 @@ func (m *Model) tuneDialog() {
 	ui.DialogFor(m.tuning, func(c *desk.Chat, panel ui.Element) {
 		t, n := m.T.Tune, m.T.Net
 		now := func() desk.Chat { return m.chatOf(c.ID) }
-		width := float32(420)
+		// An older shikigami has the number alone, with nothing to fold it under.
+		fine := ui.NewSignal(len(c.Levels) == 0)
+		width := float32(460)
 		if onPhone {
 			width = 358
 		}
-		panel.Label(t.Title(c.Name)).Style(s.Width(width), s.Padding(20), s.Gap(16), s.Radius(14))
+		panel.Label(t.Title(c.Name)).Style(s.Width(width), s.MaxHeight(s.Fill), s.Padding(20), s.Gap(16), s.Radius(14))
 		ui.Row().Style(s.Gap(12)).Children(func() {
 			m.likeness(*c, 36)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -51,61 +55,128 @@ func (m *Model) tuneDialog() {
 			})
 			iconButton(icons.X, n.Close, func() { m.tuning.Set(nil) })
 		})
-		ui.Show(func() bool { return m.snap.Get().Marks != nil }, func() {
-			ui.Column().Style(s.Gap(8)).Children(func() {
-				ui.Text(n.MarkTitle).Style(strong)
-				m.options(n.MarkTitle, func() int { return max(slices.Index(marks, now().Mark), 0) }, func(i int) {
-					m.Do(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
-				}, m.follow(), n.MarkOn, n.MarkOff).Style(s.AlignSelf(s.Start))
-			})
-		})
-		ui.Show(func() bool { return now().Limit != nil }, func() {
-			ui.Column().Style(s.Gap(8)).Children(func() {
-				ui.Text(t.Most).Style(strong)
-				// Another number that was set in the terminal is one of them while it holds.
-				ui.DynamicOn(func() int {
-					if l := now().Limit; l != nil && !slices.Contains([]int{0, 10, 20, 30, 60}, l.Most) {
-						return l.Most
-					}
-					return 0
-				}, func(int) {
-					list := most(ui.Untrack(now).Limit)
-					var names []string
-					for _, k := range list {
-						if k == 0 {
-							names = append(names, t.None)
-						} else {
-							names = append(names, strconv.Itoa(k))
-						}
-					}
-					m.options(t.Most, func() int {
-						if l := now().Limit; l != nil {
-							return max(slices.Index(list, l.Most), 0)
-						}
-						return 0
-					}, func(i int) {
-						a := desk.Action{Do: desk.ChatLimit, ID: c.ID, App: c.App}
-						if list[i] != 0 {
-							a.Text = strconv.Itoa(list[i])
-						}
-						m.Do(a)
-					}, names...).Style(s.AlignSelf(s.Start))
+		ui.ScrollView().Style(s.MinHeight(0)).Children(func() { // a phone can be too low for all of it
+			ui.Column().Style(s.Gap(16), s.NoShrink(true)).Children(func() {
+				if len(c.Levels) > 0 {
+					m.levels(*c, now)
+				}
+				ui.Show(func() bool { return m.snap.Get().Marks != nil }, func() {
+					ui.Column().Style(s.Gap(8)).Children(func() {
+						ui.Text(n.MarkTitle).Style(strong)
+						m.options(n.MarkTitle, func() int { return max(slices.Index(marks, now().Mark), 0) }, func(i int) {
+							m.Do(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
+						}, m.follow(), n.MarkOn, n.MarkOff).Style(s.AlignSelf(s.Start))
+					})
 				})
-				ui.Text(func() string {
-					if l := now().Limit; l != nil && l.Until.After(m.now.Get()) {
-						return t.Full(l.Until)
-					}
-					return t.Counts
-				}).Style(small)
-				if c.App == desk.WeChat {
+				if len(c.Levels) > 0 && c.Limit != nil {
+					ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
+						ui.DynamicOn(fine.Get, func(open bool) {
+							icon := icons.ChevronRight
+							if open {
+								icon = icons.ChevronDown
+							}
+							button(t.Fine, icon, bare, func() { fine.Set(!open) })
+						})
+					})
+				}
+				ui.Show(func() bool { return fine.Get() && now().Limit != nil }, func() {
+					ui.Column().Style(s.Gap(8)).Children(func() {
+						ui.Text(t.Most).Style(strong)
+						// Another number that was set in the terminal is one of them while it holds.
+						ui.DynamicOn(func() int {
+							if l := now().Limit; l != nil && !slices.Contains([]int{0, 10, 20, 30, 60}, l.Most) {
+								return l.Most
+							}
+							return 0
+						}, func(int) {
+							list := most(ui.Untrack(now).Limit)
+							var names []string
+							for _, k := range list {
+								if k == 0 {
+									names = append(names, t.None)
+								} else {
+									names = append(names, strconv.Itoa(k))
+								}
+							}
+							m.options(t.Most, func() int {
+								if l := now().Limit; l != nil {
+									return max(slices.Index(list, l.Most), 0)
+								}
+								return 0
+							}, func(i int) {
+								a := desk.Action{Do: desk.ChatLimit, ID: c.ID, App: c.App}
+								if list[i] != 0 {
+									a.Text = strconv.Itoa(list[i])
+								}
+								m.Do(a)
+							}, names...).Style(s.AlignSelf(s.Start))
+						})
+						ui.Text(func() string {
+							if l := now().Limit; l != nil && l.Until.After(m.now.Get()) {
+								return t.Full(l.Until)
+							}
+							return t.Counts
+						}).Style(small)
+					})
+				})
+				risky := func() bool { l := now().Limit; return c.App == desk.WeChat && l != nil && l.Most > 10 }
+				ui.Show(func() bool { return risky() || c.App == desk.WeChat && fine.Get() }, func() {
 					ui.Text(t.Risk).Style(small, s.TextColor(func() s.Color {
-						if l := now().Limit; l != nil && l.Most > 10 {
+						if risky() {
 							return amber
 						}
 						return s.Palette.TextMuted
 					}))
+				})
+				if len(c.Levels) > 0 {
+					ui.Text(t.Always).Style(small)
 				}
 			})
 		})
+	})
+}
+
+// levels are the ways to answer a chat, each with what it does there.
+func (m *Model) levels(c desk.Chat, now func() desk.Chat) {
+	t := m.T.Tune
+	type seen struct {
+		at     desk.Level
+		undone int
+	}
+	at := func() seen { return seen{now().Level, m.undone.Get()} }
+	v := ui.NewSignal(ui.Untrack(at).at)
+	ui.Watch(at, func(x, _ seen) { v.Set(x.at) })
+	// The number that holds now, or the one that comes with the level.
+	number := func(of desk.Level, usual int) int {
+		x := now()
+		if x.Limit == nil {
+			return 0
+		}
+		if x.Limit.Free || x.Level == of {
+			return x.Limit.Most
+		}
+		return usual
+	}
+	ui.Column().Style(card).Children(func() {
+		ui.RadioGroup(func() {
+			for i, l := range c.Levels {
+				name, does := t.Careful, func() string { return t.CarefulSub }
+				switch l {
+				case desk.Normal:
+					name, does = t.Normal, func() string { return t.NormalSub(number(l, 10)) }
+				case desk.Casual:
+					name, does = t.Casual, func() string { return t.CasualSub(number(l, 20)) }
+				}
+				if i > 0 {
+					line()
+				}
+				ui.Column().Style(s.Padding(11, 14), s.Gap(3)).Children(func() {
+					ui.Radio(v, l, name).Disabled(m.locked).OnChange(func() {
+						m.Do(desk.Action{Do: desk.ChatLevel, ID: c.ID, App: c.App, Text: string(l)})
+					})
+					ui.Text(does).Style(small, s.Padding(0, 0, 0, 24))
+				})
+			}
+		}).Label(t.Title(c.Name)).Style(s.Gap(0))
 	})
 }
