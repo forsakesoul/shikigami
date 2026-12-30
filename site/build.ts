@@ -11,7 +11,7 @@ const read = (name: string) => Bun.file(`${here}/${name}`).text();
 const [page, css] = await Promise.all(["page.html", "style.css"].map(read));
 
 // The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
-const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.dailyH, w.peopleH, w.leaveH, w.sessionH, w.coverH, w.nightH, w.holdH, w.dawnH, w.getH, w.first, w.connectH, w.appH, w.whereH, w.askH, ...[...w.hold, ...w.connect, ...w.more].map((x) => x[0]), ...w.where.map((x) => x[0]), ...w.device.map((x) => x[0]), ...w.people.map((x) => x[0])].join("");
+const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.dailyH, w.peopleH, w.leaveH, w.sessionH, w.coverH, w.nightH, w.holdH, w.dawnH, w.getH, w.first, w.rexH, w.connectH, w.appH, w.whereH, w.askH, ...[...w.hold, ...w.rex, ...w.connect, ...w.more].map((x) => x[0]), ...w.where.map((x) => x[0]), ...w.device.map((x) => x[0]), ...w.people.map((x) => x[0])].join("");
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
 // Japanese has its own cut of the font: the same characters look different there.
 const all = [zh, en, ja, es, ko], glyphs = (of: (typeof zh)[]) => [...new Set(ascii + of.map(heads).join(""))].sort().join("");
@@ -54,7 +54,7 @@ const alternates = (tag: string) => [...all.map((w) => [w.lang, w.path]), ["x-de
 for (const w of all) {
   const lists: Record<string, string> = {
     whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
-    hold: pairs(w.hold), people: pairs(w.people), connect: pairs(w.connect), more: pairs(w.more), appTabs: tabs(w.appTabs), alternates: alternates("link"),
+    hold: pairs(w.hold), people: pairs(w.people), rex: pairs(w.rex), connect: pairs(w.connect), more: pairs(w.more), appTabs: tabs(w.appTabs), alternates: alternates("link"),
     langs: all.map((x) => `<a href="${w.root}${x.path}" hreflang="${x.lang}" lang="${x.lang}"${x === w ? ' aria-current="page"' : ""} onclick="${pick(code(x))}" data-count="language">${x.name}</a>`).join(""),
     faq: w.faq.map(([q, a]) => `<details><summary data-count="faq">${q}</summary><p>${a}</p></details>`).join(""),
     steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
@@ -62,7 +62,7 @@ for (const w of all) {
     foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
   };
   const values: Record<string, unknown> = {
-    ...w, lang2: w === ko ? "en" : code(w), // the app has no Korean yet
+    ...w, ...Object.fromEntries([...w.rexTabs.map((x, i) => ["rexTab" + i, x]), ...w.rexLog.map((x, i) => ["rexLog" + i, x])]), lang2: w === ko ? "en" : code(w), // the app has no Korean yet
     appAlt0: w.appAlts[0], appAlt1: w.appAlts[1], appAlt2: w.appAlts[2], dailyAlt0: w.dailyAlt[0], dailyAlt1: w.dailyAlt[1], dailyAlt2: w.dailyAlt[2],
     isleWait: w.isle.wait.replace("{n}", String(w.isle.asks.length)), isleMore: w.isle.more.replace("{n}", String(w.isle.asks.length - 1)), isleFrom: w.isle.asks[0]!.from, isleAgo: w.isle.asks[0]!.ago,
     isleAct: w.isle.act, isleText: w.isle.asks[0]!.text, isleNo: w.isle.no, isleYes: w.isle.yes, isleNames: w.isle.asks.map((a) => a.from).join(" · "), base: BASE, locale: LOCALES[code(w)], ogImage: `og.${code(w)}.jpg`,
