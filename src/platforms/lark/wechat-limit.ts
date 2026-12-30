@@ -1,4 +1,5 @@
 import { NotSent } from "./oncall-api.ts";
+import { hourlyMost, mannerOf } from "./manner.ts";
 import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 import { ownTerminal } from "./own-terminal.ts";
@@ -6,7 +7,7 @@ import { ownTerminal } from "./own-terminal.ts";
 const HOUR = 3_600_000;
 
 export function groupLimit(desk: Desk, chat: string): number {
-  return desk.get<number | null>("send-limit:" + chat) ?? 10;
+  return desk.get<number | null>("send-limit:" + chat) ?? hourlyMost(mannerOf(desk, chat));
 }
 
 /** Null: the default. */
