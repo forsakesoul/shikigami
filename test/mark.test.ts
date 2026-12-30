@@ -208,7 +208,7 @@ const SENDS = /"\+messages-(?:send|reply)"|"send-(?:chat|person)"|"chat\.postMes
 const MARKED: Record<string, number> = {
   "platforms/dingtalk/cli.ts": 1, "platforms/dingtalk/tasks.ts": 1, "platforms/douyin/desk.ts": 1, "platforms/lark/cli.ts": 1, "platforms/lark/cover.ts": 2, "platforms/lark/handover.ts": 1, "platforms/lark/asked-of-me.ts": 1, "platforms/lark/oncall-api.ts": 4,
   "platforms/lark/oncall-deputy.ts": 1, "platforms/lark/party/cli.ts": 6, "platforms/lark/tasks.ts": 1, "platforms/mail/cli.ts": 1, "platforms/oncall-dingtalk.ts": 1, "platforms/oncall-slack.ts": 1, "platforms/oncall-wechat.ts": 1, "platforms/slack/cli.ts": 3,
-  "platforms/telegram/cli.ts": 1, "platforms/wechat/cli.ts": 1, "platforms/x/cli.ts": 1,
+  "platforms/telegram/cli.ts": 1, "platforms/wechat/cli.ts": 1, "platforms/whatsapp/send.ts": 1, "platforms/x/cli.ts": 1,
 };
 /** To the user themselves, in their own chat; or no sending at all. service.ts hands over to the tasks.ts of each app. */
 const OWN: Record<string, number> = { "platforms/lark/notify.ts": 1, "platforms/lark/chat.ts": 1, "platforms/lark/sent-log.ts": 2, "service.ts": 2 };
