@@ -251,9 +251,14 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
 ### Delivery rules (same as the other receivers)
 
 An id is marked in flight before the dm runs. Exit 0, 2 (stored, wake failed) and 3 (stored, outcome
-unknown) and a dm timeout all count as handed over and are **never resent**. Only exit 1 (nothing
+unknown) count as handed over and are **never resent**. Only exit 1 (nothing
 stored) or a dm that never started is retried, at most 5 times, and the chat cursor does not move past
 it meanwhile.
+
+When ocs does not answer within 90 seconds, nobody knows whether the message arrived. It is not resent,
+also not after a restart, and does not count as delivered: `shikigami lark status` lists it, and a `--once`
+watch stays. It is settled when the message is found in the channel files of ocs, or when ocs answers
+later. If that answer is exit 1, the message goes out once more.
 
 A poller that is ended in the middle of a round loses nothing. The next one looks up what was in flight in
 the channel files of ocs on this computer: a wake that is stored there arrived, everything else goes out

@@ -74,6 +74,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "已取消登录自启（正在跑的轮询进程不受影响，停它用 " + cmd + " stop）" : p + "本来就没设登录自启",
     autostartUnsupported: p + "这个平台不支持登录自启",
     statusAutostart: (state) => p + "登录自启：" + (state === "on" ? "开" : state === "stale" ? "失效（指向别处的 ocs，重跑 " + cmd + " autostart on）" : "关"),
+    statusUnclear: (n, which) => p + "有 " + n + " 条消息交给会话时没等到结果，不知道到没到，不会重发：" + which,
     statusWhoFailed: p + "查不了唤醒目标是否在运行（ocs who --json 失败）",
     statusContext: (owner, tokens, _big, start) => p + owner + " 上下文约 " + (tokens / 10000).toFixed(1).replace(/\.0$/, "") + " 万 token" +
       (typeof start === "number" ? "，刚启动时约 " + (start / 10000).toFixed(1).replace(/\.0$/, "") + " 万" : "") + "（每次唤醒都要读一遍）",
@@ -123,6 +124,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "login autostart removed (a running poller keeps running; " + cmd + " stop stops it)" : p + "login autostart was not set",
     autostartUnsupported: p + "login autostart is not supported on this platform",
     statusAutostart: (state) => p + "start at login: " + (state === "on" ? "on" : state === "stale" ? "stale (points at another ocs install — run " + cmd + " autostart on)" : "off"),
+    statusUnclear: (n, which) => p + n + " message(s) went to a session without an answer in time. Not known whether they arrived; they are not sent again: " + which,
     statusWhoFailed: p + "could not check which wake targets are running (ocs who --json failed)",
     statusContext: (owner, tokens, _big, start) => p + owner + " context ≈ " + Math.round(tokens / 1000) + "k tokens" +
       (typeof start === "number" ? ", " + Math.round(start / 1000) + "k when it started" : "") + " (every wake re-reads it)",
@@ -172,6 +174,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "ログイン時の自動起動を解除しました（動作中のプロセスはそのままです。止めるには " + cmd + " stop）" : p + "ログイン時の自動起動は設定されていません",
     autostartUnsupported: p + "この環境ではログイン時の自動起動を使えません",
     statusAutostart: (state) => p + "ログイン時の自動起動: " + (state === "on" ? "オン" : state === "stale" ? "無効（別の場所の ocs を指しています。" + cmd + " autostart on を実行してください）" : "オフ"),
+    statusUnclear: (n, which) => p + "セッションに渡したものの、時間内に応答がなかったメッセージが " + n + " 件あります。届いたかは不明で、再送はしません：" + which,
     statusWhoFailed: p + "通知先のセッションが動いているか確認できませんでした（ocs who --json が失敗）",
     statusContext: (owner, tokens, _big, start) => p + owner + " のコンテキストは約 " + Math.round(tokens / 1000) + "k トークン" +
       (typeof start === "number" ? "、起動時は約 " + Math.round(start / 1000) + "k" : "") + "（起こされるたびに読み直します）",
@@ -221,6 +224,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "ya no arranca al iniciar sesión (el proceso en marcha sigue; se detiene con " + cmd + " stop)" : p + "el arranque al iniciar sesión no estaba activado",
     autostartUnsupported: p + "el arranque al iniciar sesión no está disponible en este sistema",
     statusAutostart: (state) => p + "arranque al iniciar sesión: " + (state === "on" ? "sí" : state === "stale" ? "obsoleto (apunta a otra instalación de ocs; ejecuta " + cmd + " autostart on)" : "no"),
+    statusUnclear: (n, which) => p + n + " mensaje(s) enviados a una sesión sin respuesta a tiempo. No se sabe si llegaron; no se vuelven a enviar: " + which,
     statusWhoFailed: p + "no se pudo comprobar qué sesiones están en marcha (falló ocs who --json)",
     statusContext: (owner, tokens, _big, start) => p + "contexto de " + owner + " ≈ " + Math.round(tokens / 1000) + "k tokens" +
       (typeof start === "number" ? ", " + Math.round(start / 1000) + "k al arrancar" : "") + " (se relee entero cada vez que despierta)",
