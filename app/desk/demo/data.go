@@ -109,6 +109,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Delegates = []desk.Delegate{{ID: "group:c2", Scope: "group", Name: n["c2"], People: []desk.Decider{{ID: "p1", Name: n["c1"]}, {ID: "p2", Name: n["c4"]}}}}
 	s.Suggested = []desk.Delegate{{ID: "all", Scope: "all", From: n["s2"], People: []desk.Decider{{ID: "p5", Name: n["p5"]}}}}
 	s.Learning = desk.Learning{On: true, Last: ago(140), Known: 7}
+	leaves(&s, now)
 	switch scene {
 	case Paused:
 		s.Paused = true
@@ -135,7 +136,7 @@ func withoutLark(s *desk.Snapshot) {
 	s.Contacts = slices.DeleteFunc(s.Contacts, func(c desk.Contact) bool { return c.App != desk.WeChat && !c.Me })
 	s.Asks = slices.DeleteFunc(s.Asks, func(a desk.Ask) bool { return a.To != "" || a.WaitsFor != "" })
 	s.Trusts = slices.DeleteFunc(s.Trusts, func(x desk.Trusted) bool { return x.App != desk.WeChat })
-	s.Away, s.Decide = nil, nil
+	s.Away, s.AwayWith, s.Absent, s.Decide = nil, nil, []desk.Absence{}, nil
 	s.Delegates, s.Suggested, s.Learning, s.TrustAll = []desk.Delegate{}, nil, desk.Learning{}, false
 	if i := slices.IndexFunc(s.Contacts, func(c desk.Contact) bool { return c.App == desk.WeChat && !c.Me }); i >= 0 {
 		who := []desk.Decider{{ID: s.Contacts[i].ID, Name: s.Contacts[i].Name}}

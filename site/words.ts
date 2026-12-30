@@ -36,7 +36,7 @@ export const zh = {
   sameAsk: "都来问「导出现在什么情况」", note: "示意",
   people: [["领导", "接口做好了，分页还有个问题在修，修好之前先不上线"], ["同事", "接口好了 分页还没修完，你先别接"], ["下属", "分页还没修完，先别往下做，免得返工"]],
 
-  leaveH: "你去休假<br>事情没停", leaveP: "发给自己一句话，说休到哪天、什么事问谁，点个头就生效。没办完的事它写成交接单，你看过、点发送才发给同事。",
+  leaveH: "你去休假<br>事情没停", leaveP: "在 App 的日程页点「设休假」，或者发给自己一句，说休到哪天、什么事问谁，点个头就生效。没办完的事它写成交接单，你看过、点发送才发给同事。",
   leaveTabs: ["休假中", "回来以后"], leaveSay: "我休假到 1月5日，星图的事问顾北辰，对账的事等我", leaveTo: "发给自己",
   leaves: [["导出每页给 50 条还是 100 条", "问了顾北辰，按 50 条改完了", "办了"], ["测试环境登录报错", "修好了，怎么撤回也记着", "办了"], ["对账要补 3 笔", "你说过这件等你", "等你回来"]],
   leaveAlt: "休假这几天：顾北辰替你定了三件事，还没动手的那件旁边有「改成不同意」",
@@ -90,7 +90,7 @@ export const zh = {
 
   connectH: "用哪个<br>就连哪个", connectP: "飞书、微信、钉钉、Slack、Telegram、WhatsApp，连上一个就能开始，没有飞书也行。代答、请示和日报都能用。",
   connect: [
-    ["照着窗口点", "在「设置」的「聊天软件」里连。微信打开登录就好，WhatsApp 用手机扫码，Telegram 和 Slack 一步步带你走完。"],
+    ["照着窗口点", "在「设置」的「聊天软件」里连。微信打开登录就好，WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
     ["先看草稿", "刚连上只写草稿，不发出去。看几条觉得行，再点「正式代答」。"],
     ["掉线看得见", "哪个软件掉线了，点开菜单栏图标就写着，旁边的按钮带你重新登录。"],
   ],
@@ -185,7 +185,7 @@ export const en: typeof zh = {
   sameAsk: "All of them ask about the export", note: "Illustration",
   people: [["Boss", "The API is done. One paging bug is still being fixed, and we hold the release until then."], ["Colleague", "api's done, paging isn't. don't hook it up yet"], ["Report", "Paging isn't fixed yet. Hold off for now so you don't do it twice"]],
 
-  leaveH: "You are on leave<br>Work goes on", leaveP: "Send yourself one sentence: until when, and who decides what. Say yes to it and it holds. What is still open goes into a handover note, which colleagues get only when you press send.",
+  leaveH: "You are on leave<br>Work goes on", leaveP: "Press Set a leave on the app’s Dates page, or send yourself one sentence: until when, and who decides what. Say yes to it and it holds. What is still open goes into a handover note, which colleagues get only when you press send.",
   leaveTabs: ["While away", "Back again"], leaveSay: "I'm on leave until Jan 5, ask Marcus about Starmap, the ledger waits for me", leaveTo: "Message to yourself",
   leaves: [["50 or 100 rows a page in the export?", "Asked Marcus, changed it to 50", "Done"], ["Sign-in error in the test environment", "Fixed, with a note on how to undo it", "Done"], ["3 payments to add to the ledger", "You said this one waits for you", "For you"]],
   leaveAlt: "While you were away: Marcus Hale decided three things for you, and the one that has not begun can still be changed to no",
@@ -239,7 +239,7 @@ export const en: typeof zh = {
 
   connectH: "Connect the one<br>you use", connectP: "Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp: one is enough to begin, and it need not be Lark. Answering, decisions and the daily report work with any of them.",
   connect: [
-    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, open it and sign in. For WhatsApp, scan a code. Telegram and Slack take you through it step by step."],
+    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, open it and sign in. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
     ["Drafts first", "A new connection only writes drafts and sends none. When you like what you read, let it answer for real."],
     ["You see who dropped out", "If an app is signed out, the menu bar icon says which one, with a button that signs you in again."],
   ],

@@ -29,6 +29,7 @@ import { delegateWords, settingOf, settings, wishes, type Person, type Scope } f
 import { confirmText } from "../side-deputy.ts";
 import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
+import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, dropAsking } from "./asked-of-me.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -84,7 +85,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
@@ -555,6 +556,7 @@ export class AppSession {
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
       if (verb.startsWith("ho-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(await handoverAct(this.desk, verb, wish.id, text(a.text, 3_000), this.deps.now)); }
+      if (verb === "leave-set" || verb.startsWith("lv-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(leaveAct(this.desk, verb, wish.id, text(a.text, 8_000), this.known(), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now)); }
       if (verb.startsWith("dt-")) return this.date(verb, wish.id, text(a.text, 1_000));
       if (verb.startsWith("dy-")) return this.account(this.deps.accounts, verb, wish.id, text(a.text, 1_000));
       if (verb.startsWith("wc-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.wecom, verb, wish.id, "");
@@ -1171,7 +1173,9 @@ export class AppSession {
 
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
-    return x ? { leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : {};
+    const page = this.withPeople ? leavePage(this.desk, this.deps.now()) : {};
+    if (x && !this.withPeople && "plan" in x) delete (x as { plan?: unknown }).plan; // who they are is for this Mac only
+    return x ? { ...page, leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
   }
   /** The desks that can have people who decide: Lark's, and those of the other apps that are connected. */
   private deciders(): Desk[] { return [this.desk, ...this.desk.others.filter((d) => d.plan())]; }

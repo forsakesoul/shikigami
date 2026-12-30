@@ -45,6 +45,7 @@ type Text struct {
 	Notify   Notify
 	Calm     Calm
 	Away     Away
+	Leaves   Leave
 	Handover Handover
 	Decide   Decide
 	Island   Island

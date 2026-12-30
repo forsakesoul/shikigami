@@ -473,9 +473,11 @@ Until they are back:
 - **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
 - **What they write still reaches you** as usual.
 
-The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
+The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
 
 ## When you are on leave yourself
+
+**In the Mac app**, press **Set a leave…** on the Dates page. Choose the first and the last day, who decides for you meanwhile (as usual, people for everything, a group or a project, or nobody until you are back), and whether messages carry the mark. The last step shows the whole card, and it holds once you press **Set it**. You can change or end it there. It is on that page whether or not Shikigami looks for dates in your messages. A phone shows a leave and can end it, but not set it. A leave does not switch on-call on: if no chat is covered, nobody is answered.
 
 Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me". You get a card with the days, who decides what, what waits for you, and the mark on messages. It holds once you react with 👍, or agree in the app or on the on-call tab. To change something, write the whole sentence again. If a person, group or project is not recognised, nothing is set and you are told which part was unclear. You can also tell a session: it fills in the card, and the yes is still yours.
 

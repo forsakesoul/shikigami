@@ -35,6 +35,13 @@ const englishCheck = (text: string, env: NodeJS.ProcessEnv): string[] | null => 
   return hits.length > 0 || isEnglish(text) ? hits : null;
 };
 
+/** "TA" for somebody, or both words at once: people who know each other write a name. Not where it is part of an address, a code or a quote. */
+const NEITHER = /(?<![A-Za-z0-9_./-])(?:TA|Ta)(?![A-Za-z0-9_./-])|[他她]\s*[/／]\s*[她他]|他（她）|她（他）|他\(她\)|她\(他\)/;
+const neither = (text: string): string[] => {
+  const hit = NEITHER.exec(text.replace(LINK, " ").replace(/```[\s\S]*?```|`[^`\n]*`|^>.*$|「[^」\n]*」|“[^”\n]*”|"[^"\n]*"/gm, " "));
+  return hit ? ["· ZH1 「" + hit[0] + "」：写名字或平时的叫法，或者省掉主语，不要猜是他还是她"] : [];
+};
+
 type Item = { id: string; level: string; name: string; flagged: boolean; count?: number; advice: string; hits?: { line: number; excerpt: string; whole?: boolean }[] };
 export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[] = [],
   review?: { question?: string; notes: string[]; adviceOnly?: boolean }, around?: Around): string[] | null {
@@ -69,7 +76,9 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
     const report = JSON.parse(raw) as { meta: {mode: string}; items: Item[] };
     if (report.meta?.mode !== "chat" || !Array.isArray(report.items) ||
         !report.items.some(item => item.id === "IM3" && typeof item.flagged === "boolean")) return null;
+    const who = neither(text);
     if (review) {
+      if (review.adviceOnly) review.notes.push(...who);
       // Don't quote private drafts in diagnostics. New context-only signals are advisory.
       for (const i of report.items) {
         if ((i.level === "H" && /^IM\d+$/.test(i.id) && (i.count ?? 0) > 0)
@@ -78,10 +87,10 @@ export function slopHits(text: string, env: NodeJS.ProcessEnv, history: string[]
         }
       }
     }
-    return report.items.filter(i => (i.level === "A" || i.level === "B") && i.flagged && !(review && /^IM(?:7|2[0-3])$/.test(i.id)))
+    return [...who, ...report.items.filter(i => (i.level === "A" || i.level === "B") && i.flagged && !(review && /^IM(?:7|2[0-3])$/.test(i.id)))
       .map(i => ["· " + i.id + " " + i.name + "：" + i.advice,
         // Which sentence, so one rewrite is enough (#35).
-        ...(i.hits ?? []).slice(0, 3).map(h => (h.whole === true ? "  整条：" : "  第 " + h.line + " 行：") + h.excerpt)].join("\n"));
+        ...(i.hits ?? []).slice(0, 3).map(h => (h.whole === true ? "  整条：" : "  第 " + h.line + " 行：") + h.excerpt)].join("\n"))];
   } catch { return null; }
   finally { rmSync(dir, { recursive: true, force: true }); }
 }

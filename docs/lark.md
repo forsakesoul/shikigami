@@ -11,6 +11,7 @@ shikigami lark reply -- --message-id om_xxx --text "…" [--reply-in-thread]    
 shikigami lark watch om_xxx            # watch a message that was already sent with lark-cli
 shikigami lark handoff ou_xxx --to claude-1a2b3c4d   # give a whole direct chat to another session
 shikigami lark pass om_xxx --to claude-1a2b3c4d --note "…"   # give one message to another session
+shikigami lark recall om_xxx           # take back a message a session sent, when the user says so
 shikigami lark list | status | stop | unwatch om_xxx | autostart on|off
 ```
 
@@ -161,6 +162,15 @@ gets the text, what it quotes, up to three messages before it and two after it, 
   still has to answer. If it is uncertain whether it was seen, the message counts as passed, and the command says so.
 - It is refused for your own messages and for a message that on-call is answering.
 - To give away a whole direct chat, use `handoff`. For a group, see [Transferring a group](party.md#transferring-a-group).
+
+## Take a message back
+
+`shikigami lark recall <om_id>` recalls a message that a session sent for you from this computer, and stops waiting for a reply to it.
+
+- **Only what was sent from here.** The message's id has to be in the record of what sessions and on-call sent. What you typed yourself stays; recall that in Lark.
+- **Only when you asked.** You must have typed something in the session that runs it, after the message went out and within the last 30 minutes. Otherwise it is refused. In your own terminal it runs at once.
+- When Lark refuses, it says why: too old (your company's admin sets how long), not allowed for this account, as with some external contacts and groups, or a sign-in without the permission `im:message:recall`.
+- When Lark gives no answer, it says that the result is uncertain and keeps waiting for replies.
 
 ## Hand a direct chat to another session
 

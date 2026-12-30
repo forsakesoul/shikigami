@@ -67,7 +67,7 @@ func TestDatesWords(t *testing.T) {
 func TestNoDates(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
 	x := b.m.snap.Peek()
-	x.Dates = nil
+	x.Dates, x.Absent = nil, nil
 	b.m.snap.Set(x)
 	b.settle()
 	b.m.Go(pageHome)
