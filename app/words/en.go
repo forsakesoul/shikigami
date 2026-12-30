@@ -18,12 +18,14 @@ func count(n int, one, more string) string {
 const stillAsksEn = " Production releases, deleting data, money, and access or secrets still need you."
 
 var en = Text{
-	AI:     aiEn,
-	Voice:  voiceEn,
-	Stats:  statsEn,
-	Locale: "en", Space: " ", AppName: "Shikigami",
+	AI:       aiEn,
+	Voice:    voiceEn,
+	Stats:    statsEn,
+	Problems: problemsEn,
+	Locale:   "en", Space: " ", AppName: "Shikigami",
 	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "May agree for you", TrustIt: "Trust what they ask for",
 	Sessions2: "Sessions", SearchSessions: "Search titles, folders and what was said", NoSessions: "No sessions", NoSessionsSub: "Claude Code and Codex sessions used on this Mac show up here",
+	SessionsFailedOld: "That did not work. Below is what was found before", SessionsFailed: "The sessions could not be read", SessionsOld: "Some sessions cannot be read right now. What is listed of them may be out of date",
 	SessionsSub: "Close a session whenever you like. It opens again from here, as the same conversation. Nothing is deleted.", ReadingSessions: "Reading the sessions on this Mac. These are the ones read so far", DirGone: "Its folder is gone, cannot open",
 	GoTo: "Go to", CloseSession: "Close", Pin: "Pin", Unpin: "Unpin", Pinned: "Pinned",
 	ShowAll: "Show all", ShowFewer: "Show fewer", ShownAll: "These are all sessions, with those run by scripts and nearly empty ones",

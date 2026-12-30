@@ -181,6 +181,23 @@ test("Claude Code's summary is found whatever the order of its fields, and not t
   h.close();
 });
 
+test("typing asks for one look at the transcripts, and the words may come in any order", async () => {
+  for (let i = 1; i < 8; i++) talk(U(i), said("user", "苹果 " + (i % 2 ? "香蕉" : "橘子") + " 第" + i + "号") + said("user", "再来"));
+  let now = Date.now(), looks = 0;
+  const s = new Sessions({ ...deps, now: () => now }), h = s.history as any, stale = h.stale.bind(h);
+  h.stale = () => { looks++; return stale(); };
+  const ask = async (q: string, most?: number) => { s.refresh(); return s.list(q, false, most); };
+  const found = async (q: string) => (await ask(q)).items.map((p) => p.id[0]).join("");
+  expect([await found("苹"), await found("苹果"), await found("苹果 香蕉"), await found("香蕉 苹果"), await found("第3号 苹果 香蕉"), await found("苹果 没有")]).toEqual(["7654321", "7654321", "7531", "7531", "3", ""]);
+  expect(looks).toBe(1);
+  expect(await ask("苹果", 3)).toMatchObject({ more: 4, hidden: 0, items: [{ id: U(7) }, { id: U(6) }, { id: U(5) }] });
+  talk(U(8), said("user", "苹果 葡萄"));
+  now += 1_500;
+  expect(await found("葡萄")).toBe("8");
+  expect(looks).toBe(2);
+  h.close();
+});
+
 test("the output of tools is not searched", () => {
   talk(U(1), said("user", "看一下") + said("user", [{ type: "tool_result", content: "秘密内容" }], { toolUseResult: {} }) + said("user", "好了"));
   expect(all("秘密内容")).toHaveLength(0);

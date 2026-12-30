@@ -956,9 +956,9 @@ export class AppSession {
   private async past(query: string, all: boolean) {
     const s = this.deps.sessions();
     s.refresh();
-    const { items, hidden, reading } = await s.list(query, all);
+    const { items, hidden, more, reading, old } = await s.list(query, all, LISTED);
     const put = readPuts(process.env);
-    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more: Math.max(0, items.length - LISTED), items: items.slice(0, LISTED).map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
+    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more, ...(old ? { old } : {}), items: items.map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
       pinned: p.pinned, missing: p.missing, ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
   }
 

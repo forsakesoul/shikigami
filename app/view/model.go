@@ -84,7 +84,9 @@ type Model struct {
 
 	// past is the sessions found for wanted, and with all also those that are
 	// not worth a place in the list.
-	past   *ui.Signal[desk.History]
+	past *ui.Signal[desk.History]
+	// unread: the last search failed, and past is from before it.
+	unread *ui.Signal[bool]
 	wanted *ui.Signal[string]
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
@@ -157,6 +159,12 @@ type Model struct {
 	Counter func(word string) (desk.Stats, error)
 	Stats   *ui.Signal[desk.Stats]
 	letter  *ui.Signal[bool]
+	// Reporter does the same for the problems that sessions noted (problems.go).
+	Reporter  func(words ...string) (desk.Problems, error)
+	Problems  *ui.Signal[desk.Problems]
+	reporting *ui.Signal[bool]
+	// Browse opens a page in the browser.
+	Browse func(page string) error
 	// leaving is the user's own leave in its window, and absent a colleague's.
 	leaving *ui.Signal[*planned]
 	absent  *ui.Signal[*absent]
@@ -178,14 +186,14 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
-		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
+		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
 		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -226,7 +234,12 @@ func (m *Model) remember(after time.Duration) {
 		}
 		got, err := m.svc.Sessions(ctx, query, all)
 		m.post(func() {
-			if ctx.Err() != nil || err != nil {
+			// Another search has taken its place.
+			if ctx.Err() != nil {
+				return
+			}
+			m.unread.Set(err != nil)
+			if err != nil {
 				return
 			}
 			m.past.Set(got)
