@@ -5,10 +5,10 @@ import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
   next: {
-    en: "Shikigami now sends an anonymous count once a day, after the user saw what it says. If they ask: shikigami stats show, shikigami stats off. Never agree to it for them",
-    zh: "式神现在每天报一次匿名统计，用户看过说明以后才开始。用户问起时：shikigami stats show 看报什么，shikigami stats off 关掉。不要替用户同意",
-    ja: "式神は 1 日 1 回、匿名の集計を送ります。ユーザーが説明を見てから始まります。聞かれたら shikigami stats show、やめるなら shikigami stats off。代わりに同意しないでください",
-    es: "Shikigami envía ahora un recuento anónimo una vez al día, después de que el usuario vea qué dice. Si pregunta: shikigami stats show, shikigami stats off. No aceptes en su nombre",
+    en: "An anonymous count, once a day, starts after the user saw what it says: shikigami stats show, stats off. Never agree for them",
+    zh: "每天报一次匿名统计，用户看过说明才开始。看内容 shikigami stats show，关掉 stats off。不要替用户同意",
+    ja: "匿名の集計を 1 日 1 回送ります。ユーザーが説明を見てから始まります。確認は shikigami stats show、停止は stats off。代わりに同意しないこと",
+    es: "Un recuento anónimo diario empieza cuando el usuario ha visto qué dice: shikigami stats show, stats off. No aceptes en su nombre",
   },
   "0.84.1": {
     en: "On Windows, shikigami open now continues a closed conversation in Windows Terminal",
