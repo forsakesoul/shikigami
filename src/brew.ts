@@ -101,7 +101,7 @@ export async function upgradeFormula(b: Brewed, env: Env, execPath = process.exe
   let how: Ended = (await fetched(b, ["--formula", FORMULA], env)) ? "late" : "failed";
   for (let n = 0; n < TRIES && how === "late"; n++) {
     if (n > 0) await Bun.sleep(Math.min(ms, 5_000));
-    how = await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, ms);
+    how = await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, n < TRIES - 1 ? ms : 2 * ms); // a slow computer may need more than a minute
     if (how === "ok") break;
     // A part of the new version, without the receipt that Homebrew writes at the end, would pass for the newest one.
     for (const v of kegs()) if (!had.includes(v) && !existsSync(join(b.keg, v, "INSTALL_RECEIPT.json"))) rmSync(join(b.keg, v), { recursive: true, force: true });
