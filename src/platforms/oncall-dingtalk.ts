@@ -12,6 +12,7 @@ import { deepFind, dwsPath, dwsRunner, dwsSync, listOf, parseDws } from "./dingt
 import { listenDingtalk } from "./dingtalk/events.ts";
 import { toMessage } from "./dingtalk/normalize.ts";
 import type { LarkMessage } from "./lark/chat.ts";
+import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
@@ -164,6 +165,34 @@ export class DingtalkApi extends TalkApi {
       if (typeof chat !== "string" || !DINGTALK_CHAT_RE.test(chat) || name === undefined || g.singleChat === true || g.conversationType === "direct") return [];
       return [{ scope: "group" as const, chat, name, since: 0 }];
     });
+  }
+  /** What is taken in their calendar. dws asks for the staff id there, which the directory has beside the id that chats carry. Not tried with a real account. */
+  async taken(peer: string, name: string, from: number, to: number): Promise<Block[]> {
+    let id: string | undefined;
+    const look = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(look);
+      if (typeof v !== "object" || v === null) return;
+      const x = v as Json;
+      if (x.openDingTalkId === peer && (typeof x.userId === "string" || typeof x.userId === "number")) id = String(x.userId);
+      Object.values(x).forEach(look);
+    };
+    look(await this.call("contact", "user", "search", "--query", name));
+    if (id === undefined || !DINGTALK_USER_RE.test(id)) throw new Unseen("hidden");
+    const got = await this.call("calendar", "busy", "search", "--users", id, "--start", new Date(from).toISOString(), "--end", new Date(to).toISOString()), out: Block[] = [];
+    const time = (v: unknown): number => { const x = typeof v === "object" && v !== null ? (v as Json).dateTime ?? (v as Json).date : v; return typeof x === "number" ? x : /^\d{13}$/.test(String(x)) ? Number(x) : /^\d{4}-\d\d-\d\d$/.test(String(x)) ? new Date(x + "T00:00").getTime() : Date.parse(String(x)); };
+    let odd = false;
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (typeof v !== "object" || v === null) return;
+      const x = v as Json, a = x.start ?? x.startTime, b = x.end ?? x.endTime;
+      if (a === undefined || b === undefined) return Object.values(x).forEach(walk);
+      const at = time(a), end = time(b);
+      if (!(end > at)) odd = true; else if (!/^free$/i.test(String(x.status ?? "")) && end > from && at < to) out.push(block(at, end));
+    };
+    walk(got);
+    // An answer in a form that is not known is not an empty calendar.
+    if (odd || (out.length === 0 && /\d{4}-\d\d-\d\dT|\d{13}/.test(JSON.stringify(got)) && !/"free"/i.test(JSON.stringify(got)))) throw new Unseen("failed");
+    return out;
   }
   /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
   private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {

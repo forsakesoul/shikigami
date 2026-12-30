@@ -16,6 +16,7 @@ import { byAi } from "./oncall-policy.ts";
 import { isFree } from "./oncall-mandate.ts";
 import { leftIn } from "./left.ts";
 import { awayAt } from "./away.ts";
+import { stateOf, taker } from "./free.ts";
 import { choiceWords, message as inOne, MAX_WHOLE, read, whole as inFull } from "../../choices.ts";
 import { careOf, reviewed } from "./know.ts";
 import { larkOut } from "./mark.ts";
@@ -126,6 +127,7 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
       const found = await lookUp(desk, set.people.map((p) => p.id));
       chats = set.people.flatMap((p) => found.filter((x) => x.id === p.id).map((x) => ({ ...p, ...(x.chat ? { chat: x.chat } : {}) })));
       if (chats.length === 0) return user("gone");
+      if (chats.length > 1) chats = await rested(desk, chats, at);
     }
   } catch { return user("gone"); }
   const chat = inGroup.length > 0 ? place.chat : undefined, people = chat ? inGroup : chats.map(({ id, name }) => ({ id, name }));
@@ -194,8 +196,14 @@ async function post(desk: Desk, id: string, at: number): Promise<void> {
   const a = desk.get<Ask>("ask:" + id)!, { id: message, chat } = await say(desk, a.to!, p, a.text, p.key, a.to!.under);
   last(desk, id, { message, at, ...(chat ? { chat } : {}) });
 }
+/** Those who are not busy by their calendar come first. Where all are, or none can be seen, the order stays. */
+async function rested<T extends Person>(desk: Desk, list: T[], at: number): Promise<T[]> {
+  const s = await Promise.all(list.map((p) => stateOf(desk, p.id, p.name, at)));
+  return [...list.filter((_, i) => !taker(s[i]!)), ...list.filter((_, i) => taker(s[i]!))];
+}
 /** Those of a direct round that were not asked yet and may still decide. */
-const next = (desk: Desk, to: Asked): Person | undefined => (to.chat ? undefined : still(desk, to).find((p) => !leftIn(desk.db).has(p.id) && !awayAt(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
+const next = async (desk: Desk, to: Asked, at: number): Promise<Person | undefined> => { const list = waiting(desk, to); return list.length > 1 ? (await rested(desk, list, at))[0] : list[0]; };
+const waiting = (desk: Desk, to: Asked): Person[] => (to.chat ? [] : still(desk, to).filter((p) => !leftIn(desk.db).has(p.id) && !awayAt(desk.db).has(p.id) && !to.posts.some((x) => x.to.includes(p.id))));
 async function askNext(desk: Desk, id: string, p: Person, at: number): Promise<void> {
   const chat = (await lookUp(desk, [p.id]).catch(() => []))[0]?.chat;
   edit(desk, id, (to) => ({ posts: [...to.posts, { to: [p.id], ...(chat ? { chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 }] }));
@@ -226,7 +234,7 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
     if (!p.message) {
       if (at - p.tried < AGAIN_MS || (p.hold !== undefined && at < p.hold)) continue;
       if (p.tries < TRIES) { await post(desk, id, at).catch(() => {}); continue; }
-      const other = next(desk, to);
+      const other = await next(desk, to, at);
       if (other) await askNext(desk, id, other, at); // the next look sends it
       else if (!to.posts.some((x) => x.message)) toUser(desk, id);
       continue;
@@ -235,10 +243,12 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
     await look(desk, [desk.get<Out>("ask:" + id)!], me, at, true).catch(() => {}); // they may have answered a moment ago
     const now = desk.get<Out>("ask:" + id)!;
     if (now.state !== "open" || !now.to) continue;
-    const other = next(desk, now.to);
+    const other = await next(desk, now.to, at);
     if (other) { last(desk, id, { reminded: at }); await askNext(desk, id, other, at); if (!now.choice) await post(desk, id, at).catch(() => {}); continue; } // several go together at the next look
     // Everybody in a direct round got a message of their own; only somebody asked alone is reminded.
     if (!to.chat && to.posts.length > 1) continue;
+    // Not in the middle of a meeting: the next look does it.
+    if (!to.chat) { const s = await stateOf(desk, p.to[0]!, to.people.find((x) => x.id === p.to[0])?.name ?? "", at); if (s.is === "busy" && !s.whole) continue; }
     // Once for the message, however many questions are in it, and also when the answer to the send is lost.
     const same = open().filter((x) => x.to.posts.at(-1)!.message === p.message).map((x) => x.id);
     for (const x of same) last(desk, x, { reminded: at });
