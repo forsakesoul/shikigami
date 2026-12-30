@@ -54,6 +54,7 @@ import { strands, strandText } from "./left.ts";
 import { leaveText, wroteLately } from "./away.ts";
 import { slips, slipText } from "./names.ts";
 import { orphaned, tellOrphans } from "./orphans.ts";
+import { recall, recallMessages } from "./recall.ts";
 import { lastWord, unpause } from "./unpause.ts";
 import { History } from "../../sessions/history.ts";
 import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic.ts";
@@ -237,7 +238,7 @@ export function larkWake(lang: Locale): WakeCli {
 export function larkHelp(words: string[], lang: Locale): string {
   const L = larkMessages(lang).usage;
   if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami oncall "))!.trim() + "\n\n" + copy[lang].help;
-  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
+  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "recall" ? recallMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
 }
 
 export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -260,7 +261,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
     migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
     party: [],
   };
@@ -465,6 +466,16 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
       follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
       stopped: (chat, m) => me.length > 0 && stopped(chat, () => me, m), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
+    return;
+  }
+  if (sub === "recall") {
+    const T = recallMessages(lang), id = rest[0], me = whoAmI(env);
+    if (rest.length !== 1 || id === undefined) throw new Error(T.usage);
+    if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
+    // As with a pause that ends: without a session it has to be the user's own terminal.
+    const terminal = me.length === 0 && process.stdin.isTTY && process.stdout.isTTY && env.CLAUDECODE === undefined;
+    const typed = terminal ? null : me.length === 0 ? undefined : lastWord(await askOcs(env, ["peek", me[0]!, "--last-human", "--json"]));
+    await recall(id, { env, run, T, self: (await selfIds(run)).user, sentAt: readSent(env).sentAt, typed, say: (line) => console.log(line) });
     return;
   }
   if (sub === "watch" && parsed.flags.has("from")) {
