@@ -77,6 +77,7 @@ var en = Text{
 	Front:     frontEn,
 	Memory:    memoryEn,
 	Net:       netEn,
+	Tune:      tuneEn,
 	Assist:    assistEn,
 	Round:     roundEn,
 	Board:     boardEn,
@@ -176,7 +177,7 @@ var en = Text{
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
 		desk.ReasonUnsure: "Not sure the reply arrived", desk.ReasonOffline: "Its session is closed",
 		desk.ReasonGap: "Too many messages at once to read them all", desk.ReasonRun: "No draft came back", desk.ReasonSender: "Not sure who wrote it",
-		desk.ReasonLimit: "10 replies within an hour", desk.ReasonLong: "Messages too long", desk.ReasonPace: "Not sent, more messages could get the account restricted. The reply is in the notice", desk.ReasonFront: "The WeChat window stayed in front, not sent",
+		desk.ReasonLimit: "This hour's messages are used up", desk.ReasonLong: "Messages too long", desk.ReasonPace: "Not sent, more messages could get the account restricted. The reply is in the notice", desk.ReasonFront: "The WeChat window stayed in front, not sent",
 		desk.ReasonOpen: "Not answered, they may be waiting", desk.ReasonLook: "Told them you are on it, please take a look", desk.ReasonTag: "Held back because of a tag, answer yourself",
 	},
 

@@ -67,7 +67,7 @@ type verdict struct {
 // chats.
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
-	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true,
+	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true,
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"de-pick": true, "de-say": true, "de-drop": true,
@@ -122,6 +122,7 @@ func sift(line []byte) (on, answer []byte) {
 			Do   string `json:"do"`
 			ID   string `json:"id"`
 			App  string `json:"app"`
+			Tag  string `json:"tag"`
 			Text string `json:"text"`
 		} `json:"act"`
 	}
@@ -156,12 +157,17 @@ func sift(line []byte) (on, answer []byte) {
 		// It can only be to a question that this phone's own service asked.
 		out["question"] = m.Question
 	case "act":
-		if !verbs[m.Act.Do] {
+		// The mark of one chat, not that of everybody.
+		mark := m.Act.Do == "pp-mark" && m.Act.Tag == "chats"
+		if !verbs[m.Act.Do] && !mark {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
-		switch m.Act.Do { // the only ones with words of the user
-		case "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
+		if mark {
+			act["tag"], act["text"] = "chats", m.Act.Text
+		}
+		switch m.Act.Do { // the only others with words of the user
+		case "limit", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

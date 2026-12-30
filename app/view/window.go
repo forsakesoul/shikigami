@@ -45,6 +45,7 @@ func (m *Model) dialogs() {
 	m.newsDialog()
 	m.leaveDialog()
 	m.absentDialog()
+	m.tuneDialog()
 	m.palette()
 }
 
@@ -129,6 +130,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	if m.host != nil {
 		m.asking()
 		m.absentDialog()
+		m.tuneDialog()
 	}
 }
 

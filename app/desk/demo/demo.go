@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -416,6 +417,21 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		c.Review = a.Do == desk.ReviewOn
+	case desk.ChatLimit:
+		c := d.chat(a.ID)
+		if c == nil || c.Limit == nil {
+			return errGone
+		}
+		to := desk.Limit{Most: 10, Free: c.Limit.Free}
+		if n, err := strconv.Atoi(a.Text); err == nil {
+			to.Most = n
+		} else if to.Free {
+			to.Most = 0
+		}
+		c.Limit = &to
+	case desk.NoteMark:
+		_, err := d.note(a)
+		return err
 	case desk.Reopen:
 		// Either a session, or the one that follows a chat.
 		for i := range d.past {

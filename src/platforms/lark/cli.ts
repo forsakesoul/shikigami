@@ -45,7 +45,7 @@ import {
   askOcs, spawnerOf, liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "../urgent.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -288,6 +288,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     transfer: (chat, owner, to) => transferParty(chat, owner, to, env),
     cursor: (chat) => party(readState(env)).cursors[chat],
     wants: (chat, m, me, direct) => wantsAnswer(readState(env), chat, m, me, direct),
+    hourly: (chat) => hourlyOf(readState(env), chat),
+    allow: (chat, limit) => { setLimit(chat, limit, env); },
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, readonly string[]> = LARK_FLAGS;

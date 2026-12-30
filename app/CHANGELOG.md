@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **How to reply**, in the "…" menu of a chat, on a phone too: with or without the AI mark there, and how many messages an hour go out at most.
+
 ## 0.31.0
 
 - **An assistant**, on the Mac and on a phone. Ask who is waiting or who is covered, or tell it to stop covering somebody, pause everything or undo that. It cannot do anything with a time or a condition yet.

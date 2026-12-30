@@ -81,6 +81,13 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
 	}
+	for i := range s.Chats {
+		if c := &s.Chats[i]; c.Followed {
+			c.Limit = &desk.Limit{Free: true}
+		} else {
+			c.Limit = &desk.Limit{Most: 10}
+		}
+	}
 	s.Contacts = []desk.Contact{
 		{ID: "me", Name: n["me"], Me: true, App: desk.Lark},
 		{ID: "p1", Name: n["c1"], App: desk.Lark, Trusted: true, Tags: []desk.Tag{{ID: "t1", Text: tags[1], Sure: true}}},

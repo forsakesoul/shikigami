@@ -361,6 +361,10 @@ func TestSift(t *testing.T) {
 		`{"id":1,"do":"act","act":{"do":"leave-end"}}`:                  "on",
 		`{"id":1,"do":"act","act":{"do":"wt-drop","id":"c"}}`:           "on",
 		`{"id":1,"do":"act","act":{"do":"de-pick","id":"q"}}`:           "on",
+		`{"id":1,"do":"act","act":{"do":"limit","id":"c"}}`:             "on",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"chats"}}`:      "on",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"all"}}`:        "readonly",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"people"}}`:     "readonly",
 		`{"id":1,"do":"act","act":{"do":"leave-set"}}`:                  "readonly",
 		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:        "readonly",
 		`{"do":"ping"}`:            "pong",
@@ -409,6 +413,12 @@ func TestSiftReply(t *testing.T) {
 		if !strings.Contains(string(on), "the blue one") {
 			t.Errorf("%s: %s", do, on)
 		}
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"limit","id":"c","app":"wechat","text":"20"}}`)); !strings.Contains(string(on), `"text":"20"`) {
+		t.Errorf("%s", on)
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"pp-mark","id":"c","tag":"chats","text":"off"}}`)); !strings.Contains(string(on), `"tag":"chats","text":"off"`) {
+		t.Errorf("%s", on)
 	}
 	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
 	if strings.Contains(string(on), "text") {

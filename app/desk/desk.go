@@ -103,11 +103,23 @@ type Chat struct {
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
+	// Limit is how many messages an hour go out there, nil where nobody counts
+	// them or shikigami is too old to say.
+	Limit *Limit
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
 	// Account is whose chat this is, where the user has two accounts in its app.
 	Account string
+}
+
+// Limit is the most messages an hour in a chat.
+type Limit struct {
+	// Most is 0 without a limit, which only a chat that is Free can have.
+	Most int
+	Free bool
+	// Until is when the next message can go out, if they are used up.
+	Until time.Time
 }
 
 // Seat is one of two accounts that the user has in the same app.
@@ -610,7 +622,9 @@ const (
 	Leave    Verb = "leave"
 	ReviewOn Verb = "review"
 	Direct   Verb = "direct"
-	Reopen   Verb = "reopen"
+	// ChatLimit sets a chat's Limit to the number in Text; empty: the default.
+	ChatLimit Verb = "limit"
+	Reopen    Verb = "reopen"
 
 	Agree Verb = "agree"
 	// AgreeOnce agrees without a second question to an Ask with Once.
