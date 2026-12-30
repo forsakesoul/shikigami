@@ -21,6 +21,10 @@ shikigami oncall install
 
 **不用飞书，只用微信**：装好 wechat-use 并登录专用微信，再运行 `shikigami oncall prepare`，不需要飞书账号。接管用 `shikigami wechat oncall 接管小林`，要你定的事由 Mac App 提醒，人不在 Mac 前就发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)。以后要加飞书，照上面运行 `install`，微信的接管范围和没答完的请示都会保留。`shikigami oncall apps` 会列出每个聊天软件装没装、登没登录。
 
+**只用命令行**（没有 App，或者用 Windows）：没连飞书时，`shikigami oncall 接管小林`、`followup`、`away`、`trial` 这些命令会转给连着的那个软件；连着几个又分不清时，会列出该用的命令，不会自己猜。
+- `shikigami oncall 暂停` 停下所有聊天软件的代答，`shikigami oncall 恢复` 接着来。会话也能替你暂停；恢复要你本人半小时内在那个会话里打过字，或者你在自己的终端里运行。
+- `shikigami oncall answer` 逐条显示会话的请示，在自己的终端里答复：`y` 同意，`n` 不同意，直接回车先放着，也可以写一句话。会话不能替你答。
+
 Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的标签里运行，登录项负责看着它。
 
 已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。

@@ -40,6 +40,10 @@ import { endTask, installTask, removeTask, serviceRecord, startTask } from "./on
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
+import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
+import { askOcs, SESSION_KEYS } from "../../wake-cli.ts";
+import { lastWord } from "./unpause.ts";
+import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
 import { toolsPage } from "../oncall-tools.ts";
@@ -49,6 +53,8 @@ import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { followHandover } from "./handover.ts";
 import { asking } from "../../confined.ts";
 
+/** The service runs. What to do next, where no chat app is connected yet. */
+const prepared = (desk: Desk): string => setup[detectLang()].prepared + (desk.plan() || connected(desk).length > 0 ? "" : "\n" + connectHelp(detectLang()));
 /** Ends the receiver on Windows and waits until it is gone. The task that would start it again was ended before. */
 async function ended(desk: Desk): Promise<boolean> {
   desk.set("generation", Date.now());
@@ -67,7 +73,7 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   if (op === "prepare") {
     desk.prepare();
     // One that is installed keeps its folder and its PATH.
-    if (serviceRecord(home())) { if (!receiverRunning()) startTask(); return console.log(t.prepared); }
+    if (serviceRecord(home())) { if (!receiverRunning()) startTask(); return console.log(prepared(desk)); }
   }
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
@@ -75,7 +81,7 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
   if (op !== "prepare") await desk.configure(drill);
   installTask(home(), dir);
-  console.log(op === "prepare" ? t.prepared : t.installed);
+  console.log(op === "prepare" ? prepared(desk) : t.installed);
 }
 const label = serviceLabel;
 const xml = (x: string) =>
@@ -96,6 +102,13 @@ export function preparedIn(cwd: string, home = homedir()): string {
   const { dir } = projectOf(cwd);
   return existsSync(join(dir, ".git")) ? dir : home;
 }
+/** Is this the user's own terminal? An agent runs commands without one, or says in its environment that it is there. */
+function ownTerminal(session?: (explicit?: string) => string): boolean {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || SESSION_KEYS.some((k) => process.env[k] !== undefined)) return false;
+  try { session?.(); return session === undefined; } catch { return true; }
+}
+/** What acts in one chat app. Without Lark it goes to the app that is connected. */
+const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "memory"]);
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -110,7 +123,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   }
   if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage());
   const desk = withApps(new Desk(undefined, undefined, party));
-  const [op, ...rest] = args;
+  const [said, ...rest] = args;
+  // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.
+  const op = said === "install" && rest.length === 0 && !desk.plan() && larkCliPath() === null ? "prepare" : said;
   if (op === "serve") {
     const serving = desk.serve();
     followApps(desk);
@@ -169,7 +184,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     }
   }
   if (!op || op === "status")
-    return console.log(JSON.stringify(await desk.details()));
+    return console.log(JSON.stringify({ ...(await desk.details()), others: othersStatus(desk) }));
   if (op === "install" || op === "uninstall" || op === "prepare") {
     if (!["darwin", "win32"].includes(process.platform)) throw Error(t.mac);
     if (op === "prepare" && rest.length > 0) throw Error("prepare");
@@ -221,7 +236,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") cmdSkill(["install"], detectLang()); // install.sh does it elsewhere
       if (existsSync(plist)) {
         if (!receiverRunning()) try { launch("bootstrap", domain, plist); } catch { launch("kickstart", domain + "/" + label); }
-        return console.log(t.prepared);
+        return console.log(prepared(desk));
       }
     } else await desk.configure(drill);
     const rex = [
@@ -242,8 +257,25 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(op === "prepare" ? t.prepared : t.installed);
+    return console.log(op === "prepare" ? prepared(desk) : t.installed);
   }
+  const turn = switchOf(args.join(" "));
+  if (turn) {
+    desk.activeService = receiverRunning(); // it routes group messages by what is published
+    let who: { session?: string; typed?: number } = {};
+    if (turn === "resume" && !ownTerminal(session)) {
+      let id = "unknown";
+      try { id = session?.() ?? id; } catch { /* no session that can be named */ }
+      who = { session: id, typed: lastWord(await askOcs(process.env, ["peek", id, "--last-human", "--json"])) };
+    }
+    const { text, ok } = await switchCommand(desk, turn, detectLang(), who);
+    touchBar();
+    console.log(text);
+    if (!ok) process.exitCode = 1;
+    return;
+  }
+  if (op === "answer") return answer(desk, rest, detectLang(), { person: ownTerminal(session), running: receiverRunning(), ask: (q) => prompt(q), say: (x) => console.log(x) });
+  if (!desk.plan() && IN_AN_APP.has(op)) return elsewhere(desk, args, detectLang(), session);
   if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
@@ -344,11 +376,17 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (request.action === "help")
     return console.log(copy[language(line)].help);
   if (request.action === "follow") {
-    if (!desk.plan()) return followup(desk, [], receiverRunning); // says that on-call is not set up
+    if (!desk.plan() && connected(desk).length === 0) throw Error(connectHelp(detectLang()));
     if (!receiverRunning()) throw Error(t.off);
     let owner: string | undefined;
     try { owner = session?.(); } catch { /* the user's own terminal: they hear the answer in Lark */ }
     return console.log(await byMessage(desk, request, language(line), Date.now(), owner));
+  }
+  if (!desk.plan() && request.action === "status") return console.log(JSON.stringify({ ...(await desk.details()), others: othersStatus(desk) }));
+  if (!desk.plan() && !(request.action === "stop" && request.scope === "all")) {
+    await elsewhere(desk, args, detectLang(), session, request);
+    if (request.action === "start" && !receiverRunning()) console.error(idleText(detectLang()));
+    return;
   }
   const after = await desk.command(line);
   console.log(JSON.stringify(after));

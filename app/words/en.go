@@ -130,7 +130,7 @@ var en = Text{
 	Loading: "Reading the on-call state",
 	Failures: map[desk.Fault]Failure{
 		desk.Missing:  {"Shikigami is not installed on this Mac", "This app is only the switches. The shikigami command does the work.\nInstall it as the guide says, then come back and look again.", "Look again"},
-		desk.NotSetUp: {"On-call is not set up yet", "Sign in to the Lark command line, then set on-call up once as the guide says.\nIt shows up here by itself, without opening the app again.", "Look again"},
+		desk.NotSetUp: {"On-call is not set up yet", "Run this once in Terminal: shikigami oncall prepare\nIt works with any chat app, or with none. It shows up here by itself, without opening the app again.", "Look again"},
 		desk.TooOld:   {"Shikigami is too old", "This app needs a newer version.\nOn-call moves to it by itself, and the covered chats stay the same.", "Update Shikigami"},
 		desk.AppOld:   {"This app is too old", "Shikigami was updated, and this app does not know the new version yet.\nPlease update the app; on an iPhone, in TestFlight or the App Store. On-call goes on as before.", "Look again"},
 		desk.Silent:   {"Cannot reach Shikigami", "It may be updating. The app keeps trying.\nThe on-call tab in the terminal is not affected.", "Try again"},
