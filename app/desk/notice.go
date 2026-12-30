@@ -20,7 +20,8 @@ type Notice struct {
 
 // Where is what a click on a notification leads to: a page, and there perhaps a
 // request. Both are empty when the service has opened something itself.
-type Where struct{ Page, Ask string }
+// Day is one of the daily reports.
+type Where struct{ Page, Ask, Day string }
 
 // How a kind of notification comes.
 type How string

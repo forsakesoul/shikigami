@@ -49,7 +49,7 @@ shikigami runs
 
 | 配置项 | 作用 |
 | --- | --- |
-| `platform` | `lark`（默认）或 `dingtalk`。微信、Slack、Telegram、邮件和 X 没有任务，只能做回复唤醒，不能填在这里。 |
+| `platform` | `lark`（默认）或 `dingtalk`。微信、Slack、Telegram、WhatsApp、邮件和 X 没有任务，只能做回复唤醒，不能填在这里。 |
 | `dws` | 钉钉命令行工具的绝对路径，环境变量 `OCS_DWS_CLI` 优先。 |
 
 数据库会记住自己属于哪个平台。同一个 `SHIKIGAMI_HOME` 换了 `platform` 再启动会直接报错，因为一个平台的任务 ID 在另一个平台上没有意义。每个平台用一个单独的 `SHIKIGAMI_HOME`，和每个账号、每种模式分开放的做法一样。钉钉上的差异见[平台接入](platforms.zh-CN.md#钉钉)。
@@ -114,7 +114,7 @@ shikigami runs
 
 普通会话收到提醒后，式神会提示它在起草和发送前看最近的对话。中文用 stop-slop-zh。如果你在 `~/.config/stop-slop-zh/chat-style.md` 写了自己的习惯，会话能读到这个文件时才用得上。只写你愿意让模型看到的偏好。提醒里不带文件内容，隔离的执行进程默认也读不到你个人目录里的文件。值班写中文草稿时由式神读这个文件，把前 4000 字左右放进提示词。
 
-想让回复更像你，可以让会话学你亲手打的消息。`shikigami lark style samples <群ID> --direct --days 30` 只读你点名的群和最近的私聊，把对方的话和你的回复配成对，剔除 AI 代发和明显像 AI 写的内容。交给 stop-slop-zh 学习后，你确认过的习惯才会写进 `chat-style.md`。`style stats` 只给数字，可以看你给 AI 补话的比例有没有下降。微信、钉钉、Slack 和 Telegram 用 `shikigami wechat|dingtalk|slack|telegram oncall style samples --direct`，只读你在「人脉」里点名学习的和交给值班的私聊。说明见[飞书消息跟进](lark.md#learning-how-you-write)。
+想让回复更像你，可以让会话学你亲手打的消息。`shikigami lark style samples <群ID> --direct --days 30` 只读你点名的群和最近的私聊，把对方的话和你的回复配成对，剔除 AI 代发和明显像 AI 写的内容。交给 stop-slop-zh 学习后，你确认过的习惯才会写进 `chat-style.md`。`style stats` 只给数字，可以看你给 AI 补话的比例有没有下降。微信、钉钉、Slack、Telegram 和 WhatsApp 用 `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall style samples --direct`，只读你在「人脉」里点名学习的和交给值班的私聊。说明见[飞书消息跟进](lark.md#learning-how-you-write)。
 
 ### 用 Skill 决定语气
 

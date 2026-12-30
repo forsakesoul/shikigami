@@ -29,6 +29,27 @@ func TestDaily(t *testing.T) {
 	}
 }
 
+// What sessions did on their own is one line for each, and how to undo it shows
+// once that is unfolded. A notification opens the day it is about.
+func TestDailySteps(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	k, w := b.m.day.Peek().Steps, b.m.T.Daily
+	b.has(w.Steps, k[0].Name, w.StepsN(2))
+	if b.tt.HasText(k[0].Undo) {
+		t.Error("unfolded from the start")
+	}
+	b.click(w.StepsN(2))
+	b.has(b.m.T.Away.Undo+": "+k[0].Undo, b.m.T.Away.Undo+": "+k[1].Undo)
+	b.m.Go(pageHome)
+	b.settle()
+	b.m.Day(b.m.day.Peek().Today)
+	b.m.Go(pageDaily)
+	b.settle()
+	if x := b.m.day.Peek(); x.Day != x.Today || !x.Read {
+		t.Errorf("%s: %v", x.Day, x.Read)
+	}
+}
+
 // A day is opened from the calendar, and a push of the state changes nothing.
 func TestDailyBefore(t *testing.T) {
 	b := open(t, demo.Normal, pageDaily)

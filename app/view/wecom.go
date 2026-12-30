@@ -89,7 +89,7 @@ func (m *Model) wecom() {
 				return
 			}
 			notice(text, func() {
-				if (why == "no_cli" || why == "old") && ui.Untrack(m.snap.Get).Tools != nil {
+				if why == "no_cli" && ui.Untrack(m.snap.Get).Tools != nil {
 					button(m.T.Douyin.GetTool, nil, plain, func() { m.Go(pageTools); m.showTool("wechat-use") })
 				}
 			})

@@ -296,6 +296,11 @@ test("wecom · the user is told once of each message, and no more once it is don
   await f.later();
   await wecomTells(m, f.d);
   expect(notices(m).filter((n) => n.tier === "fault" && !n.over)).toMatchObject([{ title: "WeCom messages cannot be read" }]);
+  // A wechat-use that cannot do it yet: nothing the user could mend.
+  f.site.fail = "unknown command: wecom";
+  await f.later();
+  await wecomTells(m, f.d);
+  expect(notices(m).filter((n) => n.tier === "fault" && !n.over)).toEqual([]);
   f.site.fail = undefined;
   await f.later();
   await wecomTells(m, f.d);

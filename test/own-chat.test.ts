@@ -24,8 +24,8 @@ let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broke
 const add = (text: string, ai = false) => { rows.push({ id: rows.length + 1, at: Date.now(), text, ai }); return rows.length; };
 const value = (args: readonly string[], flag: string) => args.find((a) => a.startsWith(flag + "="))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1]!;
 const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
-/** Each app with a made-up tool, and the user's own chat in it. */
-const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }> = {
+/** Each app with a made-up tool, and the user's own chat in it. WhatsApp has none: what an account sends itself may not arrive. */
+const MAKE: Record<Exclude<ChatApp, "lark" | "whatsapp">, { owner: string; make(): SideDesk }> = {
   wechat: { owner: "wxid_me0001", make: () => new WechatDesk(new WechatApi("wechat-use", async (args) => {
     if (args[0] === "send") { if (broken) return { code: 1, stdout: "", stderr: "错误码：wechat_in_foreground" }; add(value(args, "--text"), true); return ok({ ok: true, submitted: true }); }
     throw Error("WeChat was read");
@@ -316,4 +316,23 @@ test("only a clear answer is one", () => {
   expect(answerIn("Sí #4")).toEqual({ state: "yes", n: 4 });
   expect(answerIn("#12 先改标题")).toEqual({ state: "words", n: 12, said: "先改标题" });
   for (const x of ["1", "#1", "好", "yes 1 2", "同意 1、2", "不", "yesterday", "同意书", "ok let me see", "#tag note"]) expect([x, answerIn(x)]).toEqual([x, undefined]);
+});
+
+test("the summary goes to the user's own chat once, the same text as on the Mac, and not while they are there", async () => {
+  const { digest, note, setFree } = await import("../src/platforms/lark/oncall-mandate.ts"), { noticeOf } = await import("../src/platforms/lark/notify.ts");
+  use("slack");
+  setFree(main, true);
+  note(main, OWNER, "Paused the export job", "Resume it");
+  setSystemTime(Date.now() + 9 * 3_600_000 + 60_000);
+  await digest(main);
+  await pass(1_000); await pass();
+  expect(rows).toHaveLength(1);
+  expect(last()).toBe("Sessions did 1 thing by themselves and noted how to undo it. Nothing for you to do. Details: shikigami oncall mandate done");
+  expect(noticeOf(main, "digest")!.text).toBe(last());
+  here = true;
+  main.set("digest-own", { text: "x", at: Date.now() });
+  await pass();
+  here = false;
+  await pass();
+  expect(rows).toHaveLength(1);
 });

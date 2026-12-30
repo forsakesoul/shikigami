@@ -11,7 +11,7 @@ type Update struct {
 	Ready, Found, Updated    func(version string) string
 	Restart, Do, Close       string
 	// Brew is said where Homebrew could look after the updates.
-	Brew, BrewSub, Brewing string
+	Brew, BrewSub, Brewing, BrewFailed string
 	// News is what a version of the app brought, in a sentence or two. What is
 	// merged before its version is known stands under "next".
 	News map[string]string
@@ -26,7 +26,7 @@ var updateEn = Update{
 	Check: "Check now", Checking: "Checking and updating…",
 	Ready: func(v string) string { return v + " is installed" }, Found: func(v string) string { return v + " is out" }, Updated: func(v string) string { return "Updated to " + v },
 	Restart: "Reopen", Do: "Update", Close: "Close",
-	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…",
+	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", BrewFailed: "That did not work. Nothing was changed, and updates go on as before. You can try again.",
 	News: map[string]string{
 		"next":   "Drafted replies can take their voice from a Skill of yours: choose it in Settings, next to the AI.",
 		"0.26.0": "More works without Lark now: the daily report, your own leave, who does what. Slack is connected here in the app, and groups in DingTalk can be covered. When on-call has no answer, it stays silent and tells you, instead of writing that you will get back to them.",
@@ -45,7 +45,7 @@ var updateZh = Update{
 	Check: "检查更新", Checking: "正在检查和更新…",
 	Ready: func(v string) string { return "新版 " + v + " 已装好" }, Found: func(v string) string { return "有新版 " + v }, Updated: func(v string) string { return "已更新到 " + v },
 	Restart: "重新打开", Do: "更新", Close: "关闭",
-	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…",
+	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", BrewFailed: "没换成，什么都没变，还是照原来的方式更新。可以再试一次。",
 	News: map[string]string{
 		"next":   "代写回复可以用你自己的 Skill 决定口吻，在设置里选 AI 的下面选。",
 		"0.26.0": "没有飞书，现在也能看日报、设自己的休假、记谁负责什么。Slack 可以直接在 App 里连接，钉钉的群也能逐个接管。值班答不了的，不再替你回「我确认一下」，会先告诉你，你定了再回对方。",
@@ -66,7 +66,7 @@ var updateJa = Update{
 	Check: "今すぐ確認", Checking: "確認して更新しています…",
 	Ready: func(v string) string { return v + " インストール済み" }, Found: func(v string) string { return v + " が出ています" }, Updated: func(v string) string { return v + " に更新しました" },
 	Restart: "開き直す", Do: "アップデート", Close: "閉じる",
-	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…",
+	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", BrewFailed: "切り替えられませんでした。何も変わっておらず、更新は今までどおりです。もう一度試せます。",
 	News: map[string]string{
 		"next":   "返信の下書きの口調を自分の Skill で決められます。設定の AI の下で選んでください。",
 		"0.26.0": "Lark がなくても、日報、自分の休暇、担当の記録が使えます。Slack はアプリから接続でき、DingTalk のグループにも対応します。当番が答えられないときは「確認します」と返さず、先にあなたへ知らせます。",
@@ -85,7 +85,7 @@ var updateEs = Update{
 	Check: "Buscar ahora", Checking: "Buscando y actualizando…",
 	Ready: func(v string) string { return "La " + v + " está instalada" }, Found: func(v string) string { return "Ya salió la " + v }, Updated: func(v string) string { return "Actualizada a la " + v },
 	Restart: "Reabrir", Do: "Actualizar", Close: "Cerrar",
-	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…",
+	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", BrewFailed: "No se pudo cambiar. Todo sigue igual y las actualizaciones continúan como antes. Puedes intentarlo otra vez.",
 	News: map[string]string{
 		"next":   "Los borradores pueden tomar su voz de una Skill tuya: elígela en Ajustes, debajo de la IA.",
 		"0.26.0": "Ahora funciona más sin Lark: el informe diario, tus vacaciones y quién lleva qué. Slack se conecta aquí en la app y se pueden cubrir grupos de DingTalk. Si la guardia no sabe responder, no escribe nada y te avisa a ti.",

@@ -4,8 +4,11 @@ import type { Locale } from "../i18n.ts";
 import type { Joining } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { SlackDesk } from "./oncall-slack.ts";
+import { WhatsappDesk } from "./oncall-whatsapp.ts";
 import { APPS_PAGE, connectSlack, disconnectSlack, hasAppToken, manifestLink, sayProblem, slackAccount } from "./slack/connect.ts";
 import { slackTexts } from "./slack/setup.ts";
+import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
+import { pairing } from "./oncall-whatsapp-pair.ts";
 import { TelegramDesk } from "./oncall-telegram.ts";
 import { TelegramSignIn, telegramAbout } from "./telegram/connect.ts";
 import { telegramAccount, telegramLogout } from "./telegram/gramjs.ts";
@@ -13,6 +16,7 @@ import { words as telegramWords } from "./telegram/setup.ts";
 
 export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, signIn = new TelegramSignIn(env)): Record<string, Joining> {
   const telegram = () => main.others.find((d): d is TelegramDesk => d instanceof TelegramDesk);
+  const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);
   const desk = () => main.others.find((d): d is SlackDesk => d instanceof SlackDesk);
   return {
     slack: {
@@ -43,6 +47,20 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
         try { telegram()?.disconnected(); } catch { /* the service stops without a sign-in */ }
         const { ended } = await telegramLogout(env);
         return { done: true, text: ended ? telegramWords[l].gone : telegramWords[l].kept };
+      },
+    },
+    whatsapp: {
+      steps: true,
+      where: (l) => ({ link: "", page: "", live: true, about: whatsappTexts[l].about }),
+      async connect(_key: string, field: string | undefined, l: Locale) {
+        const step = await pair.step(field, l);
+        if (step.done) whatsapp()?.ready();
+        return step;
+      },
+      async disconnect(l: Locale) {
+        pair.stop();
+        try { whatsapp()?.disconnected(); } catch { /* the service stops without an account */ }
+        return { done: true, text: whatsappTexts[l][await unlink(env)] };
       },
     },
   };
