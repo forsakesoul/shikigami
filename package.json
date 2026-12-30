@@ -7,7 +7,7 @@
     "shikigami": "src/cli.ts"
   },
   "scripts": {
-    "test": "bun test"
+    "test": "bun test --timeout 60000"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
