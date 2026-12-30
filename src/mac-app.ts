@@ -73,8 +73,10 @@ export function bringApp(args: readonly string[], env: Env = process.env, deps: 
   } catch { /* no reason to fail a command */ }
 }
 
-/** Installs the app and opens it, by Homebrew when that looks after the command. All it says goes to stderr: stdout may be read by a program. */
-export function installApp(env: Env, execPath = process.execPath, open = () => { spawnSync("open", ["-b", "com.leeguooooo.shikigami.app"], { stdio: "ignore" }); }): number {
+/** Installs the app and opens it, by Homebrew when that looks after the command. One that is there is only opened: it updates itself, while
+ * Homebrew writing into it has macOS ask for permission, and waits for the answer (#533). All it says goes to stderr: stdout may be read by a program. */
+export function installApp(env: Env, execPath = process.execPath, open = () => { spawnSync("open", ["-b", "com.leeguooooo.shikigami.app"], { stdio: "ignore" }); }, there = appPath() !== undefined): number {
+  if (there) { open(); return 0; }
   const b = brewed(execPath);
   if (b) {
     refreshTap(b, env); // without it the tap that is there will do
