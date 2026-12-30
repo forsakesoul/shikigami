@@ -76,10 +76,12 @@ func (w *webbing) mine() {
 	}
 	ui.Show(func() bool { return perRing() != "" }, func() { ui.Text(perRing).Style(small) })
 	ui.Text(t.Hint).Style(small, s.Margin(8, 0, 0, 0))
-	ui.Column().Style(s.Margin(14, 0, 0, 0)).Children(func() {
-		for _, x := range []string{"title", "team", "boss", "city", "office"} {
-			w.part("me", x, desk.Work, func() desk.Part { return desk.Side{Parts: w.web().Me}.Of(x) })
-		}
+	ui.Show(w.works, func() {
+		ui.Column().Style(s.Margin(14, 0, 0, 0)).Children(func() {
+			for _, x := range []string{"title", "team", "boss", "city", "office"} {
+				w.part("me", x, desk.Work, func() desk.Part { return desk.Side{Parts: w.web().Me}.Of(x) })
+			}
+		})
 	})
 }
 
@@ -267,6 +269,8 @@ func (w *webbing) side(id string, now func() desk.Side) {
 					to, label := desk.Fans, t.ToFans
 					if c == desk.Fans {
 						to, label = desk.Life, t.ToLife
+					} else if !ui.Untrack(w.fans) {
+						return
 					}
 					button(label, nil, bare, func() { w.note(desk.Action{Do: desk.NoteMove, ID: x.Key, Tag: string(to)}) }).Disabled(w.locked)
 				})

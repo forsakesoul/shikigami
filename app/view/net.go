@@ -170,7 +170,19 @@ func (m *Model) net() {
 
 func (w *webbing) modes() {
 	t := w.T.Net
-	ui.Segmented(w.peopleTab, t.Graph, t.List, t.Org, t.Sessions, t.Sources).Label(w.T.People)
+	ui.DynamicOn(w.works, func(works bool) {
+		names, tabs := []string{t.Graph, t.List, t.Org, t.Sessions, t.Sources}, []int{0, 1, 2, 3, 4}
+		if !works { // nobody reports to anybody
+			names, tabs = slices.Delete(names, 2, 3), slices.Delete(tabs, 2, 3)
+			if w.peopleTab.Peek() == 2 {
+				w.peopleTab.Set(1)
+			}
+		}
+		place := func(tab int) int { return max(0, slices.Index(tabs, tab)) }
+		at := ui.NewSignal(place(w.peopleTab.Peek()))
+		ui.Watch(w.peopleTab.Get, func(tab, _ int) { at.Set(place(tab)) })
+		ui.Segmented(at, names...).Label(w.T.People).OnChange(func() { w.peopleTab.Set(tabs[at.Peek()]) })
+	})
 }
 
 // header is what to look at: in one row, or in two where the window is
@@ -184,7 +196,14 @@ func (w *webbing) header() {
 		w.reading()
 	}
 	pick := func() {
-		ui.Segmented(w.circle, t.All, t.Work, t.Life, t.Fans).Label(t.All)
+		ui.DynamicOn(w.fans, func(fans bool) {
+			names := []string{t.All, t.Work, t.Life, t.Fans}
+			if !fans {
+				names = names[:3]
+				w.circle.Set(min(w.circle.Peek(), 2))
+			}
+			ui.Segmented(w.circle, names...).Label(t.All)
+		})
 		w.modes()
 	}
 	search := func() {

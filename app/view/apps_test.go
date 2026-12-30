@@ -39,11 +39,17 @@ func TestNoLark(t *testing.T) {
 	b.m.Go(pagePeople)
 	b.settle()
 	// Who does what is learned from any app. Only without one it says so.
-	b.click(w.Net.ReadAll)
-	if b.m.question.Peek() == nil {
-		t.Error("cannot learn without Lark")
+	if b.tt.HasText(w.Net.ReadAll) {
+		t.Error("offers to read what only Lark has")
 	}
+	b.click(w.Net.MeetFrom(w.Net.Apps["wechat"]))
+	b.has(w.Net.From)
+	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
+	b.settle()
+	b.has(w.Net.LearnHere)
 	b.click(w.Cancel)
+	b.m.peopleTab.Set(0)
+	b.settle()
 	b.alter(func(s *desk.Snapshot) {
 		s.WeChatReady, s.Apps = false, []desk.Connection{{App: desk.Lark, State: "ready"}}
 		n := *s.Net

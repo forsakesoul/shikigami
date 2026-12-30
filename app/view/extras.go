@@ -34,10 +34,10 @@ func (m *Model) more() desk.Extras {
 
 func canGet(x desk.Extra) bool { return x.State == "missing" || x.State == "failed" }
 
-// left are the IDs that a press installs.
-func (m *Model) left(t ticks) string {
+// left are the IDs of these that a press installs.
+func left(t ticks, list []desk.Extra) string {
 	var ids []string
-	for _, x := range m.more().Items {
+	for _, x := range list {
 		if canGet(x) && ticked(t.Get(), x) {
 			ids = append(ids, x.ID)
 		}
@@ -56,28 +56,29 @@ func (m *Model) lookExtras() {
 func (m *Model) stepExtras(t ticks) {
 	w := m.T.Extras
 	titled(w.Title, w.Sub)
-	ui.Column().Style(card).Children(func() { m.extraRows(t, func() []desk.Extra { return m.more().Items }) })
-	m.getExtras(t)
+	all := func() []desk.Extra { return m.more().Items }
+	ui.Column().Style(card).Children(func() { m.extraRows(t, all) })
+	m.getExtras(t, all)
 }
 
-// getExtras is the button for all that are ticked.
-func (m *Model) getExtras(t ticks) {
+// getExtras is the button for all of these that are ticked.
+func (m *Model) getExtras(t ticks, list func() []desk.Extra) {
 	w := m.T.Extras
 	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(0, 4)).Children(func() {
 		ui.Show(func() bool { return m.more().Busy }, func() {
 			ui.Spinner().Style(s.Width(16), s.Height(16))
 			ui.Text(w.Goes).Style(small, s.Grow(1), s.MinWidth(0))
 		})
-		ui.Show(func() bool { return !m.more().Busy && m.left(t) != "" }, func() {
+		ui.Show(func() bool { return !m.more().Busy && left(t, list()) != "" }, func() {
 			button(func() string {
-				for _, x := range m.more().Items {
+				for _, x := range list() {
 					if x.State == "failed" && ticked(t.Get(), x) {
 						return w.Again
 					}
 				}
 				return w.Get
 			}, icons.Download, primary, func() {
-				m.Do(desk.Action{Do: desk.GetExtras, Text: ui.Untrack(func() string { return m.left(t) })})
+				m.Do(desk.Action{Do: desk.GetExtras, Text: ui.Untrack(func() string { return left(t, list()) })})
 			}).Disabled(m.locked)
 		})
 	})
@@ -190,7 +191,7 @@ func (m *Model) restExtras() {
 				line()
 				m.extraRows(t, func() []desk.Extra { return m.more().Items })
 				line()
-				ui.Box().Style(s.Padding(12, 14)).Children(func() { m.getExtras(t) })
+				ui.Box().Style(s.Padding(12, 14)).Children(func() { m.getExtras(t, func() []desk.Extra { return m.more().Items }) })
 			})
 		})
 	})

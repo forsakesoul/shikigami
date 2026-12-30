@@ -40,7 +40,7 @@ func (m *Model) places() []Place {
 	return []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
 		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
-		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
+		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, m.showsSessions},
 		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},
 		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
 		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},
@@ -139,6 +139,8 @@ type trouble struct {
 	do  desk.Action
 	// lead is the app whose own window leads through signing in, instead of do.
 	lead desk.App
+	// page is where the step is taken, instead of do.
+	page string
 }
 
 // trouble is the worst there is now, nil for none. An app that cannot be read
@@ -188,7 +190,10 @@ func (m *Model) trouble() *trouble {
 		}
 		return out
 	}
-	return nil
+	if x.NoApp() {
+		return nil // that comes first
+	}
+	return m.noAI()
 }
 
 // looksAfter tells that on-call has something to do in an app.
@@ -233,6 +238,11 @@ func (m *Model) Mend(open func()) {
 	if x.lead != "" {
 		open()
 		m.connect(x.lead)
+		return
+	}
+	if x.page != "" {
+		open()
+		m.Go(x.page)
 		return
 	}
 	if m.locked.Peek() {
