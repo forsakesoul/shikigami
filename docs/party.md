@@ -71,12 +71,12 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   announcement; that needs the `im:chat.announcement:read`/`write_only` scopes (they may wait for admin
   approval). Without them it posts the steps and pins the message.
 - **External groups.** The open API refuses to post in an external group (230027 and friends), so
-  `party send` falls back to [lark-cli-ext](https://github.com/leeguooooo/lark-cli-ext), which posts through
-  the Lark web gateway. ocs first asks `lark-cli-ext --version` (nothing is sent). From 0.2.0 the mention tags
+  `party send` falls back to [lark-use](https://github.com/leeguooooo/lark-use) (formerly lark-cli-ext, both commands work), which posts through
+  the Lark web gateway. ocs first asks `lark-use --version` (nothing is sent). From 0.2.0 the mention tags
   go through as real @-mentions and `--reply-to` is passed on, and the send output lists only the mentions and
-  the reply target lark-cli-ext reports back; a name it does not report back is named as unconfirmed, and a
-  reply target it does not report is "not confirmed as a reply". An older lark-cli-ext reads neither: the text goes out with `@name` as plain text, and the output
-  says nobody was notified and, for `--reply-to`, that it is a new message. lark-cli-ext refuses to send when a
+  the reply target lark-use reports back; a name it does not report back is named as unconfirmed, and a
+  reply target it does not report is "not confirmed as a reply". An older lark-use reads neither: the text goes out with `@name` as plain text, and the output
+  says nobody was notified and, for `--reply-to`, that it is a new message. lark-use refuses to send when a
   mention or the reply target does not resolve (exit 1, `ok:false`): that is a plain failure. A timeout or any
   exit without an explicit `ok:false` is an unknown outcome (exit 3): it may have gone out, the output says so,
   and it is never resent.

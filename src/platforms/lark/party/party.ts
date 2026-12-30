@@ -1231,7 +1231,7 @@ export function meantBy(word: string, users: readonly GroupUser[]): string[] {
 
 /** Lark text with "@name" turned into real mentions. Exact, case-insensitive names; ambiguous names refuse. */
 /** `text`: Lark open-API text with <at> tags. `plain`: the same with each mention as plain "@name", for a channel
- * that does not read <at> tags (lark-cli-ext, the web gateway; #139). */
+ * that does not read <at> tags (lark-use, the web gateway; #139). */
 export function withMentions(body: string, users: readonly GroupUser[]): { ok: true; text: string; plain: string; mentioned: GroupUser[]; unknown: string[] } | { ok: false; name: string; candidates: GroupUser[] } {
   // Neutralise mention tags the agent wrote itself: only ours are live.
   let text = body.replace(/<(\/?)at\b/gi, "<$1\u200bat");

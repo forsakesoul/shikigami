@@ -11,7 +11,7 @@
 - Lark CLI 登录你本人的账号，并在飞书里给自己发过一条消息
 - OCS 装好，Codex、Claude Code、OpenCode、Pi 有一个已登录，或者开着 Ollama、LM Studio、magpie
 - 中文回复需要 stop-slop
-- 外部会话还需要 lark-cli-ext，并在 Chrome 里登录对应的飞书账号
+- 外部会话还需要 lark-use（原名 lark-cli-ext），并在 Chrome 里登录对应的飞书账号
 
 然后在一个可信的 Git 项目目录里运行一次：
 
