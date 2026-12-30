@@ -68,6 +68,11 @@ export function told(result: Pick<CliResult, "stdout">): Told | undefined {
   return { code: x.error_code, message: typeof x.error === "string" ? x.error : "", instances: (Array.isArray(some) ? some as Record<string, unknown>[] : []).map((i) => ({ account: typeof i?.account === "string" ? i.account : "", alias: typeof i?.alias === "string" ? i.alias : "", online: i?.logged_in === true })) };
 }
 
+/** A second account has just been signed in: nothing was read or sent, and the call has to name one. */
+export const unclear = (t: Told | undefined): t is Told => t?.code === "WXS-TARGET-AMBIGUOUS";
+/** Forgets who was signed in, so that the next look asks again. */
+export const lookAgain = (run: CliRun): void => { looks.delete(run); };
+
 export const title = (a: { id: string; alias: string }): string => a.alias || a.id;
 /** Said to a session. Another account is never taken instead. */
 export const accountWords: Record<Locale, { which(list: readonly { id: string; alias: string; online?: boolean }[]): string; unknown(a: string): string; both: string }> = {
