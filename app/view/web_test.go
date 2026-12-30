@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
@@ -66,6 +68,7 @@ func TestWeave(t *testing.T) {
 
 func TestStudy(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // the switch is at the end of a long card
 	on := func(key string) bool {
 		l := find(b.m.web().People, func(k desk.Known) bool { return k.Side(key).Key != "" }).Side(key).Learn
 		return l != nil && l.On

@@ -101,6 +101,8 @@ type Model struct {
 	day     *ui.Signal[dayView]
 	dayOpen *ui.Signal[map[string]bool]
 	dayLook context.CancelFunc
+	// dayGo is the part of the report to scroll to.
+	dayGo *ui.Signal[string]
 	// beside are the calendars of today on the page of dates.
 	beside *ui.Signal[[]desk.Calendar]
 	Kept   Kept
@@ -198,7 +200,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
-		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
+		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
@@ -460,6 +462,9 @@ func (m *Model) Fail(err error) { m.fail(err) }
 func (m *Model) Go(page string) {
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
+	if m.day.Peek().Of.Key != "" {
+		m.dayOf(subject{}, "")
+	}
 	m.page.Set(page)
 }
 

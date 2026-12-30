@@ -140,12 +140,14 @@ export interface TodosPage {
   view(): object | undefined;
   act(verb: string, id: string, text: string, locale: Locale): ReturnType<Accounts["act"]>;
 }
+/** By what the matters of a day are put together. */
+export type Split = "project" | "person" | "group";
 /** The daily reports (docs/oncall.md). Handed in like the accounts, and the same for a paired phone. */
 export interface DailyPage {
   /** Which is the last one, so that an app knows when to look again. */
   latest(): object | undefined;
-  /** One day: the last one that has something, unless it says which. */
-  view(day: string, far?: boolean): object;
+  /** One day: the last one that has something, unless it says which. kind and key: only what is of that project, person or group, and the days it has something on. by: how the user wants the matters put together from now on. */
+  view(day: string, far?: boolean, o?: { kind?: string; key?: string; by?: string }): object;
   /** The user says that something in a report is over, or that it is not. False: it is not there. */
   mark(id: string, over: boolean): boolean;
   /** The review of a year, undefined where there is none. */
@@ -391,7 +393,7 @@ export class AppSession {
         case "sessions": return { id, ok: await this.past(text(m.query), m.all === true) };
         case "daily":
           if (!this.deps.daily) throw new Refused("unknown");
-          return { id, ok: this.deps.daily.view(text(m.day, 10), !this.withPeople) };
+          return { id, ok: this.deps.daily.view(text(m.day, 10), !this.withPeople, { kind: text(m.kind, 10), key: text(m.key, 200), by: text(m.by, 10) }) };
         case "year": {
           const got = this.deps.daily?.year(Number(m.year));
           if (!got) throw new Refused("unknown");

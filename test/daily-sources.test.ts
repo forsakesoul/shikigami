@@ -80,3 +80,46 @@ test("the page: the last day with something, today without an AI, and no day of 
   expect(page.year(2026)).toMatchObject({ year: 2026, matters: 1, people: 1, top: [{ name: "A", n: 1 }], latest: new Date(FROM + 5).toISOString(), sessions: { count: 1, latest: new Date(FROM).toISOString() } });
   expect([page.year(2025), page.year(NaN), page.year(2027)]).toEqual([undefined, undefined, undefined]);
 });
+
+test("the page of one project, person or group, and by what the user wants the day put together", () => {
+  const ledger = new Ledger(":memory:"), desk = { db: db(), get: () => null }, page = dailyPage(() => desk as never, () => ledger, () => NOW, () => []), today = dayAt(NOW);
+  const m = (id: string, more: object) => ({ id, title: id, outcome: "", state: "done", who: "", name: "", group: false, others: [], app: "", chat: "", where: "", from: FROM, to: FROM, sent: 0, session: "", sessionName: "", life: false, ...more });
+  const mina = { who: "ou_mina", name: "mina", app: "lark", chat: "oc_dm", sent: 3 }, launch = { who: "oc_g", name: "Launch", group: true, app: "lark", chat: "oc_g", where: "Launch", sent: 2 };
+  ledger.worked([{ id: "claude-1", name: "Sign-in", project: "starmap", text: "x", at: FROM + 5 }, { id: "claude-2", name: "Bills", project: "ledger", text: "x", at: FROM + 5 }]);
+  const put = (day: string, matters: object[], more = {}) => ledger.put({ day, made: NOW, headline: "", matters, decided: [], open: [], tries: 1, ...more } as never);
+  put("2026-12-26", [m("a", { ...mina, session: "claude-1" })]);
+  put(DAY, [m("b", { ...mina, session: "claude-1" }), m("c", { ...mina, session: "claude-2" }), m("d", { ...launch, session: "claude-1" }), m("e", { ...mina, session: "claude-1", life: true }), m("f", {})],
+    { decided: [{ text: "Ship it", how: "yes", at: FROM, session: "claude-1", name: "" }, { text: "Pay it", how: "yes", at: FROM, session: "claude-2", name: "" }], open: [{ text: "Tell them", waits: "me", session: "claude-1", name: "", since: FROM, chat: "oc_g" }] });
+  const view = (o: object, far = false, day = "") => page.view(day, far, o) as { day: string; sent: number; split: string; kind: string; days: object; matters: { title: string; project: string; person: string; room: string }[]; decided: { text: string }[]; open: { text: string; project: string; room: string }[] };
+  const titles = (x: { matters: { title: string }[] }) => x.matters.map((k) => k.title).join("");
+  const all = view({});
+  expect(all.matters.map((k) => [k.project, k.person, k.room])).toEqual([["starmap", "ou_mina", ""], ["ledger", "ou_mina", ""], ["starmap", "", "oc_g"], ["", "ou_mina", ""], ["", "", ""]]);
+  expect([all.kind, all.split, all.open[0]!.project, all.open[0]!.room]).toEqual(["", "project", "starmap", "oc_g"]);
+  const one = view({ kind: "project", key: "starmap" });
+  expect([titles(one), one.days, one.sent, one.decided.map((k) => k.text), one.open.length, one.kind]).toEqual(["bd", { "2026-12-26": 1, [DAY]: 2 }, 5, ["Ship it"], 1, "project"]);
+  expect(titles(view({ kind: "project", key: "starmap" }, false, "2026-12-26"))).toBe("a");
+  expect(titles(view({ kind: "person", key: "ou_mina" }))).toBe("bce");
+  const group = view({ kind: "group", key: "oc_g" });
+  expect([titles(group), group.open.length, group.decided.length]).toEqual(["d", 1, 0]);
+  expect(view({ kind: "person", key: "ou_nobody" })).toMatchObject({ day: today, matters: [], days: {} });
+  // A phone gets keys that say nothing, and can ask with them.
+  const far = view({}, true);
+  expect(JSON.stringify(far)).not.toMatch(/ou_mina|oc_g|oc_dm/);
+  expect(titles(view({ kind: "person", key: far.matters[0]!.person }, true))).toBe("bce");
+  view({ by: "group" });
+  view({ by: "nonsense" });
+  expect(view({}).split).toBe("group");
+  // Today comes first once something was made of it.
+  put(today, [m("g", { session: "claude-1" })], { partial: true });
+  expect([view({}).day, view({ kind: "project", key: "ledger" }).day]).toEqual([today, DAY]);
+});
+
+test("a removed worktree still belongs to its project", () => {
+  const ledger = new Ledger(":memory:"), work = (project: string) => ledger.worked([{ id: "claude-1", name: "", project, text: "x", at: FROM + 5 }]);
+  work("starmap-login");
+  ledger.moved([{ id: "claude-1", project: "star" }]);
+  expect(ledger.projects().get("claude-1")).toBe("starmap-login");
+  ledger.moved([{ id: "claude-1", project: "starmap" }]);
+  work("");
+  expect(ledger.projects().get("claude-1")).toBe("starmap");
+});

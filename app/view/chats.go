@@ -352,6 +352,13 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	if c.ID == "" {
 		return
 	}
+	if of := (subject{"person", c.Who, c.Name}); of.Key != "" || c.Scope == desk.Group {
+		if c.Scope == desk.Group {
+			of = subject{"group", c.ID, c.Name}
+		}
+		menu.Item(t.Daily.Recent).OnClick(func() { m.Go(pageDaily); m.dayOf(of, "") })
+		menu.Separator()
+	}
 	flip := func(on bool, set, unset desk.Verb) func() {
 		if on {
 			return m.about(c, unset)

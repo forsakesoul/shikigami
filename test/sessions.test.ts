@@ -207,7 +207,7 @@ test("a worktree belongs to its repository, also once it is gone", () => {
   const tree = join(root, "work", "app-login");
   mkdirSync(join(app, ".git")); mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, ".git"), "gitdir: " + app + "/.git/worktrees/app-login\n");
-  expect([projectOf(join(tree, "src")).dir, projectOf(join(app, ".claude", "worktrees", "x", "src")).dir, projectOf(join(root, "nowhere")).name]).toEqual([app, app, "nowhere"]);
+  expect([projectOf(join(tree, "src")).dir, projectOf(join(app, ".claude", "worktrees", "x", "src")).dir, projectOf(app + "-old-look").dir, projectOf(join(root, "nowhere")).name]).toEqual([app, app, app, "nowhere"]);
 });
 
 test("what runs is told from the process, not from a note it left behind", () => {
