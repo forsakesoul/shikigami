@@ -36,7 +36,7 @@ export const zh = {
   sameAsk: "都来问「导出现在什么情况」", note: "示意",
   people: [["领导", "接口做好了，分页还有个问题在修，修好之前先不上线"], ["同事", "接口好了 分页还没修完，你先别接"], ["下属", "分页还没修完，先别往下做，免得返工"]],
 
-  leaveH: "你去休假<br>事情没停", leaveP: "发给自己一句话，说休到哪天、什么事问谁，点个头就生效。没办完的事它写成交接单，你看过、点发送才发给同事。",
+  leaveH: "你去休假<br>事情没停", leaveP: "在 App 的日程页点「设休假」，或者发给自己一句，说休到哪天、什么事问谁，点个头就生效。没办完的事它写成交接单，你看过、点发送才发给同事。",
   leaveTabs: ["休假中", "回来以后"], leaveSay: "我休假到 1月5日，星图的事问顾北辰，对账的事等我", leaveTo: "发给自己",
   leaves: [["导出每页给 50 条还是 100 条", "问了顾北辰，按 50 条改完了", "办了"], ["测试环境登录报错", "修好了，怎么撤回也记着", "办了"], ["对账要补 3 笔", "你说过这件等你", "等你回来"]],
   leaveAlt: "休假这几天：顾北辰替你定了三件事，还没动手的那件旁边有「改成不同意」",
@@ -185,7 +185,7 @@ export const en: typeof zh = {
   sameAsk: "All of them ask about the export", note: "Illustration",
   people: [["Boss", "The API is done. One paging bug is still being fixed, and we hold the release until then."], ["Colleague", "api's done, paging isn't. don't hook it up yet"], ["Report", "Paging isn't fixed yet. Hold off for now so you don't do it twice"]],
 
-  leaveH: "You are on leave<br>Work goes on", leaveP: "Send yourself one sentence: until when, and who decides what. Say yes to it and it holds. What is still open goes into a handover note, which colleagues get only when you press send.",
+  leaveH: "You are on leave<br>Work goes on", leaveP: "Press Set a leave on the app’s Dates page, or send yourself one sentence: until when, and who decides what. Say yes to it and it holds. What is still open goes into a handover note, which colleagues get only when you press send.",
   leaveTabs: ["While away", "Back again"], leaveSay: "I'm on leave until Jan 5, ask Marcus about Starmap, the ledger waits for me", leaveTo: "Message to yourself",
   leaves: [["50 or 100 rows a page in the export?", "Asked Marcus, changed it to 50", "Done"], ["Sign-in error in the test environment", "Fixed, with a note on how to undo it", "Done"], ["3 payments to add to the ledger", "You said this one waits for you", "For you"]],
   leaveAlt: "While you were away: Marcus Hale decided three things for you, and the one that has not begun can still be changed to no",
