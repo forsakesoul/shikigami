@@ -65,6 +65,8 @@ shikigami wechat give-back <chat|name>                             # settled: yo
 
 In a group, only messages that mention you or answer you wake the session. With `--all` it reads everything that anybody writes there, so it has to ask you first.
 
+To give a group a session of its own, use `take <group> --all`; no script has to watch it. A message usually wakes the session within 40 seconds. While it is at work, what comes in waits for the end of its turn, two minutes at most, and arrives as one wake. You are told when the session is closed. `shikigami wechat status` lists which session looks after each chat, and whether it is being watched now.
+
 | App | What to know |
 | --- | --- |
 | WeChat | Direct chats and groups. Of two accounts, each has its own chats. |

@@ -129,7 +129,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 				m.answering(w, *w.Answer)
 			}
 		})
-		if !onPhone {
+		if !m.afar() {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
 		}
 		if open && w.Answer == nil && !w.Shut {

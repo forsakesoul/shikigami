@@ -30,6 +30,16 @@ test("take, unwatch and give-back on the command line", async () => {
     expect(w).toMatchObject({ owner: "claude-aaaa0001", chat: "700000001", sole: { name: "Kim", peer: "700000001" } });
     expect(out.join("\n")).toContain("Still without an answer: 700000001/42");
     expect(out.join("\n")).toContain("shikigami telegram send -- --chat 700000001 --text");
+    // Who looks after it, and whether anybody does now: no poller runs here, and this ocs lists nobody.
+    out.length = 0;
+    await wakeCommand(cli, { positional: ["status"], flags: new Map() });
+    expect(out.join("\n")).toMatch(/Kim.*700000001.*claude-aaaa0001/u);
+    // What comes in while the session is at work waits for the end of its turn, but not a direct question.
+    const m = (content: string) => ({ message_id: "700000001/43", chat_id: "700000001", content });
+    expect([cli.patient!(m("fyi, lunch is at one"), w), cli.patient!(m("Is the build out?"), w)]).toEqual([true, false]);
+    expect(cli.patient!(m("Is the build out?"), { ...w, sole: { ...w.sole!, all: true } })).toBe(true);
+    const { sole: _, ...plain } = w;
+    expect(cli.patient!(m("fyi, lunch is at one"), plain)).toBe(false);
     // It would end the chat without a word.
     await wakeCommand(cli, { positional: ["unwatch", w.id], flags: new Map() });
     expect(handed(readState(process.env, TELEGRAM_CHAT))).toHaveLength(1);

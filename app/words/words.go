@@ -63,6 +63,7 @@ type Text struct {
 	Year      Year
 	Update    Update
 	Menu      Menu
+	Macs      Macs
 	Apps      Apps
 	First     First
 	Extras    Extras
@@ -158,11 +159,11 @@ type Text struct {
 	Since                                                                         func(t time.Time) string
 
 	// Phones, on the Mac.
-	PhoneSection, ConnectPhone, ConnectPhoneSub, ShowCode string
-	ScanTitle, ScanSub, CopyLink, LinkCopied              string
-	AsksToPair                                            func(phone string) string
-	SameCode, Allow, TurnAway, Online, PhoneTrouble       string
-	PairedAgo                                             func(ago string) string
+	ConnectPhone, ConnectPhoneSub                   string
+	ScanTitle, ScanSub, CopyLink, LinkCopied        string
+	AsksToPair                                      func(phone string) string
+	SameCode, Allow, TurnAway, Online, PhoneTrouble string
+	PairedAgo                                       func(ago string) string
 
 	// The Mac, on a phone.
 	ScanCode, PasteLink, NotALink, NoCamera, Connecting string

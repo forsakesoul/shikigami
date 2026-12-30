@@ -386,6 +386,22 @@ func TestSift(t *testing.T) {
 	}
 }
 
+// Moving on-call is for Macs: from a phone the line is refused.
+func TestShiftLine(t *testing.T) {
+	line := []byte(`{"id":1,"do":"shift","app":"lark","who":"w","step":"take","shift":"s","cover":{"all":true},"x":1}`)
+	if on := shift(line); !strings.Contains(string(on), `"cover":{"all":true}`) || strings.Contains(string(on), `"x"`) {
+		t.Errorf("%s", on)
+	}
+	if on, answer := sift(line); on != nil || !strings.Contains(string(answer), "unknown") {
+		t.Errorf("%s, %s", on, answer)
+	}
+	for _, other := range []string{`{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"do":"shift"}`, "nonsense"} {
+		if on := shift([]byte(other)); on != nil {
+			t.Errorf("%s: %s", other, on)
+		}
+	}
+}
+
 // The words of an answer go along, and with nothing else.
 func TestSiftReply(t *testing.T) {
 	for _, do := range []string{"reply", "de-pick", "de-say", "wt-send"} {
