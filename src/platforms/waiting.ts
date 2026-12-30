@@ -125,6 +125,13 @@ export function dropWaiting(desk: Desk, chat: string): boolean {
   desk.set(KEY + chat, { ...w, drop: w.at });
   return true;
 }
+/** It needs one after all. */
+export function undropWaiting(desk: Desk, chat: string): boolean {
+  const w = desk.get<Wait | null>(KEY + chat);
+  if (!w || w.drop === 0 || w.at > w.drop) return false;
+  desk.set(KEY + chat, { ...w, drop: 0 });
+  return true;
+}
 /** Nothing older is shown, so nothing older is kept. */
 export function tidyWaiting(desk: Desk, now: number): void {
   desk.db.run("delete from local where k glob 'waits:*' and max(json_extract(v,'$.at'),json_extract(v,'$.mine'))<?", [now - KEEP_MS]);

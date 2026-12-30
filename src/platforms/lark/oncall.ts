@@ -85,7 +85,7 @@ import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./routing.ts";
 import { release } from "./handoff.ts";
 import type { Paused } from "./oncall-controls.ts";
-import { carryOver, shutIn, shutNote, shutOf } from "../shut.ts";
+import { carryOver, openNote, shutIn, shutNote, shutOf } from "../shut.ts";
 import { endWhole, handed, UNREAD_MS } from "./absent-holder.ts";
 import type { ChatPlatform } from "../types.ts";
 import { canWait, deaf, handedTo, hangs, holder, updateState, readState, type Tell, type WakeState } from "../../wake.ts";
@@ -186,6 +186,8 @@ export function stopRun(run: string, call: (...args: string[]) => any = confined
     if (state === "queued" || state === "running") throw error;
   }
 }
+/** What shut() changed in one chat, for unshut(). exception: the chat was off already, and not by the user. */
+interface Before { at: number; there: string[]; target?: Target; exception?: Target | null; group?: Paused["groups"][number]; rooms: State[] }
 export const home = () =>
   join(process.env.SHIKIGAMI_HOME || join(homedir(), ".shikigami"), "oncall");
 /** "式神明早九点问下…", written without a space. Without a time it is a note about something else. */
@@ -685,14 +687,38 @@ export class Desk {
     const wish = this.get<string | null>("note:" + t.chat), state = this.wake(), chat = t.chat;
     const there = new Set([...state.watches.filter((w) => w.chat === chat && (this.app === "lark" || w.sole === undefined)).map((w) => w.owner), ...(binding(state, chat) ? [binding(state, chat)!.owner] : [])]);
     const p = this.plan(), old = p.exceptions?.[chat], paused = this.get<Paused | null>("paused");
-    const was = old !== undefined ? !old.never : permitted(p, t) || p.targets[chat] !== undefined || paused?.targets[chat] !== undefined;
-    this.applySelection(p, "stop", { ...t, byUser: true, never: was ? undefined : true, since: now() });
+    const was = old !== undefined ? !old.never : permitted(p, t) || p.targets[chat] !== undefined || paused?.targets[chat] !== undefined, at = now();
+    const before: Before | undefined = old?.byUser ? undefined : { at, there: [...there], target: p.targets[chat] ?? paused?.targets[chat], ...(p.excluded.includes(chat) ? { exception: old ?? null } : {}),
+      group: paused?.groups?.find((g) => g.chat === chat), rooms: this.rooms().filter((r) => r.target.chat === chat || r.target.in === chat) };
+    this.applySelection(p, "stop", { ...t, byUser: true, never: was ? undefined : true, since: at });
+    if (before) this.set("shut:" + chat, before);
     if (wish) this.set("note:" + chat, wish); // for when it is on again
     // "Pause everything" does not bring it back.
     if (paused) { const { [chat]: _, ...targets } = paused.targets; this.set("paused", { ...paused, targets, groups: (paused.groups ?? []).filter((g) => g.chat !== chat) }); }
     this.endWatches(chat);
     const lang = localeOf(this.get("locale")), note = shutNote(APPS[this.app][lang], t.name || chat, chat, promptLocale(lang) === "zh");
     for (const owner of there) void this.exec("ocs", "dm", "--json", "--as", this.app, "--", owner, note).catch(() => null);
+  }
+  /** Takes shut() back: the chat goes on by the rules it had, also with what came in meanwhile. What was being written then is
+   * written anew. False: something else was done with the chat since. */
+  unshut(chat: string): boolean {
+    const p = this.plan(), was = this.get<Before | null>("shut:" + chat), off = p.exceptions?.[chat], paused = this.get<Paused | null>("paused");
+    if (!was || !off?.byUser || off.since !== was.at) return false;
+    if (this.api.identity() !== p.owner) throw Error(APPS[this.app].en + " account changed");
+    const { [chat]: _, ...exceptions } = p.exceptions ?? {}, next: Plan = { ...p, epoch: randomUUID(), exceptions: was.exception ? { ...exceptions, [chat]: was.exception } : exceptions,
+      excluded: was.exception === undefined ? p.excluded.filter((c) => c !== chat) : p.excluded, targets: was.target && !paused ? { ...p.targets, [chat]: was.target } : p.targets };
+    this.db.transaction(() => {
+      if (this.plan().epoch !== p.epoch) throw Error("Plan changed");
+      this.set("plan", next);
+      if (paused) this.set("paused", { ...paused, targets: was.target ? { ...paused.targets, [chat]: was.target } : paused.targets, groups: [...(paused.groups ?? []), ...(was.group ? [was.group] : [])] });
+      else for (const { run, ready: _r, until: _u, ...r } of was.rooms) this.set("room:" + r.target.chat, { ...r, status: run && r.status !== "sending" ? "discovered" : r.status } satisfies State);
+      this.set("shut:" + chat, null);
+      this.event(chat, "start");
+    }).immediate();
+    if (this.activeService) this.announce(next);
+    const lang = localeOf(this.get("locale")), note = openNote(APPS[this.app][lang], off.name || chat, chat, promptLocale(lang) === "zh");
+    for (const owner of was.there) void this.exec("ocs", "dm", "--json", "--as", this.app, "--", owner, note).catch(() => null);
+    return true;
   }
   /** Nobody waits for an answer there any more. */
   protected endWatches(chat: string): void { release(process.env, chat); }

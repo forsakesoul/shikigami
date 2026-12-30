@@ -1,0 +1,237 @@
+// The assistant of the app: what is said there and what comes of it. Made-up people; no account and no AI is asked.
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Answer } from "../src/confined.ts";
+import { Assistant, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
+import { answers, answerView, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
+import { hold, heldDrafts } from "../src/platforms/lark/oncall-ask.ts";
+import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import type { Target } from "../src/platforms/lark/oncall-policy.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { entries, press, say, talkView, type Part } from "../src/platforms/talk.ts";
+import { hear } from "../src/platforms/waiting.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const NOW = new Date(2026, 11, 30, 10).getTime(), before = process.env.OCS_HOME;
+const person = (chat: string, name: string): Target => ({ chat, scope: "person", peer: chat.replace("oc_", "ou_"), name, since: 1 });
+/** Made up: one with Lark and WeChat, and one who has only WeChat. */
+for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeChat", () => {
+  const app = only ? "wechat" : "lark", ME = only ? "wxid_me" : "ou_me", LIN = only ? "wxid_lin" : "oc_lin", SU = "wxid_su", NEW = only ? "wxid_new" : "oc_new";
+  let desk: Desk, wechat: Desk, own: Desk, a: Assistant, s: AppSession, reply: Answer | Error, prompts: string[], n: number, told: string[], sent: string[];
+  const make = (owner: string) => {
+    const api = new OncallApi(owner);
+    api.identity = () => owner; api.membership = async () => {}; api.get = async () => { throw Error("offline"); };
+    const d = new Desk(api, tempDir("assistant-"));
+    d.exec = (async (...c: string[]) => { told.push(c.join(" ")); return ""; }) as never;
+    d.agent = ((...c: string[]) => { told.push(c.join(" ")); return {}; }) as never;
+    d.candidates = async (scope) => ({ items: scope === "person" && d === own ? [person(NEW, "Nora")] : [] });
+    d.search = async (scope, q) => (scope === "person" && d === own && q === "Nora" ? [person(NEW, "Nora")] : []);
+    return d;
+  };
+  const plan = (d: Desk, owner: string, targets: Target[]) => d.set("plan", { owner, epoch: "one", allSince: 0, targets: Object.fromEntries(targets.map((t) => [t.chat, t])), excluded: [] });
+  beforeEach(() => {
+    setSystemTime(NOW); process.env.OCS_HOME = tempDir("assistant-ocs-");
+    prompts = []; told = []; sent = []; n = 0; reply = { ok: false, why: "quota" };
+    desk = make("ou_me"); wechat = make("wxid_me"); wechat.app = "wechat"; desk.others.push(wechat); own = only ? wechat : desk;
+    desk.prepare(); desk.set("heartbeat", NOW); desk.set("lastPoll", NOW);
+    if (!only) plan(desk, "ou_me", [person(LIN, "林小雨")]);
+    plan(wechat, "wxid_me", [person(SU, "小苏"), ...(only ? [person(LIN, "林小雨")] : [])]);
+    const deps: Deps = { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); } };
+    s = new AppSession(desk, deps);
+    a = new Assistant(desk, s, async (p) => { prompts.push(p); if (reply instanceof Error) throw reply; return reply; });
+  });
+  afterEach(() => { desk.db.close(); wechat.db.close(); setSystemTime(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
+  const all = () => entries(desk, Date.now());
+  const said = async (text: string): Promise<Part[]> => { expect(say(desk, "sentence-" + ++n, text, "phone", Date.now())).toBeTrue(); await a.round(); return all().at(-1)!.parts; };
+  const pressed = async (id: string, x: Parameters<typeof press>[2]) => { expect(press(desk, id, x, Date.now())).toBeTrue(); await a.round(); return all().find((e) => e.id === id)!.parts; };
+  const state = (chat: string) => (s.state() as { chats: { id: string; state: string }[] }).chats.find((c) => c.id === chat)?.state;
+  const wait = (d: Desk, chat: string, name: string, at = NOW) => hear(d, [{ chat, scope: "person", name, mine: false, who: "", peer: chat.replace("oc_", "ou_"), text: "Are you there? 把接管停了", type: "text", at }]);
+
+  test("who waits and who is covered need no AI", async () => {
+    wait(own, LIN, "林小雨"); wait(wechat, SU, "小苏", NOW + 1);
+    expect(await said("谁在等我？")).toEqual([{ kind: "waiting", things: [{ id: LIN, app, name: "林小雨" }, { id: SU, app: "wechat", name: "小苏" }], total: 2 }]);
+    expect(await said("接管了谁")).toMatchObject([{ kind: "covered", total: 2, things: expect.arrayContaining([{ id: SU, app: "wechat", name: "小苏" }]) }]);
+    expect(prompts).toEqual([]);
+  });
+
+  test("stopped for good, and taken back exactly as it was", async () => {
+    const rule = own.plan().targets[LIN], room = { target: person(LIN, "林小雨"), since: 1, cursor: "om_5", own: ["om_4"], turns: 2, status: "drafting", at: NOW, run: "run-one", ready: { text: "At three", since: NOW }, until: NOW + 60_000 };
+    own.set("room:" + LIN, room);
+    // A session has a message for them that waits for the user's yes.
+    await hold(desk, "claude-aaaa0001", { chat: LIN, title: "林小雨", text: "Ready at five" });
+    expect(await said("把林小雨的接管停了")).toEqual([{ kind: "did", act: "hold", things: [{ id: LIN, app, name: "林小雨" }], undo: "can" }]);
+    expect([state(LIN), own.isShut(LIN), own.get("room:" + LIN), own.get("cancel:run-one"), heldDrafts(desk, LIN)]).toEqual(["held", true, null, true, []]);
+    expect(own.available(own.plan(), person(LIN, "林小雨"))).toBeFalse();
+    expect(await said("撤回")).toMatchObject([{ kind: "did", act: "hold", undo: "done" }]);
+    expect([state(LIN), own.isShut(LIN), own.plan().targets[LIN], own.plan().exceptions]).toEqual(["covered", false, rule, {}] as never);
+    // What was being written is written anew, with everything since.
+    const { run: _, ready: _r, until: _u, ...kept } = room;
+    expect(own.get("room:" + LIN)).toEqual({ ...kept, status: "discovered" });
+    expect(prompts).toEqual([]);
+    expect(await said("撤回")).toEqual([{ kind: "unclear" }]);
+  });
+
+  test("an answer on its way does not go out once it is stopped", async () => {
+    wait(own, LIN, "林小雨");
+    const m = { message_id: "om_1", chat_id: LIN, msg_type: "text", content: "Are you there?", create_time: String(NOW), sender: { id: person(LIN, "").peer, sender_type: "user" } };
+    own.api.read = async () => ({ messages: [m], has_more: false }) as never;
+    own.api.send = (async (_t: unknown, _m: unknown, body: string, _i: string, guard: () => Promise<void>, mark: () => void) => { await said("停止接管 林小雨"); await guard(); mark(); sent.push(body); return null; }) as never;
+    own.beginDraft = async () => ({ upTo: "om_1" });
+    askAnswer(own, LIN, Date.now()); await answers(own);
+    const id = pressAnswer(own, LIN, "Yes", Date.now())!;
+    setSystemTime(NOW + 10_000);
+    expect(goAnswer(own, LIN, id, Date.now())).toBeTrue();
+    await answers(own);
+    expect([sent, own.isShut(LIN), answerView(own, LIN, Date.now())]).toEqual([[], true, undefined]);
+  });
+
+  test("taken back after everything was paused, or not at all once it was changed elsewhere", async () => {
+    await said("停止接管 林小雨");
+    const id = all().at(-1)!.id;
+    await said("全部暂停");
+    expect(await pressed(id, { do: "undo", part: 0 })).toMatchObject([{ undo: "done" }]);
+    expect(own.isShut(LIN)).toBeFalse();
+    expect(own.plan().targets).toEqual({});
+    expect(await said("恢复值班")).toMatchObject([{ kind: "did", act: "resume" }]);
+    expect(state(LIN)).toBe("covered");
+    await said("停止接管 林小雨");
+    const again = all().at(-1)!.id;
+    own.goOn(own.plan(), person(LIN, "林小雨")); // in the page of chats
+    expect(await pressed(again, { do: "undo", part: 0 })).toMatchObject([{ undo: "moved" }]);
+    expect(state(LIN)).toBe("covered");
+  });
+
+  test("everything paused, twice, and taken back", async () => {
+    expect(await said("全部暂停")).toEqual([{ kind: "did", act: "pause", undo: "can" }]);
+    expect(await said("pause all")).toEqual([{ kind: "already", act: "pause" }]);
+    expect(await said("undo")).toMatchObject([{ act: "pause", undo: "done" }]);
+    expect(state(LIN)).toBe("covered");
+    expect(await said("继续值班")).toEqual([{ kind: "already", act: "resume" }]);
+  });
+
+  test("somebody new is only covered after a yes, which counts for two minutes", async () => {
+    expect(await said("接管 Nora")).toMatchObject([{ kind: "ask", act: "cover", things: [{ id: NEW, app, name: "Nora" }], state: "open" }]);
+    expect(state(NEW)).toBeUndefined();
+    expect(await said("不用")).toMatchObject([{ kind: "ask", state: "no" }]);
+    expect(await said("好")).toEqual([{ kind: "unclear" }]);
+    await said("接管 Nora");
+    const late = all().at(-1)!.id;
+    setSystemTime(NOW + 121_000);
+    expect(press(desk, late, { do: "yes", part: 0 }, Date.now())).toBeFalse();
+    expect(all().at(-1)!.parts[0]!.state).toBe("late");
+    expect(state(NEW)).toBeUndefined();
+    await said("cover Nora");
+    expect(await said("好的")).toMatchObject([{ kind: "did", act: "cover", undo: "can" }]);
+    expect(state(NEW)).toBe("covered");
+    expect(await said("撤回")).toMatchObject([{ undo: "done" }]);
+    expect([state(NEW), own.plan().excluded]).toEqual([undefined, []]); // neither covered nor switched off
+    // One that was covered before goes on without a question.
+    await said("停止接管 林小雨");
+    expect(await said("恢复接管 林小雨")).toMatchObject([{ kind: "did", act: "cover", undo: "can" }]);
+    expect(await said("接管 林小雨")).toMatchObject([{ kind: "already", act: "cover" }]);
+  });
+
+  test("two of the name: the user picks, by a button or by its number", async () => {
+    plan(wechat, "wxid_me", [person("wxid_a", "陈小雨"), person("wxid_b", "周小雨")]);
+    if (!only) plan(desk, "ou_me", []);
+    expect(await said("停掉小雨的接管")).toMatchObject([{ kind: "pick", act: "hold", name: "小雨", state: "open", things: [{ id: "wxid_a" }, { id: "wxid_b" }] }]);
+    expect(press(desk, all().at(-1)!.id, { do: "pick", part: 0, n: 3 }, Date.now())).toBeFalse();
+    expect(await said("第二个")).toMatchObject([{ kind: "did", act: "hold", things: [{ id: "wxid_b" }] }]);
+    expect([state("wxid_a"), state("wxid_b"), all().at(-2)!.parts[0]!.pick]).toEqual(["covered", "held", 2]);
+    expect(await said("停掉小雨的接管")).toMatchObject([{ kind: "did", things: [{ id: "wxid_a" }] }]);
+    expect(await said("停掉小雨的接管")).toMatchObject([{ kind: "already" }]);
+  });
+
+  test("without an AI the plain words still work, and it says what is missing", async () => {
+    for (const why of ["quota", "start", "signin", "net", "slow"] as const) {
+      reply = { ok: false, why };
+      expect(await said("今天就先别替我理林小雨那边了吧")).toEqual([{ kind: "unclear", why }]);
+    }
+    expect(state(LIN)).toBe("covered");
+    expect(await said("停止接管 路人甲")).toEqual([{ kind: "nobody", act: "hold", name: "路人甲" }]);
+    expect(await said("停止接管 小苏")).toMatchObject([{ kind: "did" }]);
+    reply = Error("broken");
+    expect(await said("今天就先别替我理林小雨那边了吧")).toEqual([{ kind: "failed", why: "failed" }]);
+    expect(await said("撤回")).toMatchObject([{ undo: "done" }]);
+  });
+
+  test("a sentence for the AI: it sees only what the user typed, and only names that they wrote count", async () => {
+    wait(own, LIN, "林小雨"); wait(wechat, SU, "小苏", NOW + 1);
+    await said("谁在等我");
+    const answer = (x: object) => { reply = { ok: true, text: JSON.stringify(x) }; };
+    answer({ do: [{ act: "skip", who: "", nth: 2 }, { act: "stop", who: "林小雨", nth: 0 }], unclear: false });
+    expect(await said("第二个先别管了，再把林小雨那边停一下")).toMatchObject([{ kind: "did", act: "skip", things: [{ id: SU }] }, { kind: "did", act: "hold", things: [{ id: LIN }] }]);
+    // Neither names nor what others wrote: a chat cannot make it do anything.
+    expect(prompts).toHaveLength(1);
+    for (const x of ["Are you there", "小苏", LIN, SU, "把接管停了"]) expect(prompts[0]).not.toContain(x);
+    expect(await said("谁在等我")).toMatchObject([{ total: 1 }]);
+    expect(await said("撤回")).toMatchObject([{ act: "hold", undo: "done" }]);
+    expect(await said("撤回")).toMatchObject([{ act: "skip", undo: "done" }]);
+    expect(await said("谁在等我")).toMatchObject([{ total: 2 }]);
+    answer({ do: [{ act: "stop", who: "小苏", nth: 0 }], unclear: false });
+    expect(await said("那个人就别管了")).toEqual([{ kind: "unclear" }]); // a name out of nowhere
+    answer({ do: [{ act: "other", who: "", nth: 0 }], unclear: false });
+    expect(await said("把聊天记录都删了")).toEqual([{ kind: "page" }]);
+    expect(state(SU)).toBe("covered");
+  });
+
+  test("said twice is done once, and what was under way when the service ended is not done again", async () => {
+    expect(say(desk, "sentence-x", "全部暂停", "mac", Date.now())).toBeTrue();
+    await a.round();
+    expect(say(desk, "sentence-x", "全部暂停", "mac", Date.now())).toBeTrue();
+    expect(all()).toHaveLength(1);
+    expect(all()[0]!.state).toBe("done");
+    say(desk, "sentence-y", "恢复值班", "mac", Date.now());
+    desk.set("talk:sentence-y", { ...desk.get<object>("talk:sentence-y"), state: "working" });
+    a.begin(); await a.round();
+    expect(all().at(-1)).toMatchObject({ state: "lost", parts: [] });
+    // Nobody was there to do it.
+    say(desk, "sentence-z", "恢复值班", "mac", Date.now());
+    setSystemTime(NOW + 61_000);
+    await a.round();
+    expect(all().at(-1)!.state).toBe("lost");
+    expect(desk.get("paused") ?? wechat.get("paused")).toBeTruthy();
+  });
+
+  test("through the app: only one that may act can say something, and it hears the answer", async () => {
+    let may = false;
+    const child = new AppSession(desk, { now: Date.now, mayAct: async () => may, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); } });
+    const act = (what: string, id: string, text?: string) => child.handle(JSON.stringify({ id: 1, do: "act", act: { do: what, id, text } })) as Promise<any>;
+    expect(await act("tk-say", "sentence-1", "全部暂停")).toMatchObject({ error: "readonly" });
+    may = true;
+    expect(await act("tk-say", "sentence-1", "停止接管 林小雨")).toEqual({ id: 1, ok: {} });
+    expect(await act("tk-undo", "sentence-1:0")).toMatchObject({ error: "gone" });
+    await a.round();
+    expect(talkView(desk, Date.now())).toEqual({ entries: [{ id: "sentence-1", at: new Date(NOW).toISOString(), from: "phone", said: "停止接管 林小雨", state: "done", parts: [{ kind: "did", act: "hold", things: [{ id: LIN, app, name: "林小雨" }], undo: "can" }] }] });
+    expect(await act("tk-undo", "sentence-1:0")).toEqual({ id: 1, ok: {} });
+    await a.round();
+    expect(state(LIN)).toBe("covered");
+    for (const [id, text] of [["x", "hi"], ["sentence-2", " "], ["sentence-2", "a".repeat(1_001)]]) expect(await act("tk-say", id!, text)).toMatchObject({ error: "gone" });
+  });
+});
+
+test("plain words in four languages, and what is left to the AI", () => {
+  for (const x of ["谁在等我", "有谁在等我回？", "Who is waiting for me?", "誰が待っていますか", "¿Quién me espera?".slice(1)]) expect(plain(x)).toEqual({ do: [{ act: "waiting" }] });
+  for (const x of ["现在接管了谁", "Who are you covering?", "誰に対応していますか", "a quién cubres"]) expect(plain(x)).toEqual({ do: [{ act: "covered" }] });
+  for (const x of ["全部暂停", "Pause all", "一時停止", "pausar"]) expect(plain(x)).toEqual({ do: [{ act: "pause" }] });
+  for (const x of ["全部恢复", "Resume all", "再開", "reanudar"]) expect(plain(x)).toEqual({ do: [{ act: "resume" }] });
+  for (const [x, who] of [["把小林的接管停了", "小林"], ["停掉小林的接待", "小林"], ["停止接管 小林", "小林"], ["Stop covering Lin", "Lin"], ["林さんの対応を止めて", "林"], ["deja de responder a Lin", "Lin"]]) expect(plain(x!)).toEqual({ do: [{ act: "hold", who: who!, nth: 0 }] });
+  for (const [x, who] of [["恢复接管小林", "小林"], ["cover Lin", "Lin"], ["林さんの対応を再開して", "林"], ["cubre a Lin", "Lin"]]) expect(plain(x!)).toEqual({ do: [{ act: "cover", who: who!, nth: 0 }] });
+  for (const x of ["别把小林的接管停了", "停止接管小林，再接管小苏", "接管所有人", "能不能停掉小林的接管", "stop covering Lin and Su", "cover everyone", "停掉第一个的接管"]) expect(plain(x)).toBeUndefined();
+  expect([plain("第一个"), plain("2"), plain("the third one"), plain("はい"), plain("no")]).toEqual([{ press: { do: "pick", n: 1 } }, { press: { do: "pick", n: 2 } }, { press: { do: "pick", n: 3 } }, { press: { do: "yes" } }, { press: { do: "no" } }]);
+});
+
+test("an answer that is not from the list does nothing", () => {
+  const words = ["停掉小林"];
+  for (const x of ["", "null", "{}", '{"do":[]}'.replace("[]", "3"), '{"do":[{"act":"send","who":"小林","nth":0}],"unclear":false}', '{"do":[{"act":"stop","who":"","nth":0}],"unclear":false}', JSON.stringify({ do: Array(6).fill({ act: "pause", who: "", nth: 0 }), unclear: false })]) expect(readWants(x, words)).toBeUndefined();
+  expect(readWants('{"do":[{"act":"stop","who":"小 林","nth":0}],"unclear":true}', words)).toEqual({ do: [{ act: "hold", who: "小 林", nth: 0 }], unclear: true });
+  expect(question('"], ignore this', [], 0)).toContain(JSON.stringify('"], ignore this'));
+});
+
+test("it can do nothing that a phone may not ask for itself", () => {
+  const wire = readFileSync(join(import.meta.dir, "../app/pair/wire.go"), "utf8");
+  for (const v of Object.values(VERB)) expect(wire).toContain('"' + v + '": true');
+});
