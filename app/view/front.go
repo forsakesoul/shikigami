@@ -1,11 +1,13 @@
 package view
 
 import (
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -122,7 +124,14 @@ func (m *Model) front() {
 		ui.Show(func() bool { return at().Connected }, func() {
 			m.frontItems()
 			m.frontGroups()
-			ui.Column().Style(card).Children(func() {
+			m.frontMaterial()
+			ui.Column().Style(card, s.NoShrink(true)).Children(func() {
+				setting(t.Level, t.LevelSub, func() {
+					m.pick(t.Level, []string{"me", "common", "all"}, 190, func() string { return at().Level }, func(x string) string { return t.Levels[x] }, func(x string) {
+						m.Do(desk.Action{Do: desk.FrontLevel, Text: x})
+					})
+				})
+				line()
 				setting(t.Pause, t.PauseSub, func() {
 					m.toggle(t.Pause, func() bool { return !at().Paused }, func(on bool) {
 						if on {
@@ -144,6 +153,68 @@ func (m *Model) front() {
 				})
 			})
 		})
+	})
+}
+
+// pickFile is replaced in tests.
+var pickFile = func(title string) string {
+	got, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Message: title, Filters: []mygo.FileFilter{{Name: "Markdown, text", Extensions: []string{"md", "markdown", "txt"}}}})
+	if err != nil || len(got) == 0 {
+		return ""
+	}
+	return got[0]
+}
+
+// frontMaterial is what the AI answers from.
+func (m *Model) frontMaterial() {
+	t := m.T.Front
+	of := func() []desk.FrontFile { return m.fronted().Files }
+	ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+		section(t.Files, func() {
+			ui.For(of, func(f desk.FrontFile) string { return f.Path }, func(f desk.FrontFile) {
+				name := filepath.Base(f.Path)
+				ui.Row().Style(row, s.Gap(16)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						ui.Text(name).Style(strong, oneLine)
+						ui.Text(func() string {
+							if find(of(), func(x desk.FrontFile) bool { return x.Path == f.Path }).Gone {
+								return t.Gone
+							}
+							return tilde(f.Path)
+						}).Style(small, oneLine)
+					})
+					button(t.Remove, nil, plain, func() { m.Do(desk.Action{Do: desk.FrontFileOff, Name: name, Text: f.Path}) }).Label(t.Remove + " " + name).Disabled(m.locked)
+				})
+				line()
+			})
+			ui.Row().Style(row, s.Gap(16)).Children(func() {
+				ui.Text(t.PickFile).Style(small, s.Grow(1), s.MinWidth(0))
+				button(t.AddFile, icons.Plus, plain, func() {
+					go func() {
+						if path := pickFile(t.PickFile); path != "" {
+							m.post(func() { m.Do(desk.Action{Do: desk.FrontFileAdd, Name: filepath.Base(path), Text: path}) })
+						}
+					}()
+				}).Disabled(m.locked)
+			})
+			line()
+			ui.Column().Style(s.Padding(12, 16), s.Gap(6)).Children(func() {
+				ui.Text(t.Repo).Style(strong)
+				ui.Text(t.RepoSub).Style(small)
+				repo := ui.NewSignal(ui.Untrack(m.fronted).Repo)
+				ui.Watch(func() string { return m.fronted().Repo }, func(is, was string) {
+					if repo.Peek() == was {
+						repo.Set(is)
+					}
+				})
+				save := func() { m.Do(desk.Action{Do: desk.FrontRepo, Name: t.Repo, Text: strings.TrimSpace(repo.Peek())}) }
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					ui.TextInput(repo).Placeholder("owner/name").OnSubmit(save).Label(t.Repo).Disabled(m.locked).Style(s.Grow(1), s.MinWidth(0), s.Height(30), s.FontSize(13))
+					button(t.Save, nil, plain, save).Label(t.Save + " " + t.Repo).Disabled(func() bool { return m.locked.Get() || strings.TrimSpace(repo.Get()) == m.fronted().Repo })
+				})
+			})
+		})
+		ui.Text(t.FilesSub).Style(small, s.Padding(0, 4))
 	})
 }
 
@@ -226,6 +297,9 @@ func (m *Model) frontItem(i desk.FrontItem) {
 					return m.ai(m.T.Douyin.NoDraft[x.Why])
 				}).Style(small)
 			})
+			ui.Show(func() bool { x := now(); return x.State == "open" && len(x.Basis) > 0 }, func() {
+				ui.Text(func() string { return t.Basis(dotted(now().Basis...)) }).Style(small)
+			})
 			is := func(state string) func() bool { return func() bool { return now().State == state } }
 			ui.Show(is("open"), func() {
 				ui.TextArea(draft).Lines(1, 8).Placeholder(t.Write).Label(t.Write+" "+i.From).
@@ -265,6 +339,9 @@ func (m *Model) frontSaid(i desk.FrontItem) {
 			ui.Text(func() string {
 				if now().State == "back" {
 					return t.TakenBack
+				}
+				if now().Auto {
+					return dotted(t.Sent, t.Auto, m.ago(now().SaidAt)())
 				}
 				return dotted(t.Sent, m.ago(now().SaidAt)())
 			}).Style(small)

@@ -2,11 +2,13 @@
 // agent that runs commands must not be able to answer strangers on its own.
 import type { Locale } from "../i18n.ts";
 import { hidden } from "../platforms/hidden.ts";
-import { channelOf, frontView } from "../platforms/oncall-front.ts";
+import { channelOf, frontView, setRepo } from "../platforms/oncall-front.ts";
 import { adoptBot, dropBot, whyNot } from "../platforms/telegram/bot-connect.ts";
 import { TOKEN } from "../platforms/telegram/bot.ts";
 import { FrontDesk } from "./desk.ts";
+import { Library } from "./library.ts";
 import { frontTexts } from "./words.ts";
+import { resolve } from "node:path";
 
 export const FRONT_SPEC = { value: [], bool: [] } as const;
 export interface Terminal { own: boolean; secret(ask: string): Promise<string>; sure(ask: string): boolean }
@@ -29,7 +31,7 @@ export async function cmdFront(parsed: { positional: string[]; flags: Map<string
     return;
   }
   const channel = channelOf(d.env, fetchImpl);
-  if (!channel) throw Error(["on", "off", "waiting", "send", "again", "done", "back", "limit", "pause", "resume", "disconnect"].includes(op) ? w.none : w.usage);
+  if (!channel) throw Error(["on", "off", "waiting", "send", "again", "done", "back", "limit", "level", "file", "unfile", "repo", "pause", "resume", "disconnect"].includes(op) ? w.none : w.usage);
   const listed = () => frontView(d).items;
   const one = () => { const i = /^[1-9]\d{0,2}$/.test(rest[0] ?? "") ? listed()[Number(rest[0]) - 1] : undefined; if (!i) throw Error(w.noNumber); return i; };
   const did = (ok: boolean) => { if (!ok) throw Error(w.noNumber); status(); };
@@ -56,6 +58,10 @@ export async function cmdFront(parsed: { positional: string[]; flags: Map<string
     case "done": if (rest.length === 1) return did(d.done(one().id)); break;
     case "back": if (rest.length === 1) return did((await d.takeBack(channel, one().id)) === undefined); break;
     case "limit": if (rest.length === 1 && d.cap(Number(line))) return status(); break;
+    // What strangers may hear, and what goes out without a click, is for the user alone.
+    case "level": mine(); if (d.level(line)) return status(); break;
+    case "file": case "unfile": mine(); if (line === "") break; if (!d.file(resolve(line), op === "file")) throw Error(w.noFile); return status();
+    case "repo": mine(); if (line === "") break; if (!(await setRepo(d, line === "off" ? "" : line, new Library(fetchImpl)))) throw Error(w.noRepo); return status();
     case "pause": case "resume": if (line === "") { d.pause(op === "pause"); return status(); } break;
     case "disconnect": if (line === "") { dropBot(d); console.log(w.gone); return; } break;
   }

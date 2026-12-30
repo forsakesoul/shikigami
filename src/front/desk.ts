@@ -6,6 +6,9 @@ import { outgoing } from "../mark.ts";
 import type { RunTrouble } from "../run-trouble.ts";
 import { acquireLock } from "../store.ts";
 import { platformDir } from "../wake.ts";
+import { everythingPaused } from "../platforms/paused.ts";
+import { delicate } from "./delicate.ts";
+import { FILES, fileTrouble, REPO } from "./library.ts";
 import { ChannelError, type Channel, type Heard, type News, type Why } from "./channel.ts";
 
 export interface Line { id: string; at: number; text: string; kind?: string; beside?: true; /** The desk said it. */ mine?: true }
@@ -20,7 +23,14 @@ export interface Item {
   /** No draft: "quiet": nobody has to answer, "owner": only the user can, "checks": it did not pass, "run" or a trouble of the AI. "send": it did not go out. */
   why?: "quiet" | "owner" | "checks" | "run" | "send" | Exclude<RunTrouble, "failed">;
   said?: { id: string; text: string; at: number };
+  /** What the draft rests on, and whether that is all of it. */
+  from?: { title: string; url?: string }[]; sure?: true;
+  /** It went out without a click, at the level that the user set. */
+  auto?: true;
 }
+/** me: the user sends every one. common: what rests wholly on their material goes out by itself. all: every draft does. */
+export const LEVELS = ["me", "common", "all"] as const;
+export type Level = (typeof LEVELS)[number];
 export interface State {
   account?: string; paused?: true;
   /** Where the channel goes on. Saved together with what came before it. */
@@ -34,6 +44,9 @@ export interface State {
   /** At most so many a day. */
   cap: number;
   told?: { at: number; item: string };
+  level: Level;
+  /** The user's files to answer from, and their public repository on GitHub. */
+  files: string[]; repo?: string;
 }
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -57,7 +70,7 @@ export class FrontDesk {
       // Not to be taken for empty: what waits would be gone.
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    return { ...s, groups: s.groups ?? [], items: s.items ?? [], drafts: s.drafts ?? [], cap: s.cap ?? 100 };
+    return { ...s, groups: s.groups ?? [], items: s.items ?? [], drafts: s.drafts ?? [], cap: s.cap ?? 100, level: s.level ?? "me", files: s.files ?? [] };
   }
   change<T>(fn: (s: State) => T): T {
     mkdirSync(frontDir(this.env), { recursive: true, mode: 0o700 });
@@ -89,7 +102,7 @@ export class FrontDesk {
     if (s.missed && now - s.missed.to > 3 * DAY) s.missed = undefined;
   }
   /** Forgets everything of the account that was there. */
-  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "cap") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [] }); }); }
+  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "cap" && k !== "files" && k !== "repo") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [], level: "me" }); }); }
   /** Begins with this account. Another one's is forgotten; the same one with a new key goes on. */
   begin(account: string): void {
     const who = (x = "") => x.slice(0, x.lastIndexOf(":"));
@@ -98,6 +111,17 @@ export class FrontDesk {
   }
   pause(on: boolean): void { this.change((s) => { s.paused = on || undefined; if (on) for (const i of s.items) i.run = undefined; }); }
   cap(n: number): boolean { if (!(CAPS as readonly number[]).includes(n)) return false; this.change((s) => { s.cap = n; }); return true; }
+  level(to: string): boolean { if (!(LEVELS as readonly string[]).includes(to)) return false; this.change((s) => { s.level = to as Level; }); return true; }
+  file(path: string, on: boolean): boolean {
+    return this.change((s) => {
+      if (!on) { const n = s.files.length; s.files = s.files.filter((x) => x !== path); return s.files.length < n; }
+      if (s.files.includes(path)) return true;
+      if (s.files.length >= FILES || fileTrouble(path)) return false;
+      s.files.push(path);
+      return true;
+    });
+  }
+  repo(to: string): boolean { if (to !== "" && !REPO.test(to)) return false; this.change((s) => { s.repo = to || undefined; }); return true; }
   /** The user wants the desk in this group, or not any more. */
   cover(group: string, on: boolean): boolean {
     return this.change((s) => {
@@ -147,7 +171,7 @@ export class FrontDesk {
     if (same) { // more of the same: one answer for all of it
       same.lines.push(line);
       if (same.lines.length > LINES) { same.lines = same.lines.slice(-LINES); same.more = true; }
-      Object.assign(same, { at: h.at, name: h.name.slice(0, 100), run: undefined, tried: undefined, draft: undefined, why: undefined });
+      Object.assign(same, { at: h.at, name: h.name.slice(0, 100), run: undefined, tried: undefined, draft: undefined, why: undefined, from: undefined, sure: undefined });
       return;
     }
     const told = h.under === undefined ? undefined : s.items.find((i) => i.group === h.group && i.said?.id === h.under);
@@ -172,7 +196,7 @@ export class FrontDesk {
     return this.change((s) => {
       const i = s.items.find((x) => x.id === id);
       if (!i || i.state !== "open" || i.run) return false;
-      Object.assign(i, { tried: undefined, draft: undefined, why: undefined });
+      Object.assign(i, { tried: undefined, draft: undefined, why: undefined, from: undefined, sure: undefined });
       return true;
     });
   }
@@ -180,15 +204,27 @@ export class FrontDesk {
   done(id: string): boolean { return this.change((s) => { const n = s.items.length; s.items = s.items.filter((i) => i.id !== id || i.state === "sending"); return s.items.length < n; }); }
 
   /** The user sends this. The AI's words leave with its mark, where that is on; what they typed is theirs. */
-  async send(channel: Channel, id: string, words: string): Promise<"gone" | "failed" | undefined> {
+  async send(channel: Channel, id: string, words: string): Promise<"gone" | "failed" | undefined> { return this.out(channel, id, words, () => true); }
+  /** Sends a draft without a click, where the level allows that. Looked at anew under the lock: the user may have changed their mind while it was written. */
+  async auto(channel: Channel, id: string): Promise<void> {
+    const i = this.state().items.find((x) => x.id === id);
+    if (i?.draft !== undefined && this.byItself(this.state(), i)) await this.out(channel, id, i.draft, (s, x) => x.draft === i.draft && this.byItself(s, x), true);
+  }
+  byItself(s: State, i: Item): boolean {
+    if (s.level === "me" || s.paused || i.state !== "open" || i.draft === undefined || !s.groups.some((g) => g.id === i.group && g.on) || everythingPaused(this.env)) return false;
+    // Money, codes, accounts and bans are the user's at every level.
+    if (delicate([...i.before, ...i.lines].map((l) => l.text).join("\n") + "\n" + i.draft)) return false;
+    return s.level === "all" || i.sure === true;
+  }
+  private async out(channel: Channel, id: string, words: string, may: (s: State, i: Item) => boolean, auto = false): Promise<"gone" | "failed" | undefined> {
     const text = words.trim(), now = this.now();
     if (text === "" || [...text].length > REPLY_MAX) return "failed";
     // Noted first: after a crash it is not known whether it went out, and it is not sent twice.
     const item = this.change((s) => {
       const i = s.items.find((x) => x.id === id);
-      if (!i || i.state !== "open" || s.account !== channel.account) return undefined;
-      const out = this.marked(i, text);
-      Object.assign(i, { state: "sending", run: undefined, why: undefined, said: { id: "", text: out, at: now } });
+      if (!i || i.state !== "open" || s.account !== channel.account || !may(s, i)) return undefined;
+      const out = this.marked(i, text, !auto);
+      Object.assign(i, { state: "sending", run: undefined, why: undefined, ...(auto ? { auto: true } : {}), said: { id: "", text: out, at: now } });
       return { ...i, out };
     });
     if (!item) return "gone";
@@ -200,11 +236,11 @@ export class FrontDesk {
     } catch (e) {
       const unsure = !(e instanceof ChannelError) || e.why === "unsure";
       // What the user wrote stays in the field.
-      settle((i) => Object.assign(i, unsure ? { state: "unsure" } : { state: "open", said: undefined, draft: i.draft ?? text, tried: i.tried ?? now, why: "send" }));
+      settle((i) => Object.assign(i, unsure ? { state: "unsure" } : { state: "open", said: undefined, auto: undefined, draft: i.draft ?? text, tried: i.tried ?? now, why: "send" }));
       return "failed";
     }
   }
-  marked(i: Item, text: string): string { return i.draft !== undefined && text === i.draft ? outgoing(i.draft, { chat: "front:" + i.group, approved: true }, this.env) : text; }
+  marked(i: Item, text: string, approved = true): string { return i.draft !== undefined && text === i.draft ? outgoing(i.draft, { chat: "front:" + i.group, approved }, this.env) : text; }
   /** Deletes for everybody what went out. */
   async takeBack(channel: Channel, id: string): Promise<"gone" | "failed" | undefined> {
     const i = this.state().items.find((x) => x.id === id);
