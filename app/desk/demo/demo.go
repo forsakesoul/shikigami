@@ -56,7 +56,6 @@ type Service struct {
 	over      map[string]bool // what the user said of a matter in a report
 	n         int
 	begun     bool // the first use, in the scene of it
-	live      bool // Slack tells of messages at once
 	scans     int
 	asked     []string
 }

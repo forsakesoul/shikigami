@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -20,10 +21,31 @@ import (
 type stepped struct {
 	app   desk.App
 	place desk.Place
-	on    bool // it is connected
-	had   bool // it was, and the sign-in ended
-	over  bool // nothing is left to stop
-	went  bool // the user opened a page from here
+	on    bool   // it is connected
+	had   bool   // it was, and the sign-in ended
+	over  bool   // nothing is left to stop
+	went  bool   // the user opened a page from here
+	first string // the step to begin with, where it is another
+}
+
+// connect opens the window for a chat app.
+func (m *Model) connect(app desk.App) {
+	go func() {
+		p, err := m.svc.Where(context.Background(), app)
+		m.post(func() {
+			if err != nil {
+				m.fail(err)
+				return
+			}
+			c := find(m.snap.Peek().Apps, func(c desk.Connection) bool { return c.App == app })
+			m.steps.Set(&stepped{app: app, place: p, on: c.Connected && c.State != "signin", had: c.Connected})
+		})
+	}()
+}
+
+// opens tells whether a step may open this: a page, or the app of Slack.
+func opens(l *desk.Link) bool {
+	return l != nil && (strings.HasPrefix(l.URL, "https://") || l.URL == "slack://open")
 }
 
 // openPage, watchCopy and readCopy are replaced in tests.
@@ -131,6 +153,9 @@ func (m *Model) stepDialog() {
 			})
 			row(func() {
 				cut()
+				if more := j.place.More; more != nil {
+					button(more.Label, nil, plain, func() { m.steps.Set(&stepped{app: j.app, place: j.place, first: more.Next}) })
+				}
 				button(t.Close, nil, primary, shut).Focus()
 			})
 			return
@@ -141,9 +166,13 @@ func (m *Model) stepDialog() {
 			x.Wrong = ""
 			link := ""
 			if x.Link != nil {
-				link = x.Link.URL + x.Link.Label
+				link = x.Link.URL + x.Link.Label + x.Link.Copy
 			}
-			return fmt.Sprintln(x.Next, x.Text, x.QR, x.Ask, link)
+			also := ""
+			if x.Also != nil {
+				also = x.Also.Next + x.Also.Label
+			}
+			return fmt.Sprintln(x.Next, x.Text, x.QR, x.Ask, link, x.Button, also)
 		}, func(string) {
 			x := now.Peek()
 			if x.Next == "" || (x.Next == "scan" && x.QR == "") || x.Next == "wait" {
@@ -156,7 +185,7 @@ func (m *Model) stepDialog() {
 			}
 			ui.Text(x.Text).Style(normal)
 			// The page is what comes first, and the one button until it was opened.
-			linked := x.Link != nil && strings.HasPrefix(x.Link.URL, "https://")
+			linked := opens(x.Link)
 			seen, watched := ui.NewSignal(!linked || len(x.Ask) > 0 && j.went), ui.NewSignal(false)
 			fields := make([]*ui.Signal[string], len(x.Ask))
 			var send func()
@@ -194,6 +223,9 @@ func (m *Model) stepDialog() {
 			visit := func() {
 				j.went = true
 				seen.Set(true)
+				if x.Link.Copy != "" {
+					clip(x.Link.Copy)
+				}
 				watch()
 				openPage(x.Link.URL)
 			}
@@ -241,9 +273,15 @@ func (m *Model) stepDialog() {
 				if j.had {
 					cut()
 				}
+				if also := x.Also; also != nil {
+					button(also.Label, nil, bare, func() { ask(also.Next, "") }).Disabled(busy)
+					ui.Box().Style(s.Grow(1))
+				}
 				no := button(m.T.Cancel, nil, plain, shut)
 				label := t.Agree
 				switch {
+				case x.Button != "":
+					label = x.Button
 				case x.Next == "again":
 					label = t.Again
 				case len(x.Ask) > 0:
@@ -263,7 +301,7 @@ func (m *Model) stepDialog() {
 				})
 			})
 		})
-		ask("start", "")
+		ask(cmp.Or(j.first, "start"), "")
 	})
 	// However it was closed, what was begun for it ends.
 	ui.Watch(m.steps.Get, func(_, was *stepped) {

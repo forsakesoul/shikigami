@@ -137,14 +137,11 @@ type Asked = { question: string; name: string; detail?: string; why?: string };
 type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
 export type { Step };
-/** Connecting a chat app with a key that the user pastes, or step by step. Handed in like the accounts. */
+/** Connecting a chat app, one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. Handed in like the accounts. */
 export interface Joining {
-  /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
-  steps?: true;
-  /** Where the app is made, where it is deleted, and whether messages arrive at once. about: with steps, what is said of it once it is connected. */
-  where(l: Locale): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
-  /** text: what is wrong, or what else to know, for the user. */
-  connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | (string & {}) | undefined, l: Locale): Promise<Step>;
+  /** What is said of it once it is connected, and a step that gets more out of it. */
+  where(l: Locale): { live: boolean; about: string; more?: { label: string; next: string } };
+  connect(key: string, field: string | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
 }
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
@@ -382,10 +379,10 @@ export class AppSession {
     const to = Object.hasOwn(this.deps.join ?? {}, text(m.app)) ? this.deps.join![text(m.app)]! : undefined, l = this.locale ?? detectLang();
     if (!this.withPeople || to === undefined) throw new Refused("unknown");
     await this.allowed();
-    if (m.step === "where") return { ...to.where(l), ...(to.steps ? { steps: true } : {}) };
+    if (m.step === "where") return to.where(l);
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
-    if (m.step === "connect" && to.steps) {
+    if (m.step === "connect") {
       let got: Step;
       try { got = await to.connect(text(m.key, 2_000), text(m.field, 20), l); } catch { throw new Refused("failed"); }
       if (got.done) await this.inTurn(async () => { await this.lookAtApps(); this.changed(); });
@@ -393,7 +390,7 @@ export class AppSession {
     }
     return this.inTurn(async () => {
       let got: object;
-      try { got = m.step === "connect" ? await to.connect(text(m.key, 2_000), m.field === "user" || m.field === "app" || m.field === "wide" ? m.field : undefined, l) : await to.disconnect(l); } catch { throw new Refused("failed"); }
+      try { got = await to.disconnect(l); } catch { throw new Refused("failed"); }
       await this.lookAtApps();
       this.changed();
       return got;

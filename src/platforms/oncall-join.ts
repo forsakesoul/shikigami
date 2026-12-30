@@ -1,11 +1,13 @@
-// Connecting a chat app from the Mac app, where that takes a key that the user pastes. A key comes in here once, on the
-// pipe between the two, and goes nowhere but into its file.
+// Connecting a chat app from the Mac app, step by step. What the user types comes in here once, on the pipe between the
+// two, and goes nowhere but into its file.
 import type { Locale } from "../i18n.ts";
 import type { Joining } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { SlackDesk } from "./oncall-slack.ts";
 import { WhatsappDesk } from "./oncall-whatsapp.ts";
-import { APPS_PAGE, connectSlack, disconnectSlack, hasAppToken, manifestLink, sayProblem, slackAccount } from "./slack/connect.ts";
+import { disconnectSlack, hasAppToken, slackAccount } from "./slack/connect.ts";
+import { signInDeps, SlackSignIn } from "./slack/signin.ts";
+import { signInWords } from "./slack/signin-words.ts";
 import { slackTexts } from "./slack/setup.ts";
 import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
 import { pairing } from "./oncall-whatsapp-pair.ts";
@@ -14,28 +16,27 @@ import { TelegramSignIn, telegramAbout } from "./telegram/connect.ts";
 import { telegramAccount, telegramLogout } from "./telegram/gramjs.ts";
 import { words as telegramWords } from "./telegram/setup.ts";
 
-export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, signIn = new TelegramSignIn(env)): Record<string, Joining> {
+export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, signIn = new TelegramSignIn(env), slackIn?: SlackSignIn): Record<string, Joining> {
   const telegram = () => main.others.find((d): d is TelegramDesk => d instanceof TelegramDesk);
   const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);
   const desk = () => main.others.find((d): d is SlackDesk => d instanceof SlackDesk);
+  const slack = slackIn ?? new SlackSignIn(env, () => desk()?.ready(), signInDeps(env, fetchImpl));
   return {
     slack: {
-      where: () => ({ link: manifestLink(), wide: manifestLink(true), channels: slackAccount(env)?.channels === true, page: APPS_PAGE, live: hasAppToken(env) }),
-      async connect(key: string, field: "user" | "app" | "wide" | undefined, l: Locale) {
-        const r = await connectSlack(key, env, field === "wide" ? "user" : field, fetchImpl, field === "wide");
-        if (!r.ok) return { done: false, text: sayProblem(r, l) };
-        desk()?.ready();
-        return { done: true, live: r.live, text: r.dropped ? slackTexts(l).droppedApp : "" };
+      where: (l) => {
+        const w = signInWords[l], live = hasAppToken(env), channels = slackAccount(env)?.channels === true;
+        return { live, about: w.on(live, channels), ...(!channels ? { more: { label: w.more, next: "wide" } } : !live ? { more: { label: w.faster, next: "start" } } : {}) };
       },
+      connect: (key: string, field: string | undefined, l: Locale) => slack.step(key, field, l),
       async disconnect(l: Locale) {
+        slack.stop();
         try { desk()?.disconnected(); } catch { /* the service stops without a key */ }
         const { revoked } = await disconnectSlack(env, fetchImpl);
         return { done: true, text: revoked ? slackTexts(l).gone : slackTexts(l).kept };
       },
     },
     telegram: {
-      steps: true,
-      where: (l) => ({ link: "", page: "", live: true, about: telegramAbout(l, telegramAccount(env)?.name) }),
+      where: (l) => ({ live: true, about: telegramAbout(l, telegramAccount(env)?.name) }),
       async connect(key: string, field: string | undefined, l: Locale) {
         const r = await signIn.step(key, field, l);
         if (r.done) telegram()?.ready();
@@ -50,8 +51,7 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
       },
     },
     whatsapp: {
-      steps: true,
-      where: (l) => ({ link: "", page: "", live: true, about: whatsappTexts[l].about }),
+      where: (l) => ({ live: true, about: whatsappTexts[l].about }),
       async connect(_key: string, field: string | undefined, l: Locale) {
         const step = await pair.step(field, l);
         if (step.done) whatsapp()?.ready();
