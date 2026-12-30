@@ -15,40 +15,47 @@ import (
 // request shows.
 func (m *Model) Panel(open func(), quit func()) func() {
 	return func() {
-		t, c := m.T, ui.Current()
+		c := ui.Current()
 		c.SetThemes(themes())
 		c.Root().Style(s.Background(s.Transparent))
-		// Opaque: the material of a popover follows the system and not the
-		// look chosen in the app.
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
-			ui.DynamicOn(m.phase.Get, func(p phase) {
-				switch p {
-				case loading:
-					ui.Row().Style(s.Padding(20), s.Gap(10)).Children(func() {
-						ui.Spinner()
-						ui.Text(t.Loading).Style(normal)
-					})
-				case failed:
-					ui.Row().Style(s.Padding(16), s.Gap(12)).Children(func() {
-						glyph(icons.Unplug, toneBad, 36)
-						ui.Text(func() string { return t.Failures[m.fault.Get()].Title }).Style(strong, s.Grow(1))
-						button(t.OpenApp, nil, plain, open)
-					})
-				default:
-					m.panelBody(open)
-				}
-			})
-			ui.Show(func() bool { return m.Glance().Newer != "" }, func() {
-				ui.Box().Style(s.Padding(0, 6, 12, 6), s.NoShrink(true)).Children(m.newer)
-			})
-			line()
-			ui.Row().Style(s.Padding(6, 8), s.NoShrink(true)).Children(func() {
-				button(t.OpenApp, nil, bare, open)
-				ui.Spacer()
-				button(t.Quit, nil, bare, quit)
-			})
-		})
+		ui.DynamicOn(m.spoken.Get, func(string) { m.panel(open, quit) })
 	}
+}
+
+func (m *Model) panel(open func(), quit func()) {
+	t := m.T
+	// Opaque: the material of a popover follows the system and not the
+	// look chosen in the app.
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+		ui.DynamicOn(m.phase.Get, func(p phase) {
+			switch p {
+			case loading:
+				ui.Row().Style(s.Padding(20), s.Gap(10)).Children(func() {
+					ui.Spinner()
+					ui.Text(t.Loading).Style(normal)
+				})
+			case failed:
+				ui.Row().Style(s.Padding(16), s.Gap(12)).Children(func() {
+					glyph(icons.Unplug, toneBad, 36)
+					ui.Text(func() string { return t.Failures[m.fault.Get()].Title }).Style(strong, s.Grow(1))
+					button(t.OpenApp, nil, plain, open)
+				})
+			default:
+				m.panelBody(open)
+			}
+		})
+		ui.Show(func() bool { return m.Glance().Newer != "" }, func() {
+			ui.Box().Style(s.Padding(0, 6, 12, 6), s.NoShrink(true)).Children(m.newer)
+		})
+		line()
+		ui.Row().Style(s.Padding(6, 8), s.NoShrink(true)).Children(func() {
+			button(t.OpenApp, nil, bare, open)
+			ui.Spacer()
+			// The system's menu: one drawn here would not fit the panel.
+			iconButton(icons.Globe, t.Tongue(), func() {}).Menu(m.tongueMenu)
+			button(t.Quit, nil, bare, quit)
+		})
+	})
 }
 
 func (m *Model) panelBody(open func()) {

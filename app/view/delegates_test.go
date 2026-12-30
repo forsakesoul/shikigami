@@ -3,6 +3,8 @@ package view
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
@@ -22,6 +24,8 @@ func TestScopeOf(t *testing.T) {
 // matters take one of their own.
 func TestDelegates(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // it is far down a long page
+	b.settle()
 	if n := b.m.Glance().Asks; n != 3 {
 		t.Errorf("%d requests wait for the user: one is put to somebody else", n)
 	}

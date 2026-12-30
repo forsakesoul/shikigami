@@ -47,6 +47,7 @@ func (a *app) icon() (err error) {
 		items := []*mygo.MenuItem{
 			{Label: label, Disabled: !a.shown.Ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.m.Toggle() }},
 			{Label: a.t.OpenApp, Click: func(*mygo.MenuItem, *mygo.Window) { a.open() }},
+			a.tongues(),
 			mygo.Separator(),
 			{Label: a.t.Quit, Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
 		}

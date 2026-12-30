@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -23,6 +24,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/desk/link"
+	"github.com/leeguooooo/shikigami/app/icons"
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales" // names the bundle, and says mygo's own texts in Spanish
 	"github.com/leeguooooo/shikigami/app/pair"
@@ -119,7 +121,12 @@ func main() {
 		a.m.Appearance.Set(2)
 	}
 	a.m.Language.Set(mygo.App.ChosenLocale())
-	a.m.Choose = mygo.App.SetLocale
+	a.m.Choose = func(tag string) {
+		mygo.App.SetLocale(tag)
+		if a.win != nil {
+			a.menu() // the choice shows there also when the words stay the same
+		}
+	}
 	mygo.App.OnLocaleChanged(func(string) { a.speak() })
 	mygo.App.SetName(t.AppName)
 	if dir, err := os.UserConfigDir(); err == nil {
@@ -286,9 +293,6 @@ func (a *app) speak() {
 	}
 	a.t = t
 	mygo.App.SetName(t.AppName)
-	if a.panel != nil {
-		a.panel.Close()
-	}
 	if a.demo != nil {
 		a.demo.Speak(t.Locale)
 	} else {
@@ -318,15 +322,16 @@ func (a *app) menu() {
 	page := func(label, id, key string) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: key, Click: click(func() { a.m.Go(id); a.open() })}
 	}
-	own := &mygo.MenuItem{Role: mygo.RoleAppMenu}
+	about := []*mygo.MenuItem{{Role: mygo.RoleAbout}}
 	if a.fresh != nil {
-		own = &mygo.MenuItem{Label: t.AppName, Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleAbout}, {Label: t.CheckUpdates, Click: click(func() { a.m.Go("settings"); a.open(); a.fresh.Update() })}, mygo.Separator(),
-			{Role: mygo.RoleServices}, mygo.Separator(),
-			{Role: mygo.RoleHide}, {Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide}, mygo.Separator(),
-			{Role: mygo.RoleQuit},
-		}}
+		about = append(about, &mygo.MenuItem{Label: t.CheckUpdates, Click: click(func() { a.m.Go("settings"); a.open(); a.fresh.Update() })})
 	}
+	own := &mygo.MenuItem{Label: t.AppName, Submenu: append(about, mygo.Separator(),
+		a.tongues(), mygo.Separator(),
+		&mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(),
+		&mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide}, mygo.Separator(),
+		&mygo.MenuItem{Role: mygo.RoleQuit},
+	)}
 	menus := []*mygo.MenuItem{
 		own,
 		{Role: mygo.RoleEditMenu},
@@ -343,6 +348,27 @@ func (a *app) menu() {
 		menus = append(menus, &mygo.MenuItem{Label: t.MenuScenes, Submenu: a.scenes(click)})
 	}
 	mygo.App.SetMenu(mygo.NewMenu(append(menus, &mygo.MenuItem{Role: mygo.RoleWindowMenu})))
+}
+
+// globe marks the choice of the language in the menus of the system.
+var globe = sync.OnceValue(func() *mygo.MenuIcon {
+	i, err := mygo.NewMenuIconSVG(icons.Globe, true)
+	if err != nil {
+		log.Println("menu:", err)
+	}
+	return i
+})
+
+// tongues is the choice of the language, for a menu.
+func (a *app) tongues() *mygo.MenuItem {
+	var all []*mygo.MenuItem
+	for i, x := range a.m.Tongues() {
+		all = append(all, &mygo.MenuItem{Label: x.Name, Type: mygo.MenuItemRadio, Checked: x.On, Click: func(*mygo.MenuItem, *mygo.Window) { a.m.SetLanguage(x.Tag) }})
+		if i == 0 {
+			all = append(all, mygo.Separator())
+		}
+	}
+	return &mygo.MenuItem{Label: a.t.Tongue(), Icon: globe(), Submenu: all}
 }
 
 func (a *app) scenes(click func(func()) func(*mygo.MenuItem, *mygo.Window)) (scenes []*mygo.MenuItem) {

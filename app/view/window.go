@@ -146,6 +146,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
 		m.newer()
 		m.status()
+		ui.Row().Style(s.Padding(0, 10, 10, 10), s.NoShrink(true)).Children(func() { m.tongue() })
 	})
 }
 
@@ -382,6 +383,9 @@ func (m *Model) palette() {
 			add("p10", t.Tools.Title, "", func() { m.Go(pageTools) }, key(ui.Key9))
 		}
 		add("p4", t.Settings, "", func() { m.Go(pageSettings) }, key(ui.KeyComma))
+		for _, x := range m.Tongues() {
+			add("language:"+x.Tag, x.Name, t.Tongue(), func() { m.SetLanguage(x.Tag) })
+		}
 		for _, x := range m.past.Get().Items {
 			add("session:"+x.ID, x.Name, x.Project, func() { m.Do(desk.Action{Do: desk.Open, ID: x.ID, Name: x.Name}) })
 		}
