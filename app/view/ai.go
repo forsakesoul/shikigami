@@ -127,7 +127,8 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 		ui.Show(func() bool { return p.Get().id == "" }, func() {
 			ui.Text(t.None).Style(strong)
 			ui.Text(t.NoneSub).Style(small)
-			ui.Row().Children(func() {
+			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+				m.aiSignIns()
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
 			})
 		})

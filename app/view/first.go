@@ -79,7 +79,7 @@ func (m *Model) welcome(why desk.Fault) {
 }
 
 // steps are those of the first use, in the service's words.
-var steps = []string{"app", "ai", "chats", "done"}
+var steps = []string{"extras", "app", "ai", "chats", "done"}
 
 func (m *Model) step(to string) func() {
 	return func() { m.Do(desk.Action{Do: desk.GoToStep, Text: to}) }
@@ -90,11 +90,30 @@ func (m *Model) step(to string) func() {
 func (m *Model) firstUse(at string) {
 	t := m.T.First
 	body, foot := m.stepApp, func() {
-		button(t.Later, nil, bare, m.step(""))
+		if ui.Untrack(m.hasExtras) {
+			button(t.Back, nil, bare, m.step("extras"))
+		} else {
+			button(t.Later, nil, bare, m.step(""))
+		}
 		ui.Spacer()
 		button(t.Next, nil, primary, m.step("ai")).Disabled(func() bool { x := m.snap.Get(); return x.NoApp() })
 	}
 	switch at {
+	case "extras":
+		on := newTicks()
+		m.lookExtras()
+		body = func() { m.stepExtras(on) }
+		foot = func() {
+			button(t.Later, nil, bare, m.step(""))
+			ui.Spacer()
+			next := func() string {
+				if !m.more().Busy && m.left(on) != "" {
+					return t.Skip
+				}
+				return t.Next
+			}
+			button(next, nil, plain, m.step("app")).Disabled(m.locked)
+		}
 	case "ai":
 		pick := m.newPick()
 		body = func() { m.stepAI(pick) }
@@ -135,16 +154,22 @@ func (m *Model) firstUse(at string) {
 	}, foot)
 }
 
+// hasExtras tells whether there is a step for what is recommended.
+func (m *Model) hasExtras() bool { return len(m.more().Items) > 0 }
+
 // path shows which of the steps are behind.
 func (m *Model) path(at string) {
-	now := 0
+	steps, names, now := steps, m.T.First.Steps[:], 0
+	if at != "extras" && !ui.Untrack(m.hasExtras) {
+		steps, names = steps[1:], names[1:]
+	}
 	for i, x := range steps {
 		if x == at {
 			now = i
 		}
 	}
 	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
-		for i, name := range m.T.First.Steps {
+		for i, name := range names {
 			look, words := toneQuiet, s.Palette.TextMuted
 			if i == now {
 				look, words = toneAccent, s.Palette.Text

@@ -55,7 +55,8 @@ import { larkSetup } from "./lark-setup.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
-import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, type FoundAi } from "../../ai.ts";
+import { Recommended } from "../../recommended.ts";
+import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
 import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
@@ -83,7 +84,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -178,6 +179,8 @@ export interface Deps {
   tools?: Toolbox;
   /** The AIs on this computer. */
   ais?: () => FoundAi[];
+  /** What is recommended with Shikigami: src/recommended.ts. */
+  extras?: Pick<Recommended, "look" | "view" | "install">;
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -233,7 +236,7 @@ export class AppSession {
       return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) } };
     });
   }
-  /** Where somebody who started in the app stands: "app", "ai", "chats", "done", or "" for everybody else. */
+  /** Where somebody who started in the app stands: "extras" (what is recommended with Shikigami), "app", "ai", "chats", "done", or "" for everybody else. */
   first(): string { return this.desk.get<string>("first-use") ?? ""; }
   /** Sets the service up from the app, where it never was. What is set up already is left as it is. */
   private async begin(): Promise<undefined> {
@@ -241,13 +244,15 @@ export class AppSession {
     await (this.deps.prepare ?? (async () => { await this.deps.run(...(selfCommand() as [string, ...string[]]), "lark", "oncall", "prepare"); }))();
     if (!this.desk.isSetUp()) throw new Refused("failed", "On-call could not be set up");
     this.desk.set("begun", this.deps.now());
-    this.desk.set("first-use", "app");
+    // An app from before it had that step shows the chat apps for it.
+    this.deps.extras?.look(this.lang());
+    this.desk.set("first-use", this.deps.extras?.view(this.lang()).items.length ? "extras" : "app");
     await this.lookAtApps();
     this.changed();
     return undefined;
   }
   private step(to: string): undefined {
-    if (!this.first() || !["app", "ai", "chats", "done", ""].includes(to)) throw new Refused("gone");
+    if (!this.first() || !["extras", "app", "ai", "chats", "done", ""].includes(to)) throw new Refused("gone");
     this.desk.set("first-use", to || null);
     this.changed();
     return undefined;
@@ -508,6 +513,13 @@ export class AppSession {
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
+      if (verb === "ai-login") return this.signInToAi(wish.id);
+      if (verb.startsWith("rc-")) {
+        if (!this.deps.extras || !this.withPeople) throw new Refused("unknown");
+        if (verb === "rc-look") this.deps.extras.look(this.lang());
+        else if (!this.deps.extras.install(text(a.text).split(" "))) throw new Refused("gone");
+        return undefined;
+      }
       if (verb === "vo-set" || verb === "vo-off") return this.useVoice(verb === "vo-set" ? wish.id : null);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
@@ -526,6 +538,15 @@ export class AppSession {
       const { parts, name, detail } = this.parts(wish);
       return this.carryOut(parts, name, detail);
     });
+  }
+  private lang(): Locale { return this.locale ?? localeOf(this.desk.get("locale")); }
+  /** The program asks in Terminal and the browser; nothing of the account passes through here. */
+  private async signInToAi(id: string): Promise<undefined> {
+    const quoted = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
+    const args = ({ codex: ["login"], claude: ["auth", "login"] } as Record<string, string[]>)[id], bin = args && programOf(id as "codex" | "claude", process.env);
+    if (!args || !bin) throw new Refused("gone");
+    if ((await this.inTerminal("ai-login.command", "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + [bin, ...args].map(quoted).join(" ") + "\n")) === null) throw new Refused("failed");
+    return undefined;
   }
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
@@ -1121,7 +1142,7 @@ export class AppSession {
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
-      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}),
+      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
@@ -1176,8 +1197,9 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const sys = systemDeps();
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
+  const extras = trying ? undefined : new Recommended();
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(join && !trying ? { join: join(desk) } : {}),
+    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), ...(join && !trying ? { join: join(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
@@ -1196,6 +1218,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   };
   s.changed = push;
   if (box) box.changed = push;
+  if (extras) extras.changed = push;
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line.trim() === "") return;

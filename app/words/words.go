@@ -53,6 +53,7 @@ type Text struct {
 	Update   Update
 	Apps     Apps
 	First    First
+	Extras   Extras
 	Douyin   Site
 	WeCom    WeCom
 	Net      Net

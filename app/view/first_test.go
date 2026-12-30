@@ -23,6 +23,9 @@ func TestFirstUse(t *testing.T) {
 	b.has(w.Title, w.ServiceHere, w.Quiet)
 	b.click(w.Start)
 	b.settle()
+	b.has(b.m.T.Extras.Title, b.m.T.Extras.Size(55))
+	b.click(w.Skip)
+	b.settle()
 	b.has(w.Which, w.Browser)
 	next := func() { b.click(w.Next); b.settle() }
 	next()
@@ -57,6 +60,8 @@ func TestWeChatRisk(t *testing.T) {
 	b := open(t, demo.Fresh, pageHome)
 	w := b.m.T.First
 	b.click(w.Start)
+	b.settle()
+	b.click(w.Skip)
 	b.settle()
 	if b.tt.HasText(w.Risk) {
 		t.Error("told without being asked")
@@ -153,6 +158,14 @@ func TestFirstShots(t *testing.T) {
 			b.m.fault.Set(desk.NotSetUp)
 			b.settle()
 			b.click(w.Start)
+			draw("0-extras")
+			b.d.Extra("lark-cli", "failed", "download", 0)
+			b.d.Extra("rex", "works", "", 42)
+			draw("0-extras-works")
+			b.d.Extra("rex", "here", "", 0)
+			b.d.Extra("lark-cli", "here", "", 0)
+			b.settle()
+			b.click(w.Next)
 			draw("1-app")
 			b.click(w.Install + " " + b.m.T.Net.Apps["lark"])
 			draw("2-connected")

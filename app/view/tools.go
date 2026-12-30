@@ -63,6 +63,7 @@ func (m *Model) toolbox() {
 	column(t.Title, nil)
 	sheet(func() {
 		m.toolTrouble("")
+		m.restExtras()
 		ui.DynamicOn(func() int { return len(m.box().Items) }, func(n int) {
 			if n == 0 {
 				ui.DynamicOn(func() bool { x := m.box().Trouble; return x != nil && x.What == "list" }, func(bad bool) {
