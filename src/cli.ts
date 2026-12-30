@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { chatPlatform, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { chatPlatform, onCallDoctor, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -147,7 +147,12 @@ async function main() {
   process.umask(0o077);
   const home = process.env.SHIKIGAMI_HOME ?? join(homedir(), ".shikigami");
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  if (!existsSync(join(home, "config.json"))) throw Error(text[detectLang()].none);
+  if (!existsSync(join(home, "config.json"))) {
+    // Without the task worker the question is why on-call does not answer.
+    if (cmd !== "doctor") throw Error(text[detectLang()].none);
+    if (!(await onCallDoctor(detectLang()))) process.exitCode = 2;
+    return;
+  }
   const cfg = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   const needsRouting = ["doctor", "serve", "once"].includes(cmd);
   if (needsRouting && cfg.projectRules)
