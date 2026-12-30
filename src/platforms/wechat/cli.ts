@@ -1,7 +1,7 @@
 // `shikigami wechat …`: message wake for WeChat on the shared command layer (src/wake-cli.ts).
 import { APPS, detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
-import { apartIn, isMarked, noMark, outgoing, unsureWho } from "../../mark.ts";
+import { apartIn, isMarked, outgoing, unsureWho, wentBare } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { cliRunner } from "../run.ts";
@@ -97,8 +97,8 @@ export async function send(base: CliRun, kind: "send" | "reply", said: string[],
     args = args.map((a, i) => (i !== given.at ? a : a.startsWith("--text=") ? "--text=" + t!.text : t!.text));
   } else if (args.some((a) => /^--(?:image|file)(?:=|$)/.test(a))) {
     const differs = apartIn("wechat", (k) => k.endsWith("@chatroom")).any, id = differs ? (await resolved(run, args.filter((a) => a !== "--dry-run"))).chat : undefined, here = id === undefined ? undefined : joinChat(account, id);
-    const no = differs && here === undefined ? unsureWho[lang]("--wxid <id>") : isMarked({ chat: here, person: here === undefined || here.endsWith("@chatroom") ? undefined : "wechat:" + here }) ? noMark[lang] : undefined;
-    if (no !== undefined) { console.error("shikigami wechat: " + no); process.exitCode = 4; return null; }
+    // WeChat takes no text with a picture or a file.
+    if (isMarked({ chat: here, person: here === undefined || here.endsWith("@chatroom") ? undefined : "wechat:" + here })) console.error("shikigami wechat: " + wentBare[lang]);
   }
   const started = Math.floor(Date.now() / 1000) - 5;
   const result = await run(["send", ...args, "--json"]);

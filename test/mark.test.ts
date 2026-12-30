@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked, wayToWrite } from "../src/mark.ts";
+import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked, wayToWrite, wentBare } from "../src/mark.ts";
 import { handoverPrompt } from "../src/platforms/lark/oncall-session.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { guidance } from "../src/platforms/lark/party/party.ts";
@@ -274,27 +274,27 @@ test("a chat's drafts and sessions are told which of the two ways holds there", 
   for (const [app, chat] of [["lark", DIRECT], ["wechat", "1@chatroom"], ["slack", "D1"]] as const) for (const lang of ["zh", "en"] as const)
     expect(handoverPrompt(chat, "A", lang, "shikigami", app, false, undefined, "", "", wayToWrite(true, lang === "zh"))).toContain(wayToWrite(true, lang === "zh"));
 });
-test("what cannot carry the mark is not sent where it is wanted", async () => {
+test("where the mark is wanted, what could have text with it is not sent alone, and what cannot goes out with a word to the session", async () => {
   const quiet = [console.error, process.stdout.write] as const, LAB = "12345678@chatroom";
-  let sent = 0;
+  let sent = 0, said = "";
   const run = async (args: readonly string[]) => {
     if (args.includes("--dry-run")) return { code: 0, stdout: JSON.stringify({ resolved_wxid: LAB }), stderr: "" };
-    if (args.includes("--image")) sent++;
+    if (args.includes("--media-id") || args.includes("--file") || args.includes("--image")) sent++;
     return { code: 1, stdout: "{}", stderr: "" };
   };
   const go = async (f: () => Promise<unknown>) => {
-    sent = 0; process.exitCode = 0; console.error = () => {}; process.stdout.write = () => true;
+    sent = 0; said = ""; process.exitCode = 0; console.error = (x: string) => { said += x; }; process.stdout.write = () => true;
     try { await f(); } finally { [console.error, process.stdout.write] = quiet; }
-    return [sent, process.exitCode === 4];
+    return [sent, process.exitCode === 4, said.includes(wentBare.zh)];
   };
-  const dingtalk = () => go(() => dingtalkSend(run, "send", ["--group", "cid", "--image", "a.png"], "zh", env)), wechat = () => go(() => wechatSend(run, "send", ["--image", "a.png", "--recipient", "联调群"], "zh"));
-  expect([await dingtalk(), await wechat()]).toEqual([[1, false], [1, false]]);
+  const dingtalk = (...what: string[]) => go(() => dingtalkSend(run, "send", ["--group", "cid", ...what], "zh", env)), PIC = ["--media-id", "m1"], DOC = ["--file", "a.pdf"], wechat = () => go(() => wechatSend(run, "send", ["--image", "a.png", "--recipient", "联调群"], "zh"));
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[1, false, false], [1, false, false], [1, false, false]]);
   setMark("chats", [LAB], true, env);
-  expect(await wechat()).toEqual([0, true]);
+  expect(await wechat()).toEqual([1, false, true]);
   setMark("all", [], true, env);
-  expect([await dingtalk(), await wechat()]).toEqual([[0, true], [0, true]]);
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[0, true, false], [1, false, true], [1, false, true]]);
   setMark("chats", [LAB], false, env);
-  expect(await wechat()).toEqual([1, false]);
+  expect(await wechat()).toEqual([1, false, false]);
 });
 
 test("a note to oneself changes it, and says what", () => {

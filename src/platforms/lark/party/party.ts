@@ -332,7 +332,7 @@ export interface PartyNoteText {
   quiet?: string;
   /** Before a reply that was written in a topic. */
   topic?: (about: string) => string;
-  /** Replaces the words in `only` that say there is no AI marker, where the user wants one. */
+  /** Replaces the sentence in `only` on writing as the user, where the user wants one. */
   unmarked?: string;
   marked?: string;
   /** Header for messages that were kept for a while. */

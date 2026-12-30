@@ -62,7 +62,7 @@ import { lastWord, unpause } from "./unpause.ts";
 import { History } from "../../sessions/history.ts";
 import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
-import { noMark } from "../../mark.ts";
+import { noMark, wentBare } from "../../mark.ts";
 import { larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
@@ -576,7 +576,12 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
     const out = larkArgs(args, await recipientOf(run, { chat: at("--chat-id"), user: at("--user-id"), message: at("--message-id") }, env), env);
-    if (out.bare) { console.error("shikigami lark: " + noMark[lang]); process.exitCode = 4; return; }
+    if (out.bare) {
+      // Pictures and files go into a post with text. A voice message and a shared chat or contact stand alone.
+      const alone = at("--audio") !== undefined || /^(?:audio|sticker|share_chat|share_user)$/.test(at("--msg-type") ?? "");
+      console.error("shikigami lark: " + (alone ? wentBare : noMark)[lang]);
+      if (!alone) { process.exitCode = 4; return; }
+    }
     args = out.args;
   }
   const command = sub === "send" ? "+messages-send" : "+messages-reply";
