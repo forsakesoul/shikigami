@@ -26,6 +26,7 @@ export type Config = {
   /** Absolute path of dws, the DingTalk Workspace CLI (platform "dingtalk"). */
   dws?: string;
   worker?: string;
+  attendVia?: "here" | "rex";
   host?: string;
   executor?: string;
   evidence?: string;

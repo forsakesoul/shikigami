@@ -67,7 +67,7 @@ You start investigating a login failure before leaving for the evening. Later, y
 | When | What you do | What stays in place |
 | --- | --- | --- |
 | Before leaving | Confirm a query in a task comment | The task, project and scope of your approval |
-| During a run | Find its ID with `runs` and open Rex with `attend` | The same process, run ID and working directory |
+| During a run | Use `runs --active`, then `attend` in Rex or `attend --here` in a terminal | The same process, run ID and working directory |
 | When stepping away | Detach with `background` | The worker continues running |
 | When returning | Review the result and any pending decisions | Evidence and prior results for a follow-up turn |
 
@@ -78,6 +78,8 @@ shikigami background "$RUN_ID"
 ```
 
 Set `RUN_ID` to the ID of an active run. The Rex console supports pause, continue, detach and cancel. Host permission prompts still require your attention.
+
+Use the [Orca sidebar](../integrations/orca/) or run `shikigami attend "$RUN_ID" --here` in any local terminal with the updated worker. Type `pause`, `continue` or `detach`. Taking over replaces the previous console. Detaching clears a pause and keeps the task running. Set `"attendVia": "here"` in the controller config to make this the default for CLI calls. Use `--rex` to override it. To start tasks without opening Rex, set `"via": "headless"` in the worker settings.
 
 ## Architecture
 

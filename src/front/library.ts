@@ -4,7 +4,8 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute } from "node:path";
 
 /** m: from the user's files. d: a document of the repository. i: an issue, which strangers wrote. */
-export interface Source { id: string; kind: "m" | "d" | "i"; title: string; text: string; url?: string }
+/** m, d: the owner's own. i: issues of strangers. a: what the owner answered here before. r: what this person reported. */
+export interface Source { id: string; kind: "m" | "d" | "i" | "a" | "r"; title: string; text: string; url?: string }
 export const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
 export const FILES = 5, FILE_MAX = 100_000;
 const SECTION = 6_000, SECTIONS = 80, DOC = 20_000, DOCS = 60, HOUR = 60 * 60_000, CALL_MS = 15_000;

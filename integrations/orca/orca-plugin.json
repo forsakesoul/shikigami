@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "id": "shikigami",
+  "name": "Shikigami",
+  "version": "0.1.0",
+  "description": "Follow an active Shikigami run, pause or continue it, and detach without stopping the task.",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "shikigami",
+        "title": "Shikigami",
+        "icon": "activity",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  },
+  "capabilities": []
+}

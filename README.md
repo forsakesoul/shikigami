@@ -60,7 +60,7 @@ Mail and Douyin are something else, not chats it answers for you. With [mail-use
 - **Steps aside when you speak.** Write in a chat yourself and it keeps quiet there until five minutes after your last message. Pause the chat to keep it to yourself.
 - **Asks when you have to decide.** Requests from your sessions, such as a release, wait in one list for your yes or no. When it is unsure about a chat, it pauses that chat until you look.
 - **Carries on with your work.** When a colleague answers in a group, the Claude Code or Codex session that asked wakes up and continues with its context.
-- **Runs on your own computer.** It brings no model of its own: replies and code are written by the AI tools you have.
+- **Runs on your own computer, on your own accounts.** It reads and writes only what your own signed-in accounts can see. It brings no model of its own: replies and code are written by the AI tools you have.
 
 If a teammate writes “Login is returning 500 again” at 2 a.m. and the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
 
