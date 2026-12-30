@@ -175,7 +175,7 @@ export function larkChildEnv(bin: string, env: NodeJS.ProcessEnv): NodeJS.Proces
   return { ...env, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter) };
 }
 
-/** The program that does the work, behind the scripts that may stand in front of it: lark-cli-ext's shim and npm's node
+/** The program that does the work, behind the scripts that may stand in front of it: lark-use's shim and npm's node
  * script. Each of them starts one more process, and on-call reads every few seconds. A plain send keeps the way through
  * the shim, which resends to external groups. */
 export function larkCliDirect(bin: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
@@ -188,6 +188,7 @@ export function larkCliDirect(bin: string, args: readonly string[], env: NodeJS.
     return script.endsWith(join("@larksuite", "cli", "scripts", "run.js")) && existsSync(native) ? native : real;
   } catch { return bin; }
 }
+/** lark-use was lark-cli-ext; its shim keeps the old mark. */
 function isShim(path: string): boolean {
   const fd = openSync(path, "r"), head = Buffer.alloc(256);
   try { return head.toString("utf8", 0, readSync(fd, head)).includes("# lark-cli-ext shim"); } finally { closeSync(fd); }
@@ -227,14 +228,15 @@ export function isExternalChatError(json: LarkJson): boolean {
   return json.ok === false && json.error.code !== undefined && EXTERNAL_CHAT_CODES.has(json.error.code);
 }
 
-/** lark-cli-ext (the external-send plugin) path: $OCS_LARK_EXT, else PATH, else the usual install dirs. */
+/** lark-use (the external-send plugin) path: $OCS_LARK_EXT, else PATH, else the usual install dirs. Before 0.6.0 it
+ * was called lark-cli-ext: that name is taken only where no lark-use is found. */
 export function larkExtPath(env: NodeJS.ProcessEnv = process.env): string | null {
   const explicit = env.OCS_LARK_EXT;
   if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) && (process.platform !== "win32" || /\.exe$/i.test(explicit)) ? explicit : null;
   const dirs = [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
-  for (const dir of dirs) {
+  for (const name of ["lark-use", "lark-cli-ext"]) for (const dir of dirs) {
     if (dir === "") continue;
-    const candidate = join(dir, process.platform==="win32"?"lark-cli-ext.exe":"lark-cli-ext");
+    const candidate = join(dir, process.platform === "win32" ? name + ".exe" : name);
     if (existsSync(candidate)) return candidate;
   }
   return null;

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { chmodSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { larkCliDirect, type LarkMessage } from "../src/platforms/lark/chat.ts";
+import { larkCliDirect, larkExtPath, type LarkMessage } from "../src/platforms/lark/chat.ts";
 import { partyNoteText } from "../src/platforms/lark/party/cli.ts";
 import { joinParty, pollParty } from "../src/platforms/lark/party/party.ts";
 import { publish } from "../src/platforms/lark/routing.ts";
@@ -26,6 +26,18 @@ test("past the shim and npm's script for everything but a send", () => {
   expect(larkCliDirect(shim, SEND, env)).toBe(shim);
   expect(larkCliDirect(native, READ, env)).toBe(native);
   expect(larkCliDirect(join(dir, "missing"), READ, env)).toBe(join(dir, "missing"));
+});
+
+test("lark-use is found under its new name first, and under the old one where that is all there is", () => {
+  const dir = realpathSync(tempDir("ext-")), a = join(dir, "a"), b = join(dir, "b"), env = { PATH: a + ":" + b };
+  for (const d of [a, b]) mkdirSync(d);
+  script(join(a, "lark-cli-ext"), "old");
+  // In its own process: the usual install dirs under this computer's home must not answer.
+  const alone = Bun.spawnSync([process.execPath, "-e", "import { larkExtPath } from " + JSON.stringify(join(import.meta.dir, "../src/platforms/lark/chat.ts")) + "; console.log(larkExtPath())"], { env: { HOME: dir, PATH: env.PATH } });
+  expect(alone.stdout.toString().trim()).toBe(join(a, "lark-cli-ext"));
+  script(join(b, "lark-use"), "new");
+  expect(larkExtPath(env)).toBe(join(b, "lark-use"));
+  expect(larkExtPath({ ...env, OCS_LARK_EXT: join(a, "lark-cli-ext") })).toBe(join(a, "lark-cli-ext"));
 });
 
 test("a group that the user paused is read once a minute, and at once when it goes on", async () => {

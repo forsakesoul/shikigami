@@ -2,7 +2,7 @@
 //
 // Agents send under the owner's account, so Lark itself cannot tell them from typed ones. Every send through
 // larkCliRunner lands here, whatever command made it. No text is kept: the id when Lark gave one, and a hash of
-// the text for sends whose answer has no usable id (lark-cli-ext) or was lost.
+// the text for sends whose answer has no usable id (lark-use) or was lost.
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string
   } catch { /* the message is out either way */ }
 }
 
-/** The text a lark-cli / lark-cli-ext call sends; undefined when the call sends nothing. */
+/** The text a lark-cli / lark-use call sends; undefined when the call sends nothing. */
 export function sendingText(args: readonly string[]): string | undefined {
   const im = args[0] === "im" && (args[1] === "+messages-send" || args[1] === "+messages-reply");
   if ((!im && args[0] !== "send-chat" && args[0] !== "send-person") || args.includes("--dry-run")) return undefined;

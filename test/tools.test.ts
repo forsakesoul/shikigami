@@ -166,7 +166,7 @@ const kept = (over: object, env: Record<string, string>) => {
   const run = async (args: readonly string[]) => {
     calls.push([...args]);
     if (args.includes("--members")) state.members = args[1] === "enable";
-    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "auto" ? state : { clis: [{ name: "mail-use" }, { name: "shikigami" }] }) };
+    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "auto" ? state : { clis: [{ name: "mail-use" }, { name: "shikigami" }, { name: "lark-use" }, { name: "lark-cli-ext" }] }) };
   };
   return { calls, state, go: (at = 1e12) => keepTools(env, { use: () => run, now: () => at }) };
 };
