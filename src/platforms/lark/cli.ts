@@ -65,10 +65,12 @@ import { History } from "../../sessions/history.ts";
 import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
 import { noMark, wentBare } from "../../mark.ts";
-import { larkArgs, recipientOf, unmark } from "./mark.ts";
+import { chatMark, larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
 import { taskSession } from "../../sessions/task.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
+import { mayBeLong, tooLong, usualTexts } from "../length.ts";
+import { recentTexts } from "./party/check.ts";
 import { briefing, flagOf, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
@@ -589,6 +591,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // Asking others for something, or giving them work, needs a reason first, as in a group (party/cli.ts).
     const requests = as === "user" && !parsed.flags.has("anyway") && (flag("need")?.trim().length ?? 0) < 8 ? requestHits(draft ?? "") : [];
     if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
+    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "") ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
+    if (long !== undefined) { console.error("shikigami lark: " + long); process.exitCode = 4; return; }
   }
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
@@ -621,6 +625,17 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
   if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
+}
+
+/** Far longer than what is usual in the chat it goes to, where nothing says that an AI writes. */
+export async function overLong(text: string, args: readonly string[], known: string | undefined, run: LarkRun, env: NodeJS.ProcessEnv, lang: Locale): Promise<string | undefined> {
+  const user = flagOf(args, "--user-id"), chat = known ?? (await targetOf(readState(env), args, run, Date.now(), true)).chat;
+  if (chat === undefined) return undefined; // never wrote with them
+  const me = (await selfIds(run)).user, person = user ?? (await recipientOf(run, { chat }, env)).person;
+  // Groups marked earlier with `party label` are not in the marks that all apps share.
+  if (me === undefined || chatMark(chat, env) === true) return undefined;
+  const { own, others } = await recentTexts(run, chat, me);
+  return tooLong({ env, app: "lark", chat, person, text, lang, own: usualTexts(own, [me], env).own, others });
 }
 
 /** Does a direct message propose a way to meet that does not fit where the other side works, call them what the user only calls them to others, send them to somebody who left, or disturb somebody on leave? Looks something up only when it might. */

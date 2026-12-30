@@ -27,9 +27,12 @@ export function sameWords(body: string, own: readonly string[]): boolean {
 }
 
 const size = (text: string) => [...text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim()].length;
+const floor = (text: string) => (/\p{Script=Han}/u.test(text) ? 60 : 160);
+/** Below this nobody has to look what is usual. */
+export const mayBeLong = (body: string): boolean => size(body) > floor(body);
 /** Several times longer than what people write in this group (#47)? Needs a few messages to compare with. */
 export function outOfScale(body: string, others: readonly string[]): { chars: number; usual: number } | null {
   if (others.length < 5) return null;
   const sizes = others.map(size).sort((a, b) => a - b), usual = sizes[Math.floor(sizes.length / 2)]!, chars = size(body);
-  return chars > Math.max(/\p{Script=Han}/u.test(body) ? 60 : 160, 4 * usual) ? { chars, usual } : null;
+  return chars > Math.max(floor(body), 4 * usual) ? { chars, usual } : null;
 }
