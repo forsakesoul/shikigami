@@ -96,6 +96,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	m.choosing()
 	m.pairing()
 	m.joinDialog()
+	m.stepDialog()
 	m.palette()
 }
 
