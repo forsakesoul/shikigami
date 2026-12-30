@@ -4,7 +4,6 @@
 
 - **How to reply**, in the "…" menu of a chat, on a phone too: with or without the AI mark there, and how many messages an hour go out at most.
 - **Three levels** in the same place. Careful: you see every message first, in the list of who waits, and it goes out when you press Send. Normal is as before. Small talk, for groups that on-call answers: it also joins in now and then, up to 20 messages an hour, and goes on two minutes after you wrote.
-- **Windows:** Codex can write the drafts. `shikigami open` with the name of a covered chat opens a session for it, without Rex.
 
 ## 0.31.0
 

@@ -42,14 +42,14 @@ const words: Record<Locale, {
 type Line = { mark: "✓" | "✗" | "·"; text: string; /** A command. */ run?: string; /** What to do where there is none. */ how?: string };
 export interface Seen { running: boolean; apps: readonly ({ app: string; connected: boolean; unclear?: boolean } & Standing)[]; ais: readonly FoundAi[]; now?: number; os?: string }
 
-function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv): Line {
+function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv, windows: boolean): Line {
   const w = words[l], id = choiceOf(env)?.id ?? firstOf(ais)?.id ?? ais[0]?.id, ai = ais.find((x) => x.id === id);
   if (id === undefined) return { mark: "✗", text: w.noAi, how: w.getAi };
   const line = (why: string, more: Partial<Line>): Line => ({ mark: "✗", text: w.ai(AI_NAME[id]) + (l === "zh" ? "，" : ", ") + why, ...more });
   if (ai?.ready) return { mark: "✓", text: w.ai(AI_NAME[id]) };
   if (SERVED[id]) return line(w.asleep, {});
   if (!ai) return line(w.gone, { how: w.getAi });
-  return ai.why === "key" ? line(w.key, {}) : line(w.aiSignin, { run: ai.why === "keychain" ? OWN_CODEX : AI_SIGN_IN[id] });
+  return ai.why === "key" ? line(w.key, {}) : line(w.aiSignin, { run: windows && id === "codex" ? "shikigami oncall prepare" /* opens a window to sign in */ : ai.why === "keychain" ? OWN_CODEX : AI_SIGN_IN[id] });
 }
 
 /** What was found, for the user to read or to paste, and whether on-call can answer. */
@@ -74,7 +74,7 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
     out.push(state ? { mark: "·", text: name + w.ready + sep + state.is, run: state.run } : { mark: "✓", text: name + w.ready });
   }
   const none = desks.length === 0 && !seen.apps.some((a) => a.connected || a.state === "ready");
-  out.push(aiLine(seen.ais, l, env));
+  out.push(aiLine(seen.ais, l, env, (seen.os ?? process.platform).startsWith("win32")));
   // Only while the chat still waits for the user: what went well since then is no trouble any more.
   const stuck = [main, ...main.others].flatMap((d) => d.rooms()).filter((r) => r.status === "review" && now - r.at < DAY).sort((a, b) => b.at - a.at)[0];
   const why = troubleIn({ trouble: stuck?.why });

@@ -64,6 +64,7 @@ test("the AI: none, not signed in, out of reach in the keychain", () => {
   expect(look({ ais: [] }).text).toContain("Install Claude Code or Codex");
   expect(look({ ais: [{ id: "claude", name: "Claude Code", ready: false, why: "signin" }] })).toMatchObject({ ok: false, text: expect.stringContaining("Run: claude auth login") });
   expect(look({ ais: [{ ...codex, ready: false, why: "keychain" }] }).text).toContain("/oncall/codex\" codex login");
+  expect(look({ ais: [{ ...codex, ready: false, why: "keychain" }], os: "win32 x64" }).text).toContain("shikigami oncall prepare");
 });
 
 test("the allowance ran out: said while the chat waits, and not for a day-old one", () => {
