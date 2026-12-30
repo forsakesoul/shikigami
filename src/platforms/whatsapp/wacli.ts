@@ -1,7 +1,7 @@
 // Running wacli (github.com/openclaw/wacli, MIT), which signs in to WhatsApp as one of the user's linked devices, and
 // reading its JSON. Shikigami has a store of its own: an account that the user set up for wacli is never looked at.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { cliRunner } from "../run.ts";
@@ -39,8 +39,9 @@ export function wacliPath(env: Env = process.env): string | null {
   const dirs = [ownDir(env), ...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
   return dirs.filter((d) => d !== "").map((d) => join(d, programName())).find((p) => existsSync(p)) ?? null;
 }
-/** Nobody has linked WhatsApp here yet: the store is made by the first sign-in. */
-export const linkedOnce = (env: Env = process.env): boolean => existsSync(join(storeDir(env), "session.db"));
+const mark = (env: Env): string => join(storeDir(env), "shikigami-linked");
+/** The account was linked here: wacli said so. Its session.db alone says nothing, it is there as soon as a code is shown. */
+export const linkedOnce = (env: Env = process.env): boolean => existsSync(mark(env));
 
 /** None of the user's own settings for wacli: another store, account or webhook must not get in here. */
 export function childEnv(bin: string, env: Env): Env {
@@ -86,6 +87,14 @@ export function parseWacli(r: CliResult): ChatResult<unknown> {
 
 /** The linked account, such as 15550100001@s.whatsapp.net; null: nobody is linked. */
 export async function linked(run: CliRun): Promise<ChatResult<string | null>> { return account(parseWacli(await run(["auth", "status"]))); }
+/** Asks wacli itself, and notes a yes for linkedOnce. undefined: no clear answer. */
+export async function isLinked(bin: string | null, env: Env, run = bin === null ? undefined : wacliRunner(bin, env)): Promise<boolean | undefined> {
+  if (!existsSync(join(storeDir(env), "session.db"))) return false;
+  const r = run === undefined ? undefined : await linked(run);
+  if (!r?.ok) return undefined;
+  if (r.value !== null) writeFileSync(mark(env), "", { mode: 0o600 });
+  return r.value !== null;
+}
 export function account(r: ChatResult<unknown>): ChatResult<string | null> {
   if (!r.ok) return r;
   const v = isObject(r.value) ? r.value : {};

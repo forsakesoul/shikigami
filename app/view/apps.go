@@ -15,6 +15,7 @@ var appsGuide = map[desk.App]string{
 	desk.Lark: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md", desk.WeChat: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md",
 	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md", desk.Slack: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
 	desk.Telegram: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+	desk.WhatsApp: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
 }
 
 // direct has what is said of the apps that cover direct chats only, and are not
@@ -27,13 +28,15 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 		return t.SlackOff, t.SlackOn, true
 	case desk.Telegram:
 		return t.TelegramOff, t.TelegramOn, true
+	case desk.WhatsApp:
+		return t.WhatsAppOff, t.WhatsAppOn, true
 	}
 	return "", "", false
 }
 
 // windowed are the apps that a window of this app connects: no command is
 // needed for them.
-var windowed = []desk.App{desk.Slack, desk.Telegram}
+var windowed = []desk.App{desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
@@ -123,7 +126,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		case app == desk.WeChat && c.State == "signin":
 			return t.WeChatShut
 		case c.Connected && c.State == "signin":
-			if app != desk.Lark && app != desk.Telegram && c.How != "" { // these two have a button for it, no command is needed
+			if app != desk.Lark && app != desk.Telegram && app != desk.WhatsApp && c.How != "" { // these have a button for it, no command is needed
 				return c.How
 			}
 			return t.SignedOut

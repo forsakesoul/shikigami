@@ -10,7 +10,7 @@ import { unlink } from "../../src/platforms/whatsapp/connect.ts";
 import { cannot, install, PACKAGES, tooOld, type InstallDeps } from "../../src/platforms/whatsapp/install.ts";
 import { endOrphan, leaving, listenWhatsapp, syncArgs } from "../../src/platforms/whatsapp/listen.ts";
 import { held, isHold, PER_DAY, PER_HOUR, turn } from "../../src/platforms/whatsapp/pace.ts";
-import { childEnv, newEnough, ownDir, parseWacli, storeDir, surelyUnsent, wacliRunner } from "../../src/platforms/whatsapp/wacli.ts";
+import { childEnv, newEnough, ownDir, parseWacli, storeDir, surelyUnsent, wacliRunner, isLinked } from "../../src/platforms/whatsapp/wacli.ts";
 import type { CliResult, CliRun } from "../../src/platforms/types.ts";
 import type { Watch } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
@@ -172,7 +172,11 @@ test("whatsapp · the listener rings, says when a chat can rest, and starts agai
     ears.follow(watch);
     expect(existsSync(store)).toBeFalse();
     mkdirSync(store, { recursive: true });
+    // A code was shown, nobody has scanned it.
     writeFileSync(join(store, "session.db"), "");
+    ears.follow(watch);
+    expect(existsSync(join(env.HOME, "started"))).toBeFalse();
+    expect(await isLinked(bin, env, fake().run)).toBeTrue();
     ears.follow([]);
     ears.follow(watch);
     for (let i = 0; i < 200 && log.length === 0; i++) await Bun.sleep(25);
@@ -207,10 +211,11 @@ test("whatsapp · only a listener of ours that lost its Shikigami is ended", () 
 });
 
 test("whatsapp · disconnecting deletes what was kept here, also when WhatsApp does not answer", async () => {
-  for (const [answer, confirmed] of [[undefined, true], [bad("timed out", null), false]] as const) {
+  for (const [answer, confirmed] of [[undefined, "gone"], [bad("timed out", null), "kept"]] as const) {
     const env = home();
     mkdirSync(storeDir(env), { recursive: true });
-    expect(await unlink(fake(answer).run, env)).toBe(confirmed);
+    writeFileSync(join(storeDir(env), "session.db"), "");
+    expect(await unlink(env, "wacli", fake(answer).run)).toBe(confirmed);
     expect([existsSync(storeDir(env)), existsSync(leaving(env))]).toEqual([false, false]);
   }
 });

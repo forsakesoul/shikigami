@@ -126,10 +126,10 @@ func TestAppShots(t *testing.T) {
 // The apps come in the order of the language, and one that nobody ranked last.
 func TestAppOrder(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
-	for tag, want := range map[string]string{"zh-Hans": "lark wechat dingtalk slack telegram new", "en": "slack telegram lark wechat dingtalk new", "ja": "slack telegram lark wechat dingtalk new", "es": "slack telegram lark wechat dingtalk new"} {
+	for tag, want := range map[string]string{"zh-Hans": "lark wechat dingtalk slack telegram whatsapp new", "en": "slack telegram whatsapp lark wechat dingtalk new", "ja": "slack telegram whatsapp lark wechat dingtalk new", "es": "slack telegram whatsapp lark wechat dingtalk new"} {
 		b.speak(tag)
 		b.alter(func(x *desk.Snapshot) {
-			x.Apps = []desk.Connection{{App: "new"}, {App: desk.Telegram}, {App: desk.Lark}, {App: "slack"}, {App: desk.DingTalk}, {App: desk.WeChat}}
+			x.Apps = []desk.Connection{{App: "new"}, {App: desk.WhatsApp}, {App: desk.Telegram}, {App: desk.Lark}, {App: "slack"}, {App: desk.DingTalk}, {App: desk.WeChat}}
 		})
 		var got []string
 		for _, c := range b.m.listed(false) {
