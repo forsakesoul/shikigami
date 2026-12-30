@@ -182,6 +182,39 @@ test("Slack, Telegram, DingTalk, WeChat, X and mail send what the setting says",
   expect(JSON.parse(preview).text).toBe("[AI 代发] 行");
 });
 
+test("WeChat: what is set for one group or person holds for the first message too, and an unknown chat gets none", async () => {
+  const LAB = "12345678@chatroom", LIN = "wxid_lin0001", quiet = [console.error, process.stdout.write] as const;
+  let known: string | undefined = LAB, calls: string[][] = [];
+  // Nothing was sent there lately: `sent` is empty.
+  const run = async (args: readonly string[]) => { calls.push([...args]); return args.includes("--dry-run") ? { code: 0, stdout: JSON.stringify(known ? { resolved_wxid: known } : {}), stderr: "" } : { code: 1, stdout: args[0] === "sent" ? "[]" : "{}", stderr: "" }; };
+  const go = async (...args: string[]) => {
+    calls = []; process.exitCode = 0; console.error = () => {}; process.stdout.write = () => true;
+    try { await wechatSend(run, "send", ["--text", "行", ...args], "zh"); } finally { [console.error, process.stdout.write] = quiet; }
+    return calls.find((c) => c[0] === "send" && !c.includes("--dry-run"))?.find((x) => x.includes("行"));
+  };
+  setMark("chats", [LAB], true, env);
+  expect(await go("--recipient", LAB)).toBe("[AI 代发] 行");
+  expect(calls.some((c) => c.includes("--dry-run"))).toBeFalse();
+  expect(await go("--recipient=" + LAB)).toBe("[AI 代发] 行");
+  expect(await go("--recipient", "联调群")).toBe("[AI 代发] 行");
+  known = undefined;
+  expect(await go("--recipient", "联调群")).toBeUndefined();
+  expect(process.exitCode).toBe(4);
+  setMark("chats", [LAB], null, env);
+  setMark("people", ["wechat:" + LIN], true, env);
+  expect(await go("--recipient", LIN)).toBe("[AI 代发] 行");
+  known = LIN;
+  expect(await go("--recipient", "小林")).toBe("[AI 代发] 行");
+  // Another app's exception, or one that says the same as the setting, asks nothing.
+  known = undefined;
+  setMark("people", ["wechat:" + LIN], null, env);
+  setMark("chats", [GROUP], true, env);
+  expect(await go("--recipient", "小林")).toBe("行");
+  setMark("all", [], true, env);
+  setMark("people", ["wechat:" + LIN], true, env);
+  expect(await go("--recipient", "小林")).toBe("[AI 代发] 行");
+});
+
 test("a note to oneself changes it, and says what", () => {
   const did: unknown[][] = [];
   const people = { mark: (...a: unknown[]) => { did.push(a); return { undo: "u" }; }, called: () => ["顾言", "Karl", "双胞"], known: (n: string) => (n === "双胞" ? "several" as const : ["顾言", "Karl"].includes(n) ? { key: n === "Karl" ? BEN : ANN, name: n } : undefined) };
