@@ -112,7 +112,7 @@ export function installedBinary(execPath = process.execPath): string | null {
 export interface UpgradeDeps { env?: Env; execPath?: string; log?: (s: string) => void; err?: (s: string) => void; lang?: Locale; /** How long to wait for another update. */ wait?: number }
 
 /** The version that the program on disk says, "" when it says none. */
-function versionOf(bin: string, env: Env): string {
+export function versionOf(bin: string, env: Env): string {
   const r = spawnSync(bin, ["--version"], { encoding: "utf8", windowsHide: true, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
   return /^shikigami (\S+)/.exec(String(r.stdout ?? "").trim())?.[1] ?? "";
 }
