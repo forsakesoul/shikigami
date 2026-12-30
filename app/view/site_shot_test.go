@@ -39,6 +39,13 @@ func TestSiteShots(t *testing.T) {
 		}
 	}
 	type said struct{ tag, rows, rowsSaid, names, old, days, who, did, undo, by, nora string }
+	// What is asked in a group, by its language: the group, who asks, what, the draft, and a second one about money.
+	asked := map[string][6]string{
+		"zh": {"水獭笔记用户群", "阿木", "打开大文件就退出", "你用的是哪个版本？", "晚风", "能退款吗？"},
+		"en": {"Otter users", "Owen", "It closes when I open a large file", "Which version do you have?", "June", "Can I get my money back?"},
+		"ja": {"Otter ユーザー会", "ソラ", "大きいファイルを開くと終了します", "どの版をお使いですか", "ゆうなぎ", "返金してもらえますか？"},
+		"es": {"Usuarios de Otter", "Bruno", "Se cierra al abrir un archivo grande", "¿Qué versión tienes?", "Brisa", "¿Me devolvéis el dinero?"},
+	}
 	for _, x := range []said{
 		{"zh-Hans", "导出接口每页给 50 条还是 100 条", "50 条", "埋点名要不要沿用旧的", "登录页先用旧文案吗", "12月29日 – 1月5日", "顾北辰", "修好测试环境的登录报错", "撤回那次提交", "星图登录", "林知夏"},
 		{"en", "50 or 100 rows a page in the export", "50", "Keep the old event names?", "Old text on the sign-in page for now?", "Dec 29 – Jan 5", "Marcus Hale", "Fixed the sign-in error in the test environment", "revert that commit", "Starmap sign-in", "Nora Ellis"},
@@ -86,6 +93,21 @@ func TestSiteShots(t *testing.T) {
 			save(page(pageDaily, v.w, 1000, nil), "daily."+lang+v.end, left, 150, wide, 440)
 			save(page(pageHome, v.w, 1000, quiet), "board."+lang+v.end, left, 150, wide, 440)
 			save(page(pageHome, v.w, 1000, back), "away."+lang+v.end, left, 266, wide, 400)
+			mem := page(pageMemory, v.w, 1000, nil)
+			mem.ask(map[string]string{"zh": "登录", "en": "sign-in", "ja": "ログイン", "es": "acceso"}[lang])
+			mem.click(mem.m.T.Memory.Answer)
+			save(mem, "memory."+lang+v.end, left, 48, wide, 440)
+			save(page(pageTodos, v.w, 1000, nil), "todos."+lang+v.end, left, 48, wide, 440)
+			q := asked[lang]
+			save(page(pageFront, v.w, 1000, func(s *desk.Snapshot) {
+				x := demo.Fronted(time.Now())
+				x.Items, x.Cases = x.Items[:2], nil
+				for i, at := range []int{1, 4} {
+					x.Items[i].Group, x.Items[i].From, x.Items[i].Lines[0].Text = q[0], q[at], q[at+1]
+				}
+				x.Items[0].Draft, x.Items[0].Marked, x.Items[0].Basis = q[3], q[3], []string{"docs/files.md"}
+				s.Front = x
+			}), "front."+lang+v.end, left, 48, wide, 440)
 			b := page(pageDaily, v.w, 560, nil)
 			b.m.yearOn.Set(2026)
 			b.settle()

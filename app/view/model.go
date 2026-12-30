@@ -424,11 +424,6 @@ func (m *Model) done(a desk.Action) {
 		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
-	if a.Do == desk.Hold {
-		back := a
-		back.Do = desk.Cover
-		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
-	}
 	if a.Do == desk.MarkDone {
 		back := a
 		back.Do = desk.MarkOpen

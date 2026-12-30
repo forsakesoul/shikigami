@@ -151,9 +151,8 @@ var zh = Text{
 
 	CoverChat: "去选对话", SearchChats: "搜索人或群", Searching: "正在找其他对话", NoMatch: "没有找到",
 
-	Yours: "你在处理", OnHold: "已暂停", PauseIt: "暂停",
-	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
+	Yours: "你在处理", OnHold: "你关的，AI 进不来", KeepOut: "不让 AI 进来",
+	YoursUntil: func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "{AI} 额度用完了，没有写", desk.ReasonModel: "{AI} 现在的模型用不了，没有写", desk.ReasonKey: "{AI} 缺 key，没有写。设置里写着缺哪个", desk.ReasonNet: "{AI} 连不上它的服务器，没有写。检查网络和代理", desk.ReasonSignIn: "{AI} 没有登录，没有写", desk.ReasonStart: "{AI} 打不开，没有写", desk.ReasonOld: "{AI} 版本太旧，不支持受限运行，请先升级",
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
@@ -170,7 +169,7 @@ var zh = Text{
 	},
 	OpenSession: "打开会话", Reopen: "重新打开会话",
 	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram", desk.WhatsApp: "打开 WhatsApp"},
-	Resume:   "恢复", TurnOff: "关闭接管", Leave: "不再跟进…", Cover: "接管",
+	Resume:   "恢复", Leave: "不再跟进…", Cover: "接管",
 
 	Review:      "先给我看",
 	TrustPerson: "信任这个人",
@@ -293,7 +292,7 @@ var zh = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
 		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.NoticeTest: fixed(notifyZh.Tried), desk.MarkDone: fixed(dailyZh.Finished), desk.MarkOpen: fixed(dailyZh.NotFinished), desk.Reply: fixed(calmZh.Told), desk.Later: fixed("明早 9 点再问你"),
-		desk.Cover: named("已接管「%s」"), desk.Hold: named("已暂停「%s」"), desk.TurnOff: named("已关闭「%s」"), desk.Leave: named("不再跟进「%s」"),
+		desk.Cover: named("已接管「%s」"), desk.Hold: named("已关掉「%s」，AI 进不去"), desk.Admit: named("AI 又可以进「%s」了"), desk.Leave: named("不再跟进「%s」"),
 		desk.PickFor: fixed("已回给对方"), desk.SayFor: fixed("已回给对方"), desk.DropFor: fixed("收起了，没有回"), desk.NoAnswer: fixed("收起了，对方再说话会重新出来"),
 		desk.HandSend: fixed("交接单发出去了"), desk.HandMake: fixed("在重新写了"),
 		desk.SetAway: fixed("休假设好了"), desk.EndAbsence: fixed("记下了，已经回来了"), desk.EndAway: fixed("假期结束了"), desk.Unsettle: fixed("已改成不同意，会告诉会话"), desk.SeenAway: fixed("收起了"),

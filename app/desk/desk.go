@@ -37,7 +37,7 @@ type State string
 
 const (
 	Covered State = "covered" // new messages are answered
-	Held    State = "held"    // paused; offered for resuming
+	Held    State = "held"    // switched off by the user: no AI gets in
 	Yours   State = "yours"   // the user wrote there; it goes on by itself at Until
 	Stuck   State = "stuck"   // stopped by itself; Reason says why
 	Off     State = "off"     // not covered, also under "everything"
@@ -90,14 +90,14 @@ type Chat struct {
 	// Followed: a session of its own takes part, rather than the service.
 	Followed bool
 	Session  Session
+	// SessionName is the title of that session, else its project.
+	SessionName string
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool
 	Last    time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
-	// Waiting counts the messages in a Held chat that nobody answered.
-	Waiting int
 	// Who is the key of the other person, as in Net.
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
@@ -501,9 +501,10 @@ const (
 	StartTry   Verb = "trial"
 	GoLive     Verb = "live"
 
-	Cover    Verb = "cover"
-	Hold     Verb = "hold"
-	TurnOff  Verb = "off"
+	Cover Verb = "cover"
+	Hold  Verb = "hold"
+	// Admit lets sessions into a Held chat again, without covering it.
+	Admit    Verb = "admit"
 	Leave    Verb = "leave"
 	ReviewOn Verb = "review"
 	Direct   Verb = "direct"
@@ -632,6 +633,7 @@ type Folk struct {
 type Found struct {
 	Key, Name, Team, Match string
 	App                    App
+	Never                  bool // there is no chat with them yet
 }
 
 // Service is the on-call service. Its methods may take long and are called off

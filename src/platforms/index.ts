@@ -17,10 +17,13 @@ import { X_CHAT } from "./x/chat.ts";
 /** The program WhatsApp is read with, for src/recommended.ts. */
 export { install as installWacli, cannot as noWacli, usable as usableWacli } from "./whatsapp/install.ts";
 
-/** How to speak of the people whom a message names, for a chat app that the people page knows. */
+/** What a session is told of the people whom a message names, for a chat app that the people page knows: who is on leave, and how to speak of them. */
 export async function spokenOf(platform: string, env: NodeJS.ProcessEnv) {
-  const [{ pronounLine }, { appNamed }] = await Promise.all([import("./lark/pronoun.ts"), import("./lark/people.ts")]), app = appNamed(platform);
-  return app && ((text: string, told: readonly string[], lang: Locale) => pronounLine(env, app, text, [], told, lang));
+  const [{ awayLines }, { pronounLine }, { appNamed }] = await Promise.all([import("./lark/away.ts"), import("./lark/pronoun.ts"), import("./lark/people.ts")]), app = appNamed(platform);
+  return app && ((text: string, told: readonly string[], lang: Locale) => {
+    const away = awayLines(env, app, text, [], told, lang), called = pronounLine(env, app, text, [], told, lang);
+    return { lines: [...away.lines, ...called.lines], tells: [...away.tells, ...called.tells] };
+  });
 }
 
 export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";

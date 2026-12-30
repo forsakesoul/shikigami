@@ -39,7 +39,7 @@ function count(desk: Desk, what: "asIs" | "changed" | "own" | "unused"): void {
 }
 
 /** The user shut this chat for the AI: nothing is written or sent there, also not when asked for. */
-export const shutFor = (desk: Desk, chat: string): boolean => (desk.plan() as ReturnType<Desk["plan"]> | undefined)?.excluded.includes(chat) === true;
+export const shutFor = (desk: Desk, chat: string): boolean => desk.isShut(chat);
 /** The user wants a draft, or another one. */
 export function askAnswer(desk: Desk, chat: string, now: number): boolean {
   const w = waitOf(desk, chat), old = get(desk, chat, now);

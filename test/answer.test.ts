@@ -116,7 +116,7 @@ test("they write again, or the user has answered elsewhere: nothing goes out", a
 });
 
 test("a chat that is shut: no draft when asked for, and one that was there goes away unsent", async () => {
-  const shut = (on: boolean) => desk.set("plan", { ...desk.plan(), excluded: on ? [CHAT] : [] });
+  const shut = (on: boolean) => desk.set("plan", { ...desk.plan(), excluded: on ? [CHAT] : [], exceptions: on ? { [CHAT]: { chat: CHAT, scope: "person", name: "Lin", since: NOW, byUser: true } } : {} });
   shut(true);
   expect(askAnswer(desk, CHAT, Date.now())).toBe(false);
   shut(false);

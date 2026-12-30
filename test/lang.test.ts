@@ -79,7 +79,7 @@ const commands: string[][] = [
   ["help"], ["skill", "--help"], ["skill"], ["skill", "status"], ["report"], ["report", "list"], ["report", "show", "x"], ["report", "auto"], ["sessions"], ["open"], ["open", "nope"], ["status"], ["nonsense"],
   ...PLATFORMS.flatMap((p) => [[p, "--help"], [p], [p, "nonsense"], [p, "list"], [p, "status"], [p, "--what"], [p, "watch", "nope"], [p, "unwatch", "nope"], [p, "send", "--", "--text", "x"], [p, "watch", "x", "--for", "soon"]]),
   ["lark", "party", "--help"], ["lark", "party"], ["lark", "party", "list"], ["lark", "party", "join", "oc_x"], ["lark", "party", "leave", "oc_x"], ["lark", "party", "limit", "oc_x", "0"],
-  ["lark", "oncall", "help"], ["lark", "oncall", "status"], ["lark", "oncall", "nonsense"], ["lark", "oncall", "cover"], ["lark", "oncall", "ask", "x"], ["lark", "oncall", "followup", "list"], ["lark", "oncall", "know"], ["lark", "oncall", "cover", "Karl"],
+  ["lark", "oncall", "help"], ["lark", "oncall", "status"], ["lark", "oncall", "nonsense"], ["lark", "oncall", "cover"], ["lark", "oncall", "ask", "x"], ["lark", "oncall", "followup", "list"], ["lark", "oncall", "know"], ["lark", "oncall", "cover", "Owen"],
   ["xiaohongshu", "check"], ["douyin", "check", "--browser", "Test"], ["wechat", "oncall", "status"], ["lark", "style"], ["lark", "hook", "install"], ["lark", "cover"],
 ];
 test("in English no command shows a Chinese character", async () => {

@@ -356,7 +356,7 @@ func (d *Service) apply(a desk.Action) error {
 		if c == nil {
 			return errGone
 		}
-		c.State, c.Reason, c.Until, c.Waiting = st, "", time.Time{}, 0
+		c.State, c.Reason, c.Until = st, "", time.Time{}
 		return nil
 	}
 	switch a.Do {
@@ -383,7 +383,7 @@ func (d *Service) apply(a desk.Action) error {
 		s.Trial = true
 	case desk.GoLive:
 		s.Trial = false
-	case desk.Cover:
+	case desk.Cover, desk.Hold:
 		if d.chat(a.ID) == nil {
 			for _, c := range others(cast[d.lang]) {
 				if c.ID == a.ID {
@@ -392,12 +392,11 @@ func (d *Service) apply(a desk.Action) error {
 				}
 			}
 		}
+		if a.Do == desk.Hold {
+			return state(desk.Held)
+		}
 		return state(desk.Covered)
-	case desk.Hold:
-		return state(desk.Held)
-	case desk.TurnOff:
-		return state(desk.Off)
-	case desk.Leave:
+	case desk.Leave, desk.Admit:
 		n := len(s.Chats)
 		s.Chats = slices.DeleteFunc(s.Chats, func(c desk.Chat) bool { return c.ID == a.ID })
 		if len(s.Chats) == n {
@@ -818,7 +817,7 @@ func (d *Service) Folk(ctx context.Context, app desk.App, query string) (desk.Fo
 	if app == desk.Lark {
 		for _, c := range d.directory() {
 			if fits(c.name) {
-				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app})
+				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app, Never: true})
 			}
 		}
 	}

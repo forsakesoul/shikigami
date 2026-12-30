@@ -91,7 +91,7 @@ jobs:
       - if: matrix.reuse == '' && matrix.target == 'linux-x64'
         run: bunx tsc --noEmit
       - if: matrix.reuse == '' && matrix.target != 'darwin-arm64'
-        run: bun test
+        run: bun run test
       - if: matrix.reuse == ''
         run: |
           bun build --compile --minify --trim --target=bun-${{ matrix.target }} src/cli.ts --outfile shikigami
@@ -201,7 +201,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.5.0 }
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun test
+      - run: bun run test
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

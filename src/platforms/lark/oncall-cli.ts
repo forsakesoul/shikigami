@@ -44,13 +44,14 @@ import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
-import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
+import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
-import { askOcs, SESSION_KEYS } from "../../wake-cli.ts";
+import { ownTerminal } from "./own-terminal.ts";
+import { askOcs } from "../../wake-cli.ts";
 import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
@@ -77,11 +78,12 @@ async function ended(desk: Desk): Promise<boolean> {
 }
 /** `install`, `prepare` and `uninstall` on Windows. */
 async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+  const end = async () => { endTask(); if (!(await ended(desk))) { taskOn(true); throw Error(t.stuck); } };
   if (op === "uninstall") {
     if (!serviceRecord(home())) return;
     await desk.standDown();
-    endTask();
-    if (!(await ended(desk)) || !removeTask(home())) throw Error(t.stuck);
+    await end();
+    if (!removeTask(home())) throw Error(t.stuck);
     return;
   }
   if (op === "prepare") {
@@ -92,9 +94,11 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
   const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
-  if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
-  if (op !== "prepare") await desk.configure(drill);
-  installTask(home(), dir);
+  if (serviceRecord(home())) await end();
+  try {
+    if (op !== "prepare") await desk.configure(drill);
+    installTask(home(), dir);
+  } catch (e) { taskOn(true); throw e; } // the one that was there goes on
   console.log(op === "prepare" ? prepared(desk) : t.installed);
 }
 /** The same on Linux. */
@@ -138,11 +142,6 @@ export const loginItem = (argv: readonly string[], at: { cwd: string; path: stri
 export function preparedIn(cwd: string, home = homedir()): string {
   const { dir } = projectOf(cwd);
   return existsSync(join(dir, ".git")) ? dir : home;
-}
-/** Is this the user's own terminal? An agent runs commands without one, or says in its environment that it is there. */
-function ownTerminal(session?: (explicit?: string) => string): boolean {
-  if (!process.stdin.isTTY || !process.stdout.isTTY || SESSION_KEYS.some((k) => process.env[k] !== undefined)) return false;
-  try { session?.(); return session === undefined; } catch { return true; }
 }
 /** What acts in one chat app. Without Lark it goes to the app that is connected. */
 const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);
@@ -452,7 +451,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (request.action === "start" && !receiverRunning()) console.error(idleText(detectLang()));
     return;
   }
-  const after = await desk.command(line);
+  const after = await desk.command(line, ownTerminal(session) ? "user" : "session");
   console.log(JSON.stringify(after));
   if ("stillAnswering" in after) process.exitCode = 1;
 }
