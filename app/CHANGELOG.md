@@ -1,5 +1,20 @@
 # Shikigami for Mac
 
+## 0.28.0
+
+- **Memory**, a page of its own. Ask in your own words what was settled, with whom and in which session. The card of a person shows the matters you have with them. Matters come from the daily report.
+- **To-dos** (⌘6): what your mail wants you to do, off until you turn it on. With reminders-use they are in Apple Reminders too.
+- **A front desk for your group** (beta), with a Telegram bot of your own, under Settings > Chat apps. You see every reply first, unless you choose otherwise.
+- **Lark connects in a window here**, without Terminal, also when the sign-in has expired.
+- **Dates** shows who is busy today, you and up to five colleagues beside each other. On your own leave, switch the words in front of your messages, see how one begins now, and start a later leave today. Colleagues you never wrote with are found in the directory.
+- **People:** choose he, she or neither, for several people at once if you like.
+- **Problems with Shikigami** that your sessions met are under Settings: send them, let clean ones go out by themselves, or keep them here.
+- DingTalk connects with a button (beta). WhatsApp, Telegram, Slack and WeChat chats can be handed to a session as a whole (beta).
+- Searching sessions is two to three times as fast, and a failed search says so.
+- The app's background process takes about a tenth of the processor time it took. A download that breaks off goes on where it stopped, from the next update on.
+- A phone does not have Memory, and cannot switch the words about your leave.
+- Needs shikigami 0.85.1.
+
 ## 0.27.0
 
 - **Recommended programs** come first when you start: Rex, chrome-use, ocs and what your chat apps need. One press installs those that are ticked. Later they are on the Tools page.

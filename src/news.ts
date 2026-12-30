@@ -4,7 +4,7 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  "next": {
+  "0.85.1": {
     en: "Problems with shikigami, also those you got round: shikigami report '…'. oncall ask needs --checked and --advise; decide yourself what can be taken back",
     zh: "式神出错、要绕路，都用 shikigami report '…' 记一下。oncall ask 要写 --checked（查过哪里）和 --advise（建议）；能撤回的自己定，做完告诉用户",
     ja: "式神の不具合や回り道は shikigami report '…' で記録。oncall ask には --checked（調べた場所）と --advise（提案）が必要。取り消せることは自分で決めて後で伝えます",
