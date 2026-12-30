@@ -9,6 +9,7 @@ import { whoAmI } from "../wake-cli.ts";
 import { takenBy } from "./take.ts";
 import { commitmentHits } from "./lark/commitment.ts";
 import { hold } from "./lark/oncall-ask.ts";
+import { requestHits } from "./lark/request.ts";
 import { atClock, untilText } from "./lark/away.ts";
 import { awayAll, reviewed } from "./lark/know.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
@@ -30,8 +31,9 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   whatsapp: async () => (await import("./whatsapp/cli.ts")).goes,
 };
 
-const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; promise: (what: string) => string; denies: string; away: (name: string, until: string, keep: string) => string }> = {
+const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; promise: (what: string) => string; request: (what: string) => string; denies: string; away: (name: string, until: string, keep: string) => string }> = {
   en: {
+    request: (h) => "Not sent: this asks somebody for something or gives them work, in the user's name (" + h + "). First: can you find it yourself, decide it, or go on without it? Most of the time leaving the sentence out is enough. If only they can answer, run the same command with --need '<what you looked up, and why them>' before the --, and write it as a question. If the user told you in this session to send exactly this, use --now instead.",
     paused: "Not sent: the user paused this chat. They start it again in the Shikigami app. If they told you in this session to send exactly this now, run the same command with --now before the --.",
     rests: (t) => "Not sent: the user wrote in this chat just now, so it is theirs until " + t + ". Look at what they said before you write. If they told you in this session to send exactly this now, run the same command with --now before the --.",
     held: (id) => "Not sent yet: the user wants to see messages to this chat first. It is with them now (" + id + "). The answer wakes you. After a yes, run exactly this command again. Go on with other work, and do not send it in another way.",
@@ -42,6 +44,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
     away: (n, u, c) => "Not sent: " + n + " is " + u + ". Leave them alone. Keep what can wait; the user is reminded on the day they are back: " + c + ". If the user told you in this session to send exactly this now, run the same command with --now before the --.",
   },
   zh: {
+    request: (h) => "没发出去：这条在用户名下向别人要东西或派活（" + h + "）。先想能不能自己查到、自己定，或者先放着接着做，多数情况删掉这句就行。确实只有对方能答，就在同一条命令的 -- 前面加 --need '<自己查过什么，为什么问这个人>'，写成问句。用户在这个会话里让你原样发这一条，改用 --now。",
     paused: "没发出去：用户暂停了这个聊天，在式神 App 里可以恢复。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
     rests: (t) => "没发出去：用户刚在这个聊天里说了话，" + t + " 前由用户自己来。发之前先看用户说了什么。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
     held: (id) => "还没发：发到这个聊天的消息，用户要先看。已经交给用户（" + id + "），答复会叫醒你。同意后原样再运行一次这条命令。先做别的，别换别的方式发。",
@@ -52,6 +55,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
     away: (n, u, c) => "没发出去：" + n + " " + u + "，别打扰 TA。不急的事先记下，TA 回来那天会提醒用户：" + c + "。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
   },
   ja: {
+    request: (h) => "送信していません。ユーザーの名前で相手に何かを頼む内容です（" + h + "）。まず自分で調べるか決められないか、なくても進められないかを考えてください。たいていはその一文を外せば足ります。相手にしか答えられない場合は、同じコマンドの -- の前に --need '<調べたことと、この人に聞く理由>' を付け、質問の形で書いてください。このセッションでユーザーがこの文面のまま送るよう言った場合は、代わりに --now を付けてください。",
     paused: "送信していません。ユーザーがこのチャットを一時停止しています。式神アプリで再開できます。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
     rests: (t) => "送信していません。ユーザーが今このチャットで発言したため、" + t + " までは本人が対応します。書く前に内容を確認してください。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
     held: (id) => "まだ送信していません。このチャットへのメッセージは先にユーザーが確認します（" + id + "）。返事があると起こされます。承認されたら同じコマンドをもう一度実行してください。別の方法では送らないでください。",
@@ -62,6 +66,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
     away: (n, u, c) => "送信していません。" + n + " さんは" + u + "です。連絡しないでください。急がない用件は控えておくと、復帰日にユーザーへ知らせます: " + c + "。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
   },
   es: {
+    request: (h) => "No enviado: pide algo a alguien o le da trabajo en nombre del usuario (" + h + "). Primero: ¿puedes averiguarlo, decidirlo o seguir sin ello? Casi siempre basta con quitar esa frase. Si solo esa persona puede responder, repite el comando con --need '<qué miraste y por qué a ella>' antes de --, y escríbelo como pregunta. Si en esta sesión el usuario te dijo que envíes justo esto, usa --now.",
     paused: "No enviado: el usuario ha pausado este chat. Puede reanudarlo en la app Shikigami. Si en esta sesión te dijo que lo envíes ya, repite el comando con --now antes de --.",
     rests: (t) => "No enviado: el usuario acaba de escribir en este chat y lo lleva él hasta las " + t + ". Mira qué dijo antes de escribir. Si en esta sesión te dijo que lo envíes ya, repite el comando con --now antes de --.",
     held: (id) => "Aún no enviado: el usuario quiere ver antes los mensajes a este chat. Ya lo tiene (" + id + "). Su respuesta te despierta. Tras un sí, repite exactamente este comando. No lo envíes de otra forma.",
@@ -105,7 +110,7 @@ async function writes(g: Gate, chat: string, id: string, since: number): Promise
   return r.ok && r.value.messages.some((m) => m.sender?.id === id && m.deleted !== true && Number((m as { time?: number }).time ?? m.message_position) >= since);
 }
 
-export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean; /** Of two accounts the one that is not the first. */ account?: string; /** The addresses of the session that runs this. */ self?: (env: NodeJS.ProcessEnv) => string[] }
+export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean; /** Why somebody else has to be asked for something. */ need?: string; /** Of two accounts the one that is not the first. */ account?: string; /** The addresses of the session that runs this. */ self?: (env: NodeJS.ProcessEnv) => string[] }
 /** Why this may not go out now; undefined: it may. */
 export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: () => Desk = () => new Desk(), running: () => boolean = receiverRunning, at = Date.now()): Promise<string | undefined> {
   const app = g.P.id as keyof typeof GOES, mine = g.account ?? "", dir = join(home(), mine ? app + "~" + mine : app), w = words[g.lang];
@@ -123,13 +128,18 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
       if (hits.length > 0) return w.promise(hits.join(", "));
     }
   }
+  // Asking others for something needs a reason, also where on-call was never set up. The words are in the arguments, or in a file they name.
+  const asks = (text: string) => { const hits = g.now || (g.need?.trim().length ?? 0) >= 8 ? [] : requestHits(text); return hits.length > 0 ? w.request(hits.join(", ")) : undefined; };
+  const early = asks(where?.text ?? g.args.join("\n"));
+  if (early !== undefined) return early;
   if (!existsSync(join(dir, "desk.sqlite"))) return undefined;
   const desk = new Desk(undefined, dir);
   try {
     const p = desk.plan();
     if (!p) return undefined;
     const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null, holds = (chat: string) => (desk.get("hold:" + chat) ?? null) !== null;
-    const to = where ?? await (await GOES[app]())(g.run, g.kind, g.args);
+    const to = where ?? await (await GOES[app]())(g.run, g.kind, g.args), late = asks(to.text);
+    if (late !== undefined) return late;
     const known = [...Object.values(p.targets), ...desk.rooms().map((r) => r.target)], chat = to.chat ?? known.find((t) => to.person !== undefined && t.peer === to.person)?.chat;
     const resting = g.now ? [] : awayAll(env).filter((l) => appOf(l.who) === app && (app !== "wechat" || splitChat(l.who.slice(app.length + 1)).account === mine)), who = [to.person, known.find((t) => t.chat === chat && t.scope === "person")?.peer, chat];
     for (const l of resting) {

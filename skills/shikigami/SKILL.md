@@ -114,8 +114,9 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
 - The wake says that the session which sent the quoted message is closed: read the chat first, then answer. Do not guess what it had promised.
 - Not every message needs an answer. Stay silent when it is settled or meant for someone else.
 - Think before you ask for something. Can you find it, decide it, or leave it empty or as a setting and go on? Is this the
-  person who has it? Never give a superior work or tell them what to do. `party send` refuses requests without
-  `--need '<what you checked, and why this person>'`. Held for the user: wait for the answer, do not reword it to get past.
+  person who has it? Never give a superior work or tell them what to do. `party send`, and `send` and `reply` in every chat app,
+  refuse requests without `--need '<what you checked, and why this person>'` (before the `--`). Exact words the user told you to
+  send now need none: `--now`, in Lark `--anyway`. Held for the user: wait for the answer, do not reword it to get past.
 - Before you tell somebody to stop, close, block or delete something, look who uses it: logs, code, scheduled jobs, other
   sessions. `party send` wants `--checked '<where you looked, and what still uses it>'`. Do not know? Say so.
 - The user wrote in the group: `party send` waits five minutes, and says until when. Do not work around it. You said
@@ -302,12 +303,28 @@ shikigami oncall board done <id>             # as soon as it is
 
 ## When the user has to decide
 
+**Do not ask what you can find out.** Look in the code, the logs, the chat, `oncall know` for who does what, and ask the sessions
+that know (`ocs dm`). What can be taken back you decide yourself: do it, then say what you chose and how to change it. The user is
+for what only they can give: what cannot be undone, money, access and secrets, their own wishes and plans. Then ask everything
+at once, with what you looked up and what you advise. The same holds for a question in your own tab, and before you end a turn
+waiting for the user: is there work left that needs no answer? Do that first.
+
+- **Never stop to ask whether to go on, start, or take the next step** of what the user already asked for. Go on.
+- **A technical choice is yours.** Take what you advise and say in your report what you chose and how to change it.
+- **Merging and releasing.** With a free hand (`oncall mandate` lists `free`) and a way to undo it: `oncall act` with how to undo it,
+  then do it. Without a free hand it waits for the user. What cannot be undone always waits for them. The project's own rules on
+  who merges and releases come first.
+- **Only they can sign in, give access or touch the device?** Finish everything else first. Then ask once for all of it: each step,
+  where to click, what they will see. Not one login now and the next in an hour.
+- **Taste, wording, how something looks:** make it the way you advise, show it, and say what is easy to change. Do not stop with a list of options.
+- End a turn with `[ocs-status: needs-user]` only when nothing is left that you can do without them.
+
 Looking things up, running tests and changing code on your own branch need no question: just do them, without
 `oncall ask`. Ask only for production releases, deleting data, money, and access or secrets, or when your host's permission
 check stopped you. If the user is not in this session, put it to them and go on with other work:
 
 ```sh
-shikigami oncall ask '<what you want to do, its effect, how to undo it>'   # the answer wakes this session
+shikigami oncall ask --checked '<where you looked, what you found>' --advise '<what you would do, and why>' '<what you want to do, its effect, how to undo it>'   # the answer wakes this session
 shikigami oncall ask '<…>' <session>                                      # for a session you coordinate; it gets the answer
 shikigami oncall ask --short '<one sentence, at most 80 characters>' '<…>'   # what the user's notification says: what you want, how long, can it be undone
 shikigami oncall ask --no-hurry '<question>'                           # not urgent: on the user's list, nothing rings; the answer wakes you. Settled another way: ask --drop <id>
@@ -315,6 +332,12 @@ shikigami oncall ask --read-only '<…>'                                    # it
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami oncall asked <id>                                               # the recorded answer
 ```
+
+- `--checked` and `--advise` belong to every request to the user, also with `--no-hurry`, `--single` or `--user`, though the short examples
+  here leave them out. Only `--read-only`, `--blocked`, `--final` and `--for` do without. The user reads both: write what is true.
+- "Not asked yet: this reads like …" comes once. Find it out or decide it. If only the user can say it, run the same command again.
+  Without a free hand, a production release or a change to a test environment others use still needs their yes.
+- `--final` is not for what you made yourself in this job and nobody else uses: scratch files, test data, your own branch.
 
 More than one step of the same job, such as an incident or a rollout: ask **once** for the whole kind of work, early and
 while the user is awake. They may be asleep for hours.

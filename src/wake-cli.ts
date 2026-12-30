@@ -175,7 +175,7 @@ export interface WakeCli {
   /** After a send, whatever comes of the watch. */
   sent?(sent: Sent, env: NodeJS.ProcessEnv): Promise<void>;
   /** Why something may not go out now, by what the user set for the chat; undefined: it may. */
-  may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean }): Promise<string | undefined>;
+  may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean; /** Why somebody else has to be asked for something. */ need?: string }): Promise<string | undefined>;
   /** `take`, `handoff` and `give-back`: a session has a whole chat (platforms/take.ts). */
   whole?(c: { sub: string; rest: string[]; all: boolean; to?: string; brief?: string; env: NodeJS.ProcessEnv; run: CliRun; deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered> }): Promise<void>;
   /** More for `status`: wake targets, JSON fields, and lines for what is wrong. */
@@ -785,7 +785,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -795,7 +795,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const rest = parsed.positional.slice(1);
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    send: ["to", "for", "wide", "once", "now"], reply: ["to", "for", "once", "now"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
+    send: ["to", "for", "wide", "once", "now", "need"], reply: ["to", "for", "once", "now", "need"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
     start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [] } : {}),
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
@@ -850,7 +850,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     return;
   }
   if (rest.some((a) => a === "--format" || a === "--json" || a === "-q" || a === "--jq" || a.startsWith("--format=") || a.startsWith("--jq="))) throw new Error(L.ownFormat);
-  const no = await cli.may?.({ run, kind: sub as "send" | "reply", args: rest, owner, env, now: parsed.flags.has("now") });
+  const no = await cli.may?.({ run, kind: sub as "send" | "reply", args: rest, owner, env, now: parsed.flags.has("now"), ...(typeof parsed.flags.get("need") === "string" ? { need: parsed.flags.get("need") as string } : {}) });
   if (no !== undefined) { console.error("shikigami " + P.id + ": " + no); process.exitCode = 4; return; }
   const sent = await cli.send!(run, sub as "send" | "reply", rest, env);
   if (sent === null) {

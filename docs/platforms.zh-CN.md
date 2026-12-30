@@ -21,12 +21,12 @@
 各聊天平台命令相同。经式神发出的消息，有人回复时轮询服务会唤醒你的会话：
 
 ```sh
-shikigami dingtalk send -- --group cidXXXX --text "帮忙看下构建？" --yes
-shikigami wechat send -- --recipient "Alice" --text "帮忙看下构建？"
-shikigami slack send -- --channel C0123ABCD --text "帮忙看下构建？"
-shikigami telegram send -- --chat @alice --text "帮忙看下构建？"
-shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "帮忙看下构建？"
-shikigami mail send -- --to alice@example.com --subject "构建" --body "帮忙看下构建？" --confirm
+shikigami dingtalk send -- --group cidXXXX --text "你那边构建过了吗？" --yes
+shikigami wechat send -- --recipient "Alice" --text "你那边构建过了吗？"
+shikigami slack send -- --channel C0123ABCD --text "你那边构建过了吗？"
+shikigami telegram send -- --chat @alice --text "你那边构建过了吗？"
+shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "你那边构建过了吗？"
+shikigami mail send -- --to alice@example.com --subject "构建" --body "你那边构建过了吗？" --confirm
 shikigami dingtalk list
 shikigami dingtalk status
 ```

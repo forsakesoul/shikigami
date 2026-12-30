@@ -21,12 +21,12 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 The commands are the same on every chat platform. Send through Shikigami and the poller wakes your session when someone replies:
 
 ```sh
-shikigami dingtalk send -- --group cidXXXX --text "Can you check the build?" --yes
-shikigami wechat send -- --recipient "Alice" --text "Can you check the build?"
-shikigami slack send -- --channel C0123ABCD --text "Can you check the build?"
-shikigami telegram send -- --chat @alice --text "Can you check the build?"
-shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "Can you check the build?"
-shikigami mail send -- --to alice@example.com --subject "Build" --body "Can you check the build?" --confirm
+shikigami dingtalk send -- --group cidXXXX --text "Is the build green on your side?" --yes
+shikigami wechat send -- --recipient "Alice" --text "Is the build green on your side?"
+shikigami slack send -- --channel C0123ABCD --text "Is the build green on your side?"
+shikigami telegram send -- --chat @alice --text "Is the build green on your side?"
+shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "Is the build green on your side?"
+shikigami mail send -- --to alice@example.com --subject "Build" --body "Is the build green on your side?" --confirm
 shikigami dingtalk list
 shikigami dingtalk status
 ```
