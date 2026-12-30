@@ -14,7 +14,7 @@ import { cliRunner } from "./run.ts";
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter() }): Promise<void> {
+export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter("mail") }): Promise<void> {
   while (!main.stopping) {
     try { await round(d); } catch { /* the next look */ }
     await Bun.sleep(2_000);

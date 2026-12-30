@@ -97,7 +97,7 @@ export async function sortOut(a: Asked, open: readonly Open[], signal: AbortSign
   clearTimeout(timer);
   return now ? { now } : { later: all };
 }
-const usual = sorter(undefined, GIVE_UP_MS);
+const usual = sorter("sort", undefined, GIVE_UP_MS);
 
 /** What becomes of an answer. auto: the message goes there. hint: it goes the usual way, and its session is told whose it may be. */
 export const LEVELS = ["auto", "hint", "off"] as const;

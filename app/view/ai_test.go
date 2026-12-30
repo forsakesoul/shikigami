@@ -75,6 +75,38 @@ func TestLackingAI(t *testing.T) {
 	}
 }
 
+// What the background took is one line, and by feature once it is pressed. What
+// an AI does not tell is not guessed.
+func TestAISpent(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	b.has("今天用了多少", "约 12 万 token，最多的是写回复")
+	if b.tt.HasText("最近 7 天") {
+		t.Error("unfolded from the start")
+	}
+	b.tt = ui.NewTester(b.m.Main, 1080, 2900) // it is far down
+	b.settle()
+	b.click("今天用了多少")
+	b.has("最近 7 天", "64 次 · 约 74 万 token，另有 2 次不知道", "看邮件", "9 次 · 约 5.8 万 token", b.m.T.AI.SpentNote)
+	b.alter(func(s *desk.Snapshot) {
+		x := *s.AI
+		x.Spent = &desk.AISpent{Week: []desk.AIFor{{AISum: desk.AISum{N: 3, Unknown: 3}, For: "newer than this app", With: []string{"Pi"}}}}
+		s.AI = &x
+	})
+	b.settle()
+	b.has("今天还没有问过 AI", "其他", "3 次 · 用量不知道")
+	b.alter(func(s *desk.Snapshot) { x := *s.AI; x.Spent = nil; s.AI = &x }) // an older service
+	b.settle()
+	if b.tt.HasText("今天用了多少") {
+		t.Error("shown without numbers")
+	}
+	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
+		w := words.For(lang).AI
+		if len(w.For) != 11 || w.Took(0, 0, 1) == "" || w.Took(1_250_000, 1, 2) == w.Took(1_250_000, 0, 2) || w.SpentSub("a", "b") == "" {
+			t.Errorf("%s: %+v", lang, w.For)
+		}
+	}
+}
+
 // WeChat has no question of its own: the choice comes first, once.
 func TestChooseAIForWeChat(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
@@ -189,7 +221,7 @@ func TestAIShots(t *testing.T) {
 		{"ai-lark", "zh-Hans", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
 		{"ai-wechat", "zh-Hans", pagePeople, true, func(b *bench) { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: "x", Text: "on"}) }},
 		{"ai-es", "es", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
-		{"ai-settings", "zh-Hans", pageSettings, false, func(b *bench) {}},
+		{"ai-settings", "zh-Hans", pageSettings, false, func(b *bench) { b.m.unfold("ai spent") }},
 		{"ai-no-key", "zh-Hans", pageSettings, false, func(b *bench) {
 			b.alter(func(s *desk.Snapshot) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"})
@@ -200,7 +232,7 @@ func TestAIShots(t *testing.T) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
 			})
 		}},
-		{"ai-settings-es", "es", pageSettings, false, func(b *bench) {}},
+		{"ai-settings-es", "es", pageSettings, false, func(b *bench) { b.m.unfold("ai spent") }},
 	} {
 		b := open(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)

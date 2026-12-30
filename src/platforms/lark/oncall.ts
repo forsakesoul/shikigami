@@ -1096,7 +1096,7 @@ export class Desk {
     await lookUp(this, t, said, writers);
     const prompt = "The owner asked for this draft. They read it, change it and decide themselves whether it goes out. Write the answer they would most likely give. Where it takes a decision, a time or a fact that is not known here, use null and say in \"why\" what they have to add.\n" +
       this.prompt(t, said, earlier, false, writers, { text: "", mark: "" }, draftVoice(said + earlier, voiceOf()));
-    try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
+    try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
   }
   /** The draft, once it is written. A null text says why there is none. */
   async takeDraft(t: Target, run: string): Promise<{ text: string | null; why: string } | undefined> {
@@ -1360,6 +1360,8 @@ export class Desk {
               ]),
           "--via",
           "headless",
+          "--for",
+          "reply",
           "--run-id",
           id,
           "--",
@@ -1430,7 +1432,7 @@ export class Desk {
       r.until = now() + 180000;
       this.save(p, r, "starting");
       try {
-        const job = this.agent("resume", r.previous!, "--via", "headless", "--run-id", id, "--",
+        const job = this.agent("resume", r.previous!, "--via", "headless", "--for", "reply", "--run-id", id, "--",
           "That reply does not read like a person typing in a chat. Write it anew with the same facts, nothing added and no condition lost, and return the same JSON. What gave it away:\n" + tells.join("\n"));
         if (job.id !== id) throw Error("Run mismatch");
         this.save(p, r, "drafting");
@@ -1549,7 +1551,7 @@ export class Desk {
       Object.assign(r, { run: id, runVoice: voice.mark, relay: true, pending: top.message_id, fingerprint: print, until: now() + 180000, look: undefined, wants: undefined } satisfies Partial<State>);
       this.save(p, r, "starting");
       try {
-        if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
+        if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
         this.save(p, r, "drafting");
       } catch { r.run = r.relay = undefined; this.save(p, r, "silent"); }
       return;
@@ -1765,7 +1767,7 @@ export class Desk {
       await lookUp(this, t, text, new Set(fresh.map((x) => x.sender?.id ?? "")));
       if (!this.available(p, t)) return;
       // Always a new conversation: an earlier one would take its unsent draft for something the user said.
-      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, draftVoice(text + earlier, voice)));
+      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, draftVoice(text + earlier, voice)));
       if (job.id !== r.run) throw Error("Run mismatch");
     } catch {
       r.run = undefined;

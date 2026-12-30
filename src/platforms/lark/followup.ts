@@ -535,7 +535,7 @@ async function begin(main: Desk, desk: Desk, f: Followup, at: number): Promise<v
   try {
     const hint = await conversationBrief({chat:f.chat, me:desk.plan().owner, group:f.scope==="group",
       history:messages.slice().reverse(), proactive:true});
-    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", (hint ? hint + "\n" : "") + prompt(desk, f, messages, at));
+    const job = desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "follow", "--run-id", run, "--", (hint ? hint + "\n" : "") + prompt(desk, f, messages, at));
     if (job.id !== run) throw Error("Run mismatch");
   } catch (error) { return again(main, desk, next, "run", at, troubleOf(error)); }
 }

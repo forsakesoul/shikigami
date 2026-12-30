@@ -56,7 +56,7 @@ export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "our
   main.set(STUDY, { run });
   asked(main, now);
   try {
-    if (main.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", groupPrompt([...found.map((p) => ({ who: alias.get(p.who), name: p.name })), ...lines])).id !== run.id) throw Error("Run mismatch");
+    if (main.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", groupPrompt([...found.map((p) => ({ who: alias.get(p.who), name: p.name })), ...lines])).id !== run.id) throw Error("Run mismatch");
   } catch { main.set(STUDY, null); throw Error("The AI did not start"); }
   return true;
 }

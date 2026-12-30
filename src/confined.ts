@@ -10,6 +10,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { featureOf, minus, note, used, type Feature, type Used } from "./ai-use.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
@@ -107,17 +108,17 @@ export function abilitiesOf(bin: string, env: NodeJS.ProcessEnv): { help: string
   return got;
 }
 
-export interface Told { session?: string; reply: string; done: boolean; acted: boolean; errors: string }
+export interface Told { session?: string; reply: string; done: boolean; acted: boolean; errors: string; /** Undefined: it did not say. */ used?: Used }
 /** What a run printed. */
 export function readRun(out: string): Told {
   const t: Told = { reply: "", done: false, acted: false, errors: "" };
   for (const line of out.split("\n")) {
-    let e: { type?: string; thread_id?: unknown; message?: unknown; error?: unknown; item?: { type?: string; tool?: unknown; text?: unknown } };
+    let e: { type?: string; thread_id?: unknown; message?: unknown; error?: unknown; item?: { type?: string; tool?: unknown; text?: unknown }; usage?: { input_tokens?: unknown; cached_input_tokens?: unknown; output_tokens?: unknown } };
     try { e = JSON.parse(line); } catch { continue; }
     if (e.type === "thread.started" && typeof e.thread_id === "string" && ID.test(e.thread_id)) t.session = e.thread_id;
     if (e.item && !harmless(e.item)) t.acted = true;
     if (e.type === "item.completed" && e.item?.type === "agent_message" && typeof e.item.text === "string") t.reply = e.item.text;
-    if (e.type === "turn.completed") t.done = true;
+    if (e.type === "turn.completed") { t.done = true; t.used = used(e.usage?.input_tokens, e.usage?.cached_input_tokens, e.usage?.output_tokens); }
     if (e.type === "error" || e.type === "turn.failed") t.errors += JSON.stringify(e.message ?? e.error ?? "").replaceAll("\\", "") + "\n";
   }
   return t;
@@ -134,18 +135,26 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
   const dirOf = (id: string | undefined) => { if (id === undefined || !ID.test(id)) throw Error("No such run"); return join(placeOf(env()), "runs", id); };
   /** Runs of an older shikigami do not say: they were Codex. */
   const aiOf = (dir: string): Ai => { try { const x = JSON.parse(text(join(dir, "ai"))) as Ai; return x.id in AI_NAME ? x : { id: "codex" }; } catch { return { id: "codex" }; } };
+  /** Notes once what a run took, when it is first seen to be over. Codex counts a conversation from its beginning, so what stood there before is taken off. */
+  const count = (dir: string, ai: Ai, u: Used | undefined, over: boolean) => {
+    if (!over && u === undefined) return; // it never got to the AI
+    try { renameSync(join(dir, "for"), join(dir, "counted")); } catch { return; } // counted, or begun by an older shikigami
+    const light = text(join(dir, "light")), before = text(join(dir, "before"));
+    note(env(), featureOf(text(join(dir, "counted"))), light ? { ...ai, light } : ai, u && before !== "" ? (before === "?" ? undefined : minus(u, JSON.parse(before))) : u);
+  };
   const look = (id: string) => {
     const dir = dirOf(id);
     if (!existsSync(join(dir, "pid"))) throw Error("No such run");
     const ai = aiOf(dir), other = ai.id === "codex" ? undefined : OTHERS[ai.id], base = { id, host: ai.id, residual: false, ...(existsSync(join(dir, "light")) ? { light: true as const } : {}) }, code = text(join(dir, "code")).trim();
-    if (existsSync(join(dir, "cancelled"))) return { ...base, state: "cancelled", cancel: 1 };
     const told = other ? other.read(text(join(dir, "out"))) : readRun(text(join(dir, "out")));
+    if (existsSync(join(dir, "cancelled"))) { count(dir, ai, told.used, true); return { ...base, state: "cancelled", cancel: 1 }; }
     // Those that keep no conversation themselves are told it again.
     if (other && existsSync(join(dir, "talk"))) told.session = id;
     const good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
     let runs = code === "" && Date.now() - statSync(join(dir, "pid")).mtimeMs < (LIFE_S + 60) * 1000;
     if (runs) try { process.kill(Number(text(join(dir, "pid"))), 0); } catch { runs = text(join(dir, "code")) !== ""; }
     if (runs) return { ...more, state: "running", ...(good ? { reply: told.reply } : {}) };
+    count(dir, ai, told.used, good && code === "0");
     const why = () => {
       const w = whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : ""));
       if (w === "key" || w === "net" || w === "signin") forgetShell(); // the user may have set it meanwhile
@@ -155,7 +164,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : why() };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, light, ...how }: { session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
+  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
     const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
@@ -167,7 +176,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     const e = envFor(ai.id, mine);
     if (lacksKey(ai.id, e) !== undefined) { forgetShell(); throw new NotStarted("key"); }
     const small = light && choiceOf(mine)?.full !== true ? smallOf(ai.id, e)?.model : undefined;
-    if (ai.id !== "codex") return begin(id, dir, e, small ? { ...ai, light: small } : ai, OTHERS[ai.id], prompt, schema, how);
+    if (ai.id !== "codex") return begin(id, dir, e, small ? { ...ai, light: small } : ai, OTHERS[ai.id], prompt, schema, how, what);
     const bin = programOf("codex", e);
     if (bin === null) throw new NotStarted("start");
     let args: string[] | null, own: NodeJS.ProcessEnv;
@@ -178,7 +187,9 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     // The text goes in by a file: arguments show in the list of processes.
     writeFileSync(join(dir, "prompt"), prompt, { mode: 0o600 });
     if (schema) writeFileSync(join(dir, "schema.json"), schema, { mode: 0o600 });
-    if (small) writeFileSync(join(dir, "light"), "", { mode: 0o600 });
+    if (small) writeFileSync(join(dir, "light"), small, { mode: 0o600 });
+    writeFileSync(join(dir, "for"), what, { mode: 0o600 });
+    if (how.from) { const u = readRun(text(join(dirOf(how.from), "out"))).used; writeFileSync(join(dir, "before"), u ? JSON.stringify(u) : "?", { mode: 0o600 }); }
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
     return go(id, dir, bin, args, own);
   };
@@ -193,7 +204,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     p.unref();
     return { id };
   };
-  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean }) => {
+  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean }, what: Feature) => {
     const bin = SERVED[ai.id] ? "curl" : programOf(ai.id, e);
     if (bin === null) throw new NotStarted("start");
     let ready: ReturnType<Other["ready"]>;
@@ -204,7 +215,8 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     const before = how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "";
     const all = before + prompt, asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
     writeFileSync(join(dir, "ai"), JSON.stringify({ id: ai.id, ...(ai.model ? { model: ai.model } : {}) } satisfies Ai), { mode: 0o600 });
-    if (ai.light) writeFileSync(join(dir, "light"), "", { mode: 0o600 });
+    if (ai.light) writeFileSync(join(dir, "light"), ai.light, { mode: 0o600 });
+    writeFileSync(join(dir, "for"), what, { mode: 0o600 });
     if (how.keep || how.from) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
     writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai) : asked, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
@@ -226,10 +238,11 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
-    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
+    const what = featureOf(flag("--for"));
+    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
     const before = look(first!);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
-    return start(id, prompt, { session: before.session as string, from: first! });
+    return start(id, prompt, { what, session: before.session as string, from: first! });
   };
 }
 /** Windows removes no file that is still open, and the last processes of a run may need a moment to go. */
@@ -250,12 +263,12 @@ export type Refusal = RunTrouble | "slow" | "stopped";
 export type Answer = { ok: true; text: string; /** The small model said it. */ light?: true } | { ok: false; why: Refusal };
 export type Asker = (prompt: string, schema: object, signal: AbortSignal) => Promise<Answer>;
 /** One question that is waited for. Nothing of it stays on the disk. light: for sorting and finding. An account that may not use the small model gets its own, and the small one is tried again the next day. */
-export function asking(run = confined, patienceMs = 5 * 60_000, light = false): Asker {
+export function asking(run = confined, patienceMs = 5 * 60_000, light = false, what: Feature = "other"): Asker {
   let without = 0;
   const ask = async (prompt: string, schema: object, signal: AbortSignal, light: boolean): Promise<Answer> => {
     if (signal.aborted) return { ok: false, why: "stopped" };
     const id = randomUUID(), until = Date.now() + patienceMs;
-    try { run("spawn", "--run-id", id, ...(light ? ["--light"] : []), "--schema", JSON.stringify(schema), "--", prompt); } catch (e) { return { ok: false, why: troubleOf(e) }; }
+    try { run("spawn", "--run-id", id, "--for", what, ...(light ? ["--light"] : []), "--schema", JSON.stringify(schema), "--", prompt); } catch (e) { return { ok: false, why: troubleOf(e) }; }
     try {
       for (;;) {
         const r = run("result", id);
@@ -271,7 +284,7 @@ export function asking(run = confined, patienceMs = 5 * 60_000, light = false): 
   return (prompt, schema, signal) => ask(prompt, schema, signal, light && Date.now() >= without);
 }
 /** For the daily report, dates, mail and whose a message is. */
-export const sorter = (run = confined, patienceMs?: number): Asker => asking(run, patienceMs, true);
+export const sorter = (what: Feature, run = confined, patienceMs?: number): Asker => asking(run, patienceMs, true, what);
 /** Whether the AI answers at all, with nothing of the user in it. Tells a text that breaks the answer from an AI that is out of order. */
 export const TRIAL = 'This is a test. Answer with {"ok":true} and nothing else.';
 export const answers = (ask: Asker, signal: AbortSignal = new AbortController().signal): Promise<Answer> =>

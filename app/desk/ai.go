@@ -18,6 +18,31 @@ type AI struct {
 	// Sort is what becomes of a message for which no rule names a session and
 	// a model does: "auto", "hint" or "off". Empty: an older Shikigami.
 	Sort string
+	// Spent is what the questions in the background took; nil from an older
+	// Shikigami.
+	Spent *AISpent
+}
+
+// AISpent is what the AI was asked for the user, today and in the last seven
+// days, the feature that took most first.
+type AISpent struct {
+	Today struct {
+		AISum
+		// Top is the feature that took most.
+		Top string
+	}
+	Week []AIFor
+}
+
+// AISum is N questions. For Unknown of them the AI did not say what they took,
+// so they are not in Tokens.
+type AISum struct{ N, Tokens, Unknown int }
+
+// AIFor is one feature, with the AIs and models that it asked.
+type AIFor struct {
+	AISum
+	For  string
+	With []string
 }
 
 type FoundAI struct {
