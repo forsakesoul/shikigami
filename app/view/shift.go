@@ -246,7 +246,8 @@ func (m *Model) endShift() {
 		if from == nil {
 			m.cutOff = ""
 		} else if to != nil {
-			if x, _ := same(to.duties(), d); x.On || slices.Contains(x.Took, d.Moving.ID) {
+			// Already answering other chats is not a receipt for this move.
+			if x, _ := same(to.duties(), d); slices.Contains(x.Took, d.Moving.ID) {
 				m.shifted = time.Now()
 				svc := from.svc
 				go func() {

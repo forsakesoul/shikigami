@@ -35,9 +35,17 @@ type Phone struct {
 	Mac   bool      `json:"mac,omitempty"`
 }
 
+// A return marker can identify a stale entry after a new, user-approved
+// pairing. It grants no access and retains neither addresses nor node keys.
+type retiredMac struct {
+	Digest string
+	Marker string
+}
+
 type kept struct {
-	Node   string `json:"node"`
-	Shared string `json:"shared"`
+	Retired []retiredMac `json:"retired,omitempty"`
+	Node    string       `json:"node"`
+	Shared  string       `json:"shared"`
 	// Region is the relay that the address names: it has to stay the same.
 	Region int     `json:"region"`
 	Phones []Phone `json:"phones"`
@@ -84,7 +92,7 @@ type Host struct {
 	// Back is told where another Mac can be reached in turn, and answers with
 	// the key that this one will come with. Gone is told that it unpaired. Both
 	// are nil where no other Mac can be looked at.
-	Back func(key, name, address string) (mine string, err error)
+	Back func(key, name, address, marker string) (mine string, err error)
 	Gone func(key string)
 
 	// listen is replaced in tests.
@@ -188,7 +196,7 @@ func (h *Host) up(ctx context.Context) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	k.Name, k.Phones = h.kept.Name, h.kept.Phones
+	k.Name, k.Phones, k.Retired = h.kept.Name, h.kept.Phones, h.kept.Retired
 	if err := h.save(k); err != nil {
 		_ = t.Close()
 		return err
@@ -322,13 +330,23 @@ func (h *Host) Answer(key string, yes bool) error {
 }
 
 // Remove unpairs a phone and ends its connection.
-func (h *Host) Remove(key string) error {
+func (h *Host) Remove(key string) error { return h.remove(key, retiredMac{}) }
+
+func (h *Host) remove(key string, old retiredMac) error {
 	h.mu.Lock()
 	if h.kept == nil {
 		h.mu.Unlock()
 		return nil
 	}
 	k := *h.kept
+	if old.Marker != "" {
+		k.Retired = []retiredMac{old}
+		for _, r := range h.kept.Retired {
+			if r.Digest != old.Digest && len(k.Retired) < phonesMax {
+				k.Retired = append(k.Retired, r)
+			}
+		}
+	}
 	k.Phones = nil
 	for _, p := range h.kept.Phones {
 		if p.Key != key {
@@ -433,7 +451,7 @@ func (h *Host) add(p Phone) error {
 // own answers what another Mac asks of the app itself. Anything else, and
 // everything from a phone, is not for it.
 func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
-	var m struct{ Do, Name, Address string }
+	var m struct{ Do, Name, Address, Marker string }
 	if json.Unmarshal(line, &m) != nil || (m.Do != "back" && m.Do != "bye") || h.Back == nil {
 		return nil, false
 	}
@@ -449,7 +467,7 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	say := back{ID: new(int)}
 	if _, ok := addressIn(scheme + m.Address); !ok {
 		say.Error = "unknown"
-	} else if mine, err := h.Back(key, nameOf(m.Name), m.Address); err != nil {
+	} else if mine, err := h.Back(key, nameOf(m.Name), m.Address, m.Marker); err != nil {
 		say.Error = "failed"
 	} else {
 		say.OK.Key = mine

@@ -3,6 +3,8 @@ package pair
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,7 +20,8 @@ import (
 
 // Other is another Mac of the user, that this one can look at.
 type Other struct {
-	ID string `json:"id"`
+	Marker string `json:"marker,omitempty"`
+	ID     string `json:"id"`
 	// Name is what it calls itself, and Alias what the user calls it here.
 	Name  string `json:"name"`
 	Alias string `json:"alias,omitempty"`
@@ -162,6 +165,22 @@ type held struct{ b []byte }
 func (h *held) Load() ([]byte, error) { return h.b, nil }
 func (h *held) Save(b []byte) error   { h.b = b; return nil }
 
+func addressDigest(address string) string {
+	sum := sha256.Sum256([]byte(address))
+	return hex.EncodeToString(sum[:])
+}
+
+func (h *Host) marker(address string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, old := range h.kept.Retired {
+		if old.Digest == addressDigest(address) {
+			return old.Marker
+		}
+	}
+	return rand.Text()
+}
+
 // Pair asks the Mac behind a link to take this one. It calls code with what
 // both have to show. The local entry is saved only after the user agreed over there and, by
 // closing sure, here: a link that somebody sent must not be enough.
@@ -201,6 +220,10 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	}
 	m.grants.Lock()
 	previous, replaced := m.find(func(x Other) bool { return x.Address == address })
+	o.Marker = m.Host.marker(address)
+	if replaced && previous.Marker != "" {
+		o.Marker = previous.Marker
+	}
 	if err = ctx.Err(); err == nil {
 		if len(m.Host.Status().Phones) >= phonesMax {
 			err = errors.New("device limit reached")
@@ -267,7 +290,7 @@ func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 		return err
 	}
 	defer context.AfterFunc(ctx, func() { _ = w.Close() })()
-	b, _ := json.Marshal(map[string]any{"id": 0, "do": "back", "address": address, "name": m.Host.Status().Name})
+	b, _ := json.Marshal(map[string]any{"id": 0, "do": "back", "marker": o.Marker, "address": address, "name": m.Host.Status().Name})
 	if _, err := w.Write(append(b, '\n')); err != nil {
 		return err
 	}
@@ -310,7 +333,7 @@ func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 }
 
 // back is the other end of both: a Mac that the user let in says where it is.
-func (m *Macs) back(from, name, address string) (string, error) {
+func (m *Macs) back(from, name, address, marker string) (string, error) {
 	m.grants.Lock()
 	defer m.grants.Unlock()
 	if !slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Mac && p.Key == from }) {
@@ -320,14 +343,19 @@ func (m *Macs) back(from, name, address string) (string, error) {
 	if ok && o.Address != address {
 		return "", ErrUnpaired
 	}
-	// Another key with that address is what this one had before it forgot: put
-	// takes its place.
+	// A new key must not evict another Mac by claiming its address.
+	if len(marker) > 64 {
+		return "", ErrUnpaired
+	}
+	if previous, exists := m.find(func(x Other) bool { return x.Address == address }); exists && previous.Key != from && (marker == "" || marker != previous.Marker) {
+		return "", ErrUnpaired
+	}
 	if !ok {
 		node, err := key.NewNode().MarshalText()
 		if err != nil {
 			return "", err
 		}
-		o = Other{Name: name, Key: from, Node: string(node), Address: address, Seen: time.Now()}
+		o = Other{Marker: marker, Name: name, Key: from, Node: string(node), Address: address, Seen: time.Now()}
 		if err := m.put(o); err != nil {
 			return "", err
 		}
@@ -400,7 +428,7 @@ func (m *Macs) Part(id string) error {
 		return nil
 	}
 	if o.Key != "" {
-		if err := m.Host.Remove(o.Key); err != nil {
+		if err := m.Host.remove(o.Key, retiredMac{Digest: addressDigest(o.Address), Marker: o.Marker}); err != nil {
 			return err
 		}
 	}

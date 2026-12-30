@@ -120,6 +120,14 @@ func TestHalfwayButOn(t *testing.T) {
 	if b.tt.HasText("换值班没做完，两台现在都没有回复") {
 		t.Error("says that nobody answers")
 	}
+	b.m.shifted = time.Time{}
+	b.m.cutOff = "s"
+	b.m.since = time.Now().Add(-time.Minute)
+	b.m.endShift()
+	b.settle()
+	if !slices.Contains(b.m.snap.Peek().Duty[0].Took, "s") {
+		t.Fatal("the other Mac stopped without handing over its chats")
+	}
 }
 
 // One that cannot be reached may still answer. The user can have this one all
