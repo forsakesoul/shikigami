@@ -100,6 +100,7 @@ func (m *Model) settings() {
 		if m.Updater != nil {
 			m.updateSection()
 		}
+		m.backupSection()
 		m.problemSection()
 		m.aboutSection()
 		if m.Demo {

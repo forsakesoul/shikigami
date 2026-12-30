@@ -247,6 +247,21 @@ Pictures come from Lark (yours, your colleagues' and the groups') from the comme
 
 Only an app signed by the author of Shikigami may change anything. The signature of the program that started the command is checked again before every change. Any other program sees the state and may open a chat or go back to a [session](sessions.md), as every program of yours can. The exception is a home for trying things: when `SHIKIGAMI_HOME` and `OCS_HOME` are both set and lie outside your real ones, any build may use the switches there.
 
+### Backup
+
+While on-call runs, Shikigami makes a copy on this Mac every day, and one before each update. It keeps the last 7 daily ones and 3 from before updates. **Backup** in the settings lists them all; **Go back** returns to one after you confirm.
+
+- **Goes back to that day**: covered chats, trusted people, settings, people, who does what, what was learned, follow-ups.
+- **Stays as it is**: the daily report, memory, dates and to-dos. They come from the copy only if they are gone or broken.
+- **Everything is paused afterwards**, and the free hand is off. Have a look, then go on. A chat you switched off since stays off.
+- **Nothing is asked twice**: a follow-up that is still there keeps its state. One that comes back from the copy is shown to you before it is sent.
+- **You can undo it**: what is there now is copied first, and without that copy nothing is changed. It is listed as "Before going back"; the last 3 are kept.
+- **An app with another account signed in now** is not changed, only paused.
+
+The copies are in `~/.shikigami/backups`. They are not encrypted, and only your system account can read them. They hold no chat history and no sign-ins. When you use **Forget**, the old copies are deleted too and a new one is made. If the computer is lost or its disk fails, these copies are lost with it.
+
+Without the app, `shikigami backup` lists the copies and `shikigami backup back <id>` goes back to one. Only you can do that, in a terminal of your own; a session cannot.
+
 ### On your phone
 
 The Mac app can let your iPhone switch on-call and answer requests. There are two ways to connect it:

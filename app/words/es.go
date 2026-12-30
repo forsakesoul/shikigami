@@ -11,6 +11,7 @@ const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos sig
 
 var es = Text{
 	AI:       aiEs,
+	Backup:   backupEs,
 	Voice:    voiceEs,
 	Stats:    statsEs,
 	Problems: problemsEs,
@@ -288,6 +289,7 @@ var es = Text{
 		desk.Grave:         {Title: fixed("¿Que decidan también lo de alto riesgo?"), Body: body("Si no, siempre se te pregunta a ti."), Yes: "Que decidan", Danger: true},
 		desk.TrustAll:      {Title: fixed("¿Confiar en todos los colegas?"), Body: body("La IA podrá aceptar lo que pidan los de tu organización en Lark y hacerlo sin preguntarte. Los de fuera no cuentan." + stillAsksEs), Yes: "Confiar en todos"},
 		desk.Learn:         {Title: fixed("¿Aprender de los chats?"), Body: body("En Lark lee los chats en los que escribiste en los últimos 30 días, 40 como máximo. En otras apps, solo los que cubre Shikigami y las personas que elegiste para aprender. A quien se sabe que es familia o amigo no se le lee aquí; de quien elegiste sí se aprende. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac."), Yes: "Empezar a aprender"},
+		desk.GoBack:        {Title: named("¿Volver a %s?"), Body: body("Los chats cubiertos, las personas de confianza, los ajustes, las personas, quién hace qué y los seguimientos quedarán como entonces, y se pierde lo que cambiaste después. El informe diario, la memoria, las fechas y las tareas no cambian.\n\nDespués todo queda en pausa y la vía libre, desactivada. Antes se guarda lo que hay ahora, así que se puede deshacer."), Yes: "Restaurar"},
 		desk.ForgetThing:   {Title: fixed("¿Olvidar este asunto?"), Body: body("Se borra cómo fue y lo que tenía relacionado, y no se vuelve a crear. El informe diario, los chats y las sesiones siguen igual. No se puede deshacer."), Yes: "Olvidarlo", Danger: true},
 		desk.LearnAll:      {Title: fixed("¿Aprender de todos los chats de WeChat?"), Body: body("Primero este Mac cuenta con quién hablas más, en chats directos y grupos, hasta 180 días atrás. Para eso no usa IA. Después, los chats recientes de las 40 personas principales van a la IA que elijas, con 20 preguntas al día como máximo, así que puede tardar dos o tres días. También cuentan familia y amigos. De quien resulta ser familia solo se anota eso y no se vuelve a leer. De las demás solo se anota el nombre y dónde habláis. El resultado se queda en este Mac y no se usa en Lark. Sigue con los mensajes nuevos y puedes pararlo cuando quieras."), Yes: "Empezar"},
 		desk.ForgetAll:     {Title: fixed("¿Olvidar lo aprendido de WeChat?"), Body: body("Se borra lo leído en los chats de WeChat. Lo que escribiste tú se queda. No se puede deshacer."), Yes: "Olvidar", Danger: true},
@@ -309,7 +311,7 @@ var es = Text{
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.ToolFix: fixed("Mira la ventana que se acaba de abrir, te guía paso a paso"), desk.MailStart: fixed("Buscando correo nuevo"),
 		desk.BrowserConnect: fixed("Mira la ventana de Chrome que se acaba de abrir y luego actualiza"), desk.AccountOff: named("«%s» ya no se cubre"), desk.AccountRemove: named("«%s» quitada"),
-		desk.Reopen: named("La sesión de «%s» está abierta otra vez"), desk.LearnAll: fixed("Aprendiendo de WeChat"), desk.StopAll: fixed("Detenido"), desk.ForgetAll: fixed("Olvidado"), desk.Forget: fixed("Todo olvidado"), desk.ForgetThing: fixed("Olvidado"), desk.NameThing: fixed("Nombre cambiado"), desk.Untie: fixed("Separado"),
+		desk.Reopen: named("La sesión de «%s» está abierta otra vez"), desk.LearnAll: fixed("Aprendiendo de WeChat"), desk.StopAll: fixed("Detenido"), desk.ForgetAll: fixed("Olvidado"), desk.Forget: fixed("Todo olvidado"), desk.GoBack: fixed("Restaurado. Todo está en pausa"), desk.ForgetThing: fixed("Olvidado"), desk.NameThing: fixed("Nombre cambiado"), desk.Untie: fixed("Separado"),
 	},
 
 	OpenApp: "Abrir Shikigami", Quit: "Salir", MenuDuty: "Guardia", MenuView: "Visualización", MenuScenes: "Demo",
