@@ -122,7 +122,7 @@ export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<
   const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = counted(desk, a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
   return {
-    counted: { state: whole ? "done" : on ? "counting" : "off", often: OFTEN },
+    counted: { state: whole ? "done" : on && (desk.plan() || w.size > 0) ? "counting" : "off", often: OFTEN },
     names: new Map(lark ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
     /** group: when they last talked with the user in a group beside Lark. */
     of(keys, met) {

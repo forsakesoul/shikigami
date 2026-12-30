@@ -22,7 +22,7 @@ func TestChooseAI(t *testing.T) {
 	b.alter(func(x *desk.Snapshot) { x.Learning = desk.Learning{} })
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
 	b.settle()
-	b.has("从飞书聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
+	b.has("从聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
 	b.click("Ollama")
 	b.has("qwen3:14b")
 	b.click("开始学习")

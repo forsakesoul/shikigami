@@ -56,6 +56,25 @@ func TestConfirmGuess(t *testing.T) {
 	}
 }
 
+// What somebody takes care of is changed where it stands, and taken back.
+func TestChangeDuty(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
+	b.click("林知夏")
+	is := func() desk.Duty { return b.known("p1").Sides[0].Duties[0] }
+	was := is().Text
+	b.click("负责 " + was)
+	b.click(b.m.T.Net.Clear + " " + was)
+	if n := len(b.known("p1").Sides[0].Duties); n != 0 {
+		t.Fatal(n)
+	}
+	b.click(b.m.T.Undo)
+	if x := is(); x.Text != was || !x.Sure {
+		t.Fatalf("%+v", x)
+	}
+}
+
 func TestUnlink(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
@@ -123,7 +142,7 @@ func TestReading(t *testing.T) {
 	b.click(w.ReadAll)
 	b.has("Claude Code")
 	set(desk.Learning{On: true}, desk.NoFault)
-	b.has(w.Apps["lark"]+" · "+w.SoonRead, w.Halt, w.ReadWhat)
+	b.has(w.SoonRead, w.Halt, w.ReadWhat)
 	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
 	b.has("已认识", w.Halt)
 	set(desk.Learning{On: true, Last: now}, desk.NoFault)

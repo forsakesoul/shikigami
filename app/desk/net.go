@@ -188,9 +188,11 @@ type Nick struct {
 // Which is a name without its scene: to their face, or to others?
 type Which struct{ Key, Name, Text string }
 
+// Duty is something they take care of. An old shikigami gives no ID: then it can
+// only be read here.
 type Duty struct {
-	Text string
-	Sure bool
+	ID, Text string
+	Sure     bool
 }
 
 // Handle is an account. By is said or own where it was linked, main for the
@@ -201,7 +203,7 @@ type Handle struct{ Key, App, Name, By string }
 type Alike struct{ A, B, Name, Other string }
 
 const (
-	NoteSet    Verb = "pp-set" // ID: keys, with commas; Tag: what; Person: the boss
+	NoteSet    Verb = "pp-set" // ID: keys, with commas, or of a duty its own; Tag: what; Person: the boss
 	NoteLink   Verb = "pp-link"
 	NotePart   Verb = "pp-part"
 	NoteUnlink Verb = "pp-unlink"

@@ -12,8 +12,8 @@ import (
 )
 
 // Nobody needs Lark. For somebody who has none, every page is gone through in
-// every language, and Lark may be named only where these say so: in the list of
-// chat apps to choose from, and where something can be learned from Lark alone.
+// every language, and Lark may be named only in the list of chat apps to choose
+// from.
 // A new feature that sends people to Lark fails here. Give it another way, and
 // do not add it to the list.
 func TestEveryPageWithoutLark(t *testing.T) {
@@ -24,7 +24,7 @@ func TestEveryPageWithoutLark(t *testing.T) {
 				b.speak(tag)
 				w := b.m.T
 				lark := w.Net.Apps["lark"]
-				may := []string{lark, w.Apps.LarkOff, w.Apps.Connect + " " + lark, w.Apps.SignIn + " " + lark, w.Apps.GoConnect, w.Apps.Who, w.Apps.WhoSub, w.KeepLearning, w.Apps.LearnOnly}
+				may := []string{lark, w.Apps.LarkOff, w.Apps.Connect + " " + lark, w.Apps.SignIn + " " + lark}
 				for _, s := range b.tt.Texts() {
 					if strings.Contains(s, lark) && !slices.Contains(may, s) {
 						t.Errorf("speaks of Lark: %q", s)

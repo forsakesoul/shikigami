@@ -221,7 +221,7 @@ var es = Text{
 		return "En todas partes"
 	},
 	SuggestedBy: named("Propuesta de «%s», espera tu respuesta"), WaitsFor: named("Espera a %s"),
-	LearnSection: "Quién hace qué", KeepLearning: "Aprender de los chats de Lark", LearnOff: "No está aprendiendo. Lo anotado se conserva", LearnSoon: "Empieza enseguida",
+	LearnSection: "Quién hace qué", KeepLearning: "Aprender de los chats", LearnOff: "No está aprendiendo. Lo anotado se conserva", LearnSoon: "Empieza enseguida",
 	ForgetAll: "Olvidar todo", ForgetSub: "Borra lo anotado sobre quién hace qué y deja de aprender", Forget: "Olvidar…",
 	Learned: named("Última lectura %s. Sigue con los mensajes nuevos"),
 	Reading: func(done, total int) string { return fmt.Sprintf("Leyendo chats %d/%d", done, total) },
@@ -288,7 +288,7 @@ var es = Text{
 		desk.Appoint:       {Title: fixed("¿Que decidan por ti?"), Body: body("Comprueba quién es y qué decidiría."), Yes: "De acuerdo"},
 		desk.Grave:         {Title: fixed("¿Que decidan también lo de alto riesgo?"), Body: body("Si no, siempre se te pregunta a ti."), Yes: "Que decidan", Danger: true},
 		desk.TrustAll:      {Title: fixed("¿Confiar en todos los colegas?"), Body: body("La IA podrá aceptar lo que pidan los de tu organización en Lark y hacerlo sin preguntarte. Los de fuera no cuentan." + stillAsksEs), Yes: "Confiar en todos"},
-		desk.Learn:         {Title: fixed("¿Aprender de los chats de Lark?"), Body: body("Lee los chats en los que escribiste en los últimos 30 días, 40 como máximo. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac."), Yes: "Empezar a aprender"},
+		desk.Learn:         {Title: fixed("¿Aprender de los chats?"), Body: body("En Lark lee los chats en los que escribiste en los últimos 30 días, 40 como máximo. En otras apps, solo los que cubre Shikigami y las personas que elegiste para aprender, sin familia ni amigos. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac."), Yes: "Empezar a aprender"},
 		desk.ForgetThing:   {Title: fixed("¿Olvidar este asunto?"), Body: body("Se borra cómo fue y lo que tenía relacionado, y no se vuelve a crear. El informe diario, los chats y las sesiones siguen igual. No se puede deshacer."), Yes: "Olvidarlo", Danger: true},
 		desk.LearnAll:      {Title: fixed("¿Aprender de todos los chats de WeChat?"), Body: body("Primero este Mac cuenta con quién hablas más, en chats directos y grupos, hasta 180 días atrás. Para eso no usa IA. Después, los chats recientes de las 40 personas principales van a la IA que elijas, con 20 preguntas al día como máximo, así que puede tardar dos o tres días. De las demás solo se anota el nombre y dónde habláis. El resultado se queda en este Mac y no se usa en Lark. Sigue con los mensajes nuevos y puedes pararlo cuando quieras."), Yes: "Empezar"},
 		desk.ForgetAll:     {Title: fixed("¿Olvidar lo aprendido de WeChat?"), Body: body("Se borra lo leído en los chats de WeChat. Lo que escribiste tú se queda. No se puede deshacer."), Yes: "Olvidar", Danger: true},

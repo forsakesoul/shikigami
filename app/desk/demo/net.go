@@ -55,7 +55,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		return k
 	}
 	duty := func(k desk.Known, text string, sure bool) desk.Known {
-		k.Sides[0].Duties = []desk.Duty{{Text: text, Sure: sure}}
+		k.Sides[0].Duties = []desk.Duty{{ID: "f-" + k.ID, Text: text, Sure: sure}}
 		return k
 	}
 	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
@@ -249,6 +249,25 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			}
 		}
 	case desk.NoteSet:
+		if a.Tag == "duty" {
+			for i := range x.People {
+				for j := range x.People[i].Sides {
+					side := &x.People[i].Sides[j]
+					k := slices.IndexFunc(side.Duties, func(y desk.Duty) bool { return y.ID == a.ID })
+					if k < 0 {
+						continue
+					}
+					side.Duties = slices.Clone(side.Duties)
+					if a.Text == "" {
+						side.Duties = slices.Delete(side.Duties, k, k+1)
+					} else {
+						side.Duties[k].Text, side.Duties[k].Sure = a.Text, true
+					}
+					return got, nil
+				}
+			}
+			return got, errGone
+		}
 		for _, key := range strings.Split(a.ID, ",") {
 			_, side := at(key)
 			if side == nil {

@@ -82,7 +82,7 @@ func TestStudy(t *testing.T) {
 		t.Error("not on")
 	}
 	b.click(b.m.T.Net.Sources)
-	b.has("资料从哪里来", "从飞书聊天里学习", "全部学一次", "抖音评论")
+	b.has("资料从哪里来", "从聊天里学习", "全部学一次", "抖音评论")
 	b.click("全部学一次")
 	b.has("从全部微信聊天里学一次？", "每天最多问 20 次")
 	b.click("开始学习")

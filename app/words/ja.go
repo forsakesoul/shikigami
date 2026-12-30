@@ -215,7 +215,7 @@ var ja = Text{
 		return "すべて"
 	},
 	SuggestedBy: named("「%s」からの提案、確認待ち"), WaitsFor: named("%s の返事待ち"),
-	LearnSection: "誰が何を担当", KeepLearning: "Lark のチャットから学ぶ", LearnOff: "学習は停止中。記録は残っています", LearnSoon: "まもなく始まります",
+	LearnSection: "誰が何を担当", KeepLearning: "チャットから学ぶ", LearnOff: "学習は停止中。記録は残っています", LearnSoon: "まもなく始まります",
 	ForgetAll: "すべて忘れる", ForgetSub: "担当の記録を消し、学習を停止します", Forget: "忘れる…",
 	Learned: named("%sに学習。新着があれば続けて学びます"),
 	Reading: func(done, total int) string {
@@ -284,7 +284,7 @@ var ja = Text{
 		desk.Appoint:       {Title: fixed("この人に決めてもらいますか？"), Body: body("誰が、何を決めるのかを確認してください。"), Yes: "同意する"},
 		desk.Grave:         {Title: fixed("高リスクのことも任せますか？"), Body: body("ふだんは必ずあなたに確認します。"), Yes: "任せる", Danger: true},
 		desk.TrustAll:      {Title: fixed("同僚全員を信頼しますか？"), Body: body("Lark の自社の同僚から頼まれたことを、AI が確認なしで引き受けて実行できます。社外の人は含みません。" + stillAsksJa), Yes: "同僚全員を信頼"},
-		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
+		desk.Learn:         {Title: fixed("チャットから学びますか？"), Body: body("Lark では、直近 30 日に発言したチャットを最大 40 件読みます。ほかのアプリでは、式神が担当するチャットと、学ぶ相手に選んだ人だけを読みます。家族と友人は除きます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
 		desk.ForgetThing:   {Title: fixed("この件を忘れますか？"), Body: body("流れとつながりを消し、もう作り直しません。日報、チャット、セッションはそのまま残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
 		desk.LearnAll:      {Title: fixed("WeChat のすべてのチャットから学びますか？"), Body: body("まず、よく話す人をこの Mac で数えます。個人チャットとグループが対象で、最大 180 日前までです。ここでは AI を使いません。次に、上位 40 人の最近のチャットを選んだ AI に渡します。質問は 1 日 20 回までで、2、3 日かかることがあります。ほかの人は、名前と話した場所だけを記録します。結果はこの Mac だけに保存し、Lark では使いません。新しいメッセージからも学び続け、いつでも停止できます。"), Yes: "学習を始める"},
 		desk.ForgetAll:     {Title: fixed("WeChat から学んだことを忘れますか？"), Body: body("WeChat のチャットから読み取った内容を消します。自分で書いた内容は残ります。元に戻せません。"), Yes: "忘れる", Danger: true},

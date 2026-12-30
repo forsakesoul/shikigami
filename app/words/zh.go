@@ -215,7 +215,7 @@ var zh = Text{
 		return "全局"
 	},
 	SuggestedBy: named("「%s」提的，等你确认"), WaitsFor: named("在等 %s 答复"),
-	LearnSection: "熟悉分工", KeepLearning: "从飞书聊天里学习", LearnOff: "没有在学习。记住的会保留", LearnSoon: "马上开始",
+	LearnSection: "熟悉分工", KeepLearning: "从聊天里学习", LearnOff: "没有在学习。记住的会保留", LearnSoon: "马上开始",
 	ForgetAll: "全部忘掉", ForgetSub: "删掉记住的分工，并停止学习", Forget: "忘掉…",
 	Learned: func(ago string) string { return ago + "学过一次，有新消息会接着学" },
 	Reading: func(done, total int) string { return fmt.Sprintf("正在读聊天 %d/%d", done, total) },
@@ -282,7 +282,7 @@ var zh = Text{
 		desk.Appoint:       {Title: fixed("由这个人替你决定？"), Body: body("看清下面写的是哪些人、管哪些事。"), Yes: "同意"},
 		desk.Grave:         {Title: fixed("高风险的也由这个人定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给这个人", Danger: true},
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
-		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
+		desk.Learn:         {Title: fixed("从聊天里学习？"), Body: body("飞书读你最近 30 天说过话的聊天，最多 40 个。其他聊天软件只读交给式神接管的，和你选了要学习的人，家人朋友除外。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
 		desk.ForgetThing:   {Title: fixed("忘掉这件事？"), Body: body("它的来龙去脉和关联会删掉，以后也不会再整理出来。日报、聊天和会话记录都还在。这一步不能撤销。"), Yes: "忘掉", Danger: true},
 		desk.LearnAll:      {Title: fixed("从全部微信聊天里学一次？"), Body: body("先在这台 Mac 上数你和谁聊得多，私聊和群都算，最多看近 180 天，这一步不用 AI。再把聊得最多的 40 人最近的聊天交给你选的 AI，每天最多问 20 次，可能要两三天。其余的人只记名字和在哪聊的。结果只存在这台 Mac，不会用到飞书里。以后有新内容会接着学，随时能停。"), Yes: "开始学习"},
 		desk.ForgetAll:     {Title: fixed("忘掉从微信学到的？"), Body: body("从微信聊天里读到的会删掉，你自己写的留着。这一步不能撤销。"), Yes: "忘掉", Danger: true},
