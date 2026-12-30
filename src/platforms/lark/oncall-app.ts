@@ -21,6 +21,7 @@ import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent, updateView } from "../../auto-update.ts";
+import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
@@ -1281,7 +1282,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
   every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); push(); });
-  if (!trying) every(60_000, () => { keepCurrent(); ensureKeeper(); });
+  if (!trying) every(60_000, () => { keepCurrent(); keepCounted(); ensureKeeper(); });
   // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
   if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
   every(1_000, () => (greeted ? s.phones?.look() : undefined));

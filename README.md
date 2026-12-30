@@ -20,6 +20,8 @@
   <a href="#you-and-it-interchangeably">Seamless handover</a> · <a href="#on-call-around-the-clock">On call</a> · <a href="#architecture">Architecture</a> · <a href="#quick-start">Quick start</a> · <a href="docs/configuration.md">Configuration</a> · <a href="docs/operations.md">Operations</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+Shikigami is an open source AI secretary that runs on your own computer. While you are away, it answers Lark (Feishu) and WeChat from your own accounts, carries on with your work in Claude Code or Codex, and asks you when you have to decide. DingTalk, Slack, Telegram and WhatsApp connect too, as a trial. It is not related to the desktop companions and the Steam app of the same name.
+
 A teammate messages you at 2 a.m. “Login is returning 500 again.” If the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
 
 **Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. Ask a teammate to send a question, then reply in that same chat to take over. Check the [controls](#controls-and-safety) before you add a group or all chats.
@@ -175,6 +177,17 @@ bun src/cli.ts help
 
 > [!IMPORTANT]
 > Messages go out under your identity. Manual send commands still send real messages when the task service is in shadow mode. Automated external sends and production operations require separate approval. After an emergency stop, check any IDs listed in `unverified`.
+
+### The anonymous count
+
+Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. It sends no id, account or name and nothing from your chats, and the server keeps only sums. The first report goes out 24 hours after you saw the explanation, in the Mac app or in your own terminal, and never without that.
+
+```sh
+shikigami stats show   # the next report, letter for letter
+shikigami stats off    # nothing is sent any more
+```
+
+To block it for good, set `DO_NOT_TRACK=1` or `SHIKIGAMI_NO_STATS=1`, or make an empty file `~/.config/shikigami/no-stats`. For a whole computer, make `/etc/shikigami/no-stats`, or `%ProgramData%\Shikigami\no-stats` on Windows. The [privacy policy](https://shikigami.leeguoo.com/en/privacy/) has the details, and the [server](stats/README.md) is in this repository.
 
 ## Contribute
 
