@@ -80,8 +80,9 @@ export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void
   await Promise.all([main, ...main.others].map(async (d) => {
     const p = d.plan() as ReturnType<Desk["plan"]> | undefined, last = d.get<number>(LOOKED) ?? 0;
     if (!p || !d.api.glance || now - Math.max(last, d.get<number>(TRIED) ?? 0) < everyMs(d.app)) return;
-    // Under "cover all" its own rounds bring everything; only what was there before is asked for, once.
-    if (last > 0 && p.allSince > 0) { d.set(LOOKED, now); return; }
+    // Under "cover all" its own rounds bring everything; only what was there before is asked for, once. In WeChat they do not
+    // tell who wrote last in a chat that is shut, since that one is not opened.
+    if (last > 0 && p.allSince > 0 && !(d.app === "wechat" && p.excluded.length > 0)) { d.set(LOOKED, now); return; }
     d.set(TRIED, now);
     try {
       if (!d.api.owner) d.ready();

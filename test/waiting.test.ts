@@ -150,6 +150,18 @@ test("Lark under cover all: its own search brings it, and nothing more is asked 
   expect(open()).toEqual(["对账查到了吗"]);
 });
 
+test("a chat that is shut waits like any other, whatever is covered: on-call answers nothing there, and the user is still shown it", async () => {
+  for (const allSince of [0, NOW - DAY]) {
+    desk.db.run("delete from local");
+    desk.set("plan", { owner: ME, epoch: "one", allSince, targets: {}, excluded: ["oc_lin", "oc_team"] });
+    pages = { p2p: [found("对账查到了吗", NOW - 5 * MIN)], at: [found("@我 几点？", NOW - 2 * MIN, LIN, { chat_id: "oc_team", chat_type: "group", chat_name: "上线群", mentions: [{ id: ME }] })] };
+    pages.all = [...pages.p2p!, ...pages.at!];
+    if (allSince > 0) await desk.tick().catch(() => {});
+    else { wantWaiting(desk, NOW); await lookForWaiting(desk, NOW); }
+    expect(open()).toEqual(["对账查到了吗", "@我 几点？"]);
+  }
+});
+
 test("an app that does not answer is left alone as long as one that does", async () => {
   hear(desk, [said("在吗", NOW - MIN)]);
   api.get = async (...a) => { calls.push(a); throw Error("offline"); };
