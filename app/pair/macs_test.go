@@ -356,3 +356,46 @@ func TestBackKeepsDeviceIdentity(t *testing.T) {
 		}
 	})
 }
+
+func TestCancelWhileApprovalReturns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		open(t, b.Host)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		err := a.Pair(ctx, b.Host.Status().Link, func(string) {
+			synctest.Wait()
+			if err := b.Host.Answer(b.Host.Status().Asking.Key, true); err != nil {
+				t.Fatal(err)
+			}
+			cancel()
+			synctest.Wait()
+		}, nil)
+		synctest.Wait()
+		if !errors.Is(err, context.Canceled) || len(b.Host.Status().Phones) != 0 || len(a.all(t)) != 0 {
+			t.Fatal("cancelled handshake retained a grant", err)
+		}
+	})
+}
+
+func TestRenameDuringStartup(t *testing.T) {
+	n := net2{}
+	a := n.mac(t, "A", false)
+	defer a.Host.Close()
+	listen := a.Host.listen
+	a.Host.listen = func(ctx context.Context, h *Host, k *kept) (tunnel, error) {
+		if err := h.Rename("Updated"); err != nil {
+			t.Fatal(err)
+		}
+		return listen(ctx, h, k)
+	}
+	if _, err := a.Host.address(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if a.Host.Status().Name != "Updated" {
+		t.Fatal("lost rename during startup")
+	}
+}
