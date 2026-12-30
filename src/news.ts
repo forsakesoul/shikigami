@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.85.2": {
+    en: "A chat the user switched off is shut to every AI: tell them, do not go around it. In a WeChat group answer one person about one thing at a time",
+    zh: "用户关掉的聊天，AI 都不能进：命令这样提示时告诉用户，别换办法绕过去。微信群里一条只回一个人的一件事",
+    ja: "ユーザーがオフにしたチャットには、どの AI も入れません。そう表示されたらユーザーに伝え、回避しないこと。WeChat グループでは 1 通で 1 人の 1 件に答えます",
+    es: "Un chat que el usuario apagó está cerrado para toda IA: avísale, no lo rodees. En un grupo de WeChat, responde a una persona sobre un asunto cada vez",
+  },
   "0.85.1": {
     en: "Problems with shikigami, also those you got round: shikigami report '…'. oncall ask needs --checked and --advise; decide yourself what can be taken back",
     zh: "式神出错、要绕路，都用 shikigami report '…' 记一下。oncall ask 要写 --checked（查过哪里）和 --advise（建议）；能撤回的自己定，做完告诉用户",
