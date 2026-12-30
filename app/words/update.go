@@ -129,7 +129,8 @@ var updateEn = Update{
 		"next": "memory: What was settled, with whom and in which session: ask in your own words, or open it from somebody's card" + "\n" +
 			"todos: What a mail wants you to do is noted here, and in Apple Reminders if you like" + "\n" +
 			"settings: The daily report, dates and mail use a small model, which saves allowance. You can switch back" + "\n" +
-			"people: Choose he, she or neither for the people you mention, for several at once if you like. What you wrote about them yourself counts too",
+			"people: Choose he, she or neither for the people you mention, for several at once if you like. What you wrote about them yourself counts too" + "\n" +
+			"settings: Lark connects in this app now, with a link or a code to scan. Terminal is no longer needed",
 		"0.27.0": "tools: Recommended programs, such as Rex and what your chat apps need, are installed with one press" + "\n" +
 			"dates: Set your own leave and those of colleagues here" + "\n" +
 			"settings: Slack, Telegram and WhatsApp connect step by step (beta)" + "\n" +
@@ -165,7 +166,8 @@ var updateZh = Update{
 		"next": "memory: 新的「记忆」页：直接问一句，就能找到什么事定了什么、跟谁、在哪个会话；人脉资料里也能点过去" + "\n" +
 			"todos: 邮件里要你办的事会记到这里，也能同步到「提醒事项」" + "\n" +
 			"settings: 日报、认日程和看邮件改用小模型，省额度，可以换回来" + "\n" +
-			"people: 人脉里可以选提到一个人时用「他」「她」还是不指定，也能几个人一起选；你自己发的消息里写清楚了，会自动填上",
+			"people: 人脉里可以选提到一个人时用「他」「她」还是不指定，也能几个人一起选；你自己发的消息里写清楚了，会自动填上" + "\n" +
+			"settings: 飞书可以直接在 App 里连，点链接或者扫码都行，不用再去终端",
 		"0.27.0": "tools: 推荐的程序点一下就都装好，像 Rex 和聊天软件要用的工具" + "\n" +
 			"dates: 自己和同事的休假，在这里就能设" + "\n" +
 			"settings: Slack、Telegram、WhatsApp 跟着步骤就能连（试用）" + "\n" +
@@ -201,7 +203,8 @@ var updateJa = Update{
 		"next": "memory: 何が、誰と、どのセッションで決まったかを、ふつうの言葉で探せます。人のカードからも開けます" + "\n" +
 			"todos: メールで頼まれたことをここに記録します。リマインダーにも入れられます" + "\n" +
 			"settings: 日報、予定、メールは小さいモデルで利用枠を節約します。元に戻せます" + "\n" +
-			"people: 人を話に出すときに「彼」「彼女」を使うか、指定しないかを選べます。何人かまとめて選ぶこともでき、自分で送ったメッセージから分かれば自動で入ります",
+			"people: 人を話に出すときに「彼」「彼女」を使うか、指定しないかを選べます。何人かまとめて選ぶこともでき、自分で送ったメッセージから分かれば自動で入ります" + "\n" +
+			"settings: Lark もこのアプリの中で接続できます。リンクかコードの読み取りで進み、ターミナルは不要です",
 		"0.27.0": "tools: Rex やチャットアプリに必要なものなど、おすすめをまとめて入れられます" + "\n" +
 			"dates: 自分と同僚の休暇をここで設定できます" + "\n" +
 			"settings: Slack、Telegram、WhatsApp に手順どおりでつながります（ベータ）" + "\n" +
@@ -237,7 +240,8 @@ var updateEs = Update{
 		"next": "memory: Qué se decidió, con quién y en qué sesión: pregunta con tus palabras o ábrelo desde la ficha de una persona" + "\n" +
 			"todos: Lo que un correo te pide hacer se anota aquí y, si quieres, en Recordatorios" + "\n" +
 			"settings: El informe, las fechas y el correo usan un modelo pequeño que ahorra cuota. Puedes volver atrás" + "\n" +
-			"people: Elige si al mencionar a alguien se escribe él, ella o ninguno, también para varias personas a la vez. Cuenta además lo que tú hayas escrito",
+			"people: Elige si al mencionar a alguien se escribe él, ella o ninguno, también para varias personas a la vez. Cuenta además lo que tú hayas escrito" + "\n" +
+			"settings: Lark se conecta aquí mismo, con un enlace o un código. Ya no hace falta Terminal",
 		"0.27.0": "tools: Los programas recomendados, como Rex y lo que piden tus apps de chat, se instalan de una vez" + "\n" +
 			"dates: Pon aquí tus vacaciones y las de tus colegas" + "\n" +
 			"settings: Slack, Telegram y WhatsApp se conectan paso a paso (beta)" + "\n" +

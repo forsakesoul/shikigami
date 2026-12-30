@@ -1,6 +1,7 @@
 import { detectLang } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { randomUUID } from "node:crypto";
+import { isAbsolute } from "node:path";
 import { invoke } from "../../invoke.ts";
 import {
   larkCliDirect,
@@ -31,7 +32,14 @@ export class Several extends Error {}
 export class OncallApi {
   bin = larkCliPath() || (process.platform === "win32" ? "lark-cli.exe" : "lark-cli");
   run = larkCliRunner(this.bin, process.env, 18000);
+  /** Installed since this began: found without a restart. */
+  private look(): void {
+    if (isAbsolute(this.bin)) return;
+    const path = larkCliPath();
+    if (path !== null) { this.bin = path; this.run = larkCliRunner(path, process.env, 18000); }
+  }
   identity(): string {
+    this.look();
     const args = ["auth", "status", "--json"];
     const user = invoke(larkCliDirect(this.bin, args), args).identities
       ?.user;

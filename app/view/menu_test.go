@@ -120,7 +120,14 @@ func TestMendLark(t *testing.T) {
 	if g := b.m.Glance(); !g.Trouble || g.Title != "读不到飞书" || g.Fix != "重新登录飞书" {
 		t.Fatalf("%+v", g)
 	}
-	b.m.Mend(func() { t.Error("needs no window") })
+	opened := 0
+	b.m.Mend(func() { opened++ })
+	b.settle()
+	if j := b.m.steps.Peek(); opened != 1 || j == nil || j.app != desk.Lark {
+		t.Fatalf("opened %d, and no window leads through it", opened)
+	}
+	b.m.steps.Set(nil)
+	b.m.Do(desk.Action{Do: desk.Retry})
 	b.settle()
 	if g := b.m.Glance(); g.Trouble {
 		t.Errorf("%+v", g)
