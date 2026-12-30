@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { chatPlatform, onCallDoctor, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { backup, chatPlatform, onCallDoctor, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -66,6 +66,7 @@ async function main() {
     process.exitCode = await cmdUpgrade(version, { check: args.includes("--check"), json: args.includes("--json") });
     return;
   }
+  if (cmd === "backup") { process.umask(0o077); process.exitCode = await backup(args, detectLang()); return; }
   if (cmd === "stats") { process.exitCode = cmdStats(args); return; }
   if (cmd === "skill") {
     process.exitCode = cmdSkill(args, detectLang());
@@ -95,7 +96,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | backup [back <id>] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;

@@ -48,6 +48,7 @@ import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } fr
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
+import { backupPage, followBackup } from "../oncall-backup.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
 import { ownTerminal } from "./own-terminal.ts";
@@ -160,7 +161,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk));
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk));
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
@@ -181,6 +182,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followTodos(desk);
     void followDaily(desk);
     void followHandover(desk, asking());
+    void followBackup(desk);
     showScreen(desk);
     return serving;
   }

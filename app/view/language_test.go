@@ -72,7 +72,7 @@ func TestNoChinese(t *testing.T) {
 						return
 					}
 					for _, a := range []desk.Action{
-						{Do: desk.CoverAll}, {Do: desk.CoverAll, App: desk.WeChat}, {Do: desk.GoLive}, {Do: desk.TrustAll}, {Do: desk.Free}, {Do: desk.Learn}, {Do: desk.LearnAll}, {Do: desk.ForgetAll}, {Do: desk.Forget}, {Do: desk.Appoint, ID: "all"}, {Do: desk.Grave, ID: "group:c2"},
+						{Do: desk.CoverAll}, {Do: desk.CoverAll, App: desk.WeChat}, {Do: desk.GoLive}, {Do: desk.TrustAll}, {Do: desk.Free}, {Do: desk.Learn}, {Do: desk.LearnAll}, {Do: desk.ForgetAll}, {Do: desk.Forget}, {Do: desk.GoBack, ID: "b1", Name: "01-02 09:00"}, {Do: desk.Appoint, ID: "all"}, {Do: desk.Grave, ID: "group:c2"},
 						{Do: desk.Trust, ID: "c2"}, {Do: desk.Leave, ID: "c2"}, {Do: desk.Agree, ID: "a1"}, {Do: desk.Agree, ID: "a2"}, {Do: desk.Cover, ID: "o1"},
 						{Do: desk.AccountOn, ID: "y1"}, {Do: desk.AccountRemove, ID: "y1"}, {Do: desk.Close, ID: "s1"}, {Do: desk.Close, ID: "s2"},
 					} {

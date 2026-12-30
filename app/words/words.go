@@ -78,6 +78,7 @@ type Text struct {
 	AI        AI
 	Voice     Voice
 	Stats     Stats
+	Backup    Backup
 	Problems  Problems
 	Heard     Heard
 	Permits   Permits

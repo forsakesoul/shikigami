@@ -26,6 +26,12 @@ export async function spokenOf(platform: string, env: NodeJS.ProcessEnv) {
   });
 }
 
+/** `shikigami backup`: the copies on this computer, and going back to one. */
+export async function backup(args: string[], lang: Locale): Promise<number> {
+  const [{ backupCommand, deskAnyway }, { Desk }, { withApps }, { ownTerminal }] = await Promise.all([import("./oncall-backup.ts"), import("./lark/oncall.ts"), import("./oncall-apps.ts"), import("./lark/own-terminal.ts")]);
+  return backupCommand(() => withApps(deskAnyway(() => new Desk())), args, lang, { person: ownTerminal(), ask: (q) => prompt(q), say: (s) => console.log(s) });
+}
+
 /** `shikigami doctor` where the task worker is not set up: why on-call does not answer. True when nothing keeps it from that. */
 export const onCallDoctor = async (lang: Locale): Promise<boolean> => (await import("./oncall-doctor.ts")).doctor(lang);
 

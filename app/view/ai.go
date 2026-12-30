@@ -406,7 +406,7 @@ func (m *Model) aiSpent() {
 		if n := x.Today; n.N > 0 {
 			sub = t.SpentSub(t.Took(n.Tokens, n.Unknown, n.N), t.Purpose(n.Top))
 		}
-		m.fold("ai spent", t.Spent, func() {}, sub, nil, "", func() {
+		m.fold("ai spent", t.Spent, func() {}, func() string { return sub }, nil, "", func() {
 			ui.Column().Style(s.Gap(6)).Children(func() {
 				ui.Text(t.Week).Style(strong)
 				for _, f := range x.Week {
