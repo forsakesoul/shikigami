@@ -6,6 +6,10 @@ import { delimiter, join } from "node:path";
 import { canLink, findAis, linking, programOf } from "../../src/ai.ts";
 import { offerCodex } from "../../src/codex-signin.ts";
 import { confined, ownHome } from "../../src/confined.ts";
+import { RUN_COMMAND, runConfined } from "../../src/run-windows.ts";
+
+// A draft starts this program again, which here is this script.
+if (process.argv[2] === RUN_COMMAND) { runConfined(process.argv.slice(3)); await new Promise(() => {}); }
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "式神 codex "))), theirs = join(root, ".codex"), own = join(root, "shiki", "oncall", "codex"), asked: any[] = [];
 const REPLY = '{"reply":"It is on the test server"}';
