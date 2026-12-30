@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.87.0": {
+    en: "`shikigami wechat status` and the like say which session has which chat. A typed @name in a group is stopped before sending: leave it out or mention for real",
+    zh: "`shikigami wechat status` 等命令会列出哪个会话在盯哪个群。群消息里手打的「@名字」发出前会被拦下：去掉它，或者真的 @ 到人",
+    ja: "`shikigami wechat status` などで、どのセッションがどのチャットを担当か分かります。グループで手入力した「@名前」は送信前に止まります。外すか、本当にメンションすること",
+    es: "`shikigami wechat status` y similares dicen qué sesión lleva cada chat. Un @nombre escrito a mano en un grupo se detiene: quítalo o menciona de verdad",
+  },
   "0.86.1": {
     en: "`shikigami lark oncall know` now has duties from WeChat, DingTalk, Slack, Telegram and WhatsApp too; app says where somebody is",
     zh: "`shikigami lark oncall know` 现在也有从微信、钉钉、Slack、Telegram、WhatsApp 整理出的分工，app 写着这个人在哪个软件",

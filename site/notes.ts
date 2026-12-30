@@ -4,6 +4,12 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Say it to the assistant": { zh: "说一句话，让助手去做", ja: "アシスタントにひとこと", es: "Díselo al asistente", ko: "비서에게 한마디로" },
+  "Your other Macs": { zh: "连接你的另一台 Mac", ja: "別の Mac をつなぐ", es: "Tus otros Mac", ko: "내 다른 Mac 연결하기" },
+  "On-call goes on by itself": { zh: "停下来以后会自己接着回", ja: "止まっても自動で再開", es: "La guardia sigue sola", ko: "멈춰도 스스로 이어서 답합니다" },
+  "People and setup with WeChat alone": { zh: "只用微信，也顺手多了", ja: "WeChat だけでも使いやすく", es: "Mejor si solo usas WeChat", ko: "WeChat만 써도 더 편하게" },
+  "For your sessions": { zh: "会话用起来更顺", ja: "セッションをもっと使いやすく", es: "Para tus sesiones", ko: "세션을 더 편하게" },
+  "A new Mac needs only the app": { zh: "新 Mac 装上 App 就能用", ja: "新しい Mac でもアプリだけで", es: "En un Mac nuevo basta con la app", ko: "새 Mac에는 앱만 있으면 됩니다" },
   "Updates, Documents and recommended tools: fixed": { zh: "修复：更新、文稿弹窗和推荐工具", ja: "修正：更新、書類の確認、おすすめツール", es: "Corregido: actualizaciones, Documentos y herramientas recomendadas", ko: "수정: 업데이트, 문서 폴더 질문, 추천 도구" },
   "Who does what, from any chat app": { zh: "谁负责什么，哪个聊天软件都能整理", ja: "誰が何の担当か、どのチャットアプリからでも", es: "Quién hace qué, desde cualquier app de chat", ko: "누가 무엇을 맡는지, 어느 채팅 앱에서든" },
   "A session for a chat before anybody writes there": { zh: "还没人说话，也能先开会话", ja: "誰も書いていないチャットにもセッションを", es: "Una sesión antes de que nadie escriba", ko: "아무도 말하지 않은 대화에도 세션 열기" },
@@ -35,6 +41,24 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Say it to the assistant": {
+    ko: "앱에 비서가 생겼습니다. Mac과 휴대폰에서 모두 쓸 수 있습니다. 누가 답을 기다리는지, 어떤 대화를 맡고 있는지 묻거나, 누구를 그만 맡으라고, 모두 멈추라고, 방금 한 일을 되돌리라고 말하면 됩니다. 되돌릴 수 있는 일은 바로 하고 옆에 되돌리기 버튼이 나옵니다. 새 사람을 맡기 전에는 지금처럼 먼저 묻습니다. 아직 '내일 아침까지'처럼 시간이나 조건이 붙은 말은 하지 못하고, 그럴 때는 그렇다고 말하고 아무것도 바꾸지 않습니다. 지어낸 대화로만 시험했습니다.",
+  },
+  "Your other Macs": {
+    ko: "Settings > Devices에서 Mac 두 대를 연결합니다. 두 대에 같은 숫자가 나오고, 각각 한 번씩 동의하면 됩니다. 그 뒤에는 창 왼쪽 위에서 바꿔 가며 다른 Mac의 당번 상태를 보고, 멈추고, 맡을 대화를 고르고, 요청에 답할 수 있습니다.\n\n당번 Mac도 한 번에 바꿀 수 있습니다. 먼저 있던 Mac이 멈추고 보내던 것을 다 보낸 뒤, 다른 Mac이 같은 대화를 이어받습니다. 도중에 연결이 끊기면 어느 쪽이 맡을지 분명해질 때까지 둘 다 답하지 않습니다. 두 대 모두 이 버전이어야 합니다. 실제 Mac 두 대와 실제 계정으로는 아직 시험하지 못했습니다.",
+  },
+  "On-call goes on by itself": {
+    ko: "AI 사용량을 다 썼거나 한 대화에서 한 시간 한도만큼 답하면, 전에는 다시 시작을 누를 때까지 멈춰 있었습니다. 이제 때가 되면 스스로 이어서 답합니다. 30분이 지난 메시지는 나에게 맡깁니다. 쓸 수 있는 AI가 없으면 첫 화면에서 바로 알려 주고 그 자리에서 Codex를 설치할 수 있습니다. WeChat 그룹에서는 당번과 세션이 한 시간 한도를 함께 셉니다. 채팅 앱을 3분 동안 읽지 못하면 방금 메시지를 보낸 세션에 알리고, 돌아오면 다시 알립니다.",
+  },
+  "People and setup with WeChat alone": {
+    ko: "WeChat 사람들을 가족, 친구, 동창, 동료, 옛 동료, 고객, 이웃과 서비스, 팬과 온라인 지인으로 나누어 보여 줍니다. 추측한 관계는 추측이라고 적고, 어떤 종류의 대화에서 알았는지도 보여 줍니다. 눌러서 확인하거나 바꿀 수 있습니다. WeChat을 설정할 때는 필요한 것과 활성화 코드를 기다리는 시간을 먼저 알려 주고, 기다리는 동안 다른 단계를 진행할 수 있습니다. WeChat에는 Apple silicon Mac이 필요합니다. Lark나 Douyin을 쓰지 않으면 필요 없는 화면은 나오지 않습니다.",
+  },
+  "For your sessions": {
+    ko: "요청이나 대화 줄에서 세션이 있는 터미널로 바로 갑니다. Terminal, iTerm, Ghostty, Orca 어디든 되고 Rex는 없어도 됩니다. `shikigami runs --active`와 `shikigami attend RUN_ID --here`로 실행 중인 작업을 지금 터미널에서 이어받을 수 있습니다. AI 표시를 붙이지 않는 대화에서는 세션에 넘기는 메시지마다 내 글쓰기 습관의 요점이 함께 갑니다. 그룹 안내 데스크는 같은 사람이 전에 한 말과 신고한 문제가 고쳐졌는지를 기억합니다.",
+  },
+  "A new Mac needs only the app": {
+    ko: "이제 앱에 `shikigami` 명령이 들어 있어 처음 열 때 바로 설치됩니다. 따로 내려받지 않아도 됩니다. Homebrew로 설치한 명령은 그대로 두며 Homebrew로 업데이트합니다. 이번 업데이트는 약 73 MB로 크지만 다음부터는 다시 작아집니다.",
+  },
   "Updates, Documents and recommended tools: fixed": {
     ko: "Homebrew 업데이트가 중간에 실패해도 `shikigami` 명령이 사라지지 않습니다. 직접 `brew upgrade`를 실행했다면 `shikigami upgrade`로 당번을 바로 새 버전으로 바꿀 수 있습니다. 세션 목록을 만들 때 문서, 데스크탑, 다운로드 폴더를 더 이상 들여다보지 않으므로 macOS가 이 때문에 묻는 일은 없어질 것입니다. 다만 저희 쪽에서는 그 질문을 재현하지 못했습니다. `use`가 오래된 컴퓨터에서는 reminders-use 같은 추천 도구를 설치할 수 없었는데, 이제 `use`를 먼저 업데이트합니다.",
   },
