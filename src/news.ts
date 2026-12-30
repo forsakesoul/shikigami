@@ -4,7 +4,7 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  next: {
+  "0.85.0": {
     en: "An anonymous count, once a day, starts after the user saw what it says: shikigami stats show, stats off. Never agree for them",
     zh: "每天报一次匿名统计，用户看过说明才开始。看内容 shikigami stats show，关掉 stats off。不要替用户同意",
     ja: "匿名の集計を 1 日 1 回送ります。ユーザーが説明を見てから始まります。確認は shikigami stats show、停止は stats off。代わりに同意しないこと",

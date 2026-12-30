@@ -4,12 +4,28 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Your leave, set in the app": { zh: "在 App 里设休假", ja: "アプリで休暇を設定", es: "Tus ausencias, en la app", ko: "앱에서 휴가 설정" },
+  "Slack, Telegram and WhatsApp, connected in the app": { zh: "在 App 里连接 Slack、Telegram 和 WhatsApp", ja: "Slack、Telegram、WhatsApp をアプリで接続", es: "Slack, Telegram y WhatsApp, desde la app", ko: "앱에서 Slack, Telegram, WhatsApp 연결" },
+  "Better answers": { zh: "回复更稳妥", ja: "より確かな返信", es: "Mejores respuestas", ko: "더 나은 답장" },
+  "Also new": { zh: "其他变化", ja: "そのほか", es: "Además", ko: "그 밖의 변경" },
   "An anonymous count, and how to turn it off": { zh: "匿名统计，随时能关", ja: "匿名の集計と、オフにする方法", es: "Un recuento anónimo, y cómo desactivarlo", ko: "익명 집계와 끄는 방법" },
   "Recommended programs, installed in one go": { zh: "推荐的程序，一次装好", ja: "おすすめのプログラムをまとめて導入", es: "Los programas recomendados, de una vez", ko: "추천 프로그램을 한 번에 설치" },
 };
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Your leave, set in the app": {
+    ko: "Dates 페이지에서 쉬는 날과 그동안 결정할 사람을 고릅니다. 평소대로 두거나, 전체·그룹·프로젝트별로 사람을 지정하거나, 돌아올 때까지 모두 기다리게 할 수 있습니다. 전체 내용을 읽고 확인해야 적용됩니다. 날짜를 바꾸거나 일찍 끝낼 수 있고, 시작 전이면 취소할 수 있습니다. 동료의 휴가도 같은 페이지에 있습니다. 휴가 동안만 사람을 지정하려면 Lark가 필요합니다.",
+  },
+  "Slack, Telegram and WhatsApp, connected in the app": {
+    ko: "세 가지 모두 시험판이며 처음에는 초안만 씁니다. Settings > Chat apps에서 한 단계씩 연결합니다. Slack은 명령 하나를 보내고 확인한 뒤 코드를 복사하면 됩니다. Telegram은 본인 계정으로 코드를 스캔하며 본인의 api_id가 한 번 필요합니다. Telegram 약관은 AI 사용을 제한합니다. WhatsApp은 공식이 아닌 wacli를 씁니다. Telegram과 WhatsApp은 계정을 제한할 수 있습니다. 앱에서 실제 계정으로는 아직 시험하지 못했으니 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Better answers": {
+    ko: "메시지 하나에는 한 번만 답합니다. 중간에 다시 시작해도 두 번 보내지 않습니다. 세션이 닫힌 동안 이미 답한 메시지는 다른 세션에 다시 넘기지 않습니다. 세션이 보낸 Lark 메시지는 취소해 달라고 말하면 취소하고, 안 되면 이유를 알려 줍니다. 성별을 모르는 사람은 이름으로 부릅니다. 답장 말투는 설정에서 내 Skill로 정할 수 있습니다.",
+  },
+  "Also new": {
+    ko: "Rex가 따로 실행되어 macOS 권한 요청에 Rex 이름이 나옵니다. 한 번 더 물을 수 있습니다. 명령줄에서 당번을 켜도 Mac 앱이 함께 설치됩니다. Lark가 없어도 Slack이나 DingTalk에서 대신 결정할 사람을 지정할 수 있습니다(시험판). 업데이트는 쓰지 않을 때 설치되고 바뀐 점은 한 번만 알립니다. 언어는 두 번 클릭으로 바꿉니다. Linux 당번과 Windows 앱은 시험판입니다. 일부 Mac에서 Homebrew로 바꿀 수 없던 문제를 고쳤습니다.",
+  },
   "An anonymous count, and how to turn it off": {
     ko: "이 버전부터 컴퓨터마다 하루에 많아야 한 번 익명 집계를 보냅니다. 시키가미와 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번을 켰는지, 설치한 주, 이번 주와 이번 달에 처음인지가 전부입니다. 번호, 계정, 이름, 대화 내용은 보내지 않습니다. 서버는 네트워크 주소로 나라만 알아내고 주소는 저장하지 않으며 합계만 남깁니다. 앱의 첫 화면이나 내 터미널에서 설명을 본 뒤 24시간이 지나야 시작합니다. 다음에 보낼 내용은 `shikigami stats show`로 보고, 끄려면 `shikigami stats off`나 앱의 Settings > General을 씁니다. 완전히 막는 방법은 [개인정보 처리방침](https://shikigami.leeguoo.com/ko/privacy/)에 있습니다.",
   },
