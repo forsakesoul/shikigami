@@ -4,6 +4,7 @@ import { asking, type Asker } from "../confined.ts";
 import type { Channel } from "../front/channel.ts";
 import { ChannelError } from "../front/channel.ts";
 import { BACK_MS, CAPS, FrontDesk, type Item, type State } from "../front/desk.ts";
+import { caseRound, hub, issueUrl, note, problemOf, publish, webOf, type Hub } from "../front/cases.ts";
 import { frontDrafts } from "../front/draft.ts";
 import { fileTrouble, Library } from "../front/library.ts";
 import { frontTexts } from "../front/words.ts";
@@ -14,7 +15,7 @@ import type { Desk } from "./lark/oncall.ts";
 import { everythingPaused } from "./paused.ts";
 import { botChannel, readBot } from "./telegram/bot.ts";
 
-const DRAFTS_MS = 3_000, IDLE_MS = 5_000, SLOW_MS = 15_000, TOLD_MS = 30 * 60_000, TELL_AFTER = 5;
+const CASES_MS = 10_000, DRAFTS_MS = 3_000, IDLE_MS = 5_000, SLOW_MS = 15_000, TOLD_MS = 30 * 60_000, TELL_AFTER = 5;
 /** The channel of the bot that is connected now. */
 export const channelOf = (env: NodeJS.ProcessEnv, fetchImpl: typeof fetch = fetch): Channel | null => { const bot = readBot(env); return bot && botChannel(bot, fetchImpl); };
 
@@ -56,8 +57,15 @@ export async function frontTells(main: Desk, d: FrontDesk): Promise<void> {
 }
 
 /** Runs in the service of on-call. While it is paused it still listens, because the app keeps messages for a day only; no AI reads them then. */
-export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking(), fetchImpl: typeof fetch = fetch): void {
+export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking(), fetchImpl: typeof fetch = fetch, h: Hub = hub(d.env)): void {
   const over = new AbortController(), library = new Library(fetchImpl);
+  const ready = async (id: string) => { const c = channelOf(d.env, fetchImpl); if (c) await d.auto(c, id); };
+  void (async () => {
+    while (!main.stopping) {
+      try { if (readBot(d.env)) await caseRound(d, h, library, async (to, text) => (await main.exec("ocs", "dm", "--json", "--as", "shikigami", "--", to, text)) !== null, over.signal, ready); } catch { /* the next round */ }
+      await Bun.sleep(CASES_MS);
+    }
+  })();
   void (async () => {
     let channel = null as Channel | null;
     while (!main.stopping) {
@@ -74,7 +82,7 @@ export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking
     while (!main.stopping) {
       try {
         if (readBot(d.env)) {
-          for (const work of frontDrafts(d, ask, localeOf(main.get("locale")), everythingPaused(d.env), over.signal, library, async (id) => { const c = channelOf(d.env, fetchImpl); if (c) await d.auto(c, id); })) work.catch(() => { /* its time runs out */ });
+          for (const work of frontDrafts(d, ask, localeOf(main.get("locale")), everythingPaused(d.env), over.signal, library, ready, async (i, group, x) => { const p = problemOf(x), repo = d.state().repo; if (p && repo) await note(d, i, group, p, repo, library, ask, over.signal); })) work.catch(() => { /* its time runs out */ });
           await frontTells(main, d);
         } else for (const id of [WAITS, DAY, STOPPED, MISSED]) clear(main, id);
       } catch { /* the next round */ }
@@ -97,12 +105,13 @@ export function frontView(d: FrontDesk) {
   const bot = readBot(d.env), s = d.state(), now = d.now(), today = new Date(now).toDateString();
   return {
     connected: bot !== null, bot: bot ? "@" + bot.username : "", paused: s.paused === true, looked: iso(s.looked), trouble: bot ? s.trouble?.why ?? "" : "", missed: s.missed !== undefined,
-    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: s.cap, caps: [...CAPS], level: s.level, files: s.files.map((path) => ({ path, gone: fileTrouble(path) !== undefined })), repo: s.repo ?? "",
+    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: s.cap, caps: [...CAPS], level: s.level, files: s.files.map((path) => ({ path, gone: fileTrouble(path) !== undefined })), repo: s.repo ?? "", direct: s.direct === true, fixer: s.fixer ?? "", signedIn: s.gh?.ok === true,
+    cases: [...s.cases].sort((a, b) => Number(a.state !== "draft") - Number(b.state !== "draft") || b.at - a.at).slice(0, 100).map((c) => ({ id: c.id, from: c.name, at: iso(c.at), state: c.state, title: c.title, text: c.text, number: c.number ?? c.same?.number ?? 0, same: c.same?.title ?? "", looked: c.looked === true, failed: c.failed === true, auto: c.auto === true, asked: c.asked === true, tag: c.tag ?? "", url: issueUrl(c), web: webOf(c) })),
     groups: s.groups.filter((g) => !g.gone).sort((a, b) => Number(b.on ?? false) - Number(a.on ?? false) || b.seen - a.seen).map((g) => ({ id: g.id, name: g.name, on: g.on === true, all: g.all === true })),
     items: [...s.items].sort((a, b) => Number(a.state === "sent" || a.state === "back") - Number(b.state === "sent" || b.state === "back") || (a.state === "sent" || a.state === "back" ? b.at - a.at : a.at - b.at)).slice(0, 100).map((i) => ({
       id: i.id, group: s.groups.find((g) => g.id === i.group)?.name ?? "", from: i.name, at: iso(i.at), more: i.more === true, state: i.state,
       drafting: i.state === "open" && (i.run !== undefined || (i.tried === undefined && !d.held(s, i) && !s.paused)), draft: i.draft ?? "", marked: i.draft === undefined ? "" : d.marked(i, i.draft),
-      basis: (i.from ?? []).map((x) => x.title), auto: i.auto === true,
+      basis: (i.from ?? []).map((x) => x.title), auto: i.auto === true, fix: i.fix === true,
       why: i.why ?? (i.state === "open" && i.tried === undefined && !i.run ? d.held(s, i) ?? "" : ""), said: i.said?.text ?? "", saidAt: i.state === "sent" ? iso(i.said?.at) : undefined, back: i.state === "sent" && now - (i.said?.at ?? 0) < BACK_MS,
       lines: i.lines.map((l) => ({ id: l.id, text: l.text, kind: l.kind ?? "", at: iso(l.at) })),
     })),
@@ -110,7 +119,7 @@ export function frontView(d: FrontDesk) {
 }
 
 /** The buttons of that page. Whether the app may press them was checked before. */
-export function frontPage(d = new FrontDesk(), channel: () => Channel | null = () => channelOf(d.env), library = new Library()): Accounts {
+export function frontPage(d = new FrontDesk(), channel: () => Channel | null = () => channelOf(d.env), library = new Library(), h: Hub = hub(d.env)): Accounts {
   return {
     view() { try { return frontView(d); } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; } },
     async act(verb, id, text) {
@@ -126,6 +135,10 @@ export function frontPage(d = new FrontDesk(), channel: () => Channel | null = (
         case "fd-file": return d.file(text, true) ? undefined : "failed";
         case "fd-unfile": return did(d.file(text, false));
         case "fd-repo": return (await setRepo(d, text, library)) ? undefined : "failed";
+        case "fd-issue": return publish(d, h, id, text);
+        case "fd-noissue": return did(d.drop(id));
+        case "fd-direct": d.direct(text === "on"); return undefined;
+        case "fd-fixer": return did(d.fixer(text));
         case "fd-again": return did(d.again(id));
         case "fd-done": return did(d.done(id));
         case "fd-send": return d.send(to, id, text);

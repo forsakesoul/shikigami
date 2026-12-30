@@ -26,6 +26,29 @@ type Front struct {
 	Repo   string
 	Groups []FrontGroup
 	Items  []FrontItem
+	// Direct: issues are opened without a click. Fixer is the session that
+	// repairs, one of Sessions or one that is closed now.
+	Direct   bool
+	Fixer    string
+	Sessions []FrontSession
+	SignedIn bool // GitHub's own program is there and signed in
+	Cases    []FrontCase
+}
+
+type FrontSession struct{ ID, Name string }
+
+// FrontCase is a problem to pass on as an issue.
+type FrontCase struct {
+	ID, From    string
+	At          time.Time
+	State       string // draft, opening, unsure, open, closed or fixed
+	Title, Text string
+	// Number is of the issue, and Same the title of one that is about the same.
+	Number                      int
+	Same                        string
+	Looked, Failed, Auto, Asked bool
+	Tag                         string // the release that has the repair
+	URL, Web                    string
 }
 
 // FrontFile is a file of the user's to answer from.
@@ -57,6 +80,7 @@ type FrontItem struct {
 	Back          bool     // it can still be taken back
 	Basis         []string // what the draft rests on
 	Auto          bool     // it went out without a click
+	Fix           bool     // it tells somebody that their problem is fixed
 	Lines         []RelayLine
 }
 
@@ -70,6 +94,10 @@ const (
 	FrontFileAdd Verb = "fd-file"
 	FrontFileOff Verb = "fd-unfile"
 	FrontRepo    Verb = "fd-repo"
+	FrontIssue   Verb = "fd-issue"
+	FrontNoIssue Verb = "fd-noissue"
+	FrontDirect  Verb = "fd-direct"
+	FrontFixer   Verb = "fd-fixer"
 	FrontAgain   Verb = "fd-again"
 	FrontDone    Verb = "fd-done"
 	FrontSend    Verb = "fd-send"

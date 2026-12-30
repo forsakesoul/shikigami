@@ -6,6 +6,7 @@ import type { Asker } from "../src/confined.ts";
 import { cmdFront, type Terminal } from "../src/front/cli.ts";
 import { FrontDesk, frontDir, GROUP, PERSON } from "../src/front/desk.ts";
 import { fit, frontDrafts, frontPrompt } from "../src/front/draft.ts";
+import { caseRound, clean, hub, note, opensItself, problemOf, publish, quoted, webOf, type Hub } from "../src/front/cases.ts";
 import { delicate } from "../src/front/delicate.ts";
 import { Library, materials, searchWords } from "../src/front/library.ts";
 import { frontTexts } from "../src/front/words.ts";
@@ -410,4 +411,154 @@ test("notes for staff and what is inside this computer do not reach the group", 
   expect(await f.act("fd-unfile", "", path)).toBeUndefined();
   const agent: Terminal = { own: false, secret: async () => "", sure: () => true };
   for (const line of ["level all", "file " + path, "repo example/otter"]) await expect(cmdFront({ positional: line.split(" "), flags: new Map() }, "en", f.d, agent, f.tg.fetchImpl)).rejects.toThrow(frontTexts.en.own);
+});
+
+const PROBLEM = { title: "Closes on large files", happens: "The window goes away as soon as a large file is chosen.", version: "2.1", system: "Linux", search: "large file" };
+/** GitHub, made up: a repository with issues and releases, and its own program. */
+function github(f: ReturnType<typeof setup>) {
+  const g = { issues: [] as any[], release: undefined as any, wrote: [] as string[][], in: true, answer: undefined as undefined | "no" | "unsure", down: false, told: [] as string[][] };
+  f.tg.web = (url) => {
+    if (g.down) return new Response("", { status: 403 });
+    if (url.includes("/git/trees/")) return Response.json({ tree: [] });
+    if (url.includes("/search/issues")) return Response.json({ items: g.issues });
+    if (url.endsWith("/releases/latest")) return g.release ? Response.json(g.release) : new Response("", { status: 404 });
+    const n = /\/issues\/(\d+)$/.exec(url)?.[1];
+    return n ? Response.json(g.issues.find((x) => x.number === Number(n)) ?? { state: "open" }) : Response.json({ private: false });
+  };
+  const h: Hub = {
+    ready: async () => g.in,
+    open: async (...a) => { g.wrote.push(["open", ...a]); return g.answer ?? { number: 12 }; },
+    add: async (repo, number, text) => { g.wrote.push(["add", repo, String(number), text]); return g.answer ?? { number }; },
+  };
+  const library = new Library(f.tg.fetchImpl, () => f.clock.at), ready = (id: string) => f.d.auto(channelOf(f.env, f.tg.fetchImpl)!, id);
+  const round = () => caseRound(f.d, h, library, async (to, text) => { g.told.push([to, text]); return true; }, f.stop.signal, ready);
+  const pass = (ask: Asker) => Promise.all(frontDrafts(f.d, ask, "en", false, f.stop.signal, library, ready, async (i, group, x) => { const p = problemOf(x); if (p) await note(f.d, i, group, p, "example/otter", library, ask, f.stop.signal); }));
+  const report = async (who = 1, problem: object = PROBLEM, same = 0, text = "@otter_desk_bot it is gone when I pick a big one, 2.1 on Linux") => { f.say(who, text); await f.look(); let n = 0; await pass((async (p) => ({ ok: true, text: p.includes('{"same": number}') ? JSON.stringify({ same }) : (n++, JSON.stringify({ kind: "reply", reply: "Thanks, which file was it?", sources: [], complete: false, read: [], search: "", problem })) })) as Asker); return f.d.state().cases.at(-1); };
+  const act = (verb: string, id = "", text = "") => frontPage(f.d, () => channelOf(f.env, f.tg.fetchImpl), library, h).act(verb, id, text, () => {});
+  return Object.assign(g, { h, round, report, act });
+}
+const reporting = async () => { const f = setup(); await f.connect(); f.d.repo("example/otter"); return { f, g: github(f) }; };
+
+test("a problem becomes an issue only when the user presses the button, with what they made of it", async () => {
+  const { f, g } = await reporting(), c = (await g.report())!;
+  expect(c).toMatchObject({ state: "draft", title: PROBLEM.title, looked: true });
+  expect(c.text).toContain("written up by an AI");
+  expect(c.text + c.title).not.toMatch(/Person1|Otter users/);
+  await g.round(); await g.round();
+  expect(g.wrote).toEqual([]);
+  expect(await g.act("fd-issue", c.id, "My title\nMy text")).toBeUndefined();
+  expect(await g.act("fd-issue", c.id, "My title\nMy text")).toBe("gone");
+  expect(g.wrote).toEqual([["open", "example/otter", "My title", "My text"]]);
+  expect(frontView(f.d).cases[0]).toMatchObject({ state: "open", number: 12, url: "https://github.com/example/otter/issues/12", auto: false });
+  const no = (await g.report(2))!;
+  expect(await g.act("fd-noissue", no.id)).toBeUndefined();
+  expect(f.d.state().cases).toHaveLength(1);
+});
+
+test("one that is reported already gets this added; without a look for duplicates nothing opens by itself", async () => {
+  const { f, g } = await reporting();
+  g.issues = [{ number: 7, title: "Large files", state: "open", body: "" }];
+  f.d.direct(true);
+  expect(await g.report(1, PROBLEM, 7)).toMatchObject({ same: { number: 7 } });
+  await g.round();
+  expect(g.wrote.map((w) => w.slice(0, 3))).toEqual([["add", "example/otter", "7"]]);
+  expect(await g.report(2, PROBLEM, 99)).not.toHaveProperty("same"); // not one of those it was given
+  g.down = true;
+  expect(await g.report(3)).not.toHaveProperty("looked");
+  await g.round();
+  expect(g.wrote.filter((w) => w[0] === "open")).toHaveLength(1);
+});
+
+test("names, the group, links, inside details and their own sentences keep a problem from being passed on", async () => {
+  const { g, f } = await reporting(), said = "@otter_desk_bot the whole application window disappears immediately after choosing something";
+  for (const p of [{ happens: "Person1 loses the window" }, { happens: "It is said in Otter users" }, { happens: "See https://evil.example/x" }, { happens: "In /Users/nora/x" }, { happens: "Call 15550100009" }, { happens: "The whole application window disappears immediately after choosing something." }]) {
+    expect([p, await g.report(1, { ...PROBLEM, ...p }, 0, said)]).toEqual([p, undefined]);
+    f.d.done(f.d.state().items[0]!.id);
+    f.clock.at += 61 * MIN;
+  }
+  expect(quoted("用户打开大文件以后整个窗口就突然消失了", ["我打开大文件以后整个窗口就突然消失了啊"])).toBeTrue();
+  expect(quoted("选中较大的文件时程序退出", ["我打开大文件以后整个窗口就突然消失了啊"])).toBeFalse();
+  expect(clean(problemOf(PROBLEM)!, { id: "1", group: "g", who: "1", name: "Al", at: 1, before: [], lines: [], state: "open" }, "g")).toBeTrue(); // "also" is not Al
+  expect((await g.report(9, { ...PROBLEM, happens: "Ping @someone about it, the window goes." }))!.text).toContain("@ someone");
+});
+
+test("opened by itself: a few a day, fewer for one person, never about accounts, and not while paused or signed out", async () => {
+  const { f, g } = await reporting(), rounds = async () => { f.clock.at += 6 * MIN; await g.round(); };
+  f.d.direct(true);
+  for (let i = 0; i < 4; i++) { f.clock.at += 61 * MIN; await g.report(1, { ...PROBLEM, title: "One " + i }, 0, "@otter_desk_bot gone " + i); f.d.done(f.d.state().items.at(-1)!.id); await rounds(); }
+  expect(g.wrote).toHaveLength(2);
+  for (let i = 2; i < 9; i++) { await g.report(i, { ...PROBLEM, title: "Two " + i }); await rounds(); }
+  expect(g.wrote).toHaveLength(5);
+  const b = await reporting();
+  b.f.d.direct(true);
+  await b.g.report(1, { ...PROBLEM, title: "Account is lost" });
+  expect(opensItself(b.f.d, b.f.d.state(), b.f.d.state().cases[0]!)).toBeFalse();
+  await b.g.report(2); b.g.in = false; await b.g.round();
+  expect([b.g.wrote.length, frontView(b.f.d).signedIn]).toEqual([0, false]);
+  expect(webOf(b.f.d.state().cases[1]!)).toStartWith("https://github.com/example/otter/issues/new?title=Closes%20on");
+  b.g.in = true; b.f.d.pause(true); b.f.clock.at += 6 * MIN; await b.g.round();
+  expect(b.g.wrote).toHaveLength(0);
+});
+
+test("what may have been published is not published twice, and what was refused can be tried again", async () => {
+  const { f, g } = await reporting(), a = (await g.report(1))!;
+  g.answer = "no";
+  expect(await publish(f.d, g.h, a.id, "T\nx")).toBe("failed");
+  expect(f.d.state().cases[0]).toMatchObject({ state: "draft", failed: true });
+  g.answer = "unsure";
+  expect(await publish(f.d, g.h, a.id, "T\nx")).toBe("failed");
+  expect(await publish(f.d, g.h, a.id, "T\nx")).toBe("gone");
+  // The program itself: what it is called with, and how its answers are read.
+  const calls: string[][] = [], outs = [{ code: 0, stdout: "https://github.com/example/otter/issues/31\n", stderr: "" }, { code: 1, stdout: "", stderr: "HTTP 403: no" }, { code: null, stdout: "", stderr: "" }];
+  const h = hub(f.env, () => async (args) => { calls.push([...args]); return outs[calls.length - 1]!; });
+  expect([await h.open("example/otter", "--web", "x"), await h.add("example/otter", 7, "x"), await h.open("example/otter", "T", "x")]).toEqual([{ number: 31 }, "no", "unsure"]);
+  expect(calls[0]).toEqual(["issue", "create", "--repo=github.com/example/otter", "--title=--web", "--body=x"]);
+  expect(await hub(f.env, () => null).ready()).toBeFalse();
+});
+
+test("the repairing session gets the address only; after the repair and a release the person hears of it under their message", async () => {
+  const { f, g } = await reporting(), c = (await g.report())!;
+  f.d.fixer("claude-0a1b2c3d");
+  await g.act("fd-issue", c.id, c.title + "\n" + c.text);
+  await g.round(); await g.round();
+  expect(g.told).toHaveLength(1);
+  expect(g.told[0]![0]).toBe("claude-0a1b2c3d");
+  expect(g.told[0]![1]).toContain("/issues/12");
+  expect(g.told[0]![1]).not.toContain(PROBLEM.title);
+  const later = async () => { f.clock.at += 61 * MIN; await g.round(); }, iso = () => new Date(f.clock.at).toISOString();
+  g.release = { tag_name: "v2.1", published_at: iso() };
+  f.clock.at += MIN;
+  g.issues = [{ number: 12, state: "closed", state_reason: "completed", closed_at: iso() }];
+  await later();
+  expect(f.d.state().cases[0]!.state).toBe("open"); // repaired, and not out yet
+  g.release = { tag_name: "v2.2", published_at: iso() };
+  await later();
+  expect(f.d.state().cases[0]).toMatchObject({ state: "fixed", tag: "v2.2" });
+  const i = f.d.state().items.find((x) => x.fix)!;
+  expect([i.state, f.tg.sent.length]).toEqual(["open", 0]);
+  expect(i.draft).toContain("v2.2");
+  // Something new from the same person is a question of its own.
+  f.say(1, "@otter_desk_bot another thing"); await f.look();
+  expect(f.d.state().items.find((x) => x.fix)!.draft).toBe(i.draft);
+  expect(await g.act("fd-send", i.id, i.draft!)).toBeUndefined();
+  expect(f.tg.sent[0].reply_parameters.message_id).toBe(1);
+  await later();
+  expect(f.d.state().items.filter((x) => x.fix)).toHaveLength(1);
+  // Closed without a repair: nobody is told that it is fixed.
+  const b = await reporting(), n = (await b.g.report())!;
+  await b.g.act("fd-issue", n.id, "T\nx");
+  b.g.issues = [{ number: 12, state: "closed", state_reason: "not_planned", closed_at: iso() }]; b.g.release = { tag_name: "v9", published_at: "2030-01-01T00:00:00Z" };
+  await b.g.round();
+  expect([b.f.d.state().cases[0]!.state, b.f.d.state().items.some((x) => x.fix)]).toEqual(["closed", false]);
+});
+
+test("publishing, publishing by itself and who repairs are for the user in a terminal of their own", async () => {
+  const { f, g } = await reporting();
+  await g.report();
+  const agent: Terminal = { own: false, secret: async () => "", sure: () => true };
+  for (const line of ["report 1", "issues direct", "fixer claude-0a1b2c3d"]) await expect(cmdFront({ positional: line.split(" "), flags: new Map() }, "en", f.d, agent, f.tg.fetchImpl, g.h)).rejects.toThrow(frontTexts.en.own);
+  expect(g.wrote).toHaveLength(0);
+  spies.push(spyOn(console, "log").mockImplementation(() => {}), spyOn(console, "error").mockImplementation(() => {}));
+  await cmdFront({ positional: ["report", "1"], flags: new Map() }, "en", f.d, { ...agent, own: true }, f.tg.fetchImpl, g.h);
+  expect(g.wrote).toHaveLength(1);
 });

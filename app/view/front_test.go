@@ -103,7 +103,7 @@ func TestFrontShots(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
 		b := open(t, demo.Normal, pageFront)
 		b.speak(lang)
-		b.tt.Resize(1080, 1700)
+		b.tt.Resize(1080, 2400)
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()
@@ -116,5 +116,28 @@ func TestFrontShots(t *testing.T) {
 			}
 			f.Close()
 		}
+	}
+}
+
+// A problem is published only by the button, with what the user made of it.
+func TestFrontCases(t *testing.T) {
+	b := open(t, demo.Normal, pageFront)
+	w := b.m.T.Front
+	b.fronted()
+	of := func(id string) desk.FrontCase {
+		return find(b.m.snap.Peek().Front.Cases, func(c desk.FrontCase) bool { return c.ID == id })
+	}
+	b.has(w.Cases, w.CasesSub, w.Known("#7 Silent after sleep (open)"), "Wrong time zone", w.Direct, w.Fixer)
+	b.click(w.Open + " Closes on large files")
+	if x := of("fc1"); x.State != "open" || x.Title != "Closes on large files" || x.Text == "" {
+		t.Errorf("reported %+v", x)
+	}
+	b.click(w.Add(7) + " No sound")
+	if x := of("fc2"); x.State != "open" || x.Number != 7 {
+		t.Errorf("added %+v", x)
+	}
+	b.click(w.Direct)
+	if !b.m.snap.Peek().Front.Direct {
+		t.Error("not direct")
 	}
 }

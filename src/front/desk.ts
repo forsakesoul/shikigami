@@ -2,6 +2,7 @@
 // One file, for the service that listens and writes drafts, and for the app and the command that show them.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Locale } from "../i18n.ts";
 import { outgoing } from "../mark.ts";
 import type { RunTrouble } from "../run-trouble.ts";
 import { acquireLock } from "../store.ts";
@@ -27,6 +28,22 @@ export interface Item {
   from?: { title: string; url?: string }[]; sure?: true;
   /** It went out without a click, at the level that the user set. */
   auto?: true;
+  /** It tells somebody that their problem is fixed. */
+  fix?: true;
+}
+/** A problem to pass on, and how far it is. */
+export interface Case {
+  id: string; group: string; thread?: string; /** The message to answer under. */ to: string; who: string; name: string; at: number; lang: Locale;
+  repo: string; title: string; text: string;
+  /** An issue about the same: it gets this added. */
+  same?: { number: number; title: string };
+  /** It was looked for one. */
+  looked?: true;
+  /** unsure: it may be there. closed: without a fix. fixed: and a release came after that. */
+  state: "draft" | "opening" | "unsure" | "open" | "closed" | "fixed";
+  failed?: true; auto?: true; opened?: number; number?: number;
+  /** The session that repairs heard of it. */
+  asked?: true; tries?: number; seen?: number; tag?: string;
 }
 /** me: the user sends every one. common: what rests wholly on their material goes out by itself. all: every draft does. */
 export const LEVELS = ["me", "common", "all"] as const;
@@ -47,6 +64,11 @@ export interface State {
   level: Level;
   /** The user's files to answer from, and their public repository on GitHub. */
   files: string[]; repo?: string;
+  /** Issues are opened without a click. */
+  direct?: true;
+  /** The address of the session that repairs. */
+  fixer?: string;
+  cases: Case[]; gh?: { at: number; ok: boolean }; watched?: number;
 }
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -57,7 +79,7 @@ export const PERSON = 5, GROUP = 30;
 export const BACK_MS = 48 * HOUR;
 /** So long the app keeps what nobody fetched. */
 const KEPT_MS = DAY;
-const LINES = 12, TEXT = 4_000, ITEMS = 500, GROUPS = 100, OVER_MS = 7 * DAY, OPEN_MS = 30 * DAY, SENDING_MS = 2 * MIN;
+const LINES = 12, TEXT = 4_000, ITEMS = 500, GROUPS = 100, OVER_MS = 7 * DAY, OPEN_MS = 30 * DAY, SENDING_MS = 2 * MIN, CASE_MS = 120 * DAY, CASES = 200;
 const dayOf = (at: number) => new Date(at).toDateString();
 export const frontDir = (env: NodeJS.ProcessEnv) => platformDir(env, "front");
 
@@ -70,7 +92,7 @@ export class FrontDesk {
       // Not to be taken for empty: what waits would be gone.
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    return { ...s, groups: s.groups ?? [], items: s.items ?? [], drafts: s.drafts ?? [], cap: s.cap ?? 100, level: s.level ?? "me", files: s.files ?? [] };
+    return { ...s, groups: s.groups ?? [], items: s.items ?? [], drafts: s.drafts ?? [], cap: s.cap ?? 100, level: s.level ?? "me", files: s.files ?? [], cases: s.cases ?? [] };
   }
   change<T>(fn: (s: State) => T): T {
     mkdirSync(frontDir(this.env), { recursive: true, mode: 0o700 });
@@ -95,6 +117,8 @@ export class FrontDesk {
       if (i.state === "sending" && now - (i.said?.at ?? 0) > SENDING_MS) i.state = "unsure";
       if (i.run && now > i.run.until) Object.assign(i, { run: undefined, tried: now, why: "run" });
     }
+    for (const c of s.cases) if (c.state === "opening" && now - (c.opened ?? 0) > SENDING_MS) c.state = "unsure";
+    s.cases = s.cases.filter((c) => now - c.at < (c.state === "open" ? CASE_MS : OPEN_MS)).slice(-CASES);
     const over = (i: Item) => i.state === "sent" || i.state === "back";
     s.items = s.items.filter((i) => now - i.at < (over(i) ? OVER_MS : OPEN_MS));
     // What is over goes first.
@@ -102,7 +126,7 @@ export class FrontDesk {
     if (s.missed && now - s.missed.to > 3 * DAY) s.missed = undefined;
   }
   /** Forgets everything of the account that was there. */
-  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "cap" && k !== "files" && k !== "repo") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [], level: "me" }); }); }
+  forget(): void { this.change((s) => { for (const k of Object.keys(s) as (keyof State)[]) if (k !== "cap" && k !== "files" && k !== "repo" && k !== "fixer") delete s[k]; Object.assign(s, { groups: [], items: [], drafts: [], cases: [], level: "me" }); }); }
   /** Begins with this account. Another one's is forgotten; the same one with a new key goes on. */
   begin(account: string): void {
     const who = (x = "") => x.slice(0, x.lastIndexOf(":"));
@@ -122,6 +146,12 @@ export class FrontDesk {
     });
   }
   repo(to: string): boolean { if (to !== "" && !REPO.test(to)) return false; this.change((s) => { s.repo = to || undefined; }); return true; }
+  direct(on: boolean): void { this.change((s) => { s.direct = on || undefined; }); }
+  fixer(to: string): boolean { if (to !== "" && !/^[\w.-]{3,120}$/.test(to)) return false; this.change((s) => { s.fixer = to || undefined; }); return true; }
+  /** The user does not want this one passed on, or not followed any more. */
+  drop(id: string): boolean { return this.change((s) => { const n = s.cases.length; s.cases = s.cases.filter((c) => c.id !== id || c.state === "opening"); return s.cases.length < n; }); }
+  /** Everything is paused. */
+  halted(): boolean { return everythingPaused(this.env); }
   /** The user wants the desk in this group, or not any more. */
   cover(group: string, on: boolean): boolean {
     return this.change((s) => {
@@ -148,7 +178,7 @@ export class FrontDesk {
           const other = s.groups.find((x) => x.id === to);
           s.groups = s.groups.filter((x) => x !== other);
           g.id = to;
-          for (const i of s.items) if (i.group === from) i.group = to;
+          for (const i of [...s.items, ...s.cases]) if (i.group === from) i.group = to;
         } else if ("left" in n) { const g = s.groups.find((x) => x.id === n.left); if (g) Object.assign(g, { gone: true, on: undefined }); }
         else if ("group" in n) this.meet(s, n.group);
         else this.hear(s, n.heard);
@@ -167,7 +197,7 @@ export class FrontDesk {
     if (!s.groups.some((g) => g.id === h.group && g.on)) return;
     if (s.items.some((i) => i.group === h.group && i.lines.some((l) => l.id === h.id))) return;
     const line: Line = { id: h.id, at: h.at, text: h.text.slice(0, TEXT), ...(h.kind ? { kind: h.kind } : {}), ...(h.beside ? { beside: true } : {}) };
-    const same = s.items.find((i) => i.state === "open" && i.group === h.group && i.who === h.who && i.thread === h.thread);
+    const same = s.items.find((i) => i.state === "open" && !i.fix && i.group === h.group && i.who === h.who && i.thread === h.thread);
     if (same) { // more of the same: one answer for all of it
       same.lines.push(line);
       if (same.lines.length > LINES) { same.lines = same.lines.slice(-LINES); same.more = true; }
@@ -195,7 +225,7 @@ export class FrontDesk {
   again(id: string): boolean {
     return this.change((s) => {
       const i = s.items.find((x) => x.id === id);
-      if (!i || i.state !== "open" || i.run) return false;
+      if (!i || i.state !== "open" || i.run || i.fix) return false;
       Object.assign(i, { tried: undefined, draft: undefined, why: undefined, from: undefined, sure: undefined });
       return true;
     });
