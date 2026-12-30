@@ -130,7 +130,7 @@ func fake(kind string) {
 		case "join":
 			switch m.Step {
 			case "where":
-				say(`{"id":%d,"ok":{"link":"https://a","page":"https://b","live":true}}`, m.ID)
+				say(`{"id":%d,"ok":{"live":true,"about":"a","more":{"label":"b","next":"c"}}}`, m.ID)
 			case "connect":
 				if m.Key == "bad" {
 					say(`{"id":%d,"error":"failed","message":""}`, m.ID)
@@ -254,7 +254,7 @@ func TestLanguage(t *testing.T) {
 // with any other argument.
 func TestJoin(t *testing.T) {
 	c, ctx := start(t, "ok"), within(t)
-	if p, err := c.Where(ctx, desk.Slack); err != nil || p != (desk.Place{Link: "https://a", Page: "https://b", Live: true}) {
+	if p, err := c.Where(ctx, desk.Slack); err != nil || !p.Live || p.About != "a" || p.More == nil || *p.More != (desk.Choice{Label: "b", Next: "c"}) {
 		t.Error(p, err)
 	}
 	if j, err := c.Join(ctx, desk.Slack, "user", "k-1"); err != nil || !j.Done {

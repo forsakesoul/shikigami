@@ -16,7 +16,6 @@ type Apps struct {
 	SlackOff, SlackOn, Manage     string
 	TelegramOff, TelegramOn       string
 	WhatsAppOff, WhatsAppOn       string
-	Join                          Join
 	Steps                         Steps
 	Connect, SignIn, See, Again   string
 	// WeChat works in an app of its own: closed or signed out, not set up yet,
@@ -37,7 +36,7 @@ var (
 var appsZh = Apps{
 	Order:       inChina,
 	WhatsAppOff: "没有连接。用手机扫码连接，私聊和群都能接管，先只写草稿，不发出去。WhatsApp 不允许非官方客户端，账号有可能被限制", WhatsAppOn: "群逐个选",
-	SlackOff: "没有连接。用你自己的 Slack 应用连接，能接管私聊和频道里 @ 你的，先只写草稿，不发出去", SlackOn: "频道在「管理」里设置", Manage: "管理", Join: joinZh, Steps: stepsZh,
+	SlackOff: "没有连接。能接管私聊和频道里 @ 你的，先只写草稿，不发出去", SlackOn: "频道在「管理」里设置", Manage: "管理", Steps: stepsZh,
 	TelegramOff: "没有连接。用你自己的账号扫码连接，能接管私聊和群里提到你的，先只写草稿，不发出去。Telegram 的条款限制 AI，账号有被限制的风险", TelegramOn: "私聊可以全部接管，群逐个选",
 	Title: "聊天软件", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
 	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
@@ -54,7 +53,7 @@ var appsZh = Apps{
 var appsEn = Apps{
 	Order:       abroad,
 	WhatsAppOff: "Not connected. Scan a code with your phone. It covers direct chats and groups, and at first replies are only drafted, not sent. WhatsApp does not allow unofficial programs, so the account may be restricted", WhatsAppOn: "Groups one by one",
-	SlackOff: "Not connected. It connects with a Slack app of your own. It covers direct chats and mentions in channels, and at first replies are only drafted, not sent", SlackOn: "Channels are set under Manage", Manage: "Manage", Join: joinEn, Steps: stepsEn,
+	SlackOff: "Not connected. It covers direct chats and mentions in channels, and at first replies are only drafted, not sent", SlackOn: "Channels are set under Manage", Manage: "Manage", Steps: stepsEn,
 	TelegramOff: "Not connected. You scan a code to connect your own account. It covers direct chats and mentions in groups, and at first replies are only drafted, not sent. Telegram's terms limit AI, and it may restrict your account", TelegramOn: "All direct chats, and groups one by one",
 	Title: "Chat apps", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
 	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
@@ -71,7 +70,7 @@ var appsEn = Apps{
 var appsJa = Apps{
 	Order:       abroad,
 	WhatsAppOff: "未接続です。スマホでコードをスキャンして接続します。個人チャットとグループに対応し、最初は下書きだけで送信しません。WhatsApp は非公式のプログラムを認めておらず、アカウントが制限されることがあります", WhatsAppOn: "グループは 1 つずつ選びます",
-	SlackOff: "未接続です。自分の Slack アプリで接続します。個人チャットと、チャンネルでのメンションに対応します。最初は下書きだけで、送信しません", SlackOn: "チャンネルは「設定」から追加できます", Manage: "設定", Join: joinJa, Steps: stepsJa,
+	SlackOff: "未接続です。個人チャットと、チャンネルでのメンションに対応します。最初は下書きだけで、送信しません", SlackOn: "チャンネルは「設定」から追加できます", Manage: "設定", Steps: stepsJa,
 	TelegramOff: "未接続です。コードを読み取って自分のアカウントを接続します。個人チャットと、グループでのメンションに対応します。最初は下書きだけで、送信しません。Telegram の規約は AI を制限しており、アカウントが制限されるおそれがあります", TelegramOn: "個人チャットは全部、グループは 1 つずつ選べます",
 	Title: "チャットアプリ", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
 	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
@@ -88,7 +87,7 @@ var appsJa = Apps{
 var appsEs = Apps{
 	Order:       abroad,
 	WhatsAppOff: "Sin conectar. Se conecta escaneando un código con el teléfono. Cubre chats directos y grupos, y al principio solo escribe borradores, no los envía. WhatsApp no permite programas no oficiales y puede restringir la cuenta", WhatsAppOn: "Los grupos, uno a uno",
-	SlackOff: "Sin conectar. Se conecta con una app de Slack tuya. Cubre chats directos y menciones en canales, y al principio solo escribe borradores, no los envía", SlackOn: "Los canales se ajustan en Gestionar", Manage: "Gestionar", Join: joinEs, Steps: stepsEs,
+	SlackOff: "Sin conectar. Cubre chats directos y menciones en canales, y al principio solo escribe borradores, no los envía", SlackOn: "Los canales se ajustan en Gestionar", Manage: "Gestionar", Steps: stepsEs,
 	TelegramOff: "Sin conectar. Conectas tu propia cuenta escaneando un código. Cubre chats directos y menciones en grupos, y al principio solo escribe borradores, no los envía. Las condiciones de Telegram limitan la IA y podría restringir tu cuenta", TelegramOn: "Todos los chats directos, y los grupos uno a uno",
 	Title: "Apps de chat", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
 	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
