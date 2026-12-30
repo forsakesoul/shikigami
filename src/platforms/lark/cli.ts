@@ -47,7 +47,7 @@ import {
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
 import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
-import { asks, TROUBLE } from "./party/pressing.ts";
+import { asks, TROUBLE } from "../urgent.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
 import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";

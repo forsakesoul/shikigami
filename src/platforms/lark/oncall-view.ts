@@ -218,6 +218,8 @@ export const copy: Record<Locale, typeof en> = {
 export type { Locale };
 /** Why a chat waits for the user. */
 export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "notes" | "pace" | Exclude<RunTrouble, "failed">;
+/** Stopped until the AI allowance is back, or until another message may go out this hour. Nobody has to press Resume. */
+export const goesOn = (r: { status: string; why?: Reason }): boolean => r.status === "review" && (r.why === "quota" || r.why === "limit");
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
     ...troubleText.en,

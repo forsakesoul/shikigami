@@ -77,6 +77,14 @@ test("the user agrees in Lark, and the app hears it once", async () => {
   expect(sent).toHaveLength(1);
 });
 
+test("another Mac is named as one, and what agreeing means", async () => {
+  await app.told({ link: LINK, until: until(), asking: { ...Q, name: "Studio", mac: true } });
+  expect(sent[0]).toContain("Studio");
+  expect(sent[0]).toContain("012 345");
+  expect(sent[0]).toContain("两台可以互相切换");
+  expect(sent[0]).not.toContain("手机");
+});
+
 test("the six digits as a reply are a yes, anything else is a no", async () => {
   for (const [said_, yes] of [["012 345", true], ["012346", false], ["是我", false]] as const) {
     const key = "nodekey:" + said_;

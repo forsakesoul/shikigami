@@ -51,7 +51,7 @@ func (m *Model) under(c desk.Chat) string {
 // shows.
 func (m *Model) toSession(c desk.Chat) desk.Verb {
 	switch {
-	case onPhone || c.SessionName == "" || c.Session == desk.NoSession:
+	case m.afar() || c.SessionName == "" || c.Session == desk.NoSession:
 		return ""
 	case c.Session != desk.Closed:
 		return desk.OpenSession
@@ -64,8 +64,8 @@ func (m *Model) toSession(c desk.Chat) desk.Verb {
 // without tells of a covered chat that has no session yet: nobody wrote since
 // it was handed over, or on-call answers by itself. The user can have one all
 // the same, to read what was said before and deal with it.
-func without(c desk.Chat) bool {
-	return !onPhone && c.State == desk.Covered && !c.Followed && c.Session == desk.NoSession
+func (m *Model) without(c desk.Chat) bool {
+	return !m.afar() && c.State == desk.Covered && !c.Followed && c.Session == desk.NoSession
 }
 
 func (m *Model) stands(c desk.Chat) string {
@@ -195,7 +195,7 @@ func (m *Model) finder(scope func() int) {
 	}
 	ui.Watch(query.Get, func(q, _ string) { look(q) })
 	// Only Lark says that there is no chat yet.
-	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
+	seen := m.lookFor(query.Get, func(string) bool { return m.afar() }, []desk.App{desk.Lark}, func(desk.Found) {})
 	never := func() []desk.Found {
 		if scope() == 2 {
 			return nil
@@ -338,7 +338,7 @@ func (m *Model) chatRow(c desk.Chat) {
 		ui.Show(func() bool { x := now(); return stopped(x) && x.State != desk.Held }, func() {
 			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)
 		})
-		ui.Show(func() bool { return without(now()) }, func() {
+		ui.Show(func() bool { return m.without(now()) }, func() {
 			iconButton(icons.SquareTerminal, t.NewSession+" "+c.Name, m.about(c, desk.OpenSession)).Tooltip(t.NewSession).Disabled(m.locked)
 		})
 		iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu)
@@ -376,7 +376,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		return m.about(c, set)
 	}
 	if m.locked.Peek() {
-		if onPhone {
+		if m.afar() {
 			return
 		}
 		menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
@@ -390,7 +390,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.Review).Checked(c.Review).OnClick(flip(c.Review, desk.ReviewOn, desk.Direct))
 	}
 	menu.Item(t.KeepOut).Checked(c.State == desk.Held).OnClick(flip(c.State == desk.Held, desk.Hold, desk.Admit))
-	if onPhone { // what is left shows something on the Mac, or is set up there
+	if m.afar() { // what is left shows something on the Mac, or is set up there
 		if c.Followed {
 			menu.Item(t.Leave).Danger().OnClick(m.about(c, desk.Leave))
 		}

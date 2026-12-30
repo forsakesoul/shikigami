@@ -261,9 +261,9 @@ func (m *Model) onYou(all []desk.Handled, x dayView) {
 					ui.Text(k.Title).Style(strong)
 					ui.Text(dotted(k.Project, cmp.Or(k.Name, k.SessionName), m.whenOf(k.From, x))).Style(small)
 				})
-				if label := m.T.OpenChat[k.App]; !onPhone && k.Session != "" {
+				if label := m.T.OpenChat[k.App]; !m.afar() && k.Session != "" {
 					button(m.T.OpenSession, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
-				} else if !onPhone && label != "" && k.Chat != "" {
+				} else if !m.afar() && label != "" && k.Chat != "" {
 					button(label, nil, primary, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
 				}
 				m.finish(k.State, k.Fate, k.Title)
@@ -910,7 +910,7 @@ func (m *Model) origin(k desk.Handled) {
 		} else if mine && !k.Ended.IsZero() {
 			button(t.NotYet, icons.RotateCcw, plain, func() { m.Do(desk.Action{Do: desk.MarkOpen, ID: k.Key, Name: k.Title}) }).Disabled(m.locked)
 		}
-		if onPhone {
+		if m.afar() {
 			return
 		}
 		if label := m.T.OpenChat[k.App]; label != "" && k.Chat != "" {
