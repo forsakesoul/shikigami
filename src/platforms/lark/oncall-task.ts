@@ -47,8 +47,10 @@ function sid(): string {
 }
 
 export const startTask = (): boolean => run(schtasks, "/Run", "/TN", taskName()).status === 0;
+/** Off, the look every five minutes does not start it again. */
+export const taskOn = (on: boolean): void => { run(schtasks, "/Change", "/TN", taskName(), on ? "/ENABLE" : "/DISABLE"); };
 /** Ends the service, not the receiver, which goes when its generation is over. */
-export const endTask = (): void => { run(schtasks, "/End", "/TN", taskName()); };
+export const endTask = (): void => { taskOn(false); run(schtasks, "/End", "/TN", taskName()); };
 export function removeTask(home: string): boolean {
   run(schtasks, "/Delete", "/TN", taskName(), "/F");
   if (run(schtasks, "/Query", "/TN", taskName()).status === 0) return false;

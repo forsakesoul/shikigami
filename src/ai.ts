@@ -18,8 +18,10 @@ export const SERVED: Partial<Record<AiId, { at: string; list: string; ask: strin
   lmstudio: { at: "http://127.0.0.1:1234", list: "/v1/models", ask: "/v1/chat/completions" },
   magpie: { at: "http://127.0.0.1:3425", list: "/v1/models", ask: "/v1/chat/completions" },
 };
-export interface Ai { id: AiId; /** Only for those that are served. */ model?: string }
-export interface Choice extends Ai { /** first: taken because it was there. */ by: "user" | "first" }
+/** The model that sorts and finds: the daily report, dates and mail. In a trial of December 2026 these two missed nothing; GPT-6 Luna, cheaper still, missed deadlines. */
+export const LIGHT: Partial<Record<AiId, { model: string; name: string }>> = { codex: { model: "gpt-6.1-terra", name: "GPT-6.1 Terra" }, claude: { model: "haiku", name: "Haiku" } };
+export interface Ai { id: AiId; /** Only for those that are served. */ model?: string; /** The small model, for this run. */ light?: string }
+export interface Choice extends Ai { /** first: taken because it was there. */ by: "user" | "first"; /** The user wants their own model for sorting and finding too. */ full?: true }
 export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[]; /** Why it is not ready. keychain: its login is where only the program itself gets at it. */ why?: Lack; /** The variable with the key that is not there. */ lacks?: string }
 export type Lack = Extract<RunTrouble, "key" | "signin"> | "keychain";
 type Env = NodeJS.ProcessEnv;
@@ -124,14 +126,19 @@ const file = (env: Env) => join(placeOf(env), "ai.json");
 export function choiceOf(env: Env): Choice | undefined {
   try {
     const c = JSON.parse(read(file(env))) as Choice;
-    return AIS.includes(c.id) && (c.by === "user" || c.by === "first") ? { id: c.id, by: c.by, ...(typeof c.model === "string" ? { model: c.model } : {}) } : undefined;
+    return AIS.includes(c.id) && (c.by === "user" || c.by === "first") ? { id: c.id, by: c.by, ...(typeof c.model === "string" ? { model: c.model } : {}), ...(c.full === true ? { full: true as const } : {}) } : undefined;
   } catch { return undefined; }
 }
-export function choose(env: Env, to: Ai, by: Choice["by"] = "user"): void {
+export function choose(env: Env, to: Ai, by: Choice["by"] = "user", full = choiceOf(env)?.full === true): void {
   mkdirSync(placeOf(env), { recursive: true, mode: 0o700 });
   const part = file(env) + "." + process.pid + ".part";
-  writeFileSync(part, JSON.stringify({ id: to.id, by, ...(to.model && SERVED[to.id] ? { model: to.model } : {}) } satisfies Choice), { mode: 0o600 });
+  writeFileSync(part, JSON.stringify({ id: to.id, by, ...(to.model && SERVED[to.id] ? { model: to.model } : {}), ...(full ? { full: true as const } : {}) } satisfies Choice), { mode: 0o600 });
   renameSync(part, file(env));
+}
+/** The AI that the user picked, where a session of its own can be opened with it. */
+export function sessionAi(env: Env): "claude" | "codex" | undefined {
+  const c = choiceOf(env);
+  return c?.by === "user" && (c.id === "claude" || c.id === "codex") ? c.id : undefined;
 }
 /** The first that is ready. A server needs a model named. */
 export function firstOf(found: readonly FoundAi[]): Ai | undefined {

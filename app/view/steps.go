@@ -38,6 +38,9 @@ func (m *Model) connect(app desk.App) {
 				return
 			}
 			c := find(m.snap.Peek().Apps, func(c desk.Connection) bool { return c.App == app })
+			if x := m.snap.Peek().Front; app == desk.FrontBot && x != nil {
+				c.Connected = x.Connected
+			}
 			m.steps.Set(&stepped{app: app, place: p, on: c.Connected && c.State != "signin", had: c.Connected})
 		})
 	}()
@@ -229,7 +232,7 @@ func (m *Model) stepDialog() {
 				watch()
 				openPage(x.Link.URL)
 			}
-			if linked {
+			if linked && x.Next != "scan" {
 				ui.Show(seen, func() {
 					ui.Row().Children(func() { button(x.Link.Label, icons.ExternalLink, plain, visit) })
 				})
@@ -237,7 +240,12 @@ func (m *Model) stepDialog() {
 			if x.Next == "scan" {
 				ui.Row().Style(s.Justify(s.Center)).Children(func() { code(x.QR, 232) })
 				trouble()
-				row(func() { button(m.T.Cancel, nil, plain, shut).Focus() })
+				row(func() {
+					button(m.T.Cancel, nil, plain, shut).Focus()
+					if linked { // the same page, for whoever has no phone at hand
+						button(x.Link.Label, icons.ExternalLink, primary, visit)
+					}
+				})
 				return
 			}
 			empty := func(of func(*ui.Signal[string]) string) bool {

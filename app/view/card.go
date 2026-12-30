@@ -110,6 +110,16 @@ func (w *webbing) card(id string) {
 		ui.Text(func() string { return t.LeftSeen(w.since(now().Left)) }).Style(small, s.Margin(10, 0, 0, 0))
 	})
 	w.loose(now)
+	w.theirDay(id)
+	ui.Row().Style(s.Margin(12, 0, 0, 0)).Children(func() {
+		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
+			name := now().Name
+			w.Go(pageDaily)
+			w.dayOf(subject{"person", id, name}, "")
+		})
+	})
+	w.shared(id, func() string { return now().Name })
+	w.passedOn(now)
 	// How much they talk, and whom they report to.
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
 		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
@@ -163,6 +173,12 @@ func (w *webbing) card(id string) {
 		return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == m.Session }).Name
 	})
 	w.accounts(now)
+	ui.Show(func() bool { return now().Drop }, func() {
+		button(t.Drop, nil, bare, func() {
+			w.note(desk.Action{Do: desk.NoteDrop, ID: id})
+			w.choose("")
+		}).Disabled(w.locked).Style(s.AlignSelf(s.Start))
+	})
 	head(t.WillDo)
 	ui.DynamicOn(func() string { return strings.Join(w.manners(now()), "\n") }, func(all string) {
 		for _, x := range strings.Split(all, "\n") {
@@ -256,9 +272,9 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			}
 		})
-		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention"}
+		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention", "pron"}
 		if x.App == "lark" {
-			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "care"}
+			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "pron", "care"}
 		}
 		for _, what := range whats {
 			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
@@ -268,11 +284,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				ui.Text(t.Duties).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.Width(partWide), s.NoShrink(true))
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.For(func() []desk.Duty { return now().Duties }, func(d desk.Duty) string { return fmt.Sprint(d) }, func(d desk.Duty) {
-						text := d.Text
-						if !d.Sure {
-							text = w.T.Guessed(text)
-						}
-						ui.Text(text).Style(normal).Selectable()
+						w.duty(t.Duties, d)
 					})
 				})
 			})
@@ -320,7 +332,7 @@ const partWide = 84
 // part is one thing about somebody, and where it is from. A click offers other
 // values under it; a guess can be confirmed as it is.
 func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Part) {
-	t, label := w.T.Net, w.T.Net.Parts[what]
+	t, label := w.T.Net, w.partName(what)
 	mark := key + "|" + what
 	set := func(text, boss string) {
 		w.edit.Set("")
@@ -369,7 +381,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 						if !p.Sure {
 							e.Style(s.DottedUnderline(true), s.DecorationColor(gray), s.UnderlineOffset(3))
 						}
-						if !p.Sure && p.By != "once" {
+						if what == "pron" && !p.Sure {
+							from = w.T.Prons.Seen
+						} else if !p.Sure && p.By != "once" {
 							from = t.Perhaps + from
 						}
 						if from != "" {
@@ -382,6 +396,49 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 				}
 			})
 			ui.Show(open, func() { w.choices(label, what, key, circle, p, set) })
+		})
+	})
+}
+
+// duty is one thing somebody takes care of. A click opens it to be changed.
+func (w *webbing) duty(label string, d desk.Duty) {
+	text := d.Text
+	if !d.Sure {
+		text = w.T.Guessed(text)
+	}
+	if d.ID == "" {
+		ui.Text(text).Style(normal).Selectable()
+		return
+	}
+	mark := "duty|" + d.ID
+	open := func() bool { return w.edit.Get() == mark }
+	set := func(to string) {
+		w.edit.Set("")
+		w.note(desk.Action{Do: desk.NoteSet, ID: d.ID, Tag: "duty", Text: to})
+	}
+	ui.Row().Style(s.Align(s.Start)).Children(func() {
+		ui.ButtonBase().Label(label+" "+text).Disabled(w.locked).Expanded(open).OnClick(func() {
+			if w.edit.Peek() == mark {
+				w.edit.Set("")
+			} else {
+				w.edit.Set(mark)
+			}
+		}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Radius(6), s.Hover(s.Background(quiet))).Children(func() {
+			ui.Text(text).Style(normal)
+		})
+		if !d.Sure {
+			iconButton(icons.Check, w.T.Net.Confirm+" "+d.Text, func() { set(d.Text) }).Disabled(w.locked)
+		}
+	})
+	ui.Show(open, func() {
+		v := ui.NewSignal(d.Text)
+		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 0, 8, 0)).Children(func() {
+			ui.TextInput(v).OnSubmit(func() {
+				if x := strings.TrimSpace(v.Peek()); x != "" {
+					set(x)
+				}
+			}).Label(label).Style(s.Grow(1), s.MinWidth(160), s.Height(28), s.Radius(14), s.FontSize(12.5), s.Background(paper))
+			option(w.T.Net.Clear, w.T.Net.Clear+" "+d.Text, false, func() { set("") })
 		})
 	})
 }
@@ -428,7 +485,7 @@ func (w *webbing) choices(label, what, key string, circle desk.Circle, p desk.Pa
 				option(v, label+" "+v, p.Text == v, func() { set(v, "") })
 			}
 		}
-		if what != "boss" && what != "near" && what != "care" {
+		if what != "boss" && what != "near" && what != "care" && what != "pron" {
 			v := ui.NewSignal("")
 			ui.TextInput(v).Placeholder(t.Other).OnSubmit(func() {
 				if x := strings.TrimSpace(v.Peek()); x != "" {

@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { befriend, friends } from "../src/platforms/lark/friends.ts";
-import { setApart, apart } from "../src/platforms/lark/people.ts";
+import { setApart, apart, link, move } from "../src/platforms/lark/people.ts";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
@@ -10,7 +11,8 @@ import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { TelegramApi, TelegramDesk } from "../src/platforms/oncall-telegram.ts";
 import { WhatsappApi, WhatsappDesk } from "../src/platforms/oncall-whatsapp.ts";
 import type { TalkDesk } from "../src/platforms/oncall-side.ts";
-import { background, dutiesBeside, forget, know } from "../src/platforms/lark/know.ts";
+import { everyReader } from "../src/platforms/lark/beside.ts";
+import { background, dutiesBeside, facts, forget, judge, know, learn, learning, start as startLearning } from "../src/platforms/lark/know.ts";
 import { Ledger } from "../src/daily.ts";
 import { styleCommand } from "../src/platforms/lark/style.ts";
 import { dailyDeps } from "../src/platforms/oncall-daily.ts";
@@ -100,6 +102,75 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     main.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
     expect(dutiesBeside(main, app, "Shop")).not.toContain("owner:");
   });
+  test(app + ": who does what is read out of a chat that on-call covers, without Lark, and not before the user starts it", async () => {
+    start();
+    const reader = everyReader(main), step = async (now = Date.now()) => { for (let i = 0; i < 3; i++) await learn(main, reader, now, () => false); };
+    const answer = (facts: object[]) => { const spawn = main.agent; main.agent = (...a: string[]) => (a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ facts }) } : spawn(...a)); };
+    // p1 is the user or Lin, by who wrote first; line 1 is the oldest, Lin's.
+    answer([{ who: "p1", kind: "role", project: "Warehouse", text: "answers for stock", proof: [1, 3] }, { who: "me", kind: "role", project: "Shop", text: "", proof: [2] }, { who: "p1", kind: "tag", text: "client", proof: [1] }, { who: "p1", kind: "role", text: "nobody said so", proof: [99] }]);
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    await step();
+    expect(asked).toEqual([]);
+    startLearning(main);
+    side.set("plan", { ...side.plan(), targets: {} });
+    await step();
+    expect([asked, prompts]).toEqual([[], []]); // on, but nothing was handed over
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    const later = Date.now() + 5 * 3_600_000;
+    await step(later);
+    expect(new Set(asked)).toEqual(new Set([chat]));
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("This chat may be private");
+    expect(facts(main).map((f) => [f.who, f.kind, f.project, f.state, f.chats])).toEqual([[key, "role", "Warehouse", "guess", [app + ":" + chat]], ["me", "role", "Shop", "guess", [app + ":" + chat]]]);
+    judge(main, facts(main)[0]!.id, true);
+    expect(peopleView(main, [], Date.now(), "en").people[0]).toMatchObject({ name: "Lin", sides: [{ app, duties: [{ text: "Warehouse (answers for stock)", sure: true }] }] });
+    expect(side.knows(target, new Set([peer]), "Warehouse?")).toContain("Lin: Warehouse");
+    // It stays there: neither Lark's drafts nor another round go by it.
+    expect(background(main, new Set(["ou_x"]), Date.now(), "Warehouse")).not.toContain("Lin");
+    await step(later + 5 * 3_600_000);
+    expect(prompts).toHaveLength(1);
+    // Private life is not read for it, whatever was handed over.
+    main.db.run("delete from local where k glob 'learned:*'");
+    asked = [];
+    setApart(main, key, "Lin", "relation", "sister");
+    await step(later + 10 * 3_600_000);
+    expect([asked, prompts.length]).toEqual([[], 1]);
+  });
+  test(app + ": what on-call sent under the user's name is no proof of what they do", async () => {
+    start();
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    side.fromHere = () => true;
+    const spawn = main.agent;
+    main.agent = (...a: string[]) => (a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ facts: [{ who: "me", kind: "role", project: "Shop", text: "", proof: [2, 4] }] }) } : spawn(...a));
+    startLearning(main);
+    for (let i = 0; i < 3; i++) await learn(main, everyReader(main), Date.now(), () => false);
+    expect(prompts[0]).toContain('"agent":true');
+    expect(facts(main)).toEqual([]);
+  });
+  test(app + ": a draft knows who is on leave and who has left, and sends nobody to them", () => {
+    start();
+    const now = new Date(2026, 11, 28, 12).getTime(), asks = "Can Nora Vale or Tom Reed look at the log?", other = { ...target, chat: "other", peer: "other" };
+    const sound = (reply: string) => (side as unknown as { sound(...a: unknown[]): boolean }).sound({ ...side.plan(), targets: { [chat]: target } }, chat, reply, [], [{ content: asks, sender: { id: peer } }]);
+    move(main, key, "work"); move(main, app + ":other", "life");
+    // Noted in Lark only: known at work, and not in private life.
+    setLeave(main, "ou_nora", "Nora Vale", { from: "2026-12-28", to: "2027-01-05" }, "surgery", now);
+    main.set("left", { owner: "ou_me", asked: {}, chatted: 0, people: { ou_tom: { name: "Tom Reed", at: now } } });
+    const told = side.knows(target, new Set([peer]), asks, now);
+    expect(told).toContain("Nora Vale, until 2027-01-05");
+    expect(told).toContain('no longer with the company: ["Tom Reed"]');
+    expect(told).not.toContain("surgery");
+    expect(side.knows(target, new Set([peer]), "Is the log fixed?", now)).not.toContain("on leave");
+    expect(side.knows(target, new Set([peer]), asks, now + 30 * DAY)).not.toContain("on leave");
+    expect(side.knows(other, new Set(), asks, now)).toBe("");
+    expect([sound("Ask Tom Reed about it"), sound("Tom Reed wrote the log")]).toEqual([false, true]);
+    // Noted for the account there: no Lark is needed.
+    setLeave(main, key, "Lin", { from: "2026-12-28", to: "2027-01-03" }, "", now);
+    expect(side.knows(other, new Set(), "Is Lin there?", now)).toContain("Lin, until 2027-01-03");
+    expect(side.knows(target, new Set([peer]), "Lin here", now)).not.toContain("Lin, until"); // they write themselves
+    // One person with two accounts who left: writing there, they are answered as before.
+    link(main, { key: "ou_tom", app: "lark", name: "Tom Reed" }, { key, app, name: "Lin" }, "said", now);
+    expect(side.knows(target, new Set([peer]), asks, now)).toContain('Writing here, and no longer with the company: ["Tom Reed"]');
+  });
   test(app + ": samples of the user's own words come from the people they named, and nobody else's chat is read", async () => {
     start();
     side.ready();
@@ -124,6 +195,25 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     // Telegram and WhatsApp count as private life, as WeChat does: what is open there is not listed.
     if (app === "telegram" || app === "whatsapp") expect(day.open).toEqual([]);
     else expect(day.open).toMatchObject([{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
+  });
+  test(app + ": what they take care of is confirmed, corrected and taken back on their card", async () => {
+    start();
+    side.set("plan", { ...side.plan(), targets: { [chat]: target } });
+    await know(main, ["add", "Lin", "answers for stock", "--project", "Warehouse"]);
+    const id = facts(main)[0]!.id, people = new People(main, () => []), shown = () => peopleView(main, [], Date.now(), "en").people[0]?.sides[0]?.duties ?? [];
+    const { undo } = people.set([id], "duty", "Shop · Backend · refunds (until May)");
+    expect(facts(main)[0]).toMatchObject({ project: "Shop", area: "backend", module: "refunds", text: "until May", state: "yes" });
+    expect(shown()).toEqual([{ id, text: "Shop · Backend · refunds (until May)", sure: true }]);
+    expect(people.undo(undo)).toBeTrue();
+    expect(shown()).toEqual([{ id, text: "Warehouse (answers for stock)", sure: true }]);
+    main.set("fact:" + id, { ...facts(main)[0]!, state: "guess", said: undefined });
+    people.set([id], "duty", "Warehouse (answers for stock)");
+    expect(facts(main)[0]!.state).toBe("yes");
+    const gone = people.set([id], "duty", "");
+    expect(shown()).toEqual([]);
+    expect(() => people.set([id], "duty", "Shop")).toThrow("No such duty");
+    people.undo(gone.undo);
+    expect(shown()).toHaveLength(1);
   });
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();

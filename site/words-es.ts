@@ -13,6 +13,31 @@ export const es: typeof zh = {
   copy: "Copiar", copied: "Copiado", installCta: "Cómo se instala", foxLabel: "Plegar otra vez el zorro de papel",
   preview: "Versión preliminar, licencia MIT. Para responder hace falta un ordenador que no entre en reposo. En un Mac hace más cosas; Linux y Windows están a prueba.",
 
+  trial: "A prueba",
+
+  memH: "¿Qué se decidió?<br>Pregúntaselo", memP: "Qué se decidió, con quién, en qué chat y qué sesión lo hizo: todo queda unido. Si no te acuerdas, pregunta con tus palabras.",
+  memTabs: ["Pregunta", "Página Memoria"], memBar: "Memoria", memAsk: "¿qué decidimos sobre el tiempo de espera de los reembolsos?", memSaid: "De 10 a 30 segundos, con dos reintentos",
+  mem: [["Con", "Andrés"], ["Se habló en", "Pagos"], ["Sesión", "API de reembolsos"], ["Día", "28 de diciembre"]],
+  memAlt: "La página Memoria: al buscar «acceso» sale la respuesta en una frase, de dónde viene y el asunto encontrado",
+  memSmall: `A prueba: aún no se ha usado con informes reales. Se guarda en este ordenador, y tu IA solo recibe lo encontrado cuando pulsas «Responder en una frase». <a href="${doc("memory.md")}#where-it-comes-from">Qué recuerda (en inglés)</a>`,
+
+  frontH: "El grupo pregunta<br>Ya hay borrador", frontP: "Añade tu propio bot de Telegram a un grupo. Cuando alguien lo menciona, prepara una respuesta con el material que le diste, y tú pulsas Enviar. Un fallo se convierte en un issue de GitHub. Cuando sale la versión que lo arregla, lo dice bajo el mensaje original.",
+  frontTabs: ["Una duda", "Página de recepción"], frontBar: "Recepción de grupos",
+  front: [["Bruno: se cierra al abrir un archivo grande", "Borrador: «¿Qué versión tienes?»", "Pulsa Enviar"], ["Nadie lo había avisado: prepara un issue", "Qué pasa, versión y sistema. No quién lo dijo", "Tu visto bueno"], ["Sale la 2.2 con el arreglo", "La respuesta va bajo el mensaje de Bruno", "Pulsa Enviar"]],
+  frontAlt: "La página Recepción de grupos: preguntas de un grupo con su borrador y el botón Enviar al lado",
+  frontSmall: `A prueba: aún no se ha usado en un grupo real. Los mensajes al bot llegan a tu IA. Telegram pide el consentimiento de las personas: avisa antes al grupo. <a href="${doc("platforms.md")}#group-bot-group-front-desk">Cómo se conecta (en inglés)</a>`,
+
+  mailH: "Lo que pide el correo<br>queda anotado", mailP: "Cada media hora mira el correo nuevo y anota lo que tienes que responder o hacer, también en Recordatorios de Apple si quieres. Cuando respondes, lo que solo esperaba eso queda hecho.",
+  mailTabs: ["Tres correos", "Página Pendientes"], mailBar: "Pendientes",
+  mail: [["Responder a Nora: qué local elegir", "Para mañana", "Anotado"], ["Confirmar la hora de la presentación", "Respondiste", "Hecho"], ["Pagar la luz de julio", "Nunca le has escrito, y pide dinero", "Solo en la lista"]],
+  mailAlt: "La página Pendientes: lo que pide el correo, separado en lo que te toca, lo que solo se listó y lo hecho",
+  mailSmall: `A prueba: aún no se ha usado con un buzón real. Viene desactivado, y antes de leer te dice qué buzones. <a href="${doc("oncall.md")}#todos">Qué hace falta (en inglés)</a>`,
+
+  lessH: "Primero lo busca<br>Luego pregunta", lessP: "Antes de preguntarte, una sesión tiene que decir dónde ha mirado y qué aconseja. Lo que se puede averiguar, y lo pequeño que se puede deshacer, vuelve a ella.",
+  lessBar: "Lo que las sesiones querían preguntar", lessRows: [["¿Qué versión daba ese error?", "Se puede averiguar: lo mira ella", "Sin preguntar"], ["¿Cuál de estas dos formas?", "Se puede deshacer: decide y te lo cuenta", "Sin preguntar"], ["Publicar v1.2 en producción", "Visto: las pruebas pasan. Consejo: ahora, hay poca gente", "Decides tú"]],
+  less: [["Listo al instalar", "La primera vez, lo que falta sale en una lista. Márcalo y se instala todo junto; algunos programas aún no los hemos instalado de verdad. Con una app de chat y una IA basta para empezar."], ["Vía libre", "Viene desactivada. Con ella, lo que se puede deshacer se hace, con un resumen a las 9:00 y a las 21:00. Lo que no se deshace te sigue esperando."]],
+  lessSmall: `Es nuevo, y aún no se ha medido cuántas preguntas ahorra. Se guía por las palabras, así que alguna se cuela. <a href="${doc("oncall.md")}#decisions-that-sessions-need-from-you">Las reglas (en inglés)</a>`,
+
   askH2: "Lo que decides tú<br>es un clic", askP: "Lo que no puede seguir sin ti baja desde lo alto de la pantalla, estés en la ventana que estés. Lo pequeño es un clic. Lo grande lo lees entero y aceptas dos veces.",
   askSmall: "Es una demostración en esta página, pruébala. También puedes responder en el iPhone. Al salir de la app, la Dynamic Island conserva el número; mantenla pulsada para ver quién espera. La app de iPhone está en TestFlight y aún no en la App Store.",
   isle: {
@@ -41,7 +66,7 @@ export const es: typeof zh = {
   leaveAlt: "Mientras no estabas: Andrés Lozano decidió tres cosas por ti, y la que no ha empezado aún se puede cambiar a no",
   leaveSmall: "Nadie más puede aceptar producción, gastos, borrados ni lo que no se puede deshacer: eso te espera. Lo demás te llega una vez al día, a las 10:00.",
 
-  coverH: "Una línea lo deja<br>Otra lo recupera", coverP: "En Lark, envíatelo a ti. Para otras apps de chat, elige en la app del Mac. Prueba las líneas de abajo y mira el cielo.",
+  coverH: "Una línea lo deja<br>Otra lo recupera", coverP: "En Lark, envíatelo a ti. Para otras apps de chat, elige en la app del Mac. Si escribes tú en un chat, allí calla cinco minutos. Prueba las líneas de abajo y mira el cielo.",
   selfChat: "Mensaje para ti", demo: "Demostración en esta página. No se envía nada",
   say1: "Shikigami cubrir Hugo", say2: "Shikigami cubrir grupo Accesos", say3: "Shikigami estado", say4: "Shikigami retomar",
   js: {
@@ -57,16 +82,6 @@ export const es: typeof zh = {
   sideChat: "Lark", sideSession: "Sesión", sessionNote: "Con Rex, las sesiones se abren en sus pestañas. Si cierras una, se vuelve a abrir con la misma conversación.",
   termName: "nuevo acceso", c0: "Accesos", c1: "¿Cambió la duración del token?", c2: "ahora son 30 minutos",
   s1: "Alba contestó: ahora son 30 minutos", s2: "La renovación del token está cambiada y las pruebas pasan. ¿Lo digo en el grupo?", me: "Tú", s3: "A Alba se lo digo yo. Sigue con la documentación", s4: "De acuerdo, no envío nada al grupo",
-
-  holdH: "Si tiene vuelta atrás<br>lo hace",
-  hold: [
-    ["Vía libre", "Viene desactivada. Con ella, las sesiones hacen lo que se puede deshacer, producción incluida. Antes anotan cómo deshacer cada paso, y recibes un resumen a las 9:00 y a las 21:00."],
-    ["Lo que no se deshace", "Borrar datos, gastar dinero o anular claves te espera. La sesión juzga qué se puede deshacer; Shikigami no puede comprobarlo."],
-    ["Si escribes tú", "Escribe en un chat y allí calla cinco minutos. Pulsa Pausar para quedarte con el chat."],
-    ["Mira antes qué dice", "Activa Prueba. Escribe borradores y no envía ninguno."],
-  ],
-
-  dawnH: "Buenos días<br>Todo tuyo", dawnP: "Envía «Shikigami retomar». Deja de responder en todos los chats y recibes un resumen del traspaso.",
 
   getH: "Ponlo en tu ordenador", getP: "Un solo programa, y no trae ningún modelo. Las respuestas y el código los escriben las herramientas de IA que ya tienes. Las versiones nuevas se instalan solas.",
   brew: "Con Homebrew", brewNote: "En un Mac instala el comando y la app: abre Shikigami y pulsa Empezar. En Linux ejecuta brew install leeguooooo/tap/shikigami y después shikigami oncall install.",
@@ -111,9 +126,10 @@ export const es: typeof zh = {
     ["DingTalk", "A prueba. Responde en chats directos y en los grupos que elijas; al principio solo escribe borradores, hasta que le dejes enviar. Acepta pendientes como tareas", "Responder, no. Un usuario ha probado a enviar y recibir"],
     ["Slack", "A prueba, se conecta en la app del Mac. Responde en chats directos y cuando te mencionan en un canal; al principio solo escribe borradores, hasta que le dejes enviar. Despierta una sesión cuando alguien contesta", "Todavía no. Cuéntanos cómo te va"],
     ["Telegram", "A prueba, se conecta en la app del Mac escaneando un código. Responde en chats directos y, en los grupos que elijas, a lo que te menciona o te contesta; al principio solo escribe borradores, hasta que le dejes enviar. Despierta una sesión cuando alguien contesta. Sus condiciones limitan el uso de los datos con IA, y puede restringir tu cuenta", "Todavía no. Cuéntanos cómo te va"],
+    ["Bot de grupo de Telegram", "A prueba. El bot entra en un grupo y prepara una respuesta cuando alguien lo menciona o le responde. La envías tú. Convierte los fallos en issues de GitHub y avisa al grupo cuando están arreglados", "Todavía no. Cuéntanos cómo te va"],
     ["WhatsApp", "A prueba, se conecta en la app del Mac escaneando un código, desde macOS 15. Responde en chats directos y en los grupos que elijas; al principio solo escribe borradores, hasta que le dejes enviar. Despierta una sesión cuando alguien contesta. WhatsApp no permite programas no oficiales y puede restringir tu cuenta", "Todavía no. Cuéntanos cómo te va"],
     ["Douyin", "Muestra los comentarios nuevos en la app del Mac con una respuesta preparada. Se envía cuando pulsas", "Leer comentarios, sí; enviar, no"],
-    ["Correo", "Despierta una sesión cuando llega una respuesta. En la app del Mac, la IA puede revisar tu bandeja", "Solo la lectura"],
+    ["Correo", "Despierta a la sesión cuando llega una respuesta. En la app del Mac, la IA repasa tu bandeja de entrada. Anota como pendiente lo que te pide el correo nuevo (a prueba, viene desactivado)", "Solo la lectura. Los pendientes, todavía no"],
     ["X", "Despierta una sesión con una respuesta pública y recibe mensajes privados", "Solo la lectura pública"],
   ],
   whereMore: `<a href="${doc("platforms.md")}">Cómo conectar cada una (en inglés)</a>`,
@@ -129,14 +145,15 @@ export const es: typeof zh = {
   faq: [
     ["¿Qué es Shikigami?", "Shikigami es tu secretario con IA: un programa de código abierto que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tu cuenta. Si hay que investigar o arreglar algo, lo hace una sesión de Claude Code o Codex, y lo que tienes que decidir te lo pregunta antes. Escribe en un chat y allí calla cinco minutos, o pulsa Pausar para quedarte con el chat. No tiene relación con la mascota de escritorio Shikigami ni con los programas del mismo nombre en Steam."],
     ["¿En qué se diferencia de un bot de Lark?", "Responde desde la cuenta con la que ya has entrado. No hay que añadir un bot al grupo. Al conectar se crea una app de Lark que solo usas tú: aceptas dos veces en el navegador. La gente te escribe donde siempre."],
-    ["¿Funciona sin Lark?", "Sí. Con WeChat, DingTalk, Slack, Telegram o WhatsApp basta para responder, decidir, recibir el informe diario, pausar y reanudar, y puedes añadir Lark después sin perder nada. Quién lleva cada cosa solo se aprende solo en los chats de Lark; sin Lark, díselo a una sesión y lo recuerda. Es nuevo, y nadie lo ha usado aún en un Mac real sin Lark."],
+    ["¿Funciona sin Lark?", "Sí. Con WeChat, DingTalk, Slack, Telegram o WhatsApp basta para responder, decidir, recibir el informe diario, pausar y reanudar, y puedes añadir Lark después sin perder nada. Quién lleva cada cosa también se aprende de cualquiera de ellas; fuera de Lark, solo de los chats que le encargas y de las personas que eliges. Es nuevo, y nadie lo ha usado aún en un Mac real sin Lark."],
     ["¿Se han probado DingTalk, Slack, Telegram y WhatsApp?", "La guardia aún no ha funcionado con una cuenta real en ninguna de las cuatro, por eso figuran a prueba. Al conectar solo escribe borradores. Si pruebas alguna, cuéntanos en GitHub cómo te fue, sin nombres ni mensajes."],
     ["¿Hace falta Rex?", "No. Sin él se responden los chats, te llegan las decisiones y se escribe el informe diario, y una sesión que tengas abierta en otro terminal también se despierta cuando contesta un colega. Lo que pierdes: al entregar una persona o un grupo no se abre sola una sesión que repase lo que estaba sin contestar, no hay pestaña de guardia ni estado en las pestañas, no puedes abrir una sesión directamente desde un correo y las sesiones que solo esperan no se cierran solas. Una sesión cerrada se puede volver a abrir; en un Mac, en su propio Terminal. <a href=\"https://www.superlogical.com/rex\">Rex</a> es gratis, lo hace Superlogical y no nosotros, y necesita un chip de Apple y macOS 15 o posterior. En un Mac con Intel, un sistema más antiguo, Linux o Windows, prescinde de él: Shikigami funciona, sin lo anterior. Linux y Windows siguen a prueba; sus otros límites están en «Dónde funciona»."],
     ["¿Hay app para el móvil?", "Hay una para iPhone. Activa y detiene las respuestas, recoge tus decisiones y muestra el informe diario. Está en TestFlight y aún no en la App Store. El móvil habla con tu Mac, así que el Mac tiene que estar encendido."],
     ["¿Recoge datos de uso?", "Solo un recuento anónimo, para saber en cuántos ordenadores se usa. Cada uno informa como mucho una vez al día de esto: las versiones de Shikigami y de la app, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes. Sin identificador, cuentas, nombres ni nada de tus chats. El servidor deduce el país de la dirección de red y no guarda la dirección. El primer informe sale 24 horas después de que veas la explicación. Puedes desactivarlo en Ajustes cuando quieras, o bloquearlo del todo con DO_NOT_TRACK=1. Esta web también cuenta visitas, sin saber de quién. Los detalles están en la <a href=\"https://shikigami.leeguoo.com/es/privacy/\">política de privacidad</a>."],
     ["¿Puede decir algo equivocado?", "Tú eliges en qué chats responde. Puede dejar un mensaje sin responder, y se detiene cuando no sabe seguir o no puede saber si una respuesta llegó. Para ir con cuidado, empieza con Prueba: escribe borradores y no envía nada."],
+    ["¿Qué hace «Vía libre»?", "Viene desactivada y la activas tú. Con ella, las sesiones hacen lo que se puede deshacer, producción incluida. Antes anotan cómo deshacer cada paso, y recibes un resumen a las 9:00 y a las 21:00. Borrar datos, gastar dinero o anular claves te espera. La sesión juzga qué se puede deshacer y Shikigami no puede comprobarlo: si dudas, déjala desactivada."],
     ["¿Saben los demás que lo escribió una IA?", "Lo decides tú. Normalmente no lleva marca, salvo cuando estás de vacaciones, y puedes poner una delante de cada mensaje. Si alguien pregunta en serio si es una IA, no lo niega y te deja la respuesta a ti."],
-    ["¿Cómo conoce a mis colegas?", "Cuando activas el aprendizaje, lee tus chats de Lark para saber quién lleva cada cosa y cómo llamas a cada uno. En WeChat solo lee a las personas que nombres. Lo aprendido se queda en ese Mac. Puedes corregirlo o hacer que lo olvide todo."],
+    ["¿Cómo conoce a mis colegas?", "Cuando activas el aprendizaje, lee tus chats para saber quién lleva cada cosa y cómo llamas a cada uno. Fuera de Lark solo lee los chats que le encargas y a las personas que eliges. Lo aprendido se queda en ese Mac. Puedes corregirlo o hacer que lo olvide todo."],
     ["¿Anota lo que acuerdo en un chat?", "Sí, cuando activas «Buscar fechas en los mensajes». Con Lark, las citas van a un calendario que solo ves tú. Se mueven si cambia la hora, desaparecen si se cancelan y te avisa si coinciden con otra. No invita a nadie. Sin Lark van al calendario de tu Mac."],
     ["¿Muchas sesiones abiertas gastan memoria?", "Puedes activar «Guardar las sesiones que solo esperan». Una sesión de Claude en Rex que lleva una hora parada se cierra, y se abre con la misma conversación cuando llega un mensaje. Es nuevo, y nadie lo ha tenido activado aún un día entero."],
     ["¿Adónde van mis mensajes?", "Shikigami funciona en tu ordenador y no tiene modelo propio. Para escribir una respuesta o un informe, o para aprender, pasa el texto a la herramienta de IA que instalaste, y esta lo envía a su proveedor."],

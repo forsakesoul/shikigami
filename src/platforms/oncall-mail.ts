@@ -1,7 +1,7 @@
 // The mail page's "let the AI go through it" beside on-call: the app notes that the user wants a round, and the service of
 // on-call does it (mail/round.ts). It never starts one by itself.
 import { voiceOf } from "../voice.ts";
-import { asking } from "../confined.ts";
+import { sorter } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
 import { jump } from "./lark/oncall-jump.ts";
@@ -14,7 +14,7 @@ import { cliRunner } from "./run.ts";
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: asking() }): Promise<void> {
+export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter() }): Promise<void> {
   while (!main.stopping) {
     try { await round(d); } catch { /* the next look */ }
     await Bun.sleep(2_000);
@@ -66,7 +66,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
           const group = items[0]!.group, title = group && items.every((i) => i.group?.id === group.id) ? group.name : items[0]!.who + (items.length > 1 ? " +" + (items.length - 1) : "");
           const prompt = workPrompt(gids, locale, voiceOf(env));
           if (room.open) return (await room.open(title, prompt, room.cwd())) ? undefined : "failed";
-          const block = await sessionWith(room.run, room.cwd(), title, prompt);
+          const block = await sessionWith(room.run, room.cwd(), title, prompt, locale);
           if (block === null) return "failed";
           working(env, there.map((i) => i.id), block, now());
           await show(block);

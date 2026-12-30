@@ -36,11 +36,11 @@ test("repeating: its days, and an end in any case", () => {
 
 test("a message to oneself is taken apart; other commands stay what they were", () => {
   expect(intent("式神 明早九点问下小林好了没？")).toEqual({ action: "follow", op: "add", when: "明早九点", rest: "小林好了没？" });
-  expect(follow("Shikigami tomorrow 9am ask Karl if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Karl if it is done" });
+  expect(follow("Shikigami tomorrow 9am ask Owen if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Owen if it is done" });
   expect(follow("式神 明天上午十点在登录联调群里问下好了没")).toEqual({ op: "add", when: "明天上午十点", rest: "好了没", group: "登录联调群" });
   expect(follow("式神 明早九点微信上问下小林好了没")).toMatchObject({ when: "明早九点", app: "wechat" });
   expect(follow("式神 明早九点在钉钉上问下小林好了没")).toEqual({ op: "add", when: "明早九点", rest: "小林好了没", app: "dingtalk" });
-  expect(follow("Shikigami tomorrow 9am on Slack ask Karl if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Karl if it is done", app: "slack" });
+  expect(follow("Shikigami tomorrow 9am on Slack ask Owen if it is done")).toEqual({ op: "add", when: "tomorrow 9am", rest: "Owen if it is done", app: "slack" });
   expect(follow("式神 明早九点飞书上问下小林好了没")).toMatchObject({ when: "明早九点", app: "lark" });
   expect(follow("式神 问下小林好了没")).toMatchObject({ op: "add", when: "" });
   expect(follow("式神 跟进")).toEqual({ op: "list" });

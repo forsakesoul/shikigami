@@ -19,6 +19,8 @@ type Net struct {
 	Back  time.Time
 	Whole bool
 	Web   Web
+	// Sweep is how far the learning from all of WeChat is. Nil: never begun.
+	Sweep *Sweep
 	// Faces are the files with people's pictures, by the key of an account,
 	// "me", or "chat:" and the ID of a group.
 	Faces map[string]string
@@ -29,6 +31,10 @@ type Net struct {
 	// Gone is who left the company, by the key of the account, and the day that
 	// was found out: not the day they left.
 	Gone map[string]string
+	// Heard are those the user only hears about; HeardOff: nobody of that kind
+	// is noted any more.
+	Heard    []Heard
+	HeardOff bool
 }
 
 // Org is what follows from the little that is known of who reports to whom.
@@ -113,7 +119,14 @@ type Known struct {
 	Left string
 	// Loose is what they had in hand and nobody has now.
 	Loose *Loose
+	// Rooms are the groups beside Lark in which they talk with the user. Drop:
+	// they are known only from there, and can be left out.
+	Rooms []Room
+	Drop  bool
 }
+
+// Room is a group that was handed over.
+type Room struct{ Chat, Name string }
 
 // Loose are duties without anybody, and who may have them.
 type Loose struct{ IDs, To []string }
@@ -145,6 +158,16 @@ type Study struct {
 	Last time.Time
 }
 
+// Sweep: the chats are counted first, then the AI reads about so many People.
+type Sweep struct {
+	On bool
+	// Counted is how many chats of how many, while that goes on.
+	Counted []int
+	// Of the People something was Learned about these, and about None nothing.
+	People, Learned, None int
+	Since                 string // the day of the oldest message, like 2026-12-28
+}
+
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,
 // call and mention (what the user calls them, to them and to others; "-" is
 // no nickname), and outside work relation, met or about.
@@ -165,9 +188,11 @@ type Nick struct {
 // Which is a name without its scene: to their face, or to others?
 type Which struct{ Key, Name, Text string }
 
+// Duty is something they take care of. An old shikigami gives no ID: then it can
+// only be read here.
 type Duty struct {
-	Text string
-	Sure bool
+	ID, Text string
+	Sure     bool
 }
 
 // Handle is an account. By is said or own where it was linked, main for the
@@ -178,11 +203,12 @@ type Handle struct{ Key, App, Name, By string }
 type Alike struct{ A, B, Name, Other string }
 
 const (
-	NoteSet    Verb = "pp-set" // ID: keys, with commas; Tag: what; Person: the boss
+	NoteSet    Verb = "pp-set" // ID: keys, with commas, or of a duty its own; Tag: what; Person: the boss
 	NoteLink   Verb = "pp-link"
 	NotePart   Verb = "pp-part"
 	NoteUnlink Verb = "pp-unlink"
 	NoteMove   Verb = "pp-move"
+	NoteDrop   Verb = "pp-drop"
 	NoteUndo   Verb = "pp-undo"
 	NoteSay    Verb = "pp-say"
 	// HandOver gives a chat to another session, the Person. It is asked first.

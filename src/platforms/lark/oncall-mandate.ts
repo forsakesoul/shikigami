@@ -17,7 +17,7 @@ export type Did = { at: number; by: string; what: string; undo: string; told?: b
 export type Mandate = { id: string; owner: string; with: string[]; text: string; /** The user's login that gave it. */ by: string; at: number; until: number; ended?: number; did: Did[] };
 const KEEP_MS = 14 * 86_400_000, SLOTS = [9, 21], LEFT = 20;
 
-const all = (desk: Desk): Mandate[] => (desk.db.query("select v from local where k like 'mandate:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Mandate).sort((a, b) => a.at - b.at);
+const all = (desk: Desk): Mandate[] => (desk.db.query("select v from local where k glob 'mandate:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Mandate).sort((a, b) => a.at - b.at);
 const save = (desk: Desk, m: Mandate) => desk.set("mandate:" + m.id, m);
 export const active = (desk: Desk, at = Date.now()): Mandate[] => all(desk).filter((m) => !m.ended && m.until > at && (m.by === desk.me() || m.by === ME));
 /** Those that a session works under. */

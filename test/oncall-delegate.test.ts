@@ -24,7 +24,7 @@ const ME = "ou_me", KIT = "ou_kit", UMA = "ou_uma", ANN = "ou_ann", G = "oc_team
 const names: Record<string, string> = { [ME]: "Remo Vale", [KIT]: "Kit", [UMA]: "Uma", [ANN]: "Ann" }, dm = (id: string) => "oc_dm_" + id.slice(3);
 type Msg = { message_id: string; chat_id: string; sender: { id: string; sender_type: string }; msg_type: string; content: string; reply_to?: string; create_time: string; deleted?: boolean; thread_id?: string };
 const before = process.env.OCS_HOME;
-let desk: Desk, chat: Msg[], reactions: { on: string; emoji: string; by: string; at: number }[], woken: { to: string; text: string }[], sends: string[][], inGroup: string[], lark: boolean, told: string[];
+let desk: Desk, chat: Msg[], reactions: { on: string; emoji: string; by: string; at: number }[], woken: { to: string; text: string }[], taken: Record<string, [number, number]>, sends: string[][], inGroup: string[], lark: boolean, told: string[];
 const pad = (n: number) => String(n).padStart(2, "0"), clock = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const write = (by: string, content: string, more: Partial<Msg> = {}): string => {
   const id = "om_" + (chat.length + 1);
@@ -39,7 +39,7 @@ const posted = (a: Ask, n = 0) => stored(a.id).to!.posts[n]!.message!;
 beforeEach(() => {
   setSystemTime(new Date(2026, 11, 24, 10)); // by day: at night nobody is asked
   process.env.OCS_HOME = tempDir("delegate-ocs-");
-  chat = []; reactions = []; woken = []; sends = []; told = []; inGroup = [ME, KIT, UMA, ANN]; lark = true;
+  chat = []; reactions = []; woken = []; taken = {}; sends = []; told = []; inGroup = [ME, KIT, UMA, ANN]; lark = true;
   const api = new OncallApi(ME);
   api.identity = () => ME;
   api.self = async () => [] as never;
@@ -49,6 +49,7 @@ beforeEach(() => {
     switch (args[1]) {
       case "+search-user": return { users: flag("--user-ids").split(",").filter((x) => names[x]).map((x) => ({ open_id: x, localized_name: names[x], p2p_chat_id: dm(x) })) };
       case "chat.members": return { items: inGroup.map((x) => ({ member_id: x, name: names[x] })), has_more: false };
+      case "freebusys": { const b = taken[JSON.parse(flag("--data")).user_id]; return { freebusy_list: b ? [{ start_time: new Date(b[0]).toISOString(), end_time: new Date(b[1]).toISOString() }] : [] }; }
       case "chats": return { name: "Layout team", chat_mode: "group" };
       case "+messages-mget": return { messages: chat.filter((m) => flag("--message-ids").split(",").includes(m.message_id)) };
       case "+chat-messages-list": return { messages: chat.filter((m) => m.chat_id === flag("--chat-id")).slice().reverse().sort((a, b) => (args.includes("asc") ? a.create_time.localeCompare(b.create_time) || Number(a.message_id.slice(3)) - Number(b.message_id.slice(3)) : 0)), has_more: false };
@@ -459,6 +460,24 @@ test("no command sets, ends or widens it", async () => {
   for (const args of [["delegate", "--all", KIT], ["delegate", "set", KIT], ["delegate", "end", "all"], ["delegate", "grave", "all"]]) await expect(oncall(args, undefined, () => S)).rejects.toThrow();
 });
 
+test("in direct chats whoever is in a meeting comes after the others, and nobody is reminded in the middle of one", async () => {
+  await set({ project: "atlas" }, KIT, UMA);
+  inGroup = [ME, ANN];
+  const now = Date.now(), H = 3_600_000;
+  taken = { [KIT]: [now, now + H] };
+  await put({ chat: G, project: "atlas" });
+  expect(chat.map((m) => m.chat_id)).toEqual([dm(UMA)]);
+  await set({ project: "alone" }, KIT);
+  taken = { [KIT]: [now, now + 6 * H] };
+  await put({ chat: G, project: "alone" }, {}, TEXT.replace(/\?$/, " today?"));
+  expect(chat.at(-1)!.chat_id).toBe(dm(KIT)); // the only one: asked all the same
+  for (let i = 0; i < 5; i++) { later(H); await pollDelegates(desk); }
+  const reminded = () => chat.filter((m) => m.chat_id === dm(KIT) && m.reply_to);
+  expect(reminded()).toEqual([]);
+  later(90 * 60_000); await pollDelegates(desk);
+  expect(reminded()).toHaveLength(1);
+});
+
 test("their answer is the asking session's: on-call and the group's session leave it alone", async () => {
   const home = tempDir("answer-");
   asking({ OCS_HOME: home }, G, [KIT], "om_q");
@@ -469,6 +488,8 @@ test("their answer is the asking session's: on-call and the group's session leav
   expect(isAnswer(state, { reply_to: null, sender: { id: KIT } })).toBe(false);
 
   const t: Target = { chat: G, scope: "group", name: "Team", since: 1 }, api = new OncallApi(ME), d = new Desk(api, tempDir("answer-desk-"));
+  api.get = async () => ({}); // never the lark-cli of this computer
+  d.agent = (...a: string[]) => ({ id: a[a.indexOf("--run-id") + 1] }); // nor its codex
   const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: { [G]: t }, excluded: [] };
   d.set("plan", plan);
   asking(process.env, G, [KIT], "om_q");
@@ -733,11 +754,11 @@ test("a session cannot ask a colleague without all four parts; the user gets the
   try {
     await expect(run("Which header?")).rejects.toThrow("A colleague decides this");
     await expect(run("--option", "x", "--option", "y", "--recommend", "C", "Which header?")).rejects.toThrow("Missing or not usable: --background, --recommend, --otherwise");
-    await expect(run("--no-hurry", "--background", "x", "Which header?")).rejects.toThrow("ask [--short");
+    await expect(run("--no-hurry", "--background", "x", "Which header?")).rejects.toThrow("ask --checked <");
     // What cannot be undone is not sent before the session has looked for a way that can.
     await expect(run("--final", "the rows are gone", "Delete the old rows")).rejects.toThrow("first look for a way that can be undone");
     await expect(run("--final", "the rows are gone", "--no-other-way", " ", "Delete the old rows")).rejects.toThrow("Not asked yet");
-    await expect(run("--no-other-way", "no room for a copy", "Delete the old rows")).rejects.toThrow("ask [--short");
+    await expect(run("--no-other-way", "no room for a copy", "Delete the old rows")).rejects.toThrow("ask --checked <");
     await run("--final", "the rows are gone", "--no-other-way", "no room for a copy", "Delete the old rows");
   } finally { lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });

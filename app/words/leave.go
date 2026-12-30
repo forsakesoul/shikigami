@@ -9,6 +9,12 @@ type Leave struct {
 	None, NoneSub       string
 	Set, Edit, Soon     string
 	Marked, Unmarked    string
+	// Opening is how a message sent now begins, Bare without a mark, MarkFrom
+	// from when on it says so, But for how many it never does.
+	Opening, MarkFrom func(string) string
+	Bare              string
+	But               func(n int) string
+	StartNow, Started string
 	// NotCover: nothing is covered, and a leave does not switch that on.
 	NotCover, CoveredAll, Choose string
 	Covered                      func(n int) string
@@ -48,12 +54,13 @@ func (x Leave) Span(from, to time.Time) string {
 }
 
 var leaveZh = Leave{
+	Opening: named("现在发出去的消息开头：%s"), Bare: "现在发出去的消息开头没有标记", MarkFrom: named("%s起才带标记"), But: oneOrMany("另有 1 处单独设成不带", "另有 %d 处单独设成不带"), StartNow: "现在就开始", Started: "休假从今天开始",
 	Title: "休假", Mine: "我的休假", Others: "同事的休假",
 	None: "没有设休假", NoneSub: "哪几天不在、这几天的事谁替你定，先在这里设好",
 	Set: "设休假…", Edit: "修改…", Soon: "还没开始", Marked: "替你发的消息会写明休假中", Unmarked: "替你发的消息不写休假",
 	NotCover: "没有接管任何聊天，休假时不会自动回消息", CoveredAll: "接管都开着，休假时照常回", Choose: "去选要接管的聊天", Covered: oneOrMany("现在接管着 1 个对话，休假时照常回", "现在接管着 %d 个对话，休假时照常回"),
 	NoOthers: "没有同事在休假", Add: "加一位…", Days: "改日期…", IsBack: "回来了",
-	Until: func(d, b string) string { return d + "，" + b + "回来上班" }, Kept: oneOrMany("有 1 件事等 TA 回来", "有 %d 件事等 TA 回来"),
+	Until: func(d, b string) string { return d + "，" + b + "回来上班" }, Kept: oneOrMany("有 1 件事等人回来再说", "有 %d 件事等人回来再说"),
 	SetTitle: "设休假", When: "哪几天", Quick: [4]string{"今天", "明天", "下周", "明天起一周"}, Length: oneOrMany("一天", "共 %d 天"),
 	PickDays: "点第一天，再点最后一天。只休一天就点两下", Over: "这几天已经过了", TooFar: "最多设到 120 天以后",
 	Who: "这几天的事谁替你定", Usual: "按平时", Name: "指定人", Wait: "等我回来", Cancel: "取消休假", Cancelled: fixed("休假取消了"),
@@ -66,6 +73,7 @@ var leaveZh = Leave{
 }
 
 var leaveEn = Leave{
+	Opening: named("A message sent now begins with %s"), Bare: "A message sent now has no mark in front", MarkFrom: named("Marked only from %s on"), But: oneOrMany("1 person or chat is set to have none", "%d people or chats are set to have none"), StartNow: "Start now", Started: "Your leave begins today",
 	Title: "Leave", Mine: "My leave", Others: "Colleagues on leave",
 	None: "No leave is set", NoneSub: "Say here which days you are off and who decides for you meanwhile",
 	Set: "Set a leave…", Edit: "Change…", Soon: "not begun yet", Marked: "Messages sent for you say that you are on leave", Unmarked: "Messages sent for you do not mention the leave",
@@ -84,6 +92,7 @@ var leaveEn = Leave{
 }
 
 var leaveJa = Leave{
+	Opening: named("いま送るメッセージの先頭：%s"), Bare: "いま送るメッセージに印は付きません", MarkFrom: named("印が付くのは%sから"), But: oneOrMany("個別に「印なし」が 1 件", "個別に「印なし」が %d 件"), StartNow: "今すぐ始める", Started: "休暇は今日からです",
 	Title: "休暇", Mine: "自分の休暇", Others: "同僚の休暇",
 	None: "休暇は設定されていません", NoneSub: "休む日と、その間に代わりに決める人をここで設定します",
 	Set: "休暇を設定…", Edit: "変更…", Soon: "まだ始まっていません", Marked: "代わりに送るメッセージに休暇中と付けます", Unmarked: "代わりに送るメッセージに休暇とは書きません",
@@ -102,6 +111,7 @@ var leaveJa = Leave{
 }
 
 var leaveEs = Leave{
+	Opening: named("Un mensaje enviado ahora empieza por %s"), Bare: "Un mensaje enviado ahora no lleva marca", MarkFrom: named("Con marca solo desde el %s"), But: oneOrMany("1 persona o chat va siempre sin ella", "%d personas o chats van siempre sin ella"), StartNow: "Empezar ya", Started: "Tus vacaciones empiezan hoy",
 	Title: "Vacaciones", Mine: "Mis vacaciones", Others: "Vacaciones de colegas",
 	None: "No hay vacaciones puestas", NoneSub: "Di aquí qué días no estás y quién decide por ti mientras tanto",
 	Set: "Poner vacaciones…", Edit: "Cambiar…", Soon: "aún no han empezado", Marked: "Los mensajes enviados por ti dicen que estás de vacaciones", Unmarked: "Los mensajes enviados por ti no mencionan las vacaciones",

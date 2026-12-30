@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmdReport, prefillUrl, redact, relatedIssues, reportNotice, wantsReportHint } from "../src/report.ts";
+import { withoutNames } from "../src/report-names.ts";
+import { cmdReport, commandOf, prefillUrl, redact, relatedIssues, reportNotice, wantsReportHint } from "../src/report.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 autoCleanupTempDirs();
 
@@ -20,15 +21,16 @@ function setup(issues: unknown[] = []) {
   ].join("\n") + "\n");
   chmodSync(join(dir, "gh"), 0o755);
   const env = { SHIKIGAMI_HOME: join(dir, "home"), SHIKIGAMI_REPORT_GH: join(dir, "gh"), SHIKIGAMI_REPORT_REPO: "a/b", PATH: process.env.PATH };
+  let later = 0;
   const run = (args: string[], confirm: (q: string) => string | null = () => null, stdin = "") => {
     const out: string[] = [];
     const push = (s: string) => { out.push(s); };
-    const code = cmdReport(args, { env, version: "9.9.9", lang: "en", log: push, err: push, confirm, stdin: () => stdin });
+    const code = cmdReport(args, { env, version: "9.9.9", lang: "en", log: push, err: push, confirm, stdin: () => stdin, names: () => ["Mira Sandoval", "Tealbrook Ops", "shikigami", "王小明"], later: () => { later++; } });
     return { code, out: out.join("\n") };
   };
   const draft = (title = "party read has no --since", note = "Had to page through the whole group.") =>
-    /Draft ([0-9a-f]{8}) saved/.exec(run(["--title", title, "--note", note]).out)![1]!;
-  return { dir, env, run, draft, posted: () => existsSync(join(dir, "calls")) };
+    /(?:Draft|noted as) ([0-9a-f]{8})/.exec(run(["--title", title, "--note", note]).out)![1]!;
+  return { dir, env, run, draft, later: () => later, posted: () => existsSync(join(dir, "calls")) };
 }
 
 test("a draft is only saved, and filing needs the user's OK", () => {
@@ -44,19 +46,58 @@ test("a draft is only saved, and filing needs the user's OK", () => {
   expect(readFileSync(join(s.dir, "calls"), "utf8").trim().split("\n")).toHaveLength(1);
 });
 
-test("standing approval comes from the user's terminal and never covers a redacted draft", () => {
-  const s = setup();
-  const id = s.draft();
-  expect(s.run(["auto", "on"]).code).toBe(4);
-  expect(s.run(["auto", "on"], () => "no").code).toBe(4);
+test("only the user lets reports go out by themselves, and a session's submit still needs their OK", () => {
+  const s = setup(), id = s.draft();
+  expect(s.run(["mode", "auto"]).code).toBe(4);
+  expect(s.run(["mode", "auto"], () => "no").code).toBe(4);
+  expect(s.run(["mode", "auto"], () => "yes").code).toBe(0);
   expect(s.run(["submit", id]).code).toBe(4);
-  expect(s.run(["auto", "on"], () => "yes").code).toBe(0);
-  const dirty = s.draft("send fails", "reply to om_abc123def456 failed");
-  expect(s.run(["submit", dirty]).code).toBe(4);
   expect(s.posted()).toBe(false);
-  expect(s.run(["submit", id]).code).toBe(0);
-  s.run(["auto", "off"]);
-  expect(s.run(["submit", s.draft("another thing")]).code).toBe(4);
+  expect(s.run(["mode", "local"]).code).toBe(0);
+  expect(s.run(["submit", id, "--yes"]).code).toBe(4);
+  expect(s.run(["mode", "ask"]).code).toBe(4);
+  expect(s.posted()).toBe(false);
+});
+
+test("one text is enough; it is saved at once, without names, and the same again is only counted", () => {
+  const s = setup();
+  const first = s.run(["Reading Tealbrook Ops stops at 50. Mira Sandoval and 王小明 wrote more, so I read it twice.", "--command", "shikigami lark party read 'Tealbrook Ops' --since 2026-01-01", "--code", "E_PAGE", "--in", "lark"]);
+  expect(first.code).toBe(0);
+  for (const n of ["Tealbrook", "Mira", "Sandoval", "王小明", "2026-01-01"]) expect(first.out).not.toContain(n);
+  for (const n of ["Command: `shikigami lark party read --since`", "Error: `E_PAGE`", "Chat app: lark"]) expect(first.out).toContain(n);
+  expect(s.later()).toBe(1);
+  expect(s.run(["Reading Tealbrook Ops stops at 50. Again."]).out).toContain("2 times now");
+  expect(s.later()).toBe(1);
+  expect(s.posted()).toBe(false);
+});
+
+test("what of a command line may be public", () => {
+  expect(commandOf("/opt/bin/shikigami lark send Mira 'hello there' --need=x --file /a/b")).toBe("shikigami lark send --need --file");
+  expect(commandOf("shikigami lark send -- --secret")).toBe("shikigami lark send");
+  expect(commandOf("TOKEN=abc shikigami x")).toBe("");
+});
+
+test("the app: a click sends, a session cannot click", () => {
+  const s = setup(), id = s.draft();
+  Object.assign(s.env, { CLAUDECODE: "1" });
+  expect(s.run(["send", "all", "--json"]).code).toBe(4);
+  expect(s.run(["mode", "auto", "--json"]).code).toBe(4);
+  delete (s.env as Record<string, string | undefined>).CLAUDECODE;
+  const seen = JSON.parse(s.run(["--json"]).out);
+  expect(seen).toMatchObject({ mode: "ask", drafts: [{ id, times: 1 }] });
+  expect(JSON.parse(s.run(["send", "all", "--json"]).out).drafts[0].url).toContain("issues/7");
+  const doubtful = s.draft("send fails", "with token=abcdef123456");
+  expect(JSON.parse(s.run(["send", "all", "--json"]).out).drafts[0].url).toBeUndefined(); // not with the others
+  s.run(["drop", doubtful]);
+  const next = s.draft("watch is silent");
+  writeFileSync(join(s.dir, "offline"), "");
+  expect(JSON.parse(s.run(["send", next, "--json"]).out).open[0]).toContain("issues/new?title=watch");
+  expect(JSON.parse(s.run(["drop", next, "--json"]).out).drafts).toHaveLength(1);
+});
+
+test("names", () => {
+  expect(withoutNames("Ask mira sandoval in Tealbrook Ops about shikigami lark", ["Mira Sandoval", "Tealbrook Ops", "lark", "shikigami"])).toEqual({ text: "Ask [name] in [name] about shikigami lark", count: 2 });
+  expect(withoutNames("the annual plan", ["Ann"]).text).toBe("the annual plan");
 });
 
 test("an open issue on the same subject has to be answered first", () => {
@@ -67,7 +108,7 @@ test("an open issue on the same subject has to be answered first", () => {
   expect(refused.out).toContain("#5");
   expect(s.posted()).toBe(false);
   expect(s.run(["submit", id, "--yes", "--issue", "5"]).out).toContain("issues/5#issuecomment-1");
-  expect(s.run(["submit", s.draft(), "--yes", "--new"]).out).toContain("issues/7");
+  expect(s.run(["submit", s.draft("party read: --since is missing"), "--yes", "--new"]).out).toContain("issues/7");
 });
 
 test("no gh: a page to open; a lost answer is found in the tracker, not posted twice", () => {
@@ -100,7 +141,7 @@ test("a comment whose answer was lost is not posted twice", () => {
 test("a note may be a list, or come from stdin", () => {
   const s = setup();
   expect(s.run(["--title", "t", "--note", "- step one\n- step two"]).out).toContain("- step one\n- step two");
-  expect(s.run(["--title", "t", "--note", "-"], undefined, "from stdin\n").out).toContain("from stdin");
+  expect(s.run(["--title", "u", "--note", "-"], undefined, "from stdin\n").out).toContain("from stdin");
 });
 
 test("redaction", () => {
@@ -131,9 +172,9 @@ test("failures in an agent's shell bring the hint, once an hour; a person hears 
   const send = ["lark", "party", "send"];
   const notice = (args: string[], code: number, terminal: boolean, now = 1e12) => reportNotice(args, code, terminal, "en", s.env, now);
   expect(notice(send, 4, false)).toBeNull();
-  expect(notice(send, 1, false)).toContain("shikigami report --title");
+  expect(notice(send, 1, false)).toContain("shikigami report '");
   expect(notice(send, 1, false, 1e12 + 60_000)).toBeNull();
-  expect(notice(send, 1, false, 1e12 + 3_600_000)).toContain("shikigami report --title");
+  expect(notice(send, 1, false, 1e12 + 3_600_000)).toContain("shikigami report '");
   expect(notice(send, 0, true)).toBeNull();
   const id = s.draft();
   expect(notice(send, 0, true)).toContain("1 report draft(s)");

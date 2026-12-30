@@ -12,14 +12,16 @@ import { deepFind, dwsPath, dwsRunner, dwsSync, listOf, parseDws } from "./dingt
 import { listenDingtalk } from "./dingtalk/events.ts";
 import { toMessage } from "./dingtalk/normalize.ts";
 import type { LarkMessage } from "./lark/chat.ts";
+import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const PAGE = 50;
@@ -27,10 +29,10 @@ const PAGE = 50;
 const RECENT_MS = 3 * 24 * 60 * 60_000;
 
 const texts: Record<Locale, { login: string; tool: (why: string) => string; limit: string; self: string; missing: string }> = {
-  en: { login: "DingTalk is not signed in: dws auth login", tool: (w) => "dws failed: " + w, limit: "DingTalk asks for fewer requests. On-call goes on by itself in a few minutes", self: "Cannot tell yet which DingTalk messages are your own. Name the person instead: cover <name>", missing: "DingTalk on-call needs dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  zh: { login: "钉钉没有登录：dws auth login", tool: (w) => "dws 出错：" + w, limit: "钉钉提示操作太频繁，过几分钟值班会自动接着跑", self: "还认不出钉钉里哪些消息是你自己发的，请点名接管：cover <名字>", missing: "钉钉值班需要 dws：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  ja: { login: "DingTalk にログインしていません: dws auth login", tool: (w) => "dws のエラー: " + w, limit: "DingTalk からリクエストが多すぎると返されました。数分後に自動で再開します", self: "DingTalk のどのメッセージがあなたのものかまだ判別できません。相手を指定してください: cover <名前>", missing: "DingTalk の当番には dws が必要です: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
-  es: { login: "DingTalk no tiene la sesión iniciada: dws auth login", tool: (w) => "dws falló: " + w, limit: "DingTalk pide menos solicitudes. La guardia sigue sola en unos minutos", self: "Aún no se sabe qué mensajes de DingTalk son tuyos. Indica la persona: cover <nombre>", missing: "La guardia de DingTalk necesita dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  en: { login: "DingTalk is not signed in. Sign in in the app under Settings > Chat apps, or with shikigami dingtalk connect", tool: (w) => "dws failed: " + w, limit: "DingTalk asks for fewer requests. On-call goes on by itself in a few minutes", self: "Cannot tell yet which DingTalk messages are your own. Name the person instead: cover <name>", missing: "DingTalk on-call needs dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  zh: { login: "钉钉没有登录。在 App 的「设置 > 聊天软件」里点「登录」，或者运行 shikigami dingtalk connect", tool: (w) => "dws 出错：" + w, limit: "钉钉提示操作太频繁，过几分钟值班会自动接着跑", self: "还认不出钉钉里哪些消息是你自己发的，请点名接管：cover <名字>", missing: "钉钉值班需要 dws：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  ja: { login: "DingTalk にログインしていません。アプリの 設定 > チャットアプリ か、shikigami dingtalk connect でログインしてください", tool: (w) => "dws のエラー: " + w, limit: "DingTalk からリクエストが多すぎると返されました。数分後に自動で再開します", self: "DingTalk のどのメッセージがあなたのものかまだ判別できません。相手を指定してください: cover <名前>", missing: "DingTalk の当番には dws が必要です: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
+  es: { login: "DingTalk no tiene la sesión iniciada. Iníciala en la app, en Ajustes > Apps de chat, o con shikigami dingtalk connect", tool: (w) => "dws falló: " + w, limit: "DingTalk pide menos solicitudes. La guardia sigue sola en unos minutos", self: "Aún no se sabe qué mensajes de DingTalk son tuyos. Indica la persona: cover <nombre>", missing: "La guardia de DingTalk necesita dws: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli" },
 };
 export class DingtalkTrouble extends AppTrouble {}
 const trouble = (e: ChatError): DingtalkTrouble =>
@@ -133,6 +135,15 @@ export class DingtalkApi extends TalkApi {
     if (pages < 20) return out; // to choose from: the newest will do
     throw Error("Search still has more");
   }
+  private tell(groups: Json[]): void {
+    this.heard(groups.flatMap((g) => {
+      const chat = g.openConversationId, direct = g.singleChat === true;
+      if (typeof chat !== "string" || !DINGTALK_CHAT_RE.test(chat)) return [];
+      const rows = this.turned(listOf(g, ["messages"]), chat).map((m) => ({ ...m, to_me: (m as { to_ids?: string[] }).to_ids?.some((x) => this.mine.has(x)) === true }));
+      const name = [g.title, g.conversationTitle, direct ? rows.find((m) => m.sender?.id !== this.owner)?.sender?.name : undefined].find((x): x is string => typeof x === "string" && x !== "") ?? "";
+      return heardIn({ chat, scope: direct ? "person" : "group", name }, rows, this.owner);
+    }));
+  }
   /** The direct chats among them in which the other one wrote. */
   private twos(groups: Json[], since: number): Target[] {
     const out = new Map<string, Target>();
@@ -150,7 +161,11 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     if (!this.sure) throw new DingtalkTrouble((l) => texts[l].self);
   }
-  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.twos(await this.between(from, until), since); }
+  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> {
+    const all = await this.between(from, until);
+    if (this.sure) this.tell(all);
+    return this.twos(all, since);
+  }
   async recent(scope: Target["scope"]): Promise<Target[]> {
     if (scope === "group") return this.inGroups("+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "50");
     await this.who();
@@ -165,8 +180,36 @@ export class DingtalkApi extends TalkApi {
       return [{ scope: "group" as const, chat, name, since: 0 }];
     });
   }
-  /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
-  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+  /** What is taken in their calendar. dws asks for the staff id there, which the directory has beside the id that chats carry. Not tried with a real account. */
+  async taken(peer: string, name: string, from: number, to: number): Promise<Block[]> {
+    let id: string | undefined;
+    const look = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(look);
+      if (typeof v !== "object" || v === null) return;
+      const x = v as Json;
+      if (x.openDingTalkId === peer && (typeof x.userId === "string" || typeof x.userId === "number")) id = String(x.userId);
+      Object.values(x).forEach(look);
+    };
+    look(await this.call("contact", "user", "search", "--query", name));
+    if (id === undefined || !DINGTALK_USER_RE.test(id)) throw new Unseen("hidden");
+    const got = await this.call("calendar", "busy", "search", "--users", id, "--start", new Date(from).toISOString(), "--end", new Date(to).toISOString()), out: Block[] = [];
+    const time = (v: unknown): number => { const x = typeof v === "object" && v !== null ? (v as Json).dateTime ?? (v as Json).date : v; return typeof x === "number" ? x : /^\d{13}$/.test(String(x)) ? Number(x) : /^\d{4}-\d\d-\d\d$/.test(String(x)) ? new Date(x + "T00:00").getTime() : Date.parse(String(x)); };
+    let odd = false;
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (typeof v !== "object" || v === null) return;
+      const x = v as Json, a = x.start ?? x.startTime, b = x.end ?? x.endTime;
+      if (a === undefined || b === undefined) return Object.values(x).forEach(walk);
+      const at = time(a), end = time(b);
+      if (!(end > at)) odd = true; else if (!/^free$/i.test(String(x.status ?? "")) && end > from && at < to) out.push(block(at, end));
+    };
+    walk(got);
+    // An answer in a form that is not known is not an empty calendar.
+    if (odd || (out.length === 0 && /\d{4}-\d\d-\d\dT|\d{13}/.test(JSON.stringify(got)) && !/"free"/i.test(JSON.stringify(got)))) throw new Unseen("failed");
+    return out;
+  }
+  /** People in the directory whose name fits, by their id. */
+  private async listed(query: string, fits: (name: string) => boolean): Promise<Map<string, string>> {
     const found = new Map<string, string>();
     const walk = (v: unknown): void => {
       if (Array.isArray(v)) return v.forEach(walk);
@@ -176,7 +219,18 @@ export class DingtalkApi extends TalkApi {
       Object.values(x).forEach(walk);
     };
     walk(await this.call("contact", "user", "search", "--query", query));
-    return Promise.all([...found].slice(0, 5).map(async ([peer, name]) => {
+    return found;
+  }
+  override book: Book = "directory";
+  override async whois(query: string): Promise<Folk[]> {
+    const q = query.trim();
+    if (q === "") return [];
+    await this.who(); // the user is not offered to themselves
+    return [...await this.listed(q, (n) => n.toLowerCase().includes(q.toLowerCase()))].slice(0, 20).map(([peer, name]) => ({ peer, name }));
+  }
+  /** The same, with the chat the user has with them. chat is empty where there is none. */
+  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+    return Promise.all([...await this.listed(query, fits)].slice(0, 5).map(async ([peer, name]) => {
       const chat = deepFind(await this.call("chat", "conversation-info", "--open-dingtalk-id", peer), ["openConversationId", "conversationId"]);
       return { scope: "person" as const, chat: typeof chat === "string" && DINGTALK_CHAT_RE.test(chat) ? chat : "", name, peer, since: 0 };
     }));

@@ -14,6 +14,31 @@ export const zh = {
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。代答需要一台不休眠的电脑，Mac 上最全，Linux 和 Windows 是试用版。",
 
+  trial: "试用",
+
+  memH: "当时怎么定的<br>问一句就有", memP: "定了什么、跟谁定的、在哪个聊天、哪个会话做的，都连在一起。记不清了，照平常说话那样问一句。",
+  memTabs: ["问一句", "记忆页"], memBar: "记忆", memAsk: "退款超时最后怎么定的", memSaid: "从 10 秒改成 30 秒，失败重试两次",
+  mem: [["跟谁", "顾北辰"], ["在哪聊的", "支付联调"], ["会话", "退款接口"], ["哪天", "12 月 28 日"]],
+  memAlt: "记忆页：搜「登录」，上面是一句话的回答和出处，下面是找到的那件事",
+  memSmall: `试用，还没有用真实的日报试过。内容存在这台电脑上，点「用一句话回答」才交给你的 AI。<a href="${doc("memory.zh-CN.md")}#从哪来">它记得什么</a>`,
+
+  frontH: "群里有人问<br>它先写好", frontP: "把你自己的 Telegram 机器人加进群。有人 @它，它照你给的资料写好回复，你点了才发。报的是故障，就整理成 GitHub issue。发了修好的版本，再回到那条消息下面告诉对方。",
+  frontTabs: ["一个问题", "群前台页"], frontBar: "群前台",
+  front: [["阿木：打开大文件就退出", "回复写好了：「你用的是哪个版本？」", "等你点发送"], ["查过没有重复，整理成一条 issue", "只写现象、版本和系统，不写是谁说的", "等你点"], ["2.2 版发布，修好了", "回复挂在阿木原来那条消息下面", "等你点发送"]],
+  frontAlt: "群前台页：群里有人问的问题和写好的草稿，旁边有「发送」",
+  frontSmall: `试用，还没有用真实的群试过。找它的消息会交给你的 AI。Telegram 要求相关的人同意，用之前请在群里说明。<a href="${doc("platforms.zh-CN.md")}#群机器人群前台">怎么连</a>`,
+
+  mailH: "邮件里的事<br>它替你记着", mailP: "每半小时看一次新邮件，把要你回、要你办的记成待办，也能放进苹果的「提醒事项」。你回了信，等你回的那条自己勾掉。",
+  mailTabs: ["三封信", "待办页"], mailBar: "待办",
+  mail: [["回诺拉：场地定哪一家", "明天到期", "记下了"], ["确认发布会的时间", "你回过信了", "勾掉了"], ["付七月的电费", "你没联系过这个人，对方要你付款", "只列出来"]],
+  mailAlt: "待办页：从邮件里找出来的事，要你办的、没自动记的和办完的分开列",
+  mailSmall: `试用，还没有用真实邮箱试过。默认关，打开时先列出要读哪些邮箱。<a href="${doc("oncall.zh-CN.md")}#todos">要装什么</a>`,
+
+  lessH: "能查到的<br>它不来问你", lessP: "会话来问你之前，要先写明查过哪里、建议怎么做。能查到的、能撤回的小事，会退回去让它自己办。",
+  lessBar: "会话想问你的", lessRows: [["上次报错是哪个版本", "能查到，退回去让它自己查", "没来问你"], ["这两种写法用哪个", "能撤回，让它自己定，做完告诉你", "没来问你"], ["把 v1.2 发到生产", "查过：测试都过了。建议：现在发，用的人少", "等你点头"]],
+  less: [["装好就能用", "第一次打开，缺的软件列成一张单子，勾上就一起装，有几样我们还没真装过。连上一个聊天软件和一个 AI 就能开始。"], ["放手做", "默认关。打开后，能撤回的直接做，早晚 9 点汇总给你。撤不回的照样等你。"]],
+  lessSmall: `刚做好，能少问多少还没量过。它按字面判断，有些还是会漏过来。<a href="${doc("oncall.zh-CN.md")}#会话要你决定的事">规则怎么定的</a>`,
+
   askH2: "要你定的事<br>点一下就过", askP: "离了你办不下去的事，从屏幕顶上展开，不用切窗口。小事点一下，大事看完全文再点一次。",
   askSmall: "上面是网页演示，点了试试。iPhone 上也能点，离开 App 后，灵动岛留着件数，长按能看到是谁在等。iPhone 版还在 TestFlight 内测，没有上架。",
   isle: {
@@ -30,7 +55,7 @@ export const zh = {
   daily: ["式神日报", "手上的事", "年终总结"],
   dailyAlt: ["式神日报：登录改造上线了，对账还差 1 笔在等供应商给单号", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
 
-  peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不找 TA。",
+  peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不去打扰。",
   peopleTabs: ["人脉", "换个人问"],
   peopleAlt: "人脉页：左边是关系图，右边是林知夏的资料，写着职位、团队、向谁汇报、负责什么",
   sameAsk: "都来问「导出现在什么情况」", note: "示意",
@@ -42,7 +67,7 @@ export const zh = {
   leaveAlt: "休假这几天：顾北辰替你定了三件事，还没动手的那件旁边有「改成不同意」",
   leaveSmall: "发生产、花钱、删数据和别的撤不回的事，你指定的人也不能替你定，等你回来。其余的请示每天 10 点一起发给你。",
 
-  coverH: "一句话交出去<br>一句话拿回来", coverP: "用飞书的，发给自己就行。用别的软件，在 App 里点选。点下面几句试试，天色会跟着变。",
+  coverH: "一句话交出去<br>一句话拿回来", coverP: "用飞书的，发给自己就行。用别的软件，在 App 里点选。你在哪个聊天里说话，它就在哪个聊天让开五分钟。点下面几句试试，天色会跟着变。",
   selfChat: "发给自己", demo: "网页演示，不会发出真消息",
   say1: "式神 接管小林", say2: "式神 接管群 登录联调", say3: "式神 状态", say4: "式神 我回来了",
   js: {
@@ -58,16 +83,6 @@ export const zh = {
   sideChat: "飞书", sideSession: "会话", sessionNote: "装了 Rex 时，会话开在它的标签里。关掉了也能重新打开，接着原来的对话。",
   termName: "登录改造", c0: "登录联调", c1: "token 过期时间改了没？", c2: "改成 30 分钟了",
   s1: "阿青回复了：改成 30 分钟了", s2: "刷新 token 的逻辑改好了，测试过了。要不要在群里说一声？", me: "你", s3: "我自己跟阿青说，你接着改文档", s4: "好，群里我不发",
-
-  holdH: "能撤回就做<br>撤不回就问",
-  hold: [
-    ["放手做", "默认关。打开后，能撤回的事会话直接做，包括发生产。每件先记下怎么撤回，早晚 9 点汇总给你。"],
-    ["撤不回的", "删数据、花钱、作废密钥，都停下等你。能不能撤回由会话自己判断，式神核实不了。"],
-    ["你开口", "你在哪个聊天里说话，它就在哪个聊天让开五分钟。想一直自己聊，点「暂停」。"],
-    ["先看看它怎么回", "打开「试写」，只写草稿，不发出去。"],
-  ],
-
-  dawnH: "天亮了<br>还给你", dawnP: "发一句「式神 我回来了」，代答全部停下，你会收到一份交接小结。",
 
   getH: "装到你的电脑上", getP: "一个程序，不带模型。写回复和写代码都交给你已经装好的 AI 工具。以后的新版本它自己装。",
   brew: "用 Homebrew", brewNote: "Mac 上装好命令行和 App，打开式神点「开始」就行。Linux 运行 brew install leeguooooo/tap/shikigami，再运行 shikigami oncall install。",
@@ -111,10 +126,11 @@ export const zh = {
     ["微信", "代答你挑的聊天，有人回复时叫醒会话。要一台 Mac，第一次要申请激活码，人工审核，1 到 24 小时。用的是个人微信。据报道，微信 12 月 3 日公告把自动回复和账号多开列为外挂，这两样式神都沾，账号可能被处置。重要的号别用", "发送和整群唤醒试过。不装飞书、只用微信，还没人在真机上用过"],
     ["钉钉", "试用版。代答私聊和你选的群，一开始只写草稿，你点了才正式发。也接待办任务", "代答没试过。发送和收回复有用户试过"],
     ["抖音", "在 Mac App 里看新评论、拟回复，你点了才发", "读评论试过，发送没试过"],
-    ["邮件", "收到回信时叫醒会话。在 Mac App 里让 AI 过一遍收件箱", "只试过读取"],
+    ["邮件", "收到回信时叫醒会话。在 Mac App 里让 AI 过一遍收件箱。把新邮件里要你办的事记成待办（试用，默认关）", "只试过读取，待办没试过"],
     ["X", "有人公开回复时叫醒会话，也能收私信", "只试过读公开消息"],
     ["Slack", "试用版。在 Mac App 里就能连。代答私聊和频道里 @ 你的消息，一开始只写草稿，你点了才正式发。有人回复时叫醒会话", "没试过，等你来验证"],
     ["Telegram", "试用版。在 Mac App 里扫码就能连。代答私聊，还有你选的群里提到你或回复你的，一开始只写草稿，你点了才正式发。有人回复时叫醒会话。Telegram 的条款限制 AI 使用它的数据，账号有被限制的风险", "没试过，等你来验证"],
+    ["Telegram 群机器人", "试用版。机器人进群，有人 @它或回复它，就写好回复等你点。能把故障整理成 GitHub issue，修好后回群告诉对方", "没试过，等你来验证"],
     ["WhatsApp", "试用版。在 Mac App 里扫码就能连，要 macOS 15。代答私聊和你选的群，一开始只写草稿，你点了才正式发。有人回复时叫醒会话。WhatsApp 不允许非官方客户端，账号有可能被限制", "没试过，等你来验证"],
   ],
   whereMore: `<a href="${doc("platforms.zh-CN.md")}">每个平台怎么接</a>`,
@@ -130,14 +146,15 @@ export const zh = {
   faq: [
     ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。它和桌面宠物 Shikigami、Steam 上的同名软件没有关系。"],
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用拉机器人进群。连接时会建一个只归你用的飞书应用，在浏览器里点两次同意就行。同事还是在原来的聊天里找你。"],
-    ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」只会从飞书聊天里自动整理，没有飞书时跟会话说一句，它也记得住。这种用法刚做好，还没人在没装飞书的真机上用过。"],
+    ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」也从连着的软件里整理，飞书以外只读你交给它的聊天和你选了要学习的人。这种用法刚做好，还没人在没装飞书的真机上用过。"],
     ["钉钉、Slack、Telegram、WhatsApp 试过吗？", "代答都没用真实账号跑过，所以标着试用。连上后先只写草稿，不会发出去。你要是试了，欢迎到 GitHub 说一声结果，别写人名和聊天内容。"],
     ["一定要装 Rex 吗？", "不用。不装也能代答、请示、出日报，你自己在别的终端里开着的会话，同事回了话照样会被叫醒。少的是这几样：接管一个人或一个群时，不会自动开会话去看之前没回的消息；没有值班标签，标签上也没有状态；不能从邮件直接开会话去办；只等消息的会话不会自动收起。关掉的会话还能接着打开，在 Mac 上会开在自带的「终端」里。<a href=\"https://www.superlogical.com/rex\">Rex</a> 是 Superlogical 做的免费软件，不是我们的，要 Apple 芯片和 macOS 15 以上。Intel 的 Mac、更旧的系统、Linux 和 Windows 不用装它，式神照样能用，只是少了上面这几样。Linux 和 Windows 还是试用版，别的限制见「能在哪儿用」。"],
     ["有手机版吗？", "有 iPhone 版，能开关代答、答复请示、看日报，还在 TestFlight 内测，没有上架。手机连的是你的 Mac，Mac 要开着。"],
     ["会收集使用数据吗？", "只有一份匿名统计，用来知道有多少台电脑在用。每台每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。没有编号、账号、名字和聊天内容。国家由服务器从网络地址认出来，地址不存。你看过说明，再过 24 小时才报第一次。随时能在设置里关掉，也可以用 DO_NOT_TRACK=1 彻底禁止。这个网站也数访问，同样不知道是谁。详细的写在<a href=\"https://shikigami.leeguoo.com/privacy/\">隐私政策</a>里。"],
     ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
+    ["「放手做」会做些什么？", "默认是关的，要你自己打开。打开后，能撤回的事会话直接做，包括发生产。每件先记下怎么撤回，早晚 9 点汇总给你。删数据、花钱、作废密钥，都停下等你。能不能撤回由会话自己判断，式神核实不了，不放心就别打开。"],
     ["对方知道是 AI 回的吗？", "由你定。平时默认不标，休假期间会标明是 AI 代答，也可以让每条前面带上「[AI 代发]」。对方认真问是不是 AI 时，它不否认，留给你自己答。"],
-    ["它怎么认识我的同事？", "打开学习以后，它从你的飞书聊天里认人，记下谁负责什么、怎么称呼。微信只读你点名的人。学到的只存在这台 Mac 上，随时能改，也能全部忘掉。"],
+    ["它怎么认识我的同事？", "打开学习以后，它从你的聊天里认人，记下谁负责什么、怎么称呼。飞书以外只读你交给它的聊天和你选了要学习的人。学到的只存在这台 Mac 上，随时能改，也能全部忘掉。"],
     ["聊天里约好的事它会记吗？", "打开「从消息里认出日程」就会记。飞书用户记进一个只有自己看得到的日历，改了时间跟着改，取消了就拿掉，撞上别的安排会告诉你。不会替你邀请别人。不用飞书的记进 Mac 自带的日历。"],
     ["开很多会话会不会占内存？", "可以打开「收起只在等消息的会话」。Rex 里的 Claude 会话闲满一小时就先关掉，来消息再打开，接着原来的对话。这个功能刚做好，还没人连着用过一整天。"],
     ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复、写日报、学习时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
@@ -162,6 +179,31 @@ export const en: typeof zh = {
   whiles: [["Alex: why does login return 500?", "Asked back. It was the wrong environment", "Answered"], ["Nora: the token now lasts 30 minutes", "Changed the code to match, tests pass", "Done"], ["The new version is ready for production", "Impact and way back are written down", "Needs you"]],
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a computer that stays awake. A Mac does the most; Linux and Windows are trials.",
+
+  trial: "Trial",
+
+  memH: "What was decided?<br>Just ask", memP: "What was settled, with whom, in which chat and by which session: it is all tied together. When you cannot remember, ask in your own words.",
+  memTabs: ["Ask", "Memory page"], memBar: "Memory", memAsk: "what did we decide about the refund timeout", memSaid: "From 10 to 30 seconds, with two retries",
+  mem: [["With", "Marcus"], ["Talked about in", "Payments QA"], ["Session", "refund API"], ["Day", "December 28"]],
+  memAlt: "The Memory page: a search for “sign-in”, with an answer in one sentence, where it is from, and the matter that was found",
+  memSmall: `A trial, not tried on real daily reports yet. It is kept on this computer, and your AI gets what was found only when you press “Answer in one sentence”. <a href="${doc("memory.md")}#where-it-comes-from">What it remembers</a>`,
+
+  frontH: "A group asks<br>The reply is ready", frontP: "Add your own Telegram bot to a group. When somebody mentions it, it drafts a reply from the material you gave it, and you press Send. A bug becomes a GitHub issue. Once a version with the fix is out, it says so under the original message.",
+  frontTabs: ["A question", "Front desk page"], frontBar: "Group front desk",
+  front: [["Owen: it closes when I open a large file", "Drafted: “Which version do you have?”", "Press Send"], ["Not reported yet, so an issue is written up", "What happens, version and system. Not who said it", "Your OK"], ["Version 2.2 is out with the fix", "The reply goes under Owen’s message", "Press Send"]],
+  frontAlt: "The Group front desk page: questions from a group with their drafts, and a Send button beside them",
+  frontSmall: `A trial, not tried in a real group yet. Messages to the bot go to your AI. Telegram wants the people concerned to agree, so tell the group first. <a href="${doc("platforms.md")}#group-bot-group-front-desk">How to connect</a>`,
+
+  mailH: "What mail asks of you<br>is on a list", mailP: "Every half hour it looks at new mail and notes what you have to answer or do, in Apple Reminders too if you like. Once you answer, what only waited for that is ticked off.",
+  mailTabs: ["Three mails", "To-dos page"], mailBar: "To-dos",
+  mail: [["Reply to Nora: which venue to take", "Due tomorrow", "Noted"], ["Confirm the time of the launch", "You answered", "Ticked off"], ["Pay the July electricity bill", "You never wrote to them, and they want money", "Only listed"]],
+  mailAlt: "The To-dos page: what mail asks for, apart by what is for you, what was only listed and what is done",
+  mailSmall: `A trial, not tried on a real mailbox yet. Off by default, and it lists the mailboxes before it reads any. <a href="${doc("oncall.md")}#todos">What it needs</a>`,
+
+  lessH: "It looks things up<br>before it asks", lessP: "Before a session asks you, it has to say where it looked and what it advises. What can be looked up, and small things that can be undone, go back to it.",
+  lessBar: "What sessions wanted to ask", lessRows: [["Which version had that error?", "Can be looked up, so it looks itself", "Not asked"], ["Which of these two ways?", "Can be undone, so it decides and tells you", "Not asked"], ["Release v1.2 to production", "Looked: tests pass. Advice: now, few people are on", "Needs you"]],
+  less: [["Ready once installed", "The first time, what is still missing is on one list. Tick it and it is installed in one go; some of it we have not installed for real yet. One chat app and one AI are enough to begin."], ["Free hand", "Off by default. With it on, what can be undone is done, with a summary at 9:00 and 21:00. What cannot be undone still waits for you."]],
+  lessSmall: `New, and how many questions it saves is not measured yet. It goes by the words, so some still get through. <a href="${doc("oncall.md")}#decisions-that-sessions-need-from-you">The rules</a>`,
 
   askH2: "What needs you<br>takes one click", askP: "What cannot go on without you comes down from the top of the screen, whatever window you are in. Small things take one click. For big ones you read it all and say yes twice.",
   askSmall: "This is a demo on the page, try it. You can answer on the iPhone too. After you leave the app, the Dynamic Island keeps the number. Hold it to see who waits. The iPhone app is in TestFlight and not in the App Store yet.",
@@ -191,7 +233,7 @@ export const en: typeof zh = {
   leaveAlt: "While you were away: Marcus Hale decided three things for you, and the one that has not begun can still be changed to no",
   leaveSmall: "Nobody else can agree to production, spending, deletions or what cannot be undone. Other requests reach you once a day at 10:00.",
 
-  coverH: "One line hands over<br>One line takes back", coverP: "In Lark, send it to yourself. For other chat apps, click in the Mac app. Try the lines below and watch the sky.",
+  coverH: "One line hands over<br>One line takes back", coverP: "In Lark, send it to yourself. For other chat apps, click in the Mac app. Write in a chat yourself and it keeps quiet there for five minutes. Try the lines below and watch the sky.",
   selfChat: "Message to yourself", demo: "A demo on this page. Nothing is sent",
   say1: "Shikigami cover Alex", say2: "Shikigami cover group Login QA", say3: "Shikigami status", say4: "Shikigami take back",
   js: {
@@ -207,16 +249,6 @@ export const en: typeof zh = {
   sideChat: "Lark", sideSession: "Session", sessionNote: "With Rex, sessions open in its tabs. A closed one opens again with the same conversation.",
   termName: "login rework", c0: "Login QA", c1: "Did the token lifetime change?", c2: "it's 30 minutes now",
   s1: "Nora answered: it's 30 minutes now", s2: "The token refresh is changed and the tests pass. Shall I tell the group?", me: "You", s3: "I'll tell Nora myself. Go on with the docs", s4: "OK, I'll send nothing to the group",
-
-  holdH: "If it can be undone<br>it goes ahead",
-  hold: [
-    ["Free hand", "Off by default. With it on, sessions do what can be undone, production included. They note how to undo each step first, and you get a summary at 9:00 and 21:00."],
-    ["What cannot be undone", "Deleting data, spending money or revoking keys waits for you. The session judges what can be undone; Shikigami cannot check that."],
-    ["You speak up", "Write in a chat and it keeps quiet there for five minutes. Press Pause to keep the chat to yourself."],
-    ["See its replies first", "Turn on Trial. It writes drafts and sends none."],
-  ],
-
-  dawnH: "Morning<br>All yours again", dawnP: "Send “Shikigami take back”. Every reply stops and you get a handoff report.",
 
   getH: "Put it on your computer", getP: "One program, and it brings no model. Replies and code are written by the AI tools you already have. It installs new versions by itself.",
   brew: "With Homebrew", brewNote: "On a Mac this brings the command and the app: open Shikigami and press Start. On Linux run brew install leeguooooo/tap/shikigami, then shikigami oncall install.",
@@ -260,10 +292,11 @@ export const en: typeof zh = {
     ["WeChat", "Answers the chats you pick, wakes a session on a reply. Needs a Mac, and at first an activation code that a person approves within 1 to 24 hours. It uses your personal account. WeChat reportedly announced on December 3 that automatic replies and running several WeChats count as banned tools. Shikigami does both, so the account may be penalised. Do not use one that matters to you", "Sending and chat-wide wakes. Nobody has used it without Lark on a real Mac yet"],
     ["DingTalk", "Trial version. Answers direct chats and the groups you pick, at first with drafts only until you let it send. Takes todos as tasks", "Answering no. A user has tried sending and receiving replies"],
     ["Douyin", "Shows new comments in the Mac app with a drafted reply. Sends when you tap", "Reading comments yes, sending no"],
-    ["Mail", "Wakes a session when an answer arrives. In the Mac app, AI can go through your inbox", "Reading only"],
+    ["Mail", "Wakes a session when an answer comes. In the Mac app, AI goes through your inbox. Notes what new mail wants from you as to-dos (trial, off by default)", "Reading only. To-dos not yet"],
     ["X", "Wakes a session on a public reply, receives private messages", "Public reads only"],
     ["Slack", "Trial version, connected in the Mac app. Answers direct chats and mentions of you in channels, at first with drafts only until you let it send. Wakes a session on a reply", "Not yet. Yours could be the first"],
     ["Telegram", "Trial version, connected in the Mac app with a code to scan. Answers direct chats, and in groups you pick what mentions you or replies to you, at first with drafts only until you let it send. Wakes a session on a reply. Telegram's terms limit AI on its data, and it may restrict your account", "Not yet. Yours could be the first"],
+    ["Telegram group bot", "Trial. The bot joins a group and drafts a reply when somebody mentions or answers it. You send it. Writes up bugs as GitHub issues and tells the group once they are fixed", "Not yet. Yours could be the first"],
     ["WhatsApp", "Trial version, connected in the Mac app with a code to scan, on macOS 15 or later. Answers direct chats and the groups you pick, at first with drafts only until you let it send. Wakes a session on a reply. WhatsApp does not allow unofficial programs and may restrict your account", "Not yet. Yours could be the first"],
   ],
   whereMore: `<a href="${doc("platforms.md")}">How to connect each platform</a>`,
@@ -279,14 +312,15 @@ export const en: typeof zh = {
   faq: [
     ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. It has nothing to do with the desktop pet Shikigami or the programs of that name on Steam."],
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no bot to add to a group. Connecting creates a Lark app that only you use: you agree twice in the browser. People write to you where they always did."],
-    ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned by itself only from Lark chats; without Lark, tell a session and it remembers. This is new, and nobody has used it on a real Mac without Lark yet."],
+    ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned from any of them too: beside Lark only from chats you hand over and people you choose. This is new, and nobody has used it on a real Mac without Lark yet."],
     ["Have DingTalk, Slack, Telegram and WhatsApp been tried?", "On-call has not run with a real account in any of the four yet, which is why they are marked as trials. After connecting it only writes drafts. If you try one, please tell us on GitHub how it went, without names or messages."],
     ["Do I need Rex?", "No. Without it chats are answered, decisions reach you and the daily report is written, and a session you have open in another terminal still wakes when a colleague answers. What you miss: no session opens by itself to go through what was unanswered when you hand over a person or a group, there is no on-call tab and no state on the tabs, you cannot open a session straight from a mail, and sessions that only wait are not put away. A closed session can still be opened again, on a Mac in its own Terminal. <a href=\"https://www.superlogical.com/rex\">Rex</a> is free, made by Superlogical and not by us, and needs Apple silicon and macOS 15 or later. On an Intel Mac, an older system, Linux or Windows, leave it out: Shikigami works, without the things above. Linux and Windows are still trials; their other limits are under “Where it works”."],
     ["Is there a phone app?", "There is one for the iPhone. It turns answering on and off, takes your decisions and shows the daily report. It is in TestFlight and not in the App Store yet. The phone talks to your Mac, so the Mac has to be on."],
     ["Does it collect usage data?", "Only an anonymous count, to know how many computers use Shikigami. Each one reports once a day at most: the versions of Shikigami and the app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. No id, no account, no names, nothing from your chats. The server tells the country from the network address and does not store the address. The first report goes out 24 hours after you saw what it says. You can turn it off in Settings at any time, or block it for good with DO_NOT_TRACK=1. This website counts visits too, without knowing whose. The <a href=\"https://shikigami.leeguoo.com/en/privacy/\">privacy policy</a> has the details."],
     ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
+    ["What does “Free hand” do?", "It is off until you turn it on. With it on, sessions do what can be undone, production included. They note how to undo each step first, and you get a summary at 9:00 and 21:00. Deleting data, spending money or revoking keys waits for you. The session judges what can be undone and Shikigami cannot check that, so leave it off if in doubt."],
     ["Do people know that an AI wrote it?", "That is up to you. By default there is no mark, except while you are on leave, and you can have “[sent by AI]” put in front of every message. When somebody seriously asks whether it is an AI, it does not deny it and leaves the answer to you."],
-    ["How does it know my colleagues?", "Once you turn learning on, it reads your Lark chats for who does what and what you call them. In WeChat it reads only the people you name. What it learns stays on that Mac. You can correct it or have all of it forgotten."],
+    ["How does it know my colleagues?", "Once you turn learning on, it reads your chats for who does what and what you call them. Beside Lark it reads only chats you hand over and people you choose. What it learns stays on that Mac. You can correct it or have all of it forgotten."],
     ["Does it note what I agree on in a chat?", "Yes, once you turn on “Find dates in messages”. With Lark, meetings go into a calendar that only you see. They move when the chat moves them, go when they are called off, and you hear about overlaps. Nobody is invited. Without Lark they go into the calendar of your Mac."],
     ["Do many open sessions take a lot of memory?", "You can turn on “Put away sessions that only wait”. A Claude session in Rex that was idle for an hour is closed, and opens again with the same conversation when a message comes. This is new, and nobody has had it on for a whole day yet."],
     ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply or a report, or to learn, it hands the text to the AI tool you installed, which sends it to its model provider."],

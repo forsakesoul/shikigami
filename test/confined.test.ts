@@ -83,6 +83,18 @@ test("only the model and the login are the user's; the rest of their settings st
   expect(Bun.TOML.parse(chosen('profile="p"\nmodel="a"\n[profiles.p]\nmodel="b"\nmodel_provider="mine"\n[model_providers.mine]\nbase_url="http://x"\nquery_params={v="1"}\n[model_providers.other]\nbase_url="y"\n'))).toEqual({ model: "b", model_provider: "mine", model_providers: { mine: { base_url: "http://x", query_params: { v: "1" } } } });
 });
 
+test("the small model is named beside the user's settings, and only where it was asked for", async () => {
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--light", "--", "x");
+  expect(await over(run)).toMatchObject({ state: "ended", light: true });
+  expectConfined(started()[0]!);
+  expect(started()[0]!.args.join(" ")).toContain('-m gpt-6.1-terra -c model_reasoning_effort="medium"');
+  const other = id();
+  confined("spawn", "/", "--run-id", other, "--", "--light");
+  expect(await over(other)).not.toHaveProperty("light");
+  expect(started().find((s) => s.prompt === "--light")!.args).not.toContain("-m");
+});
+
 test("a Codex that cannot be confined is not started, and there is no other way", async () => {
   expect(confinedArgs(HELP.replace("--web-search", ""), FEATURES)).toBeNull();
   expect(confinedArgs(HELP, "hooks    stable    true")).toBeNull();
@@ -175,7 +187,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   await followups(d, d, noon + 6 * 60_000);
   await look("follow-up");
   // What is learned from chats.
-  const T0 = Date.now() - 3_600_000, chat = [ME, "ou_karl", ME, "ou_karl", ME, "ou_karl"].map((w, i) => line(10 + i, w, "The login service is mine " + i, T0 + i * 60_000, "oc_a")).reverse();
+  const T0 = Date.now() - 3_600_000, chat = [ME, "ou_owen", ME, "ou_owen", ME, "ou_owen"].map((w, i) => line(10 + i, w, "The login service is mine " + i, T0 + i * 60_000, "oc_a")).reverse();
   start(d);
   for (let i = 0; i < 2; i++) await learn(d, { chats: async () => [{ chat: "oc_a", name: "Login" }], read: async () => chat, agent: () => false }, Date.now());
   await look("learn");

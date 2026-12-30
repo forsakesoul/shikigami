@@ -1,6 +1,10 @@
 package view
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -25,11 +29,24 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
 	b.m.page.Set(page)
+	b.m.chatTab.Set(1) // all chats
 	b.tt = ui.NewTester(b.m.Main, 1080, 2000)
 	b.m.Start()
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })
 	b.settle()
 	return b
+}
+
+// shoot writes a picture to look at.
+func shoot(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // settle runs what the service posts until it is quiet.
@@ -64,7 +81,7 @@ func (b *bench) state(id string) desk.State { return b.m.chatOf(id).State }
 
 func TestEveryPage(t *testing.T) {
 	for _, scene := range demo.Scenes {
-		for _, page := range []string{pageHome, pageDaily, pageChats, pageSessions, pageMail, pageDouyin, pagePeople, pageDates, pageHandover, pageTools, pageSettings} {
+		for _, page := range []string{pageHome, pageDaily, pageChats, pageSessions, pageMail, pageDouyin, pageFront, pagePeople, pageTodos, pageDates, pageMemory, pageHandover, pageTools, pageSettings} {
 			t.Run(string(scene)+"/"+page, func(t *testing.T) {
 				b := open(t, scene, page)
 				if page == pagePeople && scene == demo.Normal {
@@ -87,6 +104,30 @@ func TestSwitchOffAndOn(t *testing.T) {
 	b.click("接管 林知夏")
 	if b.state("c1") != desk.Covered || b.m.question.Peek() != nil {
 		t.Fatal(b.state("c1"), b.m.question.Peek())
+	}
+}
+
+// A chat that no AI was ever in can be shut as well. It stays in the list, and letting AI in again does not cover it.
+func TestKeepOut(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	keep := func(name string) {
+		b.click(b.m.T.More + " " + name)
+		if err := b.tt.ChooseMenuItem(b.m.T.KeepOut); err != nil {
+			t.Fatal(err)
+		}
+		b.settle()
+	}
+	keep("苏木")
+	if b.state("o1") != desk.Held || b.m.question.Peek() != nil || b.tt.Checked("接管 苏木") {
+		t.Fatal(b.state("o1"), b.m.question.Peek())
+	}
+	c := b.m.chatOf("o1")
+	if want := b.m.T.Kind(c.App, c.Scope) + " · " + b.m.T.OnHold; !b.tt.HasText(want) {
+		t.Errorf("no %q in %q", want, b.tt.Texts())
+	}
+	keep("苏木")
+	if b.state("o1") != "" || b.tt.Checked("接管 苏木") {
+		t.Fatal(b.state("o1"))
 	}
 }
 
@@ -158,7 +199,36 @@ func TestStopped(t *testing.T) {
 			t.Errorf("%+v", x.c)
 		}
 	}
-	if got := b.m.under(desk.Chat{App: desk.Lark, Scope: desk.Person, State: desk.Held, Waiting: 2}); !strings.Contains(got, "有 2 条没回") {
+}
+
+// The line below a chat says which session looks after it, and leads there on
+// the Mac.
+func TestChatSession(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T
+	c := b.m.chatOf("c2")
+	if got := b.m.under(c); !strings.HasSuffix(got, w.Sessions[desk.Working]+" · "+c.SessionName) {
 		t.Error(got)
+	}
+	b.has(b.m.under(c), b.m.under(b.m.chatOf("c8")))
+	b.click(w.OpenSession + " " + c.Name)
+	b.click(w.Reopen + " " + b.m.chatOf("c8").Name)
+	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
+		t.Error("on-call itself answers there, and yet it leads to a session")
+	}
+	// Nobody wrote there yet: a session can be had all the same.
+	b.click(w.NewSession + " " + b.m.chatOf("c6").Name)
+	if b.tt.Click(w.NewSession+" "+c.Name) == nil {
+		t.Error("offers a second session")
+	}
+	onPhone = true
+	t.Cleanup(func() { onPhone = false })
+	b = open(t, demo.Normal, pageChats)
+	if b.tt.Click(w.NewSession+" "+b.m.chatOf("c6").Name) == nil {
+		t.Error("a phone cannot show the new session")
+	}
+	b.has(b.m.under(c))
+	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
+		t.Error("a phone cannot show a session")
 	}
 }

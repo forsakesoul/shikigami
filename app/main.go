@@ -57,10 +57,12 @@ type app struct {
 	win   *mygo.Window
 	tray  *mygo.Tray
 	panel *mygo.Window
-	isles []*isle // none in a test build
-	shown view.Glance
-	ui    *ui.Context // of the window
-	fresh *updates    // nil when this build cannot update itself
+	// focused: the window is in front.
+	focused bool
+	isles   []*isle // none in a test build
+	shown   view.Glance
+	ui      *ui.Context // of the window
+	fresh   *updates    // nil when this build cannot update itself
 	// renewed is how the window was before an update, else "".
 	renewed string
 }
@@ -101,8 +103,12 @@ func main() {
 		}
 		a.link.Pairing = a.pairing()
 		a.notices()
+		if runtime.GOOS == "darwin" {
+			a.permits()
+		}
 		a.m.Phones = a.host
 		a.m.Counter = link.Stats
+		a.m.Reporter = link.Problems
 		go a.count()
 	}
 	a.m.Demo = *made
@@ -165,6 +171,7 @@ func main() {
 func (a *app) count() {
 	for {
 		a.m.ReadStats()
+		a.m.ReadProblems()
 		time.Sleep(10 * time.Minute)
 	}
 }
@@ -188,6 +195,17 @@ func (a *app) ready() {
 	if a.fresh != nil {
 		a.win.OnFocus(a.fresh.soon)
 	}
+	// Back from the system's settings.
+	a.win.OnFocus(func() {
+		if a.m.Permits.Peek() != nil {
+			a.m.LookPermits()
+		}
+	})
+	sees := func(on bool) func() { return func() { a.focused = on; a.inFront() } }
+	a.win.OnFocus(sees(true))
+	a.win.OnBlur(sees(false))
+	a.win.OnHide(sees(false))
+	sees(a.win.IsFocused())()
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
 			e.PreventDefault()

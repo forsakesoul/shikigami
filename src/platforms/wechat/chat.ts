@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
 import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
 
@@ -24,14 +25,7 @@ export const isObject = (v: unknown): v is Json => typeof v === "object" && v !=
 const LIMIT = 200;
 const MAX_PAGES = 10;
 
-export function wechatCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.OCS_WECHAT_CLI;
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "wechat-use"))) return join(dir, "wechat-use");
-  }
-  return null;
-}
+export const wechatCliPath = (env: NodeJS.ProcessEnv = process.env): string | null => programPath(env, "wechat-use", "OCS_WECHAT_CLI");
 
 function error(result: CliResult): ChatError {
   const named = told(result), text = (named ? named.code + ": " + named.message : result.stderr.trim() || result.stdout.trim()).slice(0, 300);
@@ -54,6 +48,8 @@ function idText(v: unknown): string | undefined {
   return undefined;
 }
 
+/** `self`: the user's own wxid, where it is known. The one quoted is `chat_user` in a group and `from_user` elsewhere. */
+export const wechatToMe = (row: Json, self: string): boolean => row.is_mentioned === true || (isObject(row.refer) && self !== "" && (row.refer.chat_user === self || row.refer.from_user === self));
 export function toWechatMessage(row: Json, chat: string): Message | null {
   const id = idText(row.server_id_str) ?? idText(row.server_id);
   if (id === undefined || !WECHAT_MESSAGE_RE.test(id)) return null;
@@ -90,7 +86,8 @@ export async function history(run: CliRun, chat: string, sinceSeconds: number, c
       "--json", "-n", String(LIMIT), "--no-images", "--no-transcribe"]));
     if (!r.ok) return r;
     const rows = (isObject(r.value) && Array.isArray(r.value.rows) ? r.value.rows : Array.isArray(r.value) ? r.value : []).filter(isObject);
-    for (const m of rows.map((x) => toWechatMessage(x, called))) if (m !== null) byId.set(String(m.message_id), account && m.sender?.id && m.sender.id !== WECHAT_SELF ? { ...m, sender: { ...m.sender, id: joinChat(account, m.sender.id) } } : m);
+    const self = account || rows.map((x) => (x.sender_is_self === true ? x.sender_wxid : undefined)).find((x): x is string => typeof x === "string" && x !== "") || first?.id || ownerIn(firstDesk()) || "";
+    for (const m of rows.map((x) => { const m = toWechatMessage(x, called); return m !== null && m.sender?.id !== WECHAT_SELF && wechatToMe(x, self) ? { ...m, to_me: true } : m; })) if (m !== null) byId.set(String(m.message_id), account && m.sender?.id && m.sender.id !== WECHAT_SELF ? { ...m, sender: { ...m.sender, id: joinChat(account, m.sender.id) } } : m);
     if (rows.length < LIMIT) return { ok: true, value: { messages: sorted(byId), hasMore: false } };
     const oldest = Math.min(...rows.map((x) => Number(x.create_time)).filter(Number.isFinite));
     // --until is exclusive: a page of one second only would never move on.
@@ -116,9 +113,23 @@ export async function accountsOf(run: CliRun, env: NodeJS.ProcessEnv = process.e
   return { list, ...(first ? { first } : {}) };
 }
 
+/** One message by its id, for `watch <id>`. Needs wechat-use 1.19.46 or later. */
+export async function find(run: CliRun, id: string): Promise<ChatResult<Message[]>> {
+  const { list, first } = await accountsOf(run);
+  let failed: ChatResult<Message[]> | undefined;
+  for (const a of list.length > 0 ? list : [undefined]) {
+    const r = json(await as(run, a?.id ?? "")(["message", id, "--json", "--no-images"]));
+    if (!r.ok) { if (!r.error.message.includes("message_not_found")) failed ??= r; continue; }
+    if (!isObject(r.value) || typeof r.value.chat_id !== "string") continue;
+    const m = toWechatMessage(r.value, joinChat(a === undefined || a.id === first?.id ? "" : a.id, r.value.chat_id));
+    if (m !== null) return { ok: true, value: [m] };
+  }
+  return failed ?? { ok: true, value: [] };
+}
+
 export function wechatChatSource(run: CliRun): ChatSource {
   return {
-    // History is read per chat; there is no lookup by id. `shikigami wechat send` records the position itself.
+    // No lookup here: wechat-use takes seconds for one, too long for every poller round. `watch` uses `find`, `send` records the position itself.
     lookup: async () => ({ ok: true, value: [] }),
     chatMode: async (_as, chat) => ({ ok: true, value: chat.endsWith("@chatroom") ? "group" : "p2p" }),
     listChat: async (_as, chat, start) => {

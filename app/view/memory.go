@@ -1,0 +1,492 @@
+package view
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"reflect"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
+)
+
+// memoed is what the page of it shows: everything, what was found, or one matter.
+type memoed struct {
+	Who, Name string // those of one person
+	Open      string // the ID of the matter that is open
+	List      desk.Things
+	One       desk.Thing
+	Hits      []desk.Hit
+	Said      desk.Said
+	// Read: the list is there. Found is the question that Hits answer, and
+	// Answered the one of Said.
+	Read            bool
+	Found, Answered string
+	Answering       bool
+}
+
+func (m *Model) rememberer() desk.Rememberer {
+	r, _ := m.svc.(desk.Rememberer)
+	return r
+}
+
+func (m *Model) remembers() bool {
+	return !onPhone && m.snap.Get().Memory != nil && m.rememberer() != nil
+}
+
+// recalled changes what shows, on the main thread.
+func (m *Model) recalled(fn func(x *memoed)) {
+	x := m.memo.Peek()
+	fn(&x)
+	m.memo.Set(x)
+}
+
+// recall asks the service off the main thread; only the last question counts.
+func (m *Model) recall(ask func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error)) {
+	r := m.rememberer()
+	if r == nil {
+		return
+	}
+	if m.memoLook != nil {
+		m.memoLook()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.memoLook = cancel
+	go func() {
+		fn, err := ask(ctx, r)
+		m.post(func() {
+			switch {
+			case ctx.Err() != nil:
+			case err != nil:
+				m.recalled(func(x *memoed) { x.Answering, x.Read, x.Open = false, true, "" })
+				m.fail(err)
+			default:
+				m.recalled(fn)
+			}
+		})
+	}()
+}
+
+// readMemory gets what the page shows now.
+func (m *Model) readMemory() {
+	now := m.memo.Peek()
+	m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
+		if now.Open != "" {
+			got, err := r.Thing(ctx, now.Open)
+			return func(x *memoed) { x.One = got }, err
+		}
+		got, err := r.Things(ctx, now.Who)
+		return func(x *memoed) { x.List, x.Read = got, true }, err
+	})
+}
+
+// With shows what there is with somebody, or everything.
+func (m *Model) With(who, name string) {
+	m.memoAsk.Set("")
+	m.memo.Set(memoed{Who: who, Name: name})
+	if m.page.Peek() == pageMemory {
+		m.readMemory()
+		return
+	}
+	m.Go(pageMemory)
+}
+
+// openThing shows one matter, wherever the user is.
+func (m *Model) openThing(id string) {
+	m.recalled(func(x *memoed) { x.Open, x.One = id, desk.Thing{} })
+	if m.page.Peek() != pageMemory {
+		m.Go(pageMemory)
+		return
+	}
+	m.readMemory()
+}
+
+func (m *Model) remembered() {
+	m.readMemory()
+	ui.DynamicOn(func() string { return m.memo.Get().Open }, func(id string) {
+		if id != "" {
+			m.thing(id)
+			return
+		}
+		m.things()
+	})
+}
+
+func (m *Model) things() {
+	t := m.T.Memory
+	look := func(query string) {
+		m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(250 * time.Millisecond):
+			}
+			got, err := r.Look(ctx, query)
+			return func(x *memoed) { x.Hits, x.Found = got.Hits, query }, err
+		})
+	}
+	ask := func() {
+		q := strings.TrimSpace(m.memoAsk.Peek())
+		if q == "" || m.memo.Peek().Answering {
+			return
+		}
+		m.recalled(func(x *memoed) { x.Answering = true })
+		m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
+			hits, err := r.Look(ctx, q)
+			if err != nil {
+				return nil, err
+			}
+			got, err := r.Answer(ctx, q)
+			return func(x *memoed) { x.Hits, x.Found, x.Said, x.Answered, x.Answering = hits.Hits, q, got, q, false }, err
+		})
+	}
+	ui.Watch(m.memoAsk.Get, func(q, _ string) {
+		m.recalled(func(x *memoed) { x.Answering, x.Answered, x.Said = false, "", desk.Said{} })
+		if q = strings.TrimSpace(q); q != "" {
+			look(q)
+		} else {
+			m.recalled(func(x *memoed) { x.Found, x.Hits = "", nil })
+			m.readMemory()
+		}
+	})
+	column(t.Title, nil)
+	sheet(func() {
+		m.noReport()
+		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+			ui.SearchField(m.memoAsk).Placeholder(t.Ask).OnSubmit(ask).Label(t.Title).Style(s.Height(34))
+			ui.Show(func() bool { return m.memo.Get().Found == "" }, func() {
+				ui.Box().Style(s.Padding(0, 4)).Children(func() { ui.Text(t.Where).Style(small) })
+			})
+		})
+		ui.DynamicOn(func() bool { return strings.TrimSpace(m.memoAsk.Get()) != "" }, func(asking bool) {
+			if asking {
+				m.lookedUp(ask)
+				return
+			}
+			m.allThings()
+		})
+	})
+}
+
+// noReport says why nothing new comes in here, and has the way to change it.
+func (m *Model) noReport() {
+	t := m.T.Memory
+	ui.DynamicOn(func() string {
+		x := m.snap.Get()
+		_, lacks := x.AI.Lacking()
+		switch {
+		case x.Paused:
+			return "paused"
+		case x.AI != nil && (x.AI.On == "" || lacks):
+			return "ai"
+		}
+		return ""
+	}, func(why string) {
+		switch why {
+		case "paused":
+			notice(t.OffPaused, func() { button(m.T.ResumeAll, nil, plain, m.Toggle).Disabled(m.locked) })
+		case "ai":
+			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.Go(pageSettings) }) })
+		}
+	})
+}
+
+func (m *Model) allThings() {
+	t := m.T.Memory
+	ui.Show(func() bool { return m.memo.Get().Who != "" }, func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.NoShrink(true)).Children(func() {
+			ui.Text(func() string { return t.With(m.memo.Get().Name) }).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
+			button(t.All, nil, bare, func() { m.With("", "") })
+		})
+	})
+	of := func(done bool) func() []desk.Thing {
+		return func() (out []desk.Thing) {
+			for _, x := range m.memo.Get().List.Matters {
+				if (x.State == "done") == done {
+					out = append(out, x)
+				}
+			}
+			return out
+		}
+	}
+	for _, part := range []struct {
+		title string
+		list  func() []desk.Thing
+	}{{t.Open, of(false)}, {t.Settled, of(true)}} {
+		ui.Show(func() bool { return len(part.list()) > 0 }, func() {
+			section(part.title, func() {
+				ui.For(part.list, func(x desk.Thing) string { return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Waits, x.To.Unix()) }, func(x desk.Thing) {
+					between(func() bool { l := part.list(); return len(l) == 0 || l[0].ID == x.ID })
+					m.thingRow(x)
+				})
+			})
+		})
+	}
+	ui.Show(func() bool { x := m.memo.Get(); return x.Read && len(x.List.Matters) == 0 }, func() {
+		ui.DynamicOn(func() bool { return m.memo.Get().Who != "" }, func(one bool) {
+			if one {
+				nothing(icons.Brain, t.NoneWith, "", nil)
+				return
+			}
+			nothing(icons.Brain, t.None, t.NoneSub, nil)
+		})
+	})
+}
+
+func (m *Model) thingRow(x desk.Thing) {
+	pressable(x.Title, func() { m.openThing(x.ID) }, func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(x.Title).Style(strong, oneLine, s.MinWidth(0))
+				if x.Waits != "" && x.State != "done" {
+					pill(m.T.Memory.Waits(x.Waits), toneWait)
+				}
+			})
+			ui.Text(x.Outcome).Style(small, oneLine)
+		})
+		for _, p := range x.People {
+			face(p.Name, false, 22)
+		}
+		ui.Text(m.ago(x.To)).Style(small, s.NoWrap(true), s.NoShrink(true))
+	})
+}
+
+// pressable is a row that opens something.
+func pressable(label string, do func(), fn func()) {
+	ui.ButtonBase().Label(label).OnClick(do).Style(row, s.Width(s.Fill), s.Hover(s.Background(quiet))).Children(fn)
+}
+
+func (m *Model) lookedUp(ask func()) {
+	t := m.T.Memory
+	now := func() memoed { return m.memo.Get() }
+	sure := func() bool { x := now(); return len(x.Hits) > 0 && !x.Hits[0].Weak }
+	// An answer takes an AI, so it comes only when it is asked for.
+	ui.Show(func() bool { return sure() && now().Answered == "" }, func() {
+		ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			button(func() string {
+				if now().Answering {
+					return t.Answering
+				}
+				return t.Answer
+			}, icons.Sparkles, plain, ask).Disabled(func() bool { return now().Answering })
+		})
+	})
+	ui.Show(func() bool { return now().Answered != "" && sure() }, func() {
+		ui.Column().Style(card, s.Padding(14, 16), s.Gap(6)).Children(func() {
+			ui.Text(func() string { return cmp.Or(now().Said.Text, t.NoAnswer) }).Style(strong, s.FontSize(14)).Selectable()
+			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool { return len(now().Said.From) > 0 }, func() { ui.Text(t.From).Style(small) })
+				ui.For(func() []desk.Hit { return now().Said.From }, func(h desk.Hit) string { return h.Kind + h.Ref }, func(h desk.Hit) {
+					button(h.Title, nil, bare, func() { m.openHit(h) })
+				})
+			})
+		})
+	})
+	ui.Show(func() bool { return len(now().Hits) > 0 }, func() {
+		section(func() string {
+			if sure() {
+				return t.Found
+			}
+			return t.Weak
+		}, func() {
+			ui.For(func() []desk.Hit { return now().Hits }, func(h desk.Hit) string { return fmt.Sprint(h) }, func(h desk.Hit) {
+				between(func() bool { l := now().Hits; return len(l) == 0 || l[0].Kind+l[0].Ref == h.Kind+h.Ref })
+				pressable(t.Kind[h.Kind]+" "+h.Title, func() { m.openHit(h) }, func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						ui.Text(h.Title).Style(strong, oneLine)
+						if h.Line != "" {
+							ui.Text(h.Line).Style(small, oneLine)
+						}
+					})
+					pill(t.Kind[h.Kind], toneQuiet)
+					ui.Text(m.ago(h.At.Time)).Style(small, s.NoWrap(true), s.NoShrink(true))
+				})
+			})
+		})
+	})
+	ui.Show(func() bool { x := now(); return x.Found != "" && len(x.Hits) == 0 }, func() {
+		nothing(icons.Search, t.NotFound, t.NoSecrets, nil)
+	})
+}
+
+func (m *Model) openHit(h desk.Hit) {
+	switch h.Kind {
+	case "matter":
+		m.openThing(h.Ref)
+	case "person":
+		m.showPerson(h.Ref)
+	case "session":
+		m.Do(desk.Action{Do: desk.Open, ID: h.Ref, Name: h.Title})
+	case "note":
+		m.copy(h.Ref)
+	case "date":
+		m.Go(pageDates)
+	}
+}
+
+// showPerson opens the card of somebody, by the key of any of their accounts.
+func (m *Model) showPerson(key string) {
+	if net := m.snap.Peek().Net; net != nil {
+		m.openCard = find(net.People, func(k desk.Known) bool { return k.ID == key || k.Side(key).Key != "" }).ID
+	}
+	m.Go(pagePeople)
+}
+
+// thing is one matter: what came of it, how it went, and what belongs to it.
+func (m *Model) thing(id string) {
+	t := m.T.Memory
+	now := func() desk.Thing { return m.memo.Get().One }
+	naming, name := ui.NewSignal(false), ui.NewSignal("")
+	save := func() {
+		naming.Set(false)
+		m.Do(desk.Action{Do: desk.NameThing, ID: id, Text: strings.TrimSpace(name.Peek()), Name: name.Peek()})
+	}
+	column(t.Title, func() {
+		button(t.Rename, icons.PencilLine, plain, func() { name.Set(ui.Untrack(now).Title); naming.Set(true) }).Disabled(m.locked)
+		button(t.Forget, icons.Trash2, danger, func() { m.Do(desk.Action{Do: desk.ForgetThing, ID: id, Name: ui.Untrack(now).Title}) }).Disabled(m.locked)
+	})
+	sheet(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			iconButton(icons.ChevronLeft, t.Back, func() {
+				m.recalled(func(x *memoed) { x.Open = "" })
+				m.readMemory()
+			})
+			ui.DynamicOn(naming.Get, func(on bool) {
+				if !on {
+					ui.Text(func() string { return now().Title }).Style(heading, s.FontSize(17), s.Grow(1), s.MinWidth(0)).Selectable()
+					return
+				}
+				ui.TextInput(name).Placeholder(t.NewName).OnSubmit(save).Label(t.NewName).Style(s.Grow(1), s.MinWidth(0), s.Height(32), s.FontSize(14))
+				button(t.Save, nil, primary, save)
+			})
+		})
+		ui.Show(func() bool { return now().ID != "" }, func() {
+			section(t.Came, func() {
+				ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
+					ui.Text(func() string { return now().Outcome }).Style(strong, s.FontSize(14)).Selectable()
+					ui.Text(func() string {
+						x := now()
+						switch {
+						case x.State == "done":
+							return t.Done
+						case x.Waits != "":
+							return t.Waits(x.Waits)
+						}
+						return t.Going
+					}).Style(small)
+				})
+			})
+			ui.Show(func() bool { return len(now().Steps) > 1 }, func() {
+				section(t.Steps, func() {
+					ui.For(func() []desk.Turn { return now().Steps }, func(x desk.Turn) string { return fmt.Sprint(x) }, func(x desk.Turn) {
+						between(func() bool { l := now().Steps; return len(l) == 0 || l[0].At.Equal(x.At) })
+						ui.Row().Style(row).Children(func() {
+							ui.Text(m.ago(x.At)).Style(small, s.Width(84), s.NoShrink(true), s.NoWrap(true))
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+								ui.Text(x.Text).Style(strong)
+								if x.Where != "" {
+									ui.Text(x.Where).Style(small, oneLine)
+								}
+							})
+						})
+					})
+				})
+			})
+			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}} {
+				list := func() (out []desk.Tie) {
+					for _, l := range now().Links {
+						if l.Kind == part.kind {
+							out = append(out, l)
+						}
+					}
+					return out
+				}
+				ui.Show(func() bool { return len(list()) > 0 }, func() {
+					section(part.title, func() {
+						ui.For(list, func(l desk.Tie) string { return fmt.Sprint(l.Ref, l.Name, l.ID) }, func(l desk.Tie) {
+							between(func() bool { x := list(); return len(x) == 0 || x[0].Ref == l.Ref })
+							m.tie(id, l)
+						})
+					})
+				})
+			}
+		})
+	})
+}
+
+func (m *Model) tie(matter string, l desk.Tie) {
+	t := m.T.Memory
+	name := cmp.Or(l.Name, l.Ref)
+	ui.Row().Style(row).Children(func() {
+		switch l.Kind {
+		case "person":
+			face(name, false, 30)
+		case "session":
+			glyph(icons.SquareTerminal, toneQuiet, 30)
+		case "note":
+			glyph(icons.BookOpen, toneQuiet, 30)
+		case "date":
+			glyph(icons.CalendarDays, toneQuiet, 30)
+		default:
+			glyph(icons.MessagesSquare, toneQuiet, 30)
+		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(name).Style(strong, oneLine)
+			about := t.Why[l.Why]
+			if l.Kind == "note" {
+				about = dotted(l.Ref, about)
+			}
+			ui.Text(about).Style(small, oneLine)
+		})
+		if l.ID != "" && (l.Kind == "person" || l.Kind == "session" || l.Kind == "date") {
+			label := m.T.Open
+			button(label, nil, plain, func() { m.openHit(desk.Hit{Kind: l.Kind, Ref: l.ID, Title: name}) }).Label(label + " " + name)
+		}
+		iconButton(icons.X, t.Cut+" "+name, func() {
+			m.Do(desk.Action{Do: desk.Untie, ID: matter, Tag: l.Kind, Text: l.Ref, Name: name})
+		}).Tooltip(t.Cut).Disabled(m.locked)
+	})
+}
+
+// shared is on somebody's card: the last matters with them, and the way to all.
+func (w *webbing) shared(id string, name func() string) {
+	if !ui.Untrack(w.remembers) {
+		return
+	}
+	got := ui.NewSignalFunc(desk.Things{}, func(a, b desk.Things) bool { return reflect.DeepEqual(a, b) })
+	ctx, cancel := context.WithCancel(context.Background())
+	ui.OnCleanup(cancel)
+	r := w.rememberer()
+	go func() {
+		x, err := r.Things(ctx, id)
+		w.post(func() {
+			if err == nil && ctx.Err() == nil {
+				got.Set(x)
+			}
+		})
+	}()
+	ui.Show(func() bool { return got.Get().Total > 0 }, func() {
+		t := w.T.Memory
+		ui.Row().Style(s.Align(s.Center), s.Margin(18, 0, 4, 0)).Children(func() {
+			ui.Text(func() string { return t.With(name()) }).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), oneLine)
+			button(t.All, nil, bare, func() { w.With(id, ui.Untrack(name)) })
+		})
+		ui.Column().Style(card).Children(func() {
+			first := func() []desk.Thing { l := got.Get().Matters; return l[:min(3, len(l))] }
+			ui.For(first, func(x desk.Thing) string { return x.ID }, func(x desk.Thing) {
+				between(func() bool { l := first(); return len(l) == 0 || l[0].ID == x.ID })
+				pressable(x.Title, func() { w.openThing(x.ID) }, func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						ui.Text(x.Title).Style(strong, oneLine)
+						ui.Text(x.Outcome).Style(small, oneLine)
+					})
+				})
+			})
+		})
+	})
+}

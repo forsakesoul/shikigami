@@ -7,7 +7,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
-import { handedTo, holder, passedTo, reactionsSince, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
+import { defaultChatPlatform, handedTo, holder, passedTo, reactionsSince, readState, SOLE_MS, updateState, type Delivered, type WakeState, type Watch } from "../../wake.ts";
+import type { ChatPlatform } from "../types.ts";
 import { CHAT_ID_RE, larkDir, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 import { inChinese, voiceLine } from "../../reply-style.ts";
@@ -19,7 +20,6 @@ const SPAWN_WAIT_MS = 90_000;
 
 const back = (chat: string, me: string) => "shikigami lark handoff " + chat + " --to " + me;
 const en = {
-  usage: "usage: shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>|-]",
   taken: (owner: string, chat: string, me: string) => "shikigami lark: not sent, nothing changed. This direct chat (" + chat + ") was handed to " + owner + ", and only that session writes there. Pass on what matters with: ocs dm " + owner + " \"…\". To take the chat back: " + back(chat, me),
   answering: (owner: string, chat: string, me: string) => "shikigami lark: not sent. That message woke " + owner + ", which answers it. To take the whole chat over: " + back(chat, me),
   passed: (owner: string, id: string) => "shikigami lark: not sent. " + id + " was passed to " + owner + ", and only that session answers it. Pass on what matters with: ocs dm " + owner + " \"…\"",
@@ -56,7 +56,6 @@ const en = {
   lost: (name: string, chat: string, to: string, me: string) => "[lark] The direct chat with " + name + " (" + chat + ") now belongs to " + to + ". Messages there no longer wake you, and shikigami refuses yours. Do not send a draft you still have: pass it on with ocs dm " + to + " \"…\". To take the chat back: " + back(chat, me),
 };
 const zh: typeof en = {
-  usage: "用法: shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>|-]",
   taken: (owner, chat, me) => "shikigami lark: 没有发出，也没有改动。这个私聊（" + chat + "）已经交给 " + owner + "，只有它能在那里说话。要转告的事用：ocs dm " + owner + " \"…\"。要拿回来：" + back(chat, me),
   answering: (owner, chat, me) => "shikigami lark: 没有发出。那条消息叫醒的是 " + owner + "，由它来回。要把整个私聊接过来：" + back(chat, me),
   passed: (owner, id) => "shikigami lark: 没有发出。" + id + " 已经转给 " + owner + "，只有它能回这条。要转告的事用：ocs dm " + owner + " \"…\"",
@@ -93,10 +92,8 @@ const zh: typeof en = {
   lost: (name, chat, to, me) => "[飞书] 和 " + name + " 的私聊（" + chat + "）现在归 " + to + "。那里的消息不会再叫醒你，你往那里发也会被拦下。手里还没发的草稿不要发，用 ocs dm " + to + " \"…\" 转给它。要拿回来：" + back(chat, me),
 };
 // Read by agents, like the reminder of the hook: English does for the others.
-const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en, usage: "使い方: shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>|-]",
-  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
-  es: { ...en, usage: "uso: shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>|-]",
-  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
+const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en,  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
+  es: { ...en,  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
 export const handoffMessages = (lang: Locale): typeof en => texts[lang];
 
 const same = (owner: string, me: readonly string[]) => me.includes(owner.toLowerCase());
@@ -111,7 +108,7 @@ export function refused(state: WakeState, chat: string, me: readonly string[], T
   return other === undefined || same(other.owner, me) ? undefined : T.answering(other.owner, chat, as);
 }
 
-const flagOf = (args: readonly string[], name: string): string | undefined => {
+export const flagOf = (args: readonly string[], name: string): string | undefined => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);
 };
@@ -130,35 +127,36 @@ export async function targetOf(state: WakeState, args: readonly string[], run: L
   if (user !== undefined) {
     const known = whole.find((w) => w.sole!.peer === user);
     if (known !== undefined) return { chat: known.chat };
-    return whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
+    return look || whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
   }
   if (replyTo === undefined) return {};
   const known = state.watches.find((w) => w.id === replyTo || w.replies.includes(replyTo));
   return { replyTo, chat: known?.chat ?? passedTo(state, replyTo, now)?.chat ?? (whole.length > 0 || look ? await ask("+messages-mget", "--message-ids", replyTo) : undefined) };
 }
 
-export interface Direct { chat: string; peer?: string; name: string; latest: { id: string; position: number | null; thread: string | null } }
+export interface Direct { chat: string; peer?: string; name: string; /** Only in the other chat apps: Lark's groups are followed with `party join`. */ group?: true; all?: true; latest: { id: string; position: number | null; thread: string | null } }
 /** Agent party's share of the move (party/party.ts), inside the same change: whose binding it was, and the way back. */
 export type HandParty = (state: WakeState, chat: string, to: string) => { from?: string; back: (state: WakeState) => void };
-type Undo = { watches: Watch[]; added?: string; party: (state: WakeState) => void };
+export type Undo = { watches: Watch[]; added?: string; party: (state: WakeState) => void };
 
 /** Everything that listens in the chat goes to `to`, in one change of the state. Whom it was taken from, and how to undo it. */
-export function moveChat(env: NodeJS.ProcessEnv, d: Direct, to: string, handParty: HandParty, by?: string, now = Date.now()): { from: string[]; moved: number; undo: Undo } {
-  return updateState(env, (state) => {
+export function moveChat(env: NodeJS.ProcessEnv, d: Direct, to: string, handParty: HandParty, by?: string, now = Date.now(), P: ChatPlatform = defaultChatPlatform(), also: (state: WakeState, sole: NonNullable<Watch["sole"]>) => void = () => {}): { from: string[]; moved: number; undo: Undo } {
+  return updateState(env, P, (state) => {
     const here = state.watches.filter((w) => w.chat === d.chat && w.expires > now), bound = handParty(state, d.chat, to);
     const undo: Undo = { watches: structuredClone(here), party: bound.back };
     const from = [...new Set([...here.map((w) => w.owner), ...(bound.from !== undefined ? [bound.from] : [])])].filter((o) => o !== to);
     let last = here.reduce<Watch | undefined>((best, w) => (best === undefined || w.created > best.created ? w : best), undefined);
-    for (const w of here) { w.owner = to; w.p2p = true; delete w.once; delete w.sole; }
+    for (const w of here) { w.owner = to; w.p2p = d.group !== true; delete w.once; delete w.sole; }
     if (last === undefined) {
       // Nobody waited for anything: listen from the newest message on.
-      last = { id: d.latest.id, chat: d.chat, as: "user", owner: to, created: now, expires: now, position: d.latest.position, thread: d.latest.thread, chatWide: true, p2p: true, replies: [], reactions: reactionsSince(now) };
+      last = { id: d.latest.id, chat: d.chat, as: "user", owner: to, created: now, expires: now, position: d.latest.position, thread: d.latest.thread, chatWide: true, p2p: d.group !== true, replies: [], ...(P.reactions === true ? { reactions: reactionsSince(now) } : {}) };
       state.watches.push(last);
       undo.added = last.id;
     }
     last.chatWide = true;
     const giver = by ?? from[0];
-    last.sole = { at: now, seen: now, name: d.name, ...(d.peer !== undefined ? { peer: d.peer } : {}), ...(giver !== undefined ? { from: giver } : {}) };
+    last.sole = { at: now, seen: now, name: d.name, ...(d.peer !== undefined ? { peer: d.peer } : {}), ...(giver !== undefined ? { from: giver } : {}), ...(d.group ? { group: true as const } : {}), ...(d.all ? { all: true as const } : {}) };
+    also(state, last.sole);
     last.expires = Math.max(last.expires, now + SOLE_MS);
     state.heard = { ...state.heard, ["user:" + d.chat]: now };
     const c = bound.from !== undefined ? control(state) : undefined;
@@ -168,8 +166,8 @@ export function moveChat(env: NodeJS.ProcessEnv, d: Direct, to: string, handPart
 }
 
 /** Back to how it was, unless somebody else has taken the chat meanwhile. What was answered in between stays answered. */
-export function moveBack(env: NodeJS.ProcessEnv, chat: string, to: string, undo: Undo): void {
-  updateState(env, (state) => {
+export function moveBack(env: NodeJS.ProcessEnv, chat: string, to: string, undo: Undo, P: ChatPlatform = defaultChatPlatform()): void {
+  updateState(env, P, (state) => {
     if (holder(state, chat)?.owner !== to) return;
     for (const old of undo.watches) {
       const w = state.watches.find((x) => x.id === old.id);
@@ -185,8 +183,8 @@ export function moveBack(env: NodeJS.ProcessEnv, chat: string, to: string, undo:
 }
 
 /** Stop following a direct chat altogether. How many watches ended. */
-export function release(env: NodeJS.ProcessEnv, chat: string): number {
-  return updateState(env, (state) => { const had = state.watches.length; state.watches = state.watches.filter((w) => w.chat !== chat); for (const s of Object.values(state.senders ?? {})) if (s.chat === chat) s.over = true; return had - state.watches.length; });
+export function release(env: NodeJS.ProcessEnv, chat: string, P: ChatPlatform = defaultChatPlatform()): number {
+  return updateState(env, P, (state) => { const had = state.watches.length; state.watches = state.watches.filter((w) => w.chat !== chat); for (const s of Object.values(state.senders ?? {})) if (s.chat === chat) s.over = true; return had - state.watches.length; });
 }
 
 /** The direct chat behind an open_id or oc_ id, its other person and its newest message. */
@@ -230,6 +228,8 @@ export interface HandoffDeps {
   live: () => Promise<ReadonlyMap<string, string> | null>;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   handParty: HandParty;
+  /** Why no session may have this chat: the user switched it off. */
+  shut?: (chat: string, peer?: string) => string | undefined;
   /** Opens a session with this first task and gives its address. */
   spawn: (title: string, task: string) => Promise<{ address: string } | { error: string }>;
   say: (line: string) => void;
@@ -239,7 +239,10 @@ export interface HandoffDeps {
 
 /** `to` undefined: open a new session. Throws when nothing was changed. */
 export async function handoff(what: string, to: string | undefined, brief: string | undefined, deps: HandoffDeps): Promise<string> {
-  const { env, T } = deps, direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct;
+  const { env, T } = deps, early = deps.shut?.(what, what); // by its id, before Lark is asked
+  if (early !== undefined) throw new Error(early);
+  const direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct, shut = deps.shut?.(chat, direct.peer);
+  if (shut !== undefined) throw new Error(shut);
   let owner: string | undefined, live: ReadonlyMap<string, string> | null = null;
   if (to !== undefined) {
     live = await deps.live();

@@ -26,6 +26,18 @@ if ! git merge-base --is-ancestor "$sha" "$last" && ! git diff --quiet "$last" "
   exit 0
 fi
 checks=$(gh api "repos/leeguooooo/shikigami/commits/$sha/check-runs?check_name=app" -q '[.check_runs[] | .conclusion // "pending"] | first // "none"')
+# A Mac-only merge can cancel this check. By construction no later first-parent
+# commit changes the phone inputs selected above. Still archive the original sha.
+if [ "$checks" != success ]; then
+  for later in $(git log --first-parent --format=%H "$sha..origin/main" -- app); do
+    runs="repos/leeguooooo/shikigami/actions/workflows/app.yml/runs?branch=main&event=push&head_sha=$later&status=success"
+    if [ "$(gh api "$runs" -q '.total_count')" -gt 0 ]; then
+      say "$short checked by $later"
+      checks=success
+      break
+    fi
+  done
+fi
 if [ "$checks" != success ]; then
   say "$short waits: its checks say $checks"
   exit 0

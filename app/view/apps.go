@@ -36,10 +36,13 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 
 // windowed are the apps that a window of this app connects: no command is
 // needed for them.
-var windowed = []desk.App{desk.Slack, desk.Telegram, desk.WhatsApp}
+var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
+
+// appless tells that there is no chat app to learn from. Any one will do.
+func (m *Model) appless() bool { return m.noLark() && len(m.learnApps()) == 0 }
 
 // appSection has the chat apps, with what is next for one that is not
 // connected.
@@ -56,6 +59,9 @@ func (m *Model) appSection() {
 // listed is the chat apps in the order of the user's language.
 func (m *Model) listed(wecom bool) []desk.Connection {
 	place := func(c desk.Connection) int {
+		if c.App == desk.FrontBot { // below the user's own account
+			c.App = desk.Telegram
+		}
 		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
 			return i
 		}
@@ -65,6 +71,9 @@ func (m *Model) listed(wecom bool) []desk.Connection {
 	all := slices.Clone(x.Apps)
 	if wecom && x.WeCom != nil {
 		all = append(all, desk.Connection{App: desk.WeCom})
+	}
+	if wecom && x.Front != nil {
+		all = append(all, desk.Connection{App: desk.FrontBot})
 	}
 	return slices.SortedStableFunc(slices.Values(all), func(a, b desk.Connection) int { return place(a) - place(b) })
 }
@@ -100,6 +109,10 @@ func (m *Model) appRows(r *risk, wecom bool) {
 			m.wecomRow()
 			return
 		}
+		if c.App == desk.FrontBot {
+			m.frontRow()
+			return
+		}
 		m.appRow(c.App, r)
 		if c.App == desk.WeChat {
 			m.askRisk(r)
@@ -109,6 +122,9 @@ func (m *Model) appRows(r *risk, wecom bool) {
 
 // appName is what the user calls it, with a word for one that is new.
 func (m *Model) appName(app desk.App) string {
+	if app == desk.FrontBot {
+		return m.T.Front.Bot + m.T.Apps.Beta
+	}
 	if _, _, ok := m.direct(app); ok {
 		return m.T.Net.Apps[string(app)] + m.T.Apps.Beta
 	}
@@ -150,8 +166,10 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			}
 			return on
 		case slices.Contains(windowed, app) && (c.State == "missing" || c.State == "signin"): // the button leads through it
-			off, _, _ := m.direct(app)
-			return off
+			if off, _, ok := m.direct(app); ok {
+				return off
+			}
+			return t.LarkOff
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
 		case app == desk.WeChat && c.State == "unclear":
@@ -194,8 +212,15 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		ui.DynamicOn(func() string {
 			c := now()
 			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
-				if c.Connected && c.State != "signin" {
+				switch {
+				case app == desk.Lark && !c.Connected && c.State == "ready":
+					return "connect" // signed in already
+				case (app == desk.DingTalk || app == desk.Lark) && c.State == "ready":
+					return "" // its sign-in is that of dws or lark-cli, which is not ours to end
+				case c.Connected && c.State != "signin":
 					return "manage"
+				case app == desk.DingTalk, app == desk.Lark && c.State == "signin":
+					return "scan"
 				}
 				return "join"
 			}
@@ -244,7 +269,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 					Disabled(func() bool { return m.locked.Get() || r.asked.Get() && !r.known.Get() })
 			case "setup":
 				button(t.SetUp, nil, primary, do(desk.Connect)).Label(t.SetUp + " " + label).Disabled(m.locked)
-			case "install":
+			case "install": // from a phone it opens on the Mac
 				button(m.T.First.Install, nil, primary, do(desk.Connect)).Label(m.T.First.Install + " " + label).Disabled(m.locked)
 			case "signin":
 				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)
@@ -252,6 +277,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				button(t.Connect, nil, primary, do(desk.Connect)).Label(t.Connect + " " + label).Disabled(m.locked)
 			case "join":
 				button(t.Connect, nil, primary, func() { m.connect(app) }).Label(t.Connect + " " + label).Disabled(m.locked)
+			case "scan":
+				button(t.SignIn, nil, primary, func() { m.connect(app) }).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "manage":
 				button(t.Manage, nil, plain, func() { m.connect(app) }).Label(t.Manage + " " + label).Disabled(m.locked)
 			case "again":
@@ -264,14 +291,14 @@ func (m *Model) appRow(app desk.App, r *risk) {
 // openGuide is replaced in tests.
 var openGuide = func(app desk.App) { _ = mygo.Shell.OpenExternal(appsGuide[app]) }
 
-// needsLark says in the place of something that it works only with Lark: it is
-// not empty, and nothing is broken.
-func (m *Model) needsLark(title, sub string) {
+// needsApp stands where the people would be while there is no chat app to read:
+// the page is not empty, and nothing is broken.
+func (m *Model) needsApp() {
 	ui.Row().Style(card, s.Padding(16, 18), s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		glyph(icons.MessagesSquare, toneAccent, 40)
 		ui.Column().Style(s.Grow(1), s.Basis(300), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(heading)
-			ui.Text(sub).Style(small)
+			ui.Text(m.T.Apps.Who).Style(heading)
+			ui.Text(m.T.Apps.WhoSub).Style(small)
 		})
 		if !onPhone { // it is connected on the Mac
 			button(m.T.Apps.GoConnect, nil, plain, func() { m.Go(pageSettings) })

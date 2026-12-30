@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 for (const x of APPS) {
-  const go = (text = "Hello", more: { now?: boolean; running?: boolean; args?: string[] } = {}) => gate({ P: x.P, lang: "en", run: x.run as any, kind: "send", args: more.args ?? x.args(text), owner: OWNER, me: async () => [x.me], ...(more.now ? { now: true } : {}) }, process.env, () => { const d = new Desk(); d.exec = main.exec; d.present = main.present; return d; }, () => more.running !== false, NOW);
+  const go = (text = "Hello", more: { now?: boolean; need?: string; running?: boolean; args?: string[] } = {}) => gate({ P: x.P, lang: "en", run: x.run as any, kind: "send", args: more.args ?? x.args(text), owner: OWNER, me: async () => [x.me], ...(more.now ? { now: true } : {}), ...(more.need ? { need: more.need } : {}) }, process.env, () => { const d = new Desk(); d.exec = main.exec; d.present = main.present; return d; }, () => more.running !== false, NOW);
   const setUp = () => {
     const dir = join(process.env.SHIKIGAMI_HOME!, "oncall", x.app);
     mkdirSync(dir, { recursive: true });
@@ -83,6 +83,18 @@ for (const x of APPS) {
   test(x.app + ": whoever never set on-call up sends as before, and nothing is asked", async () => {
     expect(await go()).toBeUndefined();
     expect(calls).toEqual([]);
+  });
+  test(x.app + ": asking somebody for something needs a reason, also without on-call", async () => {
+    const text = "Could you send me the report?";
+    for (const setup of [() => {}, setUp]) {
+      setup();
+      expect(await go(text)).toContain("--need");
+      expect(await go(text, { need: "short" })).toContain("--need");
+      expect(await go(text, { need: "not in the shared folder; Zhou wrote it" })).toBeUndefined();
+      expect(await go(text, { now: true })).toBeUndefined();
+      expect(await go("Which of the two fails?")).toBeUndefined();
+    }
+    side.db.close();
   });
   test(x.app + ": a chat that is seen first goes out once, after the yes to exactly this text", async () => {
     setUp();
@@ -102,17 +114,32 @@ for (const x of APPS) {
     expect(await go("Late")).toBeUndefined();
     side.db.close();
   });
-  test(x.app + ": a paused chat, and everything paused, hold a session back unless the user says now", async () => {
+  test(x.app + ": pausing everything holds a session back unless the user says now", async () => {
     setUp();
-    side.set("hold:" + x.chat, { since: 1, count: 0 });
-    expect(await go()).toContain("paused this chat");
-    expect(await go("Hello", { now: true })).toBeUndefined();
-    side.db.run("delete from local where k like 'hold:%'");
     side.set("paused", { groups: [], targets: {} });
-    expect(await go()).toContain("paused this chat");
+    expect(await go()).toContain("paused everything");
+    expect(await go("Hello", { now: true })).toBeUndefined();
     side.set("paused", null);
     expect(await go()).toBeUndefined();
     side.db.close();
+  });
+  test(x.app + ": a chat that the user switched off takes nothing, with no option and without on-call running", async () => {
+    setUp();
+    const zhou = side.plan()!.targets[x.chat]!;
+    side.shut(zhou);
+    side.db.close();
+    for (const now of [false, true]) {
+      const no = await go("Hello", { now, running: false });
+      expect(no).toContain("switched off “Zhou”");
+      expect(no).toContain("another tool");
+    }
+    known = false; // it cannot be told where it goes
+    expect(await go("Hello", { now: true })).toContain("not clear which chat");
+    known = true;
+    const again = new Desk(undefined, join(process.env.SHIKIGAMI_HOME!, "oncall", x.app));
+    again.admit(x.chat);
+    again.db.close();
+    expect(await go()).toBeUndefined();
   });
   test(x.app + ": the user's own words leave the chat to them for five minutes; what an AI wrote does not", async () => {
     setUp();

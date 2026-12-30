@@ -73,8 +73,9 @@ export class FakeTelegram {
     }
   }
   private async *dialogs(limit: number) {
+    const tele = this;
     const all = [...new Set([...Object.keys(this.rows), GROUP, SMALL, NEWS])].map((id) => ({ id, last: this.seen(id)[0] })).sort((a, b) => (b.last?.date ?? 0) - (a.last?.date ?? 0));
-    for (const { id, last } of all.slice(0, limit)) yield { id: { toString: () => id }, entity: entity(id), date: last?.date ?? 0, message: { out: last?.from === ME }, pinned: false, isUser: !id.startsWith("-"), isGroup: id === GROUP || id === SMALL };
+    for (const { id, last } of all.slice(0, limit)) yield { id: { toString: () => id }, entity: entity(id), date: last?.date ?? 0, get message() { return id.startsWith("-") ? { out: last?.from === ME } : last && tele.message(id, last); }, pinned: false, isUser: !id.startsWith("-"), isGroup: id === GROUP || id === SMALL };
   }
   run: CliRun = async (args) => {
     this.calls.push([...args]);

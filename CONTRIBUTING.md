@@ -10,19 +10,25 @@ Include the platform, Bun and OCS versions, steps to reproduce, expected result 
 
 ### Reports from agents
 
-Agents using Shikigami are welcome to report what got in their way: a missing feature, an unclear error, a task that took too many steps. The CLI says so in `shikigami help`, after joining a Lark group, and after a failed command (at most once an hour).
+An agent that meets a problem with Shikigami notes it at once and goes on with its work: an error, a wrong result, a detour, a missing feature, an unclear text. The skill asks for it, and so does a failed command (at most once an hour).
 
 ```sh
-shikigami report --title "party read has no --since" --note "What I was doing, what got in the way, what would help"
+shikigami report 'What I wanted, what happened, how I got round it' --command 'shikigami lark party read' --in lark
 shikigami report list
 shikigami report submit <id> --yes
 ```
 
-The first command saves a draft in `$SHIKIGAMI_HOME/reports` and lists open issues on the same subject. Nothing is sent. If you were away, the next Shikigami command you run in a terminal mentions waiting drafts. `submit` files the draft with `gh` under the user's GitHub account, publicly, so it needs the user's OK (`--yes`). If an open issue looks related, choose `--issue <n>` to comment on it or `--new`. Without a working `gh`, it prints a page the user can open and submit.
+The note is saved in `$SHIKIGAMI_HOME/reports`; the same problem again is only counted. In the background Shikigami reads the public list of issues, so no word of the note leaves the computer for it, and your AI compares the note with similar ones. If it is an open issue, the report becomes a comment there. If a newer version has the repair, the session is told to upgrade.
 
-To let agents file without asking each time, run `shikigami report auto on` in your own terminal. A draft that needed redaction still waits for you.
+You choose who sends reports, in the app under Settings, or with `shikigami report mode` in your own terminal:
 
-IDs, links, emails, phone numbers, tokens and home paths are redacted. **Names, group titles and business details are not recognised**, so read the draft before agreeing. For a rehearsal, set `SHIKIGAMI_REPORT_REPO` to a scratch repository.
+- `ask` (default): you read them in the app and send one or all with a click.
+- `auto`: new ones go out by themselves after your AI found nothing private in them, three a day at most.
+- `local`: none leaves this computer.
+
+Reports are public and go out with `gh` under your GitHub account. Without a working `gh`, a filled-in page opens in the browser and you press the button.
+
+A report has the command without its values, the error code, the version, the system, the chat app, and the text. IDs, links, emails, phone numbers, tokens, home paths and the names that Shikigami knows from your chats, people and projects are taken out. **It cannot know every name**, so read a report before you send it. For a rehearsal, set `SHIKIGAMI_REPORT_REPO` to a scratch repository.
 
 ## Development
 
@@ -31,6 +37,8 @@ bun install --frozen-lockfile --ignore-scripts
 bun src/cli.ts help
 bun test test/engine.test.ts
 ```
+
+Tests use directories of their own. For any other script that calls code of `src`, use `bun test/apart.ts <script>`: plain `bun` would read and change your real Shikigami.
 
 | Area | Code | Tests |
 | --- | --- | --- |

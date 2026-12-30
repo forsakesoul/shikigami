@@ -1,26 +1,29 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark, the chats covered in other apps, and the mailboxes that the user said yes to. Read only.
-import { asking } from "../confined.ts";
+import { asking, sorter } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
-import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
+import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Along, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import { APPS, CHAT_APPS, type Locale } from "../i18n.ts";
+import { dueNow, HEARD_FORM, HEARD_SCHEMA, heardOne, heardPart, lineOf, mayPass, takeHeard, toldDue } from "./heard.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { wroteHere } from "./oncall-gate.ts";
 import { heardDays, heardLeaves } from "./lark/away.ts";
+import { covered } from "./lark/beside.ts";
 import { larkCalendar } from "./lark/calendar.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { DatesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
-import { readable, type Target } from "./lark/oncall-policy.ts";
+import { readable } from "./lark/oncall-policy.ts";
 import { appOf, circleOf, keyOf, metIn, personOf, persons } from "./lark/people.ts";
-import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
+import { accounts, isObject, mailCliPath, refuseMail, inboxSince, showAll, writtenTo } from "./mail/chat.ts";
+import { active, change as changeTodos, hash, look as lookTodos, offer, saidDone } from "../todos.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
 
-const DAY = 86_400_000, PAGES = 20, SENT = 100;
+const DAY = 86_400_000, PAGES = 20;
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** Looked up once a day: whom the user writes to changes slowly. */
 function daily<T>(make: () => Promise<T>): () => Promise<T> {
@@ -56,13 +59,6 @@ export function larkSource(desk: Desk, reader: Reader = larkReader(desk)): Sourc
   } };
 }
 
-/** Of the other apps only the chats that on-call covers: nothing is asked of all chats at once. Paused, none. */
-function covered(main: Desk, desk: Desk): Target[] {
-  const p = desk.plan();
-  if (!p || [main, desk].some((d) => (d.get("paused") ?? null) !== null)) return [];
-  const all = p.allSince > 0 ? desk.rooms().map((r) => r.target).filter((t) => desk.available(p, t)) : [];
-  return [...new Map([...all, ...(Object.values(p.targets) as Target[])].map((t) => [t.chat, t])).values()];
-}
 export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = process.env): Source {
   /** Chats that could not be read, and from when they are read the next time. */
   const behind = new Map<string, number>();
@@ -92,7 +88,7 @@ export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = proc
         // A leave is noted for those the user works with, under their Lark account if they have one.
         const key = keyOf(desk.app, direct ? t.peer ?? id : id), by = personOf(folk, key)?.accounts.find((a) => appOf(a.key) === "lark")?.key ?? key;
         // Whoever is covered in private is somebody the user picked, or has written to.
-        out.push({ source: desk.app, chat: t.chat, id: String(m.message_id), at, who: mine ? "" : direct ? t.name : m.sender?.name ?? "", where: t.name, text: m.content, mine, direct, known: !mine && (direct || known.has(key)), ...(!mine && circleOf(main, by) === "work" ? { by } : {}),
+        out.push({ source: desk.app, chat: t.chat, id: String(m.message_id), at, who: mine ? "" : direct ? t.name : m.sender?.name ?? "", where: t.name, text: m.content, mine, direct, ...(mine ? {} : { from: key }), known: !mine && (direct || known.has(key)), ...(!mine && circleOf(main, by) === "work" ? { by } : {}),
           ...(late ? { late: true as const } : {}), ...(mine && (desk.fromHere(t.chat, m) || wroteHere(env, desk.app, m.content)) ? { aside: true as const } : {}) });
       }
     }
@@ -127,31 +123,46 @@ export function mailSource(desk: Pick<Desk, "db">, mail: () => CliRun | null = (
         if (!m || bulk(address, m)) continue;
         const said = text(m.subject ?? row.subject) + "\n" + text(m.body).replace(/^\s*>.*$/gm, ""); // not what an earlier mail said
         if (withholds(said)) continue;
-        out.push({ source: "mail", chat: address, id: text(row.gid), at: Date.parse(text(row.date).replace(" ", "T")), who: nameOf(m.from) || address, where: nameOf(m.from) || address, text: said, mine: false, direct: true, known: known.has(address) || people.has("mail:" + address) });
+        out.push({ source: "mail", chat: address, id: text(row.gid), at: Date.parse(text(row.date).replace(" ", "T")), who: nameOf(m.from) || address, where: nameOf(m.from) || address, text: said, mine: false, direct: true, from: "mail:" + address, known: known.has(address) || people.has("mail:" + address) });
       }
     }
     return read === 0 && boxes.length > 0 ? null : out;
   } };
 }
-/** The addresses that the user has sent a mail to in the last months. Only the headers are looked at. */
-async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
-  const out = new Set<string>(), folder = await sentPath(run, account);
-  if (folder === null) return out;
-  const r = mailJson(await run(["email", "search", "--account-id", account, "--folder", folder, "--since", day(Date.now() - 90 * DAY), "--limit", String(SENT), "--timeout", "30", "--json"]));
-  if (!r.ok || !Array.isArray(r.value.emails)) return out;
-  const shown = await showAll(run, r.value.emails.filter(isObject).map((x) => text(x.gid)).filter(Boolean), 1);
-  const list = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (isObject(x) ? text(x.address) : text(x))).join(",") : text(v));
-  if (shown.ok) for (const m of shown.value.mails.values() as Iterable<Json>) for (const a of (list(m.to) + "," + list(m.cc)).match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? []) out.add(a.toLowerCase());
-  return out;
+/** Whom people pass something on from, found in the same questions. Lark's chats are read for it with the people there (lark/know.ts). */
+export const hearsay = (main: Desk): Along => ({
+  form: HEARD_FORM, schema: HEARD_SCHEMA,
+  rules: (lines, speak) => { const passed = lines.filter((m) => m.source !== "lark").map(lineOf).filter((l) => mayPass(main, l)); return passed.length === 0 ? "" : heardPart(main, passed, speak); },
+  take: (found, at, all) => takeHeard(main, found, (n) => { const m = at(n); return m && m.source !== "lark" ? lineOf(m) : undefined; }, all.map(lineOf)),
+});
+const askWords: Record<Locale, (via: string, name: string, what: string) => string> = {
+  zh: (v, n, t) => "问" + v + "：" + n + "那边「" + t + "」好了没有", en: (v, n, t) => "Ask " + v + " whether " + n + " has done: " + t, ja: (v, n, t) => v + "さんに確認：" + n + "さんの「" + t + "」", es: (v, n, t) => "Preguntar a " + v + " si " + n + " ya hizo: " + t,
+};
+/** What somebody is to do whom the user knows only through others, and the day has come: one to-do, to ask whoever passed it on. Nobody is asked by itself. */
+export function remindHeard(main: Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): void {
+  if (!active(lookTodos(env, now))) return;
+  const due = dueNow(main, now), open = lookTodos(env, now).todos.filter((t) => t.source === "heard" && t.state === "open");
+  const over = open.filter((t) => t.place && heardOne(main.db, t.place.account)?.words.find((w) => w.id === t.place!.id)?.over);
+  if (due.length + over.length === 0) return;
+  changeTodos(env, now, (s) => {
+    for (const { heard: h, word: w, via } of due) {
+      if (now - w.at > 60 * DAY) continue;
+      const t = offer(s, { source: "heard", thread: hash("heard:" + w.id), from: hash(via.key), ask: hash(w.id), who: via.name, where: w.where, what: askWords[s.on!.locale](via.name, h.name, w.text), kind: "do", due: w.due!, at: now, standing: "known", sure: true, place: { id: w.id, account: h.id } }, now);
+      if (t?.held === "wait") delete t.held;
+    }
+    for (const t of s.todos) if (over.some((o) => o.id === t.id)) saidDone(s, t, now + 1, "");
+  });
+  for (const d of due) toldDue(main, d);
 }
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter(), careful: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays, mailDays: () => active(lookTodos(process.env, Date.now())), along: hearsay(main) }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
   while (!main.stopping) {
     try { await lookRound(d, over.signal); } catch { /* the next look */ }
+    try { remindHeard(main, d.env, d.now()); } catch { /* the next look */ }
     await Bun.sleep(20_000);
   }
   over.abort();

@@ -25,10 +25,11 @@ export interface WakeNames {
 
 export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
   const cmd = "shikigami " + n.id, name = n.name[lang], install = n.install[lang], login = n.login[lang], idHint = n.idHint[lang];
-  const p = cmd + ": ";
+  const p = cmd + ": ", whole = ["wechat", "dingtalk", "slack", "telegram", "whatsapp"].includes(n.id), quote = (s: string) => (/^[\w.@-]+$/.test(s) ? s : "'" + s + "'");
   const usage = (to: string, dur: string, sec: string, flags: string) =>
     cmd + " send|reply [--to <" + to + ">] [--for <30m|8h|7d>] [--wide] [--once] -- <" + flags + ">\n" +
-    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">] [--wide] [--once] | unwatch <message_id> | list [--json]\n" +
+    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">] [--wide] [--once] | unwatch <message_id> | list [<message_id>|<chat>|<" + to + ">] [--json]\n" +
+    (whole ? "       " + cmd + " take <chat> [--all] | handoff <chat> --to <" + to + "> [--brief <file>|-] | give-back <chat>\n" : "") +
     "       " + cmd + " start|serve [--interval <" + sec + ">] [--once] | status [--json] | stop | autostart on|off";
   const texts: Record<Locale, WakeText> = {
   zh: {
@@ -55,6 +56,9 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "不再盯 " + id,
     notWatched: (id) => p + id + " 本来就没在盯",
     none: p + "没有在盯的消息",
+    ...(whole ? { said: (who: string, chat: string) => "[" + name + "] " + who + " 在你接手的聊天里说（会话 " + chat + "）：", whole: (chat: string) => "这个聊天整个归你，只回报要紧的事。办完了交还：" + cmd + " give-back " + quote(chat) } : {}),
+    nobody: (what) => p + "没人在盯 " + what,
+    statusWatches: (n, chats) => p + "在盯 " + n + " 条消息，" + chats + " 个聊天。明细：" + cmd + " list",
     replied: (who, origin, chat) => "[" + name + "] " + who + " 回复了你发的" + name + "消息 " + origin + "（会话 " + chat + "）：",
     replyStyle: replyStyle.zh + firstWord.zh,
     replyHint: "回复用：",
@@ -70,6 +74,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "已取消登录自启（正在跑的轮询进程不受影响，停它用 " + cmd + " stop）" : p + "本来就没设登录自启",
     autostartUnsupported: p + "这个平台不支持登录自启",
     statusAutostart: (state) => p + "登录自启：" + (state === "on" ? "开" : state === "stale" ? "失效（指向别处的 ocs，重跑 " + cmd + " autostart on）" : "关"),
+    statusUnclear: (n, which) => p + "有 " + n + " 条消息交给会话时没等到结果，不知道到没到，不会重发：" + which,
     statusWhoFailed: p + "查不了唤醒目标是否在运行（ocs who --json 失败）",
     statusContext: (owner, tokens, _big, start) => p + owner + " 上下文约 " + (tokens / 10000).toFixed(1).replace(/\.0$/, "") + " 万 token" +
       (typeof start === "number" ? "，刚启动时约 " + (start / 10000).toFixed(1).replace(/\.0$/, "") + " 万" : "") + "（每次唤醒都要读一遍）",
@@ -101,6 +106,9 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "no longer watching " + id,
     notWatched: (id) => p + id + " was not being watched",
     none: p + "no watched messages",
+    ...(whole ? { said: (who: string, chat: string) => "[" + n.id + "] " + who + " wrote in the chat you have taken over (chat " + chat + "):", whole: (chat: string) => "This whole chat is yours. Report only what matters. When it is settled: " + cmd + " give-back " + quote(chat) } : {}),
+    nobody: (what) => p + "nobody watches " + what,
+    statusWatches: (n, chats) => p + n + " watched message(s) in " + chats + " chat(s). All of them: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " answered your " + name + " message " + origin + " (chat " + chat + "):",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "Answer with:",
@@ -116,6 +124,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "login autostart removed (a running poller keeps running; " + cmd + " stop stops it)" : p + "login autostart was not set",
     autostartUnsupported: p + "login autostart is not supported on this platform",
     statusAutostart: (state) => p + "start at login: " + (state === "on" ? "on" : state === "stale" ? "stale (points at another ocs install — run " + cmd + " autostart on)" : "off"),
+    statusUnclear: (n, which) => p + n + " message(s) went to a session without an answer in time. Not known whether they arrived; they are not sent again: " + which,
     statusWhoFailed: p + "could not check which wake targets are running (ocs who --json failed)",
     statusContext: (owner, tokens, _big, start) => p + owner + " context ≈ " + Math.round(tokens / 1000) + "k tokens" +
       (typeof start === "number" ? ", " + Math.round(start / 1000) + "k when it started" : "") + " (every wake re-reads it)",
@@ -147,6 +156,9 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + id + " の監視をやめました",
     notWatched: (id) => p + id + " は監視していません",
     none: p + "監視中のメッセージはありません",
+    ...(whole ? { said: (who: string, chat: string) => "[" + n.id + "] 引き継いだチャットで " + who + " さんが書きました（チャット " + chat + "）:", whole: (chat: string) => "このチャットは全体があなたの担当です。重要なことだけ報告してください。終わったら: " + cmd + " give-back " + quote(chat) } : {}),
+    nobody: (what) => p + what + " を監視しているセッションはありません",
+    statusWatches: (n, chats) => p + chats + " チャットの " + n + " 件を監視中。一覧: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " さんが、あなたの " + name + " メッセージ " + origin + " に返信しました（チャット " + chat + "）:",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "返信に使うコマンド:",
@@ -162,6 +174,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "ログイン時の自動起動を解除しました（動作中のプロセスはそのままです。止めるには " + cmd + " stop）" : p + "ログイン時の自動起動は設定されていません",
     autostartUnsupported: p + "この環境ではログイン時の自動起動を使えません",
     statusAutostart: (state) => p + "ログイン時の自動起動: " + (state === "on" ? "オン" : state === "stale" ? "無効（別の場所の ocs を指しています。" + cmd + " autostart on を実行してください）" : "オフ"),
+    statusUnclear: (n, which) => p + "セッションに渡したものの、時間内に応答がなかったメッセージが " + n + " 件あります。届いたかは不明で、再送はしません：" + which,
     statusWhoFailed: p + "通知先のセッションが動いているか確認できませんでした（ocs who --json が失敗）",
     statusContext: (owner, tokens, _big, start) => p + owner + " のコンテキストは約 " + Math.round(tokens / 1000) + "k トークン" +
       (typeof start === "number" ? "、起動時は約 " + Math.round(start / 1000) + "k" : "") + "（起こされるたびに読み直します）",
@@ -193,6 +206,9 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "ya no se vigila " + id,
     notWatched: (id) => p + id + " no se estaba vigilando",
     none: p + "no hay mensajes vigilados",
+    ...(whole ? { said: (who: string, chat: string) => "[" + n.id + "] " + who + " ha escrito en el chat que llevas (chat " + chat + "):", whole: (chat: string) => "Todo este chat es tuyo. Informa solo de lo importante. Cuando esté resuelto: " + cmd + " give-back " + quote(chat) } : {}),
+    nobody: (what) => p + "nadie vigila " + what,
+    statusWatches: (n, chats) => p + n + " mensaje(s) vigilados en " + chats + " chat(s). Todos: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " respondió a tu mensaje de " + name + " " + origin + " (chat " + chat + "):",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "Para responder:",
@@ -208,6 +224,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     autostartOff: (removed) => removed ? p + "ya no arranca al iniciar sesión (el proceso en marcha sigue; se detiene con " + cmd + " stop)" : p + "el arranque al iniciar sesión no estaba activado",
     autostartUnsupported: p + "el arranque al iniciar sesión no está disponible en este sistema",
     statusAutostart: (state) => p + "arranque al iniciar sesión: " + (state === "on" ? "sí" : state === "stale" ? "obsoleto (apunta a otra instalación de ocs; ejecuta " + cmd + " autostart on)" : "no"),
+    statusUnclear: (n, which) => p + n + " mensaje(s) enviados a una sesión sin respuesta a tiempo. No se sabe si llegaron; no se vuelven a enviar: " + which,
     statusWhoFailed: p + "no se pudo comprobar qué sesiones están en marcha (falló ocs who --json)",
     statusContext: (owner, tokens, _big, start) => p + "contexto de " + owner + " ≈ " + Math.round(tokens / 1000) + "k tokens" +
       (typeof start === "number" ? ", " + Math.round(start / 1000) + "k al arrancar" : "") + " (se relee entero cada vez que despierta)",

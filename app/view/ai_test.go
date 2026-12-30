@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +22,7 @@ func TestChooseAI(t *testing.T) {
 	b.alter(func(x *desk.Snapshot) { x.Learning = desk.Learning{} })
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
 	b.settle()
-	b.has("从飞书聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
+	b.has("从聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
 	b.click("Ollama")
 	b.has("qwen3:14b")
 	b.click("开始学习")
@@ -110,6 +109,27 @@ func TestChooseAIForWeChat(t *testing.T) {
 	}
 }
 
+// The small model sorts and finds until the user wants their own for it.
+func TestSmallAI(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
+	b.settle()
+	b.has(b.m.T.AI.Small, b.m.T.AI.SmallSub("Haiku"))
+	b.click(b.m.T.AI.Small)
+	if b.m.snap.Peek().AI.Saves {
+		t.Error("still on")
+	}
+	b.click(b.m.T.AI.Small)
+	if !b.m.snap.Peek().AI.Saves {
+		t.Error("does not come back")
+	}
+	b.alter(func(x *desk.Snapshot) { x.AI.Small = "" })
+	b.settle()
+	if b.tt.HasText(b.m.T.AI.Small) {
+		t.Error("offered without one")
+	}
+}
+
 func TestNoAI(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
@@ -156,6 +176,7 @@ func TestAIShots(t *testing.T) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
 			})
 		}},
+		{"ai-settings-es", "es", pageSettings, false, func(b *bench) {}},
 	} {
 		b := open(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
@@ -172,11 +193,6 @@ func TestAIShots(t *testing.T) {
 			b.tt = ui.NewTester(b.m.Main, 1080, 2900)
 		}
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }

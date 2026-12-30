@@ -31,6 +31,42 @@ export function landed(state: WakeState, keys: readonly string[]): void {
 export function told(state: WakeState, keys: readonly string[]): void {
   if (state.twice !== undefined) state.twice = state.twice.filter((x) => !keys.includes(x));
 }
+/** A wake whose result did not come in time. It is never sent again blindly: it stays noted here until its channel or a late
+ * answer of ocs says that it arrived, and what one answer would settle (`--once`) stays open until then (#400). */
+export interface Unclear { at: number; owner: string; by?: string; /** The watch that the message belongs to. */ watch?: string }
+const UNCLEAR_MS = 7 * 86_400_000, UNCLEAR_KEEP = 200;
+/** ocs did not answer in time. Before landed(), which forgets by what the wake is found. */
+export function unclear(state: WakeState, keys: readonly string[], owner: string, now: number, watch?: string): void {
+  const all = { ...state.unclear, ...Object.fromEntries(keys.map((k) => [k, { ...(state.out?.[k] ?? { at: now, owner }), ...(watch !== undefined ? { watch } : {}) }])) };
+  state.unclear = Object.fromEntries(Object.entries(all).filter(([, x]) => now - x.at < UNCLEAR_MS).slice(-UNCLEAR_KEEP));
+}
+/** One answer has surely reached its session: with `--once` that is all it waited for. */
+export function answered(state: WakeState, id: string | undefined, now: number): void {
+  const sent = id === undefined ? undefined : state.senders?.[id], w = state.watches.find((x) => x.id === id);
+  if (sent?.once === true) sent.over = true;
+  if (w?.once === true) state.watches = state.watches.filter((x) => x !== w);
+  else if (w !== undefined) w.answered = now;
+}
+/** Did they arrive after all? Those that did are over, once. Returns how many. */
+export function settleUnclear(env: NodeJS.ProcessEnv, log: (line: string) => void, platform: ChatPlatform, now: number): number {
+  const open = Object.entries(readState(env, platform).unclear ?? {}), there = open.filter(([, x]) => now - x.at < UNCLEAR_MS && x.by !== undefined && stored(env, platform.id, x.by, x.at) === true).map(([k]) => k);
+  if (there.length === 0 && open.every(([, x]) => now - x.at < UNCLEAR_MS)) return 0;
+  const done = updateState(env, platform, (state) => {
+    const done = there.filter((k) => arrived(state, k, now));
+    for (const [k, x] of Object.entries(state.unclear ?? {})) if (now - x.at >= UNCLEAR_MS) delete state.unclear![k];
+    return done;
+  });
+  for (const k of done) log("wake for " + k + " had no answer in time: it had arrived");
+  return done.length;
+}
+/** false: somebody else has settled it already. */
+export function arrived(state: WakeState, key: string, now: number): boolean {
+  const x = state.unclear?.[key];
+  if (x === undefined) return false;
+  delete state.unclear![key];
+  answered(state, x.watch, now);
+  return true;
+}
 /** Runs a delivery of messages that are in flight. When it fails before ocs was called, they are free for the next round. */
 export async function handing<T>(env: NodeJS.ProcessEnv, platform: ChatPlatform, keys: readonly string[], log: (line: string) => void, work: () => Promise<T>): Promise<T> {
   const out = () => keys.some((k) => readState(env, platform).out?.[k] !== undefined);

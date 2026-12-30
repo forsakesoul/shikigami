@@ -1,10 +1,10 @@
 // Slack's own command line (github.com/slackapi/slack-cli), which signs the user in and makes their app. It is kept in our
 // folder of tools and off the PATH. One version, whose checksums are written down here.
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fetchTool } from "../fetch-tool.ts";
 import { cliRunner } from "../run.ts";
 import type { CliResult } from "../types.ts";
 
@@ -17,7 +17,7 @@ export const PACKAGES: Record<string, { file: string; sha256: string }> = {
   "linux-arm64": { file: "slack_cli_4.17.0_linux_arm64.tar.gz", sha256: "65ebbae420d8fe1ab8dbfb77204a9742453c052f7b110353174b6d0927869505" },
 };
 const MOST_BYTES = 60_000_000;
-export type Lacks = "system" | "download" | "checksum" | "broken";
+export type Lacks = "system" | "download" | /** This version is not offered any more. */ "gone" | "checksum" | "broken";
 export const toolDir = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "tools", "slack-cli-" + VERSION);
 
 export interface InstallDeps { fetch: typeof fetch; platform: string; arch: string; unpack(archive: string, dir: string): boolean }
@@ -27,24 +27,7 @@ export async function official(env: NodeJS.ProcessEnv = process.env, deps: Insta
   const dir = toolDir(env), to = join(dir, "slack"), p = PACKAGES[deps.platform + "-" + deps.arch];
   if (existsSync(to)) return { bin: to };
   if (!p) return { lacks: "system" };
-  let body: Uint8Array;
-  try {
-    const r = await deps.fetch("https://downloads.slack-edge.com/slack-cli/" + p.file, { signal: AbortSignal.timeout(400_000) });
-    if (!r.ok || Number(r.headers.get("content-length") ?? 0) > MOST_BYTES) return { lacks: "download" };
-    body = new Uint8Array(await r.arrayBuffer());
-  } catch { return { lacks: "download" }; }
-  if (createHash("sha256").update(body).digest("hex") !== p.sha256) return { lacks: "checksum" };
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = mkdtempSync(join(dir, "new-"));
-  try {
-    const archive = join(tmp, "package.tar.gz"), out = join(tmp, "out"), bin = join(out, "bin", "slack");
-    mkdirSync(out);
-    writeFileSync(archive, body, { mode: 0o600 });
-    if (!deps.unpack(archive, out) || !existsSync(bin)) return { lacks: "broken" };
-    chmodSync(bin, 0o755);
-    renameSync(bin, to);
-    return { bin: to };
-  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  return fetchTool({ url: "https://downloads.slack-edge.com/slack-cli/" + p.file, sha256: p.sha256, inside: join("bin", "slack"), mostBytes: MOST_BYTES, gone: [403, 404, 410] }, dir, deps);
 }
 
 export type Run = (args: readonly string[], token?: string) => Promise<CliResult>;

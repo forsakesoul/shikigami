@@ -2,9 +2,9 @@
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import type { Step } from "../step.ts";
-import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
+import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
-import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -12,7 +12,7 @@ import { version } from "../../../package.json";
 import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
-import type { Doing } from "../../sessions/history.ts";
+import { projectOf, type Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
@@ -23,49 +23,60 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { agreedRuns, openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
 import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
-import { answerAsking, dropAsking } from "./asked-of-me.ts";
+import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
+import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
+import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
+import { forApp, hasId, unnamed } from "./no-ids.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
-import type { Hit } from "./oncall-menu.ts";
-import { pausable, pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
+import type { Folk, Hit } from "./oncall-menu.ts";
+import { shutOf } from "../shut.ts";
+import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { agent, project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { confirmCommand, noProject, unconfirmed } from "./room.ts";
+import { deskDir } from "./desk.ts";
 import { addressOf, reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, RULES, type Rule } from "./know.ts";
 import { befriend, friendsAgain, friendTrouble } from "./friends.ts";
+import { sweep, unsweep } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { BESIDE, today } from "./free.ts";
 import { larkSetup } from "./lark-setup.ts";
+import { opening, without } from "../../mark.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { Recommended } from "../../recommended.ts";
+import { outcomes, type Outcome } from "../../plugins.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
+import { smallOf } from "../../confined.ts";
 import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, UNNAMED_MS = 10 * 60_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -83,12 +94,15 @@ const rewriteWords: Record<Locale, (card: string) => string> = {
 };
 class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
 
+/** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
+const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
+const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "admit", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -121,16 +135,36 @@ export interface DatesPage {
   /** apps: those that are connected. */
   act(verb: string, id: string, text: string, locale: Locale, apps?: ChatApp[]): ReturnType<Accounts["act"]>;
 }
+/** What the user has to do, found in messages: todos.ts. Handed in like the accounts. */
+export interface TodosPage {
+  view(): object | undefined;
+  act(verb: string, id: string, text: string, locale: Locale): ReturnType<Accounts["act"]>;
+}
+/** By what the matters of a day are put together. */
+export type Split = "project" | "person" | "group";
 /** The daily reports (docs/oncall.md). Handed in like the accounts, and the same for a paired phone. */
 export interface DailyPage {
   /** Which is the last one, so that an app knows when to look again. */
   latest(): object | undefined;
-  /** One day: the last one that has something, unless it says which. */
-  view(day: string, far?: boolean): object;
+  /** One day: the last one that has something, unless it says which. kind and key: only what is of that project, person or group, and the days it has something on. by: how the user wants the matters put together from now on. */
+  view(day: string, far?: boolean, o?: { kind?: string; key?: string; by?: string }): object;
   /** The user says that something in a report is over, or that it is not. False: it is not there. */
   mark(id: string, over: boolean): boolean;
   /** The review of a year, undefined where there is none. */
   year(year: number): object | undefined;
+}
+/** What can be looked up again, and what belongs together (docs/memory.md). Handed in like the accounts, and never for a paired phone. */
+export interface MemoryPage {
+  /** Matters, newest first; with a key those of that person. */
+  view(who: string): object;
+  one(id: string): object | undefined;
+  find(query: string): object;
+  /** A sentence from what was found. It asks an AI, so only when the user asks for it. */
+  answer(query: string, locale: Locale, signal: AbortSignal): Promise<object>;
+  title(id: string): string | undefined;
+  rename(id: string, name: string): boolean;
+  unlink(id: string, kind: string, ref: string): boolean;
+  forget(id: string): boolean;
 }
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
@@ -183,17 +217,23 @@ export interface Deps {
   accounts?: Accounts;
   /** What waits in WeCom, for the page of it. */
   wecom?: Accounts;
+  /** The front desk of groups: oncall-front.ts. */
+  front?: Accounts;
   round?: MailRound;
   dates?: DatesPage;
+  todos?: TodosPage;
   /** Where every chat app stands; asks their programs. */
   apps?: () => Promise<Standings>;
   daily?: DailyPage;
+  memory?: MemoryPage;
   /** Not where something is only tried out. */
   tools?: Toolbox;
   /** The AIs on this computer. */
   ais?: () => FoundAi[];
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
+  /** What became of plugin runs: src/plugins.ts. */
+  outcomes?: (ids: string[]) => Outcome[];
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -221,7 +261,7 @@ export class AppSession {
   /** Set for an app that shows notifications, on this Mac. */
   notices?: Notices;
 
-  constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now()); }
+  constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now(), (key) => this.met.get(key)); }
 
   /** The desks of chat apps that are set up. */
   private get desks(): Desk[] { return [this.desk, ...this.desk.others].filter((d) => d.plan()); }
@@ -300,6 +340,8 @@ export class AppSession {
     if (app !== "lark") await this.lead(app);
     const state = this.standing.find((s) => s.app === app)?.state;
     this.unlinked = "";
+    // The step before this told it, with a tick to give.
+    if (app === "wechat" && state === "missing") this.desk.set(WECHAT_NEWS, this.deps.now());
     if (app === "lark" && !this.desk.plan()) {
       if (state === "missing" || state === "signin") { if ((await this.setUpLark()) === null) throw new Refused("failed"); }
       else try { await this.desk.configure(); } catch (error) { this.unlinked = error instanceof Error ? error.message.slice(0, 200) : ""; this.changed(); throw new Refused("failed", this.unlinked); }
@@ -318,6 +360,19 @@ export class AppSession {
     return d;
   }
 
+  /** The app is in front, or its panel is open. One from before this never says so, and counts as in front. */
+  front = true;
+  private beatAt = 0;
+  private beatFor = "";
+  /** Every PUSH_MS: whether the app gets a new snapshot. Mostly nothing changed, and to find that out is all the work: so not every time, and seldom while nobody looks. A new request, a fault or a pause goes out at once. */
+  beat(): void {
+    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("") + this.desks.map((d) => answersNow(d, now)).join();
+    if (this.front) wantWaiting(this.desk, now);
+    if (what === this.beatFor && now >= this.beatAt && now - this.beatAt < (this.front ? FRONT_MS : BEHIND_MS)) return;
+    this.beatAt = now;
+    this.beatFor = what;
+    this.changed();
+  }
   /** Answers one line. Never throws. */
   async handle(line: string): Promise<object> {
     let id: unknown = null;
@@ -330,6 +385,7 @@ export class AppSession {
         case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
+        case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
         case "act": {
           const got = await this.act(m.act);
           return got === undefined ? { id, ok: {} } : "question" in got ? { id, ask: got } : { id, ok: got };
@@ -337,10 +393,19 @@ export class AppSession {
         case "sessions": return { id, ok: await this.past(text(m.query), m.all === true) };
         case "daily":
           if (!this.deps.daily) throw new Refused("unknown");
-          return { id, ok: this.deps.daily.view(text(m.day, 10), !this.withPeople) };
+          return { id, ok: this.deps.daily.view(text(m.day, 10), !this.withPeople, { kind: text(m.kind, 10), key: text(m.key, 200), by: text(m.by, 10) }) };
         case "year": {
           const got = this.deps.daily?.year(Number(m.year));
           if (!got) throw new Refused("unknown");
+          return { id, ok: got };
+        }
+        case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
+        case "memory": {
+          const memory = this.deps.memory;
+          if (!memory || !this.withPeople) throw new Refused("unknown");
+          if (m.answer === true) { this.asking?.abort(); this.asking = new AbortController(); return { id, ok: await memory.answer(text(m.query), this.locale ?? localeOf(this.desk.get("locale")), this.asking.signal) }; }
+          const got = typeof m.matter === "string" ? memory.one(text(m.matter)) : text(m.query).trim() !== "" ? memory.find(text(m.query)) : memory.view(text(m.who));
+          if (!got) throw new Refused("gone");
           return { id, ok: got };
         }
         case "phones":
@@ -349,6 +414,7 @@ export class AppSession {
           await this.phones.told(m.now);
           return { id, ok: {} };
         case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
+        case "front": { const was = this.front; this.front = m.on !== false; if (this.front && !was) this.changed(); return { id, ok: {} }; }
         case "confirm": await this.confirm(m.question); return { id, ok: {} };
         default: throw new Refused("unknown");
       }
@@ -401,10 +467,28 @@ export class AppSession {
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
   private withPeople = false;
+  /** What one snapshot has read already. Nothing changes while it is made, and to look a chat up in all of it anew for every name took most of the time. */
+  private read?: { status: Map<Desk, ReturnType<Desk["status"]>>; rooms: Map<Desk, ReturnType<Desk["rooms"]>>; wake?: ReturnType<typeof readState>; tabs?: Tabs };
+  private statusOf(d: Desk): ReturnType<Desk["status"]> {
+    const had = this.read?.status.get(d);
+    if (had) return had;
+    const s = d.status();
+    this.read?.status.set(d, s);
+    return s;
+  }
+  private roomsOf(d: Desk): ReturnType<Desk["rooms"]> {
+    const had = this.read?.rooms.get(d);
+    if (had) return had;
+    const r = d.rooms();
+    this.read?.rooms.set(d, r);
+    return r;
+  }
+  private wake(): ReturnType<typeof readState> { return this.read ? (this.read.wake ??= readState()) : readState(); }
+  private tabs(): Tabs { return this.read ? (this.read.tabs ??= this.deps.tabs()) : this.deps.tabs(); }
   private known(): Contact[] { return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...(this.deps.accounts?.fans?.() ?? [])]; }
   /** Which session is at which chat, and with whom. No messages and no words from them. */
   private web() {
-    const now = this.deps.now(), state = readState(), tabs = this.deps.tabs(), members = this.desk.party?.members() ?? [];
+    const now = this.deps.now(), state = this.wake(), tabs = this.tabs(), members = this.desk.party?.members() ?? [];
     const live = (owner: string) => this.live.find((l) => l.keys.includes(owner.toLowerCase())), idOf = (owner: string) => live(owner)?.id ?? owner;
     const contacts = this.known(), matters = new Map<string, { chat: string; name: string; group: boolean; session: string; kind: "follows" | "waits" | "topic"; last: number; who?: string }>();
     const put = (chat: string, owner: string, kind: "follows" | "waits" | "topic", last: number, group: boolean, title = "", peer?: string) => {
@@ -426,7 +510,7 @@ export class AppSession {
       matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
   }
   /** The other person of a direct Lark chat, as far as it is known here. */
-  private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? readState().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
+  private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? this.wake().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
   private whoIn(d: Desk, chat: string): string | undefined {
     if (d === this.desk) return this.peerOf(chat);
     const peer = this.target(d, chat)?.peer;
@@ -502,13 +586,23 @@ export class AppSession {
         if (kind === "chats" && !this.desks.some((d) => this.target(d, id) || this.member(d, id))) throw new Refused("gone");
         return { undo: p.mark(kind, id, to === "" ? null : to === "on").undo };
       }
+      if (verb === "pp-drop") return { undo: p.drop(id).undo };
       const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
       const not = verb === "pp-settle" ? text(a.text, 20_000).split(",").filter(Boolean).slice(0, 200) : [];
       if (ids.length + not.length === 0) throw new Refused("gone");
-      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-heard" ? p.heard(id, text(a.tag), other) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
       return { undo: done.undo };
     } finally { this.done(); }
   }
+  /** What the user changes on the page of memory. Forgetting asks first, as it cannot be taken back. */
+  private remembered(verb: string, id: string, kind: string, words: string): Asked | undefined {
+    const memory = this.deps.memory, title = memory?.title(id);
+    if (!memory || title === undefined) throw new Refused("gone");
+    if (verb === "mm-forget") return this.wonder(title, "", async () => { await this.allowed(); if (!memory.forget(id)) throw new Refused("gone"); this.changed(); });
+    if (!(verb === "mm-name" ? memory.rename(id, words) : memory.unlink(id, kind, words))) throw new Refused("gone");
+    return undefined;
+  }
+  private asking?: AbortController;
   private act(raw: unknown): Promise<Asked | { app: string; tty: string } | object | undefined> {
     const a = (raw ?? {}) as Record<string, unknown>;
     const verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
@@ -521,6 +615,7 @@ export class AppSession {
     if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
+    if (verb === "td-open") return this.allowed().then(() => this.todo(verb, wish.id, ""));
     // The switches do not wait for a tool that is looked at.
     if (verb.startsWith("tl-")) return this.allowed().then(() => this.tool(verb, wish.id, text(a.text, 100)));
     return this.inTurn(async () => {
@@ -536,11 +631,16 @@ export class AppSession {
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
+      if (verb.startsWith("wt-")) return this.onWait(verb, this.on(wish.app, wish.id), wish.id, text(a.text, 2_000).trim());
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
+      if (verb === "tr-open") return this.confirmFolder();
+      if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
+      if (verb === "ai-small") return this.saveUp(text(a.text));
       if (verb === "ai-login") return this.signInToAi(wish.id);
       if (verb.startsWith("rc-")) {
         if (!this.deps.extras || !this.withPeople) throw new Refused("unknown");
@@ -552,14 +652,21 @@ export class AppSession {
       }
       if (verb === "vo-set" || verb === "vo-off") return this.useVoice(verb === "vo-set" ? wish.id : null);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
+      if (verb === "all-stop") { sweep(this.desk, false); this.done(); return undefined; }
+      if (verb === "all-learn" || verb === "all-forget") {
+        if (verb === "all-learn" && !this.desk.others.some((d) => d.app === "wechat")) throw new Refused("gone");
+        return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") unsweep(this.desk); else sweep(this.desk, true, this.deps.now()); this.changed(); });
+      }
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
       if (verb.startsWith("ho-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(await handoverAct(this.desk, verb, wish.id, text(a.text, 3_000), this.deps.now)); }
-      if (verb === "leave-set" || verb.startsWith("lv-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(leaveAct(this.desk, verb, wish.id, text(a.text, 8_000), this.known(), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now)); }
+      if (verb === "leave-set" || verb.startsWith("lv-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(leaveAct(this.desk, verb, wish.id, text(a.text, 8_000), [...this.named, ...this.known()], this.locale ?? localeOf(this.desk.get("locale")), this.deps.now)); }
       if (verb.startsWith("dt-")) return this.date(verb, wish.id, text(a.text, 1_000));
+      if (verb.startsWith("td-")) return this.todo(verb, wish.id, text(a.text, 16));
       if (verb.startsWith("dy-")) return this.account(this.deps.accounts, verb, wish.id, text(a.text, 1_000));
+      if (verb.startsWith("fd-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.front, verb, wish.id, text(a.text, 4_000));
       if (verb.startsWith("wc-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.wecom, verb, wish.id, "");
       if (verb === "mailstart") {
         if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
@@ -602,9 +709,11 @@ export class AppSession {
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
-  private voices?: { at: number; found: Pick<Candidate, "id" | "name" | "path">[] };
+  private voices?: { at: number; key: string; found: Pick<Candidate, "id" | "name" | "path">[] };
   private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
-    if (fresh || !this.voices || this.deps.now() - this.voices.at >= 30_000) this.voices = { at: this.deps.now(), found: voiceCandidates(process.env).map(({ id, name, path }) => ({ id, name, path })) };
+    // To read them all takes a while. One that is added or removed changes the folder.
+    const key = skillsStamp(process.env);
+    if (fresh || this.voices?.key !== key || this.deps.now() - this.voices.at >= 5 * 60_000) this.voices = { at: this.deps.now(), key, found: voiceCandidates(process.env).map(({ id, name, path }) => ({ id, name, path })) };
     return this.voices.found;
   }
   /** The chosen file is read again only when it changed. */
@@ -633,7 +742,16 @@ export class AppSession {
   private ai() {
     if (!this.ais) return undefined;
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais);
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais };
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small: on ? smallOf(on.id, process.env)?.name ?? "" : "", saves: had?.full !== true };
+  }
+  /** Whether the small model sorts and finds, or the user's own does that too. */
+  private saveUp(to: string): undefined {
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais ?? []);
+    if (to !== "on" && to !== "off") throw new Refused("unknown");
+    if (!on) throw new Refused("gone");
+    chooseAi(process.env, on, had?.by ?? "first", to === "off");
+    this.changed();
+    return undefined;
   }
   /** The user names the AI. What rested because of the other one goes on. */
   private async useAi(id: string, model: string): Promise<undefined> {
@@ -686,7 +804,9 @@ export class AppSession {
       this.done();
       return undefined;
     }
-    const to = n.opened(id), other = to.chat ?? to.session;
+    const to = n.opened(id);
+    if (to.block !== undefined) { await jump({ kind: "pane", block: to.block }, async () => null, this.deps.run); return {}; }
+    const other = to.chat ?? to.session;
     if (other === undefined) return { page: to.page ?? "home", ...(to.ask ? { ask: to.ask } : {}) };
     try { await this.open({ do: to.chat ? "chat" : "session", id: other, app: to.app ?? "lark", tag: "", rule: "", person: "" }); return {}; }
     catch { return { page: to.chat ? "chats" : "home" }; } // the page that has it, at least
@@ -699,6 +819,21 @@ export class AppSession {
       face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpg)$/.test(f) ? f : undefined; },
       locale: () => this.locale ?? localeOf(this.desk.get("locale")),
     });
+  }
+  /** The day of these people beside each other. Without any: of those the user chose, or else of those they talk to most at work and whose calendar tells something. */
+  private async calendars(ids: unknown, keep: boolean) {
+    if (!this.withPeople) throw new Refused("unknown");
+    const l = this.lang(), now = this.deps.now(), all = peopleView(this.desk, this.known(), now, this.locale).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
+    const calendar = (k: string) => ["lark", "dingtalk", "slack"].includes(appOf(k)), of = (x: string) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x));
+    const asked = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, BESIDE) : [];
+    if (keep) { await this.allowed(); this.desk.set("freeWith", asked); }
+    const chosen = asked.length > 0 || keep ? asked : this.desk.get<string[] | null>("freeWith") ?? undefined;
+    const list = chosen ? chosen.flatMap((x) => of(x) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
+    const me = this.desk.plan()?.owner as string | undefined, beside = !Array.isArray(ids) || ids.length === 0 || keep;
+    const people = await Promise.all([...(beside && me ? [{ id: "me", name: "", key: me }] : []), ...list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key }))]
+      .map(async ({ key, ...p }) => ({ ...p, ...(await today(this.desk, key, p.name, l, now)) })));
+    // Many keep no calendar. Nobody asked for those, so they take no place.
+    return { people: chosen ? people : people.filter((p) => p.id === "me" || (p.state !== "blank" && p.state !== "unseen")).slice(0, BESIDE + 1) };
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
 
@@ -780,6 +915,8 @@ export class AppSession {
       })),
     };
   }
+  /** With the sessions that could repair what the desk passes on. */
+  private fronted(): object | undefined { const x = this.deps.front?.view(); return x && { ...x, sessions: this.live.map((l) => ({ id: l.id, name: l.name })) }; }
   private async account(work: Accounts | undefined, verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!work) throw new Refused("unknown");
     return this.settle(await work.act(verb, id, words, () => this.changed()));
@@ -792,11 +929,15 @@ export class AppSession {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
     const alone = verb === "ml-work" && !this.deps.hasRex();
     if (alone && this.offersRex()) throw new Refused("rex", "Rex is not installed");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, cwd) => (await this.deps.sessions().start(randomUUID(), title, workCommand(prompt), cwd)) !== null } : {}) }));
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, dir) => { const { command, cwd } = workCommand(prompt, dir, this.lang()); return (await this.deps.sessions().start(randomUUID(), title, command, cwd)) !== null; } } : {}) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
     return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale")), this.desks.filter((d) => d.plan()).map((d) => d.app)));
+  }
+  private async todo(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
+    if (!this.deps.todos || !this.withPeople) throw new Refused("unknown");
+    return this.settle(await this.deps.todos.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale"))));
   }
   /** What came of a button: done, or a question first. */
   private settle(got: Awaited<ReturnType<Accounts["act"]>>): Asked | undefined {
@@ -837,9 +978,9 @@ export class AppSession {
   private async past(query: string, all: boolean) {
     const s = this.deps.sessions();
     s.refresh();
-    const { items, hidden, reading } = await s.list(query, all);
+    const { items, hidden, more, reading, old } = await s.list(query, all, LISTED);
     const put = readPuts(process.env);
-    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more: Math.max(0, items.length - LISTED), items: items.slice(0, LISTED).map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
+    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more, ...(old ? { old } : {}), items: items.map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
       pinned: p.pinned, missing: p.missing, ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
   }
 
@@ -848,11 +989,11 @@ export class AppSession {
   /** A chat by its ID: covered, paused, turned off, seen lately, or shown by find(). */
   private target(d: Desk, chat: string): Target | undefined {
     const p = d.plan();
-    return p?.exceptions?.[chat] ?? p?.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target
+    return p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.roomsOf(d).find((r) => r.target.chat === chat)?.target
       ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
   }
-  private member(d: Desk, chat: string) { const x = d.status().coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
-  private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || chat; }
+  private member(d: Desk, chat: string) { const x = this.statusOf(d).coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
+  private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || (d === this.desk ? chat : unnamed(d.app, (this.target(d, chat) ?? this.member(d, chat))?.scope !== "person", this.lang())); }
 
   /** What a wish means for the desks. */
   private parts(w: Wish): { parts: Part[]; name?: string; detail?: string } {
@@ -860,8 +1001,8 @@ export class AppSession {
     const lark = this.desk;
     if (!lark.isSetUp()) throw new Refused("gone", "On-call is not set up");
     // The rest is about people and messages in Lark.
-    if (!lark.plan() && ((["trustall", "distrustall", "learn", "readnow"] as Verb[]).includes(w.do) || (w.do === "delegate" && this.decider(w.id).desk === lark))) throw new Refused("gone", "Lark is not connected");
-    if (all.length === 0 && (["pause", "resume", "trial", "live"] as Verb[]).includes(w.do)) throw new Refused("gone", "No chat app is connected");
+    if (!lark.plan() && ((["trustall", "distrustall"] as Verb[]).includes(w.do) || (w.do === "delegate" && this.decider(w.id).desk === lark))) throw new Refused("gone", "Lark is not connected");
+    if (all.length === 0 && (["pause", "resume", "trial", "live", "learn", "readnow"] as Verb[]).includes(w.do)) throw new Refused("gone", "No chat app is connected");
     const each = (act: Act, which: (d: Desk) => boolean) => ({ parts: all.filter(which).map((desk) => ({ desk, act: { ...act } as Act })) });
     const paused = (d: Desk) => !!d.get<Paused | null>("paused");
     switch (w.do) {
@@ -927,22 +1068,16 @@ export class AppSession {
     if (!target && !member) throw new Refused("gone");
     const name = this.nameOf(desk, chat);
     const one = (act: Act) => ({ parts: [{ desk, act }], name });
+    // An app on a phone may still say "off".
+    if (w.do === "hold" || w.do === "off") return one({ do: "hold", target: target ?? { chat, name, scope: member!.scope === "person" ? "person" : "group", since: 0 } });
+    if (w.do === "admit") return one({ do: "admit", chat });
     if (member) {
-      const leave: Act = { do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" };
-      // Nothing to pause: the session only waits for an answer there. It stops waiting.
-      if (!member.party && (w.do === "hold" || w.do === "off")) return one(leave);
       switch (w.do) {
-        case "cover": return one({ do: "unmute", chat, name });
-        case "hold": return one({ do: "mute", chat, name });
-        case "leave": return one(leave);
+        case "cover": return one({ do: "admit", chat });
+        case "leave": return one({ do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" });
         case "review": case "direct": return one({ do: "review", chat, on: w.do === "review" });
       }
-    } else if (target) {
-      switch (w.do) {
-        case "cover": return one({ do: "start", target });
-        case "hold": case "off": return one({ do: w.do, target });
-      }
-    }
+    } else if (target && w.do === "cover") return one({ do: "start", target });
     throw new Refused("gone");
   }
 
@@ -1009,12 +1144,28 @@ export class AppSession {
   /** In a tab of Rex, else in Terminal, which every Mac has (#233). */
   private async signIn(): Promise<string | null> {
     const login = ["lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
-    if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", "--", ...login)) !== null) {
+    return this.inTab("lark-login.command", login);
+  }
+  private async inTab(file: string, command: string[], dir?: string): Promise<string | null> {
+    if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", ...(dir ? ["--cwd", dir] : []), "--", ...command)) !== null) {
       await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
       return "";
     }
     const quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-    return this.inTerminal("lark-login.command", "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + login.join(" ") + "\n");
+    return this.inTerminal(file, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\n" + (dir ? "cd " + quoted(dir) + "\n" : "") + "exec " + command.join(" ") + "\n");
+  }
+  /** Whether a folder is still to be confirmed: "needed" when it is the one in which the next session for a chat would start. */
+  private folder(): "needed" | "open" | undefined {
+    const dir = project(this.desk), next = unconfirmed(dir);
+    return next === undefined || agent() !== "claude" ? undefined : next === dir || noProject(dir) ? "needed" : "open";
+  }
+  /** Claude Code asks there, the user answers, and the tab closes by itself. */
+  private async confirmFolder(): Promise<undefined> {
+    const dir = unconfirmed(project(this.desk));
+    if (dir === undefined) throw new Refused("gone");
+    if (dir === deskDir(process.env)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if ((await this.inTab("confirm-folder.command", confirmCommand, dir)) === null) throw new Refused("failed");
+    return undefined;
   }
   /** Terminal opens a file of this kind without asking to control it. */
   private inTerminal(name: string, script: string): Promise<string | null> {
@@ -1032,6 +1183,34 @@ export class AppSession {
     const got = await Promise.allSettled(all.map((d) => this.findIn(d, scope, query))), found = got.flatMap((g) => (g.status === "fulfilled" ? [g.value] : []));
     if (found.length === 0) throw (got[0] as PromiseRejectedResult).reason;
     return Array.from({ length: SHOWN }, (_, i) => found.flatMap((f) => f[i] ?? [])).flat().slice(0, SHOWN);
+  }
+  /** Everybody whom an app named here, by key: their names are the app's, whatever the page sends. */
+  private met = new Map<string, string>();
+  private get named() { return [...this.met].map(([key, name]) => ({ key, name })); }
+  private asked = new Map<string, { at: number; got: Promise<Folk[]> }>();
+  /** People by name in one app, also those the user never wrote with. `in`: where it looked; "" where the app is not
+   * connected, "failed" where it gave no answer now. Neither is an error: whoever is known can still be chosen. */
+  async folk(app: Desk["app"], query: string) {
+    if (!this.withPeople) throw new Refused("unknown");
+    const q = query.trim().slice(0, 50), desks = this.desks.filter((d) => d.app === app), now = this.deps.now();
+    if (desks.length === 0) return { items: [], in: "" };
+    if (q === "") return { items: [], in: desks[0]!.book() };
+    for (const [k, x] of this.asked) if (now - x.at > FOUND_MS) this.asked.delete(k);
+    const all = await Promise.allSettled(desks.map((d) => {
+      const k = d.ref + " " + q.toLowerCase(), had = this.asked.get(k);
+      if (had) return had.got;
+      const got = d.whois(q);
+      this.asked.set(k, { at: now, got });
+      got.catch(() => this.asked.delete(k));
+      return got;
+    }));
+    const items = all.flatMap((r, i) => (r.status === "fulfilled" ? r.value.filter((f) => f.peer !== desks[i]!.plan().owner) : []));
+    if (all.every((r) => r.status === "rejected")) return { items: [], in: "failed" };
+    const gone = app === "lark" ? leftIn(this.desk.db) : new Map(), last = (f: Folk) => Number(gone.has(f.peer));
+    const out = items.sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((f) => ({ key: keyOf(app, f.peer), name: f.name, app, ...(f.team ? { team: f.team } : {}), ...(f.match ? { match: f.match } : {}), ...(f.chat === "" ? { never: true } : {}) }));
+    for (const x of out) { this.met.delete(x.key); this.met.set(x.key, x.name); }
+    for (const k of [...this.met.keys()].slice(0, -1_000)) this.met.delete(k);
+    return { items: out, in: desks[0]!.book() };
   }
   private async findIn(d: Desk, scope: Target["scope"], query: string) {
     const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
@@ -1102,15 +1281,17 @@ export class AppSession {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
     return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
+  /** Everything that goes to the app, without the ids of programs where somebody reads it. */
+  shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }
   /** What the user knows a session by: the title that the page of sessions has too. */
   private sessionName(owner: string): string { return this.doing(owner)?.title || this.sessionCode(owner); }
   private sessionCode(owner: string): string {
-    return this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.name ?? this.deps.tabs()[owner]?.name ?? owner;
+    return this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.name ?? this.tabs()[owner]?.name ?? owner;
   }
   private fault(): string {
     if (!this.desk.isSetUp()) return "setup";
     // Without Lark there is no sign-in that could be the reason.
-    return this.away() ? "stopped" : this.desk.status().online ? "" : !this.desk.plan() || this.hung() || this.desk.standsStill() ? "stopped" : "lark";
+    return this.away() ? "stopped" : this.desk.isOnline() ? "" : !this.desk.plan() || this.hung() || this.desk.standsStill() ? "stopped" : "lark";
   }
   /** The service itself does not run. */
   private away(): boolean { return this.deps.now() - (this.desk.get<number>("heartbeat") ?? 0) > 60_000; }
@@ -1118,29 +1299,32 @@ export class AppSession {
   private hung(): boolean { return hangs(process.env, this.deps.now()); }
 
   private chats(d: Desk, tabs: Tabs) {
-    const s = d.status(), v = s.coverage, p = d.plan(), rooms = new Map(d.rooms().map((r) => [r.target.chat, r])), held = new Set(pausedChats(d));
+    const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), shut = new Set(shutOf(p).map((t) => t.chat));
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
     const out = new Map<string, object>(), marks = shownMarks()?.chats ?? {};
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
       const r = rooms.get(chat), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
       if (!x.party && x.by === undefined) continue;
       const owner = x.owner ?? x.by ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
       const closed = tab?.gone === true && live === undefined;
-      const state = x.priority === "manual" && !stopped.has(x.chat) ? (p.excluded.includes(x.chat) ? "held" : "yours") : closed ? "stuck" : "covered";
-      put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
+      const state = x.priority === "manual" && !stopped.has(x.chat) ? (shut.has(x.chat) ? "held" : p.excluded.includes(x.chat) ? "off" : "yours") : closed ? "stuck" : "covered";
+      const title = this.doing(owner)?.title ?? "", dir = tab?.start?.cwd;
+      // A phone gets no title, which may be what the user typed.
+      const by = title !== "" && !hasId(title) ? title : live?.project || (dir ? projectOf(dir).name : "");
+      put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, ...(by ? { sessionName: by } : {}), review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
     }
     for (const x of [...v.people, ...v.groups]) put(x.chat, x.name, x.scope, rooms.get(x.chat)?.status === "unread" ? "stuck" : "covered");
     for (const x of v.review) put(x.chat, x.name, x.scope, "stuck");
     // "Pause everything" remembers them; they go on together.
     for (const t of Object.values(paused?.targets ?? {})) if (!p.excluded.includes(t.chat)) put(t.chat, t.name, t.scope, "covered");
     for (const x of v.manual) {
-      const state = rooms.get(x.chat)?.status === "handoff" ? "yours" : held.has(x.chat) ? "held" : "off";
-      put(x.chat, x.name, x.scope, state, state === "yours" ? { until: clockMinute(d.restsUntil(x.chat)) } : state === "held" ? { waiting: d.unanswered(x.chat) } : {});
+      const state = rooms.get(x.chat)?.status === "handoff" ? "yours" : shut.has(x.chat) ? "held" : "off";
+      put(x.chat, x.name, x.scope, state, state === "yours" ? { until: clockMinute(d.restsUntil(x.chat)) } : {});
     }
     return [...out.values()];
   }
@@ -1166,9 +1350,9 @@ export class AppSession {
         out.set(id, { ...old, ...more });
       };
       const p = d.plan();
-      for (const x of [...Object.values(p.targets), ...Object.values(p.exceptions ?? {}), ...Object.values(d.get<Paused | null>("paused")?.targets ?? {}), ...d.rooms().map((r) => r.target)])
+      for (const x of [...Object.values(p.targets), ...Object.values(p.exceptions ?? {}), ...Object.values(d.get<Paused | null>("paused")?.targets ?? {}), ...this.roomsOf(d).map((r) => r.target)])
         if (x.scope === "person" && x.peer) put(x.peer, x.name, { trusted: d.trustOf(x.chat).on });
-      if (d === this.desk) for (const x of d.status().know?.tags.people ?? []) put(x.who, x.name, { tags: x.tags });
+      if (d === this.desk) for (const x of this.statusOf(d).know?.tags.people ?? []) put(x.who, x.name, { tags: x.tags });
       for (const [id, x] of [...Object.entries(t.people), ...Object.entries(t.except ?? {})]) if (!this.target(d, id) && !this.member(d, id) && !out.has(id)) put(id, x.name);
     }
     // Who left the company comes last.
@@ -1176,11 +1360,34 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
+  /** How long a message can be taken back. */
+  undoMs = UNDO_MS;
+  /** What the user does with a chat that waits for them. */
+  private onWait(verb: Verb, d: Desk, chat: string, said: string): undefined {
+    const now = this.deps.now();
+    if (verb === "wt-send") {
+      if (said === "") throw new Refused("unknown");
+      const id = pressAnswer(d, chat, said, now);
+      if (id === undefined) throw new Refused("gone");
+      // In this process on purpose: once the app is closed, nothing goes out.
+      setTimeout(() => { if (goAnswer(d, chat, id, this.deps.now())) this.changed(); }, this.undoMs);
+    } else if (!(verb === "wt-write" ? askAnswer(d, chat, now) : verb === "wt-undo" ? undoAnswer(d, chat, now) : dropWaiting(d, chat))) throw new Refused("gone");
+    if (verb === "wt-drop") dropAnswer(d, chat, now);
+    this.changed();
+  }
+  private waiting(tagged: readonly { who: string; tags: readonly { text: string }[] }[]) {
+    const tags = new Map(tagged.map((x) => [x.who, x.tags.map((t) => t.text)]));
+    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(shutFor(this.on(w.app, w.id), w.id) ? { shut: true } : w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
+  }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     const page = this.withPeople ? leavePage(this.desk, this.deps.now()) : {};
     if (x && !this.withPeople && "plan" in x) delete (x as { plan?: unknown }).plan; // who they are is for this Mac only
-    return x ? { ...page, leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
+    return x ? { ...page, leave: { ...x, ...(this.withPeople && x.on ? this.opens() : {}), decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
+  }
+  /** How what is sent now begins, "-" for no mark, and for how many people and chats the user wants none. */
+  private opens(): { opens?: string; plain?: number } {
+    try { return { opens: opening(this.locale ?? localeOf(this.desk.get("locale"))) || "-", plain: without() }; } catch { return {}; }
   }
   /** The desks that can have people who decide: Lark's, and those of the other apps that are connected. */
   private deciders(): Desk[] { return [this.desk, ...this.desk.others.filter((d) => d.plan())]; }
@@ -1192,10 +1399,14 @@ export class AppSession {
   }
   private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
+    this.read = { status: new Map(), rooms: new Map() };
+    try { return this.snapshot(); } finally { this.read = undefined; }
+  }
+  private snapshot() {
     const lark = this.desk, fault = this.fault();
     if (fault === "setup") return { version, fault };
-    const s = lark.status(), tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), h = s.health as { observedMinutes: number; healthyMinutes: number };
-    const busy = this.desks.filter((d) => d.status().coverage.mode !== "standby"), k = s.know;
+    const s = this.statusOf(lark), tabs = this.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), h = s.health as { observedMinutes: number; healthyMinutes: number };
+    const busy = this.desks.filter((d) => this.statusOf(d).coverage.mode !== "standby"), k = s.know;
     const rules = k?.tags.rules.map((r) => ({ tag: r.tag, people: r.n, rule: r.rule })) ?? [], listed = new Set(rules.map((r) => r.tag.toLowerCase()));
     for (const [tag, rule] of Object.entries(lark.get<Record<string, Rule> | null>(RULES) ?? {})) if (!listed.has(tag)) rules.push({ tag, people: 0, rule });
     const checked = lark.get<number>("lastPoll") ?? 0, marks = this.withPeople ? shownMarks() : undefined;
@@ -1206,15 +1417,18 @@ export class AppSession {
       paused: (lark.plan() ? [lark] : this.desks).some((d) => !!d.get<Paused | null>("paused")) && !busy.some((d) => d !== lark),
       all: s.coverage.mode === "all" || lark.get<Paused | null>("paused")?.all === true,
       ...(this.desks.some((d) => d.label) ? { accounts: this.desks.filter((d) => d.label && this.shows(d)).map((d) => ({ app: d.app, id: d.acct, name: d.label, all: d.plan().allSince > 0 || d.get<Paused | null>("paused")?.all === true })) } : {}),
+      ...(this.withPeople && wechat !== undefined && !this.desk.get(WECHAT_NEWS) ? { weChatNews: true } : {}),
+      ...(this.withPeople && this.folder() ? { folder: this.folder() } : {}),
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
-        ...(a.message_for ? { to: a.message_for.title ?? this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}),
+        ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
+      ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
-      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),
+      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
@@ -1243,8 +1457,21 @@ export class AppSession {
   }
   /** Names cost a request to Lark each. */
   async lookAtNames(): Promise<void> {
-    if (!this.desk.plan()) return;
-    for (const x of (await this.desk.details(this.desk.status())).coverage.separate) if (x.name) this.names.set(x.chat, x.name);
+    if (this.desk.plan()) for (const x of (await this.desk.details(this.desk.status())).coverage.separate) if (x.name) this.names.set(x.chat, x.name);
+    for (const d of this.desks) if (d !== this.desk) await this.lookBeside(d).catch(() => {});
+  }
+  private besideAt = new Map<string, number>();
+  /** In the other apps a chat that only a session follows has no name yet. */
+  private async lookBeside(d: Desk): Promise<void> {
+    const now = this.deps.now(), bare = d.status().coverage.separate.filter((x) => !x.name && !this.names.has(x.chat) && now - (this.besideAt.get(x.chat) ?? 0) >= UNNAMED_MS);
+    for (const x of bare) this.besideAt.set(x.chat, now);
+    for (const scope of ["group", "person"] as const) {
+      const of = bare.filter((x) => (x.scope === "person") === (scope === "person"));
+      if (of.length === 0) continue;
+      // WeChat finds one by its id, without the account before it; its list of people would read each chat.
+      const found = d.app === "wechat" ? (await Promise.all(of.map((x) => d.search(scope, x.chat.slice(x.chat.indexOf("~") + 1))))).flat() : (await d.candidates(scope, undefined, true)).items;
+      for (const t of found) if (t.name && of.some((x) => x.chat === t.chat)) this.names.set(t.chat, t.name);
+    }
   }
 }
 
@@ -1263,21 +1490,21 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
   const mayAct = async () => trying || (process.ppid === parent && (await meets(parent, OUR_APP)));
-  const say = (m: object) => process.stdout.write(JSON.stringify(m) + "\n");
+  const say = (m: object) => process.stdout.write(JSON.stringify(s.shown(m)) + "\n");
   console.log = console.error; // only messages belong on the pipe
   const sys = systemDeps();
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
   const extras = trying ? undefined : new Recommended();
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
+    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
@@ -1318,25 +1545,27 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     });
   });
   // The app is gone, or this program was replaced by an upgrade: the app starts the new one. Open questions end here.
-  const self = () => { try { const f = statSync(program()); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self(); // "" for a moment while Homebrew changes the link
+  const path = program(), self = () => { try { const f = statSync(path); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self(); // "" for a moment while Homebrew changes the link
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
-  every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); push(); });
+  every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); if (greeted) s.beat(); });
   if (!trying) every(60_000, () => { keepCurrent(); keepCounted(); ensureKeeper(); });
   // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
   if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
-  every(ROSTER_MS, () => greeted && s.lookAtSessions());
+  let rounds = 0;
+  every(ROSTER_MS, () => greeted && (s.front || ++rounds % 4 === 0) && s.lookAtSessions());
   // Which sessions run changes by itself; only looked at once the app has shown them.
   let ran = "";
   every(RUN_MS, () => {
-    if (past === undefined) return;
+    if (past === undefined || !s.front) return;
     const next = running(sys).map((r) => r.id + r.busy + r.waits + r.background + (r.put !== undefined)).sort().join() + past.reading();
     if (next !== ran) { ran = next; say({ event: "sessions" }); }
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());
-  every(NAMES_MS, () => greeted && s.lookAtApps());
+  let asked = 0;
+  every(NAMES_MS, () => greeted && (s.front || ++asked % 5 === 0) && s.lookAtApps());
   // Somebody waits in front of it for a sign-in to show.
   every(FIRST_MS, () => greeted && (s.first() === "app" || s.waits) && s.lookAtApps());
   if (!trying) every(FACES_MS, () => greeted && look());

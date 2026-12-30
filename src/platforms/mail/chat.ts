@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
 
 export const MAIL_CHAT_RE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,100}$/;
@@ -26,14 +27,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** One line, no control characters, at most n characters. */
 export const line = (v: unknown, n: number): string => { const s = text(v).replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
 
-export function mailCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.OCS_MAIL_CLI;
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "mail-use"))) return join(dir, "mail-use");
-  }
-  return null;
-}
+export const mailCliPath = (env: NodeJS.ProcessEnv = process.env): string | null => programPath(env, "mail-use", "OCS_MAIL_CLI");
 
 const ALLOWED = new Set(["account list", "email list", "email show", "email search", "email folders", "email send", "email reply"]);
 /** For cliRunner: this adapter reads and sends. It never marks, moves, flags or deletes mail. */
@@ -130,6 +124,18 @@ export async function sentPath(run: CliRun, account: string): Promise<string | n
     SENT_NAME.test(String(x.name ?? "").split(/[/.]/).pop() ?? ""));
   const path = folder?.path ?? folder?.name;
   return typeof path === "string" && path !== "" ? path : null;
+}
+
+/** The addresses that the user has sent a mail to in the last months. Only the headers are looked at. */
+export async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
+  const out = new Set<string>(), folder = await sentPath(run, account);
+  if (folder === null) return out;
+  const r = mailJson(await run(["email", "search", "--account-id", account, "--folder", folder, "--since", day(Date.now() - 90 * 86_400_000), "--limit", "100", "--timeout", "30", "--json"]));
+  if (!r.ok || !Array.isArray(r.value.emails)) return out;
+  const shown = await showAll(run, r.value.emails.filter(isObject).map((x) => text(x.gid)).filter(Boolean), 1);
+  const list = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (isObject(x) ? text(x.address) : text(x))).join(",") : text(v));
+  if (shown.ok) for (const m of shown.value.mails.values() as Iterable<Json>) for (const a of (list(m.to) + "," + list(m.cc)).match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? []) out.add(a.toLowerCase());
+  return out;
 }
 
 export const BODY_CHARS = 2000;

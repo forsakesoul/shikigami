@@ -126,6 +126,19 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"0.30.0": "daily: The report is by project, person or group. Each has a report of its own" + "\n" +
+			"people: Learn from all of WeChat once, about the people you talk with most, in groups too. Nothing starts before you agree" + "\n" +
+			"sessions: Opening a session goes to its tab in Terminal, iTerm and Ghostty. macOS asks once for each" + "\n" +
+			"settings: With the AI mark others can tell you and the AI apart. Without it, replies are written as you. Pick one for everybody, or for one person or group",
+		"0.29.0": "chats: Who waits for you, from all your chat apps, in one list. The AI drafts a reply, you change it and send it from here" + "\n" +
+			"chats: Switch a chat off and no AI gets in, on-call or session, until you switch it on again. In the “…” menu for chats that no AI has touched too" + "\n" +
+			"people: People of the groups you handed over appear by themselves, and colleagues you never wrote with are found" + "\n" +
+			"chats: The row of a chat says which session has it. Press it to go there",
+		"0.28.0": "memory: What was settled, with whom and in which session: ask in your own words, or open it from somebody's card" + "\n" +
+			"todos: What a mail wants you to do is noted here, and in Apple Reminders if you like" + "\n" +
+			"settings: The daily report, dates and mail use a small model, which saves allowance. You can switch back" + "\n" +
+			"people: Choose he, she or neither for the people you mention, for several at once if you like. What you wrote about them yourself counts too" + "\n" +
+			"settings: Lark connects in this app now, with a link or a code to scan. Terminal is no longer needed",
 		"0.27.0": "tools: Recommended programs, such as Rex and what your chat apps need, are installed with one press" + "\n" +
 			"dates: Set your own leave and those of colleagues here" + "\n" +
 			"settings: Slack, Telegram and WhatsApp connect step by step (beta)" + "\n" +
@@ -158,6 +171,19 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"0.30.0": "daily: 日报按项目、人或群分着看，每个都有自己的日报" + "\n" +
+			"people: 微信可以「全部学一次」，学和你聊得多的人，群里常聊的也算。你同意了才开始" + "\n" +
+			"sessions: 打开会话会直接切到它在「终端」、iTerm 或 Ghostty 里的标签。macOS 会对每个程序问一次" + "\n" +
+			"settings: 替你发的消息分两种：带标记，对方分得清是你还是 AI；不带标记，就用你本人的口气说。可以统一选，也能给某个人、某个群单独选",
+		"0.29.0": "chats: 几个聊天软件里谁在等你回，一栏看完。点「帮我写」，AI 写好草稿，你改好就从这里发" + "\n" +
+			"chats: 关掉一个聊天，AI 就进不去了，值班和会话都不行，直到你自己打开。还没有 AI 碰过的聊天，在「…」里也能先挡住" + "\n" +
+			"people: 交出去接管的群，聊过的人会自动进来；没聊过的同事也搜得到了" + "\n" +
+			"chats: 聊天那一行写明是哪个会话在管，点一下就过去",
+		"0.28.0": "memory: 新的「记忆」页：直接问一句，就能找到什么事定了什么、跟谁、在哪个会话；人脉资料里也能点过去" + "\n" +
+			"todos: 邮件里要你办的事会记到这里，也能同步到「提醒事项」" + "\n" +
+			"settings: 日报、认日程和看邮件改用小模型，省额度，可以换回来" + "\n" +
+			"people: 人脉里可以选提到一个人时用「他」「她」还是不指定，也能几个人一起选；你自己发的消息里写清楚了，会自动填上" + "\n" +
+			"settings: 飞书可以直接在 App 里连，点链接或者扫码都行，不用再去终端",
 		"0.27.0": "tools: 推荐的程序点一下就都装好，像 Rex 和聊天软件要用的工具" + "\n" +
 			"dates: 自己和同事的休假，在这里就能设" + "\n" +
 			"settings: Slack、Telegram、WhatsApp 跟着步骤就能连（试用）" + "\n" +
@@ -190,6 +216,19 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"0.30.0": "daily: 日報をプロジェクト、人、グループで分けて見られます。それぞれの日報もあります" + "\n" +
+			"people: WeChat 全体から一度に学べます。グループも含め、よく話す人が対象です。同意するまで始まりません" + "\n" +
+			"sessions: セッションを開くと、ターミナル、iTerm、Ghostty の該当するタブに切り替わります。macOS がアプリごとに 1 回確認します" + "\n" +
+			"settings: AI の印を付けると、あなたと AI を相手が見分けられます。付けないと、あなた自身の言葉として書きます。全体でも、人やグループごとでも選べます",
+		"0.29.0": "chats: すべてのチャットアプリの返信待ちを 1 つの一覧に。AI に下書きを頼み、直してここから送れます" + "\n" +
+			"chats: チャットをオフにすると、オンに戻すまで当番もセッションも AI は入れません。まだ AI が触れていないチャットも「…」で止められます" + "\n" +
+			"people: 任せたグループで話した人が自動で入り、やり取りのない同僚も探せます" + "\n" +
+			"chats: チャットの行に担当のセッションが出ます。押すと開きます",
+		"0.28.0": "memory: 何が、誰と、どのセッションで決まったかを、ふつうの言葉で探せます。人のカードからも開けます" + "\n" +
+			"todos: メールで頼まれたことをここに記録します。リマインダーにも入れられます" + "\n" +
+			"settings: 日報、予定、メールは小さいモデルで利用枠を節約します。元に戻せます" + "\n" +
+			"people: 人を話に出すときに「彼」「彼女」を使うか、指定しないかを選べます。何人かまとめて選ぶこともでき、自分で送ったメッセージから分かれば自動で入ります" + "\n" +
+			"settings: Lark もこのアプリの中で接続できます。リンクかコードの読み取りで進み、ターミナルは不要です",
 		"0.27.0": "tools: Rex やチャットアプリに必要なものなど、おすすめをまとめて入れられます" + "\n" +
 			"dates: 自分と同僚の休暇をここで設定できます" + "\n" +
 			"settings: Slack、Telegram、WhatsApp に手順どおりでつながります（ベータ）" + "\n" +
@@ -222,6 +261,19 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"0.30.0": "daily: El informe va por proyecto, persona o grupo, y cada uno tiene el suyo" + "\n" +
+			"people: Aprende una vez de todo WeChat, de las personas con las que más hablas, también en grupos. No empieza hasta que aceptas" + "\n" +
+			"sessions: Abrir una sesión lleva a su pestaña en Terminal, iTerm y Ghostty. macOS pregunta una vez por cada uno" + "\n" +
+			"settings: Con la marca, los demás distinguen entre tú y la IA. Sin ella, se escribe como si fueras tú. Elige para todos o para una persona o un grupo",
+		"0.29.0": "chats: Quién espera tu respuesta, de todas tus apps, en una lista. La IA redacta, tú lo cambias y lo envías desde aquí" + "\n" +
+			"chats: Apaga un chat y ninguna IA entra, ni la guardia ni una sesión, hasta que lo enciendas. También en «…» para chats que ninguna IA ha tocado" + "\n" +
+			"people: Las personas de los grupos que cediste aparecen solas, y se encuentran colegas con quienes nunca escribiste" + "\n" +
+			"chats: La fila de un chat dice qué sesión lo lleva. Púlsala para ir",
+		"0.28.0": "memory: Qué se decidió, con quién y en qué sesión: pregunta con tus palabras o ábrelo desde la ficha de una persona" + "\n" +
+			"todos: Lo que un correo te pide hacer se anota aquí y, si quieres, en Recordatorios" + "\n" +
+			"settings: El informe, las fechas y el correo usan un modelo pequeño que ahorra cuota. Puedes volver atrás" + "\n" +
+			"people: Elige si al mencionar a alguien se escribe él, ella o ninguno, también para varias personas a la vez. Cuenta además lo que tú hayas escrito" + "\n" +
+			"settings: Lark se conecta aquí mismo, con un enlace o un código. Ya no hace falta Terminal",
 		"0.27.0": "tools: Los programas recomendados, como Rex y lo que piden tus apps de chat, se instalan de una vez" + "\n" +
 			"dates: Pon aquí tus vacaciones y las de tus colegas" + "\n" +
 			"settings: Slack, Telegram y WhatsApp se conectan paso a paso (beta)" + "\n" +

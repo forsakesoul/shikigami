@@ -16,7 +16,7 @@ const slop = process.env.OCS_STOP_SLOP;
 beforeAll(() => { process.env.OCS_STOP_SLOP = "/nonexistent"; });
 afterAll(() => { if (slop === undefined) delete process.env.OCS_STOP_SLOP; else process.env.OCS_STOP_SLOP = slop; });
 
-const ME = "ou_me", KARL = "ou_karl", CHAT = "oc_0123456789abcdef0123456789abcdef", T0 = 1_800_000_000_000;
+const ME = "ou_me", OWEN = "ou_owen", CHAT = "oc_0123456789abcdef0123456789abcdef", T0 = 1_800_000_000_000;
 const local = (t: number) => { const d = new Date(t), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 function group(over: Partial<JoinInput> = {}) {
   const env = { OCS_HOME: tempDir("loop-") }, chat: LarkMessage[] = [], old = new Map<string, LarkMessage>(), woken: string[] = [], ended: string[] = [];
@@ -43,11 +43,11 @@ test("#69: with --mention-only a quote of the user's message wakes, also one fro
   const g = group({ mentionOnly: true });
   g.old.set("om_before01", { message_id: "om_before01", chat_id: CHAT, sender: { id: ME, sender_type: "user" } } as unknown as LarkMessage);
   g.old.set("om_theirs01", { message_id: "om_theirs01", chat_id: CHAT, sender: { id: "ou_lin", sender_type: "user" } } as unknown as LarkMessage);
-  g.say(KARL, "这个能改吗", { reply_to: "om_theirs01" });
-  g.say(KARL, "随便聊聊");
+  g.say(OWEN, "这个能改吗", { reply_to: "om_theirs01" });
+  g.say(OWEN, "随便聊聊");
   await g.poll();
   expect(g.woken).toHaveLength(0);
-  g.say(KARL, "这个能改吗", { reply_to: "om_before01" });
+  g.say(OWEN, "这个能改吗", { reply_to: "om_before01" });
   await g.poll();
   expect(g.woken).toHaveLength(1);
   const n = g.lookups();
@@ -59,15 +59,15 @@ test("#69: a quote that cannot be looked up is tried again, and does not hold up
   const g = group({ mentionOnly: true });
   g.old.set("om_before01", { message_id: "om_before01", chat_id: CHAT, sender: { id: ME, sender_type: "user" } } as unknown as LarkMessage);
   g.down(true);
-  g.say(KARL, "这个能改吗", { reply_to: "om_before01" });
+  g.say(OWEN, "这个能改吗", { reply_to: "om_before01" });
   await g.poll();
   expect(g.woken).toHaveLength(0);
   g.down(false);
   await g.poll();
   expect(g.woken).toHaveLength(1);
   g.down(true);
-  g.say(KARL, "第二个", { reply_to: "om_unknown1" });
-  g.say(KARL, "@me 在吗", { mentions: [{ id: ME, name: "me" }] });
+  g.say(OWEN, "第二个", { reply_to: "om_unknown1" });
+  g.say(OWEN, "@me 在吗", { mentions: [{ id: ME, name: "me" }] });
   await g.poll();
   expect(g.woken).toHaveLength(1);
   g.tick(5 * 60_000);
@@ -77,13 +77,13 @@ test("#69: a quote that cannot be looked up is tried again, and does not hold up
 
 test("#63: no limit while people talk; agents answering each other stop after LOOP_LIMIT turns and go on once a person writes", async () => {
   const g = group({ all: true, bots: "all" });
-  for (let i = 0; i < 30; i++) { g.say(KARL, "还有个问题"); await g.poll(); expect(g.send().ok).toBeTrue(); await g.poll(); }
+  for (let i = 0; i < 30; i++) { g.say(OWEN, "还有个问题"); await g.poll(); expect(g.send().ok).toBeTrue(); await g.poll(); }
   for (let i = 0; i < 30; i++) expect(g.send().ok).toBeTrue(); // reports nobody answers are no loop either
-  for (let i = 0; i < LOOP_LIMIT; i++) { expect(g.send().ok).toBeTrue(); g.say(KARL, mark("收到")); await g.poll(); }
+  for (let i = 0; i < LOOP_LIMIT; i++) { expect(g.send().ok).toBeTrue(); g.say(OWEN, mark("收到")); await g.poll(); }
   expect(g.send()).toEqual({ ok: false, count: LOOP_LIMIT, hourly: true, resumes: null, loop: true });
   expect(looping(party(readState(g.env)), CHAT)).toBeTrue();
   expect([firstStop(CHAT, g.env), firstStop(CHAT, g.env)]).toEqual([true, false]); // told once
-  g.say(KARL, "我来说一句");
+  g.say(OWEN, "我来说一句");
   await g.poll();
   expect(g.send().ok).toBeTrue();
   expect(firstStop(CHAT, g.env)).toBeTrue();

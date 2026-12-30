@@ -22,7 +22,7 @@ import { pass, passMessages } from "../src/platforms/lark/pass.ts";
 import { larkWake, senderWaker } from "../src/platforms/lark/cli.ts";
 import { lateRound } from "../src/late.ts";
 import { ChatActivity } from "../src/platforms/lark/activity.ts";
-import { wakeCommand, type RoundContext } from "../src/wake-cli.ts";
+import { SESSION_KEYS, wakeCommand, type RoundContext } from "../src/wake-cli.ts";
 import { clip } from "../src/wake.ts";
 import { cutLine } from "../src/local-time.ts";
 import { claimOf, readState, updateState, pollOnce, reactionNote, registerWatch, WAKE_BYTES, wakeNote, type Watch } from "../src/wake.ts";
@@ -166,12 +166,13 @@ test("Skills are found once per file; one name with two texts is not guessed", (
 
 test("only a person at their terminal changes the voice; anybody may look", () => {
   const path = skill(".claude", "mine", "Short."), out: string[] = [], errors: string[] = [];
-  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: (s) => out.push(s), err: (s) => errors.push(s), ...more });
-  const person = { interactive: () => true, confirm: () => "yes" };
-  // As it is: no terminal in a test.
+  for (const k of SESSION_KEYS) delete env[k];
+  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: (s) => out.push(s), err: (s) => errors.push(s), tty: () => false, addresses: () => [], ...more });
+  const person = { tty: () => true, confirm: () => "yes" };
+  // No terminal.
   expect(run(["set", "mine"])).toBe(4);
-  expect(run(["off"], { env: { ...env, CLAUDECODE: "1" } })).toBe(4);
-  expect(run(["set", "mine"], { interactive: () => true, confirm: () => "no" })).toBe(4);
+  expect(run(["off"], { ...person, env: { ...env, CLAUDECODE: "1" } })).toBe(4);
+  expect(run(["set", "mine"], { ...person, confirm: () => "no" })).toBe(4);
   expect(voiceOf(env).state).toBe("off");
   expect(run(["set", "mine"], person)).toBe(0);
   expect(errors.join("\n")).toContain(path);
@@ -187,6 +188,37 @@ test("only a person at their terminal changes the voice; anybody may look", () =
   expect(voiceOf(env).state).toBe("off");
   expect(run(["nonsense"])).toBe(1);
   for (const lang of ["en", "zh", "ja", "es"] as const) expect(cmdVoice(["--help"], lang, { env, log: (s) => out.push(s) })).toBe(0);
+});
+
+test("a session with a terminal of its own is not the user", () => {
+  for (const k of SESSION_KEYS) delete env[k];
+  const path = skill(".claude", "mine", "Short.");
+  let asked = 0, looked = 0;
+  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: () => {}, err: () => {}, tty: () => true, addresses: () => (looked++, []), confirm: () => (asked++, "yes"), ...more });
+  const session: Parameters<typeof cmdVoice>[2][] = [...SESSION_KEYS.map((k) => ({ env: { ...env, [k]: "x" } })), { addresses: () => ["codex-1"] }];
+  for (const more of session) expect(run(["set", "mine"], more)).toBe(4);
+  expect([asked, voiceOf(env).state]).toEqual([0, "off"]);
+  expect(run(["set", "mine"])).toBe(0);
+  for (const more of session) expect(run(["off"], more)).toBe(4);
+  expect(voiceOf(env).path).toBe(path);
+  looked = 0;
+  for (const op of [["status"], ["show"], ["list"]]) expect(run(op)).toBe(0);
+  // Nor without a terminal: nothing is started to say no.
+  expect(run(["off"], { tty: () => false })).toBe(4);
+  expect(looked).toBe(0);
+  expect(run(["off"])).toBe(0);
+  expect(voiceOf(env).state).toBe("off");
+});
+
+test("the path the user is asked about reads like no other", () => {
+  for (const k of SESSION_KEYS) delete env[k];
+  const asked = (folder: string) => {
+    const errors: string[] = [];
+    cmdVoice(["set", skill(".claude", folder, "Short.", "n")], "en", { env, log: () => {}, err: (s) => errors.push(s), tty: () => true, addresses: () => [], confirm: () => "no" });
+    return errors[0]!.split("\n")[0]!;
+  };
+  expect(asked("my tone")).toContain("my tone");
+  for (const [blank, written] of [["\u00a0", "\\u00a0"], ["\u3000", "\\u3000"], ["\u200b", "\\u200b"]]) expect(asked("my" + blank + "tone")).toContain("my" + written + "tone");
 });
 
 const S = "claude-aaaa0001", CHAT = "oc_watch1", START = new Date(2026, 11, 24, 12).getTime(), ASK = "run shikigami voice show";
@@ -471,22 +503,22 @@ function sessions() {
   desk.exec = async (...c) => { if (c[0] === "ocs") sent.push(c.at(-1)!); return JSON.stringify({ v: 1, wake: "delivered", exit: 0 }); };
   const rex = async (...c: string[]) => { if (c[1] === "run") { opened.push(c.slice(c.indexOf("--") + 1)); return JSON.stringify({ window_id: "w", block_ids: ["b" + opened.length] }); } return c[2] === "inspect" ? null : ""; };
   return { desk, sent, opened, /** Which agent is installed here does not matter: the session gets an id either way, as one that can be woken has. */
-    open: async () => { const block = await sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), kept = desk.get<{ id?: string }>("session:oc_lin"); if (kept && !kept.id) desk.set("session:oc_lin", { ...kept, id: "00000000-0000-4000-8000-000000000001" }); return block; }, wake: (...more: [why?: "open" | "look" | "paused" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
+    open: async () => { const block = await sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), kept = desk.get<{ id?: string }>("session:oc_lin"); if (kept && !kept.id) desk.set("session:oc_lin", { ...kept, id: "00000000-0000-4000-8000-000000000001" }); return block; }, wake: (...more: [why?: "open" | "look" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
 }
 test("an opened session and every kind of wake of it say to ask", async () => {
   const t = sessions();
   try {
     await t.open();
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
-    expect(t.sent).toHaveLength(4);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why);
+    expect(t.sent).toHaveLength(3);
     expect(t.opened[0]!.at(-1)! + t.sent.join("")).not.toContain("voice show");
     const lines = Array.from({ length: 40 }, (_, i) => ({ from: "测".repeat(20), text: "测".repeat(100) + i })), name = "群".repeat(60);
     const plain = t.sent.length;
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why, lines, name);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why, lines, name);
     chooseVoice(env, skill(".claude", "a", "A."));
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why, lines, name);
-    const before = t.sent.slice(plain, plain + 4), after = t.sent.slice(plain + 4);
-    expect([before.length, after.length]).toEqual([4, 4]);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why, lines, name);
+    const before = t.sent.slice(plain, plain + 3), after = t.sent.slice(plain + 3);
+    expect([before.length, after.length]).toEqual([3, 3]);
     for (const [i, text] of after.entries()) {
       expect(text).toContain("voice show");
       expect(text).not.toContain("SKILL.md");
@@ -519,8 +551,8 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     for (const gone of [() => dropVoice(env), () => { const path = skill(".claude", "b", "B."); chooseVoice(env, path); unlinkSync(path); }]) {
       gone();
       const from = t.sent.length;
-      for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
-      expect(t.sent.slice(from)).toHaveLength(4);
+      for (const why of ["open", "look", "group"] as const) await t.wake(why);
+      expect(t.sent.slice(from)).toHaveLength(3);
       for (const text of t.sent.slice(from)) expect(text).toContain("voice show");
       await t.open();
       expect(t.opened.at(-1)!.at(-1)).toContain("voice show");

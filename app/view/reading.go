@@ -43,7 +43,9 @@ func (w *webbing) reading() {
 			case !x.on && x.trouble == "": // meet() offers it
 			case x.trouble != "":
 				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
-				if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
+				if x.trouble == string(desk.LarkOffline) && !onPhone {
+					button(w.T.FaultFix[desk.LarkOffline], nil, plain, func() { w.connect(desk.Lark) }).Disabled(w.locked)
+				} else if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
 					button(w.T.FaultFix[desk.Fault(x.trouble)], nil, plain, do(desk.Retry)).Disabled(w.locked)
 				} else {
 					if x.trouble != "quota" && x.trouble != "failed" && !onPhone {
@@ -57,13 +59,13 @@ func (w *webbing) reading() {
 			case x.busy, x.soon:
 				say(func() string {
 					if x.soon {
-						return dotted(t.Apps["lark"], t.SoonRead)
+						return t.SoonRead
 					}
-					return dotted(t.Apps["lark"], t.Progress(w.progress()))
+					return t.Progress(w.progress())
 				}, false)
 				button(t.Halt, nil, plain, do(desk.StopRead)).Disabled(w.locked)
 			default:
-				say(func() string { return dotted(t.Apps["lark"], t.LastRead(w.ago(w.snap.Get().Learning.Last)())) }, false)
+				say(func() string { return t.LastRead(w.ago(w.snap.Get().Learning.Last)()) }, false)
 				button(t.ReadOn, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 			}
 		})
@@ -77,11 +79,11 @@ func (w *webbing) reading() {
 // chat apps it leads to where the people are named: nobody else there is read.
 func (w *webbing) readWhat(menu *ui.Menu) {
 	t, x := w.T.Net, w.snap.Get()
-	lark := desk.Learn
+	do := desk.Learn
 	if x.Learning.On {
-		lark = desk.StopRead
+		do = desk.StopRead
 	}
-	menu.Item(t.Apps["lark"]).Checked(x.Learning.On).Disabled(x.NoLark()).OnClick(func() { w.Do(desk.Action{Do: lark, App: desk.Lark}) })
+	menu.Item(w.T.KeepLearning).Checked(x.Learning.On).Disabled(w.appless()).OnClick(func() { w.Do(desk.Action{Do: do, App: desk.Lark}) })
 	for _, a := range w.learnApps() {
 		n := len(w.studied(a))
 		menu.Item(dotted(t.Apps[string(a)], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)

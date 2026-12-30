@@ -11,7 +11,7 @@ import { everythingPaused } from "../paused.ts";
 import type { CliRun } from "../types.ts";
 import { answersScript, boxScript, commentsOf, filledScript, findScript, HOME, lookScript, MARK, whoScript } from "./page.ts";
 import { count, fanOf, trim } from "./fans.ts";
-import { changeDouyin, douyin, TROUBLES, type Comment, type State, type Trouble } from "./state.ts";
+import { changeDouyin, douyin, tidy, TROUBLES, type Comment, type State, type Trouble } from "./state.ts";
 
 /** Between two looks at one account: about half an hour, never the same. */
 const EVERY_MS = 30 * 60_000;
@@ -57,7 +57,8 @@ const by = (v: unknown): string | undefined => (typeof v === "string" && /^[1-9]
 export class Douyin {
   constructor(readonly env: NodeJS.ProcessEnv = process.env, private deps: DouyinDeps = douyinDeps(env)) {}
 
-  state(): State { return this.change((s) => s); }
+  /** Asked for all the time, so it is locked and written only when there is something to tidy. */
+  state(): State { const s = douyin(this.env), was = JSON.stringify(s); tidy(s, this.deps.now()); return JSON.stringify(s) === was ? s : this.change((x) => x); }
   change<T>(fn: (s: State) => T): T { return changeDouyin(this.env, this.deps.now(), fn); }
   installed(): boolean { return this.deps.chrome() !== null; }
   paused(): boolean { return everythingPaused(this.env); }

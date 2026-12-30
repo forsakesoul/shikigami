@@ -17,6 +17,15 @@ import { X_CHAT } from "./x/chat.ts";
 /** The program WhatsApp is read with, for src/recommended.ts. */
 export { install as installWacli, cannot as noWacli, usable as usableWacli } from "./whatsapp/install.ts";
 
+/** What a session is told of the people whom a message names, for a chat app that the people page knows: who is on leave, and how to speak of them. */
+export async function spokenOf(platform: string, env: NodeJS.ProcessEnv) {
+  const [{ awayLines }, { pronounLine }, { appNamed }] = await Promise.all([import("./lark/away.ts"), import("./lark/pronoun.ts"), import("./lark/people.ts")]), app = appNamed(platform);
+  return app && ((text: string, told: readonly string[], lang: Locale) => {
+    const away = awayLines(env, app, text, [], told, lang), called = pronounLine(env, app, text, [], told, lang);
+    return { lines: [...away.lines, ...called.lines], tells: [...away.tells, ...called.tells] };
+  });
+}
+
 export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";
 
 /** `platform` in config.json; Lark when absent (configurations written before there was a choice). */
@@ -81,6 +90,9 @@ const DIRECT_ONCALL: Record<Locale, string> = {
   ja: "status | cover <名前> | cover all | take back [<名前>] | trial [on|off] | note <チャット> <内容> | followup … | away …",
   es: "status | cover <nombre> | cover all | take back [<nombre>] | trial [on|off] | note <chat> <texto> | followup … | away …",
 };
+/** How `shikigami plugin run` asks the user for their yes (src/plugins.ts): over Lark on-call. */
+export const pluginConsent = async () => (await import("./lark/plugin-consent.ts")).pluginConsent();
+
 const commands: Record<string, () => Promise<PlatformCommand>> = {
   lark: async () => {
     const m = await import("./lark/cli.ts");
@@ -122,6 +134,11 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   xiaohongshu: async () => {
     const [m, { XIAOHONGSHU }] = await Promise.all([import("./check.ts"), import("./xiaohongshu/site.ts")]);
     return { spec: m.CHECK_SPEC, run: (parsed, lang) => m.cmdCheck(XIAOHONGSHU, parsed, lang), help: (_, lang) => m.checkTexts[lang].usage("xiaohongshu") };
+  },
+  // A bot in groups of strangers: drafts, and the user sends.
+  front: async () => {
+    const [m, { frontTexts }] = await Promise.all([import("../front/cli.ts"), import("../front/words.ts")]);
+    return { spec: m.FRONT_SPEC, run: (parsed, lang) => m.cmdFront(parsed, lang), help: (_, lang) => frontTexts[lang].usage };
   },
   // Read from WeChat and drafted for; nothing is sent.
   wecom: async () => {

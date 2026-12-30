@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { notices } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { platformCommand } from "../src/platforms/index.ts";
@@ -105,7 +106,7 @@ test("wecom · direct chats need no word, groups are chosen one by one", async (
   const f = setup();
   f.d.turn(true);
   f.write(LIN, { id: "m1", at: T0 + MIN, text: "One" });
-  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Karl", text: "Two" });
+  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Owen", text: "Two" });
   await f.later();
   expect(f.d.state().items.map((i) => i.chat)).toEqual([LIN]);
   f.clock.at += 1_000;
@@ -113,9 +114,9 @@ test("wecom · direct chats need no word, groups are chosen one by one", async (
   expect(f.d.cover(TEAM, true)).toBeTrue();
   await f.later();
   expect(f.item(TEAM)).toBeUndefined(); // from before it was chosen
-  f.write(TEAM, { id: "g2", at: f.clock.at + MIN, from: "Karl", text: "Three" });
+  f.write(TEAM, { id: "g2", at: f.clock.at + MIN, from: "Owen", text: "Three" });
   await f.later();
-  expect(f.item(TEAM)).toMatchObject({ lines: [{ id: "g2", from: "Karl" }] });
+  expect(f.item(TEAM)).toMatchObject({ lines: [{ id: "g2", from: "Owen" }] });
   f.d.cover(TEAM, false);
   expect(f.item(TEAM)).toBeUndefined();
 });
@@ -142,6 +143,19 @@ test("wecom · two messages in the same second are both read, and each once", as
   f.clock.at += 2_000;
   await f.d.look();
   expect(f.item()!.lines.map((l) => l.id)).toEqual(["m1", "m2"]);
+});
+
+test("wecom · a draft knows who is on leave and who has left", async () => {
+  const f = setup(), ai = writer("Nora is back on the 5th."), main = new Desk(undefined, tempDir("wecom-main-"));
+  main.set("left", { owner: "ou_me", asked: {}, chatted: 0, people: { ou_tom: { name: "Tom Reed", at: T0 } } });
+  setLeave(main, "ou_nora", "Nora Vale", { from: "2026-12-28", to: "2027-01-05" }, "", T0);
+  f.d.turn(true);
+  f.write(LIN, { id: "m1", at: T0 + MIN, text: "Can Nora Vale or Tom Reed look at the log?" });
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env, main);
+  expect(ai.spawned[0]).toContain("Nora Vale, until 2027-01-05");
+  expect(ai.spawned[0]).toContain('no longer with the company: ["Tom Reed"]');
+  main.db.close();
 });
 
 test("wecom · a draft is written, shown and copied by the user; there is no way to send it", async () => {
@@ -200,7 +214,7 @@ test("wecom · nobody has to answer: a group goes from the list, a direct chat s
   await f.d.look();
   f.d.cover(TEAM, true);
   f.write(LIN, { id: "m1", at: T0 + MIN, text: "Good morning" });
-  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Karl", text: "Lunch is here" });
+  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Owen", text: "Lunch is here" });
   await f.later();
   wecomDrafts(f.d, ai.agent, "en", f.env);
   wecomDrafts(f.d, ai.agent, "en", f.env);

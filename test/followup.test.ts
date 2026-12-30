@@ -24,6 +24,7 @@ const t = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m).getTi
 const NOON = t(23, 12); // a Wednesday
 const before = process.env.OCS_HOME;
 const mentioned = () => notices(desk).filter((n) => n.tier === "fyi").map((n) => n.text);
+let taken: [number, number][];
 let desk: Desk, chat: LarkMessage[], sent: { chat: string; text: string; key: string }[], told: string[], woken: { to: string; text: string }[], wake: string | null, prompts: string[], reply: object | string, state: string, mails: number, onSend: () => void;
 const write = (id: string, from: string, content: string, at: number, over: object = {}) => chat.unshift({ message_id: id, chat_id: lin.chat, msg_type: "text", content, time: at, sender: { id: from, name: from.slice(3), sender_type: "user" }, ...over } as LarkMessage);
 const get = (id = "1") => desk.get<Followup>("follow:" + id)!;
@@ -48,7 +49,8 @@ beforeEach(() => {
     if (!Object.hasOwn(hit, name)) throw Error("Need one exact contact or group name");
     return hit[name]!;
   };
-  api.get = async (...args: string[]) => { if (args[1] === "reactions") return { items: [] }; if (args.includes("--user-id")) told.push(args[args.indexOf("--text") + 1]!); return { message_id: "om_self" + ++mails }; };
+  taken = [];
+  api.get = async (...args: string[]) => { if (args[1] === "freebusys") return { freebusy_list: taken.map(([x, y]) => ({ start_time: new Date(x).toISOString(), end_time: new Date(y).toISOString() })) }; if (args[1] === "reactions") return { items: [] }; if (args.includes("--user-id")) told.push(args[args.indexOf("--text") + 1]!); return { message_id: "om_self" + ++mails }; };
   api.send = async (x, _m, text, key, guard, mark) => {
     await guard(); mark(); onSend();
     sent.push({ chat: x.chat, text, key });
@@ -443,4 +445,38 @@ test("a draft that keeps failing is given up, and the wake stays small", async (
   const f = { ...get(), wish: "问".repeat(300), sent: { at: 0, text: "问".repeat(300) } } as Followup;
   for (const l of LOCALES) expect(Buffer.byteLength(answerNote(f, "答".repeat(600), "", l))).toBeLessThan(4096);
   for (const w of Object.values(words)) expect(Object.keys(w.result)).toEqual(Object.keys(words.en.result));
+});
+
+test("somebody in a meeting is asked when it is over, but not put off for hours", async () => {
+  taken = [[t(24, 8, 30), t(24, 10, 30)]];
+  add();
+  await round(t(24, 9)); await round(t(24, 10, 29));
+  expect([prompts.length, sent.length]).toEqual([0, 0]);
+  expect(followList(desk, t(24, 9)).list[0]!.due).toBe(t(24, 10, 30));
+  await round(t(24, 10, 30));
+  expect(sent).toHaveLength(1);
+  expect(openAsks(desk)).toEqual([]); // waiting on purpose is not a missed time
+  taken = [[t(25, 8), t(25, 16)]];
+  add("2026-12-25 9:00", "is the export done");
+  await round(t(25, 9));
+  expect(sent).toHaveLength(2);
+});
+
+test("the note that nobody answered says until when they are busy", async () => {
+  add();
+  await round(t(24, 9));
+  taken = [[t(24, 13), t(24, 14, 30)]];
+  await run(t(24, 13, 15));
+  expect(mentioned().join()).toContain("Their calendar is taken 13:00–14:30");
+});
+
+test("in a chat that the user switched off nothing is asked at the time, and a session cannot note anything new", async () => {
+  add(); add("tomorrow 3pm");
+  await round(t(24, 9)); // the first one is asked and waits for an answer
+  expect(sent).toHaveLength(1);
+  desk.shut(lin);
+  await round(t(24, 15));
+  expect(sent).toHaveLength(1);
+  expect([get("1"), get("2")].map((f) => [f.state, f.result])).toEqual([["done", "shut"], ["done", "shut"]]);
+  await expect(followup(desk, ["add", "Lin", "tomorrow 9am", "is it done"], () => true, (x) => x ?? S, NOON)).rejects.toThrow("switched off “Lin”");
 });

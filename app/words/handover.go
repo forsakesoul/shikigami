@@ -18,7 +18,7 @@ func parts(one, many string) func(string, int) string {
 
 var handoverZh = Handover{
 	Colon: "：", Title: "交接单", Look: "去看", Back: "返回", Making: "正在写交接单", MakingSub: "AI 在整理没办完的事，一般一两分钟", Ready: "写好了，你点发送才会发出去", Failed: "没写成", Again: "重新写", Nothing: "没有要交接的事",
-	Sub: "AI 按没办完的事写的，可以改。每个人只收到自己那部分，你不发就不会发出去", Stands: "做到哪", May: "可能要 TA 定", Links: "资料", LinksHint: "贴 https 链接，用空格隔开。对方打不打得开，请你看一眼", Name: "什么事",
+	Sub: "AI 按没办完的事写的，可以改。每个人只收到自己那部分，你不发就不会发出去", Stands: "做到哪", May: "可能要对方定", Links: "资料", LinksHint: "贴 https 链接，用空格隔开。对方打不打得开，请你看一眼", Name: "什么事",
 	Own: "等你本人", OwnSub: "这件要你本人定，对方只会看到「这件等我回来」", Edit: "改", Save: "保存", Cancel: "取消", Keep: "不交接",
 	Rest: "没放进去的", RestSub: "不选就等你回来", Unclear: "分不清是哪个项目", Sent: "已发出", Unsure: "没收到飞书的回话，不确定发出去没有。先去聊天里看一眼",
 	Part: parts(" · 1 件", " · %d 件"), Send: named("发给%s"), Give: named("给%s"), Missed: oneOrMany("还有 1 条没写进来，在总览和日报里能看到", "还有 %d 条没写进来，在总览和日报里能看到"),

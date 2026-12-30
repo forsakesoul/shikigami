@@ -1,6 +1,9 @@
 // The page of tools, with a made-up use. Nothing is installed, removed or fetched.
 import { beforeEach, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { choose } from "../src/ai.ts";
+import { workCommand } from "../src/platforms/lark/oncall-session.ts";
 import { chooseAuto } from "../src/update-state.ts";
 import { keepTools, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -166,7 +169,7 @@ const kept = (over: object, env: Record<string, string>) => {
   const run = async (args: readonly string[]) => {
     calls.push([...args]);
     if (args.includes("--members")) state.members = args[1] === "enable";
-    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "auto" ? state : { clis: [{ name: "mail-use" }, { name: "shikigami" }] }) };
+    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "auto" ? state : { clis: [{ name: "mail-use" }, { name: "shikigami" }, { name: "lark-use" }, { name: "lark-cli-ext" }] }) };
   };
   return { calls, state, go: (at = 1e12) => keepTools(env, { use: () => run, now: () => at }) };
 };
@@ -256,4 +259,23 @@ test("the list that comes along is whole: four languages, and only names and sou
   for (const x of real.shipped!().tools as any[]) for (const text of [x.title, x.line]) expect(Object.keys(text).sort()).toEqual(["en", "es", "ja", "zh"]);
   real.keep!({ groups: [], tools: [tool("mail-use")], ready: [] });
   expect((real.kept!() as any).tools[0].name).toBe("mail-use");
+});
+
+test.skipIf(process.platform === "win32")("a new session is opened with the AI that the user picked, else as before", async () => {
+  const home = tempDir("tools-ai-"), env = { HOME: home, SHIKIGAMI_HOME: home, PATH: home + ":/usr/bin:/bin" }, was = process.env.SHIKIGAMI_HOME;
+  writeFileSync(join(home, "ocs"), '#!/bin/sh\necho "$@" > "' + home + '/said"\necho \'{"address":"x-1"}\'\n', { mode: 0o755 });
+  const host = async () => { expect(await toolDeps(env, () => home).start("T", "task")).toBe("x-1"); return /--host (\w+)/.exec(readFileSync(join(home, "said"), "utf8"))?.[1]; };
+  process.env.SHIKIGAMI_HOME = home;
+  try {
+    const work = () => workCommand("p", home, "en").command, before = work();
+    for (const [id, by] of [["codex", "first"], ["ollama", "user"]] as const) {
+      choose(env, { id }, by);
+      expect([id, await host(), work()]).toEqual([id, undefined, before]);
+    }
+    for (const id of ["codex", "claude"] as const) {
+      choose(env, { id });
+      const got = work();
+      expect([await host(), got[0], got.at(-1)!.split("\n")[0]]).toEqual([id, id, "p"]);
+    }
+  } finally { if (was === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = was; }
 });

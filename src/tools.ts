@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { sessionAi } from "./ai.ts";
 import { ownRunner } from "./own-process.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { working } from "./auto-update.ts";
@@ -99,7 +100,7 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
     },
     extension: async () => { const bin = Bun.which("chrome-use", { PATH: full.PATH }); return bin !== null && (await runner(bin, 90_000)(["extension", "install"])).code === 0; },
     start: async (title, task) => {
-      const r = spawnSync("ocs", ["spawn", cwd(), "--no-report", "--json", "--title", title, "--", task], { env: full, encoding: "utf8", timeout: 60_000 });
+      const ai = sessionAi(env), r = spawnSync("ocs", ["spawn", cwd(), ...(ai ? ["--host", ai] : []), "--no-report", "--json", "--title", title, "--", task], { env: full, encoding: "utf8", timeout: 60_000 });
       const out = json((r.stdout ?? "").trim().split("\n").at(-1) ?? "");
       return typeof out?.address === "string" && out.started !== false ? out.address : null;
     },
@@ -424,7 +425,7 @@ export async function keepTools(env: Env = process.env, deps: Pick<ToolDeps, "us
   else if (now.out.members === false) return "off";
   if (deps.now() - (was.at ?? 0) < 24 * 3_600_000 && (was.at ?? 0) <= deps.now()) return "rests";
   if (busy()) return "busy"; // on-call may be reading or sending with one of them
-  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && n !== "shikigami" && n !== "lark-cli-ext");
+  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
   if (have.length > 0 && (await say("upgrade", ...have, "--json")).code === BUSY) return "busy"; // with the next look, in an hour
   note(env, { at: deps.now() });
   return "done";

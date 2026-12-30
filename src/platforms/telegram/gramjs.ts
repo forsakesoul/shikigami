@@ -138,7 +138,7 @@ async function peer(tg: Client, chat: string) {
 }
 
 interface GramMessage {
-  id: number; date?: number; message?: string; out?: boolean; className?: string;
+  id: number; date?: number; message?: string; out?: boolean; mentioned?: boolean; className?: string;
   senderId?: { toString(): string } | null;
   sender?: { firstName?: string | null; lastName?: string | null; username?: string | null; title?: string | null; bot?: boolean | null } | null;
   media?: { className?: string } | null;
@@ -171,6 +171,7 @@ export function rowFromGram(m: GramMessage): TelegramRow {
     sender: { id: m.senderId ? m.senderId.toString() : undefined, name, bot: s?.bot === true },
     reply_to: r !== null && !topicRoot && typeof r.replyToMsgId === "number" ? r.replyToMsgId : null,
     service: m.className === "MessageService",
+    ...(m.mentioned === true ? { to_me: true } : {}),
     ...(media ? { media } : {}),
   };
 }
@@ -182,7 +183,7 @@ const CLOSED = new Set(["777000", "1271266957"]);
 const nameOf = (x: { firstName?: string | null; lastName?: string | null; title?: string | null; username?: string | null }): string => [x.firstName, x.lastName].filter(Boolean).join(" ") || x.title || x.username || "";
 interface GramEntity { className?: string; id: { toString(): string }; firstName?: string | null; lastName?: string | null; title?: string | null; username?: string | null; bot?: boolean; deleted?: boolean; self?: boolean; left?: boolean; deactivated?: boolean; migratedTo?: unknown }
 /** What the oncall desk needs to know of a chat or of somebody. */
-export interface TelegramPeer { id: string; kind: "user" | "group"; name: string; username?: string; /** Seconds. */ date?: number; /** The last message is the user's. */ out?: boolean }
+export interface TelegramPeer { id: string; kind: "user" | "group"; name: string; username?: string; /** Seconds. */ date?: number; /** The last message is the user's. */ out?: boolean; last?: TelegramRow }
 const personOf = (u: GramEntity): TelegramPeer[] => (u.bot || u.deleted || u.self || CLOSED.has(u.id.toString()) ? [] : [{ id: u.id.toString(), kind: "user", name: nameOf(u), ...(u.username ? { username: u.username } : {}) }]);
 
 /** The operations chat.ts, cli.ts and on-call ask for. Each prints one JSON object. */
@@ -234,10 +235,10 @@ export async function operate(tg: Client, args: string[]): Promise<unknown> {
       const chats: TelegramPeer[] = [], from = Number(rest[0] ?? 0);
       for await (const d of tg.iterDialogs({ limit: Number(chat) })) {
         if (!d.pinned && d.date < from) break;
-        const e = d.entity as unknown as GramEntity | undefined, last = { date: d.date, out: d.message?.out === true };
+        const e = d.entity as unknown as GramEntity | undefined, last = () => ({ date: d.date, out: d.message?.out === true });
         if (e === undefined) continue;
-        if (d.isUser) chats.push(...personOf(e).map((x) => ({ ...x, ...last })));
-        else if (d.isGroup && d.id && !e.left && !e.deactivated && !e.migratedTo && e.className !== "ChatForbidden" && e.className !== "ChannelForbidden") chats.push({ id: d.id.toString(), kind: "group", name: nameOf(e), ...last });
+        if (d.isUser) chats.push(...personOf(e).map((x) => ({ ...x, ...last(), last: only([d.message]).map(rowFromGram)[0] })));
+        else if (d.isGroup && d.id && !e.left && !e.deactivated && !e.migratedTo && e.className !== "ChatForbidden" && e.className !== "ChannelForbidden") chats.push({ id: d.id.toString(), kind: "group", name: nameOf(e), ...last() });
       }
       return { chats };
     }

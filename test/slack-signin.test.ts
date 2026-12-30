@@ -109,7 +109,10 @@ test("whatever goes wrong is said, and leaves no sign-in and no app behind", asy
   installs = [fine]; slack.scopes = "identify,im:history";
   expect((await tryIt()).text).toContain("im:read");
   expect(deleted()).toBe(true);
+  // Its program gets nowhere. Slack answers: this version is too old. It does not: the network.
   offline = true;
+  expect(await toCode()).toMatchObject({ next: "again", text: w.why.old });
+  d.fetch = (async () => { throw Error("offline"); }) as unknown as typeof fetch;
   expect(await toCode()).toMatchObject({ next: "again", text: w.why.offline });
   await s.ending;
   expect(left()).toEqual([]);

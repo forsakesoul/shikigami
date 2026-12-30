@@ -20,7 +20,7 @@ func TestPlaces(t *testing.T) {
 		}
 		return out
 	}
-	all := []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageDates, pageTools, pageMail, pageDouyin, pageSettings}
+	all := []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageTools, pageMail, pageDouyin, pageSettings}
 	if got := ids(); !slices.Equal(got, all) {
 		t.Errorf("shows %q", got)
 	}
@@ -37,7 +37,7 @@ func TestPlaces(t *testing.T) {
 	}
 	// What is not connected takes no room, and the search still finds it.
 	b.alter(func(x *desk.Snapshot) { x.Douyin.Accounts, x.Douyin.Adding, x.Mail, x.Tools = nil, nil, nil, nil })
-	if got := ids(); !slices.Equal(got, []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageDates, pageSettings}) {
+	if got := ids(); !slices.Equal(got, []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageSettings}) {
 		t.Errorf("without them it shows %q", got)
 	}
 	b.m.Go(pageSessions) // the Overview has a switch for it
@@ -46,6 +46,8 @@ func TestPlaces(t *testing.T) {
 		t.Errorf("the sidebar shows %q", b.tt.Texts())
 	}
 	b.m.Find()
+	b.settle()
+	b.tt.Type("抖") // the list is longer than what shows of it
 	b.settle()
 	b.has(b.m.T.Douyin.Name)
 }
@@ -118,7 +120,14 @@ func TestMendLark(t *testing.T) {
 	if g := b.m.Glance(); !g.Trouble || g.Title != "读不到飞书" || g.Fix != "重新登录飞书" {
 		t.Fatalf("%+v", g)
 	}
-	b.m.Mend(func() { t.Error("needs no window") })
+	opened := 0
+	b.m.Mend(func() { opened++ })
+	b.settle()
+	if j := b.m.steps.Peek(); opened != 1 || j == nil || j.app != desk.Lark {
+		t.Fatalf("opened %d, and no window leads through it", opened)
+	}
+	b.m.steps.Set(nil)
+	b.m.Do(desk.Action{Do: desk.Retry})
 	b.settle()
 	if g := b.m.Glance(); g.Trouble {
 		t.Errorf("%+v", g)

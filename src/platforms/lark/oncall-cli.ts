@@ -1,7 +1,9 @@
 import { copy, language } from "./oncall-view.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
+import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
+import { rexInstead } from "./rex-later.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -23,6 +25,7 @@ import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
 import { ask, asked, drop, instead, MAX_SHORT, titles, waitsFor } from "./oncall-ask.ts";
+import { backText, handBack, lacksWork, MOST } from "./ask-less.ts";
 import { board } from "./board.ts";
 import { delegate } from "./oncall-delegate.ts";
 import { askThem, begin, goesTo, speaks } from "./oncall-deputy.ts";
@@ -34,27 +37,34 @@ import { covers, end, FREE, given, HOURS, isFree, note as noteStep, steps } from
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
 import { away } from "./away.ts";
+import { free } from "./free.ts";
 import { leave } from "./own-leave-cli.ts";
 import { know } from "./know.ts";
 import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
-import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
+import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
-import { askOcs, SESSION_KEYS } from "../../wake-cli.ts";
+import { ownTerminal } from "./own-terminal.ts";
+import { askOcs } from "../../wake-cli.ts";
 import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
+import { followFront, frontPage } from "../oncall-front.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
+import { followAnswers } from "../answer.ts";
+import { followWaiting } from "../waiting.ts";
+import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
+import { memoryPage, recallCommand } from "../oncall-memory.ts";
 import { followHandover } from "./handover.ts";
 import { asking } from "../../confined.ts";
 
@@ -68,11 +78,12 @@ async function ended(desk: Desk): Promise<boolean> {
 }
 /** `install`, `prepare` and `uninstall` on Windows. */
 async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+  const end = async () => { endTask(); if (!(await ended(desk))) { taskOn(true); throw Error(t.stuck); } };
   if (op === "uninstall") {
     if (!serviceRecord(home())) return;
     await desk.standDown();
-    endTask();
-    if (!(await ended(desk)) || !removeTask(home())) throw Error(t.stuck);
+    await end();
+    if (!removeTask(home())) throw Error(t.stuck);
     return;
   }
   if (op === "prepare") {
@@ -83,9 +94,11 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
   const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
-  if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
-  if (op !== "prepare") await desk.configure(drill);
-  installTask(home(), dir);
+  if (serviceRecord(home())) await end();
+  try {
+    if (op !== "prepare") await desk.configure(drill);
+    installTask(home(), dir);
+  } catch (e) { taskOn(true); throw e; } // the one that was there goes on
   console.log(op === "prepare" ? prepared(desk) : t.installed);
 }
 /** The same on Linux. */
@@ -130,13 +143,8 @@ export function preparedIn(cwd: string, home = homedir()): string {
   const { dir } = projectOf(cwd);
   return existsSync(join(dir, ".git")) ? dir : home;
 }
-/** Is this the user's own terminal? An agent runs commands without one, or says in its environment that it is there. */
-function ownTerminal(session?: (explicit?: string) => string): boolean {
-  if (!process.stdin.isTTY || !process.stdout.isTTY || SESSION_KEYS.some((k) => process.env[k] !== undefined)) return false;
-  try { session?.(); return session === undefined; } catch { return true; }
-}
 /** What acts in one chat app. Without Lark it goes to the app that is connected. */
-const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "memory", "delegate"]);
+const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -149,9 +157,11 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk));
+  if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
-  const [said, ...rest] = args;
+  const moved = args[0] === "serve" ? await rexInstead(desk) : null;
+  const [said, ...rest] = moved === null ? args : ["supervise", moved];
   // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.
   const op = said === "install" && rest.length === 0 && !desk.plan() && larkCliPath() === null ? "prepare" : said;
   if (op === "serve") {
@@ -159,8 +169,12 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     followApps(desk);
     void followDouyin(desk);
     void followWecom(desk);
+    followFront(desk);
     void followMail(desk);
     void followDates(desk);
+    void followWaiting(desk);
+    void followAnswers(desk);
+    void followTodos(desk);
     void followDaily(desk);
     void followHandover(desk, asking());
     showScreen(desk);
@@ -189,12 +203,15 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "serve",
     ];
     const changed = watchBar(desk), program = watchProgram();
+    let tabs = 0;
     while (true) {
       changed();
       if (program() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
       if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
       if (!receiverRunning()) {
+        // It worked without Rex before, and does so again after the next start.
+        if (moved !== null && ++tabs > 3) throw Error(t.rexTab);
         const listed = await runRex(15_000)(["session", "ls", "--json"]);
         if (listed.code !== 0) throw Error(t.rex);
         const sessions = JSON.parse(listed.stdout).sessions;
@@ -204,7 +221,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         const result = await runRex(20_000)([...cmd, ...argv]);
         if (result.code !== 0) throw Error(t.rexTab);
         await Bun.sleep(12000);
-      } else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
+      } else if (moved !== null && desk.get("rexFailed")) { tabs = 0; desk.set("rexFailed", null); }
+      else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
     }
   }
@@ -283,7 +301,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(op === "prepare" ? prepared(desk) : t.installed);
+    return console.log((op === "prepare" ? prepared(desk) : t.installed) + backgroundName(detectLang()));
   }
   const turn = switchOf(args.join(" "));
   if (turn) {
@@ -316,18 +334,19 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "phone") return phone(desk, rest, { now: Date.now, sleep: Bun.sleep, start: () => desk.exec("open", "-g", "-b", "com.leeguooooo.shikigami.app"), running: receiverRunning });
   if (op === "followup") return followup(desk, rest, receiverRunning, session);
   if (op === "away") return away(desk, rest, receiverRunning, session);
+  if (op === "free") return free(desk, rest);
   if (op === "leave") return leave(desk, rest, receiverRunning, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
-    const usage = "ask [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
+    const usage = "ask --checked <where you looked, what you found> --advise <what you would do> [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry --checked <…> --advise <…> <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
     if (rest[0] === "--drop") {
       if (rest.length !== 2 || !session) throw Error(usage);
       if (!drop(desk, rest[1]!, session())) throw Error("No open question of this session without hurry has that id. See oncall asked");
       return console.log("Taken back (" + rest[1] + "): the user no longer sees it.");
     }
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
-    const hours = value("--for"), others = value("--with"), final = value("--final"), noWay = value("--no-other-way"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
+    const hours = value("--for"), others = value("--with"), final = value("--final"), noWay = value("--no-other-way"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), checked = value("--checked")?.trim(), advise = value("--advise")?.trim(), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
     for (let o = value("--option"); o !== undefined; o = value("--option")) options.push(o);
     const parts = { background, options, recommend, otherwise }, some = (background ?? recommend ?? otherwise) !== undefined || options.length > 0, missing = lacks(parts);
     const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user", "--no-hurry"].includes(x));
@@ -339,21 +358,33 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (flag("--no-hurry") && (left.length > plain.length + 1 || (hours ?? final ?? noWay ?? chat ?? project ?? short) !== undefined)) throw Error(usage);
     if (noWay !== undefined && (final === undefined || noWay.length > 300)) throw Error(usage);
     if (final !== undefined && !noWay?.trim()) throw Error("Not asked yet. The user gets few questions, so first look for a way that can be undone and reaches the same: back up or copy first, rename, move away, switch off instead of delete, add the new key before the old one goes. If there is one, take it: oncall act '<what and why>' --undo '<how>' where the user allows that, else ask without --final and say how it is undone. What this session itself made in this job and nobody else uses, such as scratch files or its own test data, needs no question. If there is no such way, send the same again with --no-other-way '<what you looked at, and why it does not do>'. Spending, giving access, and revoking or replacing a key in use always go to the user. In doubt it cannot be undone.");
+    if ((checked?.length ?? 0) > MOST || (advise?.length ?? 0) > MOST) throw Error(usage);
     if (some && (hours !== undefined || flag("--no-hurry"))) throw Error(usage);
     if (some && missing.length > 0) throw Error("Not sent. Missing or not usable: " + missing.join(", ") + ". Give all four: --background, 2 to 4 times --option, --recommend with the letter of one of them, --otherwise");
     if (!receiverRunning()) throw Error(t.asking);
     const owner = session(plain[1]);
+    const work = { ...(checked ? { checked } : {}), ...(advise ? { advise } : {}) };
+    /** Not before the session has looked itself. The options for a colleague say what it advises. */
+    const first = async () => {
+      const know = () => desk.knowers(plain[0]!, [owner.replace(/^[a-z]+-/, "")]).catch(() => []), mine = advise ?? (some ? recommend + ": " + options["ABCD".indexOf(recommend!)] : undefined);
+      if (lacksWork(checked, mine)) throw Error(lacksWork(checked, mine, await know()));
+      const back = handBack(desk, owner, plain[0]!);
+      if (back) throw Error(backText(back, back === "fact" ? await know() : []));
+    };
     if (flag("--no-hurry")) {
-      const a = await ask(desk, owner, plain[0]!, undefined, undefined, { calm: true });
+      await first();
+      const a = await ask(desk, owner, plain[0]!, undefined, undefined, { calm: true, ...work });
       return console.log("Noted (" + a.id + "). It is on the user's list after what is urgent, and nothing rings. The answer wakes " + a.owner + "; until then do nothing that depends on it, and do not ask again. If it is settled another way: oncall ask --drop " + a.id + ".");
     }
-    const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim(), noWay: noWay!.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}) };
+    const about = { ...work, ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim(), noWay: noWay!.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}) };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
     const side = hours === undefined && !flag("--user") ? sideGoes(desk, place, plain[0]!, about) : undefined;
     const other = hours === undefined && !flag("--user") && (side ? "to" in side : !!desk.plan() && "to" in goesTo(desk, place, plain[0]!, about));
     const why = instead(desk, owner, plain[0]!, { other, readOnly: flag("--read-only"), changes: flag("--changes"), single: flag("--single"), blocked: flag("--blocked"), final: final !== undefined, mandate: hours !== undefined });
     if (why) throw Error(why);
+    // What the host stopped, what cannot be undone, what only reads and a mandate have rules of their own.
+    if (!other && hours === undefined && final === undefined && !flag("--blocked") && !flag("--read-only")) await first();
     if (other && !some) throw Error("Not sent. A colleague decides this, and they do not know what you know. Ask again with --background '<why it comes up now>' --option '<…>' --option '<…>' (2 to 4) --recommend <A-D> --otherwise '<what happens without an answer>'. The text itself is the question, in one sentence.");
     if (hours !== undefined) {
       const a = await ask(desk, owner, plain[0]!, undefined, undefined, { mandate: { hours: Number(hours), with: [...new Set((others ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => session(x)))].filter((x) => x !== owner) } });
@@ -420,7 +451,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (request.action === "start" && !receiverRunning()) console.error(idleText(detectLang()));
     return;
   }
-  const after = await desk.command(line);
+  const after = await desk.command(line, ownTerminal(session) ? "user" : "session");
   console.log(JSON.stringify(after));
   if ("stillAnswering" in after) process.exitCode = 1;
 }

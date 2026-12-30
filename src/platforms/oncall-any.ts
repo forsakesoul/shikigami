@@ -26,7 +26,7 @@ const CONNECT: Record<ChatApp, (l: Locale, os: NodeJS.Platform) => string | unde
   slack: () => "shikigami slack connect",
   telegram: () => "shikigami telegram connect",
   whatsapp: (_, os) => (os === "win32" ? undefined : "shikigami whatsapp connect"),
-  dingtalk: (l) => ({ en: "install dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli), then dws auth login", zh: "装好 dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli），再运行 dws auth login", ja: "dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli）を入れて dws auth login", es: "instala dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli) y luego dws auth login" })[l],
+  dingtalk: (l, os) => (os !== "win32" ? "shikigami dingtalk connect" : ({ en: "install dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli), then dws auth login", zh: "装好 dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli），再运行 dws auth login", ja: "dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli）を入れて dws auth login", es: "instala dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli) y luego dws auth login" } as Record<Locale, string>)[l]),
   wechat: (l, os) => (os !== "darwin" ? undefined : { en: "install wechat-use and sign in to the WeChat it works with", zh: "装好 wechat-use，登录它用的那个微信", ja: "wechat-use を入れ、専用の WeChat にログイン", es: "instala wechat-use e inicia sesión en su WeChat" }[l]),
   lark: (l) => (larkCliPath() !== null ? "shikigami oncall install" : { en: "install its command line (github.com/larksuite/cli), sign in with lark-cli auth login, then shikigami oncall install", zh: "装好飞书命令行（github.com/larksuite/cli），用 lark-cli auth login 登录，再运行 shikigami oncall install", ja: "コマンドライン（github.com/larksuite/cli）を入れて lark-cli auth login でログインし、shikigami oncall install", es: "instala su línea de comandos (github.com/larksuite/cli), inicia sesión con lark-cli auth login y luego shikigami oncall install" }[l]),
 };
@@ -87,7 +87,7 @@ export async function elsewhere(main: Desk, args: string[], l: Locale, session?:
 /** What the other apps do, beside the status of the main desk. */
 export const othersStatus = (main: Desk): object[] => main.others.filter((d) => d.plan()).map((d) => {
   const s = d.status(), error = d.get<string | null>("error");
-  return { app: d.app, ...(d.label ? { account: d.label } : {}), coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(error ? { error } : {}) };
+  return { app: d.app, ...(d.label ? { account: d.label } : {}), coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(s.drafts ? { drafts: s.drafts } : {}), ...(error ? { error } : {}) };
 });
 
 const SWITCH: Record<"pause" | "resume", RegExp> = {

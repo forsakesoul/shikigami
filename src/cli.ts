@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { detectLang, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { platformCommand } from "./platforms/index.ts";
+import { platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -16,8 +16,10 @@ import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
 import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
+import { cmdPlugin } from "./plugins.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
+import { REPORT_COMMAND, reportLater, settle } from "./report-out.ts";
 import { selfCommand } from "./idle.ts";
 import { bringApp, cmdApp, offerApp } from "./mac-app.ts";
 import { cmdRecommend } from "./recommended.ts";
@@ -43,7 +45,7 @@ function flagError(error: unknown, lang: Locale): unknown {
 
 async function main() {
   // On-call is there for every chat app. Its command was `shikigami lark oncall` first, and that goes on working.
-  const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said;
+  const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said[0] === "recall" ? ["lark", "oncall", ...said] : said;
   if (cmd === "--version" || cmd === "version") {
     console.log("shikigami " + version);
     return;
@@ -51,6 +53,7 @@ async function main() {
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === PLACE_COMMAND) { process.exitCode = await cmdPlace(version, args); return; }
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
+  if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
@@ -79,16 +82,18 @@ async function main() {
     return;
   }
   offerApp([cmd ?? "", ...args]);
+  // Before the config: plugins work without a task service.
+  const plugin = () => cmdPlugin(args, { env: process.env, lang: detectLang(), log: console.log, err: console.error, consent: pluginConsent });
   explain([cmd ?? "", ...args]);
   if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
-    process.exitCode = cmdReport(args, { version, lang: detectLang() });
+    process.exitCode = cmdReport(args, { version, lang: detectLang(), later: () => reportLater() });
     return;
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -98,12 +103,13 @@ async function main() {
     return;
   }
   if (cmd === "put-away") { process.exitCode = await cmdPutAway(args, detectLang()); return; }
+  if (cmd === "plugin") { process.exitCode = await plugin(); return; }
   const command = platformCommand(cmd);
   if (command) {
     const { spec, run, help } = await command();
     // Only before `--`: what follows is message text or another CLI's flags.
     const own = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
-    if (own.includes("--help") || own.includes("-h")) {
+    if (own[1] !== "recall" && (own.includes("--help") || own.includes("-h"))) {
       console.log(help(own.filter((a) => !a.startsWith("-")), detectLang()));
       return;
     }
@@ -111,7 +117,7 @@ async function main() {
     for (const k of spec.value) options[k] = { type: "string" };
     for (const k of spec.bool) options[k] = { type: "boolean" };
     // These read their own flags. The other on-call commands go on refusing any they do not know.
-    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave"].includes(args[1] ?? "");
+    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && ["free", "say"].includes(args[args[1] === "--account" ? 3 : 1] ?? ""));
     const parse = () => { try { return parseArgs({ args, options, allowPositionals: true }); } catch (error) { throw flagError(error, detectLang()); } };
     const { positionals, values } = free ? { positionals: args.filter((a, i) => i !== args.indexOf("--")), values: {} } : parse();
     if (

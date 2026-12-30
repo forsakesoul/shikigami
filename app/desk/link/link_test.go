@@ -106,6 +106,9 @@ func fake(kind string) {
 				continue
 			}
 			say(`{"event":"state","state":{"version":"1.2.3","fault":"","healthy":-1,"weChatAll":true,"started":"2026-01-02T03:04:05Z","chats":[{"id":"c1","name":"小林","app":"lark","scope":"person","state":"stuck","reason":"limit","session":"closed","last":"2026-01-02T03:04:05Z"}],"trusts":[{"id":"g","name":"群","app":"wechat","group":true}]}}`)
+		case "front":
+			say(`{"id":%d,"ok":{}}`, m.ID)
+			say(`{"event":"state","state":{"version":%q}}`, map[bool]string{true: "front", false: "behind"}[strings.Contains(in.Text(), `"on":true`)])
 		case "act":
 			switch m.Act["do"] {
 			case "all":
@@ -252,6 +255,24 @@ func TestLanguage(t *testing.T) {
 
 // The key goes through the pipe: the made-up service ends when it is started
 // with any other argument.
+func TestFront(t *testing.T) {
+	c := prepare(t, "ok")
+	c.Front(false) // before anything answers
+	c.Start()
+	t.Cleanup(c.Close)
+	said := func(want string) {
+		t.Helper()
+		if err := c.until(within(t), func() bool { return c.snap != nil && c.snap.Version == want }, desk.NoFault); err != nil {
+			t.Fatal(want, err)
+		}
+	}
+	said("behind")
+	c.Front(true)
+	said("front")
+	c.Front(false)
+	said("behind")
+}
+
 func TestJoin(t *testing.T) {
 	c, ctx := start(t, "ok"), within(t)
 	if p, err := c.Where(ctx, desk.Slack); err != nil || !p.Live || p.About != "a" || p.More == nil || *p.More != (desk.Choice{Label: "b", Next: "c"}) {
@@ -378,7 +399,7 @@ func TestRestart(t *testing.T) {
 	if _, err := c.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Do(ctx, desk.Action{Do: desk.TurnOff}); err == nil {
+	if _, err := c.Do(ctx, desk.Action{Do: "off"}); err == nil {
 		t.Fatal("no error")
 	}
 	if _, err := c.Load(ctx); err != nil {

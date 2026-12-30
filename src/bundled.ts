@@ -23,23 +23,26 @@ export async function cmdPlace(version: string, args: readonly string[], deps: P
   const own = parseVersion(version);
   if (!own || !installedBinary(self)) { err("only a released program places itself"); return 2; }
   if (brewed(asked)) return OF_BREW;
-  const bin = existsSync(asked) ? installedBinary(asked) : asked;
+  const bin = isThere(asked) ? installedBinary(asked) : asked;
   if (!bin || basename(bin) !== "shikigami") { err(asked + " is not an installed shikigami"); return 2; }
   const wait = deps.wait ?? 5 * 60_000;
   const code = await alone(env, wait, () => {}, async () => {
     const there = existsSync(bin), have = there ? parseVersion(versionOf(bin, env)) : null;
+    if (there && !have) { err("cannot determine installed version"); return 2; }
     if (have && compareVersions(have, own) >= 0) return NOT_OLDER;
     if (args.includes("--quietly")) for (const until = Date.now() + wait; (deps.working ?? (() => working(env)))(); await Bun.sleep(deps.pause ?? 2000)) if (Date.now() >= until) return OTHER_RUNS;
-    const dir = dirname(bin), next = join(dir, ".shikigami." + process.pid);
+    const dir = dirname(bin), next = join(dir, ".shikigami." + crypto.randomUUID());
+    let created = false;
     try {
       mkdirSync(dir, { recursive: true });
       // Written anew instead of copied: a copy would also take over the mark of a download, and macOS ask about it.
-      writeFileSync(next, readFileSync(self), { mode: 0o755 });
+      writeFileSync(next, readFileSync(self), { mode: 0o755, flag: "wx" });
+      created = true;
       const got = versionOf(next, env);
       if (got !== version) throw Error("the copy says " + (got || "nothing"));
       renameSync(next, bin); // in one step: there is always one that runs
     } catch (e) {
-      try { rmSync(next, { force: true }); } catch { /* it does no harm */ }
+      if (created) try { rmSync(next, { force: true }); } catch { /* it does no harm */ }
       err(e instanceof Error ? e.message : String(e));
       return 2;
     }

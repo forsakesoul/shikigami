@@ -4,11 +4,12 @@
 // app shows it and says that it did (oncall-notices.ts). Without that word it counts as not shown.
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
+import { withoutIds } from "./no-ids.ts";
 
 /** decide: waits for the user's word. fault: something broke. fyi: nothing to do. */
 export type Tier = "decide" | "fault" | "fyi";
 /** What a click opens. */
-export type Where = { page?: "home" | "chats" | "daily" | "douyin" | "wecom" | "dates" | "handover" | "settings"; ask?: string; /** Of the daily reports. */ day?: string; chat?: string; app?: Desk["app"]; session?: string };
+export type Where = { page?: "home" | "chats" | "daily" | "douyin" | "wecom" | "front" | "dates" | "handover" | "settings"; ask?: string; /** Of the daily reports. */ day?: string; chat?: string; app?: Desk["app"]; session?: string; /** A tab of Rex. */ block?: string };
 export type Notice = {
   id: string; tier: Tier; at: number; to: "mac" | "lark";
   /** Empty for a request: the app's side writes that in the app's language. */
@@ -54,11 +55,11 @@ const DAY = 86_400_000, STALE_MS = DAY / 2, KEEP_MS = 7 * DAY;
 
 const key = (id: string) => "notice:" + id;
 export const noticeOf = (desk: Desk, id: string): Notice | undefined => desk.get<Notice | null>(key(id)) ?? undefined;
-export const notices = (desk: Desk): Notice[] => (desk.db.query("select v from local where k like 'notice:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Notice).sort((a, b) => a.at - b.at);
+export const notices = (desk: Desk): Notice[] => (desk.db.query("select v from local where k glob 'notice:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Notice).sort((a, b) => a.at - b.at);
 export const forgetNotice = (desk: Desk, id: string): void => { desk.db.run("delete from local where k=?", [key(id)]); };
 /** Changes one that is there. */
 export const amend = (desk: Desk, id: string, more: Partial<Notice>): void => { desk.db.transaction(() => { const n = noticeOf(desk, id); if (n) desk.set(key(id), { ...n, ...more }); }).immediate(); };
-export const raise = (desk: Desk, n: Omit<Notice, "to"> & { to?: Notice["to"] }): void => desk.set(key(n.id), { to: "mac", ...n } satisfies Notice);
+export const raise = (desk: Desk, n: Omit<Notice, "to"> & { to?: Notice["to"] }): void => desk.set(key(n.id), { to: "mac", ...n, title: withoutIds(desk, n.title), text: withoutIds(desk, n.text), ...(n.body === undefined ? {} : { body: withoutIds(desk, n.body) }) } satisfies Notice);
 
 /** The app's child, while an app that can show notifications runs. */
 export const attach = (desk: Desk): void => { if (desk.get<number | null>("notify-app") !== process.pid) desk.set("notify-app", process.pid); };
@@ -88,13 +89,13 @@ export function reached(desk: Desk, id: string, at: number): "shown" | "waiting"
 export async function toSelf(desk: Desk, text: string, id: string = randomUUID()): Promise<string | undefined> {
   const me = desk.plan()?.owner;
   if (!me || desk.api.identity() !== me) throw Error("Lark login changed");
-  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", text, "--idempotency-key", id);
+  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", withoutIds(desk, text), "--idempotency-key", id);
   return typeof sent?.message_id === "string" ? sent.message_id : undefined;
 }
 
 export type Say = { tier: "fault" | "fyi"; title: string; body?: string; id?: string; open?: Where; who?: string; group?: string; /** At the Mac, if the caller knows better. */ here?: boolean };
 /** What was told is no longer so. */
-export const clear = (desk: Desk, id: string): void => { if (noticeOf(desk, id)?.over === undefined) amend(desk, id, { over: true }); };
+export const clear = (desk: Desk, id: string): void => { const n = noticeOf(desk, id); if (n && n.over === undefined) amend(desk, id, { over: true }); };
 /** Tells the user something. The same thing, by its ID, is told once until it is over. */
 export async function tell(desk: Desk, text: string, about: Say, at = Date.now()): Promise<void> {
   const { here, ...more } = about, id = about.id ?? randomUUID(), how = choice(desk), old = noticeOf(desk, id);

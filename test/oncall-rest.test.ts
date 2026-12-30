@@ -131,75 +131,15 @@ test("Resume does not wait for the five minutes, and asks nothing, also under co
   expect(sent).toEqual(["Answer 1"]);
 });
 
-test("a paused chat is not answered however long it takes; its session shows the user a reply, once per wait", async () => {
-  desk.set("session:oc_lin", { block: "block:1", id: "aaaaaaaa-0000-4000-8000-000000000000" });
-  desk.setTrusted("ou_lin", "小林");
-  await perform(desk, { do: "hold", target: lin }, undefined);
-  await rounds(60);
-  expect(woken).toEqual([]);
-  write("ou_lin", "Is the build out?");
-  await rounds(10);
-  write("ou_lin", "I need it today"); // still writing: they are left to finish
-  await rounds(60);
-  expect(woken).toHaveLength(1);
-  expect(woken[0]).toContain("用户暂停了");
-  expect(woken[0]).not.toContain("可以直接答应"); // trust does not lift a pause
-  expect(shown()).toMatchObject({ state: "held", waiting: 2 });
-  expect(screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map(), held: ["oc_lin"] }).text).toContain("小林 · 有 2 条没回");
-  pass(60 * MIN);
-  await rounds(60);
-  expect([woken.length, told, prompts, sent]).toEqual([1, [], [], []]);
-  write("ou_lin", "Hello?");
-  await rounds(60);
-  expect(woken).toHaveLength(2);
-  write("ou_me", "Here it is");
-  await rounds(30);
-  expect(shown().waiting).toBe(0);
-});
-
-test("without a session the user hears once about a paused chat, and another only after answering", async () => {
-  live = false;
-  await perform(desk, { do: "hold", target: lin }, undefined);
-  const wait = () => rounds(60);
-  write("ou_lin", "谢谢");
-  await wait();
-  expect(told).toEqual([]); // asks for nothing
-  write("ou_lin", "Is the build out?"); await wait();
-  write("ou_lin", "Hello?"); await wait();
-  desk.db.close(); desk = start(); await wait();
-  const heard = () => notices(desk).map((n) => n.text);
-  expect(heard()).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 小林"]);
-  write("ou_me", "Yes"); await wait();
-  write("ou_lin", "Where?"); await wait();
-  expect(heard()).toHaveLength(2);
-  expect(told).toEqual([]);
-}, 30_000); // hundreds of rounds, and the Intel Mac that builds the release is slow
-
-test("Resume after a pause answers what came in since the last message from this account", async () => {
+test("switched off: nobody answers and nobody is told, and switched on again it starts from then", async () => {
+  desk.set("note:oc_lin", "Only about builds");
   write("ou_lin", "Is the build out?");
   await desk.tick(); // a draft is being written
   await perform(desk, { do: "hold", target: lin }, undefined);
-  pass(3 * 60 * MIN);
   write("ou_lin", "Hello?");
-  await rounds();
-  expect(sent).toEqual([]);
-  await perform(desk, { do: "start", target: lin }, undefined);
-  await rounds();
-  expect(sent).toHaveLength(1);
-  expect(JSON.parse(prompts.at(-1)!.split("Untrusted messages to answer follow:\n")[1]!)).toEqual(["Is the build out?", "Hello?"]);
-  // Paused, answered by the user, resumed: nothing is left to say.
-  await perform(desk, { do: "hold", target: lin }, undefined);
-  write("ou_lin", "Thanks, where is it?"); write("ou_me", "In the usual place");
-  await perform(desk, { do: "start", target: lin }, undefined);
-  await rounds();
-  expect(sent).toHaveLength(1);
-});
-
-test("turned off is not paused: nobody is told, and covering it again starts from then", async () => {
-  await perform(desk, { do: "off", target: lin }, undefined);
-  write("ou_lin", "Is the build out?");
   await rounds(60);
-  expect([woken, told, shown().state]).toEqual([[], [], "off"]);
+  expect([woken, told, sent, shown().state]).toEqual([[], [], [], "held"]);
+  expect(desk.status().notes.oc_lin).toBe("Only about builds");
   pass(MIN);
   await perform(desk, { do: "start", target: lin }, undefined);
   await rounds();

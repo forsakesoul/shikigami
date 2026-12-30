@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, utimesSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { History, projectOf, type Roots } from "../src/sessions/history.ts";
+import { asksFirst, History, projectOf, type Roots } from "../src/sessions/history.ts";
 import { knowers, lastTyped, terms } from "../src/sessions/near.ts";
 import { running, Sessions, Trouble, type Deps } from "../src/sessions/index.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -104,6 +104,100 @@ test("only what was added is read, a half-written line waits, and a deleted tran
   h.close();
 });
 
+test("a directory that cannot be read for a moment takes nothing out of the list; a deleted transcript goes", async () => {
+  if (process.platform === "win32" || process.getuid?.() === 0) return;
+  const file = talk(U(1), said("user", "苹果")), day = join(at.codex, "sessions", "2026", "12", "01");
+  talk(U(2), said("user", "香蕉"));
+  mkdirSync(day, { recursive: true });
+  writeFileSync(join(day, "rollout-" + U(3) + ".jsonl"), "");
+  mkdirSync(join(at.codex, "sessions", "2026", "12", "02"));
+  writeFileSync(join(at.codex, "sessions", "2026", "12", "02", "rollout-" + U(4) + ".jsonl"), "");
+  const s = new Sessions(deps), h = s.history, ids = () => h.list().map((p) => p.id[0]).sort();
+  h.read();
+  expect(ids()).toEqual(["1", "2", "3", "4"]);
+  const closed = [join(file, ".."), day];
+  for (const d of closed) chmodSync(d, 0o000);
+  try {
+    h.pending(); h.glance(); h.read();
+    expect(ids()).toEqual(["1", "2", "3", "4"]);
+    expect(h.list("苹果")).toHaveLength(1);
+    expect((await s.list()).old).toBe(true);
+  } finally { for (const d of closed) chmodSync(d, 0o755); }
+  appendFileSync(file, said("user", "橘子"));
+  h.read();
+  expect(h.list("橘子")).toHaveLength(1);
+  expect((await s.list()).old).toBe(false);
+  rmSync(file); rmSync(join(day, "rollout-" + U(3) + ".jsonl"));
+  h.pending();
+  expect(ids()).toEqual(["2", "4"]);
+  h.close();
+});
+
+test("a transcript that was written anew is read anew: same length, shorter, longer, or another file in its place", () => {
+  const title = (t: string) => JSON.stringify({ type: "custom-title", customTitle: t }) + "\n", recap = (t: string) => JSON.stringify({ type: "system", subtype: "away_summary", content: t, timestamp: new Date(clock).toISOString() }) + "\n";
+  let tick = 0;
+  const put = (body: string, how: "over" | "place" = "over") => { const to = how === "over" ? file : file + ".new"; writeFileSync(to, body); utimesSync(to, new Date(), new Date(Date.now() + 5_000 * ++tick)); if (how === "place") renameSync(to, file); };
+  const file = talk(U(1), title("QQOLD") + said("user", "苹果") + recap("old work")), h = new History(at), now = () => { h.read(); return h.list()[0]!; }, doing = () => h.doing(U(1), Date.now(), true)?.text;
+  expect(now()).toMatchObject({ title: "QQOLD" });
+  expect(doing()).toBe("old work");
+  expect(h.statuses(U(1)).map((x) => x.text)).toEqual(["old work"]);
+  put(title("QQNEW") + said("user", "香蕉") + recap("new work"));
+  expect(h.pending()).toBe(statSync(file).size);
+  expect(now()).toMatchObject({ title: "QQNEW" });
+  expect([h.list("苹果").length, h.list("QQOLD").length, h.list("香蕉").length]).toEqual([0, 0, 1]);
+  expect(doing()).toBe("new work");
+  expect(h.statuses(U(1)).map((x) => x.text)).toEqual(["new work"]);
+  put(said("user", "梨"));
+  expect(now().title).toBe("梨"); // no title of the text before
+  expect(h.list("香蕉")).toHaveLength(0);
+  const longer = title("LONG") + Array.from({ length: 5 }, (_, i) => said("user", "葡萄" + i)).join("") + recap("long work");
+  put(longer);
+  expect(now()).toMatchObject({ title: "LONG" });
+  expect(h.list("梨")).toHaveLength(0);
+  expect(doing()).toBe("long work");
+  put(longer.replaceAll("葡萄", "西瓜"), "place");
+  now();
+  expect([h.list("葡萄").length, h.list("西瓜").length]).toEqual([0, 1]);
+  // Added to, it is still only read on, and half a line waits.
+  const line = said("user", "橘子"), at0 = statSync(file).size;
+  appendFileSync(file, line.slice(0, 30));
+  now();
+  expect((h as any).db.query("select at from sessions").get().at).toBe(at0);
+  appendFileSync(file, line.slice(30));
+  now();
+  expect((h as any).db.query("select typed from sessions").get().typed).toBe(6);
+  expect(h.list("橘子")).toHaveLength(1);
+  h.close();
+});
+
+test("Claude Code's summary is found whatever the order of its fields, and not that of a side conversation", () => {
+  const at0 = new Date(clock).toISOString(), more = { subtype: "away_summary", content: "useful summary", timestamp: at0 };
+  talk(U(1), JSON.stringify({ type: "system", ...more }) + "\n");
+  talk(U(2), JSON.stringify({ ...more, type: "system" }) + "\n");
+  talk(U(3), JSON.stringify({ type: "system", isSidechain: true, ...more }) + "\n");
+  const h = new History(at);
+  h.read();
+  expect([1, 2, 3].map((n) => { const d = h.doing(U(n)); return [d?.from, d?.text]; })).toEqual([["summary", "useful summary"], ["summary", "useful summary"], ["", ""]]);
+  h.close();
+});
+
+test("typing asks for one look at the transcripts, and the words may come in any order", async () => {
+  for (let i = 1; i < 8; i++) talk(U(i), said("user", "苹果 " + (i % 2 ? "香蕉" : "橘子") + " 第" + i + "号") + said("user", "再来"));
+  let now = Date.now(), looks = 0;
+  const s = new Sessions({ ...deps, now: () => now }), h = s.history as any, stale = h.stale.bind(h);
+  h.stale = () => { looks++; return stale(); };
+  const ask = async (q: string, most?: number) => { s.refresh(); return s.list(q, false, most); };
+  const found = async (q: string) => (await ask(q)).items.map((p) => p.id[0]).join("");
+  expect([await found("苹"), await found("苹果"), await found("苹果 香蕉"), await found("香蕉 苹果"), await found("第3号 苹果 香蕉"), await found("苹果 没有")]).toEqual(["7654321", "7654321", "7531", "7531", "3", ""]);
+  expect(looks).toBe(1);
+  expect(await ask("苹果", 3)).toMatchObject({ more: 4, hidden: 0, items: [{ id: U(7) }, { id: U(6) }, { id: U(5) }] });
+  talk(U(8), said("user", "苹果 葡萄"));
+  now += 1_500;
+  expect(await found("葡萄")).toBe("8");
+  expect(looks).toBe(2);
+  h.close();
+});
+
 test("the output of tools is not searched", () => {
   talk(U(1), said("user", "看一下") + said("user", [{ type: "tool_result", content: "秘密内容" }], { toolUseResult: {} }) + said("user", "好了"));
   expect(all("秘密内容")).toHaveLength(0);
@@ -113,7 +207,17 @@ test("a worktree belongs to its repository, also once it is gone", () => {
   const tree = join(root, "work", "app-login");
   mkdirSync(join(app, ".git")); mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, ".git"), "gitdir: " + app + "/.git/worktrees/app-login\n");
-  expect([projectOf(join(tree, "src")).dir, projectOf(join(app, ".claude", "worktrees", "x", "src")).dir, projectOf(join(root, "nowhere")).name]).toEqual([app, app, "nowhere"]);
+  expect([projectOf(join(tree, "src")).dir, projectOf(join(app, ".claude", "worktrees", "x", "src")).dir, projectOf(app + "-old-look").dir, projectOf(join(root, "nowhere")).name]).toEqual([app, app, app, "nowhere"]);
+});
+
+test("where macOS would ask the user, a project goes by its path and nothing is looked at", () => {
+  const docs = "/Users/ann/Documents";
+  expect([docs, docs + "/shop", docs.toLowerCase() + "/shop", "/Users/ann/Desktop/x", "/Users/ann/Downloads/x"].map((d) => asksFirst(d, "/Users/ann", true))).toEqual([true, true, true, true, true]);
+  expect([docs + "-old/shop", "/Users/ann/code/Documents/shop", "/Users/bob/Documents/shop"].map((d) => asksFirst(d, "/Users/ann", true))).toEqual([false, false, false]);
+  expect(asksFirst(docs + "/shop", "/Users/ann", false)).toBeFalse();
+  // There is a repository above, and looking would have found it.
+  mkdirSync(join(app, ".git")); mkdirSync(join(app, "src"), { recursive: true });
+  expect([projectOf(join(app, "src"), true).dir, projectOf(join(app, ".claude", "worktrees", "x", "lib"), true).dir]).toEqual([join(app, "src"), app]);
 });
 
 test("what runs is told from the process, not from a note it left behind", () => {
@@ -123,6 +227,8 @@ test("what runs is told from the process, not from a note it left behind", () =>
   runs(6, U(6), { env: "REX_BLOCK=" + B(1) + " --x REX_BLOCK=" + B(6) });
   expect(running(deps).sort((a, b) => a.pid - b.pid).map((r) => [r.pid, r.block, r.host, r.busy])).toEqual([[1, B(1), "", false], [2, undefined, "iTerm", true], [5, undefined, "tmux", false], [6, B(6), "", false]]);
   expect(() => running({ ...deps, look: () => null })).toThrow(Trouble);
+  runs(7, U(7), { env: "TERM_PROGRAM=ghostty __CFBundleIdentifier=com.cmuxterm.app" });
+  expect(running(deps).find((r) => r.pid === 7)!.host).toBe("cmux");
 });
 
 test("an open session is shown where it is and never opened again", async () => {
@@ -191,6 +297,38 @@ test("without Rex: tmux when someone looks at one, else the Mac's terminal", asy
   const run = deps.run;
   await new Sessions({ ...deps, has: (p) => p === "tmux", run: async (...c) => { await run(...c); return c[1] === "list-clients" ? "123\n" : ""; } }).open(U(2));
   expect(started()).toEqual([["tmux", "new-window", "-c", app, "-n", "二", "--", "claude", "--resume", U(2)]]);
+});
+
+test("without Rex a session opens in the terminal it was in, else in the one used last", async () => {
+  for (const n of [1, 2, 3]) talk(U(n), said("user", "一" + n));
+  runs(1, U(1), { env: "TERM_PROGRAM=iTerm.app", tty: "ttys001" }); runs(2, U(2), { env: "TERM_PROGRAM=ghostty", tty: "ttys002" });
+  const run = deps.run, d: Deps = { ...deps, has: (p) => p === "tmux", run: async (...c) => { await run(...c); return c[1] === "list-clients" ? null : ""; } }, s = new Sessions(d);
+  await s.list();
+  ps = {}; calls = [];
+  const inside = () => calls.flatMap((c) => (c[0] === "/usr/bin/osascript" ? [/application "(\w+)"/.exec(c[2]!)![1]] : c[1] === "-a" && c.length > 3 ? ["file in " + c[2]] : []));
+  for (const n of [1, 2, 3]) await s.open(U(n));
+  expect(calls.find((c) => c[0] === "/usr/bin/osascript")!.at(-1)).toBe("'" + join(root, "home", "open-" + U(1).slice(0, 8) + ".command") + "'");
+  expect(inside()).toEqual(["iTerm", "Ghostty", "Ghostty"]);
+  // Not allowed, and then not on this Mac any more.
+  talk(U(5), said("user", "五")); calls = [];
+  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[0] === "/usr/bin/osascript" || c[1] === "list-clients" ? null : ""; } }).open(U(5));
+  expect(inside()).toEqual(["Ghostty", "file in Ghostty"]);
+  talk(U(4), said("user", "四")); calls = [];
+  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[0] === "/usr/bin/osascript" || c[2] === "Ghostty" || c[1] === "list-clients" ? null : ""; } }).open(U(4));
+  expect(inside()).toEqual(["Ghostty", "file in Ghostty", "file in Terminal"]);
+});
+
+test("Terminal, iTerm and Ghostty show the tab with its tty; without an answer the program comes to the front", async () => {
+  for (const n of [1, 2, 3, 4]) talk(U(n), said("user", "一" + n));
+  ["Apple_Terminal", "iTerm.app", "ghostty", "WarpTerminal"].forEach((t, i) => runs(i + 1, U(i + 1), { env: "TERM_PROGRAM=" + t, tty: "ttys00" + (i + 1) }));
+  let said_: string | null = "shown\n";
+  const s = new Sessions({ ...deps, run: async (...c) => { calls.push(c); return c[0] === "/usr/bin/osascript" ? said_ : ""; } });
+  for (const n of [1, 2, 3]) expect(await s.open(U(n))).toEqual({ how: "shown" });
+  expect(await s.open(U(4))).toEqual({ how: "elsewhere", app: "Warp", tty: "ttys004" });
+  expect(calls.filter((c) => c[0] === "/usr/bin/osascript").map((c) => c.at(-1))).toEqual(["/dev/ttys001", "/dev/ttys002", "/dev/ttys003"]);
+  said_ = null; // not allowed
+  expect(await s.open(U(2))).toEqual({ how: "elsewhere", app: "iTerm", tty: "ttys002" });
+  expect(calls.at(-1)).toEqual(["/usr/bin/open", "-a", "iTerm"]);
 });
 
 test("closing: at once when idle, asked first when it works or follows a chat; the transcript stays", async () => {

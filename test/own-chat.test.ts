@@ -9,6 +9,7 @@ import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { Desk, stillOn } from "../src/platforms/lark/oncall.ts";
+import { pluginConsent } from "../src/platforms/lark/plugin-consent.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
@@ -28,7 +29,18 @@ const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
 /** Each app with a made-up tool, and the user's own chat in it. WhatsApp has none: what an account sends itself may not arrive. */
 const MAKE: Record<Exclude<ChatApp, "lark" | "whatsapp">, { owner: string; make(): SideDesk }> = {
   wechat: { owner: "wxid_me0001", make: () => new WechatDesk(new WechatApi("wechat-use", async (args) => {
-    if (args[0] === "send") { if (broken) return { code: 1, stdout: "", stderr: "错误码：wechat_in_foreground" }; add(value(args, "--text"), true); return ok({ ok: true, submitted: true }); }
+    if (args[0] === "send") {
+      if (broken) {
+        const error = "工具专用微信当前在前台，本次未提交；切到其他应用后再发新的请求，原请求不会自动重发。";
+        return { code: 2, stdout: JSON.stringify({
+          ok: false, status: "send_failed", reason: "wechat_in_foreground", sent: false, retryable: false,
+          request_id: value(args, "--request-id"), expected_account: "wxid_me0001", expected_recipient: value(args, "--wxid"),
+          remediation_command: "wechat-use setup --prepare-send", error,
+        }), stderr: error };
+      }
+      add(value(args, "--text"), true);
+      return ok({ ok: true, submitted: true });
+    }
     throw Error("WeChat was read");
   }, (chat) => ({ expected_account: "wxid_me0001", resolved_wxid: chat }), 1), join(tempDir("own-"), "wechat")) },
   dingtalk: { owner: "corp1:77", make: () => new DingtalkDesk(new DingtalkApi(async (args) => {
@@ -310,6 +322,51 @@ test("where replies cannot be read back, the message says where to answer", asyn
   await pass();
   expect(reads).toBe(0);
 });
+/** A run request put together as `shikigami plugin run` does it, with the beginning of the task as plugins.ts cuts it. */
+const run = async (task: string) => {
+  const consent = pluginConsent(main, () => true);
+  const asked = consent.request(OWNER, "h1", { plugin: "crew", digest: "abc12345", title: "Notes", cwd: "/tmp/demo", bytes: task.length, cut: task.length > 1500, head: task.slice(0, 1500) });
+  await asked.sent;
+  return { consent, a: all(main).find((x) => x.id === asked.id)! };
+};
+const TASKS = { plain: "Summarize notes", risky: "delete production", "risky past the beginning": "a".repeat(1500) + " delete production" };
+const IN_APP = answerPlace(process.platform);
+for (const l of ["en", "zh", "ja", "es"] as const) for (const [kind, task] of Object.entries(TASKS)) test("slack, " + l + ", " + kind + " task: a written yes starts no plugin run, the app does", async () => {
+  asShipped = true;
+  use("slack");
+  main.set("locale", l);
+  const { consent, a } = await run(task);
+  await pass();
+  expect(last()).toContain("Notes");
+  expect(last()).toContain(IN_APP[l]);
+  expect(last()).not.toContain("yes #1");
+  for (const answer of ["yes #1", "yes"]) {
+    add(answer);
+    await pass();
+    expect(last()).toContain("#1");
+    expect(last()).toContain(IN_APP[l]);
+    expect(state(a).state).toBe("open");
+    expect(consent.agreed("h1")).toBeUndefined();
+  }
+  decide(main, a.id, "yes", "tab");
+  expect(consent.agreed("h1")).toBe(a.id);
+  consent.use(a.id);
+  expect(consent.agreed("h1")).toBeUndefined();
+});
+
+for (const app of ["wechat", "dingtalk"] as const) test(app + ": its own chat only tells, so a yes there starts no plugin run", async () => {
+  asShipped = true;
+  use(app);
+  const { consent, a } = await run(TASKS.plain);
+  await pass();
+  expect(last()).toContain("Summarize notes");
+  expect(last()).toContain(IN_APP.en);
+  add("yes #1"); add("yes");
+  await pass();
+  expect(state(a).state).toBe("open");
+  expect(consent.agreed("h1")).toBeUndefined();
+});
+
 test("only a clear answer is one", () => {
   expect(answerIn("同意 #3")).toEqual({ state: "yes", n: 3 });
   expect(answerIn("＃３ 不同意。")).toEqual({ state: "no", n: 3 });

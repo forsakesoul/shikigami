@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileS
 import { join } from "node:path";
 import { aiFor, choiceOf, choose, findAis, firstOf, programOf, type Ai, type FoundAi } from "../src/ai.ts";
 import { opencodeOwn, OTHERS, plainReply } from "../src/confined-others.ts";
-import { confinedRuns, whyNot } from "../src/confined.ts";
+import { asking, confinedRuns, smallOf, whyNot } from "../src/confined.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -133,8 +133,42 @@ test("why there is no answer, for the others too", () => {
   const why = (o: keyof typeof OTHERS, out: string, err = "") => whyNot(OTHERS[o].read(out), err);
   expect(why("claude", init() + "\n" + result("You've hit your session limit · resets 3pm", true))).toBe("quota");
   expect(why("claude", init() + "\n" + result("Not logged in · Please run /login", true))).toBe("signin");
+  expect(why("claude", init() + "\n" + result("There's an issue with the selected model (x). It may not exist or you may not have access to it.", true))).toBe("model");
   expect(why("opencode", '{"type":"error","error":{"type":"provider.auth","message":"Request failed: 401"}}')).toBe("signin");
   expect(why("opencode", '{"type":"error","error":{"type":"provider.free-limit","message":"Free usage limit reached","status":429}}')).toBe("quota");
   expect(why("ollama", '{"error":"model \'x\' not found"}')).toBe("model");
   expect(plainReply("a ```json\n{}\n``` b")).toBe("a ```json\n{}\n``` b");
+});
+
+test("sorting and finding goes to the small model, unless the user wants their own or has another service", async () => {
+  program("claude", CLAUDE, init() + "\n" + result('{"ok":1}'));
+  choose(env, { id: "claude" });
+  const ask = (light = true) => asking(confinedRuns(() => env), 5_000, light)("x", {}, new AbortController().signal), args = () => saw("claude", "args").split("\n");
+  expect(await ask()).toEqual({ ok: true, text: '{"ok":1}', light: true });
+  expect(args().slice(0, 3)).toEqual(["-p", "--model", "haiku"]);
+  expect(await ask(false)).toEqual({ ok: true, text: '{"ok":1}' });
+  expect(args()).not.toContain("--model");
+  choose(env, { id: "claude" }, "user", true);
+  expect(await ask()).toEqual({ ok: true, text: '{"ok":1}' });
+  // Choosing another AI does not take that back.
+  choose(env, { id: "codex" });
+  expect(choiceOf(env)).toEqual({ id: "codex", by: "user", full: true });
+  const claude = join(root, "home", ".claude"), codex = join(root, "home", ".codex");
+  for (const d of [claude, codex]) mkdirSync(d, { recursive: true });
+  expect([smallOf("claude", env)?.name, smallOf("codex", env)?.name, smallOf("pi", env)]).toEqual(["Haiku", "GPT-6.1 Terra", undefined]);
+  for (const x of ['{"model":"haiku"}', '{"env":{"ANTHROPIC_BASE_URL":"http://x"}}', "broken"]) { writeFileSync(join(claude, "settings.json"), x); expect([x, smallOf("claude", env)]).toEqual([x, undefined]); }
+  for (const x of ['model = "gpt-6-luna"', 'model_provider = "mine"\n[model_providers.mine]\nbase_url = "http://x"', "= broken"]) { writeFileSync(join(codex, "config.toml"), x); expect([x, smallOf("codex", env)]).toEqual([x, undefined]); }
+  writeFileSync(join(codex, "config.toml"), 'model = "gpt-6.3-astra"');
+  expect(smallOf("codex", env)?.model).toBe("gpt-6.1-terra");
+});
+
+test("an account that may not use the small model gets its own, and is not refused every time", async () => {
+  const asked: string[][] = [];
+  const run = (...a: string[]) => { if (a[0] === "spawn") asked.push(a); return a[0] !== "result" ? {} : asked.at(-1)!.includes("--light") ? { state: "failed", trouble: "model", light: true } : { state: "ended", reply: "ok" }; };
+  const ask = asking(run, 5_000, true), none = new AbortController().signal;
+  expect(await ask("x", {}, none)).toEqual({ ok: true, text: "ok" });
+  expect(await ask("y", {}, none)).toEqual({ ok: true, text: "ok" });
+  expect(asked.map((a) => a.includes("--light"))).toEqual([true, false, false]);
+  // Used up is used up for both.
+  expect(await asking((...a: string[]) => (a[0] === "result" ? { state: "failed", trouble: "quota", light: true } : {}), 5_000, true)("x", {}, none)).toEqual({ ok: false, why: "quota" });
 });

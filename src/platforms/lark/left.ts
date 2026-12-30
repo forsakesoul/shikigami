@@ -89,7 +89,7 @@ export const goneWord: Record<Locale, string> = { zh: "已离职", en: "has left
 export function strandText(lang: Locale, who: readonly Absent[]): string {
   const n = who.map((a) => a.name).join(", ");
   return {
-    zh: "shikigami lark: 没发出去。" + n + " 已离职，别 @，也别让人去找 TA。改成现在负责的人；不知道是谁就问用户，不要猜，再发。不用解释 TA 为什么离开。",
+    zh: "shikigami lark: 没发出去。" + n + " 已离职，别 @，也别让人去找。改成现在负责的人；不知道是谁就问用户，不要猜，再发。不用解释为什么离开。",
     en: "shikigami lark: not sent. " + n + " left the company: do not mention them with @ or send anybody to them. Name whoever has it now; if you do not know, ask the user and do not guess. Then send again. Do not explain why they left.",
     ja: "shikigami lark: 送信していません。" + n + " は退職しています。@ したり、その人に聞くよう案内したりしないでください。今の担当者に直し、分からなければユーザーに確認してから送ってください。退職の理由には触れないでください。",
     es: "shikigami lark: no enviado. " + n + " ya no está en la empresa: no lo menciones con @ ni mandes a nadie a hablar con esa persona. Nombra a quien lo lleva ahora; si no lo sabes, pregunta al usuario, sin adivinar. No expliques por qué se fue.",

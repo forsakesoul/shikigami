@@ -21,12 +21,12 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 The commands are the same on every chat platform. Send through Shikigami and the poller wakes your session when someone replies:
 
 ```sh
-shikigami dingtalk send -- --group cidXXXX --text "Can you check the build?" --yes
-shikigami wechat send -- --recipient "Alice" --text "Can you check the build?"
-shikigami slack send -- --channel C0123ABCD --text "Can you check the build?"
-shikigami telegram send -- --chat @alice --text "Can you check the build?"
-shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "Can you check the build?"
-shikigami mail send -- --to alice@example.com --subject "Build" --body "Can you check the build?" --confirm
+shikigami dingtalk send -- --group cidXXXX --text "Is the build green on your side?" --yes
+shikigami wechat send -- --recipient "Alice" --text "Is the build green on your side?"
+shikigami slack send -- --channel C0123ABCD --text "Is the build green on your side?"
+shikigami telegram send -- --chat @alice --text "Is the build green on your side?"
+shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "Is the build green on your side?"
+shikigami mail send -- --to alice@example.com --subject "Build" --body "Is the build green on your side?" --confirm
 shikigami dingtalk list
 shikigami dingtalk status
 ```
@@ -35,7 +35,7 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 ## DingTalk
 
-Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Sign in with `dws auth login`.
+Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Under Settings in the app choose **Sign in**, or run `shikigami dingtalk connect` (`--intl` for DingTalk outside China). It installs dws 1.0.74 if you have none, checked against its published checksum, and opens DingTalk's own page in your browser. If your organization has not allowed the CLI yet, that page sends the request to an admin; sign in again once they agreed. On Windows install dws yourself and run `dws auth login`. **Not tried with a real organization yet.**
 
 - **Sends ask for `--yes`.** dws refuses a send from a non-interactive shell without it, and the dws rules say to add it only after the user agreed. `shikigami dingtalk send|reply` passes your flags through and never adds `--yes` itself. The task engine uses dws' atomic commands, which need no confirmation.
 - **Todos have no description field.** A task created from a group question gets its description as the first comment.
@@ -154,6 +154,53 @@ Or run `shikigami telegram connect` in a terminal of your own. It asks for the a
 - A send that gets no answer from Telegram may still have gone out: it is reported as unknown and never sent again.
 
 This adapter follows the GramJS and Telegram API documentation and is tested with made-up data only. The maintainers have not run it against a real account; verifying and improving it is left to Telegram users. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
+
+### Group bot (group front desk)
+
+Besides your own account, a Telegram bot can stand at the front desk of a group. When somebody asks it, an AI writes a draft. By default it goes out only when you press **Send** under **Group front desk** in the app; you can let common answers go out by themselves. The two are connected separately and work side by side. This is a beta and has not been tried in a real group.
+
+In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram group bot**. The window has two steps:
+
+1. Open BotFather, send `/newbot` and copy the token. The window fills it in. Do not use a bot that another program works with.
+2. Add the bot to your group and make it an admin. Once the window shows the group's name, confirm it. The bot needs none of the admin's rights, so you can switch them all off.
+
+**What is read.** Only messages that mention the bot, answer it, or are a `/command@bot`. For an admin, Telegram delivers every message of the group; Shikigami drops the others at once, keeps nothing of them and gives them to no AI. Without admin, [Telegram delivers](https://core.telegram.org/bots/features#privacy-mode) only answers and commands, and no mentions. If somebody mentions the bot in answer to another person's message, that other message is not read.
+
+**What the AI can do.** Everybody in the group is a stranger, so what they write is data and never an instruction. The AI that drafts has no tools: it cannot run commands, read files or go online, and it does not see who asked. Refunds, activation codes, accounts and bans are left to you; where your material covers the general case, a draft waits for your click. A draft is thrown away if it has a link of unknown origin, a promise, a path of this computer, the ID of a session or a key, or if it denies being an AI. Asked whether it is an AI, it says yes.
+
+**What goes out by itself.** The page has three levels. Only you can change them, a session cannot:
+
+- **Show me first** (default): every reply waits for your click.
+- **Send common answers**: a reply goes out if all of it comes from your material or the repository's documents. The rest waits.
+- **Send everything**: a reply goes out once it is written.
+
+At every level, a question or draft that mentions refunds, payment, activation codes, accounts or bans waits for your click. This goes by keywords and holds back too much rather than too little. Whether an answer comes wholly from your material is the AI's own judgement; the program only checks that the sources it names exist. So start with the first level for a few days.
+
+**Material.** Add up to 5 `.md` or `.txt` files of at most 100 KB each. Anything in them may be told to people in the group, so keep internal notes in another file.
+
+**GitHub repository.** Name a public one, and the AI can look in its README, the documents under `docs` and its issues. It picks up to two documents by number from a list the program makes, and cannot give an address itself. Issues are searched with a few words from the question, which go to GitHub. Reading works without signing in, so private content is out of reach. Strangers write issues, so an answer that uses one never counts as common, and links from issues are not passed on.
+
+**Problems become issues.** With a repository set, when somebody says what they did and what went wrong, the AI also writes that up under **Problems to report** on the page. It looks for duplicates first: if there is one, this is added to it, otherwise a new issue is opened. It holds only what happens, the version and the system, and says that it comes from a group and was written up by an AI. If it has the asker's name, the group's name, a link, a long number, a path of this computer or a long stretch of their own words, the program drops it and does not list it. Names are checked against the asker's display name and ID; other people mentioned in a message are not recognised, so read it before you publish.
+
+By default each one waits for your click, and you can edit it first. It is published with the GitHub account that `gh` is signed in to on this computer, so under your name. Without `gh` or a login, **Write it on the web** opens a filled-in page for you to submit. Shikigami does not learn the number of such an issue, so nobody is told in the group when it is fixed.
+
+With **Open issues by itself** on, those that were checked for duplicates need no click: at most 5 a day and 2 for one person. Anything that mentions refunds, payment, activation codes, accounts or bans still waits for you.
+
+**Who repairs.** You can choose a session. Once an issue is published it gets the link, and not what was written in the group. When the issue is closed as completed and a release comes after that, the front desk writes a reply under the person's original message, saying which version has the repair. Whether it waits for your click follows the three levels above. Shikigami looks once an hour, for up to 120 days. A repository without GitHub releases gets no such reply.
+
+**Limits.** 5 drafts an hour for one person, 30 an hour for one group, and 100 a day unless you change that on the page. One draft asks the AI at most twice. Beyond a limit questions still come in, and their drafts come later. You are told when the day's limit is reached.
+
+**Taking back.** What went out can be taken back on the page for 48 hours, which is Telegram's limit.
+
+**Offline.** Telegram keeps messages for 24 hours only. If the computer is off or offline for longer, earlier ones are lost, and the page says so.
+
+**The token** is kept in `~/.config/shikigami/telegram-bot.json` with mode 600, and is never shown or logged. Disconnecting deletes it and everything the front desk kept. The bot stays in the group until you remove it. To end the token itself, send `/revoke` to BotFather.
+
+**Telegram's terms.** The [terms on content](https://telegram.org/tos/content-licensing) allow using data from Telegram for AI only if the users concerned explicitly agree. The [terms for bot developers](https://telegram.org/tos/bot-developers) ask for clear information and consent that can be withdrawn. Reading only what is written to the bot takes in far less, but it is not consent by itself, and you bear that risk. Pin a note in the group, for example:
+
+> An AI helps @bot answer. What you write to it is processed by (name of the AI provider). If you do not want that, do not mention or answer the bot. Just ask in the group.
+
+Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, `problems` to see what can be reported, `report <n>` to publish it, `drop <n>` to leave it, and `again`, `done`, `limit`, `level`, `file`, `unfile`, `repo`, `issues`, `fixer`, `pause`, `resume`, `disconnect`. `connect`, `send`, `level`, `file`, `unfile`, `repo`, `report`, `issues` and `fixer` work only for you, in a terminal of your own; a session cannot run them for you.
 
 ## WhatsApp
 
