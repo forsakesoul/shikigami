@@ -21,7 +21,7 @@ const KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 
 const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
-  (desk.db.query("select v from local where k like 'board:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Item);
+  (desk.db.query("select v from local where k glob 'board:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Item);
 
 export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null };
 /** Adds one, or changes the one with this ID. How long it waits counts from when it began to wait for this one. */
@@ -47,7 +47,7 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
 }
 /** What was finished stays known for a month: the daily report looks at it, and it can be put back. */
 export type Over = Item & { over: number };
-export const finished = (desk: Desk): Over[] => (desk.db.query("select v from local where k like 'board-over:%'").all() as { v: string }[]).flatMap((r) => { const x = JSON.parse(r.v) as Over | null; return x ? [x] : []; });
+export const finished = (desk: Desk): Over[] => (desk.db.query("select v from local where k glob 'board-over:*' order by rowid").all() as { v: string }[]).flatMap((r) => { const x = JSON.parse(r.v) as Over | null; return x ? [x] : []; });
 export function finish(desk: Desk, id: string, at = Date.now()): boolean {
   if (!/^[0-9a-f]{4}$/.test(id)) return false;
   return desk.db.transaction(() => {

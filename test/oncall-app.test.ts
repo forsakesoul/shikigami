@@ -826,3 +826,33 @@ test("a live Codex task overrides a stale closed tab; reopen uses the group's ow
   await s.lookAtSessions();
   expect(chat("oc_g")).toMatchObject({ state: "covered", session: "idle" });
 });
+
+test("behind other windows the app gets few snapshots, and a new request or its return one at once", async () => {
+  let made = 0;
+  s.changed = () => { s.state(); made++; };
+  const minutes = (n: number) => { made = 0; for (let i = 0; i < n * 20; i++) { now += 3_000; desk.set("heartbeat", now); desk.set("lastPoll", now); s.beat(); } return made; };
+  expect(minutes(5)).toBeLessThanOrEqual(51);
+  expect(await send({ id: 1, do: "front", on: false })).toEqual({ id: 1, ok: {} });
+  expect(minutes(5)).toBeLessThanOrEqual(6);
+  made = 0;
+  ask("a1", "发布"); s.beat();
+  expect(made).toBe(1);
+  s.beat();
+  expect(made).toBe(1);
+  await send({ id: 2, do: "front", on: true });
+  expect(made).toBe(2);
+  await send({ id: 3, do: "front", on: true });
+  expect(made).toBe(2);
+});
+
+test("one snapshot reads a desk once, however many chats and requests there are", () => {
+  updateState(process.env, (x) => { (x as unknown as { party: object }).party = { members: Array.from({ length: 30 }, (_, i) => ({ chat: "oc_g" + i, owner: "claude-a", title: "群" + i })) }; });
+  for (let i = 0; i < 10; i++) ask("a" + i, "发布");
+  let statuses = 0, rooms = 0;
+  const [status, all] = [desk.status.bind(desk), desk.rooms.bind(desk)];
+  desk.status = () => { statuses++; return status(); };
+  desk.rooms = () => { rooms++; return all(); };
+  s.state();
+  expect(statuses).toBe(1);
+  expect(rooms).toBeLessThanOrEqual(3);
+});

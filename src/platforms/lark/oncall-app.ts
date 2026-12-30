@@ -2,7 +2,7 @@
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import type { Step } from "../step.ts";
-import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
+import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
@@ -23,7 +23,7 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
@@ -65,7 +65,7 @@ import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -318,6 +318,18 @@ export class AppSession {
     return d;
   }
 
+  /** The app is in front, or its panel is open. One from before this never says so, and counts as in front. */
+  front = true;
+  private beatAt = 0;
+  private beatFor = "";
+  /** Every PUSH_MS: whether the app gets a new snapshot. Mostly nothing changed, and to find that out is all the work: so not every time, and seldom while nobody looks. A new request, a fault or a pause goes out at once. */
+  beat(): void {
+    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("");
+    if (what === this.beatFor && now >= this.beatAt && now - this.beatAt < (this.front ? FRONT_MS : BEHIND_MS)) return;
+    this.beatAt = now;
+    this.beatFor = what;
+    this.changed();
+  }
   /** Answers one line. Never throws. */
   async handle(line: string): Promise<object> {
     let id: unknown = null;
@@ -349,6 +361,7 @@ export class AppSession {
           await this.phones.told(m.now);
           return { id, ok: {} };
         case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
+        case "front": { const was = this.front; this.front = m.on !== false; if (this.front && !was) this.changed(); return { id, ok: {} }; }
         case "confirm": await this.confirm(m.question); return { id, ok: {} };
         default: throw new Refused("unknown");
       }
@@ -401,10 +414,28 @@ export class AppSession {
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
   private withPeople = false;
+  /** What one snapshot has read already. Nothing changes while it is made, and to look a chat up in all of it anew for every name took most of the time. */
+  private read?: { status: Map<Desk, ReturnType<Desk["status"]>>; rooms: Map<Desk, ReturnType<Desk["rooms"]>>; wake?: ReturnType<typeof readState>; tabs?: Tabs };
+  private statusOf(d: Desk): ReturnType<Desk["status"]> {
+    const had = this.read?.status.get(d);
+    if (had) return had;
+    const s = d.status();
+    this.read?.status.set(d, s);
+    return s;
+  }
+  private roomsOf(d: Desk): ReturnType<Desk["rooms"]> {
+    const had = this.read?.rooms.get(d);
+    if (had) return had;
+    const r = d.rooms();
+    this.read?.rooms.set(d, r);
+    return r;
+  }
+  private wake(): ReturnType<typeof readState> { return this.read ? (this.read.wake ??= readState()) : readState(); }
+  private tabs(): Tabs { return this.read ? (this.read.tabs ??= this.deps.tabs()) : this.deps.tabs(); }
   private known(): Contact[] { return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...(this.deps.accounts?.fans?.() ?? [])]; }
   /** Which session is at which chat, and with whom. No messages and no words from them. */
   private web() {
-    const now = this.deps.now(), state = readState(), tabs = this.deps.tabs(), members = this.desk.party?.members() ?? [];
+    const now = this.deps.now(), state = this.wake(), tabs = this.tabs(), members = this.desk.party?.members() ?? [];
     const live = (owner: string) => this.live.find((l) => l.keys.includes(owner.toLowerCase())), idOf = (owner: string) => live(owner)?.id ?? owner;
     const contacts = this.known(), matters = new Map<string, { chat: string; name: string; group: boolean; session: string; kind: "follows" | "waits" | "topic"; last: number; who?: string }>();
     const put = (chat: string, owner: string, kind: "follows" | "waits" | "topic", last: number, group: boolean, title = "", peer?: string) => {
@@ -426,7 +457,7 @@ export class AppSession {
       matters: list.map(({ last, ...m }) => ({ ...m, last: iso(last) })), pass: [...pass.values()] };
   }
   /** The other person of a direct Lark chat, as far as it is known here. */
-  private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? readState().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
+  private peerOf(chat: string): string | undefined { return this.target(this.desk, chat)?.peer ?? this.wake().watches.find((w) => w.chat === chat && w.sole?.peer)?.sole?.peer; }
   private whoIn(d: Desk, chat: string): string | undefined {
     if (d === this.desk) return this.peerOf(chat);
     const peer = this.target(d, chat)?.peer;
@@ -602,9 +633,11 @@ export class AppSession {
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
-  private voices?: { at: number; found: Pick<Candidate, "id" | "name" | "path">[] };
+  private voices?: { at: number; key: string; found: Pick<Candidate, "id" | "name" | "path">[] };
   private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
-    if (fresh || !this.voices || this.deps.now() - this.voices.at >= 30_000) this.voices = { at: this.deps.now(), found: voiceCandidates(process.env).map(({ id, name, path }) => ({ id, name, path })) };
+    // To read them all takes a while. One that is added or removed changes the folder.
+    const key = skillsStamp(process.env);
+    if (fresh || this.voices?.key !== key || this.deps.now() - this.voices.at >= 5 * 60_000) this.voices = { at: this.deps.now(), key, found: voiceCandidates(process.env).map(({ id, name, path }) => ({ id, name, path })) };
     return this.voices.found;
   }
   /** The chosen file is read again only when it changed. */
@@ -848,10 +881,10 @@ export class AppSession {
   /** A chat by its ID: covered, paused, turned off, seen lately, or shown by find(). */
   private target(d: Desk, chat: string): Target | undefined {
     const p = d.plan();
-    return p?.exceptions?.[chat] ?? p?.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target
+    return p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.roomsOf(d).find((r) => r.target.chat === chat)?.target
       ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
   }
-  private member(d: Desk, chat: string) { const x = d.status().coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
+  private member(d: Desk, chat: string) { const x = this.statusOf(d).coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
   private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || chat; }
 
   /** What a wish means for the desks. */
@@ -1105,12 +1138,12 @@ export class AppSession {
   /** What the user knows a session by: the title that the page of sessions has too. */
   private sessionName(owner: string): string { return this.doing(owner)?.title || this.sessionCode(owner); }
   private sessionCode(owner: string): string {
-    return this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.name ?? this.deps.tabs()[owner]?.name ?? owner;
+    return this.live.find((s) => s.keys.includes(owner.toLowerCase()))?.name ?? this.tabs()[owner]?.name ?? owner;
   }
   private fault(): string {
     if (!this.desk.isSetUp()) return "setup";
     // Without Lark there is no sign-in that could be the reason.
-    return this.away() ? "stopped" : this.desk.status().online ? "" : !this.desk.plan() || this.hung() || this.desk.standsStill() ? "stopped" : "lark";
+    return this.away() ? "stopped" : this.desk.isOnline() ? "" : !this.desk.plan() || this.hung() || this.desk.standsStill() ? "stopped" : "lark";
   }
   /** The service itself does not run. */
   private away(): boolean { return this.deps.now() - (this.desk.get<number>("heartbeat") ?? 0) > 60_000; }
@@ -1118,7 +1151,7 @@ export class AppSession {
   private hung(): boolean { return hangs(process.env, this.deps.now()); }
 
   private chats(d: Desk, tabs: Tabs) {
-    const s = d.status(), v = s.coverage, p = d.plan(), rooms = new Map(d.rooms().map((r) => [r.target.chat, r])), held = new Set(pausedChats(d));
+    const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), held = new Set(pausedChats(d));
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
     const out = new Map<string, object>(), marks = shownMarks()?.chats ?? {};
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
@@ -1166,9 +1199,9 @@ export class AppSession {
         out.set(id, { ...old, ...more });
       };
       const p = d.plan();
-      for (const x of [...Object.values(p.targets), ...Object.values(p.exceptions ?? {}), ...Object.values(d.get<Paused | null>("paused")?.targets ?? {}), ...d.rooms().map((r) => r.target)])
+      for (const x of [...Object.values(p.targets), ...Object.values(p.exceptions ?? {}), ...Object.values(d.get<Paused | null>("paused")?.targets ?? {}), ...this.roomsOf(d).map((r) => r.target)])
         if (x.scope === "person" && x.peer) put(x.peer, x.name, { trusted: d.trustOf(x.chat).on });
-      if (d === this.desk) for (const x of d.status().know?.tags.people ?? []) put(x.who, x.name, { tags: x.tags });
+      if (d === this.desk) for (const x of this.statusOf(d).know?.tags.people ?? []) put(x.who, x.name, { tags: x.tags });
       for (const [id, x] of [...Object.entries(t.people), ...Object.entries(t.except ?? {})]) if (!this.target(d, id) && !this.member(d, id) && !out.has(id)) put(id, x.name);
     }
     // Who left the company comes last.
@@ -1192,10 +1225,14 @@ export class AppSession {
   }
   private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
+    this.read = { status: new Map(), rooms: new Map() };
+    try { return this.snapshot(); } finally { this.read = undefined; }
+  }
+  private snapshot() {
     const lark = this.desk, fault = this.fault();
     if (fault === "setup") return { version, fault };
-    const s = lark.status(), tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), h = s.health as { observedMinutes: number; healthyMinutes: number };
-    const busy = this.desks.filter((d) => d.status().coverage.mode !== "standby"), k = s.know;
+    const s = this.statusOf(lark), tabs = this.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), h = s.health as { observedMinutes: number; healthyMinutes: number };
+    const busy = this.desks.filter((d) => this.statusOf(d).coverage.mode !== "standby"), k = s.know;
     const rules = k?.tags.rules.map((r) => ({ tag: r.tag, people: r.n, rule: r.rule })) ?? [], listed = new Set(rules.map((r) => r.tag.toLowerCase()));
     for (const [tag, rule] of Object.entries(lark.get<Record<string, Rule> | null>(RULES) ?? {})) if (!listed.has(tag)) rules.push({ tag, people: 0, rule });
     const checked = lark.get<number>("lastPoll") ?? 0, marks = this.withPeople ? shownMarks() : undefined;
@@ -1318,25 +1355,27 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     });
   });
   // The app is gone, or this program was replaced by an upgrade: the app starts the new one. Open questions end here.
-  const self = () => { try { const f = statSync(program()); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self(); // "" for a moment while Homebrew changes the link
+  const path = program(), self = () => { try { const f = statSync(path); return f.ino + " " + f.mtimeMs; } catch { return ""; } }, began = self(); // "" for a moment while Homebrew changes the link
   lines.on("close", () => process.exit(0));
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
-  every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); push(); });
+  every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); if (greeted) s.beat(); });
   if (!trying) every(60_000, () => { keepCurrent(); keepCounted(); ensureKeeper(); });
   // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
   if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
-  every(ROSTER_MS, () => greeted && s.lookAtSessions());
+  let rounds = 0;
+  every(ROSTER_MS, () => greeted && (s.front || ++rounds % 4 === 0) && s.lookAtSessions());
   // Which sessions run changes by itself; only looked at once the app has shown them.
   let ran = "";
   every(RUN_MS, () => {
-    if (past === undefined) return;
+    if (past === undefined || !s.front) return;
     const next = running(sys).map((r) => r.id + r.busy + r.waits + r.background + (r.put !== undefined)).sort().join() + past.reading();
     if (next !== ran) { ran = next; say({ event: "sessions" }); }
   });
   every(NAMES_MS, () => greeted && s.lookAtNames());
-  every(NAMES_MS, () => greeted && s.lookAtApps());
+  let asked = 0;
+  every(NAMES_MS, () => greeted && (s.front || ++asked % 5 === 0) && s.lookAtApps());
   // Somebody waits in front of it for a sign-in to show.
   every(FIRST_MS, () => greeted && (s.first() === "app" || s.waits) && s.lookAtApps());
   if (!trying) every(FACES_MS, () => greeted && look());

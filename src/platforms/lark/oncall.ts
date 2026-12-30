@@ -393,7 +393,7 @@ export class Desk {
   /** What a chat's button shows and switches: the person of a direct chat, else the chat itself. */
   trustOf(chat: string): { id: string; on: boolean } {
     const p = this.plan(), t = this.trust();
-    const target = p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.rooms().find((r) => r.target.chat === chat)?.target;
+    const target = p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.get<State | null>("room:" + chat)?.target;
     const id = (target?.scope === "person" && target.peer) || chat;
     const listed = (x: Trusted["except"]) => x !== undefined && (Object.hasOwn(x, id) || Object.hasOwn(x, chat));
     return { id, on: listed(t.people) || (t.all !== undefined && !listed(t.except) && this.get("inside:" + chat) === true) };
@@ -449,6 +449,10 @@ export class Desk {
     for (const other of this.others) if (other.plan()) other.applySelection(other.plan(), "stop");
     this.set("prepared", null);
   }
+  /** Whether the service answers. Asked every second, so without the rest of status(). */
+  isOnline(): boolean {
+    return now() - (this.get<number>("heartbeat") || 0) < 60000 && now() - (this.get<number>("lastPoll") || 0) < 90000 && !this.isDeaf();
+  }
   status() {
     const p = this.plan(),
       beat = this.get<number>("heartbeat") || 0;
@@ -463,15 +467,12 @@ export class Desk {
     const separate = routes(this.wake()).map((x) => (this.get("direct:" + x.chat) ? { ...x, scope: "person" } : x));
     return {
       coverage: coverage(p, rooms, separate),
-      online:
-        now() - beat < 60000 &&
-        now() - (this.get<number>("lastPoll") || 0) < 90000 &&
-        !this.isDeaf(),
+      online: this.isOnline(),
       deaf: this.isDeaf(),
       stuck: this.get("stuck"),
       health,
       quiet: Object.fromEntries(rooms.filter((r) => r.status === "silent" && r.quiet).map((r) => [r.target.chat, r.quiet!])),
-      notes: Object.fromEntries((this.db.query("select k,v from local where k like 'note:%'").all() as { k: string; v: string }[]).map((x) => [x.k.slice(5), JSON.parse(x.v) as string])),
+      notes: Object.fromEntries((this.db.query("select k,v from local where k glob 'note:*' order by rowid").all() as { k: string; v: string }[]).map((x) => [x.k.slice(5), JSON.parse(x.v) as string])),
       held: held.map((r) => ({ name: r.target.name, chat: r.target.chat, state: r.status, why: r.why, until: this.restsUntil(r.target.chat) })),
       unanswered: Object.fromEntries((p?.excluded ?? []).flatMap((chat) => { const n = this.unanswered(chat); return n > 0 ? [[chat, n]] : []; })),
       heartbeat: beat,
@@ -513,7 +514,7 @@ export class Desk {
     // Who follows it, and since when.
     const follows = (chat: string) => JSON.stringify([(wake.party?.members ?? []).filter((m) => m.chat === chat).map((m) => [m.owner, m.joined]), [...new Set(wake.watches.filter((w) => w.chat === chat).map((w) => w.owner))].sort()]);
     // One that was left and is followed again, or by another session, is looked up at once.
-    for (const { k } of this.db.query("select k from local where k like 'name:%'").all() as { k: string }[]) if (!list.some((x) => "name:" + x.chat === k)) this.db.run("delete from local where k=?", [k]);
+    for (const { k } of this.db.query("select k from local where k glob 'name:*' order by rowid").all() as { k: string }[]) if (!list.some((x) => "name:" + x.chat === k)) this.db.run("delete from local where k=?", [k]);
     const pending = list.filter((x) => {
       if (x.name) return false;
       const seen = this.get<Named>("name:" + x.chat), age = now() - (seen?.at ?? 0);
@@ -594,9 +595,9 @@ export class Desk {
         for (const r of this.rooms())
           if (r.run) this.set("cancel:" + r.run, true);
         // Lark joins the other apps: what they have to tell is told, now to the user's Lark account as well.
-        if (first) for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) this.set(k, { ...JSON.parse(v), owner });
+        if (first) for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) this.set(k, { ...JSON.parse(v), owner });
         this.db.exec(
-          "delete from local where k like 'room:%'" + (first ? "" : " or k like 'alert:%'"),
+          "delete from local where k glob 'room:*'" + (first ? "" : " or k glob 'alert:*'"),
         );
         this.set("generation", randomUUID());
         this.set("plan", {
@@ -691,7 +692,7 @@ export class Desk {
             // Its threads go with a chat.
             if (r.target.in !== undefined) for (const k of ["room:", "alert:"]) this.set(k + r.target.chat, null);
           }
-        if (action === "stop") this.db.run("delete from local where k like 'note:%' and (? or k=?)", [t ? 0 : 1, "note:" + t?.chat]);
+        if (action === "stop") this.db.run("delete from local where k glob 'note:*' and (? or k=?)", [t ? 0 : 1, "note:" + t?.chat]);
         if (t) {
           this.set("room:" + t.chat, again ? { since: t.since, target: t, status: "discovered", at: now(), turns: 0, own: [], again } satisfies State : null);
           this.set("alert:" + t.chat, null);
@@ -702,13 +703,13 @@ export class Desk {
         if (t && action === "start" && !again && !this.get("drill") && !this.trial())
           this.set("open:" + t.chat, { name: t.name, at: now() });
         else
-          this.db.run("delete from local where k like 'open:%' and (? or k=?)", [
+          this.db.run("delete from local where k glob 'open:*' and (? or k=?)", [
             t ? 0 : 1,
             "open:" + t?.chat,
           ]);
         if (!t) {
           this.db.run(
-            "delete from local where k like 'room:%' or k like 'alert:%'",
+            "delete from local where k glob 'room:*' or k glob 'alert:*'",
           );
           this.set("search", next.allSince);
         }
@@ -729,7 +730,7 @@ export class Desk {
         for (const r of this.rooms())
           if (r.run) this.set("cancel:" + r.run, true);
         this.db.exec(
-          "delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%'",
+          "delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*'",
         );
         this.set("plan", next);
         this.set("search", next.allSince);
@@ -777,7 +778,7 @@ export class Desk {
   }
   rooms() {
     return this.db
-      .query("select v from local where k like 'room:%' and v!='null'")
+      .query("select v from local where k glob 'room:*' and v!='null' order by rowid")
       .all()
       .map((r) => JSON.parse((r as any).v) as State);
   }
@@ -811,7 +812,7 @@ export class Desk {
   async alerts() {
     const row = this.db
       .query(
-        "select k,v from local where k like 'alert:%' and v!='null' limit 1",
+        "select k,v from local where k glob 'alert:*' and v!='null' order by rowid limit 1",
       )
       .get() as { k: string; v: string } | null;
     if (!row) return;
@@ -1874,7 +1875,7 @@ export class Desk {
         this.announce(p);
     }
     for (const { k } of this.db
-      .query("select k from local where k like 'cancel:%'")
+      .query("select k from local where k glob 'cancel:*' order by rowid")
       .all() as { k: string }[]) {
       try {
         stopRun(k.slice(7));

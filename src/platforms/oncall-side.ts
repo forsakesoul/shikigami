@@ -279,7 +279,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     if (p?.owner === owner) return;
     this.account = undefined;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected','search','sent','went','looked')");
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected','search','sent','went','looked')");
     this.set("trial", true);
     this.set("untried", true);
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
@@ -321,7 +321,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.set("locale", localeOf(main.get("locale")));
     const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
     const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
-      this.db.query("select 1 from local where k like 'cancel:%' or (k like 'open:%' and v!='null') limit 1").get() !== null);
+      this.db.query("select 1 from local where k glob 'cancel:*' or (k glob 'open:*' and v!='null') limit 1").get() !== null);
     if (!busy) {
       // Nobody covered: the app is left alone, and being signed out is no trouble.
       if (!p && Date.now() - this.tried > WHO_MS) { this.tried = Date.now(); try { this.ready(); } catch { /* not signed in */ } }
@@ -348,7 +348,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       } else sayTrouble(this, main, since, lang);
     }
     this.observe(!this.get("error"));
-    for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
+    for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
       if (!settled) { main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }

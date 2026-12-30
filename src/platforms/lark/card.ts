@@ -44,7 +44,7 @@ export const LONG: Record<What, number> = { title: 24, team: 40, boss: 40, city:
 const DAY = 86_400_000, STALE_MS = 180 * DAY, TWICE = 2, FIRM = 3;
 type Store = { db: Database; set(key: string, value: unknown): void; get<T>(key: string): T | undefined };
 
-export const traitsIn = (db: Database): Trait[] => (db.query("select v from local where k like 'trait:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Trait);
+export const traitsIn = (db: Database): Trait[] => (db.query("select v from local where k glob 'trait:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Trait);
 const keep = (desk: Store, t: Trait) => desk.set("trait:" + t.id, t);
 
 // The cities that are recognised without a model, and the names each one has.

@@ -109,7 +109,7 @@ export async function countPrivate(main: Desk, reader: FriendReader, chats: () =
 
 /** What was counted in an app, with a second account in it as well. */
 function counted(desk: Desk, app: AppName): Private | null {
-  const x = desk.get<Private | null>("talk-" + app), more = app !== "wechat" ? [] : (desk.db.query("select v from local where k like 'talk-wechat~%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Private);
+  const x = desk.get<Private | null>("talk-" + app), more = app !== "wechat" ? [] : (desk.db.query("select v from local where k glob 'talk-wechat~*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Private);
   return more.length === 0 ? x ?? null : [...(x ? [x] : []), ...more].reduce((a, b) => ({ ...a, people: { ...a.people, ...b.people } }));
 }
 

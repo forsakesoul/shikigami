@@ -121,10 +121,15 @@ function skillIn(dir: string): Candidate | null {
   return v.state === "ok" ? { id: sha(v.path).slice(0, 12), name: v.name, path: v.path, body: v.body } : null;
 }
 
+function skillRoots(env: Env): string[] {
+  const home = homeOf(env);
+  return [env.CLAUDE_CONFIG_DIR || join(home, ".claude"), env.CODEX_HOME || join(home, ".codex"), env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent"), join(home, ".agents")];
+}
+/** Changes when a Skill is added or removed, without reading any. */
+export const skillsStamp = (env: Env = process.env): string => skillRoots(env).map((root) => { try { return statSync(join(root, "skills")).mtimeMs; } catch { return 0; } }).join();
 /** The Skills that the agents of this computer have, each real file once. */
 export function voiceCandidates(env: Env = process.env): Candidate[] {
-  const home = homeOf(env);
-  const roots = [env.CLAUDE_CONFIG_DIR || join(home, ".claude"), env.CODEX_HOME || join(home, ".codex"), env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent"), join(home, ".agents")];
+  const roots = skillRoots(env);
   const found = new Map<string, Candidate>();
   for (const root of roots) {
     let entries: string[] = [];

@@ -54,7 +54,7 @@ const DAY = 86_400_000, STALE_MS = DAY / 2, KEEP_MS = 7 * DAY;
 
 const key = (id: string) => "notice:" + id;
 export const noticeOf = (desk: Desk, id: string): Notice | undefined => desk.get<Notice | null>(key(id)) ?? undefined;
-export const notices = (desk: Desk): Notice[] => (desk.db.query("select v from local where k like 'notice:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Notice).sort((a, b) => a.at - b.at);
+export const notices = (desk: Desk): Notice[] => (desk.db.query("select v from local where k glob 'notice:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Notice).sort((a, b) => a.at - b.at);
 export const forgetNotice = (desk: Desk, id: string): void => { desk.db.run("delete from local where k=?", [key(id)]); };
 /** Changes one that is there. */
 export const amend = (desk: Desk, id: string, more: Partial<Notice>): void => { desk.db.transaction(() => { const n = noticeOf(desk, id); if (n) desk.set(key(id), { ...n, ...more }); }).immediate(); };
@@ -94,7 +94,7 @@ export async function toSelf(desk: Desk, text: string, id: string = randomUUID()
 
 export type Say = { tier: "fault" | "fyi"; title: string; body?: string; id?: string; open?: Where; who?: string; group?: string; /** At the Mac, if the caller knows better. */ here?: boolean };
 /** What was told is no longer so. */
-export const clear = (desk: Desk, id: string): void => { if (noticeOf(desk, id)?.over === undefined) amend(desk, id, { over: true }); };
+export const clear = (desk: Desk, id: string): void => { const n = noticeOf(desk, id); if (n && n.over === undefined) amend(desk, id, { over: true }); };
 /** Tells the user something. The same thing, by its ID, is told once until it is over. */
 export async function tell(desk: Desk, text: string, about: Say, at = Date.now()): Promise<void> {
   const { here, ...more } = about, id = about.id ?? randomUUID(), how = choice(desk), old = noticeOf(desk, id);
