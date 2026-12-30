@@ -29,7 +29,7 @@ import { autostartPlan, autostartState, disableAutostart, enableAutostart, type 
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
 import { styleAgain } from "./reply-style.ts";
-import type { Activity, ChatError, ChatPlatform, CliRun, Identity, Message } from "./platforms/types.ts";
+import type { Activity, ChatError, ChatPlatform, ChatResult, CliRun, Identity, Message } from "./platforms/types.ts";
 
 const OWNER_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,200}$/;
 const DURATION_RE = /^(\d{1,4})(m|h|d)$/;
@@ -163,6 +163,8 @@ export interface WakeCli {
   privateReceipts?: boolean;
   /** Our own sender ids: messages from them are never routed to a watch. */
   selfIds(run: CliRun): Promise<Partial<Record<Identity, string | string[]>>>;
+  /** Finds a message for `watch <id>` where the source's `lookup` cannot. */
+  find?(run: CliRun, id: string): Promise<ChatResult<Message[]>>;
   /** Knows which quiet chats have nothing new; undefined when reading them one by one costs less. */
   activity?(env: NodeJS.ProcessEnv): Activity | undefined;
   /** `ring`: something new came, so the next round starts now. */
@@ -845,7 +847,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     if (rest.length !== 1 || id === undefined) throw new Error(L.usage);
     if (!P.ids.message.test(id)) throw new Error(L.badMessageId(id));
     const as = parseAs(flag("as"), L);
-    const found = await P.source(run).lookup(as, [id]);
+    const found = await (cli.find?.(run, id) ?? P.source(run).lookup(as, [id]));
     if (!found.ok) throw new Error(L.lookupFailed(id, found.error.message || found.error.type));
     const m = found.value.find((x) => x.message_id === id);
     if (m === undefined || typeof m.chat_id !== "string" || !P.ids.chat.test(m.chat_id)) throw new Error(L.lookupFailed(id, "not found"));
