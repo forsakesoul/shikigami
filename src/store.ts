@@ -1,6 +1,7 @@
 import {openSync, closeSync, writeFileSync, unlinkSync, statSync, readFileSync, renameSync, linkSync} from "node:fs"; import {randomUUID} from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { isOurs } from "./windows-pid.ts";
 
 export const OCS_HOME_ENV = "OCS_HOME";
 export const LOCK_TIMEOUT_ENV = "OCS_LOCK_TIMEOUT_MS";
@@ -33,6 +34,15 @@ function lockTimeoutMs(env: NodeJS.ProcessEnv): number {
  * 不一致说明搬走的是别人在窗口期里刚建的新锁（#8 竞态），立即用 linkSync
  * （EEXIST 时不覆盖）原样归还。多个等待者只有一个 rename 成功，输家 ENOENT 重试。
  */
+/** Windows refuses for a moment while somebody else has the file open, or has just deleted it. */
+const inUse = (error: unknown): boolean => process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "");
+/** `renameSync` over a file that others read. */
+export function replaceFile(from: string, to: string): void {
+  for (let left = 40; ; left--) {
+    try { return renameSync(from, to); } catch (error) { if (left <= 0 || !inUse(error)) throw error; sleepSync(LOCK_RETRY_MS); }
+  }
+}
+
 export function acquireLock(lockPath: string, env: NodeJS.ProcessEnv): () => void {
   const deadline = Date.now() + lockTimeoutMs(env);
   for (;;) {
@@ -51,7 +61,7 @@ export function acquireLock(lockPath: string, env: NodeJS.ProcessEnv): () => voi
         }
       };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" && !inUse(error)) throw error;
       try {
         const observed = statSync(lockPath);
         const rawHolder = readFileSync(lockPath, "utf8");
@@ -63,6 +73,7 @@ export function acquireLock(lockPath: string, env: NodeJS.ProcessEnv): () => voi
         } else {
           try {
             process.kill(holder, 0);
+            breakable = !isOurs(holder);
           } catch (killError) {
             breakable = (killError as NodeJS.ErrnoException).code === "ESRCH";
           }

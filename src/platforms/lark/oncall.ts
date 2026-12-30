@@ -33,6 +33,7 @@ import {
   type Locale,
 } from "./oncall-view.ts";
 import { Database } from "bun:sqlite";
+import { selfCommand } from "../../idle.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -2125,13 +2126,19 @@ export class Desk {
   listenToPoller() {
     const quiet = this.app === "lark" && deaf(process.env, now()) && routes(this.wake()).some((x) => x.party);
     if (!quiet) { if (this.get("deaf")) this.set("deaf", null); } else if (!this.get("deaf")) this.set("deaf", now());
-    if (quiet && hangs(process.env, now()) && now() - (this.get<number>("poller-kick") ?? 0) > KICK_MS) void this.restartPoller();
+    // On Windows nothing else starts one that crashed, or that ended with the last sign-out.
+    if (quiet && (hangs(process.env, now()) || process.platform === "win32") && now() - (this.get<number>("poller-kick") ?? 0) > KICK_MS) void this.restartPoller();
   }
   /** launchd leaves a process alone that hangs. Null when it could not be started again. */
   async restartPoller(): Promise<string | null> {
-    if (process.env.OCS_HOME || process.platform === "win32") return null; // a home of its own has no service, and Windows has no poller yet
+    if (process.env.OCS_HOME) return null; // a home of its own has no service
     this.set("poller-kick", now());
     this.event("", "poller-restarted");
+    if (process.platform === "win32") {
+      const [bin, ...own] = selfCommand();
+      await this.exec(bin!, ...own, "lark", "stop");
+      return this.exec(bin!, ...own, "lark", "start");
+    }
     if (process.platform === "linux") return this.exec("systemctl", "--user", "restart", "shikigami-lark.service");
     return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");
   }

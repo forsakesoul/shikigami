@@ -21,7 +21,6 @@ const en = {
     "       shikigami lark migrate [--dry-run] | start|serve [--interval <seconds>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "       shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +
     "       shikigami lark party new <title> [--with <name|mail|ou_id>,…] [--keep] [--all] | join <oc_chat> [--takeover] [--allow-peer <open_id>] [--to <address>] [--keep] [--mention-only | --all] [--words <a,b,…>] [--bots | --from-app <cli_id,…>] | invite <oc_chat> --with <names> | announce <oc_chat> | send <oc_chat> [--reply-to <om_id>] [--ask] -- <text>|- | react <oc_chat> <om_id> [emoji_type] | read <oc_chat> [--limit <n>] | resume <oc_chat> | limit <oc_chat> <1-60>|default | trust <oc_chat> on|off|log | leave <oc_chat> | list [--json]",
-  windows: "shikigami lark is not supported on Windows yet (lark-cli is a .cmd shim there and would re-parse message text)",
   badReaction: (v: string, like: string | null) => "not a Lark reaction emoji_type (case matters): " + v + (like !== null ? " (did you mean " + like + "?)" : "") + ". The list: https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/message-reaction/emojis-introduce",
   noCli: "lark-cli not found (set OCS_LARK_CLI or install it: npm i -g @larksuite/cli)",
   noOwner: "cannot tell which agent session this is; run inside an agent session or pass --to <address>",
@@ -116,7 +115,6 @@ const zh: typeof en = {
     "      shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "      shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <条数>]\n" +
     "      shikigami lark party new <标题> [--with <名字|邮箱|ou_id>,…] [--keep] [--all] | join <oc_chat> [--takeover] [--allow-peer <open_id>] [--to <地址>] [--keep] [--mention-only | --all] [--words <a,b,…>] [--bots | --from-app <cli_id,…>] | invite <oc_chat> --with <名字> | announce <oc_chat> | send <oc_chat> [--reply-to <om_id>] [--ask] -- <正文>|- | react <oc_chat> <om_id> [emoji_type] | read <oc_chat> [--limit <条数>] | resume <oc_chat> | limit <oc_chat> <1-60>|default | trust <oc_chat> on|off|log | leave <oc_chat> | list [--json]",
-  windows: "shikigami lark 暂不支持 Windows（那里的 lark-cli 是 .cmd 包装，会重新解析消息正文）",
   badReaction: (v, like) => "飞书没有这个表情 emoji_type（区分大小写）：" + v + (like !== null ? "（是不是 " + like + "？）" : "") + "。完整列表：https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/message-reaction/emojis-introduce",
   noCli: "找不到 lark-cli（设置 OCS_LARK_CLI，或安装：npm i -g @larksuite/cli）",
   noOwner: "认不出当前是哪个 agent 会话；请在 agent 会话里运行，或用 --to <地址> 指定",
@@ -242,7 +240,6 @@ const ja: typeof en = {
     "        shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "        shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <件数>]\n" +
     "        shikigami lark party new <グループ名> [--with <名前|メール|ou_id>,…] [--keep] [--all] | join <oc_chat> [--takeover] [--allow-peer <open_id>] [--to <アドレス>] [--keep] [--mention-only | --all] [--words <a,b,…>] [--bots | --from-app <cli_id,…>] | invite <oc_chat> --with <名前> | announce <oc_chat> | send <oc_chat> [--reply-to <om_id>] [--ask] -- <本文>|- | react <oc_chat> <om_id> [emoji_type] | read <oc_chat> [--limit <件数>] | resume <oc_chat> | limit <oc_chat> <1-60>|default | trust <oc_chat> on|off|log | leave <oc_chat> | list [--json]",
-  windows: "shikigami lark は Windows にはまだ対応していません（Windows の lark-cli は .cmd ラッパーで、本文を解釈し直してしまうため）",
   badReaction: (v, like) => "Lark のリアクション emoji_type ではありません（大文字と小文字を区別します）: " + v + (like !== null ? "（" + like + " のことですか？）" : "") + "。一覧: " + LIST,
   reminder: en.reminder,
   statusAutostart: (state, needed) => "shikigami lark: ログイン時の自動起動: " + (state === "on" ? "オン" : state === "stale" ? "無効（別の場所の ocs を指しています。shikigami lark autostart on を実行してください）" : "オフ") +
@@ -294,7 +291,6 @@ const es: typeof en = {
     "     shikigami lark migrate [--dry-run] | start|serve [--interval <segundos>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "     shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +
     "     shikigami lark party new <título> [--with <nombre|correo|ou_id>,…] [--keep] [--all] | join <oc_chat> [--takeover] [--allow-peer <open_id>] [--to <dirección>] [--keep] [--mention-only | --all] [--words <a,b,…>] [--bots | --from-app <cli_id,…>] | invite <oc_chat> --with <nombres> | announce <oc_chat> | send <oc_chat> [--reply-to <om_id>] [--ask] -- <texto>|- | react <oc_chat> <om_id> [emoji_type] | read <oc_chat> [--limit <n>] | resume <oc_chat> | limit <oc_chat> <1-60>|default | trust <oc_chat> on|off|log | leave <oc_chat> | list [--json]",
-  windows: "shikigami lark todavía no funciona en Windows (allí lark-cli es un envoltorio .cmd que volvería a interpretar el texto)",
   badReaction: (v, like) => "no es un emoji_type de reacción de Lark (distingue mayúsculas): " + v + (like !== null ? " (¿querías decir " + like + "?)" : "") + ". La lista: " + LIST,
   reminder: en.reminder,
   statusAutostart: (state, needed) => "shikigami lark: arranque al iniciar sesión: " + (state === "on" ? "sí" : state === "stale" ? "obsoleto (apunta a otra instalación de ocs; ejecuta shikigami lark autostart on)" : "no") +
