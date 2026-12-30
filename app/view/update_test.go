@@ -2,7 +2,6 @@ package view
 
 import (
 	"encoding/json"
-	"image/png"
 	"os"
 	"slices"
 	"testing"
@@ -245,12 +244,7 @@ func TestUpdateShots(t *testing.T) {
 					b.tt.SetDark(dark)
 					b.settle()
 					b.tt.Advance(time.Second)
-					f, err := os.Create(dir + "/" + name + "-" + what + "-" + tag + map[bool]string{true: "-dark"}[dark] + ".png")
-					if err != nil {
-						t.Fatal(err)
-					}
-					_ = png.Encode(f, b.tt.Image())
-					_ = f.Close()
+					shoot(t, dir+"/"+name+"-"+what+"-"+tag+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 				}
 				draw("home", 1080, 720, b.m.Main)
 				draw("panel", 320, 520, b.m.Panel(func() {}, func() {}))

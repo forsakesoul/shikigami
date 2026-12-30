@@ -9,7 +9,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { promptLocale, type Locale } from "./i18n.ts";
 import { pluginWords, type PluginWords } from "./plugin-words.ts";
-import { selfCommand } from "./idle.ts";
+import { selfCommand, selfTyped, shellWord } from "./idle.ts";
 import { thaw } from "./live.ts";
 import { willHear } from "./sessions/put-state.ts";
 import { acquireLock } from "./store.ts";
@@ -70,8 +70,6 @@ export const clean = (text: unknown, max: number, lines = false): string => {
   return s.length > max ? s.slice(0, max) + "…" : s;
 };
 const quote = (text: string) => text.split("\n").map((l) => "> " + l).join("\n");
-const shellWord = (x: string) => (/^[\w./-]+$/.test(x) ? x : "'" + x.replaceAll("'", "'\\''") + "'");
-const self = () => selfCommand().map(shellWord).join(" ");
 /** What cannot be seen, or can rewrite what is seen: every blank but the plain space, controls, format and invisible characters. */
 const UNSEEN = /(?! )[\s\p{Cc}\p{Cf}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 /** A path or argument the user agrees to: one line, whole, and no two different ones read the same. */
@@ -161,7 +159,7 @@ export function validPlugins(env: Env): Plugin[] {
 }
 
 /** The one line in a session's task that says plugins exist; empty without one. */
-export function pluginHint(lang: Locale, command: string = self(), env: Env = process.env): string {
+export function pluginHint(lang: Locale, command: string = selfTyped(), env: Env = process.env): string {
   const plugins = validPlugins(env);
   if (plugins.length === 0) return "";
   const list = plugins.map((p) => p.name + (promptLocale(lang) === "zh" ? "（" : " (") + JSON.stringify(clean(p.manifest.when, MAX_WHEN)) + (promptLocale(lang) === "zh" ? "）" : ")")).join(", ");
@@ -268,7 +266,7 @@ async function notify(env: Env, id: string, lang: Locale): Promise<Notice> {
   });
   if (!claim) return readRun(env, id)?.notify ?? "none";
   const w = pluginWords[promptLocale(lang)];
-  const text = w.notice(claim.id, claim.title, claim.result!.failed, self() + " plugin runs " + claim.id);
+  const text = w.notice(claim.id, claim.title, claim.result!.failed, selfTyped() + " plugin runs " + claim.id);
   const r = spawnSync("ocs", ["dm", "--json", "--as", "shikigami", "--", claim.owner, text], { env: clear, encoding: "utf8", timeout: DM_MS });
   // The values of `ocs dm --json`: accepted, deferred, parked, skipped, failed, unknown.
   const wake = r.status === 0 ? dmWake(r.stdout ?? "") : null;

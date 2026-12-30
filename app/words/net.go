@@ -30,11 +30,11 @@ type Net struct {
 	Nobody, NoNick, ToFace, ToOthers string
 	// SettleTeam and SettleLeads ask about several at once; Whys tell why
 	// somebody may be the boss.
-	SettleTeam                                func(team, boss string, n int) string
-	SettleLeads                               func(boss string, n int) string
-	SettleN                                   func(n int) string
-	Whys                                      map[string]func(n int) string
-	AllRight, NotAll, Others, FindOne, IsBoss string
+	SettleTeam                        func(team, boss string, n int) string
+	SettleLeads                       func(boss string, n int) string
+	SettleN                           func(n int) string
+	Whys                              map[string]func(n int) string
+	AllRight, NotAll, Others, FindOne string
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, LearnThem string
 	// These name the chat app.
@@ -108,7 +108,7 @@ var netZh = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("确认这 %d 个", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向这个人汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向这个人汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向这个人汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
-	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向这个人汇报",
+	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
 	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习这个人",
 	ReadWhat: "读什么", NotRead: "还不能读",
@@ -254,7 +254,7 @@ var netEn = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirm these %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
-	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
+	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
 	MeetFrom: named("Choose from %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Learn",
 	ReadWhat: "What to read", NotRead: "not possible yet",
@@ -398,7 +398,7 @@ var netJa = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("この %d 人で確定", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
-	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
+	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
 	MeetFrom: named("%s から選ぶ"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を学ぶ",
 	ReadWhat: "読む対象", NotRead: "まだ読めません",
@@ -546,7 +546,7 @@ var netEs = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirmar estas %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
-	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
+	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
 	MeetFrom: named("Elegir de %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Aprender",
 	ReadWhat: "Qué leer", NotRead: "aún no es posible",

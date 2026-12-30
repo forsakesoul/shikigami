@@ -476,7 +476,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "handoff") {
     const what = rest[0], to = flag("to"), from = flag("brief");
-    if (rest.length !== 1 || what === undefined || !(CHAT_ID_RE.test(what) || USER_ID_RE.test(what)) || (to === undefined) !== parsed.flags.has("spawn")) throw new Error(H.usage);
+    if (rest.length !== 1 || what === undefined || !(CHAT_ID_RE.test(what) || USER_ID_RE.test(what)) || (to === undefined) !== parsed.flags.has("spawn")) throw new Error(use);
     if (to !== undefined) W.resolveOwner(to, L, env); // a well-formed address
     let brief: string | undefined;
     try { brief = from === undefined ? undefined : readFileSync(from === "-" ? 0 : from, "utf8"); } catch { throw new Error(H.noBrief(from!)); }
@@ -490,7 +490,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "pass") {
     const P = passMessages(lang), id = rest[0], to = flag("to");
-    if (rest.length !== 1 || id === undefined || to === undefined) throw new Error(P.usage);
+    if (rest.length !== 1 || id === undefined || to === undefined) throw new Error(use);
     if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
     W.resolveOwner(to, L, env); // a well-formed address
     const outside = larkEnvironment(env), me = whoAmI(env);
@@ -501,7 +501,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "recall") {
     const T = recallMessages(lang), id = rest[0], me = whoAmI(env);
-    if (rest.length !== 1 || id === undefined) throw new Error(T.usage);
+    if (rest.length !== 1 || id === undefined) throw new Error(use);
     if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
     // As with a pause that ends: without a session it has to be the user's own terminal.
     const terminal = me.length === 0 && process.stdin.isTTY && process.stdout.isTTY && env.CLAUDECODE === undefined;

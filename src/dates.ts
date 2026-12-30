@@ -4,14 +4,11 @@
 // This file knows no chat app and writes no calendar. The user is asked nothing: what is agreed on is done, and can be undone.
 // What is not clear is not guessed either; it waits, unseen, for the chat to settle it.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { answers, type Asker, type Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { isApproved } from "./mark.ts";
 import { secretive } from "./secretive.ts";
-import { acquireLock } from "./store.ts";
-import { platformDir } from "./wake.ts";
+import { kept } from "./kept.ts";
 import { Unclear, when } from "./when.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -124,11 +121,7 @@ const line = (s: string, n: number): string => { const t = s.replace(/[\p{Cc}\p{
 
 // ---- kept on this Mac
 
-const path = (env: NodeJS.ProcessEnv) => join(platformDir(env, "dates"), "plans.json");
-function load(env: NodeJS.ProcessEnv): Dates {
-  let s: Partial<Dates> = {};
-  // One that cannot be read is not taken for empty: everything would be made a second time.
-  try { s = JSON.parse(readFileSync(path(env), "utf8")) as Partial<Dates>; } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
+function whole(s: Partial<Dates>): Dates {
   const plans = s.plans ?? [];
   // Up to 0.68 the user was asked about these.
   for (const p of plans) {
@@ -149,22 +142,7 @@ function tidy(s: Dates, now: number): void {
     return p.due && (!p.leave || p.far) ? true : now - last <= KEEP;
   }).slice(-PLANS);
 }
-export function change<T>(env: NodeJS.ProcessEnv, now: number, fn: (s: Dates) => T): T {
-  mkdirSync(platformDir(env, "dates"), { recursive: true, mode: 0o700 });
-  const unlock = acquireLock(path(env) + ".lock", env);
-  try {
-    const s = load(env), before = JSON.stringify(s);
-    tidy(s, now);
-    const got = fn(s);
-    if (JSON.stringify(s) !== before) {
-      const tmp = path(env) + "." + process.pid + ".tmp";
-      writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-      renameSync(tmp, path(env));
-    }
-    return got;
-  } finally { unlock(); }
-}
-export function look(env: NodeJS.ProcessEnv, now: number): Dates { const s = load(env); tidy(s, now); return s; }
+export const { change, look } = kept("dates", "plans.json", whole, tidy);
 
 // ---- the user's side
 

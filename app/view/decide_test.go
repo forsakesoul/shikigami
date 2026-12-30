@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 	"time"
@@ -64,11 +63,6 @@ func TestDecideForShots(t *testing.T) {
 		b.tt.SetDark(dark)
 		b.d.Ask(asked()...)
 		b.settle()
-		f, err := os.Create(dir + map[bool]string{false: "/decide.png", true: "/decide-dark.png"}[dark])
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+map[bool]string{false: "/decide.png", true: "/decide-dark.png"}[dark], b.tt.Image())
 	}
 }

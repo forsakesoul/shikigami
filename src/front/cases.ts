@@ -1,13 +1,11 @@
 // What the front desk passes on: a problem that somebody in the group had, as an issue in the user's public repository. The
 // AI writes a title and what happens; the rest is put together here. Names, the group and what people wrote word for word
 // stay out. By default the user presses the button for each one.
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
 import type { Asker } from "../confined.ts";
 import type { Locale } from "../i18n.ts";
 import { tongue } from "../mark.ts";
 import { cliRunner } from "../platforms/run.ts";
+import { programPath } from "../program-path.ts";
 import type { CliRun } from "../platforms/types.ts";
 import { delicate } from "./delicate.ts";
 import type { Case, FrontDesk, Item, State } from "./desk.ts";
@@ -84,12 +82,7 @@ export const webOf = (c: Case): string => "https://github.com/" + c.repo + (c.sa
 
 /** GitHub's own program, signed in by the user. Its login is not read here. */
 export interface Hub { ready(): Promise<boolean>; open(repo: string, title: string, text: string): Promise<{ number: number } | "no" | "unsure">; add(repo: string, number: number, text: string): Promise<{ number: number } | "no" | "unsure"> }
-export function ghPath(env: NodeJS.ProcessEnv): string | null {
-  const exe = process.platform === "win32" ? "gh.exe" : "gh";
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) if (dir !== "" && existsSync(join(dir, exe))) return join(dir, exe);
-  return null;
-}
-export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { const bin = ghPath(env); return bin === null ? null : cliRunner(bin, { ...env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }, 60_000); }): Hub {
+export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { const bin = programPath(env, process.platform === "win32" ? "gh.exe" : "gh"); return bin === null ? null : cliRunner(bin, { ...env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }, 60_000); }): Hub {
   const write = async (args: string[], number?: number) => {
     const gh = run();
     if (!gh) return "no" as const;

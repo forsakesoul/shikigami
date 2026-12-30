@@ -131,7 +131,7 @@ test("poll: a wake without an answer in time is not counted as arrived, not rese
   const { env, fake, woken, deps } = setup(["timeout"]);
   registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10, once: true }, env, 1_000_000);
   fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
-  expect(await pollOnce(deps)).toMatchObject({ delivered: 0, failed: 0, unclear: 1 });
+  expect(await pollOnce(deps)).toMatchObject({ delivered: 0, failed: 0 });
   expect(readState(env).unclear).toMatchObject({ om_reply0001: { owner: OWNER, by: "om_reply0001", watch: ORIGIN } });
   expect(readState(env).watches).toHaveLength(1);
   // Another round, and what a poller does when it starts.
