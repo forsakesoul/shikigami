@@ -53,7 +53,9 @@ It runs as a task of yours in the Task Scheduler while you are signed in, withou
 
 To open a session for a covered chat, run `shikigami open Owen` in your own terminal. Rex is not needed: it opens in Windows Terminal, else in a PowerShell window.
 
-Not there yet: sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
+**Replies wake a session** that sent a message with `shikigami lark send`, or follows a group. Install [ocs](https://github.com/leeguooooo/open-cross-session) for it. A program without a window looks for replies. If it crashes, the next message a session sends starts it again, and on-call does so for groups that a session follows. `shikigami lark autostart on` starts it when you sign in to Windows. It was tested with a made-up Lark; DingTalk, Slack and Telegram use the same program, and nobody has tried them on Windows.
+
+Not there yet: the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
 ## Linux
 

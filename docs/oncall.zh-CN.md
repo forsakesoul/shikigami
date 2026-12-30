@@ -58,7 +58,9 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 想给接管的聊天开一个会话，在自己的终端里运行 `shikigami open 小林`。不用装 Rex，会开在 Windows 终端里，没有就开 PowerShell 窗口。
 
-还不支持有人回复时叫醒会话、会话跟进群、Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
+**有人回复会叫醒会话**，用 `shikigami lark send` 发消息的会话和跟进群的会话都行。要先装 [ocs](https://github.com/leeguooooo/open-cross-session)。查看回复的程序在后台运行，不开窗口。它要是崩了，会话下次发消息时会重新启动它；有会话跟进的群，值班也会把它启动起来。运行 `shikigami lark autostart on`，登录 Windows 时就自动启动。这些用假飞书测过。钉钉、Slack 和 Telegram 用的是同一个程序，在 Windows 上还没有人试过。
+
+还不支持 Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
 
 ## Linux
 

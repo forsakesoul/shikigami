@@ -30,7 +30,7 @@ that `--as user` is added when no `--as` is given and `--format json` is always 
 - In a group, these count as an answer too when they come later: a quote of the message that yours replied to, a reply in the
   topic under it, and a quote of any message by somebody your message @-mentions or answers.
 
-Needs [lark-cli](https://github.com/larksuite/cli) logged in (`lark-cli auth login`). On Windows, Shikigami locates `lark-cli.exe` on PATH or under the official npm installation. Set `OCS_LARK_CLI` to its full executable path for a custom install. Batch wrappers are rejected. Windows reads existing watches, group owners and cursors directly from the same OCS home. Previous Windows builds had no Lark login service to transfer. The macOS on-call login service is separate.
+Needs [lark-cli](https://github.com/larksuite/cli) logged in (`lark-cli auth login`). On Windows, Shikigami locates `lark-cli.exe` on PATH or under the official npm installation. Set `OCS_LARK_CLI` to its full executable path for a custom install. Batch wrappers are rejected. Windows reads existing watches, group owners and cursors directly from the same OCS home. `shikigami lark autostart on` starts the poller when you sign in to Windows; earlier Windows builds had no login service to transfer. The macOS on-call login service is separate.
 
 ## Migrate from OCS Lark
 
