@@ -176,6 +176,17 @@ bun src/cli.ts help
 > [!IMPORTANT]
 > Messages go out under your identity. Manual send commands still send real messages when the task service is in shadow mode. Automated external sends and production operations require separate approval. After an emergency stop, check any IDs listed in `unverified`.
 
+### The anonymous count
+
+Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. It sends no id, account or name and nothing from your chats, and the server keeps only sums. The first report goes out 24 hours after you saw the explanation, in the Mac app or in your own terminal, and never without that.
+
+```sh
+shikigami stats show   # the next report, letter for letter
+shikigami stats off    # nothing is sent any more
+```
+
+To block it for good, set `DO_NOT_TRACK=1` or `SHIKIGAMI_NO_STATS=1`, or make an empty file `~/.config/shikigami/no-stats`. For a whole computer, make `/etc/shikigami/no-stats`, or `%ProgramData%\Shikigami\no-stats` on Windows. The [privacy policy](https://shikigami.leeguoo.com/en/privacy/) has the details, and the [server](stats/README.md) is in this repository.
+
 ## Contribute
 
 Read the [contributing guide](CONTRIBUTING.md) before opening an [issue](https://github.com/leeguooooo/shikigami/issues) or a pull request. Remove conversation content, account identifiers and credentials from reports.

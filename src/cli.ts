@@ -12,6 +12,7 @@ import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
+import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
 import { keepTools } from "./tools.ts";
@@ -47,6 +48,7 @@ async function main() {
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
+  if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log(upgradeHelp()); return; } // asking must not install
@@ -56,6 +58,7 @@ async function main() {
     process.exitCode = await cmdUpgrade(version, { check: args.includes("--check"), json: args.includes("--json") });
     return;
   }
+  if (cmd === "stats") { process.exitCode = cmdStats(args); return; }
   if (cmd === "skill") {
     process.exitCode = cmdSkill(args, detectLang());
     return;
@@ -69,6 +72,7 @@ async function main() {
     return;
   }
   offerApp([cmd ?? "", ...args]);
+  explain([cmd ?? "", ...args]);
   if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
@@ -77,7 +81,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -288,6 +292,7 @@ async function main() {
             break;
           }
           keepCurrent();
+          keepCounted();
           await Bun.sleep(20000);
         } while (true);
         reason = "completed";

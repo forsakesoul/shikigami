@@ -11,6 +11,7 @@ import { CHAT_APPS, detectLang, type Locale } from "./i18n.ts";
 import { selfCommand } from "./idle.ts";
 import { news } from "./news.ts";
 import { skillPlaces } from "./skill.ts";
+import { keepCounted } from "./stats.ts";
 import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, TELL_AFTER, type Env } from "./update-state.ts";
 import { cmdUpgrade, compareVersions, fetchLatest, installedBinary, NAME, OTHER_RUNS, parseVersion, type UpgradeDeps } from "./upgrade.ts";
 
@@ -174,4 +175,5 @@ export function maybeNotice(current: string, args: readonly string[], env: Env =
     }
   } catch { /* no reason to fail a command */ }
   keepCurrent(env, now);
+  keepCounted(env);
 }

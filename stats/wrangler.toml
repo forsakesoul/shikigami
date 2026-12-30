@@ -14,7 +14,7 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "shikigami-stats"
-# database_id: comes with the first deployment
+database_id = "06af486f-b65e-4675-a910-e5047046f86a"
 
 [[ratelimits]]
 name = "LIMIT"

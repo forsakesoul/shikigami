@@ -2,6 +2,7 @@ import { conversationBrief } from "../../conversation-brief.ts";
 import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent } from "../../auto-update.ts";
+import { keepCounted } from "../../stats.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
 import { setup } from "./oncall-setup.ts";
@@ -2059,6 +2060,7 @@ export class Desk {
         }
         this.listenToPoller();
         keepCurrent();
+        keepCounted();
         const how = changed();
         if (how === "replaced") followProgram();
         else if (how === "gone") await packUp(this);
