@@ -25,7 +25,7 @@ func TestWeCom(t *testing.T) {
 	clip = func(text string) { copied = text }
 	defer func() { clip = old }()
 	b.click(w.Look)
-	b.has("Is the build out?", "Karl: Who has the notes?", w.Drafting, w.Kinds["image"], w.NoDraft["unread"], w.Groups)
+	b.has("Is the build out?", "Owen: Who has the notes?", w.Drafting, w.Kinds["image"], w.NoDraft["unread"], w.Groups)
 	b.click(w.Copy + " Lin")
 	if copied != "🤖 It went out this morning." {
 		t.Errorf("copied %q", copied)

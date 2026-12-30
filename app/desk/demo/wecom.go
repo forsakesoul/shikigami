@@ -20,7 +20,7 @@ func Relayed(now time.Time) *desk.Relay {
 		Groups: []desk.RelayGroup{{ID: "wg1", Name: "Build team", On: true}, {ID: "wg2", Name: "Lunch"}},
 		Items: []desk.RelayItem{
 			{ID: "wi1", Name: "Lin", At: ago(3), Draft: "It went out this morning.", Marked: "🤖 It went out this morning.", Lines: []desk.RelayLine{{ID: "l1", From: "Lin", Text: "Is the build out?", At: ago(3)}}},
-			{ID: "wi2", Name: "Build team", Group: true, At: ago(8), Drafting: true, Lines: []desk.RelayLine{{ID: "l2", From: "Karl", Text: "Who has the notes?", At: ago(8)}}},
+			{ID: "wi2", Name: "Build team", Group: true, At: ago(8), Drafting: true, Lines: []desk.RelayLine{{ID: "l2", From: "Owen", Text: "Who has the notes?", At: ago(8)}}},
 			{ID: "wi3", Name: "Mara", At: ago(20), Why: "unread", Lines: []desk.RelayLine{{ID: "l3", From: "Mara", Kind: "image", At: ago(20)}}},
 		},
 	}

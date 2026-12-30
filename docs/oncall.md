@@ -179,7 +179,9 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 
 Phones do not show dates.
 
-**Find what you have to do in your mail**, on the To-dos page, looks at new mail every half hour and notes what you have to answer or do. It is off until you turn it on. Turning it on names the mailboxes, and a mailbox added later asks again. It is apart from the button on the Mail page that has AI go through your mail once.
+<a id="todos"></a>
+
+**Find what you have to do in your mail**, on the To-dos page, looks at new mail every half hour and notes what you have to answer or do. It is off until you turn it on. Turning it on names the mailboxes, and a mailbox added later asks again. It is apart from the button on the Mail page that has AI go through your mail once. It reads with [mail-use](platforms.md#mail).
 
 - **Three levels**: note them; only list them, and you pick; off.
 - **What is noted by itself**: mail from people you wrote to. From somebody in the same company, or whose matter you dealt with before, at most three a day. What strangers write is only listed. Ten a day in all, two from one person, five the first time.
