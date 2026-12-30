@@ -2,7 +2,7 @@
 // are collected for some minutes and wake the session once. Every part of the message has to be known as a result or as "got it";
 // whatever is not known goes out at once.
 import { isAck } from "./acks.ts";
-import { asks, TROUBLE } from "./pressing.ts";
+import { asks, TROUBLE } from "../../urgent.ts";
 
 /** The longest that a result can be kept, in minutes. */
 export const MAX_HOLD = 15;
