@@ -13,6 +13,7 @@ import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
+import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
 import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
@@ -51,6 +52,7 @@ async function main() {
     return;
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
+  if (cmd === PLACE_COMMAND) { process.exitCode = await cmdPlace(version, args); return; }
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
