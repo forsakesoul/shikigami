@@ -194,8 +194,7 @@ export async function pass(id: string, to: string, note: string | undefined, dep
   updateState(env, (s) => {
     if (!inThread) follow(s, chat, owner, Date.now());
     const x = s.sorted?.[id];
-    if (x !== undefined) x.passed = owner; // whoever named a session for it learns whether that was right
-  });
+    if (x !== undefined) x.passed = owner;  });
   deps.say(T.done(id, owner));
   if (code !== 0 && code !== "deferred") deps.say(T.unsure(owner));
 }

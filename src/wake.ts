@@ -207,41 +207,22 @@ export interface WakeState {
   orphans?: Record<string, Orphans>;
   /** direct chat → the session that was woken for a matter the user began there by hand. */
   topics?: Record<string, { owner: string; at: number; /** Another session passed a message of it on: what comes next goes along. */ passed?: true }>;
-  /** message id → what a model said of whose it is, and what became of it. No text is kept. */
+  /** message id → the session a model named for it. No text is kept. */
   sorted?: Record<string, SortedRow>;
   /** direct chat → sessions that read it with `party read`, and when. */
   readers?: Record<string, Record<string, number>>;
 }
-/** One message that no rule settled. */
+/** One message that no rule settled. It is not asked about twice, and a session that passed it on is not named again soon. */
 export interface SortedRow {
   chat: string; at: number;
-  /** How long the message waited for it, in ms. */
-  ms: number;
-  is: "session" | "none" | "unsure" | "failed" | "late";
-  /** The session it named, also when that came too late to give the message there. */
+  /** The session it named in time. */
   to?: string;
-  /** What it said after all. */
-  then?: "session" | "none" | "unsure" | "failed";
-  /** The session that follows the chat: where the message goes without a model. */
-  usual: string;
-  /** The message went to the one it named. */
+  /** The message went there. */
   gave?: true;
   /** A session passed it on to this one. */
   passed?: string;
 }
 const SORTED_KEEP = 300;
-export function noteSorted(state: WakeState, id: string, row: SortedRow, now: number): void {
-  const kept = Object.entries(state.sorted ?? {}).filter(([k, x]) => k !== id && now - x.at < SENT_KEEP_MS);
-  state.sorted = Object.fromEntries([...kept, [id, row] as const].slice(-SORTED_KEEP));
-}
-/** Numbers only: how often it was asked, what it said, and whether that held. right: the one it named answered in that chat and did not pass it on. */
-export function sortedTally(state: WakeState): Record<"asked" | "gave" | "same" | "hinted" | "none" | "unsure" | "failed" | "late" | "right" | "passedOn" | "hintTaken", number> {
-  const rows = Object.entries(state.sorted ?? {}), n = (is: (x: SortedRow, id: string) => boolean) => rows.filter(([id, x]) => is(x, id)).length, same = (a?: string, b?: string) => a !== undefined && a.toLowerCase() === b?.toLowerCase();
-  const wrote = (chat: string, owner: string, after: number) => Object.values(state.senders ?? {}).some((s) => s.chat === chat && s.got !== true && same(s.owner, owner) && s.at >= after);
-  return { asked: rows.length, gave: n((x) => x.gave === true), same: n((x) => x.is === "session" && same(x.to, x.usual)), hinted: n((x) => x.to !== undefined && x.gave !== true && !same(x.to, x.usual)),
-    none: n((x) => x.is === "none"), unsure: n((x) => x.is === "unsure"), failed: n((x) => x.is === "failed"), late: n((x) => x.is === "late"),
-    right: n((x) => x.gave === true && x.passed === undefined && wrote(x.chat, x.to!, x.at)), passedOn: n((x) => x.gave === true && x.passed !== undefined), hintTaken: n((x) => x.gave !== true && same(x.to, x.passed)) };
-}
 export interface Orphans {
   /** Who wrote; `from` is their id. */
   owner: string; name: string; from?: string; p2p: boolean;
@@ -1035,14 +1016,14 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const tired = new Set<string>();
   /** No rule settles whose it is: a model may. The message goes to the session that follows the chat unless that names another in time. */
   const unsettled = async (state: WakeState, m: Message, w: Watch, origin: string, listed: readonly Message[], why?: string): Promise<"done" | "retry"> => {
-    const began0 = now(), chat = w.chat, id = String(m.message_id), usual = (more?: string) => wake(m, w, false, [why, more].filter(Boolean).join("\n") || undefined), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    const began = now(), chat = w.chat, id = String(m.message_id), usual = (more?: string) => wake(m, w, false, [why, more].filter(Boolean).join("\n") || undefined), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     if (deps.sort === undefined || state.handled.includes(id) || state.inflight.includes(id) || deps.allowWatch?.(state, w, m, deps.selfIds) === false) return usual();
     // Asked before, and the wake did not arrive: it is not asked twice.
     const had = state.sorted?.[id];
     let to = had?.to, gave = had?.gave === true, reason = "", later: Judged["later"];
     if (had === undefined) {
       if (tired.has(chat)) return usual();
-      const began = now(), here = num(m.message_position) ?? Infinity, by = (x: Message) => { const s = typeof x.message_id === "string" ? state.senders?.[x.message_id] : undefined; return s !== undefined && s.got !== true ? s.owner : undefined; };
+      const here = num(m.message_position) ?? Infinity, by = (x: Message) => { const s = typeof x.message_id === "string" ? state.senders?.[x.message_id] : undefined; return s !== undefined && s.got !== true ? s.owner : undefined; };
       const said = (x: Message): Line => { const s = by(x); return { from: x.sender?.name ?? "", text: x.content ?? "", ...(own(x, w.as) ? { mine: true as const } : {}), ...(s !== undefined ? { by: s } : {}) }; };
       const wrote: Record<string, number> = {};
       for (const s of Object.values(state.senders ?? {})) if (s.chat === chat && s.got !== true) wrote[s.owner.toLowerCase()] = Math.max(wrote[s.owner.toLowerCase()] ?? 0, s.at);
@@ -1054,9 +1035,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       if (v === undefined) tired.add(chat);
       if (v?.is === "session") { to = v.owner; reason = v.why; gave = got.auto(v) && !same(to, w.owner); }
       later = got.later;
-      const row: SortedRow = { chat, at: began, ms: now() - began, is: v?.is ?? "late", ...(to !== undefined ? { to } : {}), usual: w.owner, ...(gave ? { gave: true as const } : {}) };
-      updateState(env, platform, (s) => noteSorted(s, id, row, now()));
-      deps.log(id + " in " + chat + " fits no rule: " + row.is + (to !== undefined ? " " + to : "") + ", " + row.ms + " ms" + (v?.is === "failed" ? " (" + v.why + ")" : ""));
+      const row: SortedRow = { chat, at: began, ...(to !== undefined ? { to } : {}), ...(gave ? { gave: true as const } : {}) };
+      updateState(env, platform, (s) => { s.sorted = Object.fromEntries([...Object.entries(s.sorted ?? {}).filter(([, x]) => now() - x.at < RECENT_MS), [id, row] as const].slice(-SORTED_KEEP)); });
+      deps.log(id + " in " + chat + " fits no rule: " + (v?.is ?? "late") + (to !== undefined ? " " + to : "") + ", " + (now() - began) + " ms" + (v?.is === "failed" ? " (" + v.why + ")" : ""));
     }
     let went: "done" | "retry";
     if (to === undefined) went = await usual();
@@ -1068,10 +1049,10 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       went = await usual(gave ? undefined : deps.text.guessed?.(to, reason, id));
     }
     if (later !== undefined) void later.then(async (v) => {
-      const s = updateState(env, platform, (s) => { const x = s.sorted?.[id]; if (x !== undefined) { x.then = v.is; if (v.is === "session") x.to = v.owner; } return s; });
+      const s = readState(env, platform);
       if (v.is !== "session" || same(v.owner, w.owner) || deps.text.guessed === undefined) return;
       // It answered already, passed the message on, or never got it: then there is nothing to say.
-      if (!s.handled.includes(id) || s.senders?.[id] !== undefined || Object.values(s.senders ?? {}).some((x) => x.chat === chat && x.got !== true && same(x.owner, w.owner) && x.at >= began0)) return;
+      if (!s.handled.includes(id) || s.senders?.[id] !== undefined || Object.values(s.senders ?? {}).some((x) => x.chat === chat && x.got !== true && same(x.owner, w.owner) && x.at >= began)) return;
       if ((await deps.roster?.([w.owner, v.owner]) ?? null)?.has(v.owner.toLowerCase()) === false) return;
       await deps.deliver(w.owner, deps.text.guessed(v.owner, v.why, id, true), true);
     }).catch((error) => deps.log("the late answer about " + id + " is lost: " + String(error)));

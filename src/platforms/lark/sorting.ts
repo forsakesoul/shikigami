@@ -1,8 +1,8 @@
-// Whose a message of a direct Lark chat is that no rule settles: what src/triage.ts needs to know, and `shikigami lark sorted`.
+// Whose a message of a direct Lark chat is that no rule settles: what src/triage.ts needs to know.
 import type { Locale } from "../../i18n.ts";
 import type { History } from "../../sessions/history.ts";
-import { candidates, gives, LEVELS, levelOf, setLevel, sortOut, WAIT_MS, worksOn, type Level, type Open } from "../../triage.ts";
-import { readState, sortedTally, type Judged, type Unsettled } from "../../wake.ts";
+import { candidates, gives, levelOf, sortOut, WAIT_MS, worksOn, type Open } from "../../triage.ts";
+import type { Judged, Unsettled } from "../../wake.ts";
 import type { Asker } from "../../confined.ts";
 import { unmark } from "./mark.ts";
 import { pickTopic, type Room } from "./topic.ts";
@@ -42,21 +42,4 @@ export async function sortLark(env: NodeJS.ProcessEnv, x: Unsettled, d: SortDeps
   const some = few.map((s) => { if (spent() > READ_MS) return s; try { return { ...s, ...worksOn(d.history(), s.owner, d.now) }; } catch { return s; } });
   const got = await sortOut({ message, before, work: d.work, locale: d.locale }, some, new AbortController().signal, { now: d.now, ...(d.ask ? { ask: d.ask } : {}), waitMs: Math.max(0, (d.waitMs ?? WAIT_MS) - spent()) });
   return got && { ...got, auto: (v) => gives(level, v) };
-}
-
-const words: Record<Locale, { level: Record<Level | "usual", string>; counts: (c: ReturnType<typeof sortedTally>) => string }> = {
-  zh: { level: { auto: "自动送", hint: "只提示", off: "关", usual: "没有设过：小模型认出来的自动送，别的模型只提示" }, counts: (c) => "7 天内问了 " + c.asked + " 条：送给了别的会话 " + c.gave + "（回了 " + c.right + "，转走 " + c.passedOn + "），归原来的会话 " + c.same + "，只提示 " + c.hinted + "（照着转了 " + c.hintTaken + "），都不是 " + c.none + "，拿不准 " + c.unsure + "，没答上 " + c.failed + "，超时 " + c.late },
-  en: { level: { auto: "give it to the session", hint: "only say so", off: "off", usual: "not set: what the small model finds is given, other models only say so" }, counts: (c) => "asked about " + c.asked + " in 7 days: given to another session " + c.gave + " (answered " + c.right + ", passed on " + c.passedOn + "), the chat's own " + c.same + ", only said " + c.hinted + " (followed " + c.hintTaken + "), none " + c.none + ", unsure " + c.unsure + ", no answer " + c.failed + ", too late " + c.late },
-  ja: { level: { auto: "自動で渡す", hint: "知らせるだけ", off: "オフ", usual: "未設定: 小さいモデルの判断は自動で渡し、ほかのモデルは知らせるだけ" }, counts: (c) => "7 日間に " + c.asked + " 件を確認: 別のセッションに渡した " + c.gave + "（返信 " + c.right + "、転送 " + c.passedOn + "）、元の担当 " + c.same + "、知らせただけ " + c.hinted + "（そのとおり転送 " + c.hintTaken + "）、該当なし " + c.none + "、不明 " + c.unsure + "、回答なし " + c.failed + "、時間切れ " + c.late },
-  es: { level: { auto: "se entrega", hint: "solo se avisa", off: "no", usual: "sin ajustar: lo que halla el modelo pequeño se entrega, los demás solo avisan" }, counts: (c) => c.asked + " consultas en 7 días: entregados a otra sesión " + c.gave + " (respondidos " + c.right + ", pasados " + c.passedOn + "), de la sesión del chat " + c.same + ", solo avisados " + c.hinted + " (seguidos " + c.hintTaken + "), de ninguna " + c.none + ", sin certeza " + c.unsure + ", sin respuesta " + c.failed + ", tarde " + c.late },
-};
-/** Shows the level and the counts, or sets the level. Undefined: not a level. */
-export function sortedCommand(env: NodeJS.ProcessEnv, to: string | undefined, json: boolean, lang: Locale): string | undefined {
-  if (to !== undefined) {
-    const level = LEVELS.find((l) => l === to);
-    if (level === undefined && to !== "default") return undefined;
-    setLevel(env, level);
-  }
-  const level = levelOf(env), counts = sortedTally(readState(env)), W = words[lang];
-  return json ? JSON.stringify({ level: level ?? "default", ...counts }) : W.level[level ?? "usual"] + "\n" + W.counts(counts);
 }

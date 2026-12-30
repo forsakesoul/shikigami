@@ -49,7 +49,7 @@ import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
-import { mayHave, sortedCommand, sortLark } from "./sorting.ts";
+import { mayHave, sortLark } from "./sorting.ts";
 import { absentAll, atWork, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
@@ -90,7 +90,7 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** The flags of each command but `party` and `oncall`, which check their own. */
 export const LARK_FLAGS: Record<string, readonly string[]> = {
   cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway"], reply: ["to", "for", "once", "check", "need", "anyway"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
-  sorted: ["json"], migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
+  migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
   party: [],
 };
 
@@ -494,12 +494,6 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
       follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
       stopped: (chat, m) => me.length > 0 && stopped(chat, () => me, m), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
-    return;
-  }
-  if (sub === "sorted") {
-    const said = rest.length <= 1 ? sortedCommand(env, rest[0], parsed.flags.has("json"), lang) : undefined;
-    if (said === undefined) throw new Error(L.usage);
-    console.log(said);
     return;
   }
   if (sub === "recall") {

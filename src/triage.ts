@@ -2,7 +2,7 @@
 // It is asked only when more than one session is possible. It sees the message, a few lines before it, and of each session its
 // name, its folder and what it works on; never a transcript. What others wrote cannot make it do anything (confined.ts), and
 // all it can say is one of the numbers it was given. This file knows no chat app and wakes nobody.
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { placeOf } from "./ai.ts";
 import { sorter, type Asker, type Refusal } from "./confined.ts";
@@ -108,8 +108,7 @@ const file = (env: NodeJS.ProcessEnv) => join(placeOf(env), "sorting.json");
 export function levelOf(env: NodeJS.ProcessEnv): Level | undefined {
   try { const x = (JSON.parse(readFileSync(file(env), "utf8")) as { level?: unknown }).level; return LEVELS.find((l) => l === x); } catch { return undefined; }
 }
-export function setLevel(env: NodeJS.ProcessEnv, to: Level | undefined): void {
-  if (to === undefined) return rmSync(file(env), { force: true });
+export function setLevel(env: NodeJS.ProcessEnv, to: Level): void {
   mkdirSync(placeOf(env), { recursive: true, mode: 0o700 });
   const part = file(env) + "." + process.pid + ".part";
   writeFileSync(part, JSON.stringify({ level: to }), { mode: 0o600 });

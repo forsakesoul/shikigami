@@ -8,10 +8,10 @@ import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import type { LarkMessage, LarkRun } from "../src/platforms/lark/chat.ts";
 import { atWork } from "../src/platforms/lark/know.ts";
 import { pass, passMessages } from "../src/platforms/lark/pass.ts";
-import { mayHave, sortedCommand, sortLark } from "../src/platforms/lark/sorting.ts";
+import { mayHave, sortLark } from "../src/platforms/lark/sorting.ts";
 import { pickTopic, withReaders, type Room } from "../src/platforms/lark/topic.ts";
-import { levelOf, setLevel, worksOn } from "../src/triage.ts";
-import { pollOnce, readState, registerWatch, sortedTally, type Delivered } from "../src/wake.ts";
+import { setLevel, worksOn } from "../src/triage.ts";
+import { pollOnce, readState, registerWatch, type Delivered } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -79,19 +79,15 @@ test("the session that a model names gets the message, with the reason and the w
   w.says("om_m2", "and the currency");
   expect(await w.round()).toEqual([BIRD]);
   expect(w.asked).toHaveLength(1);
-  expect(sortedTally(readState(w.env))).toMatchObject({ asked: 1, gave: 1, right: 0 });
-  w.sends(BIRD, "om_bird1", "fixed");
-  expect(sortedTally(readState(w.env))).toMatchObject({ right: 1, passedOn: 0 });
   expect(JSON.stringify(readState(w.env).sorted)).not.toMatch(/column|export/); // no text is kept
 });
 
-test("none, unsure, the chat's own session and a failure leave everything as it was", async () => {
-  for (const [to, is] of [["none", "none"], ["unsure", "unsure"], [SHOP, "session"]] as const) {
+test("none, unsure and the chat's own session leave everything as it was", async () => {
+  for (const to of ["none", "unsure", SHOP]) {
     const w = begun();
     w.says_(to);
     w.says("om_m1", "lunch?", "om_hand1");
     expect(await w.round()).toEqual([SHOP]);
-    expect(readState(w.env).sorted!.om_m1).toMatchObject({ is, usual: SHOP });
     // Only its own session is in no doubt.
     expect(w.woken[0]!.text.includes("something the user typed there themselves")).toBe(to !== SHOP);
   }
@@ -100,7 +96,7 @@ test("none, unsure, the chat's own session and a failure leave everything as it 
 test("without a word of the user another model than the small one only says whose it may be; the levels do as they say", async () => {
   for (const [light, level, owner, hint] of [[false, undefined, SHOP, true], [false, "auto", BIRD, false], [true, "hint", SHOP, true], [true, "off", SHOP, false]] as const) {
     const w = begun({ light });
-    setLevel(w.env, level);
+    if (level) setLevel(w.env, level);
     w.says_(BIRD);
     w.says("om_m1", "two columns are still missing", "om_hand1");
     expect(await w.round()).toEqual([owner]);
@@ -116,11 +112,9 @@ test("too late: the message goes the usual way at once, others of the round do n
   w.says("om_m2", "and the currency", "om_hand1");
   expect(await w.round()).toEqual([SHOP, SHOP]);
   expect(w.asked).toHaveLength(1);
-  expect(readState(w.env).sorted!.om_m1).toMatchObject({ is: "late" });
   await Bun.sleep(300);
   expect(w.woken).toHaveLength(3);
   expect(w.woken[2]).toMatchObject({ owner: SHOP }); expect(w.woken[2]!.text).toContain("lark pass om_m1 --to " + BIRD);
-  expect(readState(w.env).sorted!.om_m1).toMatchObject({ is: "late", then: "session", to: BIRD });
 });
 
 test("too late and answered or passed on already: nothing follows", async () => {
@@ -151,7 +145,6 @@ test("passed on, it was wrong: that session is not named again for a while", asy
   w.says("om_m1", "it looks odd", "om_hand1");
   await w.round();
   await w.pass("om_m1", BIRD, OTTER);
-  expect(sortedTally(readState(w.env))).toMatchObject({ gave: 1, right: 0, passedOn: 1 });
   w.rest(120_000); // it is passed on by the real clock
   w.sends(SHOP, "om_shop2", "anything else?"); // ends the talk that went on with the other one
   w.types("om_hand2", "tell me more");
@@ -218,14 +211,4 @@ test("what a session works on is the newest it said, not an old line that was ty
   let fresh: unknown;
   worksOn({ doing: (_o, _n, f) => { fresh = f; return undefined; }, statuses: () => [] }, "a", at);
   expect(fresh).toBe(true);
-});
-
-test("the command shows the counts and sets the level", () => {
-  const root = tempDir("sorting-cmd-"), env = { OCS_HOME: join(root, "ocs"), SHIKIGAMI_HOME: join(root, "s") };
-  for (const l of ["zh", "en", "ja", "es"] as const) expect(sortedCommand(env, undefined, false, l)).toContain("0");
-  expect(sortedCommand(env, "sometimes", false, "en")).toBeUndefined();
-  expect(JSON.parse(sortedCommand(env, "hint", true, "en")!)).toMatchObject({ level: "hint", asked: 0 });
-  expect(levelOf(env)).toBe("hint");
-  sortedCommand(env, "default", true, "en");
-  expect(levelOf(env)).toBeUndefined();
 });
