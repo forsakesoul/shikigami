@@ -115,6 +115,22 @@ test("they write again, or the user has answered elsewhere: nothing goes out", a
   expect([sent, view(), waitOf(desk, CHAT)?.mine !== undefined]).toEqual([[], undefined, true]);
 });
 
+test("a chat that is shut: no draft when asked for, and one that was there goes away unsent", async () => {
+  const shut = (on: boolean) => desk.set("plan", { ...desk.plan(), excluded: on ? [CHAT] : [] });
+  shut(true);
+  expect(askAnswer(desk, CHAT, Date.now())).toBe(false);
+  shut(false);
+  await draft();
+  const id = pressAnswer(desk, CHAT, "At three", Date.now())!;
+  goAnswer(desk, CHAT, id, Date.now());
+  shut(true);
+  expect(view()).toBeUndefined();
+  await answers(desk);
+  shut(false);
+  await answers(desk);
+  expect([prompts.length, sent, view()]).toEqual([1, [], undefined]);
+});
+
 test("paused, or with a session: it stays a draft and says so", async () => {
   await draft();
   desk.set("paused", true);

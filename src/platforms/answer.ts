@@ -38,10 +38,12 @@ function count(desk: Desk, what: "asIs" | "changed" | "own" | "unused"): void {
   desk.set(COUNT, { ...n, [what]: (n[what] ?? 0) + 1 });
 }
 
+/** The user shut this chat for the AI: nothing is written or sent there, also not when asked for. */
+export const shutFor = (desk: Desk, chat: string): boolean => (desk.plan() as ReturnType<Desk["plan"]> | undefined)?.excluded.includes(chat) === true;
 /** The user wants a draft, or another one. */
 export function askAnswer(desk: Desk, chat: string, now: number): boolean {
   const w = waitOf(desk, chat), old = get(desk, chat, now);
-  if (!w || (old && old.state !== "draft")) return false;
+  if (!w || shutFor(desk, chat) || (old && old.state !== "draft")) return false;
   const known = desk.plan().targets[chat];
   desk.set(KEY + chat, { id: randomUUID(), state: "asked", at: now, target: { ...(known ?? { chat, scope: w.scope, name: w.name, ...(w.peer ? { peer: w.peer } : {}) }), since: now - 3 * DAY } } satisfies Answer);
   return true;
@@ -50,14 +52,14 @@ export function askAnswer(desk: Desk, chat: string, now: number): boolean {
 export function pressAnswer(desk: Desk, chat: string, text: string, now: number): string | undefined {
   const a = get(desk, chat, now);
   // Without a message that was read there is nothing to compare the chat with.
-  return a?.upTo && text && change(desk, chat, a.id, ["draft"], now, { state: "sending", text, trouble: undefined }) ? a.id : undefined;
+  return a?.upTo && text && !shutFor(desk, chat) && change(desk, chat, a.id, ["draft"], now, { state: "sending", text, trouble: undefined }) ? a.id : undefined;
 }
 export function undoAnswer(desk: Desk, chat: string, now: number): boolean { const a = get(desk, chat, now); return !!a && change(desk, chat, a.id, ["sending"], now, { state: "draft" }); }
 /** The ten seconds are over. After a sleep of the Mac they were over long ago, and it is a draft. */
 export function goAnswer(desk: Desk, chat: string, id: string, now: number): boolean { return change(desk, chat, id, ["sending"], now, { state: "go" }); }
 export function dropAnswer(desk: Desk, chat: string, now: number): void {
   const a = get(desk, chat, now);
-  if (!a || a.state === "go" || a.state === "out") return;
+  if (!a || a.state === "out" || (a.state === "go" && !shutFor(desk, chat))) return;
   if (a.run) stopRun(a.run, desk.agent);
   if (a.draft) count(desk, "unused");
   desk.db.run("delete from local where k=?", [KEY + chat]);
@@ -65,7 +67,7 @@ export function dropAnswer(desk: Desk, chat: string, now: number): void {
 export function answerView(desk: Desk, chat: string, now: number): { id: string; state: "writing" | "draft" | "sending" | "out"; text: string; why: string; trouble: string } | undefined {
   const a = get(desk, chat, now);
   // One from before the user's last answer is for something else.
-  if (!a || (a.state === "draft" && a.at < (waitOf(desk, chat)?.mine ?? 0))) return undefined;
+  if (!a || shutFor(desk, chat) || (a.state === "draft" && a.at < (waitOf(desk, chat)?.mine ?? 0))) return undefined;
   return { id: a.id, state: a.state === "asked" ? "writing" : a.state === "go" ? "out" : a.state, text: a.text ?? a.draft ?? "", why: a.why ?? "", trouble: a.trouble ?? "" };
 }
 const all = (desk: Desk, now: number): Answer[] => (desk.db.query("select v from local where k glob 'answer:*' and v!='null'").all() as { v: string }[]).map((r) => current(JSON.parse(r.v) as Answer, now));
@@ -79,6 +81,7 @@ export async function answers(desk: Desk): Promise<void> {
   await Promise.all(list.map(async (a) => {
     const t = a.target, chat = t.chat, put = (from: Answer["state"], more: Partial<Answer>) => change(desk, chat, a.id, [from], Date.now(), more);
     if (a.state === "draft") { if (Date.now() - a.at > 7 * DAY) desk.db.run("delete from local where k=?", [KEY + chat]); return; }
+    if (shutFor(desk, chat)) { dropAnswer(desk, chat, Date.now()); return; }
     if (!desk.api.owner) try { desk.ready(); } catch { return; }
     if (a.state === "asked" && runs < RUNS) {
       runs++;

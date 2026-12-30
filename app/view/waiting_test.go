@@ -78,6 +78,15 @@ func TestAnswerAWait(t *testing.T) {
 		s.Waiting[0].Answer = &desk.Answer{ID: "x", State: "draft", Text: "a", Trouble: "changed"}
 	})
 	b.has(w.Trouble["changed"])
+	// Where the AI is kept out, it is not offered.
+	b.alter(func(s *desk.Snapshot) {
+		s.Waiting = slices.Clone(s.Waiting)
+		s.Waiting[0].Answer, s.Waiting[0].Shut = nil, true
+	})
+	b.has(b.m.snap.Peek().Waiting[0].Name)
+	if b.tt.Click(w.Write+" "+b.m.snap.Peek().Waiting[0].Name) == nil {
+		t.Error("offered in a chat that is shut")
+	}
 }
 
 // An older service does not know who waits.

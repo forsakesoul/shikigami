@@ -1022,7 +1022,7 @@ export class Desk {
   }
   /** The user presses Send themselves: also where on-call stays out, but not while everything is paused or a session has the chat. */
   private mayPress(p: Plan, t: Target): boolean {
-    return !this.stopping && this.plan().epoch === p.epoch && t.chat !== this.get("self") && !this.get("paused") && !routes(this.wake()).some((r) => r.chat === (t.in ?? t.chat));
+    return !this.stopping && this.plan().epoch === p.epoch && t.chat !== this.get("self") && !p.excluded.includes(t.in ?? t.chat) && !this.get("paused") && !routes(this.wake()).some((r) => r.chat === (t.in ?? t.chat));
   }
   /** What waits in a chat, read anew: the messages of others up to what this account wrote before them. */
   private async waitsIn(p: Plan, t: Target): Promise<{ messages: LarkMessage[]; theirs: LarkMessage[] }> {

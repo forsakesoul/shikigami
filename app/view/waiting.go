@@ -73,6 +73,9 @@ func (m *Model) waitList(all func() []desk.Wait, old bool) {
 		of := func() []desk.Wait { return waitsOf(all(), idle) }
 		key := func(w desk.Wait) string {
 			k := string(w.App) + w.Account + w.ID + w.At.String() + w.Idle
+			if w.Shut {
+				k += "shut"
+			}
 			if a := w.Answer; a != nil {
 				k += a.ID + a.State + a.Trouble
 			}
@@ -129,7 +132,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 		if !onPhone {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
 		}
-		if open && w.Answer == nil {
+		if open && w.Answer == nil && !w.Shut {
 			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
 		}
 		if open && (w.Answer == nil || w.Answer.State == "draft") {

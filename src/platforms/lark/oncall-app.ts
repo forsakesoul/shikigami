@@ -31,7 +31,7 @@ import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
-import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, UNDO_MS, undoAnswer } from "../answer.ts";
+import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -1346,7 +1346,7 @@ export class AppSession {
   }
   private waiting(tagged: readonly { who: string; tags: readonly { text: string }[] }[]) {
     const tags = new Map(tagged.map((x) => [x.who, x.tags.map((t) => t.text)]));
-    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
+    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(shutFor(this.on(w.app, w.id), w.id) ? { shut: true } : w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
   }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
