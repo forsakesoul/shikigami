@@ -20,6 +20,7 @@ import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
+import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
@@ -515,6 +516,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
+  if (op === "delegate") { desk.main ??= new Desk(); desk.ready(); return sideDelegate(desk, desk.main, rest, () => { if (!session) throw Error("Only for a session"); return session(); }); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }

@@ -153,7 +153,7 @@ for (const app of HEARS) {
     await pass();
     add("I'm on leave until Jan 5, ask Tess about Atlas");
     await pass();
-    expect(last()).toContain("Without Lark nobody else can decide");
+    expect(last()).toContain("a leave cannot name who decides");
     expect(all(main)).toEqual([]);
     add("I'm on leave until Jan 5");
     await pass();

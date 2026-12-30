@@ -3,6 +3,7 @@
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { answerIn } from "./own-chat.ts";
+import { suggestions } from "./side-deputy.ts";
 import { decide, marks, openAsks, toChat, type Ask } from "./lark/oncall-ask.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { pausable, perform, type Paused } from "./lark/oncall-controls.ts";
@@ -30,27 +31,27 @@ const CONNECT: Record<ChatApp, (l: Locale, os: NodeJS.Platform) => string | unde
   lark: (l) => (larkCliPath() !== null ? "shikigami oncall install" : { en: "install its command line (github.com/larksuite/cli), sign in with lark-cli auth login, then shikigami oncall install", zh: "装好飞书命令行（github.com/larksuite/cli），用 lark-cli auth login 登录，再运行 shikigami oncall install", ja: "コマンドライン（github.com/larksuite/cli）を入れて lark-cli auth login でログインし、shikigami oncall install", es: "instala su línea de comandos (github.com/larksuite/cli), inicia sesión con lark-cli auth login y luego shikigami oncall install" }[l]),
 };
 const words: Record<Locale, { none: string; which: string; several: string; done: (what: "pause" | "resume", apps: string) => string; already: Record<"pause" | "resume", string>; failed: (app: string, why: string) => string; typed: string; idle: string;
-  own: string; nothing: string; gone: string; ask: string; yes: string; no: string; said: string; skipped: string; left: string; later: string }> = {
+  own: string; nothing: string; gone: string; ask: string; yes: string; no: string; said: string; skipped: string; left: string; later: string; person: string }> = {
   en: { none: "No chat app is connected yet. Any one of these is enough:", which: "Several chat apps are connected. Say which one:", several: "More than one app knows that name. Say which one:",
     done: (d, a) => (d === "pause" ? "Paused: " : "On-call goes on: ") + a, already: { pause: "Everything is paused already", resume: "Nothing is paused" }, failed: (a, w) => a + ": not changed, " + w,
     typed: "Not changed: only the user can end a pause. They type it in this session, or run shikigami oncall resume in their own terminal.", idle: "On-call is not running, so nobody is answered. Start it: shikigami oncall prepare",
     own: "Not answered: only the user can do that, in their own terminal and not through a session: shikigami oncall answer", nothing: "Nothing waits for your answer.", gone: "Already answered, or there is no such request", ask: "y = yes, n = no, Enter = later, or write your answer:",
-    yes: "Agreed.", no: "Declined.", said: "Your words go to the session.", skipped: "Left open.", left: "still open", later: "On-call is not running. The session hears of it once it runs: shikigami oncall prepare" },
+    yes: "Agreed.", no: "Declined.", said: "Your words go to the session.", skipped: "Left open.", left: "still open", later: "On-call is not running. The session hears of it once it runs: shikigami oncall prepare", person: "y = yes, n = no, Enter = later:" },
   zh: { none: "还没有连上聊天软件。下面任选一个就行：", which: "连着几个聊天软件，请写明用哪个：", several: "不止一个软件里有这个名字，请写明用哪个：",
     done: (d, a) => (d === "pause" ? "已暂停：" : "值班继续：") + a, already: { pause: "已经全部暂停了", resume: "没有暂停的" }, failed: (a, w) => a + "没有改成：" + w,
     typed: "没有改：只有用户本人能结束暂停。请用户在这个会话里打字说一声，或者在自己的终端里运行 shikigami oncall resume。", idle: "值班没有在运行，现在不会替你回。启动：shikigami oncall prepare",
     own: "没有答复：只有用户本人能答，要在自己的终端里运行，不能通过会话：shikigami oncall answer", nothing: "没有等你答复的事。", gone: "已经答复过，或者没有这一条", ask: "y 同意，n 不同意，直接回车先放着，或者写下你的话：",
-    yes: "已同意。", no: "已拒绝。", said: "你的话会转给会话。", skipped: "先放着。", left: "件还没答", later: "值班没有在运行，启动后会话才会收到：shikigami oncall prepare" },
+    yes: "已同意。", no: "已拒绝。", said: "你的话会转给会话。", skipped: "先放着。", left: "件还没答", later: "值班没有在运行，启动后会话才会收到：shikigami oncall prepare", person: "y 同意，n 不同意，直接回车先放着：" },
   ja: { none: "チャットアプリがまだ接続されていません。次のどれか 1 つで使えます:", which: "複数のチャットアプリが接続されています。どれか指定してください:", several: "この名前は複数のアプリにあります。どれか指定してください:",
     done: (d, a) => (d === "pause" ? "一時停止しました: " : "当番を再開しました: ") + a, already: { pause: "すでにすべて一時停止中です", resume: "一時停止中のものはありません" }, failed: (a, w) => a + " は変更できませんでした: " + w,
     typed: "変更していません。一時停止を終えられるのは本人だけです。このセッションに本人が入力するか、自分のターミナルで shikigami oncall resume を実行してください。", idle: "当番が動いていないため、返信は行われません。開始: shikigami oncall prepare",
     own: "回答していません。回答できるのは本人だけです。セッションからではなく、自分のターミナルで実行してください: shikigami oncall answer", nothing: "回答待ちはありません。", gone: "すでに回答済みか、その依頼はありません", ask: "y = 承認、n = 却下、Enter = あとで、または返事を入力:",
-    yes: "承認しました。", no: "却下しました。", said: "内容をセッションに伝えます。", skipped: "そのままにします。", left: "件が未回答です", later: "当番が動いていません。開始後にセッションへ届きます: shikigami oncall prepare" },
+    yes: "承認しました。", no: "却下しました。", said: "内容をセッションに伝えます。", skipped: "そのままにします。", left: "件が未回答です", later: "当番が動いていません。開始後にセッションへ届きます: shikigami oncall prepare", person: "y = 同意、n = 不要、Enter = あとで:" },
   es: { none: "Aún no hay ninguna app de chat conectada. Basta con una de estas:", which: "Hay varias apps de chat conectadas. Di cuál:", several: "Ese nombre está en más de una app. Di cuál:",
     done: (d, a) => (d === "pause" ? "En pausa: " : "La guardia sigue: ") + a, already: { pause: "Todo está ya en pausa", resume: "No hay nada en pausa" }, failed: (a, w) => a + ": sin cambios, " + w,
     typed: "Sin cambios: solo el usuario puede terminar una pausa. Que lo escriba en esta sesión o ejecute shikigami oncall resume en su propio terminal.", idle: "La guardia no está en marcha, así que no se responde a nadie. Iníciala: shikigami oncall prepare",
     own: "Sin responder: solo puede hacerlo el usuario, en su propio terminal y no a través de una sesión: shikigami oncall answer", nothing: "Nada espera tu respuesta.", gone: "Ya está respondida o no existe", ask: "y = sí, n = no, Intro = luego, o escribe tu respuesta:",
-    yes: "Aceptada.", no: "Rechazada.", said: "Tus palabras van a la sesión.", skipped: "Queda pendiente.", left: "sin responder", later: "La guardia no está en marcha. La sesión lo sabrá cuando arranque: shikigami oncall prepare" },
+    yes: "Aceptada.", no: "Rechazada.", said: "Tus palabras van a la sesión.", skipped: "Queda pendiente.", left: "sin responder", later: "La guardia no está en marcha. La sesión lo sabrá cuando arranque: shikigami oncall prepare", person: "y = sí, n = no, Intro = luego:" },
 };
 /** How each app is connected on this computer. */
 export const connectHelp = (l: Locale, os: NodeJS.Platform = process.platform): string =>
@@ -134,7 +135,9 @@ export function answer(main: Desk, args: string[], l: Locale, io: { person: bool
   if (!io.person) throw Error(w.own);
   // A phone is let in where its code shows: in the app.
   const open = openAsks(main).filter((a) => !a.phone).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || a.at - b.at), list = args[0] === undefined ? open : open.filter((a) => a.id === args[0]);
-  if (list.length === 0) { if (args[0] !== undefined) throw Error(w.gone); return io.say(w.nothing); }
+  // Who may decide instead of the user is for them alone to say, like an answer.
+  const people = args[0] === undefined ? suggestions(main, l, now()) : [];
+  if (list.length === 0 && people.length === 0) { if (args[0] !== undefined) throw Error(w.gone); return io.say(w.nothing); }
   let left = 0, answered = 0;
   for (const [i, a] of list.entries()) {
     io.say((i > 0 ? "\n" : "") + (i + 1) + "/" + list.length + " · " + a.id + " · " + plain(whole(a, l)) + "\n");
@@ -143,6 +146,13 @@ export function answer(main: Desk, args: string[], l: Locale, io: { person: bool
     if (!decide(main, a.id, got.state, "tab", got.said, now())) { io.say(w.gone); continue; }
     answered++;
     io.say(got.state === "yes" ? w.yes : got.state === "no" ? w.no : w.said);
+  }
+  for (const x of people) {
+    io.say("\n" + plain(x.text) + "\n");
+    const got = typedAnswer(io.ask(w.person) ?? "");
+    if (got?.state !== "yes" && got?.state !== "no") { io.say(w.skipped); continue; }
+    try { x[got.state](); } catch { io.say(w.gone); continue; }
+    io.say(got.state === "yes" ? w.yes : w.no);
   }
   if (left > 0) io.say(left + " " + w.left);
   if (answered > 0 && !io.running) io.say(w.later);

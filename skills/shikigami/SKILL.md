@@ -315,7 +315,10 @@ shikigami oncall ask --background '<why it comes up now>' --option '<…>' --opt
 shikigami oncall ask --user '<…>'                                  # only the user can decide this
 shikigami oncall start <id>                                        # right before you begin, after a yes from such a person
 shikigami oncall delegate suggest --chat <oc_chat> <ou_person> …   # when the user says who decides; or --project <name>, --all
+shikigami <app> oncall delegate suggest --all '<exact name>' …      # the same in wechat, dingtalk, slack, telegram, whatsapp (beta); --chat takes the name of the group
 ```
+
+In those apps the question goes to a direct chat, one person at a time, and high-risk matters always go to the user. The user agrees to a suggestion in the app or with `shikigami oncall answer` in their own terminal.
 
 - A plain `oncall ask` can reach a colleague too; it is refused until it has all four parts, with 2 to 4 options. They do not know
   what you know: one letter from them has to be enough. Write it as the user would ask, in plain words. No ids, paths or session

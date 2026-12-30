@@ -4,6 +4,7 @@ import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { ownRound, type WithOwn } from "./own-chat.ts";
+import { sideRound } from "./side-deputy.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
@@ -80,7 +81,7 @@ export async function widen(main: Desk, side: Record<string, Pick<SideApp, "more
 }
 /** Starts all of them; what one does never holds up another. */
 export function followApps(main: Desk, again = 30_000): void {
-  void (async () => { while (!main.stopping) { try { await ownRound(main); } catch (e) { report("own chat", e); } await Bun.sleep(5_000); } })();
+  void (async () => { while (!main.stopping) { try { await ownRound(main); } catch (e) { report("own chat", e); } try { await sideRound(main); } catch (e) { report("deciders", e); } await Bun.sleep(5_000); } })();
   const start = (desk: SideDesk) => void (async () => {
     // An error nobody caught would end the service, and with it every other app.
     while (!main.stopping) try { return await desk.follow(main); } catch (e) { report(desk.app, e); await Bun.sleep(again); }
