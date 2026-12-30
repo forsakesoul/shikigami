@@ -61,6 +61,13 @@ func (m *Model) toSession(c desk.Chat) desk.Verb {
 	return desk.Reopen
 }
 
+// without tells of a covered chat that has no session yet: nobody wrote since
+// it was handed over, or on-call answers by itself. The user can have one all
+// the same, to read what was said before and deal with it.
+func without(c desk.Chat) bool {
+	return !onPhone && c.State == desk.Covered && !c.Followed && c.Session == desk.NoSession
+}
+
 func (m *Model) stands(c desk.Chat) string {
 	t, kind := m.T, m.T.Kind(c.App, c.Scope)
 	if c.Account != "" {
@@ -331,6 +338,9 @@ func (m *Model) chatRow(c desk.Chat) {
 		ui.Show(func() bool { x := now(); return stopped(x) && x.State != desk.Held }, func() {
 			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)
 		})
+		ui.Show(func() bool { return without(now()) }, func() {
+			iconButton(icons.SquareTerminal, t.NewSession+" "+c.Name, m.about(c, desk.OpenSession)).Tooltip(t.NewSession).Disabled(m.locked)
+		})
 		iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu)
 		m.toggle(t.Cover+" "+c.Name, on, func(on bool) {
 			if on {
@@ -400,8 +410,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))
-	} else if c.Session != desk.NoSession || c.State == desk.Covered && !c.Followed && ui.Untrack(m.withoutRex) {
-		// In Rex on-call opens one by itself when a chat is handed over.
+	} else if c.Session != desk.NoSession {
 		menu.Item(t.OpenSession).OnClick(m.about(c, desk.OpenSession))
 	}
 	menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))

@@ -121,7 +121,7 @@ type Text struct {
 	Reasons                                    map[desk.Reason]string
 	Sessions                                   map[desk.Session]string
 	Kind                                       func(app desk.App, scope desk.Scope) string
-	OpenSession, Reopen                        string
+	OpenSession, NewSession, Reopen            string
 	OpenChat                                   map[desk.App]string
 	Resume, Leave, Cover                       string
 	Review                                     string
