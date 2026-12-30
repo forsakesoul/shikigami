@@ -4,17 +4,17 @@
 
 式神通过 `src/platforms/<id>/` 下的适配层接入聊天和任务服务。每个适配层调用该服务自己的命令行工具，用你已登录的账号。Slack 和 Telegram 没有这样的工具：Slack 用你自己的用户 token 直接调 Web API，Telegram 通过 [GramJS](https://github.com/gram-js/gramjs) 用你的账号走 MTProto。核心代码（engine、service、policy、wake）只认 [`src/platforms/types.ts`](../src/platforms/types.ts) 里的接口和 [`src/platforms/index.ts`](../src/platforms/index.ts) 里的注册表。
 
-| | 飞书 | 钉钉 | 微信 | Slack | Telegram | 邮件 | X |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 命令行工具 | [lark-cli](https://github.com/larksuite/cli) | [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) | wechat-use（macOS） | Web API，用你的用户 token | MTProto（GramJS），用你的账号 | [mail-use](https://github.com/leeguooooo/mail-use) | [chrome-use](https://github.com/leeguooooo/chrome-use)，用你的 Chrome  / 私信使用 OAuth |
-| 任务（`serve`、`once`） | 支持 | 支持，来自待办 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| 群提问（`groups`） | 支持 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| 回复唤醒 | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
-| 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 支持 | 不支持 |
-| 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | [私聊和 @ 你的，试用](oncall.zh-CN.md#telegram) | 不支持 | 不支持 |
-| 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
+| | 飞书 | 钉钉 | 微信 | Slack | Telegram | WhatsApp | 邮件 | X |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 命令行工具 | [lark-cli](https://github.com/larksuite/cli) | [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) | wechat-use（macOS） | Web API，用你的用户 token | MTProto（GramJS），用你的账号 | [wacli](https://github.com/openclaw/wacli)，已关联设备 | [mail-use](https://github.com/leeguooooo/mail-use) | [chrome-use](https://github.com/leeguooooo/chrome-use)，用你的 Chrome  / 私信使用 OAuth |
+| 任务（`serve`、`once`） | 支持 | 支持，来自待办 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
+| 群提问（`groups`） | 支持 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
+| 回复唤醒 | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
+| 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 不支持 | 支持 | 不支持 |
+| 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
+| 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
+| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | [私聊和 @ 你的，试用](oncall.zh-CN.md#telegram) | 不支持 | 不支持 | 不支持 |
+| 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
 
 ## 回复唤醒
 
@@ -25,6 +25,7 @@ shikigami dingtalk send -- --group cidXXXX --text "帮忙看下构建？" --yes
 shikigami wechat send -- --recipient "Alice" --text "帮忙看下构建？"
 shikigami slack send -- --channel C0123ABCD --text "帮忙看下构建？"
 shikigami telegram send -- --chat @alice --text "帮忙看下构建？"
+shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "帮忙看下构建？"
 shikigami mail send -- --to alice@example.com --subject "构建" --body "帮忙看下构建？" --confirm
 shikigami dingtalk list
 shikigami dingtalk status
@@ -58,6 +59,34 @@ dws 还在共创阶段，要先由组织管理员开通命令行权限，再用 
 - `wechat-use send` 不返回消息号。式神发完后用 `sent --in` 和会话历史按正文找到这条消息。找不到时消息已经发出，但不会登记监听。
 - 引用了你那条消息的回复才算回复。`--wide` 收会话里的所有消息。
 - 没有 `reply`，也不能按消息号 `watch`：历史只能按会话读。
+
+## 企业微信
+
+试用版，只在 Mac 上有，默认关着。企业微信自带微信插件，能把你的消息转到微信。式神在微信里读这些消息，提醒你，并拟好回复。**发送由你自己在企业微信里做。** 式神没有替你发的办法，也不操作企业微信客户端，因为企业微信会处罚自动操作的账号。所以这只是「提醒加草稿」，不是值班。
+
+要先按[微信](#微信)那一节装好 wechat-use，版本要能读企业微信转来的消息。用那个微信关注你们企业的微信插件，再打开两个开关：
+
+1. 你自己：在企业微信的消息通知设置里，关掉「仅在企业微信中接收消息」。
+2. 企业管理员：在管理后台的微信插件设置里，允许成员在微信里收聊天消息。只开提醒的话，读不到正文。
+
+在 Mac App 的「设置 > 聊天软件 > 企业微信」里打开。页面上列出等你回的消息，每条带一份草稿，可以改。点「复制并打开企业微信」，粘贴后自己发。也可以用命令行：
+
+```sh
+shikigami wecom on                     # off 会停掉，并删掉这里存的消息
+shikigami wecom groups
+shikigami wecom cover group "项目群"    # 给这个群拟回复；take back "项目群" 取消
+shikigami wecom waiting                # 等你回的，带草稿
+shikigami wecom done 1
+```
+
+- 单聊都算，群要一个一个选。选中的群，看起来有人找你时才列出来。
+- 你在企业微信里已经回过的，微信这边可能看不到，所以还会列着，点「完成」就行。复制过的一小时后自动消失。
+- 草稿和别处的草稿过同样的检查。图片和文件只写明有，不读内容。
+- 「全部暂停」对它也有效。消息和草稿只存在这台 Mac 上，在 `ocs` 目录的 `wecom/waiting.json` 里，最多留一周。
+- 2000 人以上的全员群，企业微信不转。客户和外部群不支持。
+- 配对的手机上还没有，日报也不算它。
+
+**没有用真实账号试过。** 现在只用造的消息做完、测完。还不知道的有：在微信里怎么认出插件转来的消息，电脑上开着企业微信时还转不转，你自己的回复看不看得到。wechat-use 能认出这些消息之前，会一直显示没收到。两个开关都打开了还是没有，请到 [#221](https://github.com/leeguooooo/shikigami/issues/221) 告诉我们，不要贴聊天内容。
 
 ## Slack
 
@@ -110,6 +139,26 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 - 发送时没收到 Telegram 的应答，消息可能已经发出：报告为结果未知，不会重发。
 
 适配层按 GramJS 和 Telegram API 文档编写，只用编造的数据测过。维护者没有在真实账号上跑过，留给使用 Telegram 的人验证和改进。欢迎直接提 PR，在 PR 里写明哪些步骤在真实账号上跑过，参考[参与开发](../CONTRIBUTING.zh-CN.md)。
+
+## WhatsApp
+
+**试用：还没有用真实账号跑过。** 式神通过 [wacli](https://github.com/openclaw/wacli)（MIT）成为你的一个「已关联设备」，和 WhatsApp 网页版一样。官方 Business API 用的是商家号，不能代表你本人。
+
+**WhatsApp 不允许非官方客户端，你的账号有可能被限制或封禁**，见 [WhatsApp 的说明](https://faq.whatsapp.com/1217634902127718)。连接前会先讲明这一点，你同意才连。
+
+1. 在你自己的终端里运行 `shikigami whatsapp connect`，看完风险说明，同意。
+2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64。Windows 暂不支持。
+3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。
+
+- 会话号：个人是 `15550100001@s.whatsapp.net`，群是 `…@g.us`，用 `shikigami whatsapp chats [名字]` 查。消息号写成 `<会话>/<编号>`。
+- `send -- --chat <会话> --text …`；`reply -- --reply-to <会话>/<编号> --text …` 会引用那条消息。对方引用你的消息算回复；私聊里对方之后发的消息都算。
+- **只发给聊过的人。** 以前没聊过的会话不发。
+- **限速。** 两条之间隔 3 到 8 秒，每小时最多 20 条，每天最多 100 条，同一段话一天最多发给 3 个会话。拦下的消息不会发出，命令会说明原因、什么时候能发，让会话留着原文告诉你，退出码 4。
+- 没收到明确应答的发送按结果未知报告，不会重发。
+- 消息和登录信息存在 `~/.shikigami/oncall/whatsapp/store`，只有你能读。你自己用 wacli 的账号（`~/.wacli`）不会被读取。
+- `shikigami whatsapp disconnect` 断开设备，并删掉这台电脑上保存的消息。也可以在手机的「已关联的设备」里移除。
+
+适配层按 wacli 的源码和说明编写。欢迎用过的人反馈，在 PR 里写明哪些步骤在真实账号上跑过，参考[参与开发](../CONTRIBUTING.zh-CN.md)。
 
 ## 邮件
 

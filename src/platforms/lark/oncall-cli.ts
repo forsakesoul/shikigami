@@ -41,6 +41,7 @@ import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
+import { followWecom, wecomPage } from "../oncall-wecom.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
@@ -107,13 +108,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts()), joining);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage());
   const desk = withApps(new Desk(undefined, undefined, party));
   const [op, ...rest] = args;
   if (op === "serve") {
     const serving = desk.serve();
     followApps(desk);
     void followDouyin(desk);
+    void followWecom(desk);
     void followMail(desk);
     void followDates(desk);
     void followDaily(desk);

@@ -17,7 +17,7 @@ import { cmdVoice } from "./voice-cli.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
-import { cmdApp, offerApp } from "./mac-app.ts";
+import { bringApp, cmdApp, offerApp } from "./mac-app.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
 import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
@@ -77,7 +77,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -116,6 +116,7 @@ async function main() {
       },
       detectLang(),
     );
+    if (!process.exitCode) bringApp([cmd!, ...args]);
     return;
   }
   if (!TASKS.has(cmd)) throw Error(text[detectLang()].unknown(cmd) + "\nshikigami --help");

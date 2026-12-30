@@ -138,6 +138,10 @@ test("what counts as work: a draft or a message on its way, or a running task, w
   expect(working(e, at)).toBe(false);
   put("room:b", { status: "drafting" });
   expect(working(e, at)).toBe(true);
+  put("room:b", { status: "drafting", until: at - 2 * 60_000 });
+  expect(working(e, at)).toBe(false); // its time is over: the app was signed out while it was written
+  put("room:b", { status: "drafting", until: at + 60_000 });
+  expect(working(e, at)).toBe(true);
   put("room:b", { status: "sending" });
   expect(working(e, at)).toBe(true);
   expect(working(e, at + 10 * 60_000)).toBe(false); // left behind by a service that is gone
