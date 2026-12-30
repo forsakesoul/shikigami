@@ -60,6 +60,17 @@ test("agreed on, by somebody known, with a clear time: it is made, once", async 
   expect(plans()).toHaveLength(1);
 });
 
+test("what a mail names only a day for is left to the to-dos while they are made of mails", async () => {
+  turnOn(env, ["mail"], "zh", now, ["work"]); choose(env, "mac", now);
+  const mails = [say("报告周五交", { source: "mail" }), say("周五下午三点评审会", { source: "mail" })], items = [{ n: 1, title: "报告", quote: "报告周五交", when: ["周五"] }, { n: 2, quote: "周五下午三点评审会", when: ["周五下午三点"] }];
+  const once = (mailDays: boolean) => lookRound({ env, now: () => now, sources: [{ name: "mail", every: 600_000, read: async () => mails }], mailDays: () => mailDays, ask: async () => ({ ok: true, text: JSON.stringify({ items: items.map(find) }) }) }, new AbortController().signal);
+  await once(true);
+  expect(plans().map((p) => p.title)).toEqual(["评审会"]);
+  change(env, now, (s) => { s.plans = []; s.seen = {}; }); now += 11 * 60_000;
+  await once(false);
+  expect(plans().map((p) => p.title).sort()).toEqual(["报告", "评审会"].sort());
+});
+
 test("nothing new asks no model, and a message is judged once", async () => {
   on();
   const m = say("周五下午三点评审会");

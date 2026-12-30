@@ -132,6 +132,18 @@ export async function sentPath(run: CliRun, account: string): Promise<string | n
   return typeof path === "string" && path !== "" ? path : null;
 }
 
+/** The addresses that the user has sent a mail to in the last months. Only the headers are looked at. */
+export async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
+  const out = new Set<string>(), folder = await sentPath(run, account);
+  if (folder === null) return out;
+  const r = mailJson(await run(["email", "search", "--account-id", account, "--folder", folder, "--since", day(Date.now() - 90 * 86_400_000), "--limit", "100", "--timeout", "30", "--json"]));
+  if (!r.ok || !Array.isArray(r.value.emails)) return out;
+  const shown = await showAll(run, r.value.emails.filter(isObject).map((x) => text(x.gid)).filter(Boolean), 1);
+  const list = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (isObject(x) ? text(x.address) : text(x))).join(",") : text(v));
+  if (shown.ok) for (const m of shown.value.mails.values() as Iterable<Json>) for (const a of (list(m.to) + "," + list(m.cc)).match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? []) out.add(a.toLowerCase());
+  return out;
+}
+
 export const BODY_CHARS = 2000;
 const SHOW_AT_ONCE = 20;
 
