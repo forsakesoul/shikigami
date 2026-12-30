@@ -258,9 +258,22 @@ While on-call runs, Shikigami makes a copy on this Mac every day, and one before
 - **You can undo it**: what is there now is copied first, and without that copy nothing is changed. It is listed as "Before going back"; the last 3 are kept.
 - **An app with another account signed in now** is not changed, only paused.
 
-The copies are in `~/.shikigami/backups`. They are not encrypted, and only your system account can read them. They hold no chat history and no sign-ins. When you use **Forget**, the old copies are deleted too and a new one is made. If the computer is lost or its disk fails, these copies are lost with it.
+The copies are in `~/.shikigami/backups`. They are not encrypted, and only your system account can read them. They hold no chat history and no sign-ins. When you use **Forget**, the old copies are deleted too and a new one is made. If the computer is lost or its disk fails, these copies are lost with it. A file you take along helps there.
 
-Without the app, `shikigami backup` lists the copies and `shikigami backup back <id>` goes back to one. Only you can do that, in a terminal of your own; a session cannot.
+**One file, for a new computer.** In **Backup** choose **Save a copy**, a place, and a password of at least 8 characters. The file is encrypted. The password is kept nowhere, so without it nobody can open the file. Shikigami does not upload it; where it goes is up to you.
+
+- **In it**: what goes back with a copy, as above, and the daily report, memory, dates and to-dos. That includes names and what follow-ups say, so take care of the file and the password.
+- **Not in it**: sign-ins to chat apps and AIs, chat history, sessions, half-written drafts, the free hand.
+
+On the new computer choose **Open a file**. It is also offered when you open Shikigami for the first time. You see when it was made and confirm before anything changes. What was on this computer is copied first and then replaced as a whole, including the daily report, memory, dates and to-dos. Nothing is merged.
+
+Sign in to the chat apps again afterwards. **Stop on-call on the old computer first**: with both running, people get two answers. Shikigami cannot see how it stands there, so it asks you once before it goes on. If you sign in with another account than the one in the file, that app starts over, and nobody is answered from the wrong account.
+
+One thing does not come along whole. Connecting Lark on a new computer mostly makes a new Lark app, and Lark numbers people differently for every app. Shikigami knows you again by the chat you have with yourself, so the covered chats go back as they were. What it learned about colleagues in Lark no longer matches them and has to be learned anew.
+
+With a file made on this same computer, the daily report, memory, dates and to-dos stay as they are, as with a copy.
+
+Without the app, `shikigami backup` lists the copies and `shikigami backup back <id>` goes back to one. `shikigami backup save <file>` makes the file and `shikigami backup open <file>` goes back to it, on Linux and Windows too. Only you can do any of this, in a terminal of your own; a session cannot.
 
 ### On your phone
 

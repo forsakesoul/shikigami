@@ -277,6 +277,7 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   return {
+    renew() { try { ledger?.close(); } catch { /* it was broken */ } ledger = undefined; },
     latest() { try { const r = at().db.query("select max(day) day, count(*) n from reports").get() as { day: string | null; n: number }; return { latest: r.day ?? "", count: r.n, rev: revision(at()) }; } catch { return undefined; } },
     view(asked, far, o = {}) {
       const l = at(), today = dayAt(now()), people = persons(desk().db), projects = l.projects();

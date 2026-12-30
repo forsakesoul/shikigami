@@ -285,6 +285,8 @@ var ja = Text{
 		desk.Grave:         {Title: fixed("高リスクのことも任せますか？"), Body: body("ふだんは必ずあなたに確認します。"), Yes: "任せる", Danger: true},
 		desk.TrustAll:      {Title: fixed("同僚全員を信頼しますか？"), Body: body("Lark の自社の同僚から頼まれたことを、AI が確認なしで引き受けて実行できます。社外の人は含みません。" + stillAsksJa), Yes: "同僚全員を信頼"},
 		desk.Learn:         {Title: fixed("チャットから学びますか？"), Body: body("Lark では、直近 30 日に発言したチャットを最大 40 件読みます。ほかのアプリでは、式神が担当するチャットと、学ぶ相手に選んだ人だけを読みます。家族や友人と分かった人はここでは読みませんが、学ぶ相手に選んだ人からは学びます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
+		desk.OpenCopy:      {Title: named("%s に保存したファイルに戻しますか？"), Body: body("対応するチャット、信頼する人、設定、人の情報、担当、フォローアップがファイルの内容になります。\n\n復元後はすべて一時停止になり、「おまかせ」もオフになります。先に今のデータを保存するので、元に戻せます。"), Yes: "復元"},
+		desk.Resume:        {Title: fixed("前のコンピューターの当番は止めましたか？"), Body: body("ここのデータは別のコンピューターのものです。両方動いていると、相手に返信が 2 回届きます。式神からは向こうの状態が見えないため、ご確認ください。"), Yes: "止めました"},
 		desk.GoBack:        {Title: named("%s に戻しますか？"), Body: body("対応するチャット、信頼する人、設定、人の情報、担当、フォローアップがその時の状態に戻り、その後の変更は消えます。日報、記憶、予定、ToDo はそのままです。\n\n復元後はすべて一時停止になり、「おまかせ」もオフになります。先に今のデータを保存するので、元に戻せます。"), Yes: "復元"},
 		desk.ForgetThing:   {Title: fixed("この件を忘れますか？"), Body: body("流れとつながりを消し、もう作り直しません。日報、チャット、セッションはそのまま残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
 		desk.LearnAll:      {Title: fixed("WeChat のすべてのチャットから学びますか？"), Body: body("まず、よく話す人をこの Mac で数えます。個人チャットとグループが対象で、最大 180 日前までです。ここでは AI を使いません。次に、上位 40 人の最近のチャットを選んだ AI に渡します。質問は 1 日 20 回までで、2、3 日かかることがあります。家族と友人も含みます。家族と分かった人は関係だけを記録し、その後は読みません。ほかの人は、名前と話した場所だけを記録します。結果はこの Mac だけに保存し、Lark では使いません。新しいメッセージからも学び続け、いつでも停止できます。"), Yes: "学習を始める"},
@@ -307,7 +309,7 @@ var ja = Text{
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
-		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("WeChat から学び始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
+		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("WeChat から学び始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
 	},
 
 	OpenApp: "式神を開く", Quit: "終了", MenuDuty: "当番", MenuView: "表示", MenuScenes: "デモ",

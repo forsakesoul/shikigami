@@ -37,6 +37,7 @@ func (m *Model) Main() {
 func (m *Model) dialogs() {
 	m.asking()
 	m.choosing()
+	m.packed()
 	m.rexDialog()
 	m.pairing()
 	m.macDialogs()

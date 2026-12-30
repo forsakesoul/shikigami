@@ -251,7 +251,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return "", true
 	case desk.HandOver:
 		return find(d.s.Net.Web.Sessions, a.Person), true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.GoBack, desk.AccountOn, desk.AccountRemove:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.GoBack, desk.OpenCopy, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -284,6 +284,11 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
 	if err := d.wait(ctx); err != nil {
 		return nil, err
+	}
+	if a.Do == desk.OpenCopy {
+		if err := fits(a.Text); err != nil {
+			return nil, err
+		}
 	}
 	d.mu.Lock()
 	why := ""
@@ -657,6 +662,12 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen, s.AI.Small = x.ID, x.Name, a.Text, true, small[x.ID]
+	case desk.SaveCopy:
+		return nil
+	case desk.OpenCopy:
+		next := *s.Backup
+		next.Last = &desk.WentBack{At: d.Now(), To: d.Now(), Moved: true}
+		s.Backup = &next
 	case desk.GoBack:
 		return d.goBack(a.ID)
 	case desk.SmallAI:

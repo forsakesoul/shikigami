@@ -1,7 +1,7 @@
 // Copies of what Shikigami keeps, on this computer: one a day, one before every update, one before going back to a copy.
 // They lie beside the original, readable by the same user only, and go nowhere. Going back is platforms/oncall-backup.ts.
 import { Database } from "bun:sqlite";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { version } from "../package.json";
@@ -11,7 +11,8 @@ import { shikigamiHome } from "./update-state.ts";
 type Env = NodeJS.ProcessEnv;
 export type Why = "day" | "update" | "back";
 /** missed: what was there and could not be read. */
-export interface Copy { id: string; at: number; why: Why; version: string; files: string[]; missed: string[] }
+/** all: the records were about to be replaced as well, so this copy brings back those too. */
+export interface Copy { id: string; at: number; why: Why; version: string; files: string[]; missed: string[]; all?: true }
 const KEEP: Record<Why, number> = { day: 7, update: 3, back: 3 };
 const DAY = 864e5;
 
@@ -60,8 +61,8 @@ export function copies(env: Env = process.env): Copy[] {
 }
 
 /** Undefined where there is nothing to copy. Throws when nothing could be written; what alone could not be read is in `missed`. */
-export function makeCopy(why: Why, env: Env = process.env, now = Date.now()): Copy | undefined {
-  const files = [...desks(env), ...CHOICES, ...RECORDS].filter((f) => existsSync(placeIn(env, f)));
+export function makeCopy(why: Why, env: Env = process.env, now = Date.now(), records = false): Copy | undefined {
+  const files = present(env);
   if (!files.some((f) => f.endsWith("desk.sqlite"))) return undefined;
   const dir = dirOf(env);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -69,7 +70,7 @@ export function makeCopy(why: Why, env: Env = process.env, now = Date.now()): Co
   // One that was broken off holds texts too.
   for (const f of readdirSync(dir)) if (f.startsWith(".part-") && now - Number(f.split("-")[1]) > DAY / 24) rmSync(join(dir, f), { recursive: true, force: true });
   const mark = randomBytes(2).toString("hex"), part = join(dir, ".part-" + now + "-" + mark), id = new Date(now).toLocaleString("sv").replace(/[-:]/g, "").replace(" ", "-") + "-" + mark;
-  const c: Copy = { id, at: now, why, version, files: [], missed: [] };
+  const c: Copy = { id, at: now, why, version, files: [], missed: [], ...(records ? { all: true as const } : {}) };
   try {
     mkdirSync(part, { mode: 0o700 });
     for (const f of files) try { copyFile(placeIn(env, f), join(part, ...f.split("/"))); c.files.push(f); } catch (e) {
@@ -104,5 +105,19 @@ export function forgetCopies(env: Env = process.env, now = Date.now()): void {
   try { makeCopy("day", env, now); } catch (e) { console.error("backup: " + String(e).slice(0, 200)); }
 }
 
+/** Tells this computer from others, and nothing about it. It is in no copy. */
+export function originOf(env: Env = process.env): string {
+  const path = join(shikigamiHome(env), "origin");
+  try { const x = readFileSync(path, "utf8").trim(); if (/^[0-9a-f-]{36}$/.test(x)) return x; } catch { /* the first time */ }
+  const id = randomUUID();
+  mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 });
+  writeFileSync(path, id + "\n", { mode: 0o600 });
+  return id;
+}
+/** A name that can be in a copy. One from a file may say anything. */
+export const known = (file: string): boolean => CHOICES.includes(file) || RECORDS.includes(file) || isDesk(file);
+export const isDesk = (file: string): boolean => /^home\/oncall\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)?desk\.sqlite$/.test(file);
+/** Desks and files that there are here. */
+export const present = (env: Env): string[] => [...desks(env), ...CHOICES, ...RECORDS].filter((f) => existsSync(placeIn(env, f)));
 /** The name in a copy of a database that is open. */
 export const nameOf = (env: Env, path: string): string => "home/" + path.slice(shikigamiHome(env).length + 1).split(sep).join("/");
