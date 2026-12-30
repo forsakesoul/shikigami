@@ -29,6 +29,7 @@ const (
 
 const (
 	pageHome     = "home"
+	pageAssist   = "assist"
 	pageDaily    = "daily"
 	pageChats    = "chats"
 	pageSessions = "sessions"
@@ -112,6 +113,11 @@ type Model struct {
 	// people, groups. KeptWaits is set on a phone only.
 	chatTab   *ui.Signal[int]
 	KeptWaits KeptWaits
+	// saying is what the user is writing to the assistant, and outbox what they
+	// sent and the Mac has not shown yet. KeptTalk is set on a phone only.
+	saying   *ui.Signal[string]
+	outbox   *ui.Signal[[]outgoing]
+	KeptTalk KeptTalk
 	// yearOn is the review that is open, 0 for none.
 	yearOn *ui.Signal[int]
 	// Picture is the window as a PNG, for saving the review; nil where there
@@ -229,7 +235,8 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
-		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
+		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
+		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
@@ -361,6 +368,7 @@ func (m *Model) load() {
 			m.now.Set(time.Now())
 			m.snap.Set(got)
 			m.keep(got.Waiting)
+			m.keepTalk(got.Talk)
 			m.phase.Set(ready)
 			if m.heard != nil {
 				m.heard(got)

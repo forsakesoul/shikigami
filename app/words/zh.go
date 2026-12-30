@@ -68,6 +68,7 @@ var zh = Text{
 	Front:     frontZh,
 	Memory:    memoryZh,
 	Net:       netZh,
+	Assist:    assistZh,
 	Round:     roundZh,
 	Board:     boardZh,
 	Dates:     datesZh,

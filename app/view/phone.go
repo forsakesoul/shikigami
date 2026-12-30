@@ -36,7 +36,12 @@ type joining struct {
 	code string
 }
 
-var phonePages = []string{pageHome, pageDaily, pageChats, pageSettings}
+var phonePages = []string{pageHome, pageDaily, pageAssist, pageChats, pageSettings}
+
+// tabs are those that the Mac knows, or that can be shown without it.
+func (m *Model) tabs() []string {
+	return slices.DeleteFunc(slices.Clone(phonePages), func(p string) bool { return p == pageAssist && !m.talks() })
+}
 
 // Waiting is what cannot go on without the user, for places outside the app.
 type Waiting struct {
@@ -77,9 +82,14 @@ func (m *Model) Phone(r Remote) {
 	c.SetThemes(light, dark)
 	m.say = func(t ui.Toast) { c.AddToast(t) }
 	c.Root().Style(s.Background(pageColor))
-	tab := ui.NewSignal(0)
-	ui.Watch(tab.Get, func(i, _ int) { m.Go(phonePages[i]) })
-	ui.Watch(m.page.Get, func(p, _ string) { tab.Set(max(0, slices.Index(phonePages, p))) })
+	at := func() int { return max(0, slices.Index(m.tabs(), m.page.Get())) }
+	tab := ui.NewSignal(ui.Untrack(at))
+	ui.Watch(tab.Get, func(i, _ int) {
+		if i != ui.Untrack(at) {
+			m.Go(ui.Untrack(m.tabs)[i])
+		}
+	})
+	ui.Watch(at, func(i, _ int) { tab.Set(i) })
 	ui.DynamicOn(m.spoken.Get, func(string) {
 		t := m.T
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -101,6 +111,10 @@ func (m *Model) Phone(r Remote) {
 							ui.DynamicOn(m.page.Get, func(page string) {
 								if page == pageDaily {
 									m.daily()
+									return
+								}
+								if page == pageAssist && ui.Untrack(m.talks) {
+									m.assist()
 									return
 								}
 								if page == pageChats && m.KeptWaits != nil && !m.Demo {
@@ -126,6 +140,8 @@ func (m *Model) Phone(r Remote) {
 							switch page {
 							case pageDaily:
 								m.daily()
+							case pageAssist:
+								m.assist()
 							case pageChats:
 								m.chats()
 							case pageSettings:
@@ -148,7 +164,14 @@ func (m *Model) bar(tab *ui.Signal[int]) {
 		return mobile.BarButton{Label: label, Icon: func(p *ui.Painter, r ui.Rect, c s.Color) { p.Icon(icon, r, c) }}
 	}
 	t := m.T
-	mobile.BottomBar(tab, item(t.Home, icons.House), item(t.Daily.Short, icons.BookOpen), item(t.Chats, icons.MessagesSquare), item(t.Settings, icons.Settings))
+	all := map[string]mobile.BarButton{pageHome: item(t.Home, icons.House), pageDaily: item(t.Daily.Short, icons.BookOpen), pageAssist: item(t.Assist.Title, icons.Sparkles), pageChats: item(t.Chats, icons.MessagesSquare), pageSettings: item(t.Settings, icons.Settings)}
+	ui.DynamicOn(m.talks, func(bool) {
+		var show []mobile.BarButton
+		for _, p := range ui.Untrack(m.tabs) {
+			show = append(show, all[p])
+		}
+		mobile.BottomBar(tab, show...)
+	})
 }
 
 // try shows the app with made-up data, until leave.
@@ -160,6 +183,7 @@ func (m *Model) serve(svc, paired desk.Service) {
 	m.Stop()
 	m.svc, m.paired, m.Demo = svc, paired, paired != nil
 	m.day.Set(dayView{})
+	m.outbox.Set(nil)
 	m.question.Set(nil)
 	m.phase.Set(loading)
 	m.Go(pageHome)
@@ -207,6 +231,11 @@ func (m *Model) unpair() {
 	if m.KeptWaits != nil {
 		m.KeptWaits.Clear()
 	}
+	if m.KeptTalk != nil {
+		m.KeptTalk.Clear()
+	}
+	m.outbox.Set(nil)
+	m.saying.Set("")
 	m.day.Set(dayView{})
 	m.Go(pageHome)
 	m.remote.Changed()

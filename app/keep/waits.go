@@ -9,21 +9,28 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 )
 
-// Waits is who waited for an answer when the phone last reached the Mac. It is
-// locked as Days are.
-type Waits struct {
+// Last is a list as it was when the phone last reached the Mac. It is locked as
+// Days are.
+type Last[T any] struct {
 	Path string
 	Key  Key
 
 	mu   sync.Mutex
 	last struct {
 		At   time.Time
-		List []desk.Wait
+		List []T
 	}
 	read bool
 }
 
-func (w *Waits) Load() ([]desk.Wait, time.Time) {
+// Waits is who waited for an answer, and Talk the conversation with the
+// assistant.
+type (
+	Waits = Last[desk.Wait]
+	Talk  = Last[desk.Spoken]
+)
+
+func (w *Last[T]) Load() ([]T, time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.read {
@@ -35,7 +42,7 @@ func (w *Waits) Load() ([]desk.Wait, time.Time) {
 	return w.last.List, w.last.At
 }
 
-func (w *Waits) Save(list []desk.Wait, at time.Time) {
+func (w *Last[T]) Save(list []T, at time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.last.List, w.last.At, w.read = list, at, true
@@ -45,7 +52,7 @@ func (w *Waits) Save(list []desk.Wait, at time.Time) {
 }
 
 // Clear forgets it, as when the phone is unpaired.
-func (w *Waits) Clear() {
+func (w *Last[T]) Clear() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.last.List, w.last.At, w.read = nil, time.Time{}, true

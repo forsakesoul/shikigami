@@ -141,6 +141,17 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 - New users get drafts first: a chat app that was just connected only writes drafts and sends nothing. After you switch to **Answer for me**, your choice stays.
 - You can close the window halfway and go on from there. Whoever set on-call up with the command sees none of this, and their trial switch is left alone.
 
+**The assistant.** It has a page in the sidebar of the Mac app and a tab on a phone, with the same conversation in both. Say it in a sentence: who is waiting for me, who is covered, stop covering somebody, cover them again, pause everything, resume. It works with every chat app, and without Lark.
+
+- **What can be undone is done at once**, with an Undo beside it; saying "undo" does the same. Stopping also stops an answer that is being written and has not gone out. Undo brings back the settings from before. If you changed the chat elsewhere since, it leaves that alone and says so. Covering somebody new asks first, and the yes counts for two minutes.
+- If a name fits several chats, you pick one. If it fits none, it says so.
+- **"Stop covering me", written by somebody else in a chat, does nothing.** The assistant listens only to what you type on this page. Usual sentences need no AI. For others an AI is asked what you mean: it sees the few sentences you typed, never a chat or the names in it, and can only choose from a fixed list of actions. A name that you did not write does not count.
+- When the AI is out of quota, signed out or missing, it says why. The usual sentences, picking, confirming and undoing still work.
+- **With several Macs, what you say counts for the one you are looking at.** Each has a conversation of its own, and the replies name the Mac.
+- A time, a condition or an exception, such as "stop until tomorrow morning", "once they answered" or "everybody but Lin", is not possible yet. The assistant says so and changes nothing, rather than stopping at once and for good.
+- It cannot yet answer questions about people and matters, send messages for you, or give work to sessions.
+- The conversation is kept for 7 days, on this Mac. What you say while shikigami is not running lapses after a minute, so nothing happens long after you asked. A phone that cannot reach the Mac shows the last conversation with nothing to press. A sentence that did not get through is marked, and goes out again only when you tap it.
+
 **Who waits for your answer.** The first list on the **Chats** page, **Waiting**, puts together who waits for you in all your chat apps, also in chats that are not covered. A direct chat is there when the other side spoke last. In a group only messages that mention you by name or answer you count, not those to everybody. Each row has their words and how long they have waited; the longest comes first, and before that whoever you tagged as your boss or a customer. Once you answer, in whichever app, the row goes by itself.
 
 - **No reply** puts a chat away until they write again. Where the last word is only thanks or a yes, it is folded under the list by itself, and so is a WeChat chat that you read a day ago and left.
@@ -246,7 +257,7 @@ The phone then shows six digits. You get the same digits in your own Lark chat, 
 
 Whoever can use your Lark account can agree there, as with [requests of sessions](#decisions-that-sessions-need-from-you). Without on-call in Lark, you agree on the Mac.
 
-The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
+The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, talk to the assistant, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 

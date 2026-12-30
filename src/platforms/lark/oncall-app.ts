@@ -23,7 +23,7 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { agreedRuns, openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { agreedRuns, openAsks, decide, dropDrafts, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
@@ -33,6 +33,7 @@ import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
+import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { finish, lines, waits, type Seen } from "./board.ts";
@@ -100,11 +101,11 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "admit", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -625,6 +626,7 @@ export class AppSession {
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
     if (verb === "td-open") return this.allowed().then(() => this.todo(verb, wish.id, ""));
+    if (verb.startsWith("tk-")) return this.allowed().then(() => this.talk(verb, wish.id, text(a.text, MAX_SAID).trim()));
     // The switches do not wait for a tool that is looked at.
     if (verb.startsWith("tl-")) return this.allowed().then(() => this.tool(verb, wish.id, text(a.text, 100)));
     return this.inTurn(async () => {
@@ -893,8 +895,11 @@ export class AppSession {
     let failed: unknown;
     try {
       for (const [i, { desk, act }] of parts.entries()) {
-        try { await perform(desk, act, undefined, this.deps.now()); }
-        catch (error) {
+        try {
+          await perform(desk, act, undefined, this.deps.now());
+          // What sessions would send there waits for the user in the main desk, whatever the app.
+          if (act.do === "hold" && desk !== this.desk) dropDrafts(this.desk, act.target.chat, this.deps.now());
+        } catch (error) {
           if ((error as Error).message !== "Expired") { failed ??= error; continue; } // the other chat app still gets it
           if (i > 0) throw error;
           return { question: await this.ask(parts, name), name, ...(detail === undefined ? {} : { detail }) };
@@ -1120,6 +1125,7 @@ export class AppSession {
     const one = (act: Act) => ({ parts: [{ desk, act }], name });
     // An app on a phone may still say "off".
     if (w.do === "hold" || w.do === "off") return one({ do: "hold", target: target ?? { chat, name, scope: member!.scope === "person" ? "person" : "group", since: 0 } });
+    if (w.do === "unhold") return one({ do: "unhold", chat });
     if (w.do === "admit") return one({ do: "admit", chat });
     if (member) {
       switch (w.do) {
@@ -1410,6 +1416,17 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
+  /** What the user says to the assistant, or presses on one of its cards ("<sentence>:<card>"). The service does it. */
+  private talk(verb: Verb, id: string, said: string): undefined {
+    const now = this.deps.now(), [entry, part] = id.split(":");
+    const ok = verb === "tk-say" ? sayTo(this.desk, id, said, this.withPeople ? "mac" : "phone", now)
+      : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : {}) }, now);
+    if (!ok) throw new Refused("gone");
+    this.talked();
+    return undefined;
+  }
+  /** Set for a program that shows the conversation: called when something of it is new. */
+  talked: () => void = () => {};
   /** How long a message can be taken back. */
   undoMs = UNDO_MS;
   /** What the user does with a chat that waits for them. */
@@ -1571,6 +1588,15 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     say({ event: "state", state });
   };
   s.changed = push;
+  let talked = "", saidAt = 0;
+  const tell = () => {
+    const talk = talkView(desk, Date.now()), next = JSON.stringify(talk);
+    saidAt = Date.now();
+    if (!greeted || next === talked) return;
+    talked = next;
+    say({ event: "talk", talk });
+  };
+  s.talked = tell;
   if (box) box.changed = push;
   if (extras) extras.changed = () => s.extrasChanged();
   const lines = createInterface({ input: process.stdin });
@@ -1590,6 +1616,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
       try { s.state(); } catch { /* push() tells */ } // which sessions there are to look at
       const told = s.lookAtDoings();
       await Promise.race([told, Bun.sleep(1_500)]);
+      tell();
       push();
       void told.then(push);
       if (!trying) void look();
@@ -1603,6 +1630,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   if (!trying) every(60_000, () => { keepCurrent(); keepCounted(); ensureKeeper(); });
   // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
   if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
+  every(500, () => { if (greeted && (s.front || Date.now() - saidAt >= PUSH_MS)) tell(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
   let rounds = 0;

@@ -439,7 +439,10 @@ type Snapshot struct {
 	Decide []Dilemma
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
-	Waiting  []Wait
+	Waiting []Wait
+	// Talk is what the user and the assistant said. It is nil when shikigami is
+	// too old to have one.
+	Talk     *Assist
 	TrustAll bool
 	Trusts   []Trusted
 	Learning Learning
@@ -480,6 +483,39 @@ type Snapshot struct {
 	ReadOnly bool
 	// Behind is the app's own finding, not the service's.
 	Behind Behind `json:"-"`
+}
+
+// Assist is the conversation with the assistant, the same on the Mac and a phone.
+type Assist struct{ Entries []Spoken }
+
+// Spoken is a sentence of the user and what came of it. State is asked, working,
+// done or lost: nobody was there to do it, or not to its end.
+type Spoken struct {
+	ID, From, Said, State string
+	At                    time.Time
+	Parts                 []Outcome
+}
+
+// Outcome is one thing that came of it: what Kind says of Act, which are in
+// src/platforms/talk.ts.
+type Outcome struct {
+	Kind, Act string
+	Things    []Whom
+	Total     int    // of a list that shows only its beginning
+	Name      string // what the user called it
+	Apps      []App  // everybody there is covered
+	Paused    bool
+	Why       string
+	Detail    string
+	State     string // of a question: open, yes, no or late
+	Pick      int    // from 1
+	Undo      string // can, done or moved
+}
+
+type Whom struct {
+	ID   string
+	App  App
+	Name string
 }
 
 // Shift is an account of the user, and whether it is answered for. Who is the
@@ -616,6 +652,15 @@ const (
 	WriteFor Verb = "wt-write"
 	SendIt   Verb = "wt-send"
 	UndoIt   Verb = "wt-undo"
+
+	// Say tells the assistant Text, under an ID that the app makes up: the same
+	// one twice is done once. The others press a button of what it showed, with
+	// the ID "<sentence>:<part>"; SayPick has the number of the row, from 1, in Text.
+	Say     Verb = "tk-say"
+	SayPick Verb = "tk-pick"
+	SayYes  Verb = "tk-yes"
+	SayNo   Verb = "tk-no"
+	SayUndo Verb = "tk-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"

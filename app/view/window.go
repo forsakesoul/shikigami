@@ -83,6 +83,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 						switch page {
 						case pageDaily:
 							m.daily()
+						case pageAssist:
+							m.assist()
 						case pageChats:
 							m.chats()
 						case pageSessions:

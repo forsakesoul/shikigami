@@ -69,7 +69,7 @@ func TestIconMenu(t *testing.T) {
 func TestTopMenu(t *testing.T) {
 	a := inScene(t, demo.Normal, "zh-Hans")
 	bar := a.bar()
-	if got := said(bar[3].Submenu); !strings.HasPrefix(got, "总览 1\n对话 2\n会话 3\n人脉 4\n-\n式神日报 5\n待办 6\n日程 7\n记忆\n工具 8\n-\n邮件 9\n抖音\n-\n搜索或跳转… K\n外观") {
+	if got := said(bar[3].Submenu); !strings.HasPrefix(got, "总览 1\n助手\n对话 2\n会话 3\n人脉 4\n-\n式神日报 5\n待办 6\n日程 7\n记忆\n工具 8\n-\n邮件 9\n抖音\n-\n搜索或跳转… K\n外观") {
 		t.Errorf("%s", got)
 	}
 	if last := bar[len(bar)-1]; last.Role != mygo.RoleHelp || said(last.Submenu) != "使用说明\n更新内容\n反馈问题…\n-\n隐私政策" {

@@ -64,6 +64,7 @@ var ja = Text{
 	Front:     frontJa,
 	Memory:    memoryJa,
 	Net:       netJa,
+	Assist:    assistJa,
 	Round:     roundJa,
 	Board:     boardJa,
 	Dates:     datesJa,
