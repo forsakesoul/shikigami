@@ -28,6 +28,10 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 	return "", "", false
 }
 
+// windowed are the apps that a window of this app connects: no command is
+// needed for them.
+var windowed = []desk.App{desk.Slack}
+
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
 
@@ -109,8 +113,9 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				return dotted(on, only)
 			}
 			return on
-		case app == desk.Slack && (c.State == "missing" || c.State == "signin"): // the button leads through it, no command is needed
-			return t.SlackOff
+		case slices.Contains(windowed, app) && (c.State == "missing" || c.State == "signin"): // the button leads through it
+			off, _, _ := m.direct(app)
+			return off
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
 		case c.State == "unclear":
@@ -148,7 +153,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		})
 		ui.DynamicOn(func() string {
 			c := now()
-			if app == desk.Slack && c.State != "trouble" && c.State != "unclear" && !onPhone {
+			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
 				if c.Connected && c.State != "signin" {
 					return "manage"
 				}

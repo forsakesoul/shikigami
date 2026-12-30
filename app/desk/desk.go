@@ -593,6 +593,8 @@ type Service interface {
 	Where(ctx context.Context, app App) (Place, error)
 	// Join connects it with a key that the user pasted into a field, and Part
 	// disconnects it. The key must not be kept, shown or logged anywhere.
+	// Where Place has Steps, the first field is "start", and "stop" is sent
+	// when the user gives up.
 	Join(ctx context.Context, app App, field, key string) (Joined, error)
 	Part(ctx context.Context, app App) (Joined, error)
 }
@@ -604,6 +606,8 @@ type Place struct {
 	Live       bool   // messages arrive at once
 	Wide       string // makes one that may also read channels
 	Channels   bool   // the one that is connected may
+	Steps      bool   // Join leads through it one step at a time
+	About      string // with Steps, what is said of it once it is connected
 }
 
 // Joined is what came of it.
@@ -611,4 +615,22 @@ type Joined struct {
 	Done bool
 	Live bool
 	Text string // what is wrong or what else to know, in the service's words
+
+	// Next is the step that follows where Join leads through several, and the
+	// field to send once the user did what this one asks. "scan" and "wait"
+	// are sent by themselves, again and again.
+	Next  string
+	Wrong string // what went wrong; the step stays
+	QR    string // to be scanned
+	Ask   []Blank
+	Link  *Link
 }
+
+// Blank is a field for the user to fill in.
+type Blank struct {
+	Label  string
+	Secret bool
+}
+
+// Link is a page for the user to open.
+type Link struct{ URL, Label string }
