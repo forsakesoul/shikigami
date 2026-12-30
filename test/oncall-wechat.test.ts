@@ -339,7 +339,7 @@ test("a reply that waited is dropped when the chat goes on, and given up after h
   await wechat.command("cover 小林");
   history = [row(61, "Is login back?")];
   const prompts = drafts(() => ({ reply: "Yes, it works again" }));
-  sendResult = { code: 2, stdout: '{"error":{"code":"wechat_in_foreground"}}' };
+  sendResult = { code: 2, stdout: '{"ok":false,"status":"send_failed","reason":"wechat_in_foreground","sent":false,"retryable":false}' };
   await scan(); await scan();
   history = [row(62, "And the export?"), ...history];
   await scan();
@@ -810,7 +810,7 @@ test("WeChat hourly limits are per group, including agreed sends, and failed sen
   expect(() => changeLimit(wechat, GROUP, "50", () => "session")).toThrow("Only the user");
   wechat.set("send-limit:" + GROUP, 1);
   expect(groupLimit(wechat, "234@chatroom")).toBe(10);
-  sendResult = { code: 2, stdout: '{"error":{"code":"wechat_in_foreground"}}' };
+  sendResult = { code: 2, stdout: '{"ok":false,"status":"send_failed","reason":"wechat_in_foreground","sent":false,"retryable":false}' };
   await expect(say(wechat, GROUP, "在的")).rejects.toThrow("Switch");
   expect(wechat.get("sends:" + GROUP)).toBeUndefined();
   sendResult = { code: 0, stdout: '{"sent":true}' };
@@ -840,6 +840,7 @@ test("WeChat group quota charges uncertain sends and refunds only definite refus
   resolved = undefined;
   for (const stdout of [
     '{"error":{"code":"invalid_arguments"}}',
+    '{"error":{"code":"wechat_in_foreground"}}',
     '{"status":"send_failed","reason":"invalid_send_request","sent":false}',
     '{"submitted":false,"submission_state":"not_submitted"}',
   ]) {
