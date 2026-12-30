@@ -522,7 +522,7 @@ export function chosen(desks: readonly WechatDesk[], given: readonly string[]): 
     return { desk: hits[0]!, args };
   }
   // The place of the chat in the commands that take one. A text may look like anything.
-  const chat = ["say", "note"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
+  const chat = ["say", "note", "limit"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
   if (plain) {
     const desk = desks.find((d) => d.holds(chat));
     if (!desk) throw Error(w.unknown(splitChat(chat).account));
@@ -541,6 +541,14 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "limit") {
+    const [chat, value] = rest;
+    if (!chat || rest.length > 2 || !WECHAT_CHAT_RE.test(chat) || !chat.endsWith("@chatroom") || !desk.holds(chat))
+      throw Error("limit <group@chatroom> [1-60|default]");
+    const { groupLimit, changeLimit } = await import("./lark/wechat-limit.ts");
+    if (value !== undefined) changeLimit(desk, chat, value, session);
+    return console.log(JSON.stringify({ chat, perHour: groupLimit(desk, chat) }));
+  }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "delegate") { desk.main ??= new Desk(); desk.ready(); return sideDelegate(desk, desk.main, rest, () => { if (!session) throw Error("Only for a session"); return session(); }); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
