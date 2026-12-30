@@ -44,8 +44,8 @@ import { pausable, pausedChats, perform, type Act, type Panel, type Paused } fro
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { project, sessionFor } from "./oncall-session.ts";
-import { reopenable, transcript } from "./reopen.ts";
+import { project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { addressOf, reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
@@ -73,7 +73,7 @@ const ASK_MS = 120_000;
 const LISTED = 1_000;
 
 /** Why nothing happened. The app has its own words for each. */
-type Code = "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure";
+type Code = "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure" | "rex";
 const rewriteWords: Record<Locale, (card: string) => string> = {
   zh: (c) => "先别发这条。按下面的资料重写一遍，再用同样的办法给我看。" + (c || "这个人的资料我刚清掉了，按不了解对方来写。"),
   en: (c) => "Do not send this one. Write it anew by the notes below and show it to me the same way. " + (c || "I cleared the notes about this person: write as to somebody you do not know."),
@@ -87,7 +87,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -112,7 +112,7 @@ export interface Toolbox {
 export interface MailRound {
   view(): object | undefined;
   /** `room`: where sessions are opened. */
-  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string }): ReturnType<Accounts["act"]>;
+  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string; /** Without Rex: in the terminal of the system. */ open?: (title: string, prompt: string, cwd: string) => Promise<boolean> }): ReturnType<Accounts["act"]>;
 }
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
@@ -192,7 +192,7 @@ export interface Deps {
   /** The AIs on this computer. */
   ais?: () => FoundAi[];
   /** What is recommended with Shikigami: src/recommended.ts. */
-  extras?: Pick<Recommended, "look" | "view" | "install">;
+  extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -544,6 +544,8 @@ export class AppSession {
       if (verb.startsWith("rc-")) {
         if (!this.deps.extras || !this.withPeople) throw new Refused("unknown");
         if (verb === "rc-look") this.deps.extras.look(this.lang());
+        else if (verb === "rc-no") this.deps.extras.no();
+        else if (verb === "rc-open") await this.openRex();
         else if (!this.deps.extras.install(text(a.text).split(" "))) throw new Refused("gone");
         return undefined;
       }
@@ -566,6 +568,26 @@ export class AppSession {
       const { parts, name, detail } = this.parts(wish);
       return this.carryOut(parts, name, detail);
     });
+  }
+  /** Whether something that needs Rex offers it. Where it cannot be installed, or the user did not want it, the terminal of the system will do. */
+  private offersRex(): boolean {
+    const x = (this.deps.extras?.view(this.lang()).items as { id: string; state: string; declined?: boolean }[] | undefined)?.find((i) => i.id === "rex");
+    return x !== undefined && x.state !== "here" && x.declined !== true;
+  }
+  private async chatInTerminal(d: Desk, chat: string): Promise<Asked | { app: string; tty: string } | undefined> {
+    const id = d.get<{ id?: string } | null>("session:" + chat)?.id;
+    if (id && (this.live.some((l) => l.id === addressOf(id)) || this.file(id))) return this.resume(addressOf(id));
+    if (!(await sessionInTerminal(d, chat, this.nameOf(d, chat), (...a) => this.deps.sessions().start(...a)))) throw new Refused("failed");
+    return undefined;
+  }
+  /** Opens Rex and gives it a moment: right after it was installed, a tab can only be shown once it is there. */
+  private async openRex(): Promise<void> {
+    if ((await this.deps.run("open", "-a", "Rex")) === null) throw new Refused("gone");
+    for (let i = 0; i < 20; i++) {
+      const out = await this.deps.run("rex", "client", "ls", "--json");
+      try { if ((JSON.parse(out ?? "") as { clients: { info?: { kind?: string } }[] }).clients.some((c) => c.info?.kind === "app")) return; } catch { /* not yet, or an older Rex */ }
+      await Bun.sleep(500);
+    }
   }
   private lang(): Locale { return this.locale ?? localeOf(this.desk.get("locale")); }
   /** The program asks in Terminal and the browser; nothing of the account passes through here. */
@@ -763,7 +785,9 @@ export class AppSession {
   }
   private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk) }));
+    const alone = verb === "ml-work" && !this.deps.hasRex();
+    if (alone && this.offersRex()) throw new Refused("rex", "Rex is not installed");
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, cwd) => (await this.deps.sessions().start(randomUUID(), title, workCommand(prompt), cwd)) !== null } : {}) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
@@ -937,11 +961,20 @@ export class AppSession {
       }
       return show({ kind: "chat", chat: w.id });
     }
-    if (!this.deps.hasRex()) throw new Refused("gone", "Rex is not installed");
     const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
     const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address];
+    // Only what a new tab would answer is worth installing it for. A session in another terminal stays there.
+    if (!this.deps.hasRex()) {
+      const own = d && !member && this.target(d, w.id) !== undefined;
+      if (!this.withPeople || !own && !(tab?.gone && reopenable(tab))) throw new Refused("gone", "Rex is not installed");
+      if (this.offersRex()) throw new Refused("rex", "Rex is not installed");
+      await this.allowed();
+      return own ? this.chatInTerminal(d!, w.id) : this.resume(address);
+    }
     if (d && !member && this.target(d, w.id)) {
       await this.allowed();
+      const kept = d.get<{ block: string; id?: string } | null>("session:" + w.id);
+      if (kept?.block === "" && kept.id && this.live.some((l) => l.id === addressOf(kept.id!))) return this.resume(addressOf(kept.id)); // opened before there was Rex
       return show({ kind: "session", chat: w.id, name: this.nameOf(d, w.id) }, (chat, name) => sessionFor(d, chat, name, this.deps.run));
     }
     if (w.do === "reopen" && member && /^codex-[0-9a-f]{8}$/i.test(address)) {
@@ -1270,6 +1303,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
       greeted = true;
       await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {}), s.lookAtApps()]), Bun.sleep(5_000)]);
       s.lookAtAis();
+      extras?.look(localeOf(desk.get("locale")));
       try { s.state(); } catch { /* push() tells */ } // which sessions there are to look at
       const told = s.lookAtDoings();
       await Promise.race([told, Bun.sleep(1_500)]);

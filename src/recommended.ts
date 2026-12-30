@@ -3,7 +3,7 @@
 // on by us. One that fails leaves the others alone. Signing in, permissions and scanning a code are left to the user.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, writeSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { findAis, type FoundAi } from "./ai.ts";
@@ -28,9 +28,14 @@ export interface ExtraDeps {
   app: (...names: string[]) => boolean;
   ais: () => FoundAi[];
   install: Record<ExtraId, (percent: Percent) => Promise<Fault | undefined>>;
+  /** What the user was told or said about Rex: nothing yet, "said" once, or "no". */
+  rex: () => string;
+  settle: (word: "said" | "no") => void;
 }
 interface Extra {
   id: ExtraId; title: string; line: Text; /** What the user should know before. */ note?: Text;
+  /** What comes next, once it is installed. */
+  next?: Text;
   /** About how much is downloaded. */
   mb: number; link?: string;
   /** It can be used on this computer. */
@@ -49,7 +54,8 @@ const noAi = (d: ExtraDeps) => d.ais().length === 0;
 
 export const EXTRAS: readonly Extra[] = [
   { id: "rex", title: "Rex", mb: 55, link: "https://www.superlogical.com/terms",
-    line: { zh: "终端。式神替你开的会话都在这里，关了窗口也不断", en: "A terminal. The sessions Shikigami opens for you live here, also with the window closed", ja: "ターミナル。式神が開くセッションはここに入り、ウィンドウを閉じても続きます", es: "Un terminal. Aquí viven las sesiones que abre Shikigami, también con la ventana cerrada" },
+    line: { zh: "放 AI 会话的终端。有了它，式神能给接管的聊天和要办的邮件各开一个会话，你点一下就到；关了窗口照样在跑，闲着的能收起来省内存", en: "A terminal for AI sessions. With it Shikigami opens a session for a covered chat or a mail to deal with, one click away. They go on with the window closed, and idle ones can be put away to free memory", ja: "AI セッション用のターミナル。式神が、任せたチャットや対応するメールごとにセッションを開き、クリックひとつで移れます。ウィンドウを閉じても動き続け、使っていないものはしまってメモリを空けられます", es: "Un terminal para sesiones de IA. Con él, Shikigami abre una sesión para un chat a su cargo o un correo por resolver, a un clic. Siguen con la ventana cerrada, y las inactivas se pueden guardar para liberar memoria" },
+    next: { zh: "下一步：打开 Rex。想从式神直接跳到对应的标签，要在 Rex 的 Settings > General > Client Info 里打开 Remote Control，这一步只能你自己点", en: "Next: open Rex. For Shikigami to take you straight to a tab, turn on Remote Control in Rex under Settings > General > Client Info. Only you can do that", ja: "次は Rex を開いてください。式神から目的のタブへ直接移るには、Rex の Settings > General > Client Info で Remote Control をオンにします。これはご自身で行ってください", es: "Ahora abre Rex. Para que Shikigami te lleve directo a una pestaña, activa Remote Control en Rex, en Settings > General > Client Info. Solo puedes hacerlo tú" },
     note: { zh: "免费，由 Superlogical 提供。安装就表示同意它的使用条款", en: "Free, made by Superlogical. By installing it you accept its terms", ja: "無料、Superlogical 製。インストールすると利用規約に同意したことになります", es: "Gratis, de Superlogical. Al instalarlo aceptas sus condiciones" },
     fits: (d) => mac(d) && d.arch === "arm64" && Number(d.kernel.split(".")[0]) >= 24, here: (d) => d.app("Rex") || d.has("rex"), wanted: () => true },
   { id: "codex", title: "Codex", mb: 140,
@@ -205,8 +211,11 @@ async function byUse(id: string, env: Env, t = toolDeps(env)): Promise<Fault | u
 
 export function extraDeps(env: Env = process.env): ExtraDeps {
   const d = { env, platform: process.platform, arch: process.arch as string }, home = env.HOME || homedir();
+  const mark = join(home, ".shikigami", "rex-offered");
   return {
     ...d, kernel: release(),
+    rex: () => { try { return readFileSync(mark, "utf8").trim(); } catch { return ""; } },
+    settle: (word) => { mkdirSync(dirname(mark), { recursive: true, mode: 0o700 }); writeFileSync(mark, word + "\n", { mode: 0o600 }); },
     has: (name) => (name === "wacli" ? usableWacli(env) !== null : name === "stop-slop" && d.platform === "win32" && existsSync(join(programsDir(d), "stop-slop.exe")) || Bun.which(name, { PATH: toolEnv(env).PATH }) !== null),
     app: (...names) => d.platform === "darwin" && names.some((n) => ["/Applications", join(home, "Applications")].some((dir) => existsSync(join(dir, n + ".app")))),
     ais: () => findAis(env),
@@ -247,7 +256,7 @@ export class Recommended {
   view(l: Locale): { looked: boolean; busy: boolean; items: object[] } {
     return { looked: this.looked, busy: this.busy !== undefined, items: EXTRAS.flatMap((x) => {
       const r = this.rows.get(x.id);
-      return r ? [{ id: x.id, title: x.title, line: x.line[l], ...(x.note ? { note: x.note[l] } : {}), mb: x.mb, ...(x.link ? { link: x.link } : {}), on: !x.asks, ...r }] : [];
+      return r ? [{ id: x.id, title: x.title, line: x.line[l], ...(x.note ? { note: x.note[l] } : {}), mb: x.mb, ...(x.link ? { link: x.link } : {}), ...(x.next ? { next: x.next[l] } : {}), ...(x.id === "rex" ? { best: true, ...(this.deps.rex() === "no" ? { declined: true } : {}) } : {}), on: !x.asks, ...r }] : [];
     }) };
   }
   /** Starts on these; false when nothing of them can be installed. Only what is on the list ever is. */
@@ -258,6 +267,15 @@ export class Recommended {
     this.busy = this.work(todo).finally(() => { this.busy = undefined; this.changed(); });
     this.changed();
     return true;
+  }
+  /** The user does not want Rex: it is not brought up again. It stays on the list, for whoever looks there. */
+  no(): void { this.deps.settle("no"); this.changed(); }
+  /** What a session may say about Rex: once on a computer, and never after a no. Noted before it is said. */
+  offer(l: Locale): string | undefined {
+    const x = EXTRAS[0]!;
+    if (this.deps.rex() !== "" || this.rows.get("rex")?.state !== "missing") return undefined;
+    this.deps.settle("said");
+    return x.title + ": " + x.line[l] + "\n" + x.note![l] + " " + x.link;
   }
   /** Resolves when nothing is being installed. */
   async done(): Promise<void> { await this.busy; }
@@ -276,24 +294,26 @@ export class Recommended {
 
 // ---- shikigami recommend ----------------------------------------------------------------------------------------
 
-const words: Record<Locale, { usage: string; none: string; how: string; later: string; works: (t: string) => string; here: string; failed: Record<Fault, string>; again: (ids: string) => string; next: string; unknown: (id: string) => string }> = {
-  en: { usage: "shikigami recommend [--json] | recommend install [<name> …]", none: "Nothing is missing that Shikigami would recommend here.", how: "Install all that are ticked: shikigami recommend install. Only some: name them.", later: "only when named", works: (t) => "Installing " + t + "…", here: "installed", failed: { download: "could not be downloaded", check: "is not what its makers signed or published; nothing was installed", failed: "was not installed" }, again: (ids) => "Try again: shikigami recommend install " + ids, next: "Next", unknown: (id) => id + " is not on the list" },
-  zh: { usage: "shikigami recommend [--json] | recommend install [<名字> …]", none: "推荐的都已经有了，没有要装的。", how: "把打勾的都装上：shikigami recommend install。只装几样就写上名字。", later: "写了名字才装", works: (t) => "正在装 " + t + "…", here: "装好了", failed: { download: "没下载成功", check: "和官方签名或公布的校验值对不上，没有安装", failed: "没装上" }, again: (ids) => "再试一次：shikigami recommend install " + ids, next: "接下来", unknown: (id) => "推荐里没有 " + id },
-  ja: { usage: "shikigami recommend [--json] | recommend install [<名前> …]", none: "おすすめのものはすべて入っています。", how: "チェック済みのものをすべて入れる: shikigami recommend install。一部だけなら名前を書いてください。", later: "名前を書いたときだけ", works: (t) => t + " を入れています…", here: "入りました", failed: { download: "ダウンロードできませんでした", check: "公式の署名またはチェックサムと一致しないため、入れていません", failed: "入れられませんでした" }, again: (ids) => "もう一度: shikigami recommend install " + ids, next: "次にすること", unknown: (id) => id + " はおすすめにありません" },
-  es: { usage: "shikigami recommend [--json] | recommend install [<nombre> …]", none: "Ya está todo lo que Shikigami recomienda aquí.", how: "Instalar todo lo marcado: shikigami recommend install. Solo algunos: indica sus nombres.", later: "solo si lo nombras", works: (t) => "Instalando " + t + "…", here: "instalado", failed: { download: "no se pudo descargar", check: "no coincide con la firma o la suma oficial; no se instaló nada", failed: "no se instaló" }, again: (ids) => "Inténtalo de nuevo: shikigami recommend install " + ids, next: "Después", unknown: (id) => id + " no está en la lista" },
+const words: Record<Locale, { usage: string; none: string; how: string; later: string; works: (t: string) => string; here: string; failed: Record<Fault, string>; again: (ids: string) => string; best: string; no: string; offer: string; unknown: (id: string) => string }> = {
+  en: { usage: "shikigami recommend [--json] | recommend install [<name> …] | recommend offer|no", none: "Nothing is missing that Shikigami would recommend here.", how: "Install all that are ticked: shikigami recommend install. Only some: name them.", later: "only when named", works: (t) => "Installing " + t + "…", here: "installed", failed: { download: "could not be downloaded", check: "is not what its makers signed or published; nothing was installed", failed: "was not installed" }, again: (ids) => "Try again: shikigami recommend install " + ids, best: "strongly recommended", no: "Rex will not be brought up again. It stays under: shikigami recommend", offer: "Install it on the Overview of the app, or with: shikigami recommend install rex. Not wanted: shikigami recommend no", unknown: (id) => id + " is not on the list" },
+  zh: { usage: "shikigami recommend [--json] | recommend install [<名字> …] | recommend offer|no", none: "推荐的都已经有了，没有要装的。", how: "把打勾的都装上：shikigami recommend install。只装几样就写上名字。", later: "写了名字才装", works: (t) => "正在装 " + t + "…", here: "装好了", failed: { download: "没下载成功", check: "和官方签名或公布的校验值对不上，没有安装", failed: "没装上" }, again: (ids) => "再试一次：shikigami recommend install " + ids, best: "强烈推荐", no: "以后不再提 Rex。想装时看 shikigami recommend", offer: "在 App 的「总览」里点一下就能装，或者运行 shikigami recommend install rex。不要就运行 shikigami recommend no", unknown: (id) => "推荐里没有 " + id },
+  ja: { usage: "shikigami recommend [--json] | recommend install [<名前> …] | recommend offer|no", none: "おすすめのものはすべて入っています。", how: "チェック済みのものをすべて入れる: shikigami recommend install。一部だけなら名前を書いてください。", later: "名前を書いたときだけ", works: (t) => t + " を入れています…", here: "入りました", failed: { download: "ダウンロードできませんでした", check: "公式の署名またはチェックサムと一致しないため、入れていません", failed: "入れられませんでした" }, again: (ids) => "もう一度: shikigami recommend install " + ids, best: "強くおすすめ", no: "Rex のことはもうお知らせしません。入れたいときは shikigami recommend をご覧ください", offer: "アプリのホームか shikigami recommend install rex で入れられます。不要なら shikigami recommend no", unknown: (id) => id + " はおすすめにありません" },
+  es: { usage: "shikigami recommend [--json] | recommend install [<nombre> …] | recommend offer|no", none: "Ya está todo lo que Shikigami recomienda aquí.", how: "Instalar todo lo marcado: shikigami recommend install. Solo algunos: indica sus nombres.", later: "solo si lo nombras", works: (t) => "Instalando " + t + "…", here: "instalado", failed: { download: "no se pudo descargar", check: "no coincide con la firma o la suma oficial; no se instaló nada", failed: "no se instaló" }, again: (ids) => "Inténtalo de nuevo: shikigami recommend install " + ids, best: "muy recomendado", no: "No se volverá a mencionar Rex. Sigue en: shikigami recommend", offer: "Se instala desde el Resumen de la app o con: shikigami recommend install rex. Si no lo quieres: shikigami recommend no", unknown: (id) => id + " no está en la lista" },
 };
-type Row = { id: string; title: string; line: string; note?: string; link?: string; mb: number; on: boolean; state: State; fault?: Fault };
+type Row = { id: string; title: string; line: string; note?: string; next?: string; best?: boolean; link?: string; mb: number; on: boolean; state: State; fault?: Fault };
 /** Returns the exit code. */
 export async function cmdRecommend(args: string[], l: Locale = detectLang(), r = new Recommended(), log: (s: string) => void = console.log, err: (s: string) => void = console.error): Promise<number> {
   const w = words[l], rows = () => r.view(l).items as Row[], [op, ...ids] = args;
   if (args.includes("--help") || args.includes("-h")) { log(w.usage); return 0; }
-  if (op !== undefined && op !== "install" && !(op === "--json" && ids.length === 0)) { err(w.usage); return 2; }
+  if (op === "no" && ids.length === 0) { r.no(); log(w.no); return 0; }
+  if (op !== undefined && op !== "install" && !(op === "offer" && ids.length === 0) && !(op === "--json" && ids.length === 0)) { err(w.usage); return 2; }
   r.look(l);
   if (op === "--json") { log(JSON.stringify(rows())); return 0; }
+  if (op === "offer") { const it = r.offer(l); if (it !== undefined) log(it + "\n" + w.offer); return 0; }
   const all = rows();
   if (op === undefined) {
     if (all.length === 0) { log(w.none); return 0; }
-    for (const x of all) log((x.on ? "[x] " : "[ ] ") + x.id + "  ~" + x.mb + " MB" + (x.on ? "" : "  (" + w.later + ")") + "\n    " + x.line + (x.note ? "\n    " + x.note + (x.link ? "  " + x.link : "") : ""));
+    for (const x of all) log((x.on ? "[x] " : "[ ] ") + x.id + "  ~" + x.mb + " MB" + (x.best ? "  " + w.best : "") + (x.on ? "" : "  (" + w.later + ")") + "\n    " + x.line + (x.note ? "\n    " + x.note + (x.link ? "  " + x.link : "") : ""));
     log(w.how);
     return 0;
   }
@@ -306,7 +326,7 @@ export async function cmdRecommend(args: string[], l: Locale = detectLang(), r =
   r.install(wants);
   await r.done();
   const now = rows().filter((x) => wants.includes(x.id)), bad = now.filter((x) => x.state === "failed");
-  for (const x of now) if (x.state === "here" && x.note) log(x.title + " · " + x.note);
+  for (const x of now) if (x.state === "here" && (x.next ?? x.note)) log(x.title + " · " + (x.next ?? x.note));
   if (bad.length > 0) err(w.again(bad.map((x) => x.id).join(" ")));
   return bad.length > 0 ? 1 : 0;
 }

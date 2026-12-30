@@ -110,6 +110,7 @@ func (m *Model) sessions() {
 
 	column(t.Sessions2, nil)
 	sheet(func() {
+		m.offerRex()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.SearchField(m.wanted).Placeholder(t.SearchSessions).Label(t.SearchSessions).Style(s.Height(34))
 			ui.Box().Style(s.Padding(0, 4)).Children(func() { ui.Text(t.SessionsSub).Style(small) })

@@ -286,7 +286,7 @@ func TestAskAndConfirm(t *testing.T) {
 	if q, err := c.Do(ctx, desk.Action{Do: desk.Pause}); q != nil || err != nil {
 		t.Error(q, err)
 	}
-	for code, want := range map[string]error{"expired": desk.ErrExpired, "gone": desk.ErrGone, "blocked": desk.ErrBlocked, "readonly": desk.ErrReadOnly, "unsure": desk.ErrUnsure} {
+	for code, want := range map[string]error{"expired": desk.ErrExpired, "gone": desk.ErrGone, "blocked": desk.ErrBlocked, "readonly": desk.ErrReadOnly, "unsure": desk.ErrUnsure, "rex": desk.ErrNoRex} {
 		if _, err := c.Do(ctx, desk.Action{Do: desk.Hold, ID: code}); !errors.Is(err, want) {
 			t.Error(code, err)
 		}

@@ -96,6 +96,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	})
 	m.asking()
 	m.choosing()
+	m.rexDialog()
 	m.pairing()
 	m.stepDialog()
 	m.letterDialog()
