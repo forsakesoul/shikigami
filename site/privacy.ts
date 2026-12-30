@@ -318,6 +318,15 @@ export const privacyKo: Policy = {
   ],
 };
 
+/** The look of the pages that are only text. */
+export const PLAIN = `:root{color-scheme:light dark;--bg:#fbf2df;--text:#0a1c55}
+@media (prefers-color-scheme:dark){:root{--bg:#050d2e;--text:#fff6e3}}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei","Segoe UI",sans-serif}
+main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:15px}
+h1{font-size:2rem;line-height:1.25;margin:2rem 0 .25rem}h2{font-size:1.25rem;margin:2.25rem 0 .5rem}
+a{color:inherit;text-underline-offset:.25em}ul{padding-left:1.2em;margin:0}li{margin:.5rem 0}small{opacity:.75}code{font-size:.9em}`;
+
 export const privacyPage = (p: Policy, lang: string, home: string, tongues: string): string => `<!doctype html>
 <html lang="${lang}">
 <meta charset="utf-8">
@@ -325,13 +334,7 @@ export const privacyPage = (p: Policy, lang: string, home: string, tongues: stri
 <title>${p.title}</title>
 <meta name="description" content="${p.description}">
 <style>
-:root{color-scheme:light dark;--bg:#fbf2df;--text:#0a1c55}
-@media (prefers-color-scheme:dark){:root{--bg:#050d2e;--text:#fff6e3}}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei","Segoe UI",sans-serif}
-main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}
-nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:15px}
-h1{font-size:2rem;line-height:1.25;margin:2rem 0 .25rem}h2{font-size:1.25rem;margin:2.25rem 0 .5rem}
-a{color:inherit;text-underline-offset:.25em}ul{padding-left:1.2em;margin:0}li{margin:.5rem 0}small{opacity:.75}code{font-size:.9em}
+${PLAIN}
 </style>
 <main>
 <nav><a href="${home}">${p.home}</a>${tongues}</nav>
