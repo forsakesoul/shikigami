@@ -13,7 +13,7 @@ import { detectLang, localeOf, type Locale } from "../i18n.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Plan, Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
@@ -391,11 +391,17 @@ export class SlackApi extends TalkApi {
     if (scope === "group") return (await this.channels()).slice(0, 50);
     return (await Promise.all((await this.dms()).slice(0, 30).map((im) => this.target(im)))).flat();
   }
+  private async byName(q: string): Promise<Person[]> { return (await this.people()).filter((p) => p.names.some((n) => n.toLowerCase().includes(q))).slice(0, 8); }
+  override book: Book = "directory";
+  override async whois(query: string): Promise<Folk[]> {
+    const q = query.trim().toLowerCase();
+    return q === "" ? [] : (await this.byName(q)).map((p) => { const by = p.name.toLowerCase().includes(q) ? undefined : p.names.find((n) => n.toLowerCase().includes(q)); return { peer: p.id, name: p.name, ...(by ? { match: by.slice(0, 40) } : {}) }; });
+  }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
     const q = query.trim().toLowerCase();
     if (q === "") return [];
     if (scope === "group") return (await this.channels()).filter((t) => t.name.toLowerCase().includes(q.replace(/^#/, ""))).slice(0, 8);
-    const hits = (await this.people()).filter((p) => p.names.some((n) => n.toLowerCase().includes(q))).slice(0, 8);
+    const hits = await this.byName(q);
     return (await Promise.all(hits.map(async (p) => ({ scope: "person" as const, chat: await this.chatWith(p.id), name: p.name, peer: p.id, since: 0 })))).filter((t) => t.chat !== "");
   }
   async resolve(scope: Target["scope"], name: string): Promise<Target> {

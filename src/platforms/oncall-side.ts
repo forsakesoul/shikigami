@@ -11,7 +11,7 @@ import type { LarkMessage } from "./lark/chat.ts";
 import { followup, pressing } from "./lark/followup.ts";
 import { memory } from "./lark/memory.ts";
 import type { DeskApi } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
@@ -71,6 +71,10 @@ export abstract class TalkApi implements DeskApi {
   abstract resolve(scope: Target["scope"], name: string): Promise<Target>;
   abstract recent(scope: Target["scope"]): Promise<Target[]>;
   abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;
+  /** Where whois() looks. */
+  book: Book = "contacts";
+  /** People by name. An app with a directory also has those without a chat. */
+  async whois(query: string): Promise<Folk[]> { return (await this.search("person", query)).flatMap((t) => (t.peer ? [{ peer: t.peer, name: t.name, chat: t.chat, ...(t.match ? { match: t.match } : {}) }] : [])); }
   /** The newest messages of a chat, newest first, with the user's own under the owner. */
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
   /** The same for what is learned about somebody. */
@@ -269,6 +273,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
   }
   override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
+  override whois(query: string) { return this.api.whois(query); }
+  override book() { return this.api.book; }
   /** Is this the trial that every account starts with? It ends only where the user names this app. */
   override untried(): boolean { return this.trial() && this.get("untried") === true; }
   override setTrial(on: boolean): void { super.setTrial(on); this.set("untried", null); }

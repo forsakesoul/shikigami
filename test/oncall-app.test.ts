@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { dayKey } from "../src/platforms/lark/away.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
 import { items, put } from "../src/platforms/lark/board.ts";
 import { openAsks, toChat } from "../src/platforms/lark/oncall-ask.ts";
@@ -909,4 +910,36 @@ test("who connected WeChat before is told once what it announced, and who connec
   await send(lines);
   await act("connect", { app: "wechat" });
   expect(desk.get<number | null>("wechat-news")).toBe(now);
+});
+
+test("the directory finds who the user never wrote with, by department, and is no error without Lark", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const calls: string[][] = [];
+  let down = false;
+  desk.api.get = async (...args: string[]) => {
+    calls.push(args);
+    if (down) throw Error("not signed in");
+    return { users: [{ open_id: "ou_wen", localized_name: "温以宁", department: "设计部" }, { open_id: "ou_wen2", localized_name: "温以宁", department: "财务部", p2p_chat_id: "oc_w" }, { open_id: "ou_me", localized_name: "温我" }, { open_id: "bad", localized_name: "温" }] };
+  };
+  const folk = async (query: string, app = "lark") => (await send({ id: 1, do: "folk", app, query })).ok;
+  expect(await folk("温")).toEqual({ in: "directory", items: [{ key: "ou_wen", name: "温以宁", app: "lark", team: "设计部" }, { key: "ou_wen2", name: "温以宁", app: "lark", team: "财务部" }] });
+  await folk("温");
+  expect(calls).toHaveLength(1);
+  expect(await folk("温", "slack")).toEqual({ items: [], in: "" });
+
+  // They can be noted, under the name that Lark gave and not the one sent along. Nobody who was not found can.
+  const from = dayKey(now), to = dayKey(now + 2 * 86_400_000);
+  expect(await act("lv-note", { id: "ou_wen", name: "别人", text: from + " " + to })).toEqual({ id: 1, ok: {} });
+  expect((s.state() as any).absent).toMatchObject([{ id: "ou_wen", name: "温以宁" }]);
+  expect(await act("lv-note", { id: "ou_nobody", name: "别人", text: from + " " + to })).toMatchObject({ error: "gone" });
+  // And named for the user's own leave.
+  const set = (id: string) => act("leave-set", { text: JSON.stringify({ from, to, mark: true, rules: [{ scope: "all", people: [id] }] }) });
+  expect((await set("ou_wen2")).ask!.detail).toContain("温以宁");
+  expect(await set("ou_nobody")).toMatchObject({ error: "gone" });
+
+  down = true;
+  expect(await folk("顾")).toEqual({ items: [], in: "failed" });
+  // A phone cannot look.
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(await send({ id: 1, do: "folk", app: "lark", query: "温" })).toMatchObject({ error: "unknown" });
 });

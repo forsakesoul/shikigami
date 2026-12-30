@@ -480,6 +480,8 @@ WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is con
 
 ## Colleagues on leave
 
+When you add somebody in the Mac app, it searches as you type: first people you talked with, then the directories of Lark, DingTalk and Slack, also people you never wrote with. Two of one name show their department where the app gives it. In WeChat and Telegram it searches your contacts, in WhatsApp only chats. If nobody is found, it says where it looked.
+
 Tell any session "Karl is on leave until January 5", or write it to yourself in Lark. A week, "from Dec 30 to Jan 5" and "next week" work too. Their chat does not have to be covered. Shikigami answers with the days it noted; reply "undo" if they are wrong. If you do not say until when, it asks. Days count as calendar days, and the last one is the last day off.
 
 Until they are back:
@@ -492,6 +494,8 @@ Until they are back:
 The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
 
 ## When you are on leave yourself
+
+**Switch the mark on the row**: once a leave is set, "Messages say 'on leave · AI reply'" is a switch under it on the Dates page and the Overview. It counts at once, and beside it is how a message sent now begins. Off takes away only the words about the leave; whether messages carry the usual AI mark stays as you set it. A leave that has not begun says from which day on messages are marked, and **Start now** makes today its first day and changes nothing else.
 
 **In the Mac app**, press **Set a leave…** on the Dates page. Choose the first and the last day, who decides for you meanwhile (as usual, people for everything, a group or a project, or nobody until you are back), and whether messages carry the mark. The last step shows the whole card, and it holds once you press **Set it**. You can change or end it there. It is on that page whether or not Shikigami looks for dates in your messages. A phone shows a leave and can end it, but not set it. A leave does not switch on-call on: if no chat is covered, nobody is answered.
 

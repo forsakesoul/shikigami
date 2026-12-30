@@ -71,6 +71,7 @@ var zh = Text{
 	Tools:  toolsZh,
 	Notify: notifyZh,
 	Leaves: leaveZh,
+	Seek:   seekZh,
 	Away:   awayZh, Handover: handoverZh, Decide: decideZh, Prons: pronZh,
 	Calm: calmZh, WxNews: weChatZh, Island: islandZh,
 	Daily:  dailyZh,

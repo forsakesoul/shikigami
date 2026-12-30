@@ -524,7 +524,7 @@ func (d *Service) apply(a desk.Action) error {
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
 	case desk.HandMake, desk.HandTo, desk.HandEdit, desk.HandSend:
 		return d.hand(a)
-	case desk.SetAway, desk.NoteAbsence, desk.EndAbsence:
+	case desk.SetAway, desk.MarkAway, desk.StartAway, desk.NoteAbsence, desk.EndAbsence:
 		return d.leave(a)
 	case desk.EndAway, desk.SeenAway:
 		if s.Away == nil {
@@ -746,6 +746,52 @@ func (d *Service) Find(ctx context.Context, app desk.App, scope desk.Scope, quer
 		}
 	}
 	return p, nil
+}
+
+// colleague is somebody whom only the directory has. One has the name of a
+// contact, in another department.
+type colleague struct{ id, name, team string }
+
+func (d *Service) directory() []colleague {
+	n := map[string][3]string{"en": {"Ines Calder", "Design", "Finance"}, "ja": {"水野 澪", "デザイン部", "経理部"}, "es": {"Irene Calvo", "Diseño", "Finanzas"}}[string(d.lang)]
+	if n[0] == "" {
+		n = [3]string{"温以宁", "设计部", "财务部"}
+	}
+	out := []colleague{{"b1", n[0], n[1]}}
+	if c := d.contact("p5"); c != nil {
+		out = append(out, colleague{"b2", c.Name, n[2]})
+	}
+	return out
+}
+
+func (d *Service) Folk(ctx context.Context, app desk.App, query string) (desk.Folk, error) {
+	if err := d.wait(ctx); err != nil {
+		return desk.Folk{}, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var f desk.Folk
+	switch {
+	case d.scene == NoLark && app == desk.Lark || d.scene == Fresh:
+		return f, nil
+	case app == desk.WhatsApp:
+		f.In = "chats"
+	case app == desk.WeChat || app == desk.Telegram:
+		f.In = "contacts"
+	default:
+		f.In = "directory"
+	}
+	fits := func(name string) bool {
+		return query != "" && strings.Contains(strings.ToLower(name), strings.ToLower(query))
+	}
+	if app == desk.Lark {
+		for _, c := range d.directory() {
+			if fits(c.name) {
+				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app})
+			}
+		}
+	}
+	return f, nil
 }
 
 func (d *Service) Sessions(ctx context.Context, query string, all bool) (desk.History, error) {

@@ -80,6 +80,7 @@ var en = Text{
 	Tools:  toolsEn,
 	Notify: notifyEn,
 	Leaves: leaveEn,
+	Seek:   seekEn,
 	Away:   awayEn, Handover: handoverEn, Decide: decideEn, Prons: pronEn,
 	Calm: calmEn, WxNews: weChatEn, Island: islandEn,
 	Daily:  dailyEn,

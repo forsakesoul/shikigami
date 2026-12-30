@@ -67,6 +67,7 @@ var ja = Text{
 	Tools:  toolsJa,
 	Notify: notifyJa,
 	Leaves: leaveJa,
+	Seek:   seekJa,
 	Away:   awayJa, Handover: handoverJa, Decide: decideJa, Prons: pronJa,
 	Calm: calmJa, WxNews: weChatJa, Island: islandJa,
 	Daily:  dailyJa,

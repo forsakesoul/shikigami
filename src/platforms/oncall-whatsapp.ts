@@ -9,7 +9,7 @@ import { detectLang, type Locale } from "../i18n.ts";
 import { unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { Kept, NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
@@ -40,6 +40,7 @@ interface Chat { chat: string; name: string; at: number }
 export class WhatsappApi extends TalkApi {
   protected title = "WhatsApp";
   protected override groups = true;
+  override book: Book = "chats";
   /** The owner is the linked account. */
   constructor(private run: CliRun, /** Who is linked, read on this computer. */ private who: () => CliResult, now?: () => number, private sleep: (ms: number) => Promise<void> = Bun.sleep) { super(now); }
 
