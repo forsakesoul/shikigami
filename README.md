@@ -1,76 +1,148 @@
 <p align="center">
-  <img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars">
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars"></a>
 </p>
 
-<h1 align="center">
-  <img src="docs/assets/shikigami.png" width="48" alt=""> Shikigami · 式神
-</h1>
-
-<p align="center"><sub>Shikigami (shee-kee-GAH-mee, 式神): in Japanese folklore, a spirit that runs errands for its master.</sub></p>
-
-<p align="center"><strong>An open source AI secretary that answers your chats from your own account while you are away.</strong><br>It writes with the Claude Code or Codex you already have.</p>
-
-<h3 align="center">Lark / Feishu &nbsp;·&nbsp; WeChat &nbsp;·&nbsp; DingTalk &nbsp;·&nbsp; Slack &nbsp;·&nbsp; Telegram &nbsp;·&nbsp; WhatsApp</h3>
+<h1 align="center">Shikigami · 式神</h1>
 
 <p align="center">
-  <img src="site/assets/app.en.webp" width="720" alt="The Mac app: on call, covering 6 chats, with a list of things that wait for your Agree or Refuse">
-  <br><sub>The Mac app with made-up people and projects.</sub>
+  <strong>The open source AI secretary that answers your chats from your own account while you are away.</strong><br>
+  <sub>Say shee-kee-GAH-mee. In Japanese folklore, a shikigami (式神) is a spirit that runs errands for its master.</sub>
 </p>
 
+<p align="center">
+  <a href="https://github.com/leeguooooo/shikigami/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/shikigami?filter=v*&style=flat-square&label=release&color=2b55d3" alt="Latest release"></a>
+  <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/leeguooooo/shikigami/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-14264a?style=flat-square" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows-trial-8a94a8?style=flat-square" alt="Linux and Windows: trial">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="https://shikigami.leeguoo.com/en/">Website</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/guide.md">Guide</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/leeguooooo/shikigami/releases">Releases</a> ·
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="docs/oncall.md"><img src="https://img.shields.io/badge/Lark%20%2F%20Feishu-3370FF?style=for-the-badge" alt="Lark / Feishu"></a>
+  <a href="docs/oncall.md#wechat"><img src="https://img.shields.io/badge/WeChat-07A650?style=for-the-badge&logo=wechat&logoColor=white" alt="WeChat"></a>
+  <a href="docs/oncall.md#dingtalk"><img src="https://img.shields.io/badge/DingTalk-1677FF?style=for-the-badge" alt="DingTalk"></a>
+  <a href="docs/oncall.md#slack"><img src="https://img.shields.io/badge/Slack-4A154B?style=for-the-badge" alt="Slack"></a>
+  <a href="docs/oncall.md#telegram"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="docs/oncall.md#whatsapp"><img src="https://img.shields.io/badge/WhatsApp-128C4B?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/demo.en.gif" width="100%" alt="Illustration: Mia reports a login error in a group, Shikigami asks for the request ID from your account, stays quiet once it is solved, pauses the chat when she asks about a release, and keeps quiet after you write yourself">
+</p>
+
+Shikigami runs on your own computer and writes with the **Claude Code** or **Codex** you already have. While you are in a meeting, asleep or busy, it carries on with your chats. When you speak, it steps aside.
+
+## What it does
+
+- **Answers as you.** There is no bot to add to a group. Colleagues write to you where they always do, and drafts follow [your chat style](docs/configuration.md#chat-style).
+- **Knows when to say nothing.** When a problem has solved itself, it stays quiet.
+- **Steps aside when you speak.** It keeps quiet in that chat until five minutes after your last message. Pause the chat to keep it to yourself.
+- **Stops when it is unsure.** It pauses that chat until you look. Requests from your sessions, such as a release, wait in one list for your yes or no.
+- **Carries on with your work.** When a colleague answers in a group, the Claude Code or Codex session that asked wakes up and continues with its context.
+- **Drafts first.** A chat app that you connect starts on trial: you see drafts, and nothing is sent until you choose **Answer for real**.
+
 ## Quick start
+
+You need macOS 13 or later, and [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex), signed in.
 
 ```sh
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-Open Shikigami on your Mac, press **Start** and pick one test chat. You see drafts, and nothing is sent until you choose **Answer for real**.
+1. Open Shikigami, press **Start** and connect one chat app.
+2. Pick a test chat, ask somebody to write to you, and look at the draft.
+3. When you like what you see, choose **Answer for real**.
 
-[Linux, Windows or without Homebrew](docs/guide.md#installing-and-updating) · [Website](https://shikigami.leeguoo.com/en/) · [Guide](docs/guide.md) · [简体中文](README.zh-CN.md)
+For Linux, Windows or without Homebrew, see [installing and updating](docs/guide.md#installing-and-updating).
 
-### Chat apps
+## A look inside
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Matters in hand</strong><br>What waits for you, what is in work, who has answered<br><br><img src="site/assets/board.en.webp" alt="Overview with three matters and how far each one is"></td>
+    <td width="50%" valign="top"><strong>People</strong><br>Who is who and who does what, for better replies<br><br><img src="site/assets/people.en.webp" alt="People page: a graph of relations and the details of one person"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Daily report</strong><br>What it did for you today and how much it sent<br><br><img src="site/assets/daily.en.webp" alt="Daily report: the summary and numbers of one day"></td>
+    <td width="50%" valign="top"><strong>To-dos from mail</strong><br>Mails that need you become to-dos, in Apple Reminders too<br><br><img src="site/assets/todos.en.webp" alt="To-do page: two things found in mails"></td>
+  </tr>
+</table>
+
+<p align="center"><sub>The people and projects in the pictures are made up.</sub></p>
+
+## Chat apps
 
 One is enough, and none needs another.
 
-| | Mac | Linux | Windows | Direct chats | Groups | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| [Lark / Feishu](docs/oncall.md) | yes | trial | trial | chosen ones or all | chosen ones or all | in regular use |
-| [WeChat](docs/oncall.md#wechat) | Apple silicon only | no | no | chosen ones, or all where you have written before | chosen ones | in regular use, **your account may be penalised** |
-| [DingTalk](docs/oncall.md#dingtalk) | yes | trial | trial | chosen ones, or all where you have written before | chosen ones | trial, not yet run with a real account |
-| [Slack](docs/oncall.md#slack) | yes | trial | trial | chosen ones, or all where you have written before | chosen channels, when you are mentioned | trial, not yet run with a real workspace |
-| [Telegram](docs/oncall.md#telegram) | yes | trial | trial | chosen ones, or all where you have written before | chosen ones, when you are mentioned or replied to | trial, not yet run with a real account |
-| [WhatsApp](docs/oncall.md#whatsapp) | macOS 15 or later | trial | no | chosen ones, or all where you have talked before | chosen ones | trial, not yet run with a real account, which may be restricted |
+| | Runs on | Status |
+| --- | --- | --- |
+| [Lark / Feishu](docs/oncall.md) | Mac; Linux and Windows as a trial | ✅ In regular use |
+| [WeChat](docs/oncall.md#wechat) | Mac with Apple silicon | ✅ In regular use, **your account may be penalised** |
+| [DingTalk](docs/oncall.md#dingtalk) | Mac; Linux and Windows as a trial | 🧪 Trial |
+| [Slack](docs/oncall.md#slack) | Mac; Linux and Windows as a trial | 🧪 Trial |
+| [Telegram](docs/oncall.md#telegram) | Mac; Linux and Windows as a trial | 🧪 Trial |
+| [WhatsApp](docs/oncall.md#whatsapp) | macOS 15 or later; Linux as a trial | 🧪 Trial, your account may be restricted |
 
-Nobody has tried DingTalk, Slack or Telegram on Windows yet.
-
-Mail and Douyin are something else, not chats it answers for you. With [mail-use](https://github.com/leeguooooo/mail-use), a session wakes when the answer to a mail arrives, and mails that need something from you can become to-dos. With [chrome-use](https://github.com/leeguooooo/chrome-use), the Mac app reads new comments under your Douyin videos and drafts replies, and you send each one yourself.
-
-<p align="center">
-  <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-20375D" alt="MIT License"></a>
-  <a href="#read-this-first"><img src="https://img.shields.io/badge/status-preview-B83A30" alt="Preview"></a>
-</p>
-
-## Read this first
+The four on trial have not yet run with a real account. [Tell us how it goes](https://github.com/leeguooooo/shikigami/issues) if you try one. Which direct chats and groups each can cover is in the [on-call guide](docs/oncall.md).
 
 > [!WARNING]
-> **WeChat may penalise your account.** It reportedly announced on December 3, 2026 that automatic replies and running several WeChats count as banned tools. Shikigami does both there, so do not use a WeChat account that matters to you: [more on this](docs/oncall.md#wechat). [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp) may restrict an account too.
+> **WeChat may penalise your account.** It reportedly announced on December 3, 2026 that automatic replies and running several WeChats count as banned tools. Shikigami does both there, so do not use a WeChat account that matters to you. [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp) may restrict an account too.
 
-> [!NOTE]
-> **Developer preview.** Once a chat is answered for real, messages go out under your name. Start with one test chat, or try a [two-account drill](docs/oncall.md#rehearse-with-a-second-account).
+## How it works
 
-## What it does
+```mermaid
+flowchart LR
+  A["Chat apps<br>your own accounts"] -->|new message| B["Shikigami<br>on your computer"]
+  B -->|answer or not, and what| C["Your Claude Code<br>or Codex"]
+  C -->|draft| B
+  B -->|reply| A
+  B -->|unsure, or yours to decide| D["You"]
+  D -->|agree, change, take over| B
+```
 
-- **Answers as you.** There is no bot to add to a group. Colleagues write to you where they always do, and drafts follow [your chat style](docs/configuration.md#chat-style).
-- **Steps aside when you speak.** Write in a chat yourself and it keeps quiet there until five minutes after your last message. Pause the chat to keep it to yourself.
-- **Asks when you have to decide.** Requests from your sessions, such as a release, wait in one list for your yes or no. When it is unsure about a chat, it pauses that chat until you look.
-- **Carries on with your work.** When a colleague answers in a group, the Claude Code or Codex session that asked wakes up and continues with its context.
-- **Runs on your own computer, on your own accounts.** It reads and writes only what your own signed-in accounts can see. It brings no model of its own: replies and code are written by the AI tools you have.
+Records stay on your computer. What it answers goes to the AI you chose. Once a day at most it sends an [anonymous count](docs/guide.md#the-anonymous-count) without ids, names or anything from your chats, and not before you have seen the explanation. `shikigami stats off` turns it off. The details are under [architecture](docs/guide.md#architecture).
 
-If a teammate writes “Login is returning 500 again” at 2 a.m. and the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
+## FAQ
 
-## On call around the clock
+<details>
+<summary><strong>Will it send something I do not want?</strong></summary>
 
-One Mac that stays awake is enough, with any one chat app that you use. Choose chats in the app, or in a terminal:
+A chat app that you connect starts on trial and only shows drafts. Once it answers for real, messages go out under your name, so begin with one test chat or a [two-account drill](docs/oncall.md#rehearse-with-a-second-account). You can [pause, cancel and stop everything](docs/guide.md#controls-and-safety) at any time. This is still a developer preview.
+
+</details>
+
+<details>
+<summary><strong>Do I need an API key?</strong></summary>
+
+No. It uses the Claude Code or Codex you are signed in to, and counts towards your own plan there.
+
+</details>
+
+<details>
+<summary><strong>Does it answer while my computer is off?</strong></summary>
+
+No. It stops while the computer sleeps, is offline or has an expired login. To be covered around the clock, use one that stays awake.
+
+</details>
+
+<details>
+<summary><strong>Do I need Lark?</strong></summary>
+
+No. Any one of the six chat apps is enough, and you choose the chats in the app.
+
+</details>
+
+<details>
+<summary><strong>Can I use it from a terminal?</strong></summary>
 
 ```sh
 shikigami oncall cover Alex
@@ -78,32 +150,33 @@ shikigami oncall status
 shikigami oncall take back
 ```
 
-With Lark, sending yourself `Shikigami cover Alex` does it too. WeChat goes through [wechat-use](https://github.com/leeguooooo/wechat-use), which reads and sends on your Mac, while Shikigami decides whether to answer and what. It stops while the Mac sleeps, is offline or has an expired login. [Linux](docs/oncall.md#linux) and [Windows](docs/oncall.md#windows) have trial versions, without WeChat on Windows.
+</details>
 
 ## Documentation
 
-| | |
-| --- | --- |
-| [Guide](docs/guide.md) | The whole picture: handing over, [architecture](docs/guide.md#architecture), [Rex](docs/guide.md#better-with-rex), [installing and updating](docs/guide.md#installing-and-updating) |
-| [On call](docs/oncall.md) | Setup and limits for each chat app |
-| [Configuration](docs/configuration.md) · [Operations](docs/operations.md) | Permissions, running tasks, recovery |
-| [Controls and safety](docs/guide.md#controls-and-safety) | Pause, cancel and stop everything |
-| [Plugins](docs/plugins.md) · [Platforms](docs/platforms.md) | Extend it, or add another chat app |
-
-**Privacy.** Shikigami keeps its records on your computer. What it answers goes to the AI you chose. Once a day at most it sends an [anonymous count](docs/guide.md#the-anonymous-count) without ids, names or anything from your chats, and not before you have seen the explanation. `shikigami stats off` turns it off.
+- [Guide](docs/guide.md): handing over, [architecture](docs/guide.md#architecture), [using it with Rex](docs/guide.md#better-with-rex)
+- [On call](docs/oncall.md): setup and limits for each chat app
+- [Configuration](docs/configuration.md) · [Operations](docs/operations.md): permissions, running tasks, recovery
+- [Plugins](docs/plugins.md) · [Platforms](docs/platforms.md): extend it, or add another chat app
 
 ## Projects that go with it
 
 Each works on its own, too.
 
-- [wechat-use](https://github.com/leeguooooo/wechat-use): look something up in your WeChat history, or send one message from a script or an agent. Shikigami needs it for WeChat. The account risk above applies to it as well.
-- [mail-use](https://github.com/leeguooooo/mail-use): search, read and send mail from Gmail, QQ, 163 or any IMAP account in the terminal.
-- [chrome-use](https://github.com/leeguooooo/chrome-use): let an agent work on websites where you are already signed in.
-- [iphone-use](https://github.com/leeguooooo/iphone-use): let a session do what only the phone can, in apps without an API. Shikigami runs without it.
-- [Open Cross Session](https://github.com/leeguooooo/open-cross-session): let Claude Code and Codex sessions message and wake each other. Shikigami wakes your sessions through it.
+| | |
+| :-- | :-- |
+| **[wechat-use](https://github.com/leeguooooo/wechat-use)** | Search your WeChat history and send messages from the command line. Shikigami needs it for WeChat, and the account risk above applies to it as well |
+| **[mail-use](https://github.com/leeguooooo/mail-use)** | Search, read and send mail from Gmail, QQ, 163 or any IMAP account in the terminal |
+| **[chrome-use](https://github.com/leeguooooo/chrome-use)** | Let an agent work on websites where you are already signed in |
+| **[iphone-use](https://github.com/leeguooooo/iphone-use)** | Let a session operate a real iPhone |
+| **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)** | Let Claude Code and Codex sessions message and wake each other. Shikigami wakes your sessions through it |
 
-## Contribute
+## Contributing
 
-Read the [contributing guide](CONTRIBUTING.md) before opening an [issue](https://github.com/leeguooooo/shikigami/issues) or a pull request. Remove conversation content, account identifiers and credentials from reports.
+Found a problem or missing something? [Open an issue](https://github.com/leeguooooo/shikigami/issues/new/choose). For code, read the [contributing guide](CONTRIBUTING.md) first. Remove conversation content, account identifiers and credentials from reports.
 
-Released under the [MIT license](LICENSE). Not related to the desktop companions and the Steam app of the same name.
+If Shikigami is useful to you, a star helps others find it.
+
+## License
+
+[MIT](LICENSE). Not related to the desktop companions and the Steam app of the same name.
