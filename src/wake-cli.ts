@@ -164,6 +164,8 @@ export interface WakeCli {
   /** The platform's CLI, or null when it is not installed. */
   binary(env: NodeJS.ProcessEnv): string | null;
   runner(bin: string, env: NodeJS.ProcessEnv): CliRun;
+  /** A failed call that is no sign of the app being out of reach. */
+  excused?(r: import("./platforms/types.ts").CliResult): boolean;
   /** Seconds between rounds unless --interval says otherwise. */
   interval?: number;
   /** Keep to `interval` instead of polling faster while people are talking and slower once it is quiet. */
@@ -684,7 +686,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     const run: CliRun = async (args) => {
       const r = await call(args);
       // Which accounts there are is known without WeChat.
-      if (r.code !== 0) record.failing ??= Date.now(); else if (args[0] !== "accounts") delete record.failing;
+      if (r.code !== 0 && cli.excused?.(r)) { if (readState(env, P).outage === undefined) delete record.failing; }
+      else if (r.code !== 0) record.failing ??= Date.now(); else if (args[0] !== "accounts") delete record.failing;
       return r;
     };
     writePoller(record, env);

@@ -266,6 +266,34 @@ Pictures come from Lark (yours, your colleagues' and the groups') from the comme
 
 Only an app signed by the author of Shikigami may change anything. The signature of the program that started the command is checked again before every change. Any other program sees the state and may open a chat or go back to a [session](sessions.md), as every program of yours can. The exception is a home for trying things: when `SHIKIGAMI_HOME` and `OCS_HOME` are both set and lie outside your real ones, any build may use the switches there.
 
+### Backup
+
+While on-call runs, Shikigami makes a copy on this Mac every day, and one before each update. It keeps the last 7 daily ones and 3 from before updates. **Backup** in the settings lists them all; **Go back** returns to one after you confirm.
+
+- **Goes back to that day**: covered chats, trusted people, settings, people, who does what, what was learned, follow-ups.
+- **Stays as it is**: the daily report, memory, dates and to-dos. They come from the copy only if they are gone or broken.
+- **Everything is paused afterwards**, and the free hand is off. Have a look, then go on. A chat you switched off since stays off, and a group whose replies you asked to see first stays that way.
+- **Nothing is asked twice**: a follow-up that is still there keeps its state. One that comes back from the copy is shown to you before it is sent.
+- **You can undo it**: what is there now is copied first, and without that copy nothing is changed. It is listed as "Before going back"; the last 3 are kept.
+- **An app with another account signed in now** is not changed, only paused.
+
+The copies are in `~/.shikigami/backups`. They are not encrypted, and only your system account can read them. They hold no chat history and no sign-ins. When you use **Forget**, the old copies are deleted too and a new one is made. If the computer is lost or its disk fails, these copies are lost with it. A file you take along helps there.
+
+**One file, for a new computer.** In **Backup** choose **Save a copy**, a place, and a password of at least 8 characters. The file is encrypted. The password is kept nowhere, so without it nobody can open the file. Shikigami does not upload it; where it goes is up to you.
+
+- **In it**: what goes back with a copy, as above, and the daily report, memory, dates and to-dos. That includes names and what follow-ups say, so take care of the file and the password.
+- **Not in it**: sign-ins to chat apps and AIs, chat history, sessions, half-written drafts, the free hand.
+
+On the new computer choose **Open a file**. It is also offered when you open Shikigami for the first time. You see when it was made and confirm before anything changes. What was on this computer is copied first and then replaced as a whole, including the daily report, memory, dates and to-dos. Nothing is merged.
+
+Sign in to the chat apps again afterwards. **Stop on-call on the old computer first**: with both running, people get two answers. Shikigami cannot see how it stands there, so it asks you once before it goes on. If you sign in with another account than the one in the file, that app starts over, and nobody is answered from the wrong account.
+
+One thing does not come along whole. Connecting Lark on a new computer mostly makes a new Lark app, and Lark numbers people differently for every app. Shikigami knows you again by the chat you have with yourself, so the covered chats go back as they were. What it learned about colleagues in Lark no longer matches them and has to be learned anew.
+
+With a file made on this same computer, the daily report, memory, dates and to-dos stay as they are, as with a copy.
+
+Without the app, `shikigami backup` lists the copies and `shikigami backup back <id>` goes back to one. `shikigami backup save <file>` makes the file and `shikigami backup open <file>` goes back to it, on Linux and Windows too. Only you can do any of this, in a terminal of your own; a session cannot.
+
 ### On your phone
 
 The Mac app can let your iPhone switch on-call and answer requests. There are two ways to connect it:
@@ -652,7 +680,7 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 
 - **Cover a person** and **Cover a group** list recent chats. Every new chat asks you to confirm. Or run `shikigami wechat oncall cover <name>`, `cover group <name>` and `take back <name>`.
 - **Cover all** answers direct chats, and only where you have written before (going by the last 50 messages). Official accounts and strangers get no reply. Family and friends are included: switch off the ones that you want to answer yourself. Groups are always chosen one by one. The command is `shikigami wechat oncall cover all`.
-- While somebody is covered and that WeChat is closed, Shikigami opens it in the background, at most once in 30 minutes. If it then waits for a sign-in, you are told once: signing in is up to you. To keep WeChat closed, pause everything or switch those chats off first.
+- While somebody is covered and that WeChat is closed, Shikigami opens it in the background, at most once in 30 minutes. If it then waits for a sign-in, you are told once: signing in is up to you. To keep WeChat closed, pause everything or switch those chats off first. While wechat-use works on it, it stays closed and you are not told; it is opened when that is over, or after 30 minutes at most if that work broke off.
 - Before each reply Shikigami checks that the account and the recipient are still the same. With another account signed in, WeChat starts over on standby.
 - WeChat refuses to send while its window is in front. The reply waits, goes out once you switch to another window, and is given up after 30 minutes.
 - Pictures, voice messages, transfers and other messages that are not text wait for you. You are told, like about every chat that needs you.

@@ -41,6 +41,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Tools, s.Extras, s.Rex = tools(scene, lang), extras(scene, lang), scene != Fresh
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
+	s.Backup = backup(now)
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Sort: "auto", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
 	s.AI.Spent = spent()
 	s.Marks, s.Waiting, s.Talk = &desk.Marks{}, []desk.Wait{}, &desk.Assist{}

@@ -4,6 +4,8 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Backups, and a new computer": { zh: "备份，换电脑也能带走", ja: "バックアップと新しいパソコンへの引っ越し", es: "Copias de seguridad, y otro ordenador", ko: "백업, 그리고 새 컴퓨터로 옮기기" },
+  "WeChat on quiet nights": { zh: "微信半夜没人说话时不再误报", ja: "WeChat が静かな夜の誤報をなくしました", es: "WeChat en noches tranquilas", ko: "조용한 밤의 WeChat 오보를 없앴습니다" },
   "Each chat answered in its own way": { zh: "每个对话按自己的方式回", ja: "チャットごとに返し方を変える", es: "Cada chat, a su manera", ko: "대화마다 답하는 방식을 다르게" },
   "See what Shikigami will ask for you": { zh: "到点要帮你问的，都列出来了", ja: "時間になったら聞くことの一覧", es: "Lo que Shikigami preguntará por ti", ko: "대신 물어볼 일을 한눈에" },
   "What your AI allowance goes into": { zh: "看得到 AI 额度用在哪", ja: "AI の利用枠が何に使われたか", es: "En qué se va la cuota de tu IA", ko: "AI 사용량이 어디에 쓰였는지" },
@@ -46,6 +48,12 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Backups, and a new computer": {
+    ko: "시키가미가 자기 데이터를 매일, 그리고 업데이트 전에 자동으로 저장합니다. 설정의 백업에서 한 번 눌러 그때로 돌아갈 수 있고, 되돌릴 수도 있습니다.\n\n- 컴퓨터를 바꿀 때는 비밀번호가 있는 파일 하나로 저장하고, 새 컴퓨터에서 그 파일을 엽니다.\n- 맡은 대화, 설정, 사람, 일일 보고, 기억, 날짜, 할 일이 옮겨집니다. 로그인 정보와 채팅 앱의 대화 기록은 들어 있지 않아 다시 로그인해야 합니다.\n- 복원한 뒤에는 모두 멈춰 있고, 계속하라고 해야 답합니다.\n- Lark 동료에 대해 배운 것은 아직 옮겨지지 않습니다.\n\n매일 저장하는 것은 암호화되지 않으며 내 사용자 계정만 읽을 수 있습니다. 파일의 비밀번호는 어디에도 저장하지 않으니 잊으면 열 수 없습니다. 실제 컴퓨터 두 대 사이에서는 아직 시험하지 않았습니다.",
+  },
+  "WeChat on quiet nights": {
+    ko: "wechat-use 1.19.51에서는 아무도 말하지 않는 WeChat을 읽을 수 없는 것으로 여길 때가 있었습니다. 필요 없는 알림이 오고 메시지를 놓칠 수도 있었습니다. 이제는 기다렸다가 다시 읽습니다.\n\nwechat-use가 전용 WeChat을 업데이트하거나 시험하는 동안에는 열지 않고 기다립니다.",
+  },
   "Each chat answered in its own way": {
     ko: "- 대화의 '…' 메뉴에 답하는 방식이 세 단계로 있습니다. 신중은 모든 메시지를 먼저 보여 주고, 보내기를 눌러야 보냅니다. 보통은 지금까지와 같습니다. 잡담은 그룹에서만 고를 수 있고, 가끔 한마디씩 끼어들며 한 시간에 최대 20개까지 보냅니다.\n- AI 표시와 한 시간 최대 개수도 대화마다 정할 수 있습니다. 휴대폰에서도 됩니다.\n- 그룹에서 여러 사람이 서로 다른 것을 물으면 물은 순서대로 한 사람씩 따로 답합니다.\n- AI 표시가 없는 대화에서는 평소보다 긴 답을 보내기 전에 한 번 다시 씁니다.\n- 기다리는 메시지 아래에 어느 세션이 언제 받았고 지금 일하는 중인지 나옵니다.\n\n지어낸 대화로만 시험했습니다.",
   },

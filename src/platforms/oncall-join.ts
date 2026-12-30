@@ -4,6 +4,7 @@ import { detectLang, type Locale } from "../i18n.ts";
 import { LarkSignIn, larkSignInDeps } from "./lark/lark-signin.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import type { Joining } from "./lark/oncall-app.ts";
+import { sameUser } from "./lark/moved.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { SlackDesk } from "./oncall-slack.ts";
 import { WhatsappDesk } from "./oncall-whatsapp.ts";
@@ -31,7 +32,8 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
     ready: () => { const who = me(), plan = main.plan(); return who !== undefined && (!plan || plan.owner === who); },
     async take() {
       const plan = main.plan(), who = main.api.identity();
-      if (plan) return plan.owner === who ? undefined : "other";
+      if (plan?.owner === who) return undefined;
+      if (plan && !(await sameUser(main, who))) return "other";
       try { await main.configure(); } catch (e) { if (e instanceof Error && e.message === setup[detectLang()].notes) return "notes"; throw e; }
       return undefined;
     },
