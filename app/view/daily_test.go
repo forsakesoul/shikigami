@@ -215,7 +215,9 @@ func TestDailyQuiet(t *testing.T) {
 
 // Without the Mac the phone shows what it looked at, and says so.
 func TestDailyWithoutTheMac(t *testing.T) {
-	b := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{Forget: func() error { return nil }, Changed: func() {}})
+	r := Remote{Forget: func() error { return nil }, Changed: func() {}}
+	b := phone(t, demo.Normal, pageHome, "zh-Hans", r)
+	b.tt = ui.NewTester(func() { b.m.Phone(r) }, 390, 1400) // the projects are further down than the window of a phone
 	kept := memoryDays{}
 	b.m.Kept = kept
 	b.click("日报")
