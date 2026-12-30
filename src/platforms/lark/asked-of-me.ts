@@ -13,7 +13,7 @@ import { verdict } from "./verdict.ts";
 type Item = Question & { done?: number; /** So that a second try does not send it twice. */ key?: string };
 export type Asking = { message: string; chat: string; who: string; name: string; at: number; items: Item[]; looked?: number };
 export const askingWords: Record<Locale, { title: (who: string) => string; pick: string; drop: string; best: string; otherwise: string }> = {
-  zh: { title: (w) => "替 " + w + " 决定（选了会从你的飞书回给 TA）", pick: "选这个", drop: "不用管", best: "（对方建议）", otherwise: "不答的话：" },
+  zh: { title: (w) => "替 " + w + " 决定（选了会从你的飞书回给对方）", pick: "选这个", drop: "不用管", best: "（对方建议）", otherwise: "不答的话：" },
   en: { title: (w) => "Decide for " + w + " (your choice goes out from your Lark)", pick: "Pick", drop: "Skip", best: " (advised)", otherwise: "Without an answer: " },
   ja: { title: (w) => w + " さんの代わりに決める（選ぶと、あなたの Lark から返信します）", pick: "これにする", drop: "対応しない", best: "（おすすめ）", otherwise: "返事がない場合: " },
   es: { title: (w) => "Decide por " + w + " (tu elección sale desde tu Lark)", pick: "Elegir", drop: "Omitir", best: " (recomendado)", otherwise: "Sin respuesta: " },

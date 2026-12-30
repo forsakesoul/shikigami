@@ -196,7 +196,7 @@ var zh = Text{
 	TrustSection: "信任", TrustAll: "信任所有同事", TrustAllSub: "飞书里本公司的同事，不含外部的人",
 	TrustedList: "单独信任", NobodyTrusted: "还没有。没信任的人要你答应什么，都会先问你",
 	DelegateSection: "替你决定的人", NoDelegates: "还没有。跟会话说「这个群的事问某某」，它提出来，你在这里确认",
-	GraveToo: "高风险的也由 TA 定", GraveSub: "撤不回的事、发生产、删数据、花钱、给权限或密钥。关着时仍然问你",
+	GraveToo: "高风险的也由这个人定", GraveSub: "撤不回的事、发生产、删数据、花钱、给权限或密钥。关着时仍然问你",
 	EndIt: "撤掉", LookAt: "看一下…", NotThem: "不用",
 	ScopeName: func(scope, name string) string {
 		switch scope {
@@ -255,7 +255,7 @@ var zh = Text{
 		desk.SetAway:   {Title: fixed("就这样休假？"), Body: body("看完点「开始生效」。之后随时能改，也能提前结束。"), Yes: "开始生效"},
 		desk.HandSend:  {Title: named("把交接单发给「%s」？"), Body: body("用你的飞书私聊发出，下面是全文。发出后这里不能再改。"), Yes: "发送"},
 		desk.TodoLevel: {Title: fixed("打开后自己看新邮件？"), Body: body("每半小时看一次下面这些邮箱最近 7 天的新来信，先去掉群发的和你已经回过的，剩下的交给你选的 AI，一天最多问它 12 次。涉及密码和验证码的信，正文不交出去。\n\n要你回、要你办的记到「待办」，一天最多 10 条。陌生人的来信只列出来。装了 reminders-use 并允许以后，记下的标题、日期、发件人和邮箱会写进「提醒事项」，用 iCloud 的话会同步到你的手机。\n\n不回信，不付款，也不改邮箱里的任何东西。随时能关。"), Yes: "打开"},
-		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：聊天每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你选的 AI，涉及密码和验证码的不交。说定了的直接记下，对方改期或取消也跟着变，每一条都能撤销。没说定的不记，也不来问你。同事自己说了哪天休假的也记下，不记原因，会话那几天不找 TA，记下后告诉你一声。有钟点的写进飞书里单独的「式神」日历，第一次写的时候才建，只有你看得到；没有飞书就写进 macOS 日历。只有日期的进提醒事项。只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
+		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：聊天每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你选的 AI，涉及密码和验证码的不交。说定了的直接记下，对方改期或取消也跟着变，每一条都能撤销。没说定的不记，也不来问你。同事自己说了哪天休假的也记下，不记原因，会话那几天不去打扰，记下后告诉你一声。有钟点的写进飞书里单独的「式神」日历，第一次写的时候才建，只有你看得到；没有飞书就写进 macOS 日历。只有日期的进提醒事项。只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
 		desk.MailRound: {Title: fixed("让 AI 过一遍邮件？"), Body: body("会读下面这些邮箱最近 7 天的收件，内容交给你选的 AI 处理，结果只留在这台 Mac。涉及密码和验证码的信，正文不交出去。不发送，也不改邮箱里的任何东西。以后再点就不问了，除非多了邮箱。"), Yes: "开始"},
 		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
 			return "以后这里的新消息会叫醒下面这个会话，原来的会话不再收到。原来会话在这个群里得到的信任不会带过去。"
@@ -274,8 +274,8 @@ var zh = Text{
 		desk.Leave:         {Title: named("不再跟进「%s」？"), Body: body("你仍在群里，会话也不会关。"), Yes: "不再跟进", Danger: true},
 		desk.Trust:         {Title: named("信任「%s」？"), Body: body("对方托的事，AI 可以直接替你答应、直接做。" + stillAsks), Yes: "信任"},
 		desk.Free:          {Title: fixed("打开「放手做」？"), Body: body("所有会话，能撤回的事都直接做，不再问你，包括发生产、改测试环境、临时放开权限。每件先记下怎么撤回，9 点和 21 点汇总给你。删数据、花钱、作废正在用的密钥，还有别的撤不回的事，会话不做，也不发消息问你，写进同一份汇总，你说一声才做。能不能撤回由会话自己判断。现在等你决定的请示会退回给会话，按这个规则重来。"), Yes: "打开"},
-		desk.Appoint:       {Title: fixed("由 TA 替你决定？"), Body: body("看清下面写的是哪些人、管哪些事。"), Yes: "同意"},
-		desk.Grave:         {Title: fixed("高风险的也由 TA 定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给 TA", Danger: true},
+		desk.Appoint:       {Title: fixed("由这个人替你决定？"), Body: body("看清下面写的是哪些人、管哪些事。"), Yes: "同意"},
+		desk.Grave:         {Title: fixed("高风险的也由这个人定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给这个人", Danger: true},
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
 		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
 		desk.ForgetThing:   {Title: fixed("忘掉这件事？"), Body: body("它的来龙去脉和关联会删掉，以后也不会再整理出来。日报、聊天和会话记录都还在。这一步不能撤销。"), Yes: "忘掉", Danger: true},

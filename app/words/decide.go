@@ -7,7 +7,7 @@ type Decide struct {
 }
 
 var decideZh = Decide{
-	Sub: "你点的答复会从你的飞书回给 TA", Best: "对方建议", Write: "自己写一句", Send: "发出", Skip: "不用管",
+	Sub: "你点的答复会从你的飞书回给对方", Best: "对方建议", Write: "自己写一句", Send: "发出", Skip: "不用管",
 	Title: named("替 %s 决定"), Otherwise: named("不答的话：%s"),
 }
 
