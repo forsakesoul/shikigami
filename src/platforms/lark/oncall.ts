@@ -67,7 +67,8 @@ import { misfits } from "./meet.ts";
 import { corrected, slips, type Behind } from "./names.ts";
 import { traitsIn } from "./card.ts";
 import { countTalk } from "./talk.ts";
-import { absent, checkLeft, strands } from "./left.ts";
+import { absent, checkLeft, strands, type Absent } from "./left.ts";
+import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
@@ -1489,6 +1490,8 @@ export class Desk {
   }
   /** What a draft may know of the people it is for. */
   knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about); }
+  /** Who has left, as far as this chat may know it: a reply sends nobody to them. */
+  left(_t: Pick<Target, "chat" | "peer">): Absent[] { return absent(this.db); }
   /** What must not be written to somebody: what the user calls them only when speaking to others. */
   behind(_t: Pick<Target, "chat">, who: string): Behind | undefined { return behindOf(facts(this), traitsIn(this.db), who, now()); }
   /** A draft with only such names as the people it answers may read. */
@@ -1550,7 +1553,7 @@ export class Desk {
       (agreed || this.trusts(fresh, p.owner, chat) || commitmentHits(reply).length === 0) &&
       appropriateLanguage(fresh.find(readable)?.content || "", reply) &&
       fresh.every((x) => x.sender?.id === undefined || x.sender.id === p.owner || slips(reply, this.behind({ chat }, x.sender.id)).length === 0) &&
-      (this.app !== "lark" || strands(reply, absent(this.db), fresh.map((x) => x.sender?.id)).length === 0) &&
+      strands(reply, this.left(p.targets[chat] ?? this.rooms().find((r) => r.target.chat === chat)?.target ?? { chat }), fresh.map((x) => (x.sender?.id === undefined ? undefined : keyOf(this.app, x.sender.id)))).length === 0 &&
       (!style || passesChatCheck(reply, history, process.env, this.around(p, messages))) &&
       this.meets(p, reply, messages, fresh)
     );

@@ -13,7 +13,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
-import { appNamed, appOf, APPS, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
+import { appNamed, appOf, APPS, circleOf, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
@@ -678,6 +678,24 @@ export function dutiesBeside(desk: Desk, app: AppName, about: string, now = Date
   for (const f of list) { const line = (f.who === ME ? "owner" : f.name) + ": " + phrase(f, "en"); if ((used += line.length) <= 1500) out.push(line); }
   return pronounPrompt(desk.db, app, about) + (out.length === 0 ? "" : "Confirmed by the owner, who does what: " + JSON.stringify(out) + HOW);
 }
+/** For a draft: those who come up and are on leave or have left. */
+function notThere(off: readonly Leave[], away: readonly Absent[], writers: ReadonlySet<string>, about: string): string {
+  const resting = off.filter((l) => !writers.has(l.who)), spoken = away.filter((a) => !writers.has(a.who) && comesUp(about, a)).map((a) => a.name), here = away.filter((a) => writers.has(a.who)).map((a) => a.name);
+  return (resting.length === 0 ? "" : "Mentioned here, and on leave: " + JSON.stringify(resting.map((l) => l.name + ", until " + l.to)) + ". Send nobody to them before they are back. If somebody asks for them, say that they are on leave until then, without a reason. ") +
+    (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
+    (here.length === 0 ? "" : "Writing here, and no longer with the company: " + JSON.stringify(here) + ". Answer as the owner would; do not bring it up. ");
+}
+type Place = Pick<Target, "chat" | "peer">;
+/** May this be known in a chat of another app? About an account there, or about somebody of the same circle: work stays out of private life. */
+const fitsIn = (desk: Desk, app: AppName, t: Place) => { const circle = circleOf(desk, keyOf(app, t.peer ?? t.chat)); return (x: { who: string }): boolean => appOf(x.who) === app || circleOf(desk, x.who) === circle; };
+/** Who left, as far as a chat of another app may know it: by their account there, where they have one. Only Lark tells who left. */
+export function absentBeside(desk: Desk, app: AppName, t: Place): Absent[] {
+  const folk = persons(desk.db), there = [...leftIn(desk.db)].map(([who, g]) => [personOf(folk, who)?.accounts.find((a) => appOf(a.key) === app)?.key ?? who, g] as const);
+  return absent(desk.db, new Map(there)).filter(fitsIn(desk, app, t));
+}
+/** For a draft in another app: those who come up and are on leave or have left. writers: as that app calls them. */
+export const restingBeside = (desk: Desk, app: AppName, t: Place, writers: ReadonlySet<string>, about: string, now = Date.now()): string =>
+  notThere(namedAway(desk.db, about, now, app).filter(fitsIn(desk, app, t)), absentBeside(desk, app, t), new Set([...writers].map((w) => keyOf(app, w))), about);
 /** Background for a draft: who the other side is, then who does what. What the messages are about comes first, then the user and the writers. */
 export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.now(), about = ""): string {
   const { also } = projects(desk), rank = (f: Fact) => (f.who === ME ? 0 : writers.has(f.who) ? 1 : 2) - (f.kind === "role" ? 10 * fit(f, about, also) : 0);
@@ -697,11 +715,7 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
     if (!writers.has(who) && c.mention && c.mention.text !== PLAIN && (says(talk, c.name) || nicks.length > 0) && Object.keys(speak).length < 12) speak[c.name] = c.mention.text;
   }
   const calls = people.length > 0 && [...writers].some((w) => called(cardOf(traits, w, now), list, traits, now).call);
-  const spoken = away.filter((a) => !writers.has(a.who) && comesUp(about, a)).map((a) => a.name), here = away.filter((a) => writers.has(a.who)).map((a) => a.name);
-  const off = namedAway(desk.db, about, now).filter((l) => !writers.has(l.who));
-  return (off.length === 0 ? "" : "Mentioned here, and on leave: " + JSON.stringify(off.map((l) => l.name + ", until " + l.to)) + ". Send nobody to them before they are back. If somebody asks for them, say that they are on leave until then, without a reason. ") +
-    (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
-    (here.length === 0 ? "" : "Writing here, and no longer with the company: " + JSON.stringify(here) + ". Answer as the owner would; do not bring it up. ") +
+  return notThere(namedAway(desk.db, about, now), away, writers, about) +
     pronounPrompt(desk.db, "lark", about, writers) +
     (calls ? "Use a name in the reply only where the owner usually does: most replies need none. " : "") +
     (Object.keys(means).length === 0 ? "" : "Whom nicknames in these messages mean: " + JSON.stringify(means) + ". ") +
