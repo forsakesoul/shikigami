@@ -153,7 +153,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), , todosPage());
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage());
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
   const [said, ...rest] = moved === null ? args : ["supervise", moved];

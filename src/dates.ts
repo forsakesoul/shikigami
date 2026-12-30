@@ -533,7 +533,7 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
       mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why: said, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (well?.ok) x.read[source.name]!.failed = failed + 1; });
       return false;
     }
-    const ids = known.map((p) => p.id), left = answer.ok && answer.light && d.careful ? part.filter((m, k) => DEADLINE.test(m.text) && !got.some((f) => f.n === k + 1)) : [], , mailDays = d.mailDays?.() ?? false;
+    const ids = known.map((p) => p.id), left = answer.ok && answer.light && d.careful ? part.filter((m, k) => DEADLINE.test(m.text) && !got.some((f) => f.n === k + 1)) : [], mailDays = d.mailDays?.() ?? false;
     if (!mine((x) => {
       for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said && !(again && f.same !== null && newer(x, ids[f.same - 1], said))) take(x, f, said, ids, d.now(), d.days, mailDays); }
       // Those of the second look count as read only after it.
