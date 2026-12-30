@@ -105,7 +105,7 @@ export const zh = {
 
   connectH: "用哪个<br>就连哪个", connectP: "飞书、微信、钉钉、Slack、Telegram、WhatsApp，连上一个就能开始，没有飞书也行。代答、请示和日报都能用。微信账号有被处置的风险，连之前先看<a href='#faq'>常见问题</a>。",
   connect: [
-    ["照着窗口点", "在「设置」的「聊天软件」里连。微信打开登录就好，WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
+    ["照着窗口点", "在「设置」的「聊天软件」里连。微信要先用 Telegram 申请激活码，再装一个专用微信并登录，窗口会带着你做。WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
     ["先看草稿", "刚连上只写草稿，不发出去。看几条觉得行，再点「正式代答」。"],
     ["掉线看得见", "哪个软件掉线了，点开菜单栏图标就写着，旁边的按钮带你重新登录。"],
   ],
@@ -123,7 +123,7 @@ export const zh = {
   whereH: "能在哪儿用", whereHead: ["平台", "它能做什么", "在真实账号上试过吗"],
   where: [
     ["飞书", "代答私聊和群，接任务，有人回复时叫醒会话。谁负责什么，也从这里的聊天自动整理", "试过"],
-    ["微信", "代答你挑的聊天，有人回复时叫醒会话。要一台 Mac，第一次要申请激活码，人工审核，1 到 24 小时。用的是个人微信。据报道，微信 12 月 3 日公告把自动回复和账号多开列为外挂，这两样式神都沾，账号可能被处置。重要的号别用", "发送和整群唤醒试过。不装飞书、只用微信，还没人在真机上用过"],
+    ["微信", "代答你挑的聊天，有人回复时叫醒会话。要一台 Apple 芯片的 Mac，第一次要用 Telegram 申请激活码，人工审核，1 到 24 小时。用的是个人微信。据报道，微信 12 月 3 日公告把自动回复和账号多开列为外挂，这两样式神都沾，账号可能被处置。重要的号别用", "发送和整群唤醒试过。不装飞书、只用微信，还没人在真机上用过"],
     ["钉钉", "试用版。代答私聊和你选的群，一开始只写草稿，你点了才正式发。也接待办任务", "代答没试过。发送和收回复有用户试过"],
     ["抖音", "在 Mac App 里看新评论、拟回复，你点了才发", "读评论试过，发送没试过"],
     ["邮件", "收到回信时叫醒会话。在 Mac App 里让 AI 过一遍收件箱。把新邮件里要你办的事记成待办（试用，默认关）", "只试过读取，待办没试过"],
@@ -159,7 +159,8 @@ export const zh = {
     ["开很多会话会不会占内存？", "可以打开「收起只在等消息的会话」。Rex 里的 Claude 会话闲满一小时就先关掉，来消息再打开，接着原来的对话。这个功能刚做好，还没人连着用过一整天。"],
     ["聊天内容会发到哪里？", "式神跑在你的电脑上，没有自己的模型。写回复、写日报、学习时，内容会交给你装的 AI 工具，再由它发给它的模型服务商。"],
     ["要花钱吗？", "式神免费，MIT 开源。它用的 Claude Code、Codex 等工具要你自己有账号，费用按那边的规则算。"],
-    ["需要什么电脑？", "一台不休眠、一直联网的电脑。Mac 上功能最全，微信也只能在 Mac 上用。Linux 和 Windows 是试用版，主要用命令操作。"],
+    ["需要什么电脑？", "一台不休眠、一直联网的电脑。Mac 上功能最全，微信只能在 Apple 芯片的 Mac 上用，Intel 的不行。Linux 和 Windows 是试用版，主要用命令操作。"],
+    ["怎么停用和卸载？", "只想停一阵，点菜单栏图标里的「全部暂停」就行。要卸载，用过微信的先在 App 的「工具」页卸载 wechat-use，再把个人目录下「应用程序」里名字带 wechat-use 的专用微信拖进废纸篓，你平时用的微信不受影响。然后在终端运行 <code>shikigami oncall uninstall</code>，停掉后台的值班服务。最后运行 <code>brew uninstall --cask shikigami-app</code> 和 <code>brew uninstall --formula shikigami</code>。不是用 Homebrew 装的，就把 App 拖进废纸篓，再删掉 <code>~/.local/bin/shikigami</code>。聊天记录和设置会留在 <code>~/.shikigami</code> 和 <code>~/.ocs/lark</code>，不想要可以自己删。"],
     ["要自己升级吗？", "不用。式神和 Mac App 大约每小时查一次新版本，挑没在写稿、没在发消息的时候装上，接管的聊天不变。不想要可以关掉。"],
     ["账号会被封吗？", "有可能。据报道，微信安全中心 2026 年 12 月 3 日公告把自动回复、账号多开、模拟按键和自动化脚本列为外挂，按轻重处置账号。式神代答和它要用的专用微信都在这个范围里，重要的微信号别用。只写草稿、自己发，风险会小一些，但专用微信还在用，不等于没有风险。WhatsApp 和 Telegram 也可能限制账号：WhatsApp 不允许非官方客户端，Telegram 的条款限制 AI 使用它的数据。先从一个你能随时看着的聊天开始。"],
   ],
@@ -271,7 +272,7 @@ export const en: typeof zh = {
 
   connectH: "Connect the one<br>you use", connectP: "Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp: one is enough to begin, and it need not be Lark. Answering, decisions and the daily report work with any of them. WeChat may penalise the account: read the <a href='#faq'>questions below</a> before you connect it.",
   connect: [
-    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, open it and sign in. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
+    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, ask for an activation code in Telegram, then install a second WeChat and sign in there: a window leads you. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
     ["Drafts first", "A new connection only writes drafts and sends none. When you like what you read, let it answer for real."],
     ["You see who dropped out", "If an app is signed out, the menu bar icon says which one, with a button that signs you in again."],
   ],
@@ -289,7 +290,7 @@ export const en: typeof zh = {
   whereH: "Where it works", whereHead: ["Platform", "What it does there", "Tried on a real account?"],
   where: [
     ["Lark / Feishu", "Answers direct chats and groups, takes tasks, wakes a session on a reply. Who does what is learned from the chats here", "Yes"],
-    ["WeChat", "Answers the chats you pick, wakes a session on a reply. Needs a Mac, and at first an activation code that a person approves within 1 to 24 hours. It uses your personal account. WeChat reportedly announced on December 3 that automatic replies and running several WeChats count as banned tools. Shikigami does both, so the account may be penalised. Do not use one that matters to you", "Sending and chat-wide wakes. Nobody has used it without Lark on a real Mac yet"],
+    ["WeChat", "Answers the chats you pick, wakes a session on a reply. Needs a Mac with Apple silicon, and at first an activation code that you ask for in Telegram and a person approves within 1 to 24 hours. It uses your personal account. WeChat reportedly announced on December 3 that automatic replies and running several WeChats count as banned tools. Shikigami does both, so the account may be penalised. Do not use one that matters to you", "Sending and chat-wide wakes. Nobody has used it without Lark on a real Mac yet"],
     ["DingTalk", "Trial version. Answers direct chats and the groups you pick, at first with drafts only until you let it send. Takes todos as tasks", "Answering no. A user has tried sending and receiving replies"],
     ["Douyin", "Shows new comments in the Mac app with a drafted reply. Sends when you tap", "Reading comments yes, sending no"],
     ["Mail", "Wakes a session when an answer comes. In the Mac app, AI goes through your inbox. Notes what new mail wants from you as to-dos (trial, off by default)", "Reading only. To-dos not yet"],
@@ -325,7 +326,8 @@ export const en: typeof zh = {
     ["Do many open sessions take a lot of memory?", "You can turn on “Put away sessions that only wait”. A Claude session in Rex that was idle for an hour is closed, and opens again with the same conversation when a message comes. This is new, and nobody has had it on for a whole day yet."],
     ["Where do my messages go?", "Shikigami runs on your computer and has no model of its own. To write a reply or a report, or to learn, it hands the text to the AI tool you installed, which sends it to its model provider."],
     ["What does it cost?", "Shikigami is free and MIT licensed. Claude Code, Codex and other tools it uses need your own account, at their prices."],
-    ["Which computer do I need?", "One that stays awake and online. A Mac does the most, and WeChat works only there. Linux and Windows are trial versions, run mostly by commands."],
+    ["Which computer do I need?", "One that stays awake and online. A Mac does the most, and WeChat works only on one with Apple silicon, not on Intel. Linux and Windows are trial versions, run mostly by commands."],
+    ["How do I stop or uninstall it?", "To stop for a while, choose Pause everything under the menu bar icon. To uninstall: if you used WeChat, first uninstall wechat-use on the app's Tools page, then move the second WeChat, the one with wechat-use in its name, from the Applications folder in your home folder to the Trash. Your everyday WeChat is not affected. Next run <code>shikigami oncall uninstall</code> in Terminal, which ends the background service. Last, run <code>brew uninstall --cask shikigami-app</code> and <code>brew uninstall --formula shikigami</code>. Without Homebrew, move the app to the Trash and delete <code>~/.local/bin/shikigami</code>. Chats and settings stay in <code>~/.shikigami</code> and <code>~/.ocs/lark</code> until you delete them."],
     ["Do I have to update it?", "No. Shikigami and the Mac app look for a new version about once an hour and install it while nothing is being written or sent. The chats it covers stay the same. You can turn this off."],
     ["Can my account be restricted?", "Yes, it can. According to press reports, WeChat announced on December 3, 2026 that automatic replies, running several WeChats, simulated key presses and automation scripts count as banned tools, and that accounts are penalised by how serious it is. Shikigami's replies and the second WeChat it needs both fall under that, so do not use a WeChat account that matters to you. Having it write drafts only and sending them yourself lowers the risk, but the second WeChat still runs, so some risk stays. WhatsApp and Telegram may restrict accounts too: WhatsApp does not allow unofficial programs, and Telegram's terms limit AI on its data. Start with one chat you can keep an eye on."],
   ],

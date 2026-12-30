@@ -172,6 +172,16 @@ func ringOf(k desk.Known) int {
 	return k.Talk.Ring
 }
 
+// kindOf is the kind of relation of somebody in private life, or none.
+func kindOf(k desk.Known) string {
+	for _, x := range k.Sides {
+		if p := x.Of("relation"); x.Circle == desk.Life && p.Kind != "" {
+			return p.Kind
+		}
+	}
+	return ""
+}
+
 func teamOf(k desk.Known) string {
 	for _, x := range k.Sides {
 		if p := x.Of("team"); x.App == "lark" && p.Text != "" {
@@ -182,8 +192,9 @@ func teamOf(k desk.Known) string {
 }
 
 // teams sorts people by team, by the name of the team so that it stays where it
-// is, and those without one last.
-func teams(people []desk.Known) (out []sector) {
+// is, and those without one last. In private life the kind of relation is the
+// team.
+func teams(people []desk.Known, teamOf func(desk.Known) string) (out []sector) {
 	at := map[string]int{}
 	for _, k := range people {
 		t := teamOf(k)
@@ -219,8 +230,9 @@ func middleFirst(people []desk.Known) []desk.Known {
 
 // plot finds everybody a place. In the graph of all, private life is on the
 // left and work on the right. name is what stands on the line of a ring; note
-// keeps a place for a line of text at the bottom.
-func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool, name func(ring int) string) chart {
+// keeps a place for a line of text at the bottom; kind names the relation of
+// somebody in private life.
+func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool, name func(ring int) string, kind func(desk.Known) string) chart {
 	const top = -math.Pi / 2
 	split := circle == ""
 	var work, life, axis []desk.Known
@@ -248,12 +260,13 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 		least := min(max(.22, 225/w), .5)
 		middle = w * min(max(float32(len(life)+4)/float32(len(work)+len(life)+8), least), 1-least)
 	}
-	right, left := teams(work), []sector(nil)
-	if len(life) > 0 {
-		left = []sector{{people: life}}
+	of := teamOf
+	if circle == desk.Life {
+		of = kind
 	}
+	right, left := teams(work, of), teams(life, kind)
 	edge := float32(44)
-	if slices.ContainsFunc(right, func(x sector) bool { return x.team != "" }) {
+	if slices.ContainsFunc(slices.Concat(right, left), func(x sector) bool { return x.team != "" }) {
 		edge = 50 // the names of the teams
 	}
 	blank := func() chart {
@@ -515,7 +528,7 @@ func (c *chart) title(x sector) {
 			for _, a := range []float64{mid + off, mid - off} {
 				px, py := c.point(a, f)
 				b := box{px - half, py - 8, px + half, py + 8}
-				if b.x0 < 4 || b.y0 < 4 || b.x1 > c.w-4 || b.y1 > c.h-4 || c.split && (b.y0 < 34 && b.x1 > c.w-90 || b.x0 < c.cx+4) {
+				if b.x0 < 4 || b.y0 < 4 || b.x1 > c.w-4 || b.y1 > c.h-4 || c.split && (b.y0 < 34 && b.x1 > c.w-90 || math.Cos(mid) > 0 && b.x0 < c.cx+4 || math.Cos(mid) < 0 && (b.x1 > c.cx-4 || b.x0 < 90 && (b.y0 < 34 || b.y1 > c.h-52))) {
 					continue
 				}
 				if slices.ContainsFunc(c.taken, func(y box) bool { return b.hits(y, 3) }) || slices.ContainsFunc(c.spots, func(y spot) bool { return b.hits(y.disc(), 3) || b.hits(y.label(), 2) }) {

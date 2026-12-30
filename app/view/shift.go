@@ -204,7 +204,7 @@ func (m *Model) changeNote() {
 		case r.now.Get().Sub(d.Moving.At) < settles:
 			return note{t.Moving(to.name()), t.MovingSub}
 		}
-		if x, _ := same(to.duties(), d); x.On || slices.Contains(x.Took, d.Moving.ID) {
+		if x, _ := same(to.duties(), d); slices.Contains(x.Took, d.Moving.ID) {
 			return note{}
 		}
 		return note{t.Half, t.HalfSub}
@@ -313,6 +313,19 @@ func (m *Model) shiftOver(c change) {
 	go func() {
 		var missing []string
 		var bad error
+		if first == nil {
+			// Record how to stop the unreachable Macs before starting a second responder.
+			var stop []string
+			for _, d := range c.move {
+				stop = append(stop, shiftKey(d))
+			}
+			for _, o := range c.lost {
+				if err := m.Macs.Owe(o.ID, stop); err != nil {
+					m.post(func() { m.changing.Set(""); m.fail(err) })
+					return
+				}
+			}
+		}
 		for _, d := range c.move {
 			step := desk.ShiftStep{App: d.App, Who: d.Who}
 			if first == nil {
@@ -426,20 +439,6 @@ func (m *Model) reliefDialog() {
 				button(m.T.Cancel, nil, plain, shut).Focus()
 				button(yes, nil, primary, func() {
 					shut()
-					if c.from == nil {
-						// Whichever of those is on call when it is there again stops.
-						var stop []string
-						for _, d := range c.move {
-							stop = append(stop, shiftKey(d))
-						}
-						m.carry(func() error {
-							var err error
-							for _, o := range c.lost {
-								err = errors.Join(err, m.Macs.Owe(o.ID, stop))
-							}
-							return err
-						})
-					}
 					m.shiftOver(*c)
 				})
 			})

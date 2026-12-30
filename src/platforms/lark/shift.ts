@@ -80,6 +80,7 @@ function cover(desk: Desk, now: number): Cover {
 
 /** Stops here. `busy`: something is still going out, ask again. */
 export function give(desk: Desk, id: string, to: Mac, now: number): { busy: boolean; cover: Cover } {
+  if (!to.id.trim()) throw new NoShift("other");
   let h = handed(desk);
   if (h?.id !== id) {
     // Given before, and begun here anew since: a step that comes late must not stop it again.
@@ -173,7 +174,7 @@ export function done(desk: Desk, id: string): void {
 /** The other one did not begin, or cannot be reached and the user wants this one: it goes on where it stopped. */
 export function back(desk: Desk, id: string, now: number): boolean {
   const h = handed(desk);
-  if (h?.id !== id) return false;
+  if (h?.id !== id || h.done) return false;
   begin(desk, h.cover, now, new Map(Object.entries(h.peers)), () => {}, () => {});
   return true;
 }
@@ -186,6 +187,8 @@ export async function alone(desk: Desk, given: Reach, now: number): Promise<stri
   if (!given.all && given.targets.length === 0) throw new NoShift("nothing");
   const { known, missing } = await look(desk, { targets: given.targets, rooms: [] }, now), lost = new Set(missing.map((t) => t.chat));
   const targets = given.targets.filter((t) => !lost.has(t.chat));
+  if (covers(desk)) return [];
+  if (desk.trial()) throw new NoShift("trial");
   if (given.all || targets.length > 0) begin(desk, { all: given.all, off: given.off, targets, from: now, rooms: [], took: [] }, now, known, () => {}, () => {});
   return missing.map((t) => t.name || t.chat);
 }

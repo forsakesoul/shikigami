@@ -353,7 +353,7 @@ func (m *Model) chatRow(c desk.Chat) {
 }
 
 func (m *Model) about(c desk.Chat, do desk.Verb) func() {
-	return func() { m.Do(desk.Action{Do: do, ID: c.ID, App: c.App, Name: c.Name}) }
+	return func() { m.Do(desk.Action{Do: do, ID: c.ID, App: c.App, Name: c.Name, Scope: c.Scope}) }
 }
 
 // chatMenu is the rest of what can be set for a chat.

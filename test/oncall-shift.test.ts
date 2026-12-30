@@ -149,6 +149,13 @@ test("the answer to the last step got lost: it turns out that the second has beg
   expect(study.duty().moving).toBeDefined();
   await study.step("done", "s1");
   expect(study.duty().moving).toBeUndefined();
+  expect((await study.step("back", "s1")).ok).toEqual({ back: false });
+  expect([study.duty().on, laptop.duty().on]).toEqual([false, true]);
+});
+
+test("a missing destination cannot stop the active Mac", async () => {
+  expect(await study.step("give", "bad", { to: { id: "", name: "Unknown" } })).toMatchObject({ error: "failed" });
+  expect(study.duty().on).toBe(true);
 });
 
 test("two changes at once, one each way, never leave both on duty because of it", async () => {

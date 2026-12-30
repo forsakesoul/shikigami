@@ -286,6 +286,12 @@ func TestSaw(t *testing.T) {
 	if err := m.change(func(list []Other) []Other { return append(list, Other{ID: "a", Name: "Studio"}) }); err != nil {
 		t.Fatal(err)
 	}
+	if m.Owe("a", []string{"lark me"}) != nil || m.Owe("a", []string{"wechat me", "lark me"}) != nil || len(m.all(t)[0].Stop) != 2 {
+		t.Fatal("pending stops lost or duplicated")
+	}
+	if !errors.Is(m.Owe("missing", []string{"lark me"}), ErrUnpaired) {
+		t.Fatal("recorded stop for missing device")
+	}
 	scope := `{"all":false,"targets":[{"chat":"c"}]}`
 	m.Saw("a", map[string]json.RawMessage{"lark me": json.RawMessage(scope)})
 	if o := NewMacs(kept, h).all(t)[0]; string(o.On["lark me"]) != scope || o.Seen.IsZero() {
@@ -309,5 +315,66 @@ func TestPairedAgain(t *testing.T) {
 		laptop.Host.Close()
 		studio.Host.Close()
 		synctest.Wait()
+	})
+}
+
+type unavailableList struct{ memory }
+
+func (*unavailableList) Save([]byte) error { return errors.New("list unavailable") }
+
+func TestPairRollbackAndCapacity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		a.Store = &unavailableList{}
+		open(t, b.Host)
+		yes := make(chan struct{})
+		err := a.Pair(t.Context(), b.Host.Status().Link, func(string) {
+			synctest.Wait()
+			if err := b.Host.Answer(b.Host.Status().Asking.Key, true); err != nil {
+				t.Fatal(err)
+			}
+			close(yes)
+		}, yes)
+		synctest.Wait()
+		if err == nil || len(b.Host.Status().Phones) != 0 {
+			t.Fatal("failed save left a remote grant")
+		}
+		for range phonesMax {
+			if err := a.Host.add(Phone{Key: key.NewNode().Public().String()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		open(t, b.Host)
+		if err := a.Pair(t.Context(), b.Host.Status().Link, func(string) { t.Fatal("asked despite device limit") }, nil); err == nil {
+			t.Fatal("paired beyond limit")
+		}
+	})
+}
+
+func TestBackKeepsDeviceIdentity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		meet(t, a, b)
+		_ = reaches(t, a, a.all(t)[0].ID).Close()
+		old := a.all(t)[0]
+		second := key.NewNode().Public().String()
+		if err := a.Host.add(Phone{Key: second, Mac: true}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.back(second, "C", old.Address); err == nil || a.all(t)[0].ID != old.ID || a.all(t)[0].Key != old.Key {
+			t.Fatal("another Mac replaced an existing device")
+		}
+		changed := 0
+		a.Changed = func() { changed++ }
+		a.Saw(old.ID, map[string]json.RawMessage{"lark me": json.RawMessage("null")})
+		if changed != 1 {
+			t.Fatal("sighting did not update the view")
+		}
 	})
 }

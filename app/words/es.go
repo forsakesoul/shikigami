@@ -146,7 +146,7 @@ var es = Text{
 	ReadOnly: "Esta es una versión de prueba: solo puede mirar", ReadOnlySub: "Esta versión de prueba no lleva la firma definitiva. Muestra la guardia, pero no puede cambiarla. Para eso usa la pestaña de guardia del terminal.",
 	DemoOpen: "Datos inventados: no hay nada que abrir", CopyCommand: "Copiar el comando para retomarla",
 
-	ForYou: "Esperan tu decisión", NothingWaits: "Nada espera tu decisión", NothingWaitsSub: "Las sesiones preguntan aquí antes de publicar, borrar datos y cosas así",
+	ForYou: "Esperan tu decisión", NothingWaits: "Nada espera tu decisión", NothingWaitsSub: "Aquí se te pregunta antes de gastar dinero, borrar algo y cosas así",
 	Runs:        map[string]string{"starting": "Arrancando", "accepted": "En marcha, sin resultado aún", "completed": "Hecho", "failed": "Falló", "unknown": "No está claro si arrancó"},
 	WantsTo:     named("%s quiere hacer algo"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s quiere escribir en «%s»", who, chat) },
@@ -249,7 +249,7 @@ var es = Text{
 	NoCamera:        "No se puede usar la cámara. Pulsa «Copiar enlace» en el Mac y pégalo aquí",
 	Connecting:      "Conectando…",
 	CompareTitle:    "Compara el número",
-	CompareSub:      "Si tu Lark o el Mac muestra el mismo número, acéptalo allí. Esta página espera mientras vas a Lark.",
+	CompareSub:      "Si tu app de chat o el Mac muestra el mismo número, acéptalo allí. Esta página espera mientras lo miras.",
 	TurnedAway:      "No se permitió conectar este teléfono",
 	NoAnswer:        "No hay conexión con el Mac. Puede que el código o el enlace haya caducado: consigue otro",
 	MacSection:      "Mac vinculado",

@@ -363,6 +363,12 @@ func (m *Model) asking() {
 		if (q.Action.Do == desk.Cover || q.Action.Do == desk.CoverAll) && ui.Untrack(m.snap.Get).Trial {
 			about = m.T.First.AskTrial
 		}
+		if q.Action.Do == desk.Cover && q.Action.App == desk.WeChat {
+			if q.Action.Scope == desk.Group {
+				about += m.T.Space + m.T.First.WeChatGroup
+			}
+			about += m.T.Space + m.T.First.WeChatLimits
+		}
 		if q.Action.Do == desk.Close {
 			about = m.T.CloseWhy(q.Why, q.Detail) + m.T.Space + about
 		}
