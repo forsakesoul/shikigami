@@ -14,7 +14,8 @@ afterEach(() => { for (const [k, v] of Object.entries(kept)) if (v === undefined
 
 test("which @ is only text", () => {
   for (const [text, at] of [["@小周 收到", "@小周"], ["麻烦@小周，看下", "@小周"], ["＠Kim: done", "@Kim"], ["@所有人 开会", "@所有人"]] as const) expect(plainAt("wechat", text)).toBe(at);
-  for (const text of ["kim@example.com", "npm i @types/node", "https://example.com/@kim", "<@U0FAKEKIM1> done", "at 5 @ the office", "logo@2x.png", "123456@chatroom"]) expect(plainAt("slack", text)).toBeUndefined();
+  for (const text of ["kim@example.com", "npm i @types/node", "npm i @my-tools/pkg", "npm i @foo.bar/pkg", "https://example.com/@kim", "<@U0FAKEKIM1> done", "at 5 @ the office", "logo@2x.png", "123456@chatroom"]) expect(plainAt("slack", text)).toBeUndefined();
+  expect(plainAt("telegram", "＠kim_made_up done")).toBe("@kim_made_up");
   expect([plainAt("telegram", "@kim_made_up done"), plainAt("telegram", "@小周 done")]).toEqual([undefined, "@小周"]);
 });
 
