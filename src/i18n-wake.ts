@@ -5,6 +5,14 @@ import { cutLine, lateLine, repeatLine } from "./local-time.ts";
 import type { Locale } from "./i18n.ts";
 import type { WakeText } from "./wake-cli.ts";
 
+/** Who has a whole chat, for `status`. */
+export const wholeLine: Record<Locale, (name: string, chat: string, owner: string, state: "on" | "gone" | "deaf") => string> = {
+  zh: (name, chat, owner, state) => "「" + name + "」（" + chat + "）由会话 " + owner + " 接待，" + { on: "正在盯", gone: "但这个会话没在运行", deaf: "但现在读不到消息，没人在盯" }[state],
+  en: (name, chat, owner, state) => "“" + name + "” (" + chat + ") is looked after by " + owner + { on: ", and it is being watched", gone: ", but that session is not running", deaf: ", but nothing can be read now, so nobody is watching" }[state],
+  ja: (name, chat, owner, state) => "「" + name + "」（" + chat + "）はセッション " + owner + " が担当" + { on: "し、見守り中です", gone: "ですが、そのセッションは動いていません", deaf: "ですが、今はメッセージを読めず、誰も見ていません" }[state],
+  es: (name, chat, owner, state) => "«" + name + "» (" + chat + ") lo lleva " + owner + { on: ", y se está vigilando", gone: ", pero esa sesión no está en marcha", deaf: ", pero ahora no se puede leer nada, así que nadie lo vigila" }[state],
+};
+
 export interface WakeNames {
   /** Subcommand and state directory: "dingtalk". */
   id: string;

@@ -25,6 +25,7 @@ import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
 import { backgroundName } from "./background-name.ts";
 import { detectLang } from "./i18n.ts";
+import { wholeLine } from "./i18n-wake.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -429,8 +430,10 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
       const context = m === null ? null : claudeContext(m[1]!, env);
       if (context !== null) { contexts[owner] = context.now; contextStarts[owner] = context.start; }
     }
+    // Whole chats, with the session each has: is anybody watching there?
+    const whole = live.flatMap((w) => (w.sole === undefined ? [] : [{ chat: w.chat, name: w.sole.name ?? w.chat, owner: w.owner, state: missing.includes(w.owner) ? "gone" as const : poller === null || poller.failing !== undefined ? "deaf" as const : "on" as const }]));
     if (json) {
-      console.log(JSON.stringify({ poller, watches: live.length, autostart, ...extra.json,
+      console.log(JSON.stringify({ poller, watches: live.length, autostart, whole, ...extra.json,
         notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, unclear, contexts, contextStarts }));
       return;
     }
@@ -440,6 +443,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     if (autostart === "on" && plan !== null && typeof process.getuid === "function" && pollerService(plan, process.platform, process.getuid())?.loaded?.() === false) console.log(L.statusNotLoaded);
     // How many, and what is wrong; every single one is in `list` (#360).
     console.log(live.length === 0 ? L.none : L.statusWatches(live.length, new Set(live.map((w) => w.chat)).size));
+    for (const x of whole) console.log("shikigami " + P.id + ": " + wholeLine[detectLang()](x.name, x.chat, x.owner, x.state));
     const follows = extra.follows ?? [];
     if (follows.length > 0 && extra.followed !== undefined) console.log(extra.followed(follows.length));
     for (const f of follows) if (f.stuck || missing.includes(f.owner)) console.log(f.line);
