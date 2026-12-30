@@ -139,6 +139,8 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 To find a closed Claude Code or Codex session and carry on with it, see [Go back to a session](sessions.md).
 
+Use `shikigami oncall board trace` to [find the session and reported progress](oncall.md#what-is-in-hand) by Lark message, issue or PR.
+
 To find what was settled, with whom and in which session, see [What Shikigami remembers](memory.md).
 
 For [on-call coverage](oncall.md) on macOS or [Windows](oncall.md#windows), use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami oncall install` from a trusted Git checkout. On Windows any directory will do. Without Lark, run `shikigami oncall prepare` instead. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
