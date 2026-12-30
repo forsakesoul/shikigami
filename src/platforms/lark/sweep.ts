@@ -2,7 +2,7 @@
 // the chats with those go to the AI. One chat at a time, beside the answers, and it goes on where it stopped. Groups count too, also
 // those nobody handed over: by who talks with the user there, not by who talks most.
 import type { LarkMessage } from "./chat.ts";
-import { befriend, friend, friends, mayAsk, typedBy } from "./friends.ts";
+import { befriend, byRemark, friend, friends, mayAsk, typedBy } from "./friends.ts";
 import { groupStudied, stopGroupStudy, studyGroup, studying } from "./group-study.ts";
 import { partners, type GroupReader } from "./groups.ts";
 import type { Desk } from "./oncall.ts";
@@ -65,14 +65,14 @@ async function look(room: Room, reader: GroupReader, now: number): Promise<{ old
 }
 
 /** Everybody counted gets on the page of people. Those talked with on most days are read about. */
-function choose(main: Desk, s: Sweep, now: number): Sweep {
+function choose(main: Desk, s: Sweep, now: number, remarks?: ReadonlyMap<string, string>): Sweep {
   const no = new Set((main.db.query("select v from local where k glob 'met:wechat:*'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => m.no).map((m) => m.who));
   // Whom the user switched off one by one stays off.
   const all = Object.entries(s.people).filter(([who, p]) => !no.has(who) && !(p.chat !== undefined && s.top?.includes(who) && !friend(main, who))).sort(([, a], [, b]) => b.days.length - a.days.length || b.n - a.n || b.last - a.last), top = all.slice(0, MOST), jobs = new Map<string, Job>();
   main.db.transaction(() => {
     for (const [who, p] of all) {
       for (const [chat, r] of Object.entries(p.rooms)) metBeside(main, keyOf("wechat", chat), r.name, [{ who, name: p.name, last: p.last }]);
-      if (p.chat !== undefined) metDirect(main, { who, name: p.name, last: p.last }, keyOf("wechat", p.chat));
+      if (p.chat !== undefined) { metDirect(main, { who, name: p.name, last: p.last }, keyOf("wechat", p.chat)); byRemark(main, who, p.name, remarks?.get(p.chat), now); }
     }
     for (const [who, p] of top) {
       if (p.chat !== undefined) { befriend(main, { key: who, chat: p.chat, name: p.name, auto: true, days: p.days, ...(p.cut === undefined ? {} : { cut: p.cut }) }, true, now); continue; }
@@ -107,7 +107,11 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
   }
   if (was.left) {
     const [room, ...rest] = was.left;
-    if (!room) { const s = still(); if (s) main.set("sweep", choose(main, s, now)); return; }
+    if (!room) {
+      const remarks = await reader.remarks?.(Object.values(was.people).flatMap((p) => p.chat ?? [])).catch(() => undefined), s = still();
+      if (s) main.set("sweep", choose(main, s, now, remarks));
+      return;
+    }
     try { if (reader.ready && !(await reader.ready(now - BACK))) return; } catch { return put({ wait: now + 10 * 60_000 }); }
     let got: Awaited<ReturnType<typeof look>>;
     try { got = await look(room, reader, now); }

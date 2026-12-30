@@ -67,7 +67,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
 		of(2, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
 		of(2, 30, at("wechat", "wechat:p6", n["c6"], said("relation", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
-		of(2, 44, at("wechat", "wechat:o8", n["o8"], said("relation", w["friend"]))),
+		of(2, 44, at("wechat", "wechat:o8", n["o8"], desk.Part{What: "relation", Text: w["friend"], By: "read", Kind: "friend", Why: desk.Why{Days: []string{now.AddDate(0, 0, -44).Format(time.DateOnly)}, Signs: []string{"hobby", "daily"}}})),
 		of(2, 26, at("douyin", "douyin:v1", n["v1"], said("about", w["old"]))),
 		met(of(3, 50, at("lark", "p7", n["p7"], said("title", w["pm"]), said("team", w["t2"]), boss("p2", n["c4"]))), 0),
 		met(of(3, 60, at("lark", "o1", n["o1"], read("title", w["qa"]), read("team", w["t1"]))), 3),
