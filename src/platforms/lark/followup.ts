@@ -24,6 +24,7 @@ import { sayState, stateOf, type State } from "./free.ts";
 import { addressOf } from "./reopen.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
+import { later } from "../wechat/hold.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
@@ -471,7 +472,7 @@ export async function followups(main: Desk, desk: Desk = main, at = Date.now()):
       }
     } catch (error) {
       // Changed by the user, or the chat could not be read: the next look sees. A chat that stays out of reach does not hold it up for good.
-      if (error instanceof Changed || f.state !== "waiting") continue;
+      if (error instanceof Changed || later(error) || f.state !== "waiting") continue;
       try { if (f.then !== undefined) { if (at >= f.then) nextRound(desk, f); } else if (at - f.sent!.at > WATCH) settle(main, desk, f, "quiet", at); } catch { /* changed */ }
     }
   }

@@ -100,6 +100,7 @@ import { canWait, deaf, handedTo, hangs, holder, updateState, readState, type Te
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { People } from "./people-view.ts";
 import { selfNote } from "./self-note.ts";
+import { later } from "../wechat/hold.ts";
 import { readSent } from "./sent-log.ts";
 import { adopt, unnamed } from "./moved.ts";
 
@@ -2178,7 +2179,7 @@ export class Desk {
         } catch (e) {
           if (p.epoch === this.plan().epoch) {
             failure = report(e);
-            this.event(t.chat, failure);
+            if (!later(e)) this.event(t.chat, failure);
           }
         }
       }

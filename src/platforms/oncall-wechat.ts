@@ -39,6 +39,7 @@ import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
+import { later, maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
@@ -54,7 +55,7 @@ const TRIES = 3;
 const BUSY = /receive_unavailable/;
 const BUSY_MS = 60_000;
 /** The error code wechat-use names, such as receive_unavailable. */
-const codeOf = (text: string) => /\bWXS-[A-Z]+(?:-[A-Z]+)*\b/.exec(text)?.[0] ?? /(?:错误码|详情|error)[：:]\s*([a-z]+(?:_[a-z]+)+)/.exec(text)?.[1] ?? /\b(wechat_in_foreground|receive_unavailable|dispatch_unavailable)\b/.exec(text)?.[1];
+const codeOf = (text: string) => /\bWXS-[A-Z]+(?:-[A-Z]+)*\b/.exec(text)?.[0] ?? /(?:错误码|详情|error)[：:]\s*([a-z]+(?:_[a-z]+)+)/.exec(text)?.[1] ?? /\b(wechat_in_foreground|wechat_ui_timeout|wechat_progress_unconfirmed|receive_unavailable|dispatch_unavailable)\b/.exec(text)?.[1];
 /**
  * wechat-use cannot tell whose WeChat this is: it is closed, or open and not signed in. The exit code does not say so,
  * a wrong option ends with 2 as well.
@@ -62,9 +63,10 @@ const codeOf = (text: string) => /\bWXS-[A-Z]+(?:-[A-Z]+)*\b/.exec(text)?.[0] ??
 const CLOSED = /\bWXS-TARGET-OFFLINE\b|live account identity unavailable|(?:专用|独立)微信[^，。\n]{0,12}(?:未启动|未运行|没有运行)|\b(?:wechat_not_running|managed_wechat_unavailable)\b/;
 /** Why wechat-use gave up, for people: in the language of whoever reads it. */
 export class WechatTrouble extends Error {
-  constructor(readonly text: (l: Locale) => string, readonly closed = false, readonly named?: Told) { super(text(detectLang())); }
+  constructor(readonly text: (l: Locale) => string, readonly closed = false, readonly named?: Told, /** Says nothing about the chat (wechat/hold.ts). */ readonly later = false) { super(text(detectLang())); }
 }
-const closed = () => new WechatTrouble((l) => setup[l].wechat, true);
+const closed = () => (maintenance() ? held() : new WechatTrouble((l) => setup[l].wechat, true));
+const held = () => new WechatTrouble((l) => setup[l].wechatHeld, true, undefined, true);
 /** After opening WeChat, leave it alone this long: it may be starting, or the user has quit it again. */
 const REOPEN_MS = 30 * 60_000;
 /** WeChat may sign in by itself after it starts; only then is it worth calling the user. */
@@ -128,11 +130,11 @@ export class WechatApi implements DeskApi {
     const r = json(await this.run(["setup", "--json"])), service = r.ok && isObject(r.value) ? r.value.service : undefined;
     return isObject(service) && typeof service.wechat_running === "boolean" ? service.wechat_running : undefined;
   }
-  /** Opens that WeChat, never the user's main one. */
+  /** Opens that WeChat, never the user's main one, and not while wechat-use keeps it closed. */
   async open(front = false): Promise<boolean> {
     const r = json(await this.run(["clone", "status", "--json"])), managed = r.ok && isObject(r.value) ? r.value.managed : undefined;
     const app = isObject(managed) ? managed.app_path : undefined;
-    return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && this.launch(app, front);
+    return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && !maintenance() && this.launch(app, front);
   }
 
   /** The account messages would go out from. `accounts` cannot tell: it also lists those signed in here before. */
@@ -148,7 +150,8 @@ export class WechatApi implements DeskApi {
       r = json(await this.run([...args, "--json", "--no-images"]));
     }
     if (!r.ok && CLOSED.test(r.error.message)) throw closed();
-    if (!r.ok) throw Error("WeChat " + args[0] + " failed (" + (codeOf(r.error.message) ?? (r.error.type === "timeout" ? "timeout" : "exit " + r.error.exit)) + ")");
+    if (!r.ok && maintenance()) throw held();
+    if (!r.ok) throw Object.assign(Error("WeChat " + args[0] + " failed (" + (codeOf(r.error.message) ?? (r.error.type === "timeout" ? "timeout" : "exit " + r.error.exit)) + ")"), { later: STALLED.test(r.error.message) });
     const rows = Array.isArray(r.value) ? r.value : isObject(r.value) ? r.value.rows : undefined;
     if (!Array.isArray(rows)) throw Error("Invalid WeChat response");
     // Another account shows other chats. So the first thing in a round that differs from the last time is only used
@@ -383,6 +386,7 @@ export class WechatApi implements DeskApi {
         if (!(await this.talked(s))) continue;
         this.failed.delete(s.chat);
       } catch (error) {
+        if (later(error)) throw error; // it is not this chat: none of them may be passed over
         // Try again next round, so that no message is lost; one chat that never opens must not stop the others.
         const n = (this.failed.get(s.chat) ?? 0) + 1;
         this.failed.set(s.chat, n);
@@ -543,7 +547,8 @@ export class WechatDesk extends Desk {
     if (!p || (!p.allSince && Object.keys(p.targets).length === 0)) return undefined;
     const running = await this.api.running();
     if (running === false) {
-      if (Date.now() - (this.get<number>("opened") ?? 0) < REOPEN_MS) return undefined;
+      if (!this.get("held") && Date.now() - (this.get<number>("opened") ?? 0) < REOPEN_MS) return undefined;
+      this.set("held", null);
       this.set("opened", Date.now());
       return (await this.api.open()) ? setup[lang].wechatOpening : undefined;
     }
@@ -586,17 +591,26 @@ export class WechatDesk extends Desk {
       this.set("error", null);
       this.set("failing", null);
       this.set("asked-login", null);
+      this.set("held", null);
     } catch (e) {
       this.account = undefined;
       let text = reasonOf(e, localeOf(main.get("locale")));
-      // A short gap in reading is not an outage: only say so when it lasts. Counted from the first failed round, as
-      // lastPoll also moves on when only some chats could be read.
-      const since = this.get<number>("failing") ?? Date.now();
-      this.set("failing", since);
-      if (e instanceof WechatTrouble && e.closed) text = (await this.revive(main, since).catch(() => undefined)) ?? text;
-      if (!BUSY.test(text) || Date.now() - since > BUSY_MS) this.set("error", text);
-      const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
-      if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
+      if (maintenance()) {
+        // It is opened as soon as that is over, and the time until then is nobody's fault.
+        this.set("held", true);
+        this.set("failing", null);
+        this.set("error", setup[localeOf(main.get("locale"))].wechatHeld);
+      } else if (UNCONFIRMED.test(text)) this.set("lastPoll", Date.now()); // quiet, as far as anybody can tell: read again next round
+      else {
+        // A short gap in reading is not an outage: only say so when it lasts. Counted from the first failed round, as
+        // lastPoll also moves on when only some chats could be read.
+        const since = this.get<number>("failing") ?? Date.now();
+        this.set("failing", since);
+        if (e instanceof WechatTrouble && e.closed) text = (await this.revive(main, since).catch(() => undefined)) ?? text;
+        if (!BUSY.test(text) || Date.now() - since > BUSY_MS) this.set("error", text);
+        const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
+        if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
+      }
     }
     this.observe(!this.get("error"));
     for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
