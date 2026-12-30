@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Asker } from "../src/confined.ts";
 import { cmdFront, type Terminal } from "../src/front/cli.ts";
 import { CAP, FrontDesk, frontDir, GROUP, PERSON } from "../src/front/desk.ts";
-import { fit, frontDrafts, frontPrompt } from "../src/front/draft.ts";
+import { earlier, fit, frontDrafts, frontPrompt } from "../src/front/draft.ts";
 import { caseRound, clean, hub, note, opensItself, problemOf, publish, quoted, webOf, type Hub } from "../src/front/cases.ts";
 import { delicate } from "../src/front/delicate.ts";
 import { Library, materials, searchWords } from "../src/front/library.ts";
@@ -571,4 +571,31 @@ test("publishing, publishing by itself and who repairs are for the user in a ter
   spies.push(spyOn(console, "log").mockImplementation(() => {}), spyOn(console, "error").mockImplementation(() => {}));
   await cmdFront({ positional: ["report", "1"], flags: new Map() }, "en", f.d, { ...agent, own: true }, f.tg.fetchImpl, g.h);
   expect(g.wrote).toHaveLength(1);
+});
+
+test("a draft knows the talk with this person, how their reports stand and what the user answered to the same question here; nothing of others", async () => {
+  const f = setup();
+  await f.connect();
+  f.d.change((s) => { s.groups.push({ id: "other", name: "Elsewhere", seen: 0, on: true }); });
+  let n = 0;
+  const past = (who: string, text: string, reply: string, more: object = {}) => f.d.change((s) => { const id = "p" + ++n; s.items.push({ id, group: String(G), who, name: "Person" + who, at: f.clock.at - 60 * MIN + n, state: "sent", before: [], lines: [{ id, at: f.clock.at, text }], said: { id: "s" + id, text: reply, at: f.clock.at }, ...more }); });
+  past("1", "it crashes, I have version 2.1 on Linux", "Does it happen with every file?");
+  past("2", "how do I export the timeline as a PDF file PRIVATE_QUESTION https://stranger.invalid", "File, Export, PDF.");
+  past("2", "how do I export the timeline as a PDF, mail otto@example.com", "Sent to otto@example.com.");
+  past("2", "how do I export the timeline as a PDF, I want my refund", "Your refund is on its way.");
+  past("3", "how do I export the timeline as a PDF quickly", "AUTOMATIC", { auto: true });
+  past("2", "how do I export the timeline as a PDF there", "ELSEWHERE", { group: "other" });
+  past("2", "what about dark mode", "UNRELATED");
+  const report = (who: string, state: string, more: object = {}) => f.d.change((s) => { s.cases.push({ id: who + state, group: String(G), to: "1", who, name: "x", at: f.clock.at, lang: "en", repo: "example/otter", title: "Report " + who + state, text: "", state, ...more } as never); });
+  report("1", "fixed", { number: 12, tag: "v2.2" }); report("1", "draft"); report("2", "open", { number: 13 });
+  f.say(1, "@otter_desk_bot still crashes. And how can I export the timeline to PDF?");
+  await f.look();
+  const { asked, ask } = writes("File, Export, PDF.");
+  await f.drafts(ask);
+  const prompt = asked[0]!;
+  for (const x of ["version 2.1 on Linux", "every file?", "File, Export, PDF.", "Fixed in v2.2", "issues/12"]) expect(prompt).toContain(x);
+  for (const x of ["PRIVATE_QUESTION", "stranger.invalid", "otto@", "refund is on", "AUTOMATIC", "ELSEWHERE", "UNRELATED", "Report 1draft", "Report 2open", "Person2"]) expect(prompt).not.toContain(x);
+  // What rests on an earlier answer waits for the user, and nothing of this is kept with the question.
+  const i = f.d.state().items.at(-1)!;
+  expect([i.state, i.draft, i.before]).toEqual(["open", "File, Export, PDF.", []]);
 });
