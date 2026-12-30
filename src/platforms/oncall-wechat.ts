@@ -161,6 +161,8 @@ export class WechatApi implements DeskApi {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
     return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type })));
   }
+  /** How many are in a group. */
+  async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */
@@ -362,7 +364,8 @@ export class WechatDesk extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
+      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
+        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
     }, () => this.api.times());
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
