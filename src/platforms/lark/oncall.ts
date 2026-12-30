@@ -4,6 +4,7 @@ import { APPS, CHAT_APPS, detectLang, localeOf, type ChatApp } from "../../i18n.
 import { keepCurrent } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
+import { rexArrived } from "./rex-later.ts";
 import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
@@ -2046,7 +2047,7 @@ export class Desk {
     this.set("started", now());
     this.event("", "online");
     clear(this, UNINSTALLED);
-    const bar = watchBar(this), changed = watchProgram();
+    const bar = watchBar(this), changed = watchProgram(), arrived = rexArrived(this);
     let cut = 0;
     const monitor = async () => {
       while (!this.stopping) {
@@ -2065,6 +2066,7 @@ export class Desk {
         if (how === "replaced") followProgram();
         else if (how === "gone") await packUp(this);
         bar();
+        if (await arrived()) { void this.shutDown(); return; } // launchd starts it again, now in Rex
         const good = !this.isDeaf() &&
           !this.get("commandError") &&
           !this.get("error") &&
