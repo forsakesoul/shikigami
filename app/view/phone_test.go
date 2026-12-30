@@ -102,6 +102,7 @@ func TestPhoneSwitches(t *testing.T) {
 		t.Fatalf("%d requests left", n)
 	}
 	b.click("对话")
+	b.click("全部")
 	b.click("接管 林知夏")
 	if b.state("c1") != desk.Held {
 		t.Fatal(b.state("c1"))

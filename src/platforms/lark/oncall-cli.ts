@@ -60,6 +60,7 @@ import { followFront, frontPage } from "../oncall-front.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
+import { followWaiting } from "../waiting.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { memoryPage, recallCommand } from "../oncall-memory.ts";
@@ -170,6 +171,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     followFront(desk);
     void followMail(desk);
     void followDates(desk);
+    void followWaiting(desk);
     void followTodos(desk);
     void followDaily(desk);
     void followHandover(desk, asking());

@@ -96,13 +96,34 @@ func typed(ctx context.Context, query string) bool {
 
 // chats is one list to find a chat in and switch it on or off.
 func (m *Model) chats() {
-	t, scope := m.T, ui.NewSignal(0)
-	column(t.Chats, func() { ui.Segmented(scope, t.AllTab, t.PersonTab, t.GroupTab).Label(t.Chats) })
-	sheet(func() { m.finder(scope) })
+	t := m.T
+	ui.DynamicOn(func() bool { return m.snap.Get().Waiting != nil }, func(tells bool) {
+		tab, labels, first := m.chatTab, []string{t.Waits.Tab, t.AllTab, t.PersonTab, t.GroupTab}, 1
+		if !tells {
+			tab, labels, first = ui.NewSignal(0), labels[1:], 0
+		}
+		lists := func() { ui.Segmented(tab, labels...).Label(t.Chats) }
+		if onPhone { // no room beside the title
+			column(t.Chats, nil)
+			ui.Row().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(lists)
+		} else {
+			column(t.Chats, lists)
+		}
+		// The finder asks every app as soon as it shows.
+		ui.DynamicOn(func() bool { return tab.Get() < first }, func(waits bool) {
+			sheet(func() {
+				if waits {
+					m.whoWaits()
+				} else {
+					m.finder(func() int { return max(0, tab.Get()-first) })
+				}
+			})
+		})
+	})
 }
 
 // finder is the list itself, of all, of people or of groups.
-func (m *Model) finder(scope *ui.Signal[int]) {
+func (m *Model) finder(scope func() int) {
 	t := m.T
 	query := ui.NewSignal("")
 	found, searching := ui.NewSignalFunc([]desk.Chat(nil), nil), ui.NewSignal(0)
@@ -113,7 +134,7 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 		return slices.ContainsFunc(found.Get(), func(f desk.Chat) bool { return f.ID == c.ID && f.Match != "" && f.Query == q })
 	}
 	fits := func(c desk.Chat) bool {
-		return (matches(c.Name, query.Get()) || other(c)) && (scope.Get() == 0 || (scope.Get() == 1) == (c.Scope == desk.Person))
+		return (matches(c.Name, query.Get()) || other(c)) && (scope() == 0 || (scope() == 1) == (c.Scope == desk.Person))
 	}
 	mine := func() []desk.Chat {
 		out := slices.DeleteFunc(slices.Clone(m.snap.Get().Chats), func(c desk.Chat) bool { return !fits(c) })
@@ -169,7 +190,7 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 	// Only Lark says that there is no chat yet.
 	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
 	never := func() []desk.Found {
-		if scope.Get() == 2 {
+		if scope() == 2 {
 			return nil
 		}
 		return slices.DeleteFunc(slices.Clone(seen.Get().found), func(p desk.Found) bool { return !p.Never })

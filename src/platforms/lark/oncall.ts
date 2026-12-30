@@ -50,6 +50,7 @@ import {
 import { commitmentHits } from "./commitment.ts";
 import { leaveView, welcome } from "./leave-back.ts";
 import { askingView, noteAsking } from "./asked-of-me.ts";
+import { hear, heardIn } from "../waiting.ts";
 import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { stalls } from "./holding.ts";
 import { unmark } from "./mark.ts";
@@ -315,6 +316,7 @@ export class Desk {
       "pragma busy_timeout=4000;create table if not exists local(k text primary key,v text);create table if not exists events(at integer,chat text,state text,run text);create table if not exists health(minute integer primary key,good integer)",
     );
     this.trials = new Trials(this.db);
+    api.heard = (rows) => hear(this, rows);
     if (!this.get("shut-known")) this.db.transaction(() => {
       const p = this.plan() as Plan | undefined;
       // "Pause everything" noted its groups like a button did, and ends by itself.
@@ -1043,6 +1045,7 @@ export class Desk {
     // written meanwhile is in there, so that reading is also the last check before sending.
     if (this.api.slow && r.run && r.status === "drafting" && now() <= (r.until || 0) && this.pending(r.run)) return;
     const { messages, has_more } = await this.api.read(r.target);
+    hear(this, heardIn(t, messages, p.owner));
     if (t.scope === "person" && this.app === "lark" && !this.trial()) await noteAsking(this, { chat: t.chat, name: t.name }, messages, now()).catch(() => {});
     const assignment = t.assignment;
     if (

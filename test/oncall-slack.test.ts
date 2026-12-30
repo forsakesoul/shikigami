@@ -20,6 +20,7 @@ import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/o
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
 import { ANN, APP_TOKEN, BOB, BOT, BOT_TOKEN, DM, DM2, DM3, FakeSlack, GENERAL, ME, OWN, TEAM, USER_TOKEN, WIDE } from "./slack-server.ts";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -626,4 +627,20 @@ test("for dates, a chat that Slack rationed away is read the next time, and what
   later(11 * 60_000);
   const next = (await source.read(Date.now() - 60_000, stop, []))!;
   expect(next.map((m) => [m.text, m.where, m.late])).toEqual([["The report is due on Monday", "Bob", true]]);
+});
+
+const waiting = () => waitingView([desk], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+const glance = async () => { main.api.glance = async () => {}; main.others = [desk]; setSystemTime(Date.now() + 6 * 60_000); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+
+test("who waits is seen in what Slack says of each direct chat, and no chat is opened", async () => {
+  expect(await connect()).toMatchObject({ ok: true });
+  desk.ready();
+  slack.add("Is login back?");
+  await glance();
+  expect(waiting()).toEqual([["Ann", "Is login back?"]]);
+  expect(slack.of("conversations.history")).toEqual([]);
+  later(1000);
+  slack.add("yes", ME);
+  await glance();
+  expect(waiting()).toEqual([]);
 });

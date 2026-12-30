@@ -13,6 +13,7 @@ import { learnTelegramAccount, operate, telegramAccount, telegramLogout, telegra
 import { telegramSetup } from "../src/platforms/telegram/setup.ts";
 import { ANY } from "../src/wake-cli.ts";
 import { ANN, BOB, BOT, CODES, FakeTelegram, GROUP, ME, NEWS, SMALL } from "./telegram-fake.ts";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -317,4 +318,22 @@ test("updates only ring: a chat with news is read at once, a quiet one once a mi
   await ears.stop();
   expect(closed).toBe(2);
   expect([chatOf({ className: "UpdateShortChatMessage", chatId: id("700000005") }), chatOf({ className: "UpdateUserStatus", userId: id(ANN) }), chatOf(null)]).toEqual([SMALL, undefined, undefined]);
+});
+
+const waiting = () => waitingView([desk], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+const glance = async () => { main.api.glance = async () => {}; main.others = [desk]; setSystemTime(Date.now() + 6 * 60_000); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+
+test("who waits is read from the list of chats alone, also where nobody is covered", async () => {
+  signIn(); desk.ready();
+  tele.add("Is login back?");
+  tele.add("so far so good", BOB); tele.add("fine", ME, BOB);
+  tele.add("@me?", ANN, GROUP, { named: true });
+  await glance();
+  expect(tele.calls.map((c) => c[0])).toEqual(["dialogs"]);
+  expect(waiting()).toEqual([["Ann", "Is login back?"]]);
+  later(1000);
+  tele.add("yes", ME);
+  await glance();
+  expect(waiting()).toEqual([]);
+  expect(tele.given.map((x) => x.chat)).not.toContain(CODES);
 });

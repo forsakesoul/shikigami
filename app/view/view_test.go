@@ -25,6 +25,7 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
 	b.m.page.Set(page)
+	b.m.chatTab.Set(1) // all chats
 	b.tt = ui.NewTester(b.m.Main, 1080, 2000)
 	b.m.Start()
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })

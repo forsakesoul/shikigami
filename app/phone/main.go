@@ -71,6 +71,7 @@ func main() {
 	m.Demo = made != ""
 	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
 		m.Kept = &keep.Days{Path: filepath.Join(dir, "days"), Key: keep.Secret("days")}
+		m.KeptWaits = &keep.Waits{Path: filepath.Join(dir, "waits"), Key: keep.Secret("waits")}
 	}
 	m.AppVersion = mygo.App.Version()
 	m.Language.Set(mygo.App.ChosenLocale())
