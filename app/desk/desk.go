@@ -231,6 +231,7 @@ type Halted struct {
 
 // Pending is something that is not finished: who has it and whom it waits for.
 type Pending struct {
+	Progress string // optional localized report, without message or repository identifiers
 	// ID is empty for one that is only seen, such as a message without an
 	// answer. It goes away by itself.
 	ID, What string

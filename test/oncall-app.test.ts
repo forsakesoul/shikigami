@@ -928,3 +928,11 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
 });
+
+test("the board shows reported progress without sending message ids, references or event logs to the app", async () => {
+  put(desk, undefined, { what: "check", chat: "oc_sample", message: "om_sample", pr: "demo/private#9", event: "ci:passed" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const state = JSON.stringify((s.state() as { board?: unknown }).board);
+  expect(state).toContain("CI");
+  expect(state).not.toMatch(/om_sample|demo\/private|events/);
+});
