@@ -27,8 +27,19 @@ func (m *Model) meet() {
 				ui.Text(t.MeetSub).Style(small)
 			})
 			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-				ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) { button(t.MeetFrom(t.Apps[string(a)]), nil, plain, m.toLearning) })
-				button(t.ReadAll, nil, primary, func() { m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }).Disabled(m.locked)
+				// Only Lark is read without naming anybody.
+				ui.DynamicOn(m.noLark, func(none bool) {
+					ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) {
+						k := plain
+						if l := ui.Untrack(m.learnApps); none && l[0] == a {
+							k = primary
+						}
+						button(t.MeetFrom(t.Apps[string(a)]), nil, k, m.toLearning)
+					})
+					if !none {
+						button(t.ReadAll, nil, primary, func() { m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }).Disabled(m.locked)
+					}
+				})
 			})
 		})
 	})

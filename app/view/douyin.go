@@ -2,6 +2,7 @@ package view
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -27,6 +28,50 @@ func (m *Model) site() desk.Site {
 func (m *Model) showsSite() bool {
 	x := m.snap.Get().Douyin
 	return x != nil && (len(x.Accounts) > 0 || x.Adding != nil || m.page.Get() == pageDouyin)
+}
+
+// siteRow stands below the chat apps, where an account is added.
+func (m *Model) siteRow() {
+	t := m.T.Douyin
+	// It cannot be set up on a phone.
+	ui.Show(func() bool {
+		x := m.snap.Get().Douyin
+		return x != nil && !m.afar() && (t.Offer || len(x.Accounts) > 0)
+	}, func() {
+		line()
+		ui.Row().Style(row, s.Gap(12)).Children(func() {
+			ui.DynamicOn(func() bool { return len(m.site().Accounts) > 0 }, func(on bool) {
+				if on {
+					glyph(icons.Check, toneGood, 32)
+				} else {
+					glyph(icons.Plus, toneQuiet, 32)
+				}
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.Text(t.Name).Style(strong)
+				ui.Text(m.siteCovers).Style(small)
+			})
+			button(t.See, nil, plain, func() { m.Go(pageDouyin) }).Label(t.See + " " + t.Name)
+		})
+	})
+}
+
+// siteCovers is what is looked after there.
+func (m *Model) siteCovers() string {
+	on, open := 0, 0
+	for _, a := range m.site().Accounts {
+		open += a.Open
+		if a.On && !a.Stopped {
+			on++
+		}
+	}
+	return m.T.Douyin.Covers(on, open)
+}
+
+// fans tells that there is a circle of them: an account on Douyin, or somebody
+// put there by hand.
+func (m *Model) fans() bool {
+	return len(m.site().Accounts) > 0 || slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Fans) })
 }
 
 func (m *Model) press(v desk.Verb, id, name string) func() {

@@ -35,7 +35,6 @@ import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, s
 import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { summary as boardSummary } from "./board-progress.ts";
 import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
@@ -717,6 +716,11 @@ export class AppSession {
   }
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  /** Something was installed. The first AI is looked at, so that the user can sign in to it. */
+  extrasChanged(): void {
+    if (this.ais?.length === 0 && (this.deps.extras?.view(this.lang()).items as { id: string; state: string }[] | undefined)?.some((x) => (x.id === "codex" || x.id === "claude") && x.state === "here")) this.lookAtAis();
+    this.changed();
+  }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
   private voices?: { at: number; key: string; found: Pick<Candidate, "id" | "name" | "path">[] };
   private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
@@ -1289,7 +1293,7 @@ export class AppSession {
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
-    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, ...(x.progress ? { progress: boardSummary(x.progress, this.locale ?? localeOf(this.desk.get("locale"))) } : {}), session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
+    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
   shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }
@@ -1532,7 +1536,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   };
   s.changed = push;
   if (box) box.changed = push;
-  if (extras) extras.changed = push;
+  if (extras) extras.changed = () => s.extrasChanged();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line.trim() === "") return;

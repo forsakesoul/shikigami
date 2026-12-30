@@ -451,21 +451,6 @@ shikigami oncall board done 0b1e
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
 
-**Trace a message.** Replace 0b1e with the ID returned by add. Report one observed result at a time. These commands do not contact GitHub or send messages. The app shows reported progress and marks missing results unknown. Other activity in the chat does not count as a reply.
-
-```sh
-shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
-shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
-shikigami oncall board set 0b1e --event ci:passed
-shikigami oncall board trace om_demo
-shikigami oncall board trace demo/app#2 --json
-shikigami oncall board trace --filter unreplied
-```
-
-`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
-
-Look up an item, message, past session, issue or PR to include retained finished items. Each item keeps up to 64 events. Handoffs reset delivery and turn status. Filters cover open board items only. Use `approval` for items waiting for you, `delivery` for failed or unclear delivery and `unreplied` for ended turns with no successful reply recorded.
-
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
 ## Notifications
@@ -807,6 +792,7 @@ Control replies use the language of the command. The latest recognized self-chat
 - The daily report, the dates and going through mail use a smaller model, to save your allowance: GPT-6.1 Terra with Codex, Haiku with Claude Code. Drafts that come with the mail list are written by it too; replies in chats, learning and follow-ups keep your model. It also says [whose a direct Lark message is](lark.md#who-gets-an-answer) when no rule does. A message with a deadline in which the small model finds nothing is read once more by yours. Now and then it notes a matter that waits for somebody as one that goes on. Switch it off under **Small model for sorting** in the settings. If your account may not use the small model, yours does the work. Nothing changes if you use another provider or already a small model.
 - With a personal ChatGPT account, whether chats may be used for training goes by the setting in your ChatGPT account.
 - The command lines of Grok and Gemini are not used for now: Grok still loads your skills and instructions with its tools off, and Gemini has not been tried.
+- When your AI allowance is used up, the chat waits for your review and you are told once. The same message is tried again every ten minutes and a new one at once, so replies go on by themselves when the allowance resets. A message older than half an hour is not answered late: it is left to you.
 - If the chosen AI is too old for that, on-call writes no drafts. The chat waits for your review, and Lark and the app say why. Upgrade it, or choose another, to go on.
 - A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.
 - Full coverage uses Lark message search with overlapping time windows. Search visibility, indexing delays, service quotas and connectivity affect delivery. Existing [Party groups](party.md#transferring-a-group) take priority, with global fallback for offline local owners. Independent watches keep their own routing. Separate foreground cover commands should be stopped before starting service coverage.
