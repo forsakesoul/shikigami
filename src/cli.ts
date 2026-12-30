@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { chatPlatform, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { chatPlatform, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -101,7 +101,7 @@ async function main() {
     return;
   }
   if (cmd === "sessions" || cmd === "open") {
-    process.exitCode = await cmdSessions(cmd, args, detectLang(), async (name, s) => (await import("./platforms/oncall-open.ts")).openChat(name, s));
+    process.exitCode = await cmdSessions(cmd, args, detectLang(), openChat);
     return;
   }
   if (cmd === "put-away") { process.exitCode = await cmdPutAway(args, detectLang()); return; }

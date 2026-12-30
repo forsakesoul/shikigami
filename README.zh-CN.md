@@ -72,7 +72,7 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
 ```
 
-装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows 上要用 Claude Code 写稿，Codex 还不行。主要用命令操作，微信和 WhatsApp 还接不了。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
+装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows 上主要用命令操作，微信和 WhatsApp 还接不了。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
 
 **Linux**（试用版）：
 
