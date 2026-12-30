@@ -1,6 +1,6 @@
 // Looks for messages that WeCom passed on to WeChat and keeps those that wait for the user. It never sends.
 import { everythingPaused } from "../paused.ts";
-import { ownSource, Unread, type Chat, type Row, type Source, type Trouble } from "./source.ts";
+import { Unread, type Chat, type Row, type Source, type Trouble } from "./source.ts";
 import { changeWecom, LINES, wecomState, type Item, type Line, type Seen, type State } from "./state.ts";
 
 /** What was written shortly before is read too, for the draft. */
@@ -15,13 +15,14 @@ export interface WecomDeps {
   /** Shows WeCom's window. Nothing is typed or clicked there. */
   show: () => Promise<boolean>;
 }
-export const wecomDeps = (env: NodeJS.ProcessEnv): WecomDeps => ({
-  now: Date.now, source: () => ownSource(env),
+const usual: Omit<WecomDeps, "source"> = {
+  now: Date.now,
   show: async () => { try { return (await Bun.spawn(["/usr/bin/open", "-b", "com.tencent.WeWorkMac"], { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 20_000 }).exited) === 0; } catch { return false; } },
-});
+};
 
 export class Wecom {
-  constructor(readonly env: NodeJS.ProcessEnv = process.env, private deps: WecomDeps = wecomDeps(env)) {}
+  private deps: WecomDeps;
+  constructor(readonly env: NodeJS.ProcessEnv, source: WecomDeps["source"], over: Partial<WecomDeps> = {}) { this.deps = { ...usual, source, ...over }; }
   now(): number { return this.deps.now(); }
   state(): State { return wecomState(this.env); }
   change<T>(fn: (s: State) => T): T { return changeWecom(this.env, this.now(), fn); }

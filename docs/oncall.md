@@ -43,7 +43,7 @@ You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
-Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. The app runs on Windows, but there is no signed version to download, and [one you build yourself](../app/README.md#windows) can look at on-call and not change it. Requests of sessions come to you in Lark.
+Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. Requests of sessions come to you in Lark.
 
 ## Tap to choose
 

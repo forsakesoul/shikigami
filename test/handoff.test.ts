@@ -11,6 +11,8 @@ import { holder, pollOnce, readState, registerWatch, updateState, type Delivered
 import { wakeCommands } from "../src/wake-cli.ts";
 import { LARK_CHAT } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
+import { chooseVoice, dropVoice } from "../src/voice.ts";
+import { OWN } from "../src/reply-style.ts";
 autoCleanupTempDirs();
 
 const ME = "ou_me000001", KIM = "ou_kim00001", CHAT = "oc_direct001", OLD = "claude-aaaa0001", NEW = "claude-bbbb0002", T = handoffMessages("en"), HOUR = 3_600_000;
@@ -290,4 +292,37 @@ test("the other person is found from either id", async () => {
   expect(await findDirect(KIM, ME, s.deps.run, T)).toEqual(await findDirect(CHAT, ME, s.deps.run, T));
   s.chat.length = 0;
   await expect(findDirect(KIM, ME, s.deps.run, T)).rejects.toThrow("no message");
+});
+
+/** The user chose a Skill as their voice. */
+const withVoice = (env: NodeJS.ProcessEnv) => {
+  env.SHIKIGAMI_HOME = tempDir("voice-");
+  writeFileSync(join(env.SHIKIGAMI_HOME, "SKILL.md"), "Short.");
+  chooseVoice(env, join(env.SHIKIGAMI_HOME, "SKILL.md"));
+};
+
+test("whoever gets a chat is told to ask how to write, if the user chose a voice", async () => {
+  const s = setup();
+  await handoff(CHAT, NEW, undefined, s.deps);
+  expect(s.woken[0]!.text).not.toContain("voice show");
+  s.woken.length = 0;
+  withVoice(s.env);
+  await handoff(CHAT, OLD, undefined, { ...s.deps, me: [NEW] });
+  expect(s.woken[0]!.text).toContain("run shikigami voice show");
+  s.woken.length = 0;
+  // Off is not never: a session that is open has to be made to ask.
+  dropVoice(s.env);
+  await handoff(CHAT, NEW, undefined, { ...s.deps, T: handoffMessages("zh") });
+  expect(s.woken[0]!.text).toContain("shikigami voice show");
+});
+
+test("a chat partner who is called like a sentence on how to write keeps the name", async () => {
+  for (const name of [OWN.en[0]![1]!, OWN.zh[0]![1]!, OWN.group.en[1]!, OWN.group.zh[1]!]) {
+    const s = setup();
+    withVoice(s.env);
+    for (const m of s.chat) if (m.sender?.id === KIM) m.sender.name = name;
+    await handoff(CHAT, NEW, undefined, s.deps);
+    expect(s.woken[0]!.text).toContain(name);
+    expect(s.woken[0]!.text).toContain("voice show");
+  }
 });

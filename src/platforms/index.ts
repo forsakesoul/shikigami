@@ -116,8 +116,8 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   },
   // Read from WeChat and drafted for; nothing is sent.
   wecom: async () => {
-    const [m, { wecomTexts }] = await Promise.all([import("./wecom/cli.ts"), import("./wecom/words.ts")]);
-    return { spec: m.WECOM_SPEC, run: (parsed, lang) => m.cmdWecom(parsed, lang), help: (_, lang) => wecomTexts(lang).usage };
+    const [m, { wecomTexts }, { ownWecom }] = await Promise.all([import("./wecom/cli.ts"), import("./wecom/words.ts"), import("./oncall-wecom.ts")]);
+    return { spec: m.WECOM_SPEC, run: (parsed, lang) => m.cmdWecom(parsed, lang, ownWecom()), help: (_, lang) => wecomTexts(lang).usage };
   },
   douyin: async () => {
     const [m, { DOUYIN }] = await Promise.all([import("./check.ts"), import("./douyin/site.ts")]);

@@ -350,6 +350,9 @@ func (m *Model) done(a desk.Action) {
 	if a.Do == desk.UseAI {
 		fn = func(string) string { return m.T.AI.Changed }
 	}
+	if a.Do == desk.UseVoice || a.Do == desk.DropVoice {
+		fn = func(string) string { return m.T.Voice.Changed }
+	}
 	if fn == nil {
 		return
 	}

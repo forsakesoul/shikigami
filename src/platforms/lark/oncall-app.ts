@@ -1,6 +1,7 @@
 // `shikigami oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
+import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
@@ -81,7 +82,7 @@ const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-end", "leave-mind", "leave-seen", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -492,6 +493,7 @@ export class AppSession {
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
+      if (verb === "vo-set" || verb === "vo-off") return this.useVoice(verb === "vo-set" ? wish.id : null);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
@@ -512,6 +514,34 @@ export class AppSession {
   }
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
+  private voices?: { at: number; found: Pick<Candidate, "id" | "name" | "path">[] };
+  private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
+    if (fresh || !this.voices || this.deps.now() - this.voices.at >= 30_000) this.voices = { at: this.deps.now(), found: voiceCandidates(process.env).map(({ id, name, path }) => ({ id, name, path })) };
+    return this.voices.found;
+  }
+  /** The chosen file is read again only when it changed. */
+  private chosen?: { key: string; view: { on: boolean; name: string; path: string; state: string; cut: boolean } };
+  private voice() {
+    const path = chosenPath(process.env), key = path + "\0" + (path === "" ? "" : fileStamp(path));
+    if (this.chosen?.key !== key) {
+      const v = voiceOf(process.env);
+      this.chosen = { key, view: { on: v.state !== "off", name: v.name, path: v.path, state: v.state, cut: v.cut } };
+    }
+    return { ...this.chosen.view, found: this.skills() };
+  }
+  /** The user names the Skill, or none. The ID is looked up anew: an unknown or old one changes nothing. */
+  private useVoice(id: string | null): undefined {
+    if (!this.withPeople) throw new Refused("unknown");
+    if (id === null) dropVoice(process.env);
+    else {
+      const to = this.skills(true).find((x) => x.id === id);
+      if (!to) throw new Refused("gone");
+      chooseVoice(process.env, to.path);
+    }
+    this.changed();
+    return undefined;
+  }
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
@@ -1068,7 +1098,7 @@ export class AppSession {
       suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
-      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}),
+      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },

@@ -291,7 +291,7 @@ shikigami lark style samples --direct --days 30            # your recent direct 
 shikigami lark style stats oc_example --direct --days 30   # counts only, no text
 ```
 
-`samples` prints JSON with what the other side said and what you typed back. When you typed again within ten minutes of an agent's message, with nobody in between, the pair is listed under `corrections`. Tell your agent "learn how I write". It shows you what it found and saves nothing before you agree. Chinese goes through [stop-slop-zh](https://github.com/leeguooooo/stop-slop-zh), other languages through Shikigami's own skill. The notes are in `~/.config/stop-slop-zh/chat-style.md`, in your language, and count for replies in the language they are written in.
+`samples` prints JSON with what the other side said and what you typed back. When you typed again within ten minutes of an agent's message, with nobody in between, the pair is listed under `corrections`. Tell your agent "learn how I write". It shows you what it found and saves nothing before you agree. Chinese goes through [stop-slop-zh](https://github.com/leeguooooo/stop-slop-zh), other languages through Shikigami's own skill. The notes are in `~/.config/stop-slop-zh/chat-style.md`, in your language, and count for replies in the language they are written in. While a [Skill is your voice](configuration.md#a-skill-as-your-voice), it takes their place.
 
 In the other chat apps it is `shikigami wechat|dingtalk|slack oncall style samples|stats`, with the same options. `--direct` reads less there: only the direct chats with people you chose to learn from on the **People** page, or handed to on-call. Not everything that sessions send there is on record, so every sample is `"filtered"`.
 

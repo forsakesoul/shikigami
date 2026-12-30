@@ -38,8 +38,33 @@ Cmd+Shift+P pauses everything.
 
 ## Windows
 
-The app also runs on Windows 10 and 11. There is no download yet: nothing signs it, so it can look at on-call and not
-change it. It has no island at the top of the screen, no calendar and no updates of its own.
+There is a trial for Windows 10 and 11 (x64). It shows on-call, your chats and your sessions, and opens a session again.
+It is not signed, so it cannot change on-call: for that, send yourself `Shikigami` in Lark. It has no island at the top
+of the screen, no calendar and no updates of its own: for a new version, download it again.
+
+1. Install the `shikigami` command in PowerShell: `irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
+2. Take `shikigami-…-windows-x64-trial.zip` and the `.sha256` next to it from the newest
+   [release named `app-v…`](https://github.com/leeguooooo/shikigami/releases?q=app-v) that has them.
+3. Compare the two. This prints `True` when the download is whole and is the file of that release:
+
+   ```powershell
+   cd ~\Downloads
+   $zip = Get-Item shikigami-*-windows-x64-trial.zip | Sort-Object LastWriteTime | Select-Object -Last 1
+   (Get-FileHash $zip).Hash -eq (Get-Content "$zip.sha256").Split(" ")[0]
+   ```
+
+4. Unpack it and open `Shikigami.exe`. Windows says that it protected your PC and that the publisher is unknown,
+   because nobody paid for a certificate. More info > Run anyway opens it. If the comparison said `False`, do not.
+
+To remove it, quit it from its icon in the taskbar's corner and delete the folder. Its settings are in `%AppData%\Shikigami`.
+
+**Tried on GitHub's Windows computer only:** every page with made-up data, the real service on standby, and sessions with a
+stand-in for Claude Code. **Not tried yet:** a real Lark account, the real Claude Code, a computer that somebody uses for days,
+sleep and the lock screen, virus scanners, whether a notification is seen and what a click on it does, and Windows on Arm.
+Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
+
+GitHub's Windows computer packs it after each release of the Mac app (`windows/app/package.ps1`). If that fails, the
+release stands without it: `gh workflow run windows-app-release.yml -f tag=app-v…` tries again. To build it yourself:
 
 ```powershell
 go build -ldflags "-H windowsgui" -o Shikigami.exe .

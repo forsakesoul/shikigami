@@ -15,7 +15,7 @@ function standing(d: Wecom, lang: Locale) {
 }
 const order = (s: State) => [...s.items].sort((a, b) => a.at - b.at);
 
-export async function cmdWecom(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, d = new Wecom()): Promise<void> {
+export async function cmdWecom(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, d: Wecom): Promise<void> {
   const [op = "status", ...rest] = parsed.positional, w = wecomTexts(lang), say = (x: unknown) => console.log(JSON.stringify(x, null, 2));
   const group = (name: string): string => {
     const all = d.state().chats.filter((c) => c.group !== false), same = all.filter((c) => c.name === name || c.chat === name), found = same.length > 0 ? same : all.filter((c) => c.name.toLowerCase().includes(name.toLowerCase()));

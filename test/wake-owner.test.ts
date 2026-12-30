@@ -15,6 +15,7 @@ import { noteWake, pollOnce, readState, registerWatch, removeWatch, SENT_KEEP_MS
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
+import { chooseVoice, dropVoice } from "../src/voice.ts";
 autoCleanupTempDirs();
 
 const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001";
@@ -611,4 +612,30 @@ test("other chat apps keep no such record", () => {
   const env = { OCS_HOME: tempDir("owner-plain-") };
   registerWatch({ id: "om_sent1", chat: CHAT, as: "user", owner: SENDER, ttlMs: HOUR, chatWide: false }, env, T0);
   expect(readState(env).senders).toBeUndefined();
+});
+
+/** The user chose a Skill as their voice. */
+const withVoice = (env: NodeJS.ProcessEnv) => {
+  env.SHIKIGAMI_HOME = tempDir("voice-");
+  writeFileSync(join(env.SHIKIGAMI_HOME, "SKILL.md"), "Short.");
+  chooseVoice(env, join(env.SHIKIGAMI_HOME, "SKILL.md"));
+};
+
+test("a passed message says to ask how to write and fits, also once the voice is off", async () => {
+  const w = world();
+  w.join();
+  withVoice(w.env);
+  let n = 0;
+  for (const state of ["ok", "off"]) {
+    if (state === "off") dropVoice(w.env);
+    for (const length of [0, 600, ...Array.from({ length: 25 }, (_, i) => 903 + i)]) {
+      const id = "om_" + String(++n).padStart(32, "x"), content = "a" + "\n".repeat(length) + "a";
+      w.said(id, content);
+      await w.pass(id, SENDER, [GROUP], "n".repeat(700));
+      const text = w.woken.at(-1)!.text;
+      expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096);
+      expect(text).toContain("run shikigami voice show");
+      expect(text).toContain("shikigami lark party read " + CHAT);
+    }
+  }
 });

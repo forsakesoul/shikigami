@@ -124,6 +124,22 @@ A wake asks the session to check recent messages before drafting and again befor
 
 To bring replies closer to your own voice, let a session [learn from what you typed](lark.md#learning-how-you-write). Messages sent by agents are left out, and a preference is saved only after you confirm it.
 
+### A Skill as your voice
+
+Choose one Skill (`SKILL.md`) of yours and replies are drafted in its wording and tone, in every language. In your own terminal, or in the Mac app under Settings:
+
+```sh
+shikigami voice list                 # Skills of Claude Code, Codex, Pi and ~/.agents/skills
+shikigami voice set <name or path>   # asks you to confirm
+shikigami voice                      # what is chosen; --json for programs
+shikigami voice show                 # how to write right now; sessions run this before a draft
+shikigami voice off
+```
+
+`set` and `off` run only where input and output are both a terminal and `CLAUDECODE` is not set. That keeps out pipes and Claude Code, not every program that can open a terminal of its own.
+
+Both share one choice. Without one, replies follow your own writing notes, as above. A chosen Skill takes the place of the guidance above about stop-slop-zh and `chat-style.md`, and after `shikigami voice off` the notes count again. The rules about language, silence, promises, trust and questions about AI stay and come first, and so does the writing check before sending. Sessions get neither its path nor its text in a message, only a line that says to run `shikigami voice show` before each draft. So another choice, an edit or `voice off` holds from the next draft on. The line stays in messages after `voice off` and when the file cannot be used, because an open session goes back to the default only when something makes it ask. Who never chose a voice never sees it. On-call drafts get its text, at most about 4000 characters, cut at a line where possible, without the files beside it. Either way the text goes to the model you chose. The file must be a regular `SKILL.md` of up to 256 KiB (its folder may be a link). When it cannot be used, the default holds, `shikigami voice` says why and the choice is kept.
+
 Automatic group answers require a separate worker field, `reply` (text or `null` for silence). `summary` stays internal. Delivery checks the last 30 minutes of messages within the group's configured time window. The original question must still be the latest message with the same author and text. Even unrelated new activity holds the draft for review.
 
 Chinese automatic answers and [Lark party sends](party.md) require stop-slop 1.12.0 or later. The checker receives up to ten of your recent text messages from that group. A failed check or an A/B flag prevents delivery. Ordinary wakes guide drafting and leave manual sends alone.

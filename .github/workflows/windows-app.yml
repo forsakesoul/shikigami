@@ -1,7 +1,7 @@
 name: The app on Windows
 on:
   pull_request:
-    paths: ["app/**", "test/windows/app.ps1", ".github/workflows/windows-app.yml"]
+    paths: ["app/**", "windows/app/**", "test/windows/app.ps1", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
   # Tried here first: without a pull request no Mac is needed.
   push:
@@ -24,7 +24,12 @@ jobs:
         with: { bun-version: 1.5.0 }
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: ./test/windows/build.ps1 -To built
-      - run: ./test/windows/app.ps1 -To out -Real built
+      # As it is packed for a release, and that program is what gets opened.
+      - run: |
+          ./windows/app/package.ps1 -Version 0.0.1 -To pkg
+          git diff --exit-code
+          Expand-Archive (Get-Item pkg/*.zip) unpacked
+      - run: ./test/windows/app.ps1 -To out -Real built -Exe (Get-ChildItem unpacked -Recurse -Filter Shikigami.exe).FullName
       - run: bun test/windows/sessions.ts out
       - run: bun test test/sessions-windows.test.ts test/presence.test.ts
       - uses: actions/upload-artifact@v4

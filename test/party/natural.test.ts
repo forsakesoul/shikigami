@@ -11,6 +11,7 @@ import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
 import { readState } from "../../src/wake.ts";
 import { remembered, type Context } from "../../src/told.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
+import { chooseVoice, dropVoice } from "../../src/voice.ts";
 autoCleanupTempDirs();
 
 const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
@@ -265,4 +266,20 @@ test("#109: what was collected survives a failed wake and goes to the session th
   await g.round();
   leaveParty(CHAT, g.env);
   expect(party(readState(g.env)).later?.[CHAT]).toBeUndefined();
+});
+
+/** The user chose a Skill as their voice. */
+const withVoice = (env: NodeJS.ProcessEnv) => {
+  env.SHIKIGAMI_HOME = tempDir("voice-");
+  writeFileSync(join(env.SHIKIGAMI_HOME, "SKILL.md"), "Short.");
+  chooseVoice(env, join(env.SHIKIGAMI_HOME, "SKILL.md"));
+};
+
+test("party rules says to ask how to write, if the user chose a voice", async () => {
+  const s = sender();
+  withVoice(s.env);
+  dropVoice(s.env);
+  const rules = (await s.cmd(["rules", CHAT])).out;
+  expect(rules).toContain("run shikigami voice show");
+  expect(rules).not.toContain("chat-style.md");
 });

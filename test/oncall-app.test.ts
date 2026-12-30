@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -12,6 +12,7 @@ import { facts, setTag } from "../src/platforms/lark/know.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { held } from "../src/platforms/lark/routing.ts";
+import { chooseVoice, dropVoice, voiceCandidates, voiceOf } from "../src/voice.ts";
 import { Trouble, type Sessions } from "../src/sessions/index.ts";
 import { meets, OUR_APP } from "../src/signed-parent.ts";
 import { readState, registerWatch, updateState } from "../src/wake.ts";
@@ -677,6 +678,42 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     may = false;
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
   } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
+});
+
+test("the Skill that gives the voice is shared with the command line, never shown to a phone", async () => {
+  const kept = ["HOME", "SHIKIGAMI_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"], had = Object.fromEntries(kept.map((k) => [k, process.env[k]]));
+  const root = tempDir("oncall-app-voice-");
+  for (const k of kept) delete process.env[k];
+  Object.assign(process.env, { HOME: root, SHIKIGAMI_HOME: join(root, "shiki") });
+  try {
+    const dir = join(root, ".claude", "skills", "mine");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), "---\nname: mine\n---\nShort.");
+    const voice = () => (s.state() as any).voice;
+    await send({ id: 1, do: "hello", protocol: PROTOCOL });
+    expect(voice()).toBeUndefined(); // a phone
+    expect(await act("vo-set", { id: "anything" })).toMatchObject({ error: "unknown" });
+    await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+    expect(voice()).toMatchObject({ on: false, state: "off", found: [{ name: "mine" }] });
+    const id = voice().found[0].id;
+    expect(await act("vo-set", { id })).toEqual({ id: 1, ok: {} });
+    expect(voice()).toMatchObject({ on: true, name: "mine", state: "ok", cut: false });
+    expect(voiceOf(process.env).state).toBe("ok");
+    expect(await act("vo-set", { id: "000000000000" })).toMatchObject({ error: "gone" });
+    expect(voice()).toMatchObject({ on: true, name: "mine" });
+    // As the command line leaves it.
+    dropVoice(process.env);
+    expect(voice()).toMatchObject({ on: false });
+    chooseVoice(process.env, voiceCandidates(process.env)[0]!.path);
+    unlinkSync(join(dir, "SKILL.md"));
+    expect(voice()).toMatchObject({ on: true, state: "missing" });
+    expect(await act("vo-set", { id })).toMatchObject({ error: "gone" });
+    may = false;
+    expect(await act("vo-off")).toMatchObject({ error: "readonly" });
+    may = true;
+    expect(await act("vo-off")).toEqual({ id: 1, ok: {} });
+    expect(voice()).toMatchObject({ on: false, found: [] });
+  } finally { for (const k of kept) if (had[k] === undefined) delete process.env[k]; else process.env[k] = had[k]; }
 });
 
 test("a direct chat in which a session waits for an answer is in the list with that session, and can be stopped", async () => {

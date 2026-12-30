@@ -31,7 +31,7 @@ function setup() {
     const since = Number(args[args.indexOf("--since") + 1]);
     return say({ chat: args[2], more: site.more, rows: (site.rows[args[2]!] ?? []).filter((r) => Math.floor(r.at / 1000) >= since).map((r) => ({ id: r.id, at: Math.floor(r.at / 1000), sender: { id: "u", name: r.from ?? "Lin" }, self: r.self === undefined ? false : r.self, kind: r.kind ?? "text", text: r.text ?? "", mentions_me: r.named ?? null })).reverse() });
   };
-  const d = new Wecom(env, { now: () => clock.at, source: () => (site.there ? wecomSource(run) : null), show: async () => { shown.push(clock.at); return true; } });
+  const d = new Wecom(env, () => (site.there ? wecomSource(run) : null), { now: () => clock.at, show: async () => { shown.push(clock.at); return true; } });
   const write = (chat: string, ...rows: Given[]) => { site.rows[chat]!.push(...rows); };
   const later = async (ms = MIN) => { clock.at += ms; return d.look(); };
   const item = (chat = LIN) => d.state().items.find((i) => i.chat === chat);

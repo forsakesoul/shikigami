@@ -60,6 +60,7 @@ func (m *Model) settings() {
 		m.delegateSection()
 		section(t.LearnSection, func() {
 			m.aiSetting()
+			m.voiceSetting()
 			setting(t.KeepLearning, func() string {
 				l := at().Learning
 				switch {

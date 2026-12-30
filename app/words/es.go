@@ -11,6 +11,7 @@ const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos sig
 
 var es = Text{
 	AI:     aiEs,
+	Voice:  voiceEs,
 	Locale: "es", Space: " ", AppName: "Shikigami",
 	AllTab: "Todos", Covered: "Añadidos", NotCovered: "Otros chats", SomeChats: "Chats sueltos", Trusted: "Puede aceptar por ti", TrustIt: "Confiar en lo que pida",
 	Sessions2: "Sesiones", SearchSessions: "Buscar por título, carpeta o contenido", NoSessions: "No hay sesiones", NoSessionsSub: "Aquí aparecen las sesiones de Claude Code y Codex usadas en este Mac",

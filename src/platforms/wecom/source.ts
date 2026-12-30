@@ -1,8 +1,6 @@
 // WeCom's messages, as far as WeCom itself passes them on to WeChat (its "WeChat plugin"), read through wechat-use. Only
 // read: there is no way here to send, and WeCom's own app is never operated. WeCom restricts accounts that are.
-import { cliRunner } from "../run.ts";
 import type { CliRun } from "../types.ts";
-import { isObject, json, wechatCliPath } from "../wechat/chat.ts";
 
 /** Why nothing could be read. */
 export const TROUBLES = ["no_cli", "old", "closed", "busy", "shape", "failed"] as const;
@@ -26,7 +24,8 @@ export interface Source {
 }
 
 export const CHAT_RE = /^[\w@:.+=-]{1,128}$/, ID_RE = /^[\w@:.+=-]{1,128}$/;
-const PAGE = 100, TIMEOUT_MS = 60_000;
+const PAGE = 100;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const clean = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\p{Cc}+/gu, (c) => (c.includes("\n") ? "\n" : " ")).trim().slice(0, max) : "");
 const seconds = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v * 1000 : 0);
 
@@ -36,10 +35,12 @@ function why(text: string): Trouble {
   return /not logged in|未登录|wechat-use init|not running|未运行|live account/i.test(text) ? "closed" : "failed";
 }
 async function ask(run: CliRun, args: string[]): Promise<Record<string, unknown>> {
-  const r = await run(args), got = json(r);
-  if (!got.ok) throw new Unread(r.code === 0 ? "shape" : why(r.stderr + "\n" + r.stdout));
-  if (!isObject(got.value) || got.value.v !== 1 || typeof got.value.account !== "string" || got.value.account === "") throw new Unread("shape");
-  return got.value;
+  const r = await run(args);
+  if (r.code !== 0) throw new Unread(r.code === null ? "failed" : why(r.stderr + "\n" + r.stdout));
+  let got: unknown;
+  try { got = JSON.parse(r.stdout); } catch { throw new Unread("shape"); }
+  if (!isObject(got) || got.v !== 1 || typeof got.account !== "string" || got.account === "") throw new Unread("shape");
+  return got;
 }
 
 export function wecomSource(run: CliRun): Source {
@@ -63,9 +64,4 @@ export function wecomSource(run: CliRun): Source {
       return { account: v.account as string, rows: rows.reverse().sort((a, b) => a.at - b.at), more: v.more === true };
     },
   };
-}
-/** Null where wechat-use is not installed. */
-export function ownSource(env: NodeJS.ProcessEnv = process.env): Source | null {
-  const bin = wechatCliPath(env);
-  return bin === null ? null : wecomSource(cliRunner(bin, env, TIMEOUT_MS));
 }

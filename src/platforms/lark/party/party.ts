@@ -8,6 +8,8 @@ import { readTrusted, trusts, type Trusted } from "../trust.ts";
 import { verdict } from "../verdict.ts";
 import { concerned, knows, whoLines } from "../know.ts";
 import { noteTold, remembered, type Context } from "../../../told.ts";
+import { below, voiced, voiceLine } from "../../../reply-style.ts";
+import { voiceOf } from "../../../voice.ts";
 import { asks, pressing, TROUBLE, WAIT_MS, type Wait } from "./pressing.ts";
 import type { Locale } from "../oncall-view.ts";
 import { readsAsAi } from "../style.ts";
@@ -27,7 +29,7 @@ import type { DeskNote } from "../desk.ts";
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated } from "../../../unsettled.ts";
-import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, whereIs, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
@@ -283,6 +285,8 @@ export function wordsIn(message: LarkMessage, member: PartyMember | undefined): 
 }
 
 export interface PartyNoteText {
+  /** What the finished note may have; the quoted text gives way. */
+  most?: number;
   mentioned: (speaker: string, group: string) => string;
   replied: (speaker: string, group: string) => string;
   /** Header for a plain message in an --all group. */
@@ -355,7 +359,8 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
   if (items.length === 1) return partyNote(items[0]!.message, member, items[0]!.kind, T, brief, people);
   const trust = [...trustLine(items.map((x) => x.message), member, T, people), ...(T.duties !== undefined ? [T.duties] : [])], room = BATCH_BYTES - Buffer.byteLength(trust.join("\n"));
   const group = member.title !== undefined ? member.title + " (" + member.chat + ")" : member.chat;
-  const shown: string[][] = [];
+  /** Which messages are quoted, and as what, is settled here, once. */
+  const chosen: { message: LarkMessage; head: string; lines: string[]; text: string }[] = [];
   let used = 0;
   for (let i = items.length - 1; i >= 0; i--) {
     const { message, kind } = items[i]!;
@@ -364,23 +369,31 @@ export function partyBatchNote(items: ReadonlyArray<{ message: LarkMessage; kind
     const origin = originLine(message);
     const limit = Math.min(BATCH_ITEM_BYTES, Math.max(200, room - Buffer.byteLength(head + origin.join("")) - 20)), all = plainText(message);
     const text = Buffer.byteLength(all) <= limit ? all : clip(all, Math.max(200, limit - CUT_BYTES));
-    const body = [...cutNote(message, text, member.chat, T), ...[...origin, ...text.split("\n")].map((line) => "> " + line)];
-    const size = Buffer.byteLength([head, ...body].join("\n")) + 1;
-    if (shown.length > 0 && used + size > room) break;
-    shown.unshift([head, ...body]);
+    const lines = [head, ...cutNote(message, text, member.chat, T), ...[...origin, ...text.split("\n")].map((line) => "> " + line)];
+    const size = Buffer.byteLength(lines.join("\n")) + 1;
+    if (chosen.length > 0 && used + size > room) break;
+    chosen.unshift({ message, head, lines, text });
     used += size;
   }
-  const left = items.length - shown.length;
+  /** One of them with at most `cap` bytes of its text. Only where that makes it shorter: cutting a few letters adds the
+   * command for all of them. So it never grows as `cap` shrinks. */
+  const item = ({ message, head, lines, text }: (typeof chosen)[number], cap: number): string[] => {
+    if (cap >= Buffer.byteLength(text)) return lines;
+    const less = clip(plainText(message), cap), shorter = [head, ...cutNote(message, less, member.chat, T), ...[...originLine(message), ...less.split("\n")].map((line) => "> " + line)];
+    return Buffer.byteLength(shorter.join("\n")) < Buffer.byteLength(lines.join("\n")) ? shorter : lines;
+  };
+  const left = items.length - chosen.length;
   const latest = String(items[items.length - 1]!.message.message_id);
-  return [
+  const build = (cap: number) => [
     kept && T.digest !== undefined ? T.digest(items.length, group) : T.batch !== undefined ? T.batch(items.length, group) : "[lark party] " + items.length + " new messages for you in Lark group " + group + ":",
     ...(left > 0 ? [T.more !== undefined ? T.more(left) : left + " earlier message(s) not shown:"] : []),
     ...guidance(member, T, latest, "<om_id>", items.some((x) => x.kind !== "message"), brief),
     ...trust,
     "",
     T.quoted,
-    ...shown.flatMap((lines) => ["", ...lines]),
+    ...chosen.flatMap((x) => ["", ...item(x, cap)]),
   ].join("\n");
+  return within(build, BATCH_ITEM_BYTES, 200, T.most);
 }
 
 /** Text with Lark mentions written back as @name. */
@@ -422,8 +435,8 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
   const group = member.title !== undefined ? member.title + " (" + member.chat + ")" : member.chat;
   const origin = originLine(message);
   const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])];
-  const content = clip(plainText(message), Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n"))));
-  return [
+  const whole = plainText(message), room = Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n")));
+  const build = (room: number) => { const content = clip(whole, room); return [
     (kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
     ...guidance(member, T, String(message.message_id), String(message.message_id), kind !== "message", brief),
     ...trust,
@@ -431,7 +444,8 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
     "",
     T.quoted,
     ...[...origin, ...content.split("\n")].map((line) => "> " + line),
-  ].join("\n");
+  ].join("\n"); };
+  return within(build, Math.min(room, Math.max(LEAST_BYTES, Buffer.byteLength(whole))), LEAST_BYTES, T.most);
 }
 
 export interface PartyPollDeps {
@@ -705,7 +719,7 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
     if (((found.data.items as ReactionItem[] | undefined) ?? []).some((i) => i.operator?.operator_id === self)) { drop(); return; }
   } catch { return; }
   if (!drop()) return; // before the wake: never twice
-  const code = await deps.deliver(open.owner, deps.text.remind(chat, open.id, member.title ?? chat));
+  const code = await deps.deliver(open.owner, below(deps.text.remind(chat, open.id, member.title ?? chat), voiceLine(deps.env, deps.text.lang === "zh")));
   deps.log("party: reminded " + open.owner + " to answer " + open.id + " in " + chat + " (dm exit " + String(code) + ")");
 }
 
@@ -951,7 +965,8 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   tells.push(...tired.tells);
   const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
     history: listed, current: items.at(-1)!.message}, deps.env);
-  const text = { ...deps.text, ...(deps.text.know !== undefined && !brief && knows(deps.env) ? { silent: deps.text.silent + "\n" + deps.text.know } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh");
+  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
   // A long batch leaves older messages out of the note, never the last.

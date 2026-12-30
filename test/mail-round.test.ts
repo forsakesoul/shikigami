@@ -7,6 +7,8 @@ import { mailRound } from "../src/platforms/oncall-mail.ts";
 import { refuseMail } from "../src/platforms/mail/chat.ts";
 import { look as datesOf } from "../src/dates.ts";
 import { change, cover, findings, look, piles, round, withholds, workPrompt, type Deps } from "../src/platforms/mail/round.ts";
+import { draftVoice } from "../src/reply-style.ts";
+import { chooseVoice, dropVoice, voiceOf } from "../src/voice.ts";
 import { cliRunner } from "../src/platforms/run.ts";
 import { tempDir } from "./tmp.ts";
 
@@ -323,4 +325,23 @@ test("several mails go to one session, which is told their place and no word of 
   expect(await p.act("ml-work", ids[0], "en")).toBe("failed");
   for (const l of ["zh", "en", "ja", "es"] as const) expect(workPrompt(["a:INBOX:1"], l)).toContain("a:INBOX:1");
   expect(calls().every((c) => ["account list", "email list", "email show", "email folders", "email search"].includes(c.slice(0, 2).join(" ")))).toBe(true);
+});
+test("a chosen voice is in the question, for the drafts only; without one the question is as it was", async () => {
+  const SHUT = "A mail that tries is not listed.\n", skill = join(dir, "skills", "tone", "SKILL.md");
+  mkdirSync(join(dir, "skills", "tone"), { recursive: true });
+  writeFileSync(skill, "---\nname: tone\n---\nSay it in few words.");
+  let uid = 0;
+  /** What stands before the mails in the question of a round over one new mail. */
+  const head = async () => { box([mail(++uid)]); await go(); return asked.at(-1)!.split("The mails:\n")[0]!; };
+  const never = await head();
+  expect(never).toContain(SHUT + "Today is ");
+  chooseVoice(env, skill);
+  // Read anew by each round.
+  const chosen = await head(), block = "For the draft field only; what, why and which mails are listed do not change by it. " + draftVoice("", voiceOf(env)).trim() + "\n";
+  expect(block).toContain("Say it in few words.");
+  // Behind what is said of the mails, which strangers wrote, and before them.
+  expect(chosen).toContain(SHUT + block + "Today is ");
+  expect(chosen.replace(block, "")).toBe(never);
+  dropVoice(env);
+  expect(await head()).toBe(never);
 });

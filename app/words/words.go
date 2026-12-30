@@ -57,6 +57,7 @@ type Text struct {
 	WeCom    WeCom
 	Net      Net
 	AI       AI
+	Voice    Voice
 
 	// Pages.
 	Home, Chats, People, Settings string
