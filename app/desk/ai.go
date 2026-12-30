@@ -11,6 +11,10 @@ type AI struct {
 	// Chosen: by the user, not taken because it was there.
 	Chosen bool
 	Found  []FoundAI
+	// Small is the smaller model of this AI that can do the daily report, dates
+	// and mail; empty when there is none to choose. Saves: it does.
+	Small string
+	Saves bool
 }
 
 type FoundAI struct {
@@ -28,6 +32,8 @@ const (
 	// UseAI has the one with the ID read and write from now on, with the model
 	// in Text.
 	UseAI Verb = "ai-set"
+	// SmallAI has the small model sort and find, or not: Text is "on" or "off".
+	SmallAI Verb = "ai-small"
 	// LookAI looks again for what is there.
 	LookAI Verb = "ai-look"
 )

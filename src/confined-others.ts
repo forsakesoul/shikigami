@@ -40,10 +40,10 @@ const words = (x: unknown): string => (typeof x === "string" ? x : JSON.stringif
 
 const CLAUDE = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome"];
 const claude: Other = {
-  ready(bin, env) {
+  ready(bin, env, ai) {
     const own = bare(env);
     if (!knows(help(bin, own, "--help"), [...CLAUDE, "--tools", "--output-format"])) return null;
-    return { args: ["-p", ...CLAUDE, "--tools", "", "--output-format", "stream-json", "--verbose"], env: own };
+    return { args: ["-p", ...(ai.light ? ["--model", ai.light] : []), ...CLAUDE, "--tools", "", "--output-format", "stream-json", "--verbose"], env: own };
   },
   read(out) {
     const t = nothing();

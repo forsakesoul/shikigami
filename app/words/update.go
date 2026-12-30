@@ -126,6 +126,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"next": "settings: The daily report, dates and mail use a small model, which saves allowance. You can switch back",
 		"0.27.0": "tools: Recommended programs, such as Rex and what your chat apps need, are installed with one press" + "\n" +
 			"dates: Set your own leave and those of colleagues here" + "\n" +
 			"settings: Slack, Telegram and WhatsApp connect step by step (beta)" + "\n" +
@@ -158,6 +159,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"next": "settings: 日报、认日程和看邮件改用小模型，省额度，可以换回来",
 		"0.27.0": "tools: 推荐的程序点一下就都装好，像 Rex 和聊天软件要用的工具" + "\n" +
 			"dates: 自己和同事的休假，在这里就能设" + "\n" +
 			"settings: Slack、Telegram、WhatsApp 跟着步骤就能连（试用）" + "\n" +
@@ -190,6 +192,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"next": "settings: 日報、予定、メールは小さいモデルで利用枠を節約します。元に戻せます",
 		"0.27.0": "tools: Rex やチャットアプリに必要なものなど、おすすめをまとめて入れられます" + "\n" +
 			"dates: 自分と同僚の休暇をここで設定できます" + "\n" +
 			"settings: Slack、Telegram、WhatsApp に手順どおりでつながります（ベータ）" + "\n" +
@@ -222,6 +225,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"next": "settings: El informe, las fechas y el correo usan un modelo pequeño que ahorra cuota. Puedes volver atrás",
 		"0.27.0": "tools: Los programas recomendados, como Rex y lo que piden tus apps de chat, se instalan de una vez" + "\n" +
 			"dates: Pon aquí tus vacaciones y las de tus colegas" + "\n" +
 			"settings: Slack, Telegram y WhatsApp se conectan paso a paso (beta)" + "\n" +

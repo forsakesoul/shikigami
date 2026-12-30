@@ -2,7 +2,7 @@
 // the WeChat chats they named or handed over, the chats of the other apps (oncall-side.ts), what they decided, and the sessions that worked. Read only.
 import { statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { asking } from "../confined.ts";
+import { sorter } from "../confined.ts";
 import { after, clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
 import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings, worth, type Loose, type Proof, type Standing } from "../daily-ends.ts";
 import { sessionAddress } from "../sessions/address.ts";
@@ -169,7 +169,7 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   };
   const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
   return {
-    now: Date.now, ledger, ask: asking(), lang: () => localeOf(main.get("locale")), nameOf,
+    now: Date.now, ledger, ask: sorter(), lang: () => localeOf(main.get("locale")), nameOf,
     stands: (session) => { try { return history.doing(session)?.stood; } catch { return undefined; } },
     over: (x) => overOf(main, x), ticked: () => Math.max(0, ...finished(main).map((x) => x.over)),
     proofs: (open, since, chats, signal) => proofsOf(main, ledger, history, open, since, chats, signal, undefined, async (chats) => (await Promise.all(others().map((d) => d.said(main, since, Date.now(), chats).catch(() => [])))).flat()),

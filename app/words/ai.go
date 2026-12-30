@@ -14,6 +14,9 @@ type AI struct {
 	Lacks map[string]string
 	// HowTo leads there from where it failed.
 	HowTo string
+	// Small has a smaller model sort and find.
+	Small    string
+	SmallSub func(model string) string
 }
 
 // Lack says why an AI is not ready, and what helps.
@@ -46,6 +49,9 @@ var aiZh = AI{
 		"keychain": "{AI} 的登录存在钥匙串里，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
 	},
 	HowTo: "去设置",
+	Small: "整理的活用小模型", SmallSub: func(m string) string {
+		return "日报、认日程和看邮件用 " + m + "，省额度，偶尔会把「等对方回」记成「还在做」。替你回聊天的模型不变"
+	},
 }
 
 var aiEn = AI{
@@ -60,6 +66,9 @@ var aiEn = AI{
 		"keychain": "The sign-in of {AI} is in the keychain, where Shikigami cannot use it. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
 	},
 	HowTo: "Go to Settings",
+	Small: "Small model for sorting", SmallSub: func(m string) string {
+		return "The daily report, dates and mail use " + m + ". It saves allowance, and now and then notes “waiting for them” as “still going on”. Chat replies keep your model"
+	},
 }
 
 var aiJa = AI{
@@ -74,6 +83,9 @@ var aiJa = AI{
 		"keychain": "{AI} のログインはキーチェーンにあり、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
 	},
 	HowTo: "設定を開く",
+	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
+		return "日報、予定の検出、メールの確認に " + m + " を使います。利用枠を節約できますが、「相手の返事待ち」を「進行中」とすることがあります。チャットの返信のモデルは変わりません"
+	},
 }
 
 var aiEs = AI{
@@ -88,4 +100,7 @@ var aiEs = AI{
 		"keychain": "La sesión de {AI} está en el llavero y Shikigami no puede usarla. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
 	},
 	HowTo: "Ir a Ajustes",
+	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {
+		return "El informe diario, las fechas y el correo usan " + m + ". Ahorra cuota; a veces anota «a la espera de respuesta» como «en curso». Las respuestas de chat siguen con tu modelo"
+	},
 }

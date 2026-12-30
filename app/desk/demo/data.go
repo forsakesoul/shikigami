@@ -41,7 +41,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Tools, s.Extras, s.Rex = tools(scene, lang), extras(scene, lang), scene != Fresh
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
-	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
+	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
 	s.Marks = &desk.Marks{}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
@@ -186,3 +186,6 @@ func threads(scene Scene, now time.Time, n names) []desk.Thread {
 	out[3].Chat, out[5].Pinned, out[6].Agent, out[8].Missing = n["c8"], true, "codex", true
 	return out
 }
+
+// small is the smaller model of an AI.
+var small = map[string]string{"codex": "GPT-6.1 Terra", "claude": "Haiku"}
