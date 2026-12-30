@@ -300,8 +300,8 @@ test("signed out while somebody is covered: said once, through the main desk", a
   signedIn = false;
   setSystemTime(Date.now() + 61_000);
   await rounds(15);
-  expect(desk.checked().error).toContain("dws auth login");
-  expect(main.get<{ text: string }>("alert:dingtalk:login")!.text).toContain("dws auth login");
+  expect(desk.checked().error).toContain("dingtalk connect");
+  expect(main.get<{ text: string }>("alert:dingtalk:login")!.text).toContain("dingtalk connect");
   main.set("alert:dingtalk:login", null);
   await rounds(5);
   expect(main.get("alert:dingtalk:login")).toBeNull();
@@ -440,7 +440,7 @@ test("signed out when it is due: it waits, and the user is told", async () => {
   signedIn = false;
   for (let i = 0; i < 4; i++) await later(i ? 100 : 601);
   expect(sends()).toEqual([]);
-  expect(main.get<{ text: string }>("alert:dingtalk:login")?.text).toContain("dws auth login");
+  expect(main.get<{ text: string }>("alert:dingtalk:login")?.text).toContain("dingtalk connect");
   signedIn = true;
   await later(); await later(); await later();
   expect(sends()).toHaveLength(1);
@@ -463,7 +463,7 @@ test("the user notes it in a line: the app is named, or the only one that knows 
   expect(await say("Shikigami tomorrow 9am in the group \"QA\" ask if it is done")).toContain("no group of exactly that name");
   expect(await say("Shikigami tomorrow 9am in the group \"Team\" ask if it is done")).toContain("Noted (d3)");
   signedIn = false;
-  expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dws auth login");
+  expect(await say("Shikigami tomorrow 11am ask Lin if it is done")).toContain("dingtalk connect");
   expect(await say("Shikigami cancel follow-up d2")).toContain("cancelled");
   expect(noted("2").state).toBe("done");
 });

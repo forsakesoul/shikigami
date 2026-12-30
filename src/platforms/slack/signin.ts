@@ -224,12 +224,16 @@ export class SlackSignIn {
       at.login = new Login(dir, this.d.runner(p.bin, dir));
       const ticket = await at.login.ticket();
       if (!mine()) { await at.login.end(); return; }
-      if (ticket === null) { await at.login.end(); at.out = { at: "failed", why: "offline" }; at.at = "over"; return; }
+      if (ticket === null) { await at.login.end(); at.out = { at: "failed", why: (await this.reachable()) ? "old" : "offline" }; at.at = "over"; return; }
       at.ticket = ticket;
       at.at = "code";
       at.timer = setTimeout(() => { if (mine() && !at.working) this.stop(); }, LIMIT);
       at.timer.unref?.();
     } catch { if (at.login) await at.login.end().catch(() => {}); at.out = { at: "failed", why: "offline" }; at.at = "over"; }
+  }
+  /** Slack answers, so that it is not the network. */
+  private async reachable(): Promise<boolean> {
+    try { return (await this.d.fetch("https://slack.com/api/api.test", { method: "POST", signal: AbortSignal.timeout(10_000) })).ok; } catch { return false; }
   }
   /** Everything that needs the sign-in, which ends with it whatever comes of it. */
   private make(at: Try, code: string): Promise<void> {

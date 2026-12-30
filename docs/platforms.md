@@ -35,7 +35,7 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 ## DingTalk
 
-Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Sign in with `dws auth login`.
+Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Under Settings in the app choose **Sign in**, or run `shikigami dingtalk connect` (`--intl` for DingTalk outside China). It installs dws 1.0.74 if you have none, checked against its published checksum, and opens DingTalk's own page in your browser. If your organization has not allowed the CLI yet, that page sends the request to an admin; sign in again once they agreed. On Windows install dws yourself and run `dws auth login`. **Not tried with a real organization yet.**
 
 - **Sends ask for `--yes`.** dws refuses a send from a non-interactive shell without it, and the dws rules say to add it only after the user agreed. `shikigami dingtalk send|reply` passes your flags through and never adds `--yes` itself. The task engine uses dws' atomic commands, which need no confirmation.
 - **Todos have no description field.** A task created from a group question gets its description as the first comment.

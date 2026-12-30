@@ -18,6 +18,7 @@ import { rexBlockOf } from "./tabs.ts";
 import { lastTyped, type Knower } from "../../sessions/near.ts";
 import { clip, MARK_BYTES, WAKE_BYTES, within } from "../../wake.ts";
 import { askedRule, below, promptTail, voiceLine } from "../../reply-style.ts";
+import { dwsCommand } from "../oncall-dws.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
 
 /** A hand-over older than this is not opened any more, e.g. after a time without Rex. */
@@ -28,7 +29,7 @@ const KEEP = 20;
 const READ: Record<ChatApp, (chat: string, self: string, account?: string) => string> = {
   lark: (chat) => "lark-cli im +chat-messages-list --chat-id " + chat + " --as user --order desc --page-size 30 --no-reactions",
   wechat: (chat, _self, account = "") => "wechat-use " + (account ? "--account " + account + " " : "") + "history " + chat.slice(chat.indexOf("~") + 1) + " --brief --full --strip-xml --no-images -n 30",
-  dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
+  dingtalk: (chat) => dwsCommand() + " chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
   slack: (chat, self) => self + " slack read " + chat,
   telegram: (chat, self) => self + " telegram read " + chat,
   whatsapp: (chat, self) => self + " whatsapp read " + chat,

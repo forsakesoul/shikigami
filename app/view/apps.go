@@ -36,7 +36,7 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 
 // windowed are the apps that a window of this app connects: no command is
 // needed for them.
-var windowed = []desk.App{desk.Slack, desk.Telegram, desk.WhatsApp}
+var windowed = []desk.App{desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
@@ -194,8 +194,13 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		ui.DynamicOn(func() string {
 			c := now()
 			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
-				if c.Connected && c.State != "signin" {
+				switch {
+				case app == desk.DingTalk && c.State == "ready":
+					return "" // its sign-in is that of dws, which is not ours to end
+				case c.Connected && c.State != "signin":
 					return "manage"
+				case app == desk.DingTalk:
+					return "scan"
 				}
 				return "join"
 			}
@@ -252,6 +257,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				button(t.Connect, nil, primary, do(desk.Connect)).Label(t.Connect + " " + label).Disabled(m.locked)
 			case "join":
 				button(t.Connect, nil, primary, func() { m.connect(app) }).Label(t.Connect + " " + label).Disabled(m.locked)
+			case "scan":
+				button(t.SignIn, nil, primary, func() { m.connect(app) }).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "manage":
 				button(t.Manage, nil, plain, func() { m.connect(app) }).Label(t.Manage + " " + label).Disabled(m.locked)
 			case "again":

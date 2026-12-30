@@ -90,6 +90,13 @@ func TestDingTalkRow(t *testing.T) {
 	b.click(w.Apps.SignIn + " " + w.Net.Apps["dingtalk"])
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})
 	b.has(w.Apps.On + " · " + w.Apps.DingTalkOn)
+	// The sign-in is that of dws, which other programs may use: not ended here.
+	if b.tt.Click(w.Apps.SignIn+" "+w.Net.Apps["dingtalk"]) == nil {
+		t.Error("signed in, and offers to sign in")
+	}
+	if b.tt.HasText(w.Apps.Manage) {
+		t.Errorf("signed in, and shows %q", w.Apps.Manage)
+	}
 }
 
 // SHOTS=dir draws them, to look at.

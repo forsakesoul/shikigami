@@ -53,7 +53,7 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
   } },
-  dingtalk: { make: dingtalkDesk, async standing(desk) {
+  dingtalk: { make: dingtalkDesk, more: async (main) => (main.others.some((d) => d.app === "dingtalk") ? [] : [dingtalkDesk() ?? []].flat()), async standing(desk) {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof DingtalkTrouble && e.login) return { state: "signin", how: e.message }; throw e; }
   } },
