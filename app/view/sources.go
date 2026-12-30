@@ -39,7 +39,7 @@ func (w *webbing) sources() {
 		setting(m.T.KeepLearning, func() string {
 			l := at().Learning
 			switch {
-			case m.noLark():
+			case m.appless():
 				return m.T.Apps.LearnOnly
 			case !l.On:
 				return m.T.LearnOff
@@ -50,7 +50,7 @@ func (w *webbing) sources() {
 			}
 			return m.T.Learned(m.ago(l.Last)())
 		}, func() {
-			ui.Show(func() bool { return !m.noLark() }, func() {
+			ui.Show(func() bool { return !m.appless() }, func() {
 				m.toggle(m.T.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
 			})
 		})

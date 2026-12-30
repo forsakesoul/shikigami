@@ -12,7 +12,7 @@ import (
 // the graph stays empty.
 func (m *Model) strangers() bool {
 	x := m.snap.Get()
-	return !m.afar() && x.Net != nil && !x.Learning.On && !x.NoLark()
+	return !m.afar() && x.Net != nil && !x.Learning.On && !m.appless()
 }
 
 // meet offers to get to know the people, where they are missed: above the page

@@ -8,13 +8,14 @@ import { dueNow, HEARD_FORM, HEARD_SCHEMA, heardOne, heardPart, lineOf, mayPass,
 import { AppTrouble } from "./app-trouble.ts";
 import { wroteHere } from "./oncall-gate.ts";
 import { heardDays, heardLeaves } from "./lark/away.ts";
+import { covered } from "./lark/beside.ts";
 import { larkCalendar } from "./lark/calendar.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { DatesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
-import { readable, type Target } from "./lark/oncall-policy.ts";
+import { readable } from "./lark/oncall-policy.ts";
 import { appOf, circleOf, keyOf, metIn, personOf, persons } from "./lark/people.ts";
 import { accounts, isObject, mailCliPath, refuseMail, inboxSince, showAll, writtenTo } from "./mail/chat.ts";
 import { active, change as changeTodos, hash, look as lookTodos, offer, saidDone } from "../todos.ts";
@@ -58,13 +59,6 @@ export function larkSource(desk: Desk, reader: Reader = larkReader(desk)): Sourc
   } };
 }
 
-/** Of the other apps only the chats that on-call covers: nothing is asked of all chats at once. Paused, none. */
-function covered(main: Desk, desk: Desk): Target[] {
-  const p = desk.plan();
-  if (!p || [main, desk].some((d) => (d.get("paused") ?? null) !== null)) return [];
-  const all = p.allSince > 0 ? desk.rooms().map((r) => r.target).filter((t) => desk.available(p, t)) : [];
-  return [...new Map([...all, ...(Object.values(p.targets) as Target[])].map((t) => [t.chat, t])).values()];
-}
 export function deskSource(main: Desk, desk: Desk, env: NodeJS.ProcessEnv = process.env): Source {
   /** Chats that could not be read, and from when they are read the next time. */
   const behind = new Map<string, number>();
