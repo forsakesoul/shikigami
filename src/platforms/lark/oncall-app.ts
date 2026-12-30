@@ -5,7 +5,7 @@ import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { version } from "../../../package.json";
@@ -101,6 +101,8 @@ export interface Toolbox {
   view(l: Locale): object;
   act(verb: string, id: string, text: string, l: Locale): Promise<Awaited<ReturnType<Accounts["act"]>>>;
   changed: () => void;
+  /** Reads the list before the page is opened. */
+  warm?(): Promise<void>;
 }
 /** The round the AI makes through the mail, for the page of it. Handed in like the accounts. */
 export interface MailRound {
@@ -1223,6 +1225,8 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const every = (ms: number, work: () => unknown) => { void (async () => { while (true) { await Bun.sleep(ms); try { await work(); } catch { /* next time */ } } })(); };
   every(PUSH_MS, () => { if (process.ppid !== parent || ![began, ""].includes(self())) process.exit(0); push(); });
   if (!trying) every(60_000, () => { keepCurrent(); ensureKeeper(); });
+  // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
+  if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
   every(ROSTER_MS, () => greeted && s.lookAtSessions());

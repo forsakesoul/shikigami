@@ -11,6 +11,8 @@ import { working } from "./auto-update.ts";
 import { autoUpdates, cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
 import type { Locale } from "./i18n.ts";
+/** The published list as of this version (showcase.json and catalog.json of github.com/leeguooooo/plugins), for the first look. */
+import SHIPPED from "./tools-list.json";
 
 const RAW = "https://raw.githubusercontent.com/leeguooooo/plugins/main/";
 /** use says with this that somebody else installs or upgrades. */
@@ -44,6 +46,7 @@ function plainRunner(bin: string, env: NodeJS.ProcessEnv, ms: number): CliRun {
     return { code, stdout, stderr };
   };
 }
+const listPath = (env: Env) => join(cacheDir(env), "tools-list.json");
 const usePath = (env: Env): string | null => Bun.which("use", { PATH: toolEnv(env).PATH });
 export interface ToolDeps {
   /** use, or null where it is not installed. The time is how long it may take. */
@@ -62,6 +65,11 @@ export interface ToolDeps {
   look: (address: string) => { done: boolean; text: string } | null;
   now: () => number;
   wait: (ms: number) => Promise<unknown>;
+  /** The list that comes with Shikigami, for a page that was never read here. */
+  shipped?: () => Obj;
+  /** What the last look found, kept on this computer. */
+  kept?: () => Obj | null;
+  keep?: (list: Obj) => void;
 }
 export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null): ToolDeps => {
   const full = toolEnv(env), runner = (bin: string, ms: number) => ownRunner(bin, full, ms, plainRunner(bin, full, ms));
@@ -96,6 +104,12 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
       return typeof out?.address === "string" && out.started !== false ? out.address : null;
     },
     look, now: Date.now, wait: (ms) => Bun.sleep(ms),
+    shipped: () => ({ groups: SHIPPED.groups, tools: SHIPPED.tools.map(({ platforms, ...t }) => ({ ...t, supported: platforms.includes(process.platform + "-" + process.arch) })) }),
+    kept: () => { try { const v = JSON.parse(readFileSync(listPath(env), "utf8")); return isObject(v) ? v : null; } catch { return null; } },
+    keep: (v) => {
+      const at = listPath(env), part = at + "." + process.pid + ".tmp";
+      try { mkdirSync(cacheDir(env), { recursive: true }); writeFileSync(part, JSON.stringify(v) + "\n", { mode: 0o600 }); renameSync(part, at); } catch { rmSync(part, { force: true }); }
+    },
   };
 };
 
@@ -171,9 +185,25 @@ export class Tools {
   private tried: Try | undefined;
   /** list: no list of tools could be had. Others name the job that did not work, with the tool. */
   private trouble: { what: "list" | Job["doing"]; id?: string } | undefined;
+  /** Whether anything here says what is installed: false while only the list that came along shows. */
+  private known = false;
   changed: () => void = () => {};
 
-  constructor(private deps: ToolDeps, private uses: () => Record<string, string[]> = () => ({})) {}
+  constructor(private deps: ToolDeps, private uses: () => Record<string, string[]> = () => ({})) {
+    const was = deps.kept?.(), old = this.take(was);
+    if (old) { this.known = true; for (const r of list(was!.ready)) this.ready.set(str(r.name), r); }
+    else this.take(deps.shipped?.());
+  }
+  /** Names go to a command, and nothing but the family's own is ever installed from here. */
+  private take(v: Obj | null | undefined): boolean {
+    const tools = list(v?.tools).filter((t) => /^[a-z][a-z0-9-]{1,40}$/.test(str(t.name)) && !(t.source !== undefined && !str(t.source).startsWith(HOME)));
+    if (tools.length === 0) return false;
+    this.shown = tools; this.groups = list(v!.groups);
+    return true;
+  }
+  private keep(): void { this.deps.keep?.({ groups: this.groups, tools: this.shown, ready: [...this.ready.values()] }); }
+  /** Reads the list before anybody opens the page, unless that was done lately. */
+  async warm(): Promise<void> { if (this.read === 0 && !this.job) await this.look(); }
 
   // ---- what there is ----
 
@@ -193,13 +223,27 @@ export class Tools {
       // No use here, or one from before it had a list: the published one, with nothing installed as far as is known.
       const [show, all] = await Promise.all([this.deps.get("showcase.json"), this.deps.get("catalog.json")]);
       const more = new Map(list(all?.plugins).map((p) => [p.name, p]));
-      out = show && { groups: show.groups, tools: list(show.tools).map((t) => ({ ...t, version: more.get(t.name)?.version, ...(more.get(t.name)?.commercial === false ? { commercial: false } : {}) })) };
+      out = show && { groups: show.groups, tools: list(show.tools).map((t) => ({ ...t, installed: false, version: more.get(t.name)?.version, ...(more.get(t.name)?.commercial === false ? { commercial: false } : {}) })) };
     }
-    if (list(out?.tools).length === 0) { this.trouble = { what: "list" }; return; }
+    if (!this.take(out)) {
+      if (this.shown.length === 0) { this.trouble = { what: "list" }; return; }
+      // No new list. What is installed can be told all the same.
+      await this.check(this.shown.map((t) => str(t.name)));
+      this.known = true;
+      return;
+    }
     if (this.trouble?.what === "list") this.trouble = undefined;
-    // Names go to a command, and nothing but the family's own is ever installed from here.
-    this.shown = list(out!.tools).filter((t) => /^[a-z][a-z0-9-]{1,40}$/.test(str(t.name)) && !(t.source !== undefined && !str(t.source).startsWith(HOME))); this.groups = list(out!.groups); this.read = this.deps.now();
+    this.known = true; this.read = this.deps.now();
+    for (const t of this.shown) if (t.installed !== true) this.ready.delete(str(t.name));
     await this.check(this.shown.filter((t) => t.installed === true).map((t) => str(t.name)));
+    this.keep();
+  }
+  /** How one tool stands now, before something is done to it: what shows may be from the last time. */
+  private async fresh(t: Obj): Promise<void> {
+    if (this.deps.use(1) === null) return;
+    await this.check([str(t.name)]);
+    const r = this.ready.get(str(t.name));
+    if (r) t.installed = r.installed === true;
   }
   /** Whether these can be used now, and what is missing. */
   private async check(ids: string[]): Promise<void> {
@@ -211,6 +255,8 @@ export class Tools {
 
   private state(t: Obj): string {
     const r = this.ready.get(str(t.name));
+    // Only the list that came along, or one that says nothing of this computer.
+    if (!r && t.installed === undefined) return this.known ? "unclear" : "looking";
     if (r ? r.installed !== true : t.installed !== true) return "none";
     return !r ? "looking" : r.ready === true ? "ready" : r.ready === false ? "step" : "unclear";
   }
@@ -260,6 +306,12 @@ export class Tools {
       return { name: say, do: async () => { this.open(id, say, title, say + w.end); return undefined; } };
     }
     if (this.job) return "failed"; // the page has no button for it then
+    if (["tl-install", "tl-remove", "tl-upgrade", "tl-fix"].includes(verb)) {
+      const was = this.state(t);
+      await this.fresh(t);
+      if (this.job) return "failed"; // another press meanwhile
+      if (this.state(t) !== was) this.changed();
+    }
     if (verb === "tl-install") {
       if (this.state(t) !== "none" || t.supported === false) return "gone";
       const sees = [...(said(t.sees ?? [], l) as string[])], needs = str(said(t.needs, l));
@@ -330,6 +382,7 @@ export class Tools {
       // An install that ended well and left nothing did not work, whatever it said.
       if (job.doing === "remove" ? there : !there) ok = false;
     } catch { ok = false; }
+    this.keep();
     if (!ok) this.trouble = { what: job.doing, id: job.id };
     if (this.job === job) this.job = undefined;
     this.changed();
