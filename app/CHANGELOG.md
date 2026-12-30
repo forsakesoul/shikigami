@@ -1,9 +1,16 @@
 # Shikigami for Mac
 
-## Next
+## 0.31.0
 
+- **An assistant**, on the Mac and on a phone. Ask who is waiting or who is covered, or tell it to stop covering somebody, pause everything or undo that. It cannot do anything with a time or a condition yet.
 - **Your other Macs.** Connect them once, under Settings, Devices, and switch between them at the top left of the window: see how on-call stands there, pause it, choose chats and answer requests. Both sides show the same number and both have to agree. If two of them are on call for the same account, the app says so.
 - **Change the Mac on call.** On the Overview of a Mac on standby, choose "Put this Mac on call". The other one stops, finishes what it is sending, and this one goes on with the same chats and the messages that have no answer yet. If the connection drops halfway, neither answers until it is clear which one does.
+- **On-call goes on by itself** when the AI allowance is back or the hourly limit of a chat is over. Without an AI that works, the Overview says so.
+- **People of WeChat** are grouped by what they are to you. A guess is marked, and one click confirms or changes it.
+- **Setting up WeChat** says first what it takes, and the other steps can be done while you wait for the code. Pages you have no use for stay out of the way.
+- **Open a session** from a request or its chat, in any terminal it runs in.
+- **The `shikigami` command comes with the app.** A new Mac needs no other download. This update is about 73 MB, later ones are small again.
+- Needs shikigami 0.87.0.
 
 ## 0.30.1
 
