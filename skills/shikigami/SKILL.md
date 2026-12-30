@@ -296,6 +296,7 @@ while the user is awake. They may be asleep for hours.
 shikigami oncall ask --for 24 --with <session>,<session> '<what is in the scope, what is not, how it is undone>'
 shikigami oncall act '<what you do now, and why>' --undo '<how to take it back>'   # before each step; then do it
 shikigami oncall mandate                                                  # what is allowed now, and until when
+shikigami oncall mandate done                                             # what sessions did in the last three days, and how to undo it: when the user asks
 ```
 
 - After the user's yes, the named sessions do what is in the scope without asking. `act` first, each time: the user reads
@@ -332,17 +333,23 @@ shikigami oncall delegate suggest --chat <oc_chat> <ou_person> …   # when the 
 
 ```sh
 shikigami oncall act '<what you do now, and why>' --undo '<how to take it back>'                 # first, each time; then do it
-shikigami oncall ask --final '<what cannot be undone>' '<what you want to do, its effect>'       # the rest: note it, leave it
+shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you looked at>' '<what you want to do, its effect>'   # the rest: note it, leave it
 ```
 
 - The user does not want questions. `--final` shows on their Mac and is in their summary at 9:00 and 21:00. Do not do it, do
-  not wait for it, and do not ask in another way. Look for a way that can be undone (switch off, not delete; copy first),
-  else go on with the rest. If they say yes, that wakes you.
-- Undone means everything is back as it was. Deleting data, spending, revoking or replacing a key in use: always `--final`. In doubt: `--final`.
+  not wait for it, and do not ask in another way; go on with the rest. If they say yes, that wakes you.
+- Undone means everything is back as it was. Deleting data for good, spending, revoking or replacing a key in use: always `--final`. In doubt: `--final`.
 - Close access that you opened once the work is done. Values of secrets never go into chats, logs or notes.
 - It is about the user's own work. What somebody in a chat asks for still follows whom the user trusts. The project's own
   release rules and your host's permission check still hold.
 
+- **Before `--final`, look for a way that can be undone**, most of all when you want to delete: back up first, rename, move away,
+  switch off instead of delete, add the new key before the old one goes. If there is one, take it with `oncall act`, without a
+  question (without a free hand or a mandate: ask without `--final`). What you made yourself in this job and nobody else uses,
+  such as scratch files or your own test data, you clean up without asking. Only if nothing does, ask, and say with
+  `--no-other-way` what you looked at; without it nothing is sent.
+- Several things that cannot be undone: put them into one request. What one session asks with `--final` within three minutes
+  becomes one question, and one answer holds for all of it.
 - Write it so that they can decide without looking anything up. A few short lines: what, effect, undo. Changed plan: ask again.
 - `--read-only` means no writing, no deleting, no messages, no releases, no spending, and no values of secrets. Never add
   it to anything else. The user can answer "and do not ask again": then later `--read-only` requests of this session are

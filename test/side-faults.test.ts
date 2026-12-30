@@ -113,9 +113,10 @@ test("with Lark a refused notification still goes there, and not on the island",
   expect(shown()).toHaveLength(1);
   expect(notices(main)[0]).toMatchObject({ failed: "denied" });
 });
-test("the summary says what was done, not only how much", async () => {
+test("the summary says how much was done; what it was is in the app", async () => {
   setFree(main, true);
   noteStep(main, OWNER, "Restarted the test server", "start the old one again");
   await digest(main, Date.now() + 86_400_000);
-  expect(notices(main).find((x) => x.id === "digest")).toMatchObject({ body: "Restarted the test server" });
+  expect(notices(main).find((x) => x.id === "digest")).toMatchObject({ title: "Shikigami", text: expect.stringContaining("did 1 thing by themselves") });
+  expect(JSON.stringify(notices(main))).not.toContain("Restarted");
 });

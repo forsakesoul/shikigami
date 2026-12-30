@@ -25,6 +25,16 @@ type Daily struct {
 	Matters []Handled
 	Decided []Decided
 	Open    []Unfinished
+	// Steps are what sessions did without asking, with how to undo each. Kept
+	// for two weeks.
+	Steps []Alone
+}
+
+// Alone is one of them. Name is empty for a session without a title, and
+// Session on a phone.
+type Alone struct {
+	Text, Undo, Session, Name string
+	At                        time.Time
 }
 
 // Handled is one thing that was seen to. State is done, open or waits.

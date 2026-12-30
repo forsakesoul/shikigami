@@ -228,8 +228,8 @@ test("one yes covers a kind of work for its sessions and hours; each step is not
   await pollAsks(desk, t + HOUR);
   expect(sent).toHaveLength(1);
   await pollAsks(desk, t + 9 * HOUR + MIN); // after 21:00
-  expect(sent[1]).toContain("做了 2 件，不用你答复");
-  expect(sent[1]).toContain("撤回：删掉这条规则");
+  expect(sent[1]).toContain("会话自己做了 2 件");
+  expect(sent[1]).not.toContain("删掉这条规则");
   await pollAsks(desk, t + 10 * HOUR);
   expect(sent).toHaveLength(2);
   expect(covers(desk, S, t + 24 * HOUR + 1)).toEqual([]);

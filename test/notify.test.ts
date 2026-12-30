@@ -381,6 +381,7 @@ test("one yes on the island: only at this Mac, unlocked, signed, and for what is
   const s = new AppSession(desk, { now: () => now, mayAct: async () => may, run: async (...c) => (c[0] === "ocs" ? "" : screen), running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => ({}) as never });
   const yes = (id: string) => s.handle(JSON.stringify({ id: 1, do: "act", act: { do: "agree-once", id } })) as Promise<{ ok?: object; error?: string }>;
   const small = await ask(desk, A, SMALL, now), grave = await ask(desk, A, "清掉旧数据", now, undefined, { final: "删了就找不回来" });
+  desk.set("ask:" + grave.id, { ...desk.get<Ask>("ask:" + grave.id)!, gather: undefined }); // its three minutes are over
   expect(await yes(small.id)).toMatchObject({ error: "unknown" }); // a phone
   s.notices = n;
   await s.handle(JSON.stringify({ id: 1, do: "hello", protocol: 1, people: true }));

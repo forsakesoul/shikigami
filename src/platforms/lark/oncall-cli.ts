@@ -19,14 +19,14 @@ import { packUp } from "./pack-up.ts";
 import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
-import { ask, asked, drop, instead, MAX_SHORT, waitsFor } from "./oncall-ask.ts";
+import { ask, asked, drop, instead, MAX_SHORT, titles, waitsFor } from "./oncall-ask.ts";
 import { board } from "./board.ts";
 import { delegate } from "./oncall-delegate.ts";
 import { askThem, begin, goesTo, speaks } from "./oncall-deputy.ts";
 import { choiceFrom, lacks, whole } from "../../choices.ts";
 import { keepPlace } from "../../place.ts";
 import { projectOf } from "../../sessions/history.ts";
-import { covers, end, FREE, given, HOURS, isFree, note as noteStep } from "./oncall-mandate.ts";
+import { covers, end, FREE, given, HOURS, isFree, note as noteStep, steps } from "./oncall-mandate.ts";
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
 import { away } from "./away.ts";
@@ -294,14 +294,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
-    const usage = "ask [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone>] [--chat <oc_… the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
+    const usage = "ask [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <oc_… the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
     if (rest[0] === "--drop") {
       if (rest.length !== 2 || !session) throw Error(usage);
       if (!drop(desk, rest[1]!, session())) throw Error("No open question of this session without hurry has that id. See oncall asked");
       return console.log("Taken back (" + rest[1] + "): the user no longer sees it.");
     }
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
-    const hours = value("--for"), others = value("--with"), final = value("--final"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
+    const hours = value("--for"), others = value("--with"), final = value("--final"), noWay = value("--no-other-way"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
     for (let o = value("--option"); o !== undefined; o = value("--option")) options.push(o);
     const parts = { background, options, recommend, otherwise }, some = (background ?? recommend ?? otherwise) !== undefined || options.length > 0, missing = lacks(parts);
     const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user", "--no-hurry"].includes(x));
@@ -310,7 +310,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (short !== undefined && (short === "" || short.length > MAX_SHORT || hours !== undefined)) throw Error(usage);
     if (final !== undefined && (!final.trim() || final.length > 300 || hours !== undefined)) throw Error(usage);
     if ((chat !== undefined && !/^oc_\w+$/.test(chat)) || (under !== undefined && (!chat || !/^om_\w+$/.test(under))) || project === "" || ((hours !== undefined || flag("--user")) && (chat ?? project) !== undefined)) throw Error(usage);
-    if (flag("--no-hurry") && (left.length > plain.length + 1 || (hours ?? final ?? chat ?? project ?? short) !== undefined)) throw Error(usage);
+    if (flag("--no-hurry") && (left.length > plain.length + 1 || (hours ?? final ?? noWay ?? chat ?? project ?? short) !== undefined)) throw Error(usage);
+    if (noWay !== undefined && (final === undefined || noWay.length > 300)) throw Error(usage);
+    if (final !== undefined && !noWay?.trim()) throw Error("Not asked yet. The user gets few questions, so first look for a way that can be undone and reaches the same: back up or copy first, rename, move away, switch off instead of delete, add the new key before the old one goes. If there is one, take it: oncall act '<what and why>' --undo '<how>' where the user allows that, else ask without --final and say how it is undone. What this session itself made in this job and nobody else uses, such as scratch files or its own test data, needs no question. If there is no such way, send the same again with --no-other-way '<what you looked at, and why it does not do>'. Spending, giving access, and revoking or replacing a key in use always go to the user. In doubt it cannot be undone.");
     if (some && (hours !== undefined || flag("--no-hurry"))) throw Error(usage);
     if (some && missing.length > 0) throw Error("Not sent. Missing or not usable: " + missing.join(", ") + ". Give all four: --background, 2 to 4 times --option, --recommend with the letter of one of them, --otherwise");
     if (!receiverRunning()) throw Error(t.asking);
@@ -319,7 +321,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       const a = await ask(desk, owner, plain[0]!, undefined, undefined, { calm: true });
       return console.log("Noted (" + a.id + "). It is on the user's list after what is urgent, and nothing rings. The answer wakes " + a.owner + "; until then do nothing that depends on it, and do not ask again. If it is settled another way: oncall ask --drop " + a.id + ".");
     }
-    const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}) };
+    const about = { ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim(), noWay: noWay!.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}) };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
     const other = hours === undefined && !flag("--user") && !!desk.plan() && "to" in goesTo(desk, place, plain[0]!, about);
@@ -334,8 +336,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (a.to) return console.log("Asked " + waitsFor(a.to) + (a.to.chat ? " in the group " + a.to.title : " in a direct chat") + " instead of the user (" + a.id + "), who set that they decide here." + (a.to.posts.some((p) => p.message) ? "" : (a.to.posts.at(-1)!.hold ? " It goes out within half an hour, together with others for them." : " It goes out as soon as it can, not at night.")) + " The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes. Do not ask or remind them yourself.");
     const instead_ = "why" in put && put.why ? { nobody: "", grave: " It went to the user: high-risk matters stay with them.", blocked: " It went to the user: only they can lift a check of your host.", shown: " It went to the user: they want to see first what goes out there.", held: " It went to the user: that chat is paused, or on-call only tries out replies.", gone: " It went to the user: the people set for this could not be reached there." }[put.why] : "";
     if (a.via === "standing") return console.log("Agreed (" + a.id + "): the user lets this session do read-only work without asking, and sees this record. Only read: no writing, deleting, messages, releases, spending or values of secrets. It lifts no check of your host: if that refuses, stop and tell the user in this session.");
+    const joined = a.parts ? " It is one question together with what this session asked just before (" + a.parts.length + " things): one answer holds for all of them." : a.gather !== undefined ? " Anything else like this within 3 minutes goes into the same question." : "";
     if (a.left) return console.log("Not done, and the user is not asked (" + a.id + "): they do not want questions. " + (desk.plan() ? "It is in their next summary, at 9:00 or 21:00." : "It is listed for them in the Shikigami app.") + " Look for a way that can be undone and reaches the same: switch off instead of delete, copy first, add the new key before the old one goes. Then oncall act and do it. If there is none, leave it and go on with the rest. Do not do it before they say so; if they do, that wakes " + a.owner + ".");
-    return console.log("Asked the user (" + a.id + "). The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes." + (a.pooled ? " It is listed with others in the next message, not at night. Go on with other work." : "") + instead_);
+    return console.log("Asked the user (" + a.id + "). The answer wakes " + a.owner + ". Do nothing of it before that: no answer is not a yes." + (a.pooled ? " It is listed with others in the next message, not at night. Go on with other work." : "") + joined + instead_);
   }
   if (op === "act") {
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
@@ -347,7 +350,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   }
   if (op === "mandate") {
     if (rest[0] === "end" && rest.length === 2) { if (!end(desk, rest[1]!)) throw Error("No such mandate, or it is over"); return console.log("Ended"); }
-    if (rest.length > 0) throw Error("mandate [end <id>]");
+    if (rest[0] === "done" && rest.length === 1) return console.log(titles((names) => steps(desk, names)));
+    if (rest.length > 0) throw Error("mandate [done | end <id>]");
     const me = (() => { try { return session?.(); } catch { return undefined; } })(), mine = new Set(me ? covers(desk, me).map((m) => m.id) : []);
     if (isFree(desk)) return console.log(JSON.stringify([{ id: FREE, yours: true, text: "The user lets every session do what can be undone. Before each step: oncall act. What cannot be undone is left undone: note it with oncall ask --final, " + (desk.plan() ? "it is in their summary" : "it is listed for them in the Shikigami app") + "." }]));
     return console.log(JSON.stringify(given(desk).map((m) => ({ ...m, until: new Date(m.until).toLocaleString("sv-SE"), yours: mine.has(m.id) }))));

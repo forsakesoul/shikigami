@@ -15,6 +15,8 @@ type report struct {
 	headline string
 	// yes and which are what the user decided, blue what they said to which.
 	yes, which, blue, live string
+	// alone is what a session did without asking, and how to undo it.
+	alone [2][2]string
 }
 
 var reports = map[string]report{
@@ -33,6 +35,7 @@ var reports = map[string]report{
 		},
 		headline: "登录改造上线了，对账还差 1 笔在等供应商给单号",
 		yes:      "把登录改造发到生产", which: "新首页用哪张配图", blue: "蓝色", live: "星图 v1.8.2 发到生产",
+		alone: [2][2]string{{"把旧的导出任务停掉", "在任务列表里点恢复"}, {"测试环境换成新配置", "换回昨天的那份备份"}},
 	},
 	"en": {
 		matters: [10][2]string{
@@ -49,6 +52,7 @@ var reports = map[string]report{
 		},
 		headline: "The new sign-in is live; one payment waits for the supplier",
 		yes:      "Release the new sign-in to production", which: "Which picture for the home page", blue: "the blue one", live: "Release Starmap v1.8.2 to production",
+		alone: [2][2]string{{"Paused the old export job", "Resume it in the job list"}, {"Gave the test environment the new settings", "Put back yesterday's copy"}},
 	},
 	"ja": {
 		matters: [10][2]string{
@@ -65,6 +69,7 @@ var reports = map[string]report{
 		},
 		headline: "新しいログイン画面を公開。入金 1 件は取引先の返事待ち",
 		yes:      "新しいログイン画面を本番へ出す", which: "トップページの画像はどちらか", blue: "青いほう", live: "スターマップ v1.8.2 を本番へ出す",
+		alone: [2][2]string{{"古いエクスポート処理を停止", "ジョブ一覧で再開"}, {"テスト環境を新しい設定に変更", "昨日のバックアップに戻す"}},
 	},
 	"es": {
 		matters: [10][2]string{
@@ -81,6 +86,7 @@ var reports = map[string]report{
 		},
 		headline: "El nuevo acceso está en marcha; un pago espera al proveedor",
 		yes:      "Publicar el nuevo acceso en producción", which: "Qué imagen va en la portada", blue: "la azul", live: "Publicar Starmap v1.8.2 en producción",
+		alone: [2][2]string{{"Pausó la exportación antigua", "Reanudarla en la lista de tareas"}, {"Puso la configuración nueva en el entorno de pruebas", "Volver a la copia de ayer"}},
 	},
 }
 
@@ -167,6 +173,7 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 		x.Hours[now.Add(3*time.Hour).Hour()], x.Hours[now.Add(4*time.Hour).Hour()] = 3, 4
 	case 1:
 		x.Headline = r.headline
+		x.Steps = []desk.Alone{{Text: r.alone[0][0], Undo: r.alone[0][1], At: clock(14, 5), Session: "s4", Name: c["s4"]}, {Text: r.alone[1][0], Undo: r.alone[1][1], At: clock(16, 40), Session: "s4", Name: c["s4"]}}
 		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Since: clock(17, 0)}}
 		x.Decided = []desk.Decided{{Text: r.yes, How: "yes", At: clock(15, 2), Session: "s4", Name: c["s4"]}, {Text: r.which, How: "words", Words: r.blue, At: clock(11, 30), Session: "s4", Name: c["s4"]}}
 	}

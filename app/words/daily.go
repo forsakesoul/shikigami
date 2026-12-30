@@ -22,6 +22,9 @@ type Daily struct {
 	About, Copy, Copied              string
 	Old, NotKept, NotKeptSub, Failed string
 	Earlier, Later                   string
+	// What sessions did without asking.
+	Steps, Unnamed string
+	StepsN         func(int) string
 	// What became of it since: when it ended, and what shows it.
 	Finish, NotYet, NoNews, Finished, NotFinished, Closed string
 	EndedOn, Answered, Basis, LastHeard                   func(string) string
@@ -45,6 +48,7 @@ func WeekdayOf(tag string, t time.Time) string {
 }
 
 var dailyZh = Daily{
+	Steps: "会话自己做的", Unnamed: "没有名字的会话", StepsN: func(n int) string { return fmt.Sprintf("%d 件，点开看怎么撤回", n) },
 	Title: "式神日报", Short: "日报", Done: "办完的", Open: "还没完", Decided: "你定的", Own: "你自己的项目", Life: "生活",
 	Matters: "件事", People: "个人", Sent: "条代发", Settled: "件你定的",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
@@ -69,6 +73,7 @@ var dailyZh = Daily{
 }
 
 var dailyEn = Daily{
+	Steps: "Done by sessions on their own", Unnamed: "Session without a name", StepsN: func(n int) string { return several(n, "thing") + ", open to see how to undo" },
 	Title: "Daily report", Short: "Daily", Done: "Done", Open: "Still open", Decided: "What you decided", Own: "Your own projects", Life: "Private life",
 	Matters: "matters", People: "people", Sent: "sent for you", Settled: "decided by you",
 	N:     func(n int) string { return several(n, "matter") },
@@ -93,6 +98,7 @@ var dailyEn = Daily{
 }
 
 var dailyJa = Daily{
+	Steps: "セッションが自分で行ったこと", Unnamed: "名前のないセッション", StepsN: func(n int) string { return fmt.Sprintf("%d 件、開くと戻し方が見られます", n) },
 	Title: "式神日報", Short: "日報", Done: "終わったこと", Open: "まだ途中", Decided: "あなたが決めたこと", Own: "自分のプロジェクト", Life: "プライベート",
 	Matters: "用件", People: "相手", Sent: "代わりに送信", Settled: "あなたの判断",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
@@ -117,6 +123,7 @@ var dailyJa = Daily{
 }
 
 var dailyEs = Daily{
+	Steps: "Lo que hicieron las sesiones por su cuenta", Unnamed: "Sesión sin nombre", StepsN: func(n int) string { return several(n, "cosa") + ", ábrelo para ver cómo deshacer" },
 	Title: "Informe diario", Short: "Informe", Done: "Hecho", Open: "Pendiente", Decided: "Lo que decidiste", Own: "Tus proyectos", Life: "Vida privada",
 	Matters: "asuntos", People: "personas", Sent: "enviados por ti", Settled: "decididos por ti",
 	N:     func(n int) string { return several(n, "asunto") },

@@ -98,7 +98,16 @@ export async function ownRound(main: Desk, at = Date.now()): Promise<void> {
   await leaveTold(main, at).catch(() => {});
   if (!awayOn(main) || asleep(at, main)) return;
   await put(main, at);
+  await summed(main, at);
   await faults(main, at);
+}
+/** The summary of nine and twenty-one (lark/oncall-mandate.ts), unless they are at the Mac, which shows it. */
+async function summed(main: Desk, at: number): Promise<void> {
+  const x = main.get<{ text: string; at: number } | null>("digest-own");
+  if (!x) return;
+  main.set("digest-own", null); // before it goes out: never twice
+  if (at - x.at > OLD_MS || (await main.present().catch(() => false))) return;
+  try { await toUser(main, x.text); } catch (e) { if (e instanceof NotSent) main.set("digest-own", x); }
 }
 
 /** Their own leave: that it holds, and at nine that it is over. */
