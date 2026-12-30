@@ -59,7 +59,7 @@ var frontZh = Front{
 	Cases: "可以报的问题", CasesSub: "会用你的 GitHub 账号公开发出，写明来自群里、由 AI 整理。第一行是标题。发之前看一眼有没有私人信息。", Open: "开 issue", Add: func(n int) string { return fmt.Sprintf("补充到 #%d", n) }, Known: func(title string) string { return "已有同样的问题：" + title },
 	NotLooked: "没能查到有没有重复的，请自己看一眼", NotOpened: "没有发出去，可以再试一次", Skip: "不报", OnWeb: "在网页上写", OnWebSub: "这台电脑没有用 gh 登录 GitHub。在网页上提交的，修好后不会自动回群", See: "查看",
 	Case: map[string]string{"opening": "正在发…", "unsure": "不确定发出去了没有，请先到 GitHub 上看一眼", "open": "已报，等修好", "closed": "已关闭，没有修"}, Fixed: func(tag string) string { return "修好了，在 " + tag + " 里" }, Told: "已告诉负责修的会话",
-	Direct: "直接开 issue", DirectSub: "查过没有重复就直接开，有重复就直接补充。每天最多 5 条，超出的等你点", Fixer: "谁来修", FixerSub: "报上去以后把链接发给这个会话。发版后，前台到原消息下面告诉对方", NoFixer: "不通知会话",
+	Direct: "直接开 issue", DirectSub: "查过没有重复就直接开，有重复就直接补充。每天最多 5 条，超出的等你点。消息里提到的其他人的名字认不出来，打开前先看几条草稿", Fixer: "谁来修", FixerSub: "报上去以后把链接发给这个会话。发版后，前台到原消息下面告诉对方", NoFixer: "不通知会话",
 }
 
 var frontEn = Front{
@@ -82,7 +82,7 @@ var frontEn = Front{
 	Cases: "Problems to report", CasesSub: "They are published under your GitHub account and say that they come from a group and were written up by an AI. The first line is the title. Check for anything private first.", Open: "Open issue", Add: func(n int) string { return fmt.Sprintf("Add to #%d", n) }, Known: func(title string) string { return "Already reported: " + title },
 	NotLooked: "It could not be checked whether this is reported already. Please look yourself", NotOpened: "It was not published. You can try again", Skip: "Do not report", OnWeb: "Write it on the web", OnWebSub: "GitHub's gh is not signed in on this computer. For what you submit on the web, nobody is told in the group when it is fixed", See: "View",
 	Case: map[string]string{"opening": "Publishing…", "unsure": "It may have been published. Please look on GitHub first", "open": "Reported, not fixed yet", "closed": "Closed without a fix"}, Fixed: func(tag string) string { return "Fixed in " + tag }, Told: "the repairing session knows",
-	Direct: "Open issues by itself", DirectSub: "Once it has checked for duplicates, it opens an issue or adds to the one that is there. At most 5 a day, the rest waits for you", Fixer: "Who repairs", FixerSub: "This session gets the link once a problem is reported. After the release, the front desk answers under the original message", NoFixer: "No session",
+	Direct: "Open issues by itself", DirectSub: "Once it has checked for duplicates, it opens an issue or adds to the one that is there. At most 5 a day, the rest waits for you. It does not recognise the names of other people in a message, so read a few drafts before you turn this on", Fixer: "Who repairs", FixerSub: "This session gets the link once a problem is reported. After the release, the front desk answers under the original message", NoFixer: "No session",
 }
 
 var frontJa = Front{
@@ -105,7 +105,7 @@ var frontJa = Front{
 	Cases: "報告できる問題", CasesSub: "自分の GitHub アカウントで公開され、グループからの報告を AI がまとめたものと書かれます。1 行目がタイトルです。先に個人的な内容がないか確認してください。", Open: "issue を作る", Add: func(n int) string { return fmt.Sprintf("#%d に追記", n) }, Known: func(title string) string { return "報告済みの問題: " + title },
 	NotLooked: "報告済みかどうか確認できませんでした。自分で確認してください", NotOpened: "公開できませんでした。もう一度試せます", Skip: "報告しない", OnWeb: "ウェブで書く", OnWebSub: "このコンピュータの gh は GitHub にログインしていません。ウェブで送ったものは、直ってもグループに自動で知らせません", See: "見る",
 	Case: map[string]string{"opening": "公開中…", "unsure": "公開できたか分かりません。先に GitHub を確認してください", "open": "報告済み、修正待ち", "closed": "修正せずに終了"}, Fixed: func(tag string) string { return tag + " で修正済み" }, Told: "修正担当のセッションに連絡済み",
-	Direct: "issue を自動で作る", DirectSub: "重複を確認してから、新しく作るか既存のものに追記します。1 日 5 件までで、残りは確認を待ちます", Fixer: "修正の担当", FixerSub: "報告するとこのセッションにリンクを送ります。リリース後、受付が元のメッセージに返信して知らせます", NoFixer: "知らせない",
+	Direct: "issue を自動で作る", DirectSub: "重複を確認してから、新しく作るか既存のものに追記します。1 日 5 件までで、残りは確認を待ちます。メッセージに出てくるほかの人の名前は見分けられないので、オンにする前に下書きをいくつか確認してください", Fixer: "修正の担当", FixerSub: "報告するとこのセッションにリンクを送ります。リリース後、受付が元のメッセージに返信して知らせます", NoFixer: "知らせない",
 }
 
 var frontEs = Front{
@@ -128,5 +128,5 @@ var frontEs = Front{
 	Cases: "Problemas por informar", CasesSub: "Se publican con tu cuenta de GitHub e indican que vienen de un grupo y los redactó una IA. La primera línea es el título. Mira antes que no haya nada privado.", Open: "Abrir issue", Add: func(n int) string { return fmt.Sprintf("Añadir a #%d", n) }, Known: func(title string) string { return "Ya informado: " + title },
 	NotLooked: "No se pudo comprobar si ya está informado. Míralo tú", NotOpened: "No se publicó. Puedes probar otra vez", Skip: "No informar", OnWeb: "Escribirlo en la web", OnWebSub: "gh no tiene la sesión de GitHub iniciada en este ordenador. De lo que envíes en la web no se avisa en el grupo cuando se arregle", See: "Ver",
 	Case: map[string]string{"opening": "Publicando…", "unsure": "Puede que se haya publicado. Míralo antes en GitHub", "open": "Informado, sin arreglar aún", "closed": "Cerrado sin arreglo"}, Fixed: func(tag string) string { return "Arreglado en " + tag }, Told: "la sesión que repara ya lo sabe",
-	Direct: "Abrir issues por sí sola", DirectSub: "Tras comprobar duplicados, abre un issue o añade al que existe. Como máximo 5 al día; el resto te espera", Fixer: "Quién repara", FixerSub: "Esta sesión recibe el enlace al informar de un problema. Tras publicar la versión, la recepción responde bajo el mensaje original", NoFixer: "Ninguna sesión",
+	Direct: "Abrir issues por sí sola", DirectSub: "Tras comprobar duplicados, abre un issue o añade al que existe. Como máximo 5 al día; el resto te espera. No reconoce los nombres de otras personas en un mensaje, así que lee algunos borradores antes de activarlo", Fixer: "Quién repara", FixerSub: "Esta sesión recibe el enlace al informar de un problema. Tras publicar la versión, la recepción responde bajo el mensaje original", NoFixer: "Ninguna sesión",
 }
