@@ -6,7 +6,7 @@ import { ask, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { intent } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { answer, connectHelp, elsewhere, switchCommand, switchOf, typedAnswer } from "../src/platforms/oncall-any.ts";
-import type { ChatApp } from "../src/i18n.ts";
+import { CHAT_APPS, type ChatApp } from "../src/i18n.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -59,8 +59,8 @@ test("one of two accounts in the same app is named", async () => {
 test("with none, every app's way is named, not Lark's alone", async () => {
   main.others.length = 0;
   await expect(elsewhere(main, ["away"], "en", undefined, undefined, run)).rejects.toThrow("shikigami slack connect");
-  for (const l of ["en", "zh", "ja", "es"] as const) expect(connectHelp(l, "linux").split("\n")).toHaveLength(4); // WeChat does not run there
-  expect(connectHelp("en", "darwin").split("\n")).toHaveLength(5);
+  for (const l of ["en", "zh", "ja", "es"] as const) expect(connectHelp(l, "linux").split("\n")).toHaveLength(CHAT_APPS.length); // WeChat does not run there
+  expect(connectHelp("en", "darwin").split("\n")).toHaveLength(CHAT_APPS.length + 1);
 });
 
 test("pause and resume are understood in four languages and nothing else is taken for them", () => {
