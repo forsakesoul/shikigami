@@ -43,6 +43,14 @@ test("too little proof, an AI's lines and anything else are left out", () => {
     { who: "p2", what: "about", value: "住院了", proof: [3, 7] }, { who: "p9", what: "call", value: "小九", proof: [1, 5] }, { who: "constructor", what: "call", value: "小九", proof: [1, 5] },
   ])).toEqual([]);
 });
+test("what somebody of a group is, from both sides' lines of two days, and not where a direct chat is read", () => {
+  const is = { who: "p1", what: "relation", kind: "friend", value: "朋友", signs: ["hobby"] };
+  expect(learn([{ ...is, proof: [1, 4] }])).toEqual([]); // one day
+  expect(learn([{ ...is, proof: [1, 5] }])).toEqual([]); // the user's alone
+  expect(learn([{ ...is, proof: [1, 2, 6] }])).toEqual([["林秋", "relation", "朋友", "read"]]);
+  main.set("friends", { list: [{ key: HE.who, chat: "wx_he", name: HE.name, since: NOW }] });
+  expect(learn([{ ...is, who: "p2", proof: [1, 3, 7] }])).toHaveLength(1);
+});
 test("from when on sessions wrote there, no line counts as the user's own", () => {
   ask(talk(), NOW - DAY);
   reply = [{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "tone", value: "casual", proof: [1, 4, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }];

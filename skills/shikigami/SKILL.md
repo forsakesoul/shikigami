@@ -313,6 +313,11 @@ shikigami oncall board set <id> --waits '<name>'   # an empty value removes one
 shikigami oncall board done <id>             # as soon as it is
 ```
 
+- For a longer Lark task, check `shikigami oncall board trace <om_message> --json` before adding it.
+  Link the original with `--chat oc_… --message om_…`, then use `board set <id> --session <address>` at handoff.
+  Use `--issue owner/repo#1` or `--pr owner/repo#2` for known references. Report one observed result per set with
+  `--event delivery:accepted|unclear|failed`, `turn:running|ended`, `ci:pending|passed|failed` or `reply:sent|received|failed`.
+  Never infer receipt from sending or a reply from CI. Leave unknown results out.
 - Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves. Add one of
   those only if it may take longer than you watch for the answer (24 hours unless you said more).
 - One line in the user's language that they understand without you. No secrets, nothing said in confidence.

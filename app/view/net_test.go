@@ -75,6 +75,29 @@ func TestChangeDuty(t *testing.T) {
 	}
 }
 
+// What a guess rests on is said beside it, one that led to nothing too, and
+// one click makes it the user's word.
+func TestRelation(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
+	n := b.m.T.Net
+	at := b.known("wechat:o8").Sides[0].Of("relation")
+	b.click("阿澈")
+	b.has(dotted(b.m.T.Guess, at.Why.Days[0][5:], n.Signs["hobby"]+n.And+n.Signs["daily"]))
+	b.click(n.Confirm + " " + n.Parts["relation"])
+	if x := b.known("wechat:o8").Sides[0].Of("relation"); !x.Sure || x.Text != at.Text {
+		t.Fatalf("%+v", x)
+	}
+	w := &webbing{Model: b.m}
+	if x := w.grounds(desk.Part{Text: "表哥", Kind: "family", Sure: true, By: "said"}); x != "家人亲戚 · 你说的" {
+		t.Error(x)
+	}
+	if x := w.grounds(desk.Part{Text: "同事", Kind: "colleague", By: "company"}); x != b.m.T.Guess+" · 和飞书里是同一个人" {
+		t.Error(x)
+	}
+}
+
 func TestUnlink(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long

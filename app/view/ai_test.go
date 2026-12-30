@@ -130,6 +130,30 @@ func TestSmallAI(t *testing.T) {
 	}
 }
 
+// What becomes of a message that a model finds a session for is the user's
+// choice.
+func TestSortBy(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
+	b.settle()
+	w := b.m.T.AI
+	b.has(w.Sort, w.SortSub)
+	for i, to := range sortLevels {
+		if i == 0 {
+			continue
+		}
+		b.click(w.Sorts[i])
+		if got := b.m.snap.Peek().AI.Sort; got != to {
+			t.Errorf("%s: %s", to, got)
+		}
+	}
+	b.alter(func(x *desk.Snapshot) { x.AI.Sort = "" })
+	b.settle()
+	if b.tt.HasText(w.Sort) {
+		t.Error("offered by an older Shikigami")
+	}
+}
+
 func TestNoAI(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})

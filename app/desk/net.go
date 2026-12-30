@@ -177,7 +177,14 @@ type Part struct {
 	By         string   // said, book, mac, read or once (used only when it comes up again); a guess by rules: chart or title
 	To         string   // the key of the boss
 	Also       []string // other values that were found
+	// Kind is what sort of relation it is, and Why what shows it: the days, and
+	// the sorts of talk. A relation that was looked for in vain has no Text and
+	// is By unclear.
+	Kind string
+	Why  Why
 }
+
+type Why struct{ Days, Signs []string }
 
 // Nick is a nickname that could mean several people.
 type Nick struct {

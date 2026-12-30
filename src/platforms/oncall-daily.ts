@@ -7,7 +7,7 @@ import { sorter } from "../confined.ts";
 import { after, clean, dailyPath, dayAt, due, empty, flat, hash, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Matter, type Open, type Report, type Word, type Work } from "../daily.ts";
 import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings, worth, type Loose, type Proof, type Standing } from "../daily-ends.ts";
 import { sessionAddress } from "../sessions/address.ts";
-import { History, projectOf } from "../sessions/history.ts";
+import { asksFirst, History, projectOf } from "../sessions/history.ts";
 import { messageTime } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
@@ -96,7 +96,7 @@ export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owne
   }).slice(0, 12);
 }
 /** Whether it can still be told what a directory belongs to. A worktree that was removed may say nothing: then what was noted stays. */
-const known = (dir: string) => existsSync(dir) || projectOf(dir).dir !== dir;
+const known = (dir: string) => asksFirst(dir) || existsSync(dir) || projectOf(dir).dir !== dir;
 /** Sessions that somebody works in, and what they did last. */
 export function worked(history: History, from: number, to: number): Work[] {
   history.glance();

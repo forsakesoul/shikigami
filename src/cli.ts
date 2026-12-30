@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { spawnSync } from "node:child_process";
 import { version } from "../package.json";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
+import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
 import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
@@ -50,6 +52,7 @@ async function main() {
     return;
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
+  if (cmd === PLACE_COMMAND) { process.exitCode = await cmdPlace(version, args); return; }
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
@@ -91,7 +94,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -233,6 +236,12 @@ async function main() {
       });
       break;
     case "runs":
+      if (args[0] === "--active") {
+        out(s.all(`select r.id,r.task,r.state,r.started,t.project,
+          case when json_valid(t.body) then substr(json_extract(t.body,'$.summary'),1,160) end as title
+          from runs r left join tasks t on t.id=r.task where r.ended is null order by r.started desc`));
+        break;
+      }
       out(
         s.all(
           "select id,task,state,started,ended from runs order by started desc limit 50",
@@ -252,6 +261,19 @@ async function main() {
         !s.one("select id from runs where id=? and ended is null", args[0])
       )
         throw Error(text[detectLang()].active);
+      if (cmd === "attend") {
+        const via = args[1] ?? (cfg.attendVia === "here" ? "--here" : "--rex");
+        if (args.length > 2 || !["--here", "--rex"].includes(via))
+          throw Error("shikigami attend <id> [--here|--rex]");
+        if (via === "--here") {
+          // A live console, not a one-shot JSON call. Keep the worker's OCS home and stdin.
+          if (!cfg.worker) throw Error(text[detectLang()].worker);
+          const child = spawnSync(cfg.worker, ["watch-run", args[0]], { stdio: "inherit" });
+          if (child.error) throw child.error;
+          process.exitCode = child.status ?? 1;
+          break;
+        }
+      }
       out(s.worker(cmd, args[0]));
       break;
     case "cancel":

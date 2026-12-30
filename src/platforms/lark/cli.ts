@@ -53,7 +53,8 @@ import { answersDirect, control, covered, held, probe } from "./routing.ts";
 import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
-import { absentAll, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
+import { mayHave, sortLark } from "./sorting.ts";
+import { absentAll, atWork, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
 import { awayLines, leaveText, wroteLately } from "./away.ts";
@@ -122,6 +123,15 @@ export const allowReaction: NonNullable<PollDeps["allowReaction"]> = (state, wat
   return !!me && !held(state, watch.chat, me);
 };
 
+/** The sessions that run and where each works; null when that cannot be seen. */
+async function roomsNow(env: NodeJS.ProcessEnv, need: string): Promise<{ live: ReadonlyMap<string, string>; rooms: Room[] } | null> {
+  const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [need], sure: true });
+  if (live === null) return null;
+  const rooms = new Map<string, Room>();
+  for (const [address, owner] of live) { const cwd = places.get(address); if (cwd !== undefined && owner !== "") rooms.set(owner, { owner, cwd }); }
+  return { live, rooms: [...rooms.values()] };
+}
+
 /** Lark's part of the shared wake commands: lark-cli, agent party rounds and status lines. */
 export function larkWake(lang: Locale): WakeCli {
   const P = partyMessages(lang);
@@ -156,13 +166,15 @@ export function larkWake(lang: Locale): WakeCli {
     spawner: spawnerOf,
     topic: async (env, m, typed, follower, chat) => {
       if (unmark(typed.content ?? "") !== (typed.content ?? "") || readSent(env).has(String(typed.message_id), typed.content ?? "", larkTime(typed.create_time))) return null; // an agent sent it, without a record of which
-      const places = new Map<string, string>(), live = await liveAddresses(env, places, undefined, { need: [follower], sure: true });
-      if (live === null) return null;
-      const rooms = new Map<string, Room>();
-      for (const [address, owner] of live) { const cwd = places.get(address); if (cwd !== undefined && owner !== "") rooms.set(owner, { owner, cwd }); }
-      const at = lastTyped(env);
-      const own = live.get(follower.toLowerCase()) ?? follower, last = (owner: string) => at.get(owner.toLowerCase()) ?? 0, list = [...rooms.values()];
+      const open = await roomsNow(env, follower);
+      if (open === null) return null;
+      const at = lastTyped(env), wrote = Object.fromEntries(Object.values(readState(env).senders ?? {}).filter((s) => s.chat === chat && s.got !== true).map((s) => [s.owner.toLowerCase(), s.at]));
+      const own = open.live.get(follower.toLowerCase()) ?? follower, last = (owner: string) => at.get(owner.toLowerCase()) ?? 0, list = mayHave(open.rooms, atWork(env, "lark", m.sender?.id), own, wrote);
       return withDoing(withReaders(pickTopic([m.content ?? "", typed.content ?? ""], own, list, last, projectAliases(env)), messageTime(typed) ?? Date.now(), own, list, readState(env).readers?.[chat] ?? {}, last, Date.now()), (owner) => { const d = (past ??= new History()).doing(owner); return d === undefined || d.stale ? undefined : d.text || d.title; });
+    },
+    sort: async (env, x) => {
+      let at: Map<string, number> | undefined;
+      return sortLark(env, x, { rooms: async () => (await roomsNow(env, x.follower))?.rooms ?? null, typed: (o) => (at ??= lastTyped(env)).get(o.toLowerCase()) ?? 0, also: () => projectAliases(env), work: atWork(env, "lark", x.from), history: () => (past ??= new History()), now: Date.now(), locale: lang });
     },
     about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
     // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.

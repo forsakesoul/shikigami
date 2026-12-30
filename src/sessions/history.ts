@@ -500,13 +500,19 @@ export class History {
   }
 }
 
+/** Would only looking at it have macOS ask the user? Nobody may be there to answer, and nothing would say what the question is for. */
+export function asksFirst(dir: string, home = homedir(), mac = process.platform === "darwin"): boolean {
+  return mac && ["Documents", "Desktop", "Downloads"].some((d) => (dir + sep).toLowerCase().startsWith(join(home, d).toLowerCase() + sep));
+}
+const here = () => { try { return process.cwd(); } catch { return ""; } };
 const projects = new Map<string, { name: string; dir: string }>();
-/** The project a directory belongs to: the repository, also for its worktrees, or the directory itself. */
-export function projectOf(dir: string): { name: string; dir: string } {
+/** The project a directory belongs to: the repository, also for its worktrees, or the directory itself. Where macOS would ask, its path has to do,
+ * unless this program was started there. */
+export function projectOf(dir: string, closed = asksFirst(dir) && dir !== here()): { name: string; dir: string } {
   const known = projects.get(dir);
   if (known) return known;
   let root = /^(.+?)\/\.(?:claude|codex)\/worktrees\//.exec(dir)?.[1] ?? dir;
-  for (let at = root; at !== dirname(at); at = dirname(at)) {
+  if (!closed) for (let at = root; at !== dirname(at); at = dirname(at)) {
     const git = join(at, ".git");
     try {
       if (statSync(git).isDirectory()) { root = at; break; }
@@ -516,7 +522,7 @@ export function projectOf(dir: string): { name: string; dir: string } {
     } catch { /* one up */ }
   }
   // A worktree that was removed is known by its name alone: starmap-login beside the repository starmap.
-  if (root === dir && !existsSync(dir)) for (let at = root.lastIndexOf("-"); at > root.lastIndexOf("/") + 1; at = root.lastIndexOf("-", at - 1)) {
+  if (!closed && root === dir && !existsSync(dir)) for (let at = root.lastIndexOf("-"); at > root.lastIndexOf("/") + 1; at = root.lastIndexOf("-", at - 1)) {
     if (existsSync(join(root.slice(0, at), ".git"))) { root = root.slice(0, at); break; }
   }
   const p = { name: basename(root) || root, dir: root };

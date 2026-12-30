@@ -11,7 +11,7 @@ import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
 import { MARK, readTabs, rexApp, UNNAMED } from "../platforms/lark/tabs.ts";
 import { sessionAddress } from "./address.ts";
-import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
+import { asksFirst, History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
@@ -205,7 +205,7 @@ export class Sessions {
     const wanted = all || query.trim() !== "" ? found : found.filter((p) => p.worth || p.pinned || by.has(p.id) || chats.has(addressOf(p)));
     const items = wanted.slice(0, most).map((p): Shown => {
       const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
-      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !existsSync(p.dir) };
+      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !asksFirst(p.dir) && !existsSync(p.dir) };
     });
     return { items, hidden: found.length - wanted.length, more: wanted.length - items.length, reading: this.reading(), old: this.history.unreadable };
   }

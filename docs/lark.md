@@ -109,6 +109,18 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
 4. **The session that follows the chat**, for everything else. If it answers something you typed, the wake says so and names up to three sessions it could be for, each with what it works on, and the `lark pass` command for the first. When another running session wrote there in the last 24 hours, the wake
    adds one line with its address and says to check whose the message is before answering.
 
+In a direct chat a small model is asked before the fourth step when more than one session is possible: the message answers
+something you typed and the third step found nobody, or it quotes nothing and another session wrote there within a day.
+
+- It sees the message, up to five lines before it, and of up to eight sessions their name, folder and what they work on now, never
+  a transcript. A filter skips messages with recognizable signs of secrets. It can miss unlabeled codes and passwords.
+- The session it names is woken, with the reason and the `lark pass` command to give the message back; what comes next goes there too. If it names
+  none or cannot tell, the fourth step applies. So it does after 8 seconds; a later answer is one more line to the session that got the message.
+- A private chat, one with somebody you moved out of work, is only for sessions that follow it or wrote there. That holds for the third step as well.
+- A session that passes on what it was given this way is not named again in that chat for a day, until it writes there itself.
+- **Whose message it is** in the settings of the app says what becomes of the answer: the message goes there, its session is only told, or
+  nothing is asked. As long as you have not chosen, only what GPT-6.1 Terra or Haiku finds is handed over; any other model was not tried and only says so.
+
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.
 A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.

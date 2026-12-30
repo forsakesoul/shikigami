@@ -15,9 +15,9 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const ME = "ou_me", S = "claude-aaaa0001";
-const before = process.env.SHIKIGAMI_HOME;
+const before = process.env.SHIKIGAMI_HOME, home = process.env.HOME;
 const desks: Desk[] = [];
-afterEach(() => { for (const d of desks.splice(0)) d.db.close(); if (before === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = before; });
+afterEach(() => { for (const d of desks.splice(0)) d.db.close(); if (before === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = before; if (home === undefined) delete process.env.HOME; else process.env.HOME = home; });
 
 const script = (path: string, body: string) => { writeFileSync(path, "#!/bin/sh\n" + body); chmodSync(path, 0o755); };
 
@@ -63,6 +63,7 @@ async function start(s: ReturnType<typeof setup>, title?: string, more: Partial<
 
 test("without a plugin the prompts are what they were; with one, a line, and none once it changed", async () => {
   const s = setup();
+  process.env.HOME = s.home; // whoever runs this may have notes on how they write
   const prompts = (lang: "en" | "zh") => handoverPrompt("oc_lin", "Lin", lang, "shikigami", "lark", false, undefined, "", pluginHint(lang, "shikigami", s.env));
   for (const lang of ["en", "zh"] as const) expect(prompts(lang)).toBe(handoverPrompt("oc_lin", "Lin", lang, "shikigami"));
   const woken: string[] = [];

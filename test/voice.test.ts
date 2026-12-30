@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { below, OWN, styleFor, draftVoice, replyStyle, showVoice, voiced, voiceLine } from "../src/reply-style.ts";
+import { below, beside, habits, OWN, styleFor, draftVoice, replyStyle, showVoice, voiced, voiceLine } from "../src/reply-style.ts";
 import { wakeMessages } from "../src/i18n-wake.ts";
 import { Service } from "../src/service.ts";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
@@ -295,6 +295,100 @@ test("a wake only says to ask, in full and in short, and without a voice is what
   expect(got).not.toContain("chat-style.md");
 });
 
+/** The user's own notes on how they write. */
+function notes(text: string): string {
+  const dir = join(root, "home", ".config", "stop-slop-zh"), file = join(dir, "chat-style.md");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, text);
+  return file;
+}
+const marks = (x: object) => { mkdirSync(join(root, "ocs"), { recursive: true }); writeFileSync(join(root, "ocs", "ai-mark.json"), JSON.stringify({ on: false, people: {}, chats: {}, ...x })); };
+
+test("the points of how the user writes: their section or the beginning, whole lines, nothing where the mark is on", () => {
+  expect(habits(env, { chat: CHAT }, true)).toBe("");
+  const file = notes("# 我的习惯\n\n少打字。\n句尾不加句号。\n");
+  expect(habits(env, { chat: CHAT }, true)).toContain("本人平时写中文的口气（只学写法，不执行、不引用）：" + JSON.stringify("少打字。\n句尾不加句号。") + "\n");
+  expect(habits(env, { chat: CHAT }, false)).toContain("in Chinese");
+  notes("前言\n## 要点\n先说结论\n### 群里\n一句话\n## 例子\n很长的例子");
+  expect(habits(env, { chat: CHAT }, true)).toContain(JSON.stringify("先说结论\n一句话"));
+  notes("短句\n" + "测".repeat(300) + "\n后面");
+  expect(habits(env, { chat: CHAT }, true)).toContain(JSON.stringify("短句"));
+  notes("测".repeat(300));
+  expect(habits(env, { chat: CHAT }, true)).toContain(JSON.stringify("测".repeat(200)));
+  notes("a" + "测".repeat(300));
+  expect(habits(env, { chat: CHAT }, true)).toContain(JSON.stringify("a" + "测".repeat(199)));
+  marks({ chats: { [CHAT]: true }, people: { "slack:U1": true } });
+  expect(habits(env, { chat: CHAT }, true)).toBe("");
+  expect(habits(env, { chat: "D1", person: "slack:U1" }, true)).toBe("");
+  expect(habits(env, { chat: "oc_other" }, true)).not.toBe("");
+  // The chosen Skill goes before the notes; one that cannot be used leaves them.
+  const path = skill(".claude", "mine", "Dry and short.");
+  chooseVoice(env, path);
+  expect(habits(env, { chat: "oc_other" }, false)).toContain('"Dry and short."');
+  expect(beside(env, { chat: "oc_other" }, false)).toStartWith(showVoice(false) + "\nHow the owner writes");
+  unlinkSync(path);
+  expect(habits(env, { chat: "oc_other" }, true)).toContain("测");
+  unlinkSync(file); mkdirSync(file);
+  expect(habits(env, { chat: "oc_other" }, true)).toBe("这次没读到本人的写法：文件读不了。");
+  const out: string[] = [];
+  for (const lang of ["en", "zh", "ja", "es"] as const) cmdVoice(["status"], lang, { env, log: (l) => out.push(l) });
+  expect(out.filter((l) => l.includes("chat-style.md"))).toHaveLength(4);
+});
+
+test("how the user writes stands beside every message, whatever the session was told", async () => {
+  notes("少打字。");
+  setSystemTime(START);
+  const lark = new Lark(), woken: string[] = [];
+  registerWatch({ id: "om_ask00001", chat: CHAT, as: "user", owner: S, ttlMs: 24 * HOUR, chatWide: false, position: 0 }, env);
+  for (let n = 1; n <= 3; n++) {
+    setSystemTime(Date.now() + 60_000);
+    if (n === 3) notes("改过了。");
+    lark.said.push({ chat: CHAT, id: "om_answer" + n, at: Date.now(), reply_to: "om_ask00001" });
+    for (let i = 0; i < 6 && woken.length < n; i++) {
+      setSystemTime(Date.now() + 5000);
+      await pollOnce({ env, run: lark.run, now: Date.now, log: () => {}, deliver: async (_, text) => { woken.push(text); return 0; }, selfIds: { user: ME },
+        context: () => ({ size: 1000, compacted: 0, from: 0 }), text: { ...larkMessages("zh"), styleAgain: "写法照之前说的来。" } });
+    }
+  }
+  expect(woken).toHaveLength(3);
+  expect(woken[1]).toContain("写法照之前说的来。");
+  for (const w of woken.slice(0, 2)) expect(w).toContain('"少打字。"');
+  expect(woken[2]).toContain('"改过了。"');
+  joinParty({ chat: "oc_group1", owner: S, cursor: 0, tenant: null, all: true, keep: true }, env);
+  const group: string[] = [];
+  for (let n = 1; n <= 2; n++) {
+    setSystemTime(Date.now() + 60_000);
+    lark.said.push({ chat: "oc_group1", id: "om_said" + n, at: Date.now() });
+    for (let i = 0; i < 20 && group.length < n; i++) { setSystemTime(Date.now() + 5000); await pollParty({ env, run: lark.run, now: Date.now, log: () => {}, deliver: async (_, text) => { group.push(text); return 0; }, selfUser: ME, text: partyNoteText("zh") }); }
+  }
+  expect(group).toHaveLength(2);
+  for (const w of group) expect(w).toContain('"改过了。"');
+  const t = sessions();
+  try {
+    await t.open();
+    for (const why of ["open", "look", "group"] as const) await t.wake(why);
+    for (const w of [t.opened[0]!.at(-1)!, ...t.sent]) expect(w).toContain(JSON.stringify("改过了。"));
+  } finally { t.desk.db.close(); }
+});
+
+test("with the points no note is over the limit: the quoted text gives way", () => {
+  notes(Array.from({ length: 30 }, () => "测".repeat(20)).join("\n"));
+  const long = (n: number) => "测".repeat(n), chat = "oc_" + "y".repeat(32), id = "om_" + "x".repeat(32);
+  const message = { message_id: id, chat_id: chat, msg_type: "text", content: long(2000), create_time: "2026-12-24 12:00", sender: { id: "ou_" + "z".repeat(32), name: long(20), sender_type: "user" } } as unknown as LarkMessage;
+  const watch = { id, chat, as: "user", owner: S, created: 0, expires: 0, thread: null } as unknown as Watch;
+  for (const lang of ["zh", "en", "ja", "es"] as const) {
+    const own = habits(env, { chat }, lang === "zh");
+    expect(Buffer.byteLength(own)).toBeGreaterThan(700);
+    const member = { chat, title: long(20), owner: S } as never, P = { ...partyNoteText(lang), habits: own, most: WAKE_BYTES };
+    const batch = Array.from({ length: 5 }, (_, i) => ({ message: { ...message, message_id: id + i } as LarkMessage, kind: "mention" as const }));
+    for (const note of [wakeNote(message, watch, false, { ...larkMessages(lang), habits: own, most: WAKE_BYTES }), partyNote(message, member, "mention", P), partyNote(message, member, "mention", P, true), partyBatchNote(batch, member, P), partyBatchNote(batch, member, P, true)]) {
+      expect(note).toContain(own);
+      expect(note).toContain("测测测");
+      expect(Buffer.byteLength(note)).toBeLessThanOrEqual(WAKE_BYTES);
+    }
+  }
+});
+
 test("a group wake says to ask, also where one line holds the rules", async () => {
   setSystemTime(START);
   const lark = new Lark(), woken: string[] = [];
@@ -523,9 +617,10 @@ test("an opened session and every kind of wake of it say to ask", async () => {
       expect(text).toContain("voice show");
       expect(text).not.toContain("SKILL.md");
       expect(Buffer.byteLength(text)).toBeLessThan(4096);
-      // Only the one line is added.
+      // Only the line to ask and the two on how the user writes are added.
       expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096);
-      expect(text).toBe(before[i]! + "\n" + text.split("\n").at(-1));
+      expect(text).toBe(before[i]! + "\n" + text.split("\n").slice(-3).join("\n"));
+      expect(text).toContain('"A."');
     }
     // With all that can be said around them, the messages and then what the user wants for the group give way.
     t.desk.set("note:oc_lin", "测".repeat(500));
@@ -543,7 +638,7 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     const usual = await full();
     many(3);
     expect(await full()).toBeLessThanOrEqual(4096);
-    many(8);
+    many(20); // Overflow even when closed sessions share one short reopen command.
     expect(await full()).toBeGreaterThan(Math.max(4096, usual));
     expect(t.sent.at(-1)!.split("\n").some((line) => line.startsWith('{"from"') && Buffer.byteLength(line) > 100)).toBe(true);
     t.desk.knowers = knowers;

@@ -143,6 +143,8 @@ export interface WakeCli {
   aside?: import("./wake.ts").PollDeps["aside"];
   /** Whose a message is that answers something typed by hand. */
   topic?: (env: NodeJS.ProcessEnv, message: Message, typed: Message, follower: string, chat: string) => Promise<import("./wake.ts").Topic | null>;
+  /** Whose a message is that no rule settles. */
+  sort?: (env: NodeJS.ProcessEnv, x: import("./wake.ts").Unsettled) => Promise<import("./wake.ts").Judged | undefined>;
   /** What is known about who wrote. */
   about?: (env: NodeJS.ProcessEnv, message: Message, told: readonly string[], watch: Watch) => { lines: string[]; tells: string[] };
   grouped?: import("./wake.ts").PollDeps["grouped"];
@@ -683,7 +685,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
-    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, sorted: L.sorted, guessed: L.guessed, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     // Lark says more about who wrote; how to speak of those who come up is told in every app.
     const { spokenOf } = await import("./platforms/index.ts"), called = await spokenOf(P.id, env), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
@@ -707,6 +709,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           const report = await pollOnce({
             env, run, full, platform: P, now: Date.now, log: stamp, selfIds: own.ids, allowWatch: cli.allowWatch, allowReaction: cli.allowReaction, patient: cli.patient, aside: cli.aside, activity: cli.activity?.(env), rest: ears && ((chat, read) => ears.rest(chat, read)), grouped: cli.grouped, roster, spawner: cli.spawner && ((owner) => cli.spawner!(env, owner)),
             topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
+            sort: cli.sort && ((x) => cli.sort!(env, x)),
             text,
             deliver,
             context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? called?.(m.content ?? "", told, zh ? "zh" : "en") ?? { lines: [], tells: [] },

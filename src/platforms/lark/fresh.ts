@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
+import { beside, inChinese } from "../../reply-style.ts";
 import type { Delivered } from "../../wake.ts";
 import { larkDir } from "./chat.ts";
 import { briefing, handoffMessages } from "./handoff.ts";
@@ -147,8 +148,9 @@ export async function fresh(chat: string, brief: string | undefined, deps: Fresh
     if (moved === "busy") throw new Error(T.busy);
     if (moved === undefined) throw new Error(T.changed);
     const drafts = deps.held.list(), known = [brief?.trim() ?? "", ...(drafts.length > 0 ? [T.held, ...drafts.map((d) => d.split("\n").map((l) => "> " + l).join("\n"))] : [])].filter((x) => x !== "").join("\n\n");
-    const note = [T.yours(name, chat, owner), T.start(chat), ...(moved.open.length > 0 ? [T.open(moved.open)] : []), T.data, T.old(owner)];
-    const code = await deps.deliver(to, [...note, ...briefing(env, chat, known, handoffMessages(deps.lang)).flatMap((l, i) => (i === 0 ? ["", l] : [l]))].join("\n"));
+    const note = [T.yours(name, chat, owner), T.start(chat), ...(moved.open.length > 0 ? [T.open(moved.open)] : []), T.data, T.old(owner)], how = beside(env, { chat }, inChinese(T.data));
+    if (how) note.push(how);
+    const code = await deps.deliver(to, [...note, ...briefing(env, chat, known, handoffMessages(deps.lang), how).flatMap((l, i) => (i === 0 ? ["", l] : [l]))].join("\n"));
     if (code === null || code === 1) { moved.undo(); throw new Error(T.undone(to)); }
     if (code !== 0 && code !== "deferred") deps.say(T.unsure(to));
     deps.held.drop();

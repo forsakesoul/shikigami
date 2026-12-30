@@ -38,7 +38,7 @@ import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
-import { accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
+import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
@@ -82,6 +82,7 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 type Session = Target & { at: number; type: unknown };
 
+const validMember = (id: string) => /^wxid_[A-Za-z0-9_-]{4,40}$/.test(id);
 export class WechatApi implements DeskApi {
   owner = "";
   constructor(readonly bin: string, private base: CliRun = cliRunner(bin, process.env, 120_000), 
@@ -244,6 +245,13 @@ export class WechatApi implements DeskApi {
     }
     return new Map(rows.flatMap((x) => (typeof x.username === "string" && mine.has(x.username) && typeof x.avatar === "string" && x.avatar !== "" ? [[this.id(x.username), x.avatar] as const] : [])));
   }
+  /** The names the user gave these people. None from a wechat-use that cannot be asked for them. */
+  async remarks(chats: readonly string[]): Promise<Map<string, string>> {
+    const all = chats.filter((c) => splitChat(c).account === this.account).map((c) => this.raw(c)), out = new Map<string, string>();
+    for (let i = 0; i < all.length; i += 2000)
+      for (const x of await this.rows("contacts", "--wxid", all.slice(i, i + 2000).join(","))) if (typeof x.username === "string" && typeof x.remark === "string" && x.remark.trim() !== "") out.set(this.id(x.username), x.remark.trim());
+    return out;
+  }
   private target(scope: Target["scope"], chat: unknown, name: unknown): Target[] {
     if (typeof chat !== "string" || typeof name !== "string" || name === "" || !WECHAT_CHAT_RE.test(chat) || SYSTEM.test(chat) || chat === this.owner) return [];
     if (chat.endsWith("@chatroom") !== (scope === "group")) return [];
@@ -293,6 +301,20 @@ export class WechatApi implements DeskApi {
     // No message id comes back: the receiver finds the reply in the chat before it counts as delivered.
     return null;
   }
+  memberId(id: string) { return splitChat(id).chat; }
+  async mention(chat: string, text: string, wxid: string): Promise<void> {
+    if (!chat.endsWith("@chatroom") || !validMember(wxid)) throw new NotSent("Expected a WeChat group and member wxid");
+    try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
+    // Older or private builds may replace a mention with a visual prefix.
+    const info = await this.base(["--build-info"]);
+    let build: unknown;
+    try { build = JSON.parse(info.stdout); } catch { /* refuse unknown builds */ }
+    if (info.code !== 0 || !isObject(build) || build.publicRelease !== true || build.sourceDirty !== false ||
+        build.schema !== "wechat-use/build-info/v1" || typeof build.version !== "string" ||
+        !/^\d+\.\d+\.\d+$/.test(build.version) || Bun.semver.order(build.version, "1.19.49") < 0)
+      throw new NotSent("Not sent. WeChat mentions require a public wechat-use build (1.19.49 or newer)");
+    await this.deliver(chat, text, randomUUID(), false, wxid);
+  }
   async say(chat: string, text: string): Promise<void> {
     // Rehearsal cannot submit a message. Keep dispatch outside this catch.
     try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
@@ -314,11 +336,24 @@ export class WechatApi implements DeskApi {
   }
   /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
   wrote: (text: string) => void = () => {};
-  private async deliver(chat: string, text: string, id: string, approved = false): Promise<void> {
+  private async deliver(chat: string, text: string, id: string, approved = false, mention?: string): Promise<void> {
     this.wrote(unmark(text));
-    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), "--request-id", id, "--json"]);
+    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), ...(mention ? ["--mention", mention] : []), "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
+    if (mention) {
+      const status = isObject(out) && isObject(out.diagnostic) ? out.diagnostic.mention_status : undefined;
+      if (isObject(out) && (out.sent === true || out.submitted === true)) {
+        if (status === "supported") return;
+        throw new Error("WeChat mention unconfirmed after submission. Do not resend. Request " + id);
+      }
+      if (result.code !== null && result.code !== 0 && isObject(out) && out.submitted === false && out.sent !== true &&
+          out.status !== "status_unknown" && (out.request_id === undefined || out.request_id === id) &&
+          (out.submission_state === undefined || out.submission_state === "not_submitted") &&
+          (isObject(out.error) ? out.error.code : out.reason) === "native_mentions_unsupported")
+        throw new NotSent("Not sent. native_mentions_unsupported. This WeChat runtime cannot mention a member");
+      throw Error("WeChat mention unconfirmed. Do not resend or substitute plain text. Request " + id);
+    }
     // "submitted_unconfirmed" exits non-zero although the message usually went out.
     if (result.code === 0 || (isObject(out) && (out.submitted === true || out.sent === true))) return;
     const code = codeOf(result.stdout + "\n" + result.stderr);
@@ -369,6 +404,17 @@ export class WechatApi implements DeskApi {
 /** A text without what WeChat may change about it. */
 const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")));
 
+// Read only the foreground bundle. setup --json cannot select a second account.
+function frontBundle(): string | undefined {
+  if (process.platform !== "darwin") return;
+  const read = (...args: string[]) => Bun.spawnSync(["/usr/bin/lsappinfo", ...args], { timeout: 1000, stderr: "ignore" }).stdout.toString();
+  try {
+    const front = read("front").trim();
+    if (!front.startsWith("ASN:")) return;
+    return /bundleID="([^"]+)"/i.exec(read("info", "-only", "bundleID", front))?.[1];
+  } catch { return; } // wechat-use retains its own foreground guard
+}
+
 export class WechatDesk extends Desk {
   override app = "wechat" as const;
   constructor(public override api: WechatApi, dir = join(home(), api.account ? "wechat~" + api.account : "wechat")) {
@@ -384,6 +430,38 @@ export class WechatDesk extends Desk {
     const me = this.acct ? list.find((a) => a.id === this.acct) ?? { id: this.acct, alias: "" } : first;
     if (!this.acct) this.api.pin = first?.id ?? "";
     this.label = me ? title(me) : "";
+    this.bundle = list.find(a => a.id === me?.id)?.bundle ?? (this.acct ? undefined : ORIGINAL);
+  }
+  bundle: string | undefined = ORIGINAL;
+  front = frontBundle;
+  waitForWindow = () => Bun.sleep(2000);
+
+  // Wait before the first send, outside the quota transaction. No replay of a request.
+  async waitBeforeSay(chat: string) {
+    const bundle = this.bundle;
+    if (!bundle || this.front() !== bundle) return;
+    const session = this.get("session:" + chat), plan = this.plan();
+    const target = plan?.targets[chat] ?? this.rooms().find(r => r.target.chat === chat)?.target;
+    if (!session || !target || !plan || !this.available(plan, target) || this.trial())
+      throw new NotSent("Not sent. Check that this WeChat session still covers the chat");
+    this.api.owner = plan.owner;
+    const snapshot = async () => {
+      const messages = await this.api.past(chat, 5);
+      if (!messages[0]?.message_id) throw new NotSent("Not sent. Could not verify the latest WeChat message");
+      return JSON.stringify(messages.map(m => [m.message_id, m.sender?.id, m.content, m.deleted]));
+    };
+    const before = await snapshot();
+    for (let i = 0; i < 15; i++) {
+      await this.waitForWindow();
+      const front = this.front();
+      if (!front || front === bundle) continue;
+      if (before !== await snapshot()) throw new NotSent("Not sent. WeChat conversation changed while waiting. Read it again");
+      if (this.plan()?.owner !== plan.owner || !this.available(plan, target) || this.trial() ||
+          JSON.stringify(session) !== JSON.stringify(this.get("session:" + chat)))
+        throw new NotSent("Not sent. WeChat coverage or session changed while waiting");
+      return;
+    }
+    throw new NotSent("Not sent. Switch away from the dedicated WeChat window and check the chat before sending (wechat_in_foreground)");
   }
   readonly hears = false;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
@@ -401,7 +479,7 @@ export class WechatDesk extends Desk {
       if (!this.api.owner) this.ready();
       const api = this.api;
       return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
-        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
+        remarks: (c) => api.remarks(c), group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
         ready: (since) => catchUp(main.db, since), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
     }, () => this.api.times(), () => this.api.rooms());
   }
@@ -548,7 +626,7 @@ export function wechatDesks(env: NodeJS.ProcessEnv = process.env): WechatDesk[] 
   const one = new WechatDesk(new WechatApi(bin));
   let list: Account[] = [];
   try { list = signedIn(invoke(bin, ["accounts", "--json"])); } catch { /* looked at again while it runs */ }
-  if (list.length < 2) return [one];
+  if (list.length < 2) { one.bundle = list[0]?.bundle ?? ORIGINAL; return [one]; }
   const first = firstOf(list, one.plan()?.owner);
   one.named(list, first);
   return [one, ...beside(one, list, first, bin)];
@@ -610,9 +688,13 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "trial") { desk.ready(); return trial(desk, rest); }
   if (op === "style") { desk.ready(); return sideStyleCommand(desk.style(desk.main ?? new Desk()), rest); }
   if (op === "say") {
-    const agreed = rest[2] === "--agreed";
-    if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
-    return say(desk, rest[0]!, rest[1]!, agreed);
+    const agreed = rest.length > 2 && rest.at(-1) === "--agreed";
+    if (agreed) rest.pop();
+    const mention = rest[2] === "--mention" ? rest[3] : undefined;
+    if (rest.length !== 2 && (rest.length !== 4 || !mention || !validMember(mention) || !rest[0]!.endsWith("@chatroom")))
+      throw Error("say <chat> <text> [--mention <wxid>] [--agreed]");
+    await desk.waitBeforeSay(rest[0]!);
+    return say(desk, rest[0]!, rest[1]!, agreed, mention);
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));

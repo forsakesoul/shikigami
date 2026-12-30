@@ -5,7 +5,7 @@ export const ja: typeof zh = {
   lang: "ja", name: "日本語", root: "../", path: "ja/",
   title: "式神 Shikigami：自分のアカウントで Lark と WeChat に返信する AI 秘書",
   description: "式神は、自分のパソコンで動くオープンソースの AI 秘書です。席を外している間、自分のアカウントで Lark や WeChat に返信し、Claude Code や Codex で仕事を進め、判断が必要なときだけ聞いてきます。",
-  brand: "式神", docs: "ドキュメント", docsUrl: `${GH}#readme`, skip: "本文へ",
+  brand: "式神", say: "しきがみ", docs: "ドキュメント", docsUrl: `${GH}#readme`, skip: "本文へ",
   you: "あなたがいます", on: "式神が当番中",
   h1: "席を外しても<br>式神がいます", lead: "式神はあなたの AI 秘書です。自分のアカウントで Lark と WeChat に返信し、仕事を進め、判断が必要なときだけ聞いてきます。Slack、DingTalk、Telegram、WhatsApp も試用版でつながります。",
   whileH: "会議に出ていた 1 時間", whileNote: "イメージ",
