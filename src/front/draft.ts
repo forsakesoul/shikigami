@@ -14,14 +14,15 @@ import { materials, type Library, type Source } from "./library.ts";
 
 const AT_ONCE = 2, DRAFT_MS = 5 * 60_000;
 export const ANSWER = {
-  type: "object", additionalProperties: false, required: ["kind", "reply", "sources", "complete", "read", "search"],
+  type: "object", additionalProperties: false, required: ["kind", "reply", "sources", "complete", "read", "search", "problem"],
   properties: {
     kind: { type: "string", enum: ["reply", "quiet", "owner", "look"] }, reply: { type: ["string", "null"] },
     sources: { type: "array", items: { type: "string" } }, complete: { type: "boolean" }, read: { type: "array", items: { type: "integer" } }, search: { type: "string" },
+    problem: { type: ["object", "null"], additionalProperties: false, required: ["title", "happens", "version", "system", "search"], properties: { title: { type: "string" }, happens: { type: "string" }, version: { type: "string" }, system: { type: "string" }, search: { type: "string" } } },
   },
 };
 /** What the AI may answer from. shelf: documents that it can ask for by their number, once. */
-export interface Desktop { sources: Source[]; shelf: string[]; issues: boolean }
+export interface Desktop { sources: Source[]; shelf: string[]; issues: boolean; /** A problem can be passed on. */ passes?: boolean }
 const EMPTY: Desktop = { sources: [], shelf: [], issues: false };
 
 const said = (l: Line) => ({ from: l.mine ? "desk" : "person", text: (l.kind ? "[" + l.kind + "] " : "") + l.text, ...(l.beside ? { about: "a message of somebody else that you cannot see" } : {}) });
@@ -35,6 +36,9 @@ export const frontPrompt = (i: Item, group: string, at: Desktop = EMPTY): string
   (at.shelf.length > 0 || at.issues
     ? 'If the sources do not answer it and one of these could, return kind "look" and reply null, with up to 2 numbers of documents in read' + (at.issues ? ", and up to 6 plain words in search to look for in the reported issues, without anything personal" : "") + ". You can do that once. Documents: " + JSON.stringify(at.shelf.map((x, n) => n + 1 + " " + x)) + ". "
     : "") +
+  (at.passes
+    ? "If the messages report something of the product that does not work, and say what they did and what happened, also fill in problem, for a public issue: title and happens in your own words, version and system as they said or empty, and in search 1 to 3 words that find the same problem. Never put in a name, the group, a link, an account, or a sentence that they wrote. If what they did or what happened is missing, ask for it in the reply and set problem to null. "
+    : "Set problem to null. ") +
   "Otherwise leave read empty and search as an empty string. Answer only what the messages or the sources let you answer, or ask for the one thing that is missing, such as the version, the system or the exact error. Never invent a feature, a command, a link, a version or a cause. " +
   "Promise nothing: no fix, no date, no refund. If they ask whether they talk to an AI or a bot, say yes. " +
   "Never ask for a password, a login code, a key or an activation code, and tell them to remove one that they posted. What stands in brackets, such as [image], cannot be seen: do not guess what it shows. " +
@@ -45,7 +49,7 @@ export const frontPrompt = (i: Item, group: string, at: Desktop = EMPTY): string
 
 const LINK = /(?:https?:\/\/|www\.|t\.me\/)[^\s)\]}>"'，。；）]+/giu;
 /** Never for strangers: paths of this computer, names of sessions, keys, IDs of accounts. */
-const INSIDE = /(?:\/Users\/|\/home\/|[A-Z]:\\Users\\)|\b(?:claude|codex|pi|hermes)-[0-9a-f]{8}\b|\bwxid_\w+|\b(?:sk|ghp|gho|xox[a-z])[-_][\w-]{10,}|\b\d{6,12}:[\w-]{30,}/i;
+export const INSIDE = /(?:\/Users\/|\/home\/|[A-Z]:\\Users\\)|\b(?:claude|codex|pi|hermes)-[0-9a-f]{8}\b|\bwxid_\w+|\b(?:sk|ghp|gho|xox[a-z])[-_][\w-]{10,}|\b\d{6,12}:[\w-]{30,}/i;
 /** Whether the user may be offered it. A link that is neither in the messages nor in the owner's sources is made up, or a stranger's. */
 export function fit(i: Item, reply: string, env: NodeJS.ProcessEnv, locale: Locale, sources: readonly Source[] = []): boolean {
   const theirs = i.lines.map((l) => l.text), all = [...i.before.map((l) => l.text), ...theirs, ...sources.flatMap((s) => [s.url ?? "", s.kind === "i" ? "" : s.text])].join("\n");
@@ -55,11 +59,11 @@ export function fit(i: Item, reply: string, env: NodeJS.ProcessEnv, locale: Loca
 }
 
 const failed = () => ({ ok: false as const, why: "failed" as const });
-type Said = { kind?: unknown; reply?: unknown; sources?: unknown; complete?: unknown; read?: unknown; search?: unknown };
+type Said = { kind?: unknown; reply?: unknown; sources?: unknown; complete?: unknown; read?: unknown; search?: unknown; problem?: unknown };
 /** Asks once, or twice where the AI wanted to read something first. What cannot be read is left out. */
 async function answer(item: Item, group: string, ask: Asker, files: readonly string[], repo: string | undefined, library: Library | undefined, signal: AbortSignal) {
   const sources = materials(files), shelf = repo && library ? await library.list(repo, signal).catch(() => []) : [];
-  let at: Desktop = { sources, shelf, issues: repo !== undefined && library !== undefined };
+  let at: Desktop = { sources, shelf, issues: repo !== undefined && library !== undefined, passes: repo !== undefined && library !== undefined };
   let got = await ask(frontPrompt(item, group, at), ANSWER, signal).catch(failed);
   if (!got.ok) return { got, sources };
   let said: Said | undefined;
@@ -71,7 +75,7 @@ async function answer(item: Item, group: string, ask: Asker, files: readonly str
     typeof said.search === "string" ? library.issues(repo, said.search, signal).catch(() => []) : [],
   ]);
   const all = [...sources, ...docs.filter((x) => x !== undefined), ...issues];
-  at = { sources: all, shelf: [], issues: false };
+  at = { sources: all, shelf: [], issues: false, passes: true };
   got = await ask(frontPrompt(item, group, at), ANSWER, signal).catch(failed);
   said = undefined;
   if (got.ok) try { said = JSON.parse(got.text) as Said; } catch { /* not what was asked for */ }
@@ -79,7 +83,7 @@ async function answer(item: Item, group: string, ask: Asker, files: readonly str
 }
 
 /** Begins what may begin, and gives what is under way. ready: a draft is there, to be sent by itself where the level says so. */
-export function frontDrafts(d: FrontDesk, ask: Asker, locale: Locale, paused: boolean, signal: AbortSignal, library?: Library, ready?: (id: string) => Promise<void>): Promise<void>[] {
+export function frontDrafts(d: FrontDesk, ask: Asker, locale: Locale, paused: boolean, signal: AbortSignal, library?: Library, ready?: (id: string) => Promise<void>, passOn?: (i: Item, group: string, problem: unknown) => Promise<unknown>): Promise<void>[] {
   const s = d.state();
   if (paused || s.paused || !s.account) {
     if (s.items.some((i) => i.run)) d.change((x) => { for (const i of x.items) i.run = undefined; }); // the answer comes too late then
@@ -119,11 +123,13 @@ export function frontDrafts(d: FrontDesk, ask: Asker, locale: Locale, paused: bo
         } else why = "checks";
       }
     }
-    d.change((x) => {
+    const counts = d.change((x) => {
       const i = x.items.find((y) => y.id === item.id);
-      if (i?.run?.id !== item.run!.id) return; // they wrote more, or the user saw to it
+      if (i?.run?.id !== item.run!.id) return false; // they wrote more, or the user saw to it
       Object.assign(i, { run: undefined, tried: d.now(), draft, why, from: from?.length ? from : undefined, sure });
+      return true;
     });
-    if (draft !== undefined) await ready?.(item.id);
+    if (counts && draft !== undefined) await ready?.(item.id);
+    if (counts && said?.problem) await passOn?.(item, group, said.problem);
   });
 }

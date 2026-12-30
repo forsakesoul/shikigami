@@ -663,7 +663,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.site(a)
 	case desk.RelayOn, desk.RelayOff, desk.RelayLook, desk.RelayCover, desk.RelayUncover, desk.RelayTake, desk.RelayAgain, desk.RelayDone:
 		return d.relay(a)
-	case desk.FrontPause, desk.FrontResume, desk.FrontCover, desk.FrontUncover, desk.FrontCap, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
+	case desk.FrontPause, desk.FrontResume, desk.FrontCover, desk.FrontUncover, desk.FrontCap, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
 		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)

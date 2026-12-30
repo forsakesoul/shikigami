@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -123,6 +124,7 @@ func (m *Model) front() {
 		})
 		ui.Show(func() bool { return at().Connected }, func() {
 			m.frontItems()
+			ui.Show(func() bool { return len(at().Cases) > 0 }, m.frontCases)
 			m.frontGroups()
 			m.frontMaterial()
 			ui.Column().Style(card, s.NoShrink(true)).Children(func() {
@@ -132,6 +134,30 @@ func (m *Model) front() {
 					})
 				})
 				line()
+				ui.Show(func() bool { return at().Repo != "" }, func() {
+					setting(t.Direct, t.DirectSub, func() {
+						m.toggle(t.Direct, func() bool { return at().Direct }, func(on bool) {
+							m.Do(desk.Action{Do: desk.FrontDirect, Name: t.Direct, Text: map[bool]string{true: "on"}[on]})
+						})
+					})
+					line()
+					// The list is made anew when sessions come and go.
+					ui.DynamicOn(func() string { x := at(); return fmt.Sprint(x.Sessions, x.Fixer) }, func(string) {
+						x, of, names := ui.Untrack(at), []string{""}, map[string]string{"": t.NoFixer}
+						for _, w := range x.Sessions {
+							of, names[w.ID] = append(of, w.ID), w.Name
+						}
+						if !slices.Contains(of, x.Fixer) {
+							of, names[x.Fixer] = append(of, x.Fixer), x.Fixer
+						}
+						setting(t.Fixer, t.FixerSub, func() {
+							m.pick(t.Fixer, of, 190, func() string { return at().Fixer }, func(id string) string { return names[id] }, func(id string) {
+								m.Do(desk.Action{Do: desk.FrontFixer, Name: names[id], Text: id})
+							})
+						})
+					})
+					line()
+				})
 				setting(t.Pause, t.PauseSub, func() {
 					m.toggle(t.Pause, func() bool { return !at().Paused }, func(on bool) {
 						if on {
@@ -317,7 +343,7 @@ func (m *Model) frontItem(i desk.FrontItem) {
 				ui.Show(func() bool { return now().State != "sending" }, func() {
 					button(t.Done, nil, plain, m.press(desk.FrontDone, i.ID, i.From)).Label(t.Done + " " + i.From).Disabled(m.locked)
 				})
-				ui.Show(func() bool { x := now(); return x.State == "open" && !x.Drafting }, func() {
+				ui.Show(func() bool { x := now(); return x.State == "open" && !x.Drafting && !x.Fix }, func() {
 					button(t.Again, nil, bare, m.press(desk.FrontAgain, i.ID, i.From)).Label(t.Again + " " + i.From).Disabled(m.locked)
 				})
 			})
@@ -348,6 +374,95 @@ func (m *Model) frontSaid(i desk.FrontItem) {
 		})
 		ui.Show(func() bool { return now().Back }, func() {
 			button(t.Back, nil, plain, m.press(desk.FrontBack, i.ID, i.From)).Label(t.Back + " " + i.From).Disabled(m.locked)
+		})
+	})
+}
+
+// frontCases are the problems to report, and how far the reported ones are.
+func (m *Model) frontCases() {
+	t := m.T.Front
+	of := func() []desk.FrontCase { return m.fronted().Cases }
+	key := func(c desk.FrontCase) string { return c.ID + c.At.String() + fmt.Sprint(c.State == "draft") }
+	ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+		section(t.Cases, func() {
+			ui.For(of, key, func(c desk.FrontCase) {
+				between(func() bool { l := of(); return len(l) == 0 || key(l[0]) == key(c) })
+				if c.State == "draft" {
+					m.frontProblem(c)
+				} else {
+					m.frontReported(c)
+				}
+			})
+		})
+		ui.Text(t.CasesSub).Style(small, s.Padding(0, 4))
+	})
+}
+
+func (m *Model) frontProblem(c desk.FrontCase) {
+	t := m.T.Front
+	now := func() desk.FrontCase {
+		return find(m.fronted().Cases, func(x desk.FrontCase) bool { return x.ID == c.ID })
+	}
+	draft := ui.NewSignal(c.Title + "\n" + c.Text)
+	ui.Column().Style(s.Padding(12, 16), s.Gap(6)).Children(func() {
+		ui.Text(dotted(c.From, m.ago(c.At)())).Style(small, oneLine)
+		if c.Same != "" {
+			ui.Text(t.Known(c.Same)).Style(small)
+		}
+		if !c.Looked {
+			ui.Text(t.NotLooked).Style(small)
+		}
+		ui.Show(func() bool { return now().Failed }, func() { ui.Text(t.NotOpened).Style(small, s.TextColor(red)) })
+		ui.TextArea(draft).Lines(2, 12).Label(t.Cases+" "+c.Title).Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13))
+		ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+			ui.DynamicOn(func() bool { return m.fronted().SignedIn }, func(in bool) {
+				if !in {
+					button(t.OnWeb, icons.ExternalLink, plain, func() {
+						if strings.HasPrefix(c.Web, "https://github.com/") {
+							openPage(c.Web)
+						}
+					}).Label(t.OnWeb + " " + c.Title)
+					return
+				}
+				label := t.Open
+				if c.Same != "" {
+					label = t.Add(c.Number)
+				}
+				button(label, nil, primary, func() {
+					m.Do(desk.Action{Do: desk.FrontIssue, ID: c.ID, Name: c.Title, Text: strings.TrimSpace(draft.Peek())})
+				}).Label(label + " " + c.Title).Disabled(func() bool {
+					title, text, _ := strings.Cut(strings.TrimSpace(draft.Get()), "\n")
+					return m.locked.Get() || title == "" || strings.TrimSpace(text) == ""
+				})
+			})
+			button(t.Skip, nil, plain, m.press(desk.FrontNoIssue, c.ID, c.Title)).Label(t.Skip + " " + c.Title).Disabled(m.locked)
+		})
+		ui.Show(func() bool { return !m.fronted().SignedIn }, func() { ui.Text(t.OnWebSub).Style(small) })
+	})
+}
+
+func (m *Model) frontReported(c desk.FrontCase) {
+	t := m.T.Front
+	now := func() desk.FrontCase {
+		return find(m.fronted().Cases, func(x desk.FrontCase) bool { return x.ID == c.ID })
+	}
+	ui.Row().Style(row, s.Gap(16)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(func() string { return now().Title }).Style(strong, oneLine)
+			ui.Text(func() string {
+				x := now()
+				said := t.Case[x.State]
+				if x.State == "fixed" {
+					said = t.Fixed(x.Tag)
+				}
+				if x.State == "open" && x.Asked {
+					return dotted(x.From, said, t.Told)
+				}
+				return dotted(x.From, said)
+			}).Style(small)
+		})
+		ui.Show(func() bool { return strings.HasPrefix(now().URL, "https://github.com/") }, func() {
+			button(t.See, icons.ExternalLink, plain, func() { openPage(now().URL) }).Label(t.See + " " + c.Title)
 		})
 	})
 }

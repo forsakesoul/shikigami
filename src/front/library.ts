@@ -66,6 +66,15 @@ export class Library {
     const text = await (await this.get("https://raw.githubusercontent.com/" + repo + "/HEAD/" + at, signal)).text();
     return { id, kind: "d", title: path, text: text.slice(0, DOC), url: "https://github.com/" + repo + "/blob/HEAD/" + at };
   }
+  /** closed: when. done: as completed, not as something that will not be done. */
+  async issue(repo: string, number: number, signal: AbortSignal): Promise<{ closed?: number; done: boolean }> {
+    const x = (await (await this.get("https://api.github.com/repos/" + repo + "/issues/" + number, signal)).json()) as { state?: unknown; state_reason?: unknown; closed_at?: unknown }, at = Date.parse(String(x.closed_at));
+    return { ...(x.state === "closed" && Number.isFinite(at) ? { closed: at } : {}), done: x.state_reason === "completed" };
+  }
+  async release(repo: string, signal: AbortSignal): Promise<{ tag: string; at: number } | undefined> {
+    const x = (await (await this.get("https://api.github.com/repos/" + repo + "/releases/latest", signal)).json()) as { tag_name?: unknown; published_at?: unknown }, at = Date.parse(String(x.published_at));
+    return typeof x.tag_name === "string" && /^[\w.+-]{1,60}$/.test(x.tag_name) && Number.isFinite(at) ? { tag: x.tag_name, at } : undefined;
+  }
   async issues(repo: string, words: string, signal: AbortSignal): Promise<Source[]> {
     const q = searchWords(words);
     if (q === "" || !REPO.test(repo)) return [];

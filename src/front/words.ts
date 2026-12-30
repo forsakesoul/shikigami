@@ -7,7 +7,7 @@ interface Words {
   group: (bot: string) => string; add: string; added: string; wait: string; off: string; late: string; found: (group: string) => string; take: string; later: string; done: (group: string) => string; ready: string; more: string;
   about: (bot: string) => string; gone: string;
   waits: (n: number) => string; day: (cap: number) => string; dayBody: string; stopped: string; trouble: Record<Exclude<Why, "no" | "unsure">, string>; missed: string;
-  noGroup: (name: string) => string; several: (names: string) => string; noNumber: string; own: string; sure: string; notSent: string; unsure: string; none: string; noFile: string; noRepo: string; usage: string;
+  noGroup: (name: string) => string; several: (names: string) => string; noNumber: string; own: string; sure: string; notSent: string; unsure: string; none: string; noFile: string; noRepo: string; public: string; noHub: string; unsureIssue: string; usage: string;
 }
 export const frontTexts: Record<Locale, Words> = {
   en: {
@@ -21,7 +21,8 @@ export const frontTexts: Record<Locale, Words> = {
     trouble: { key: "Telegram no longer accepts the bot's token. Connect it again.", taken: "Another program receives this bot's messages. Stop it, or make a new bot.", line: "Telegram cannot be reached.", slow: "Telegram asked to wait. It goes on by itself." }, missed: "Nobody listened for more than a day, and Telegram keeps messages for 24 hours only. Look in the group for what came before that.",
     noGroup: (n) => "No group " + (n === "" ? "named" : "“" + n + "”") + ". shikigami front status lists them.", several: (n) => "Several groups fit: " + n, noNumber: "No such number. shikigami front waiting lists them.", own: "Only you can do this, in a terminal of your own.", sure: "Send this to the group? [y/N] ", notSent: "It was not sent.", unsure: "It is not known whether it went out. Look in the group before you write again.", none: "No bot is connected. Connect one in the app under Settings > Chat apps, or run shikigami front connect in a terminal of your own.",
     noFile: "Not added. It has to be a .md or .txt file of at most 100 KB, and there can be 5.", noRepo: "No such public repository on GitHub, or GitHub cannot be reached.",
-    usage: "Usage: shikigami front [status] | connect | on <group> | off <group> | waiting | send <n> [<text>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | pause | resume | disconnect",
+    public: "Publish this on GitHub under your name? [y/N] ", noHub: "It was not published. Sign in with gh auth login, or write it on the web:", unsureIssue: "It is not known whether it was published. Look on GitHub first.",
+    usage: "Usage: shikigami front [status] | connect | on <group> | off <group> | waiting | send <n> [<text>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | problems | report <n> | drop <n> | issues <ask|direct> | fixer <session|off> | pause | resume | disconnect",
   },
   zh: {
     agree: "你自己的一个机器人会加进 Telegram 群。@它、回复它、或者给它发命令的消息，会交给你选的 AI 写草稿。一开始，你点发送之前什么都不会发出去，以后可以自己改。其他消息直接丢掉，不保存。\n\nTelegram 的条款规定，要写消息的人同意，才能把消息交给 AI。所以请在群里置顶一条说明：发给机器人的内容会由 AI 读，用的是哪家的 AI，不愿意的人别给它发就行。没有取得同意的话，Telegram 可能限制或停用机器人，这个风险由你承担。",
@@ -34,7 +35,8 @@ export const frontTexts: Record<Locale, Words> = {
     trouble: { key: "Telegram 不再接受这个机器人的 token，请重新连接。", taken: "有别的程序在收这个机器人的消息。请停掉它，或者新建一个机器人。", line: "连不上 Telegram。", slow: "Telegram 要求等一会儿，之后会自动继续。" }, missed: "超过一天没有接收消息，而 Telegram 只保留 24 小时。更早的请到群里看。",
     noGroup: (n) => "没有找到群" + (n === "" ? "" : "「" + n + "」") + "。用 shikigami front status 看有哪些。", several: (n) => "有好几个群符合：" + n, noNumber: "没有这个编号。用 shikigami front waiting 看列表。", own: "这一步只能由你本人在自己的终端里做。", sure: "发到群里吗？[y/N] ", notSent: "没有发出去。", unsure: "不确定发出去了没有。再写之前请先到群里看一眼。", none: "还没有连接机器人。在 App 的「设置 > 聊天软件」里连接，或者在自己的终端里运行 shikigami front connect。",
     noFile: "没有加上。只收 .md 或 .txt，每个最大 100 KB，最多 5 个。", noRepo: "GitHub 上没有这个公开仓库，或者连不上 GitHub。",
-    usage: "用法：shikigami front [status] | connect | on <群> | off <群> | waiting | send <n> [<内容>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | pause | resume | disconnect",
+    public: "用你的名义公开发到 GitHub 吗？[y/N] ", noHub: "没有发出去。用 gh auth login 登录，或者在网页上写：", unsureIssue: "不确定发出去了没有，请先到 GitHub 上看一眼。",
+    usage: "用法：shikigami front [status] | connect | on <群> | off <群> | waiting | send <n> [<内容>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | problems | report <n> | drop <n> | issues <ask|direct> | fixer <session|off> | pause | resume | disconnect",
   },
   ja: {
     agree: "自分のボットを Telegram グループに入れます。ボットへのメンション、返信、コマンドだけを、選んだ AI に渡して下書きを作ります。最初は、送信を押すまで何も送りません。後で変更できます。ほかのメッセージは保存せずに捨てます。\n\nTelegram の規約では、メッセージを AI に渡すには書いた人の同意が必要です。グループに説明を固定してください。ボット宛ての内容は AI が読むこと、どの会社の AI か、望まない人はボットに書かなければよいこと、の 3 点です。同意がない場合、Telegram がボットを制限または停止することがあり、そのリスクは自分で負います。",
@@ -47,7 +49,8 @@ export const frontTexts: Record<Locale, Words> = {
     trouble: { key: "Telegram がこのボットのトークンを受け付けなくなりました。もう一度接続してください。", taken: "別のプログラムがこのボットのメッセージを受信しています。それを止めるか、新しいボットを作ってください。", line: "Telegram につながりません。", slow: "Telegram から待つよう求められました。自動で再開します。" }, missed: "1 日以上受信していませんでした。Telegram は 24 時間しか保管しないため、それより前はグループで確認してください。",
     noGroup: (n) => "グループ" + (n === "" ? "" : "「" + n + "」") + "が見つかりません。shikigami front status で一覧を見られます。", several: (n) => "複数のグループが当てはまります: " + n, noNumber: "その番号はありません。shikigami front waiting で一覧を見られます。", own: "この操作は、自分のターミナルで本人だけができます。", sure: "グループに送信しますか？[y/N] ", notSent: "送信していません。", unsure: "送信できたか分かりません。書き直す前にグループを確認してください。", none: "ボットが接続されていません。アプリの「設定 > チャットアプリ」で接続するか、自分のターミナルで shikigami front connect を実行してください。",
     noFile: "追加できません。使えるのは 100 KB までの .md か .txt で、5 個までです。", noRepo: "GitHub にこの公開リポジトリがないか、GitHub につながりません。",
-    usage: "使い方: shikigami front [status] | connect | on <グループ> | off <グループ> | waiting | send <n> [<本文>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | pause | resume | disconnect",
+    public: "自分の名前で GitHub に公開しますか？[y/N] ", noHub: "公開していません。gh auth login でログインするか、ウェブで書いてください:", unsureIssue: "公開できたか分かりません。先に GitHub を確認してください。",
+    usage: "使い方: shikigami front [status] | connect | on <グループ> | off <グループ> | waiting | send <n> [<本文>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | problems | report <n> | drop <n> | issues <ask|direct> | fixer <session|off> | pause | resume | disconnect",
   },
   es: {
     agree: "Un bot tuyo entra en tu grupo de Telegram. Los mensajes que lo mencionan, le responden o son una orden para él van a la IA que elegiste, que escribe un borrador. Al principio no se envía nada hasta que pulses Enviar; luego puedes cambiarlo. Los demás mensajes se descartan y no se guardan.\n\nLas condiciones de Telegram solo permiten dar mensajes a una IA si quienes los escribieron están de acuerdo. Fija una nota en el grupo: una IA lee lo que se escribe al bot, de qué empresa es, y quien no lo quiera, que no le escriba. Sin su acuerdo, Telegram puede limitar o retirar el bot, y ese riesgo lo asumes tú.",
@@ -60,6 +63,7 @@ export const frontTexts: Record<Locale, Words> = {
     trouble: { key: "Telegram ya no acepta el token del bot. Conéctalo de nuevo.", taken: "Otro programa recibe los mensajes de este bot. Detenlo o crea un bot nuevo.", line: "No se puede llegar a Telegram.", slow: "Telegram pide esperar. Sigue por sí sola." }, missed: "Nadie escuchó durante más de un día y Telegram solo guarda los mensajes 24 horas. Mira en el grupo lo anterior.",
     noGroup: (n) => "No hay ningún grupo" + (n === "" ? "" : " «" + n + "»") + ". shikigami front status los muestra.", several: (n) => "Coinciden varios grupos: " + n, noNumber: "Ese número no existe. shikigami front waiting los muestra.", own: "Esto solo puedes hacerlo tú, en tu propia terminal.", sure: "¿Enviar al grupo? [y/N] ", notSent: "No se envió.", unsure: "No se sabe si salió. Mira en el grupo antes de escribir otra vez.", none: "No hay ningún bot conectado. Conéctalo en la app, en Ajustes > Apps de chat, o ejecuta shikigami front connect en tu propia terminal.",
     noFile: "No se añadió. Tiene que ser un archivo .md o .txt de 100 KB como máximo, y caben 5.", noRepo: "No hay tal repositorio público en GitHub, o no se puede llegar a GitHub.",
-    usage: "Uso: shikigami front [status] | connect | on <grupo> | off <grupo> | waiting | send <n> [<texto>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | pause | resume | disconnect",
+    public: "¿Publicar en GitHub con tu nombre? [y/N] ", noHub: "No se publicó. Inicia sesión con gh auth login o escríbelo en la web:", unsureIssue: "No se sabe si se publicó. Mira antes en GitHub.",
+    usage: "Uso: shikigami front [status] | connect | on <grupo> | off <grupo> | waiting | send <n> [<texto>] | again <n> | done <n> | back <n> | limit <20|50|100|200|500> | level <me|common|all> | file <path> | unfile <path> | repo <owner/name|off> | problems | report <n> | drop <n> | issues <ask|direct> | fixer <session|off> | pause | resume | disconnect",
   },
 };

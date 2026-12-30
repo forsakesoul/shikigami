@@ -180,6 +180,14 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 **GitHub 仓库。** 填一个公开仓库，AI 可以查它的 README、`docs` 里的文档和已有 issue。它只能从程序列出的文档里按编号选，最多两篇，不能自己写地址。查 issue 用的是从问题里取的几个词，会发给 GitHub。读取时不登录，读不到私有内容。issue 是陌生人写的，用到 issue 的答案不算「常见的」，里面的链接也不会转给群里。
 
+**把问题转成 issue。** 填了仓库以后，群里有人说清楚了做了什么、出了什么问题，AI 会另外整理一条，放在页面的「可以报的问题」里。它先查有没有重复的：有就补充到原来那条，没有就新开。内容只有现象、版本和系统，末尾写明来自群里、由 AI 整理。带有提问人的名字、群名、链接、长串号码、本机路径或者大段原话的，程序直接丢掉，不会列出来。名字按显示名和 ID 核对，消息里提到的其他人认不出来，所以发之前请看一眼。
+
+默认每条都等你点，点之前可以改。它用这台电脑上 `gh` 登录的 GitHub 账号公开发出，也就是用你的名义。没装或没登录 `gh` 时，会给一个「在网页上写」的按钮，打开填好的网页，由你自己提交；这样提交的，式神不知道编号，修好后不会自动回群。
+
+打开「直接开 issue」以后，查过重复的就不用你点。每天最多 5 条，同一个人最多 2 条，提到退款、付费、激活码、账号或封禁的仍然等你点。
+
+**谁来修。** 可以选一个会话。issue 发出去以后，它会收到链接，不会收到群里的原话。同一条 issue 按「已完成」关闭，并且之后发了新版本，前台就写一条回复，说在哪个版本里修好了，挂在对方原来的消息下面。这条要不要你点，按上面三档来。式神每小时查一次，最多跟 120 天；没有发布 GitHub Release 的仓库，不会有这条回复。
+
 **上限。** 每人每小时 5 份草稿，每群每小时 30 份，每天默认 100 份，可以在页面上改。写一份草稿最多问两次 AI。到了上限，问题照样收进来，只是草稿晚点写。每天的上限到了会通知你。
 
 **撤回。** 发出去的 48 小时内可以在页面上撤回，这是 Telegram 的限制。
@@ -192,7 +200,7 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 > @机器人 由 AI 协助回答。发给它的内容会交给（AI 服务商的名字）处理。不愿意的话，别 @ 它，也别回复它，直接在群里问就行。
 
-没有 Mac App 时，用 `shikigami front`：`connect` 连接，`on <群>` 选群，`waiting` 看问题和草稿，`send <n>` 发送，`back <n>` 撤回，还有 `again`、`done`、`limit`、`level`、`file`、`unfile`、`repo`、`pause`、`resume`、`disconnect`。`connect`、`send`、`level`、`file`、`unfile` 和 `repo` 只能由你在自己的终端里运行，会话不能代做。
+没有 Mac App 时，用 `shikigami front`：`connect` 连接，`on <群>` 选群，`waiting` 看问题和草稿，`send <n>` 发送，`back <n>` 撤回，`problems` 看可以报的问题，`report <n>` 发成 issue，`drop <n>` 不报，还有 `again`、`done`、`limit`、`level`、`file`、`unfile`、`repo`、`issues`、`fixer`、`pause`、`resume`、`disconnect`。`connect`、`send`、`level`、`file`、`unfile`、`repo`、`report`、`issues` 和 `fixer` 只能由你在自己的终端里运行，会话不能代做。
 
 ## WhatsApp
 

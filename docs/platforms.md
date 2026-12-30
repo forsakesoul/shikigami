@@ -180,6 +180,14 @@ At every level, a question or draft that mentions refunds, payment, activation c
 
 **GitHub repository.** Name a public one, and the AI can look in its README, the documents under `docs` and its issues. It picks up to two documents by number from a list the program makes, and cannot give an address itself. Issues are searched with a few words from the question, which go to GitHub. Reading works without signing in, so private content is out of reach. Strangers write issues, so an answer that uses one never counts as common, and links from issues are not passed on.
 
+**Problems become issues.** With a repository set, when somebody says what they did and what went wrong, the AI also writes that up under **Problems to report** on the page. It looks for duplicates first: if there is one, this is added to it, otherwise a new issue is opened. It holds only what happens, the version and the system, and says that it comes from a group and was written up by an AI. If it has the asker's name, the group's name, a link, a long number, a path of this computer or a long stretch of their own words, the program drops it and does not list it. Names are checked against the asker's display name and ID; other people mentioned in a message are not recognised, so read it before you publish.
+
+By default each one waits for your click, and you can edit it first. It is published with the GitHub account that `gh` is signed in to on this computer, so under your name. Without `gh` or a login, **Write it on the web** opens a filled-in page for you to submit. Shikigami does not learn the number of such an issue, so nobody is told in the group when it is fixed.
+
+With **Open issues by itself** on, those that were checked for duplicates need no click: at most 5 a day and 2 for one person. Anything that mentions refunds, payment, activation codes, accounts or bans still waits for you.
+
+**Who repairs.** You can choose a session. Once an issue is published it gets the link, and not what was written in the group. When the issue is closed as completed and a release comes after that, the front desk writes a reply under the person's original message, saying which version has the repair. Whether it waits for your click follows the three levels above. Shikigami looks once an hour, for up to 120 days. A repository without GitHub releases gets no such reply.
+
 **Limits.** 5 drafts an hour for one person, 30 an hour for one group, and 100 a day unless you change that on the page. One draft asks the AI at most twice. Beyond a limit questions still come in, and their drafts come later. You are told when the day's limit is reached.
 
 **Taking back.** What went out can be taken back on the page for 48 hours, which is Telegram's limit.
@@ -192,7 +200,7 @@ At every level, a question or draft that mentions refunds, payment, activation c
 
 > An AI helps @bot answer. What you write to it is processed by (name of the AI provider). If you do not want that, do not mention or answer the bot. Just ask in the group.
 
-Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, and `again`, `done`, `limit`, `level`, `file`, `unfile`, `repo`, `pause`, `resume`, `disconnect`. `connect`, `send`, `level`, `file`, `unfile` and `repo` work only for you, in a terminal of your own; a session cannot run them for you.
+Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, `problems` to see what can be reported, `report <n>` to publish it, `drop <n>` to leave it, and `again`, `done`, `limit`, `level`, `file`, `unfile`, `repo`, `issues`, `fixer`, `pause`, `resume`, `disconnect`. `connect`, `send`, `level`, `file`, `unfile`, `repo`, `report`, `issues` and `fixer` work only for you, in a terminal of your own; a session cannot run them for you.
 
 ## WhatsApp
 
