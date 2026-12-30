@@ -143,6 +143,14 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 		}
 	}
 	ui.Watch(query.Get, func(q, _ string) { look(q) })
+	// Only Lark says that there is no chat yet.
+	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
+	never := func() []desk.Found {
+		if scope.Get() == 2 {
+			return nil
+		}
+		return slices.DeleteFunc(slices.Clone(seen.Get().found), func(p desk.Found) bool { return !p.Never })
+	}
 	{
 		ui.SearchField(query).Placeholder(t.SearchChats).Label(t.SearchChats).Style(s.Height(34))
 		list := func(title string, of func() []desk.Chat) {
@@ -157,14 +165,41 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 		}
 		list(t.Covered, mine)
 		list(t.NotCovered, others)
+		ui.Show(func() bool { return len(never()) > 0 }, func() {
+			section(t.Seek.Never, func() {
+				ui.For(never, func(p desk.Found) string { return p.Key }, func(p desk.Found) {
+					between(func() bool { l := never(); return len(l) == 0 || l[0].Key == p.Key })
+					ui.Row().Style(row, s.Padding(9, 16)).Children(func() {
+						m.portrait(p.Key, p.Name, false, 32)
+						ui.Text(p.Name).Style(strong, oneLine)
+						ui.Text(dotted(p.Match, p.Team)).Style(small, oneLine)
+					})
+				})
+			})
+		})
 		ui.Show(func() bool { return searching.Get() > 0 }, func() {
 			ui.Row().Style(s.Gap(10), s.Justify(s.Center)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(t.Searching).Style(small)
 			})
 		})
-		ui.Show(func() bool { return searching.Get() == 0 && len(mine())+len(others()) == 0 }, func() {
-			nothing(icons.Search, t.NoMatch, "", nil)
+		ui.Show(func() bool { return searching.Get() == 0 && len(mine())+len(others())+len(never()) == 0 }, func() {
+			ui.DynamicOn(func() string {
+				q := strings.TrimSpace(query.Get())
+				if q == "" {
+					return ""
+				}
+				var in []string
+				for _, c := range m.snap.Get().Apps {
+					if c.Connected && slices.Contains(m.searched(), c.App) {
+						in = append(in, m.appName(c.App))
+					}
+				}
+				if len(in) == 0 {
+					return ""
+				}
+				return t.Seek.NotFound(q, strings.Join(in, t.Seek.And))
+			}, func(where string) { nothing(icons.Search, t.NoMatch, where, nil) })
 		})
 	}
 }

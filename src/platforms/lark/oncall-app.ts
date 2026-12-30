@@ -250,7 +250,7 @@ export class AppSession {
   /** Set for an app that shows notifications, on this Mac. */
   notices?: Notices;
 
-  constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now()); }
+  constructor(private desk: Desk, private deps: Deps) { this.people = new People(desk, () => this.known(), () => deps.now(), (key) => this.met.get(key)); }
 
   /** The desks of chat apps that are set up. */
   private get desks(): Desk[] { return [this.desk, ...this.desk.others].filter((d) => d.plan()); }
@@ -1175,7 +1175,7 @@ export class AppSession {
     const items = all.flatMap((r, i) => (r.status === "fulfilled" ? r.value.filter((f) => f.peer !== desks[i]!.plan().owner) : []));
     if (all.every((r) => r.status === "rejected")) return { items: [], in: "failed" };
     const gone = app === "lark" ? leftIn(this.desk.db) : new Map(), last = (f: Folk) => Number(gone.has(f.peer));
-    const out = items.sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((f) => ({ key: keyOf(app, f.peer), name: f.name, app, ...(f.team ? { team: f.team } : {}), ...(f.match ? { match: f.match } : {}) }));
+    const out = items.sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((f) => ({ key: keyOf(app, f.peer), name: f.name, app, ...(f.team ? { team: f.team } : {}), ...(f.match ? { match: f.match } : {}), ...(f.chat === "" ? { never: true } : {}) }));
     for (const x of out) { this.met.delete(x.key); this.met.set(x.key, x.name); }
     for (const k of [...this.met.keys()].slice(0, -1_000)) this.met.delete(k);
     return { items: out, in: desks[0]!.book() };
