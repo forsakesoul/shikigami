@@ -1,6 +1,7 @@
 package link
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -16,5 +17,12 @@ func TestReadStats(t *testing.T) {
 	}
 	if _, err := readStats([]byte("Usage")); err == nil {
 		t.Error("read what is not JSON")
+	}
+}
+
+func TestAsUser(t *testing.T) {
+	got := asUser([]string{"PATH=/bin", "CLAUDECODE=1", "CODEX_THREAD_ID=x", "CODEX_HOME=/x", "TERM_SESSION_ID=y"})
+	if !slices.Equal(got, []string{"PATH=/bin", "CODEX_HOME=/x", "TERM_SESSION_ID=y"}) {
+		t.Error(got)
 	}
 }

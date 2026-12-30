@@ -146,7 +146,7 @@ export async function sendDaily(env: Env = process.env, now = Date.now(), { send
 
 // ---- telling the user ------------------------------------------------------------------------------------------
 
-interface Words { title: string; text: string; how: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string }
+interface Words { title: string; text: string; how: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string; yours: string }
 export const words: Record<Locale, Words> = {
   zh: {
     title: "每天报一次匿名统计",
@@ -154,7 +154,7 @@ export const words: Record<Locale, Words> = {
     how: "随时能用 shikigami stats off 关掉。看报什么：shikigami stats show",
     on: "匿名统计开着，每天最多报一次", waits: (t) => "匿名统计开着，" + t + " 以后报第一次", off: "匿名统计关着，什么都不发", admin: "匿名统计已由管理员禁止", ban: "匿名统计已禁止",
     by: { admin: "文件", file: "文件", environment: "环境变量 DO_NOT_TRACK 或 SHIKIGAMI_NO_STATS" }, ask: "还没有给你看过说明，所以什么都没发", next: (t) => "下一次在 " + t + " 以后，发到 " + ADDRESS + "：", none: "现在什么都不会发",
-    usage: "用法: shikigami stats [show | on | off]", self: "这是测试环境、CI 或源码运行，不计入",
+    usage: "用法: shikigami stats [show | on | off]", self: "这是测试环境、CI 或源码运行，不计入", yours: "没有打开。要由你本人打开：在你自己的终端里运行 shikigami stats on，或者用 Mac App",
   },
   en: {
     title: "An anonymous count, once a day",
@@ -162,7 +162,7 @@ export const words: Record<Locale, Words> = {
     how: "Turn it off at any time: shikigami stats off. See what is reported: shikigami stats show",
     on: "The anonymous count is on, once a day at most", waits: (t) => "The anonymous count is on. The first report goes out after " + t, off: "The anonymous count is off. Nothing is sent", admin: "The anonymous count is blocked by your administrator", ban: "The anonymous count is blocked",
     by: { admin: "file", file: "file", environment: "the variable DO_NOT_TRACK or SHIKIGAMI_NO_STATS" }, ask: "You have not seen the explanation yet, so nothing has been sent", next: (t) => "Next, after " + t + ", to " + ADDRESS + ":", none: "Nothing will be sent now",
-    usage: "Usage: shikigami stats [show | on | off]", self: "This is a test, CI or a run from source, which is not counted",
+    usage: "Usage: shikigami stats [show | on | off]", self: "This is a test, CI or a run from source, which is not counted", yours: "Not turned on. That is for you to do: run shikigami stats on in your own terminal, or use the Mac app",
   },
   ja: {
     title: "1 日 1 回の匿名の集計",
@@ -170,7 +170,7 @@ export const words: Record<Locale, Words> = {
     how: "shikigami stats off でいつでもオフにできます。送る内容の確認：shikigami stats show",
     on: "匿名の集計はオンです。1 日 1 回まで送ります", waits: (t) => "匿名の集計はオンです。最初に送るのは " + t + " 以降です", off: "匿名の集計はオフです。何も送りません", admin: "匿名の集計は管理者が禁止しています", ban: "匿名の集計は禁止されています",
     by: { admin: "ファイル", file: "ファイル", environment: "環境変数 DO_NOT_TRACK または SHIKIGAMI_NO_STATS" }, ask: "まだ説明を表示していないため、何も送っていません", next: (t) => "次は " + t + " 以降に、" + ADDRESS + " へ送ります：", none: "今は何も送りません",
-    usage: "使い方: shikigami stats [show | on | off]", self: "テスト、CI、ソースからの実行は数えません",
+    usage: "使い方: shikigami stats [show | on | off]", self: "テスト、CI、ソースからの実行は数えません", yours: "オンにしていません。本人の操作が必要です。自分のターミナルで shikigami stats on を実行するか、Mac アプリを使ってください",
   },
   es: {
     title: "Un recuento anónimo, una vez al día",
@@ -178,14 +178,17 @@ export const words: Record<Locale, Words> = {
     how: "Desactívalo cuando quieras: shikigami stats off. Para ver qué se envía: shikigami stats show",
     on: "El recuento anónimo está activo, como mucho una vez al día", waits: (t) => "El recuento anónimo está activo. El primer informe sale después del " + t, off: "El recuento anónimo está desactivado. No se envía nada", admin: "Tu administrador ha bloqueado el recuento anónimo", ban: "El recuento anónimo está bloqueado",
     by: { admin: "archivo", file: "archivo", environment: "la variable DO_NOT_TRACK o SHIKIGAMI_NO_STATS" }, ask: "Aún no has visto la explicación, así que no se ha enviado nada", next: (t) => "El próximo, después del " + t + ", a " + ADDRESS + ":", none: "Ahora no se enviará nada",
-    usage: "Uso: shikigami stats [show | on | off]", self: "Esto es una prueba, CI o una ejecución desde el código fuente, y no se cuenta",
+    usage: "Uso: shikigami stats [show | on | off]", self: "Esto es una prueba, CI o una ejecución desde el código fuente, y no se cuenta", yours: "No se ha activado. Tienes que hacerlo tú: ejecuta shikigami stats on en tu propia terminal o usa la app para Mac",
   },
 };
 
-/** What a person's own terminal has and a session's, a script's or a pipe's has not. */
-const AGENTS = /^(?:CLAUDECODE|CLAUDE_CODE_.*|CODEX_.*|.*_SESSION_ID|AI_AGENT|CURSOR_AGENT|GEMINI_CLI|OPENCODE)$/;
+/** What only an agent's session sets. Not CODEX_HOME and the like, which people set for themselves. app/desk/link/stats.go has the same. */
+const AGENTS = /^(?:CLAUDECODE|CLAUDE_CODE_(?:MESSAGING_SOCKET|ENTRYPOINT)|AI_AGENT|GEMINI_CLI|OPENCODE|ANTIGRAVITY_.+|CURSOR_AGENT|CURSOR_REQUEST_ID|HERMES_SESSION_SOURCE|.+_(?:SESSION|THREAD|CONVERSATION)_ID)$/;
+const TERMINALS = ["TERM_SESSION_ID", "ITERM_SESSION_ID", "XDG_SESSION_ID"];
+export const inSession = (env: Env = process.env): boolean => Object.keys(env).some((k) => AGENTS.test(k) && !TERMINALS.includes(k));
+/** A person's own terminal: not a session, a script or a pipe. */
 export const inPerson = (env: Env = process.env, tty = !!process.stdin.isTTY && !!process.stdout.isTTY && !!process.stderr.isTTY): boolean =>
-  tty && env.TERM !== "dumb" && !Object.keys(env).some((k) => AGENTS.test(k) && k !== "TERM_SESSION_ID" && k !== "ITERM_SESSION_ID" && k !== "XDG_SESSION_ID");
+  tty && env.TERM !== "dumb" && !inSession(env);
 
 /** For every command. Explains it once, on stderr, to a person who has no app that would. That is when the day begins. */
 export function explain(args: readonly string[], env: Env = process.env, { person = inPerson(env), app = process.platform === "darwin" && appPath(env.HOME || homedir()) !== undefined, now = Date.now(), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { process.stderr.write(s + "\n"); } } = {}): void {
@@ -220,8 +223,10 @@ export function cmdStats(args: readonly string[], env: Env = process.env, { now 
   if (what === "off") refuse(env);
   else heed(env);
   if ((what === "on" || what === "ok") && !banned(env, admin)) {
-    // Nobody says yes to what the user has not read: a session has to leave that to them.
-    if (!json && !readState(env) && !person) { out(w.ask); return 1; }
+    // Yes is the user's own word: in their terminal, or in the app, which asks with --json. A session cannot say it for them,
+    // least of all after they said no.
+    const s = readState(env);
+    if (!(s?.on && s.asked >= ASKED) && (json ? inSession(env) : !person)) { console.error(w.yours); return 1; }
     if (!json) out(w.title + "\n" + w.text + "\n" + w.how + "\n");
     agree(env, now);
   }

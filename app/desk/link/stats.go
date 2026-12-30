@@ -3,6 +3,9 @@ package link
 import (
 	"context"
 	"encoding/json"
+	"regexp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -22,11 +25,28 @@ func Stats(word string) (desk.Stats, error) {
 	if word != "" {
 		more = append(more, word)
 	}
-	b, err := how.command(ctx, more...).Output()
+	cmd := how.command(ctx, more...)
+	cmd.Env = asUser(cmd.Env)
+	b, err := cmd.Output()
 	if err != nil {
 		return desk.Stats{}, err // also a shikigami that does not count yet
 	}
 	return readStats(b)
+}
+
+// Shikigami lets no session say yes. This is a click of the user, also when a
+// session started the app and its variables are still there. src/stats.ts has
+// the same list.
+var (
+	ofSession  = regexp.MustCompile(`^(CLAUDECODE|CLAUDE_CODE_(MESSAGING_SOCKET|ENTRYPOINT)|AI_AGENT|GEMINI_CLI|OPENCODE|ANTIGRAVITY_.+|CURSOR_AGENT|CURSOR_REQUEST_ID|HERMES_SESSION_SOURCE|.+_(SESSION|THREAD|CONVERSATION)_ID)$`)
+	ofTerminal = []string{"TERM_SESSION_ID", "ITERM_SESSION_ID", "XDG_SESSION_ID"}
+)
+
+func asUser(env []string) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(x string) bool {
+		name, _, _ := strings.Cut(x, "=")
+		return ofSession.MatchString(name) && !slices.Contains(ofTerminal, name)
+	})
 }
 
 func readStats(b []byte) (desk.Stats, error) {

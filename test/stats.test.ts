@@ -6,8 +6,9 @@ import { dirname, join } from "node:path";
 import { CHATS, checked } from "../stats/fields.ts";
 import { privacyEn, privacyEs, privacyJa, privacyZh } from "../site/privacy.ts";
 import { CHAT_APPS, LOCALES } from "../src/i18n.ts";
-import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, inPerson, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
+import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, inPerson, inSession, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
 import type { Env } from "../src/update-state.ts";
+import { SESSION_KEYS } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 autoCleanupTempDirs();
 
@@ -135,7 +136,7 @@ test("a variable in the terminal also ends it for the app and the services, whic
   explain(["status"], { ...env, DO_NOT_TRACK: "1" }, { person: false, execPath, admin });
   expect(view(env, T0, admin)).toMatchObject({ state: "banned", by: "environment" });
   expect(await send(T0 + 9 * DAY)).toBe(false);
-  expect(run("on").code).toBe(0); // the user's own word, without the variable
+  expect(cmdStats(["on"], env, { now: T0, execPath, admin, person: true, out: () => {} })).toBe(0); // the user's own word, without the variable
   expect(view(env, T0, admin).state).toBe("waits");
 });
 
@@ -166,8 +167,22 @@ test("the app: seen without an answer is no yes, 'ok' starts the day, 'off' ends
   expect(run("what").code).toBe(2);
 });
 
-test("a session cannot say yes for a user who has not read it; a person who says yes gets to read it", () => {
-  expect([run("on").code, readState(env)]).toEqual([1, undefined]);
+test("a session cannot say yes: not for a user who has not read it, not after a no, and not with --json", () => {
+  const session = (...args: string[]) => cmdStats(args, { ...env, CLAUDECODE: "1" }, { now: T0, execPath, admin, person: false, out: () => {} });
+  const tries = () => [session("on"), session("ok"), session("on", "--json"), session("ok", "--json")];
+  expect([tries(), readState(env)]).toEqual([[1, 1, 1, 1], undefined]);
+  refuse(env);
+  expect([tries(), readState(env)]).toEqual([[1, 1, 1, 1], { on: false }]);
+  expect([run("on").code, readState(env)]).toEqual([1, { on: false }]); // a script
+  agree(env, T0);
+  expect([tries(), session("off")]).toEqual([[0, 0, 0, 0], 0]); // it is on already; and off is for everybody
+  expect(readState(env)).toEqual({ on: false });
+  expect(SESSION_KEYS.filter((k) => !inSession({ [k]: "x" }))).toEqual([]);
+  expect(inSession({ CODEX_HOME: "/x", CLAUDE_CODE_USE_BEDROCK: "1", TERM_SESSION_ID: "x", XDG_SESSION_ID: "1" })).toBe(false);
+  rmSync(statePath(env));
+});
+
+test("a person who says yes gets to read it", () => {
   const out: string[] = [];
   expect(cmdStats(["on"], env, { now: T0, execPath, admin, person: true, out: (s) => out.push(s) })).toBe(0);
   expect(out.join()).toContain(words.en.text);

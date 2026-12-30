@@ -29,7 +29,7 @@ export const privacyZh: Policy = {
       "手机要在 Mac 或你自己的飞书里经你同意，才能连上。",
     ]],
     ["Mac 上的式神", [
-      "消息、草稿和设置存在你自己的 Mac 上。读写消息用的是你自己的飞书、微信和邮箱账号，那些平台照它们自己的规定处理。",
+      "消息、草稿和设置存在你自己的 Mac 上。读写消息用的是你自己的飞书、微信、钉钉、Slack、Telegram、WhatsApp 和邮箱账号，那些平台照它们自己的规定处理。",
       "拟回复、认日程这些事要用 AI：相关的消息会交给你自己安装并登录的 Codex 或 Claude Code，由 OpenAI 或 Anthropic 按你和它们的约定处理。这些功能要你先打开。",
       "Mac App 会到 GitHub 检查更新。",
     ]],
@@ -39,6 +39,13 @@ export const privacyZh: Policy = {
       "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
       "运行 <code>shikigami slack disconnect</code> 会删掉 token 并请 Slack 作废。应用本身在 <a href=\"https://api.slack.com/apps\">Slack 的应用页面</a>删除。",
     ]],
+    ["Telegram 和 WhatsApp", [
+      "都用你自己的账号登录，凭据和消息只存在你自己的电脑上，只有你的用户账号能读，中间没有我们的服务器。",
+      "Telegram：登录凭据在 <code>~/.config/shikigami/telegram.json</code>，拿到它就能读写你的整个账号。两步验证密码只交给 Telegram，不存。群里只向 Telegram 要提到你、回复你的消息和你自己发的消息。",
+      "WhatsApp：式神是你账号下的一台已关联设备。登录凭据和这台设备收到的消息都在 <code>~/.shikigami/oncall/whatsapp/store</code>，没有接管的聊天也在里面，因为 WhatsApp 会发给每台关联的设备。",
+      "你接管的聊天，拟回复时会交给上面说的 Codex 或 Claude Code。Telegram 的条款要求先得到相关的人同意。",
+      "断开：在 App 的「设置 &gt; 聊天软件」里断开，或者运行 <code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code>。Telegram 会删掉登录凭据并退出登录，WhatsApp 会取消关联，并删掉上面那个文件夹。连不上对方服务器时，电脑上的照样删，再到手机的设备列表里移除一次。值班自己的记录和草稿还在 <code>~/.shikigami</code>，删掉那个文件夹才没有。",
+    ]],
     ["这个网站", [
       "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
       "没有编号，网络地址和完整来源网址不存。收到后只加进当天的合计，这一条本身不留。",
@@ -47,7 +54,7 @@ export const privacyZh: Policy = {
     ]],
     ["删除数据", [
       "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 手机」里也可以移除这台手机。",
-      "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，删掉这两个文件夹就没有了。",
+      "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，Slack 和 Telegram 的登录凭据在 <code>~/.config/shikigami</code>。先断开聊天软件，再删掉这三个文件夹，就没有了。",
       "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限。",
     ]],
     ["其他", [
@@ -85,7 +92,7 @@ export const privacyEn: Policy = {
       "A phone is connected only after you agree, on the Mac or in your own Lark.",
     ]],
     ["Shikigami on the Mac", [
-      "Messages, drafts and settings are kept on your own Mac. Messages are read and sent with your own Lark, WeChat and mail accounts, which those services handle under their own terms.",
+      "Messages, drafts and settings are kept on your own Mac. Messages are read and sent with your own Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp and mail accounts, which those services handle under their own terms.",
       "Drafting replies and finding dates use AI: the messages concerned go to the Codex or Claude Code that you installed and signed in to, and OpenAI or Anthropic handle them under your agreement with them. You turn these features on yourself.",
       "The Mac app looks for updates on GitHub.",
     ]],
@@ -95,6 +102,13 @@ export const privacyEn: Policy = {
       "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
       "<code>shikigami slack disconnect</code> deletes the tokens and asks Slack to end them. The app itself is deleted on <a href=\"https://api.slack.com/apps\">Slack's page for apps</a>.",
     ]],
+    ["Telegram and WhatsApp", [
+      "Both are signed in with your own account. The sign-in and the messages are kept only on your own computer, where only your user account can read them, with no server of ours in between.",
+      "Telegram: the sign-in is in <code>~/.config/shikigami/telegram.json</code>. Whoever has that file can read and write your whole account. The password for two-step verification goes to Telegram only and is not kept. In groups, Shikigami asks Telegram only for messages that mention you or answer you, and for your own.",
+      "WhatsApp: Shikigami is one of your linked devices. The sign-in and the messages that this device receives are in <code>~/.shikigami/oncall/whatsapp/store</code>. That includes chats you did not hand over, because WhatsApp sends them to every linked device.",
+      "Chats that you hand over go to the Codex or Claude Code named above when a reply is drafted. Telegram's terms ask for the consent of the people concerned.",
+      "Disconnecting: under Settings &gt; Chat apps in the app, or with <code>shikigami telegram disconnect</code> and <code>shikigami whatsapp disconnect</code>. For Telegram this deletes the sign-in and signs out. For WhatsApp it unlinks the device and deletes the folder named above. If their servers cannot be reached, what is on the computer is deleted all the same, and you remove the device once more on your phone. On-call's own records and drafts stay in <code>~/.shikigami</code> until you delete that folder.",
+    ]],
     ["This website", [
       "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
       "There is no number for you, and neither your network address nor the full address you came from is stored. The line is added to the sums of that day and not kept.",
@@ -103,7 +117,7 @@ export const privacyEn: Policy = {
     ]],
     ["Deleting data", [
       "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Phone.",
-      "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>. Delete these two folders and it is gone.",
+      "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>, and the sign-ins for Slack and Telegram are in <code>~/.config/shikigami</code>. Disconnect the chat apps first, then delete these three folders, and it is gone.",
       "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings.",
     ]],
     ["Other", [
@@ -141,7 +155,7 @@ export const privacyJa: Policy = {
       "iPhone は、Mac か自分の Lark で許可したときだけつながります。",
     ]],
     ["Mac の式神", [
-      "メッセージ、下書き、設定は自分の Mac に保存します。メッセージの読み書きには自分の Lark、WeChat、メールのアカウントを使い、各サービスはそれぞれの規約に従って扱います。",
+      "メッセージ、下書き、設定は自分の Mac に保存します。メッセージの読み書きには自分の Lark、WeChat、DingTalk、Slack、Telegram、WhatsApp、メールのアカウントを使い、各サービスはそれぞれの規約に従って扱います。",
       "返信の下書きや予定の読み取りには AI を使います。関係するメッセージは、自分でインストールしてログインした Codex または Claude Code に渡り、OpenAI または Anthropic があなたとの契約に従って扱います。これらの機能は自分でオンにするものです。",
       "Mac アプリは GitHub で更新を確認します。",
     ]],
@@ -151,6 +165,13 @@ export const privacyJa: Policy = {
       "任せたダイレクトメッセージと、チャンネルであなた宛てのスレッドはこの Mac に保存し、返信の下書きのときに上記の Codex または Claude Code に渡します。式神がこれらでモデルを学習させることはありません。",
       "<code>shikigami slack disconnect</code> でトークンを削除し、Slack に無効化を依頼します。アプリ自体は <a href=\"https://api.slack.com/apps\">Slack のアプリのページ</a>で削除します。",
     ]],
+    ["Telegram と WhatsApp", [
+      "どちらも自分のアカウントでログインします。ログイン情報とメッセージは自分のコンピューターだけに保存し、自分のユーザーだけが読めます。間に当方のサーバーはありません。",
+      "Telegram：ログイン情報は <code>~/.config/shikigami/telegram.json</code> にあります。このファイルがあればアカウント全体を読み書きできます。2 段階認証のパスワードは Telegram にだけ渡し、保存しません。グループでは、あなた宛てのメッセージ、あなたへの返信、あなた自身のメッセージだけを Telegram に求めます。",
+      "WhatsApp：式神はリンク済みデバイスの 1 台になります。ログイン情報と、このデバイスが受け取ったメッセージは <code>~/.shikigami/oncall/whatsapp/store</code> にあります。WhatsApp はリンク済みのすべてのデバイスに送るため、任せていないチャットも含みます。",
+      "任せたチャットは、返信の下書きのときに上記の Codex または Claude Code に渡します。Telegram の規約は、関係する人の同意を求めています。",
+      "接続の解除：アプリの「設定 &gt; チャットアプリ」か、<code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code> で行います。Telegram はログイン情報を削除してログアウトします。WhatsApp はリンクを解除し、上記のフォルダを削除します。相手のサーバーにつながらないときもコンピューター側は削除するので、スマホのデバイス一覧からも外してください。当番自身の記録と下書きは <code>~/.shikigami</code> に残り、このフォルダを削除すると消えます。",
+    ]],
     ["このサイト", [
       "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
       "訪問者の番号はなく、ネットワークアドレスと参照元の完全な URL は保存しません。受け取ったらその日の合計に足すだけで、1 件ごとの記録は残しません。",
@@ -159,7 +180,7 @@ export const privacyJa: Policy = {
     ]],
     ["データの削除", [
       "iPhone：「設定」でペアリングを解除すると鍵を削除します。アプリを消すだけではキーチェーンに残ることがあるので、先に解除してください。Mac の設定からこの iPhone を外すこともできます。",
-      "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> にあります。この 2 つのフォルダを削除すれば残りません。",
+      "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> に、Slack と Telegram のログイン情報は <code>~/.config/shikigami</code> にあります。先にチャットアプリの接続を解除し、この 3 つのフォルダを削除すれば残りません。",
       "許可の取り消し：iOS の「設定」でカメラとローカルネットワークをオフにできます。",
     ]],
     ["その他", [
@@ -197,7 +218,7 @@ export const privacyEs: Policy = {
       "Un teléfono se conecta solo si lo aceptas, en el Mac o en tu propio Lark.",
     ]],
     ["Shikigami en el Mac", [
-      "Los mensajes, borradores y ajustes se guardan en tu propio Mac. Los mensajes se leen y se envían con tus propias cuentas de Lark, WeChat y correo, que esos servicios tratan según sus condiciones.",
+      "Los mensajes, borradores y ajustes se guardan en tu propio Mac. Los mensajes se leen y se envían con tus propias cuentas de Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp y correo, que esos servicios tratan según sus condiciones.",
       "Redactar respuestas y encontrar fechas usa IA: los mensajes necesarios van al Codex o Claude Code que instalaste y con el que iniciaste sesión, y OpenAI o Anthropic los tratan según tu acuerdo con ellos. Estas funciones las activas tú.",
       "La app para Mac busca actualizaciones en GitHub.",
     ]],
@@ -207,6 +228,13 @@ export const privacyEs: Policy = {
       "Los chats directos que entregas y los hilos de canales que te mencionan se guardan en este Mac y van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Shikigami no entrena ningún modelo con ellos.",
       "<code>shikigami slack disconnect</code> borra los tokens y pide a Slack que los anule. La app en sí se borra en la <a href=\"https://api.slack.com/apps\">página de apps de Slack</a>.",
     ]],
+    ["Telegram y WhatsApp", [
+      "Los dos usan tu propia cuenta. El acceso y los mensajes se guardan solo en tu propio ordenador, donde solo tu usuario puede leerlos, sin ningún servidor nuestro en medio.",
+      "Telegram: el acceso está en <code>~/.config/shikigami/telegram.json</code>. Quien tenga ese archivo puede leer y escribir en toda tu cuenta. La contraseña de la verificación en dos pasos va solo a Telegram y no se guarda. En los grupos, Shikigami pide a Telegram solo los mensajes que te mencionan o te responden, y los tuyos.",
+      "WhatsApp: Shikigami es uno de tus dispositivos vinculados. El acceso y los mensajes que recibe ese dispositivo están en <code>~/.shikigami/oncall/whatsapp/store</code>. Eso incluye chats que no entregaste, porque WhatsApp los envía a todos los dispositivos vinculados.",
+      "Los chats que entregas van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Las condiciones de Telegram piden el consentimiento de las personas afectadas.",
+      "Desconectar: en Ajustes &gt; Apps de chat, o con <code>shikigami telegram disconnect</code> y <code>shikigami whatsapp disconnect</code>. En Telegram se borra el acceso y se cierra la sesión. En WhatsApp se desvincula el dispositivo y se borra la carpeta citada. Si no se puede llegar a sus servidores, lo del ordenador se borra igualmente, y quitas el dispositivo también en el teléfono. Los registros y borradores propios de la guardia quedan en <code>~/.shikigami</code> hasta que borres esa carpeta.",
+    ]],
     ["Esta web", [
       "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
       "No llevas ningún número, y no se guardan ni tu dirección de red ni la dirección completa de la que vienes. La línea se suma al total del día y no se conserva.",
@@ -215,7 +243,7 @@ export const privacyEs: Policy = {
     ]],
     ["Borrar los datos", [
       "Teléfono: desvincular en Ajustes borra la clave. Si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en los ajustes del Mac.",
-      "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>. Borra esas dos carpetas y no queda nada.",
+      "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>, y los accesos de Slack y Telegram en <code>~/.config/shikigami</code>. Desconecta antes las apps de chat, borra esas tres carpetas y no queda nada.",
       "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS.",
     ]],
     ["Otros", [
