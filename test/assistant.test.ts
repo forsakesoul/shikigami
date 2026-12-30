@@ -224,6 +224,12 @@ test("plain words in four languages, and what is left to the AI", () => {
   expect([plain("第一个"), plain("2"), plain("the third one"), plain("はい"), plain("no")]).toEqual([{ press: { do: "pick", n: 1 } }, { press: { do: "pick", n: 2 } }, { press: { do: "pick", n: 3 } }, { press: { do: "yes" } }, { press: { do: "no" } }]);
 });
 
+test("the sentences to tap in the app are plain ones", () => {
+  const asks = [...readFileSync(join(import.meta.dir, "../app/words/assist.go"), "utf8").matchAll(/Ask:\s+\[4\]string(\{.*\}),/g)].map((m) => JSON.parse(m[1]!.replace("{", "[").replace("}", "]")) as string[]);
+  expect(asks).toHaveLength(4);
+  for (const ask of asks) expect(ask.map((x) => [x, plain(x)])).toEqual(ask.map((x, i) => [x, { do: [{ act: (["waiting", "covered", "pause", "resume"] as const)[i]! }] }]));
+});
+
 test("an answer that is not from the list does nothing", () => {
   const words = ["停掉小林"];
   for (const x of ["", "null", "{}", '{"do":[]}'.replace("[]", "3"), '{"do":[{"act":"send","who":"小林","nth":0}],"unclear":false}', '{"do":[{"act":"stop","who":"","nth":0}],"unclear":false}', JSON.stringify({ do: Array(6).fill({ act: "pause", who: "", nth: 0 }), unclear: false })]) expect(readWants(x, words)).toBeUndefined();

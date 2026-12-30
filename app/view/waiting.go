@@ -28,6 +28,18 @@ func waitsOf(list []desk.Wait, idle bool) []desk.Wait {
 func (m *Model) toWaits() { m.chatTab.Set(0); m.Go(pageChats) }
 func (m *Model) toAll()   { m.chatTab.Set(1); m.Go(pageChats) }
 
+// waitKey changes with a new message, and with each step of the answer.
+func waitKey(w desk.Wait) string {
+	k := string(w.App) + w.Account + w.ID + w.At.String() + w.Idle
+	if w.Shut {
+		k += "shut"
+	}
+	if a := w.Answer; a != nil {
+		k += a.ID + a.State + a.Trouble
+	}
+	return k
+}
+
 // waitLine is all that the Overview says of it.
 func (m *Model) waitLine() {
 	n := func() int { x := m.snap.Get(); return len(x.Decide) + len(waitsOf(x.Waiting, false)) }
@@ -68,21 +80,10 @@ func (m *Model) keptWaits(list []desk.Wait, at time.Time) {
 
 func (m *Model) waitList(all func() []desk.Wait, old bool) {
 	t := m.T.Waits
-	// A new message is a new row, and so is a step with the answer.
 	rows := func(idle bool) {
 		of := func() []desk.Wait { return waitsOf(all(), idle) }
-		key := func(w desk.Wait) string {
-			k := string(w.App) + w.Account + w.ID + w.At.String() + w.Idle
-			if w.Shut {
-				k += "shut"
-			}
-			if a := w.Answer; a != nil {
-				k += a.ID + a.State + a.Trouble
-			}
-			return k
-		}
-		ui.For(of, key, func(w desk.Wait) {
-			between(func() bool { l := of(); return len(l) == 0 || key(l[0]) == key(w) })
+		ui.For(of, waitKey, func(w desk.Wait) {
+			between(func() bool { l := of(); return len(l) == 0 || waitKey(l[0]) == waitKey(w) })
 			m.waitRow(w, old)
 		})
 	}
@@ -119,6 +120,14 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 		said = w.Who + ": " + said
 	}
 	open := w.Idle == "" && !old
+	buttons := func() {
+		if open && w.Answer == nil && !w.Shut {
+			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
+		}
+		if open && (w.Answer == nil || w.Answer.State == "draft") {
+			button(t.Skip, nil, bare, m.about(c, desk.NoAnswer)).Label(t.Skip + " " + w.Name).Disabled(m.locked)
+		}
+	}
 	ui.Row().Style(row).Children(func() {
 		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
@@ -128,15 +137,13 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 			if open && w.Answer != nil {
 				m.answering(w, *w.Answer)
 			}
+			if onPhone && open { // no room beside it
+				ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0), s.Wrap(true)).Children(buttons)
+			}
 		})
 		if !onPhone {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
-		}
-		if open && w.Answer == nil && !w.Shut {
-			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
-		}
-		if open && (w.Answer == nil || w.Answer.State == "draft") {
-			button(t.Skip, nil, bare, m.about(c, desk.NoAnswer)).Label(t.Skip + " " + w.Name).Disabled(m.locked)
+			buttons()
 		}
 	})
 }

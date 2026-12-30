@@ -35,10 +35,12 @@ func (m *Model) places() []Place {
 	has := func(is func(desk.Snapshot) bool) func() bool { return func() bool { return is(m.snap.Get()) } }
 	mail := has(func(x desk.Snapshot) bool { return x.Mail != nil })
 	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil })
+	talks := has(func(x desk.Snapshot) bool { return x.Talk != nil })
 	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
 	return []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
+		{pageAssist, t.Assist.Title, icons.Sparkles, 0, 0, talks, talks},
 		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
 		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
 		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},

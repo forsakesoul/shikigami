@@ -77,6 +77,12 @@ func fake(kind string) {
 				say(`{"event":"state","state":{"version":%q}}`, m.Locale)
 				continue
 			}
+			if kind == "talk" {
+				say(`{"id":%d,"ok":{"protocol":1,"can":["pause"]}}`, m.ID)
+				say(`{"event":"talk","talk":{"entries":[{"id":"sentence-1","at":"2026-01-02T03:04:05Z","said":"hi","state":"done","parts":[{"kind":"did","act":"hold","things":[{"id":"c1","app":"wechat","name":"Lin"}],"undo":"can"}]}]}}`)
+				say(`{"event":"state","state":{"version":"1.2.3"}}`)
+				continue
+			}
 			if kind == "notices" && strings.Contains(in.Text(), `"notifies":true`) {
 				say(`{"id":%d,"ok":{"protocol":1,"can":["pause"]}}`, m.ID)
 				say(`{"event":"notify","notice":{"id":"n1","title":"标题","text":"正文","list":false,"sound":true,"buttons":true,"group":"g","image":"x.png"}}`)
@@ -206,6 +212,17 @@ func TestState(t *testing.T) {
 }
 
 // Shikigami asks for a link, hears what came of it, and passes on the answer.
+// The conversation comes by itself, and is in every state after it.
+func TestAssistant(t *testing.T) {
+	s, err := start(t, "talk").Load(t.Context())
+	if err != nil || s.Talk == nil || len(s.Talk.Entries) != 1 {
+		t.Fatalf("%+v, %v", s.Talk, err)
+	}
+	if e := s.Talk.Entries[0]; e.At.IsZero() || e.Parts[0].Things[0].App != desk.WeChat || e.Parts[0].Undo != "can" {
+		t.Errorf("%+v", e)
+	}
+}
+
 func TestPairing(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {

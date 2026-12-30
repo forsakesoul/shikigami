@@ -77,6 +77,7 @@ var en = Text{
 	Front:     frontEn,
 	Memory:    memoryEn,
 	Net:       netEn,
+	Assist:    assistEn,
 	Round:     roundEn,
 	Board:     boardEn,
 	Dates:     datesEn,

@@ -101,7 +101,8 @@ type proc struct {
 	n       int
 	waiting map[int]chan answer
 	gone    chan struct{}
-	can     map[string]bool // only read() touches it
+	can     map[string]bool // only read() touches it, and talk
+	talk    *desk.Assist
 }
 
 type answer struct {
@@ -114,6 +115,8 @@ type answer struct {
 
 	Event string
 	State *desk.Snapshot
+	// Talk comes by itself, and is part of every state after it.
+	Talk *desk.Assist
 	// With the event "phone": a link is wanted, or the user answered.
 	Want   bool
 	Answer *struct {
@@ -443,13 +446,24 @@ func (c *Client) read(p *proc, out io.Reader) {
 		}
 		if a.Event == "state" && a.State != nil {
 			s := *a.State
-			s.ReadOnly = !p.can[string(desk.Pause)]
+			s.ReadOnly, s.Talk = !p.can[string(desk.Pause)], p.talk
 			c.set(func() {
 				if s.Fault == desk.NotSetUp {
 					c.fault, c.snap = desk.NotSetUp, nil
 				} else {
 					s.Behind = c.behind(s.Version)
 					c.fault, c.snap = desk.NoFault, &s
+				}
+			})
+			continue
+		}
+		if a.Event == "talk" && a.Talk != nil {
+			p.talk = a.Talk
+			c.set(func() {
+				if c.snap != nil {
+					s := *c.snap
+					s.Talk = a.Talk
+					c.snap = &s
 				}
 			})
 			continue

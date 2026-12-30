@@ -20,7 +20,7 @@ func TestPlaces(t *testing.T) {
 		}
 		return out
 	}
-	all := []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageTools, pageMail, pageDouyin, pageSettings}
+	all := []string{pageHome, pageAssist, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageTools, pageMail, pageDouyin, pageSettings}
 	if got := ids(); !slices.Equal(got, all) {
 		t.Errorf("shows %q", got)
 	}
@@ -37,7 +37,7 @@ func TestPlaces(t *testing.T) {
 	}
 	// What is not connected takes no room, and the search still finds it.
 	b.alter(func(x *desk.Snapshot) { x.Douyin.Accounts, x.Douyin.Adding, x.Mail, x.Tools = nil, nil, nil, nil })
-	if got := ids(); !slices.Equal(got, []string{pageHome, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageSettings}) {
+	if got := ids(); !slices.Equal(got, []string{pageHome, pageAssist, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageSettings}) {
 		t.Errorf("without them it shows %q", got)
 	}
 	b.m.Go(pageSessions) // the Overview has a switch for it

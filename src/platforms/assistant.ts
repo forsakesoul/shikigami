@@ -28,7 +28,7 @@ const UNDO = /^(?:撤回|撤销|取消刚才的|undo(?: (?:it|that))?|take (?:it
 const YES = /^(?:好的?|是的?|对|可以|确认|同意|行|yes|yep|ok(?:ay)?|sure|confirm|はい|お願い(?:します)?|sí|si|vale|confirmar)$/i, NO = /^(?:不(?:用|要|是|行)?(?:了)?|别|算了|取消|no|nope|cancel|いいえ|やめ(?:て|る)|キャンセル|cancelar)$/i;
 const NTH = [/^(?:第?[一1](?:个|位|条)?|(?:the )?first(?: one)?|(?:1|一)(?:番目?|つ目|人目)|(?:el |la )?(?:primer[oa]|1))$/i, /^(?:第?[二两2](?:个|位|条)?|(?:the )?second(?: one)?|(?:2|二)(?:番目?|つ目|人目)|(?:el |la )?(?:segund[oa]|2))$/i, /^(?:第?[三3](?:个|位|条)?|(?:the )?third(?: one)?|(?:3|三)(?:番目?|つ目|人目)|(?:el |la )?(?:tercer[oa]|3))$/i,
   /^(?:第?[四4](?:个|位|条)?|(?:the )?fourth(?: one)?|(?:4|四)(?:番目?|つ目|人目)|(?:el |la )?(?:cuart[oa]|4))$/i, /^(?:第?[五5](?:个|位|条)?|(?:the )?fifth(?: one)?|(?:5|五)(?:番目?|つ目|人目)|(?:el |la )?(?:quint[oa]|5))$/i];
-const ALL = { pause: /^(?:全部停(?:下|掉|止)?|停止(?:值班|接管)|stop everything|すべて(?:停止|止めて)|para todo|detén todo|pausar todo)$/i, resume: /^(?:全部恢复|(?:一時停止を)?(?:すべて)?再開(?:して)?|reanudar todo)$/i };
+const ALL = { pause: /^(?:全部停(?:下|掉|止)?|停止(?:值班|接管)|(?:stop|pause) everything|すべて(?:一時停止|停止|止めて)(?:して)?|para todo|detén todo|pausar todo)$/i, resume: /^(?:全部恢复|(?:一時停止を)?(?:すべて)?再開(?:して)?|reanudar todo)$/i };
 /** One person or group and nothing else. What is left over, such as a second matter, makes it a sentence for the AI. */
 const PLAIN: [Extract<Want, { who: string }>["act"], RegExp][] = [
   ["hold", /^(?:请|帮我|先)?(?:把)?(.+?)的(?:接管|接待|值班)(?:给我)?(?:先)?(?:停(?:了|掉|止|一下)?|关(?:了|掉)?|撤了)(?:吧)?$/],
