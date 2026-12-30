@@ -8,9 +8,10 @@ export type Act = "hold" | "cover" | "pause" | "resume" | "skip";
 export interface Thing { id: string; app: ChatApp; name: string }
 /** One card. It has no words of its own: the app has them, in the language it shows.
  * waiting, covered: a list. did: it is done. ask: it needs a yes. pick: which one is meant. nobody: no such name.
- * already: nothing to do. failed: it did not work. unclear: not understood, and why. page: that is done on its own page. */
+ * already: nothing to do. failed: it did not work. unclear: not understood, and why. page: that is done on its own page.
+ * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed. */
 export interface Part {
-  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page";
+  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later";
   act?: Act; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
   /** Apps in which everybody is covered. */ apps?: ChatApp[]; paused?: true;
   why?: Refusal | "gone" | "failed"; detail?: string;

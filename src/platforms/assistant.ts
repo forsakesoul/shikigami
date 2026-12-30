@@ -16,7 +16,7 @@ import { change, entries, pressable, type Act, type Entry, type Part, type Press
 import { undropWaiting } from "./waiting.ts";
 
 /** What a sentence asks for. who: as the user wrote it. nth: of the list that shows, from 1. */
-export type Want = { act: "waiting" | "covered" | "undo" | "page" } | { act: "pause" | "resume" } | { act: "hold" | "cover" | "skip"; who: string; nth: number };
+export type Want = { act: "waiting" | "covered" | "undo" | "page" | "later" } | { act: "pause" | "resume" } | { act: "hold" | "cover" | "skip"; who: string; nth: number };
 export interface Understood { do: Want[]; /** Not all of it. */ unclear?: boolean; why?: Refusal }
 /** Rows of a list, things in one sentence, the user's words before it, and how long a list can be spoken of. */
 const SHOWN = 10, MOST = 5, BEFORE = 3, LATELY_MS = 10 * 60_000, PATIENCE_MS = 45_000, FIND_MS = 20_000, NAMES_MS = 60_000;
@@ -42,6 +42,18 @@ const PLAIN: [Extract<Want, { who: string }>["act"], RegExp][] = [
 /** A name, and not the rest of a longer sentence. */
 const aName = (s: string) => s.length <= 40 && !/[，,、。;；?？!！\n]|^(?:别|不|没|能|可以|为什么|怎么|是)|把|(?:然后|接管|接待|所有|全部|哪|谁|吗|第[一二三四五\d]|\b(?:and|then|everyone|everybody|all|but|until|except|todos|hasta|excepto)\b)|すべて|全員/i.test(s);
 
+/** A time, a condition or an exception. Nothing here can be done later, for a while, or for all but one: done at once and for good, it
+ * would be something else than what the user asked for. The AI is told so too; this holds where it misses it. */
+const LATER = new RegExp([
+  "直到|到(?:明|后天|今|下|周|星期|礼拜|月底|年|早|晚|中午|时候|为止|\\d|[一二三四五六七八九十]+[点号])|明天|明早|明晚|后天|今天|今早|今晚|早上|上午|中午|下午|晚上|周末|[下这]个?(?:周|月|星期|礼拜)|(?:周|星期|礼拜)[一二三四五六日天]|下班|上班|(?:\\d+|[一二两三四五六七八九十半几]+)\\s*个?(?:半)?(?:小时|钟头|分钟|天|周|星期|月|点|号)|一会儿?再|待会|稍后|过后",
+  "如果|要是|假如|的话|除非|除了|除开|以外|之外|只(?:接管|停|留|保留|恢复)|[了完](?:之后|以后|后)?(?:就|再)|(?:之后|以后)再|等.{1,20}(?:再|就)|的时候",
+  "まで|明日|あした|今日|今夜|今晩|今週|来週|週末|時間|分間|\\d+\\s*(?:時|分|日)|後で|あとで|以外|除いて|だけ|[たれ]ら|れば|なら|とき",
+  "(?<!\\p{L})(?:until|till?|tomorrow|tonight|today|this (?:morning|afternoon|evening|week)|weekends?|(?:next|on|every) (?:week|month|mon|tues|wednes|thurs|fri|satur|sun)(?:day)?|for (?:an?|the|now|\\d+|half|one|two|three|a few|some)|(?:at|in|by) (?:an?|\\d+|half|noon|midnight)|\\d+ ?(?:am|pm|h|hours?|min(?:ute)?s?|days?)|later|after|before|while|if|when|once|unless|except|apart from|other than|but not|only)(?!\\p{L})",
+  "(?<!\\p{L})(?:hasta|mañana|hoy|esta (?:mañana|tarde|noche|semana)|la semana|el (?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)|durante|por (?:una?|\\d+)|a las?|\\d+ (?:horas?|minutos?|días?)|luego|después|antes|mientras|si|cuando|salvo|excepto|menos|solo|sólo)(?!\\p{L})",
+].join("|"), "iu");
+/** The names are taken out first: a group may be called "Friday". */
+export const later = (said: string, names: readonly string[] = []): boolean => LATER.test(names.filter(Boolean).reduce((s, n) => s.replaceAll(n, " "), said));
+
 /** What is said so often, or so plainly, that no AI is needed. Undefined: it is. */
 export function plain(line: string): { do: Want[] } | { press: Omit<Press, "part"> } | undefined {
   const s = trim(line), turn = switchOf(s) ?? (ALL.pause.test(s) ? "pause" : ALL.resume.test(s) ? "resume" : undefined);
@@ -57,12 +69,12 @@ export function plain(line: string): { do: Want[] } | { press: Omit<Press, "part
   return undefined;
 }
 
-const ACTS = ["waiting", "covered", "stop", "cover", "pause", "resume", "skip", "undo", "other"] as const;
+const ACTS = ["waiting", "covered", "stop", "cover", "pause", "resume", "skip", "undo", "later", "other"] as const;
 export const SCHEMA = { type: "object", properties: { do: { type: "array", items: { type: "object", properties: { act: { type: "string", enum: [...ACTS] }, who: { type: "string" }, nth: { type: "integer" } }, required: ["act", "who", "nth"], additionalProperties: false } }, unclear: { type: "boolean" } }, required: ["do", "unclear"], additionalProperties: false };
 export const question = (said: string, before: readonly string[], shown: number): string =>
   "The user (me) has an app that answers chats for them (it covers a chat). They typed a sentence to it. Turn that sentence into entries of a fixed list; a program looks them up and does them. Use no tools. " +
   'Return only JSON {"do":[{"act":string,"who":string,"nth":number}],"unclear":boolean}, one entry for each thing they want, in their order.\n' +
-  "act:\n- waiting: show who waits for an answer from them\n- covered: show which chats are covered\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- other: anything else, such as writing or sending a message, questions about a person or a matter, settings, permissions, deleting\n" +
+  "act:\n- waiting: show who waits for an answer from them\n- covered: show which chats are covered\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- later: any of these actions with a time, a duration, a condition or an exception, such as \"until tomorrow\", \"for an hour\", \"once they answered\" or \"everybody but one\". The program acts at once and for good, so never turn that into stop, cover, pause, resume or skip. \"For now\" or \"先\" alone, without until when, is no time: that is plain stop or cover\n- other: anything else, such as writing or sending a message, questions about a person or a matter, settings, permissions, deleting\n" +
   "who: the person or group exactly as they wrote it, without words like \"group\", else \"\". Never a name that they did not write. nth: if they mean a row of the list on their screen by its place, that number from 1, else 0. " +
   "unclear: true if it cannot be told what they want or whom they mean; then leave out what is not clear.\n" +
   "On their screen: " + (shown > 0 ? "a list of " + shown + " rows" : "no list") + "\nWhat they typed before, only to understand the sentence:\n" + (before.map((x) => JSON.stringify(x)).join("\n") || "nothing") + "\nThe sentence:\n" + JSON.stringify(said);
@@ -80,9 +92,12 @@ export function readWants(reply: string, words: readonly string[]): Understood |
       if (nth === 0 && (who === "" || !typed.includes(bare(who)))) return undefined;
       out.push({ act, who: nth > 0 ? "" : who, nth });
     } else if (act === "other") out.push({ act: "page" });
+    else if (act === "later") { if (!out.some((w) => w.act === "later")) out.push({ act }); }
     else if (act === "waiting" || act === "covered" || act === "pause" || act === "resume" || act === "undo") out.push({ act });
     else return undefined;
   }
+  const acts = (w: Want) => ["hold", "cover", "pause", "resume", "skip"].includes(w.act);
+  if (out.some(acts) && later(words.at(-1) ?? "", out.map((w) => ("who" in w ? w.who : "")))) return { do: [...out.filter((w) => !acts(w) && w.act !== "later"), { act: "later" }] };
   return { do: out, unclear: x.unclear === true };
 }
 
@@ -113,7 +128,7 @@ export class Assistant {
     if (known && "press" in known) return this.above(before, known.press);
     let one: Part | undefined;
     // A name that nobody has may be more than a name.
-    if (known) { one = await this.want(known.do[0]!, list, before); if (one.kind !== "nobody") return [one]; }
+    if (known) { one = await this.want(known.do[0]!, list, before); if (one.kind !== "nobody") return [one]; if (later(e.said)) return [{ kind: "later" }]; }
     const words = [...before.slice(-BEFORE).map((x) => x.said), e.said], got = await this.ask(question(e.said, words.slice(0, -1), list.length), SCHEMA, AbortSignal.timeout(PATIENCE_MS));
     const all = got.ok ? readWants(got.text, words) : { do: [], why: got.why };
     if (!all?.do.length) return [one ?? { kind: "unclear", ...(all?.why ? { why: all.why } : {}) }];
@@ -134,7 +149,7 @@ export class Assistant {
 
   private async want(w: Want, list: Thing[], before: Entry[]): Promise<Part> {
     switch (w.act) {
-      case "page": return { kind: "page" };
+      case "page": case "later": return { kind: w.act };
       case "waiting": { const all = this.waiting(); return { kind: "waiting", things: all.slice(0, SHOWN), total: all.length }; }
       case "covered": {
         const all = this.rows().filter((r) => r.state === "covered" || r.state === "stuck"), apps = [...new Set(this.desks.filter((d) => d.plan().allSince > 0).map((d) => d.app))];

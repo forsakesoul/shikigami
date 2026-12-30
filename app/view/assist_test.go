@@ -173,7 +173,7 @@ func assistEntries(b *bench) []desk.Spoken {
 	return []desk.Spoken{
 		e("e1", "1", "done", desk.Outcome{Kind: "covered", Total: 12, Things: []desk.Whom{x, y}, Apps: []desk.App{desk.WeChat}, Paused: true}, desk.Outcome{Kind: "waiting"}, desk.Outcome{Kind: "covered"}),
 		e("e2", "2", "done", desk.Outcome{Kind: "pick", Act: "hold", Name: "Lin", Things: []desk.Whom{x, y}, State: "yes", Pick: 2}, desk.Outcome{Kind: "did", Act: "hold", Things: []desk.Whom{y}, Undo: "moved"}),
-		e("e3", "3", "done", desk.Outcome{Kind: "already", Act: "pause"}, desk.Outcome{Kind: "nobody", Act: "hold", Name: "Lin"}, desk.Outcome{Kind: "failed", Act: "hold", Things: []desk.Whom{x}}, desk.Outcome{Kind: "page"}),
+		e("e3", "3", "done", desk.Outcome{Kind: "already", Act: "pause"}, desk.Outcome{Kind: "nobody", Act: "hold", Name: "Lin"}, desk.Outcome{Kind: "failed", Act: "hold", Things: []desk.Whom{x}}, desk.Outcome{Kind: "page"}, desk.Outcome{Kind: "later"}),
 		e("e4", "4", "done", desk.Outcome{Kind: "unclear"}, desk.Outcome{Kind: "unclear", Why: "quota"}, desk.Outcome{Kind: "unclear", Why: "slow"}, desk.Outcome{Kind: "something new"}),
 		e("e5", "5", "lost"), e("e6", "6", "working"),
 		e("e7", "7", "done", desk.Outcome{Kind: "ask", Act: "cover", Things: []desk.Whom{y}, State: "late"}, desk.Outcome{Kind: "ask", Act: "cover", Things: []desk.Whom{y}, State: "open"}),
@@ -188,7 +188,7 @@ func TestAssistWords(t *testing.T) {
 			b.tt = ui.NewTester(func() { b.m.Phone(Remote{Mac: func() string { return "Studio" }}) }, 390, 4000)
 			b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: assistEntries(b)} })
 			w := b.m.T.Assist
-			b.has(w.CoveredN(12), w.More(10), w.AllIn[desk.WeChat], w.WhilePaused, w.None, w.Which("Lin"), w.Moved, w.Already["pause"](""), w.Nobody("Lin"), w.Failed, w.Page, w.Unclear, w.Instead, w.Lost, w.Working, w.Late)
+			b.has(w.CoveredN(12), w.More(10), w.AllIn[desk.WeChat], w.WhilePaused, w.None, w.Which("Lin"), w.Moved, w.Already["pause"](""), w.Nobody("Lin"), w.Failed, w.Page, w.Later, w.Unclear, w.Instead, w.Lost, w.Working, w.Late)
 			if tag != "zh-Hans" {
 				if f := b.foreign(tag); len(f) > 0 {
 					t.Errorf("in Chinese: %q", f)

@@ -147,6 +147,7 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 - If a name fits several chats, you pick one. If it fits none, it says so.
 - **"Stop covering me", written by somebody else in a chat, does nothing.** The assistant listens only to what you type on this page. Usual sentences need no AI. For others an AI is asked what you mean: it sees the few sentences you typed, never a chat or the names in it, and can only choose from a fixed list of actions. A name that you did not write does not count.
 - When the AI is out of quota, signed out or missing, it says why. The usual sentences, picking, confirming and undoing still work.
+- A time, a condition or an exception, such as "stop until tomorrow morning", "once they answered" or "everybody but Lin", is not possible yet. The assistant says so and changes nothing, rather than stopping at once and for good.
 - It cannot yet answer questions about people and matters, send messages for you, or give work to sessions.
 - The conversation is kept for 7 days, on this Mac. What you say while shikigami is not running lapses after a minute, so nothing happens long after you asked. A phone that cannot reach the Mac shows the last conversation with nothing to press. A sentence that did not get through is marked, and goes out again only when you tap it.
 

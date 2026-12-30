@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
-import { Assistant, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
+import { Assistant, later, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
 import { answers, answerView, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
 import { hold, heldDrafts } from "../src/platforms/lark/oncall-ask.ts";
 import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -148,13 +148,13 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
   test("without an AI the plain words still work, and it says what is missing", async () => {
     for (const why of ["quota", "start", "signin", "net", "slow"] as const) {
       reply = { ok: false, why };
-      expect(await said("今天就先别替我理林小雨那边了吧")).toEqual([{ kind: "unclear", why }]);
+      expect(await said("就先别替我理林小雨那边了吧")).toEqual([{ kind: "unclear", why }]);
     }
     expect(state(LIN)).toBe("covered");
     expect(await said("停止接管 路人甲")).toEqual([{ kind: "nobody", act: "hold", name: "路人甲" }]);
     expect(await said("停止接管 小苏")).toMatchObject([{ kind: "did" }]);
     reply = Error("broken");
-    expect(await said("今天就先别替我理林小雨那边了吧")).toEqual([{ kind: "failed", why: "failed" }]);
+    expect(await said("就先别替我理林小雨那边了吧")).toEqual([{ kind: "failed", why: "failed" }]);
     expect(await said("撤回")).toMatchObject([{ undo: "done" }]);
   });
 
@@ -176,6 +176,22 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     answer({ do: [{ act: "other", who: "", nth: 0 }], unclear: false });
     expect(await said("把聊天记录都删了")).toEqual([{ kind: "page" }]);
     expect(state(SU)).toBe("covered");
+  });
+
+  test("a time, a condition or an exception changes nothing, whatever the AI makes of it", async () => {
+    const before = JSON.stringify([own.plan(), wechat.plan()]);
+    for (const [text, act, who] of [["林小雨那边停到明天早上", "stop", "林小雨"], ["林小雨回了就别再管", "stop", "林小雨"], ["除了小苏都停", "pause", ""], ["stop answering 林小雨 until 9", "stop", "林小雨"], ["一小时后恢复值班", "resume", ""]] as const) {
+      reply = { ok: true, text: JSON.stringify({ do: [{ act, who, nth: 0 }], unclear: false }) };
+      expect(await said(text)).toEqual([{ kind: "later" }]);
+    }
+    reply = { ok: true, text: JSON.stringify({ do: [{ act: "later", who: "林小雨", nth: 0 }, { act: "covered", who: "", nth: 0 }], unclear: false }) };
+    expect(await said("林小雨那边先停着，忙完我叫你恢复，另外看看接管了谁")).toMatchObject([{ kind: "later" }, { kind: "covered" }]);
+    // These look plain, and need no AI to be told apart.
+    const n = prompts.length;
+    for (const text of ["停止接管林小雨到明天早上", "明天林小雨的接管停了", "stop covering 林小雨 for an hour"]) expect(await said(text)).toEqual([{ kind: "later" }]);
+    expect(prompts).toHaveLength(n);
+    expect(JSON.stringify([own.plan(), wechat.plan()])).toBe(before);
+    expect(desk.get("paused") ?? wechat.get("paused")).toBeFalsy();
   });
 
   test("said twice is done once, and what was under way when the service ended is not done again", async () => {
@@ -222,6 +238,12 @@ test("plain words in four languages, and what is left to the AI", () => {
   for (const [x, who] of [["恢复接管小林", "小林"], ["cover Lin", "Lin"], ["林さんの対応を再開して", "林"], ["cubre a Lin", "Lin"]]) expect(plain(x!)).toEqual({ do: [{ act: "cover", who: who!, nth: 0 }] });
   for (const x of ["别把小林的接管停了", "停止接管小林，再接管小苏", "接管所有人", "能不能停掉小林的接管", "stop covering Lin and Su", "cover everyone", "停掉第一个的接管"]) expect(plain(x)).toBeUndefined();
   expect([plain("第一个"), plain("2"), plain("the third one"), plain("はい"), plain("no")]).toEqual([{ press: { do: "pick", n: 1 } }, { press: { do: "pick", n: 2 } }, { press: { do: "pick", n: 3 } }, { press: { do: "yes" } }, { press: { do: "no" } }]);
+});
+
+test("what has a time, a condition or an exception", () => {
+  for (const x of ["停到明天早上", "停两个小时", "停30分钟", "他回了就别再管", "除了小林都停", "只接管小林", "等我开完会再恢复", "如果小林找我就接管", "周五之前别管", "pause until tomorrow", "pause for 2 hours", "stop once they answered", "stop everyone except Lin", "resume at 9", "明日の朝まで止めて", "林さん以外は止めて", "返信が来たら止めて", "pausar hasta mañana", "para todo menos Lin", "reanudar a las 9"]) { expect([x, later(x)]).toEqual([x, true]); expect([x, plain(x)]).toEqual([x, undefined]); }
+  for (const x of ["把小林那边停一下", "先别管小林了", "以后别再管小林", "please stop answering Lin", "stop with Lin now", "林さんはもう止めて", "no respondas más a Lin"]) expect([x, later(x)]).toEqual([x, false]);
+  expect([later("停掉周五聚餐那个群"), later("停掉周五聚餐那个群", ["周五聚餐"])]).toEqual([true, false]);
 });
 
 test("the sentences to tap in the app are plain ones", () => {

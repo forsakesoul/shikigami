@@ -358,6 +358,8 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		say(t.Failed)
 	case "page":
 		say(t.Page)
+	case "later":
+		say(t.Later)
 	default: // unclear, and what a newer shikigami says
 		if p.Why == "" {
 			say(t.Unclear)
