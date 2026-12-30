@@ -19,7 +19,7 @@ export async function leave(desk: Desk, args: string[], running: () => boolean, 
   const [op, one = "", two = "", ...more] = args, from = dayOf(one, now), to = dayOf(two, now);
   if (op !== "suggest" || !from || !to) throw Error("Days not understood. Do not guess: ask the user. Write them as 2026-12-29. " + usage);
   if (!running()) throw Error("On-call is not running: nobody would ask the user");
-  if (!desk.plan() && more.some((x) => x !== "--no-mark")) throw Error("Without Lark nobody else can decide for the user. Suggest the days alone: everything waits for the user");
+  if (!desk.plan() && more.some((x) => x !== "--no-mark")) throw Error("Without Lark a leave cannot name who decides. Suggest the days alone. People whom the user set in another app go on deciding; everything else waits for the user");
   const by = session(), rules: Rule[] = [];
   let mark = true;
   for (let i = 0; i < more.length;) {

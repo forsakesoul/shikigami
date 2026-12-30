@@ -1,14 +1,18 @@
 package view
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/icons"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 // Updates is where the app stands with new versions of itself. What shikigami
@@ -20,15 +24,52 @@ type Updates struct {
 	// once the app starts again.
 	Found string
 	Ready bool
-	// Busy: what the user asked for is under way. Failed: it did not work.
-	Busy, Failed bool
-	// Later: what was found is installed in a while, or now with a click.
-	Later   bool
-	Checked time.Time
+	// Due: no quiet moment came to start it, or the user asked for it, so now
+	// it is said.
+	Due bool
+	// Busy: what the user asked for is under way. Percent is how much of it is
+	// loaded, 0 while that is not known.
+	Busy    bool
+	Percent int
+	// Failed: it did not work, and Why is a key of words.Update.Why. Asked: the
+	// user had asked for it.
+	Failed, Asked bool
+	Why           string
+	Checked       time.Time
 	// Brew: Homebrew is here and could look after this. Brewing: it is taking over.
-	Brew, Brewing bool
-	// Fresh is the version that the app has just become, until that is read.
-	Fresh string
+	// Brewed: it did. Unbrewed: that did not work, and all is as before.
+	Brew, Brewing, Brewed, Unbrewed bool
+	// Fresh is the version that the app has become, or "next", until its news
+	// are read. Lines are those not said before: "0 2".
+	Fresh, Lines string
+	// Undone is a version that did not start, so that the one before is back.
+	Undone string
+	// Hushed is what the user closed, see says.
+	Hushed string
+}
+
+// says is the one thing to say beside every page, "" for nothing: what
+// installs itself is not worth a word.
+func (u Updates) says() string {
+	is := ""
+	switch {
+	case u.Busy:
+		return "going"
+	case u.Ready && u.Due:
+		return "ready"
+	case u.Failed && (u.Asked || u.Found != ""):
+		is = "failed"
+	case u.Found != "" && !u.Ready && !u.Auto:
+		is = "found"
+	case u.Undone != "":
+		is = "undone"
+	case u.Fresh != "":
+		is = "fresh"
+	}
+	if is != "" && u.Hushed == is+u.Found {
+		return ""
+	}
+	return is
 }
 
 // Updater does it. The model has none where something else updates the app.
@@ -43,59 +84,144 @@ type Updater interface {
 	Brew()
 }
 
-// newer is the one line about a new version, out of the way of everything else.
+const downloads = repo + "/releases?q=app-v"
+
+// newer is the card about a new version, out of the way of everything else.
 func (m *Model) newer() {
-	type shown struct {
-		version             string
-		ready, fresh, going bool
-	}
+	type shown struct{ is, found, why, fresh, lines string }
 	ui.DynamicOn(func() shown {
 		u := m.Updates.Get()
-		switch {
-		case m.Updater == nil:
+		if m.Updater == nil {
 			return shown{}
-		case u.Found != "" && (u.Ready || !u.Auto || u.Failed || u.Busy || u.Later):
-			return shown{version: u.Found, ready: u.Ready, going: u.Busy && !u.Ready}
-		case u.Fresh != "":
-			return shown{version: u.Fresh, fresh: true}
 		}
-		return shown{} // it is being installed, and nobody has to do anything
+		return shown{u.says(), u.Found, u.Why, u.Fresh, u.Lines}
 	}, func(x shown) {
-		if x.version == "" {
-			return
-		}
 		t := m.T.Update
-		title := t.Found(x.version)
-		switch {
-		case x.ready:
-			title = t.Ready(x.version)
-		case x.fresh:
-			title = t.Updated(x.version)
+		hush := func() { m.Updates.Update(func(u Updates) Updates { u.Hushed = x.is + u.Found; return u }) }
+		title, tint, closes := "", accentTint, true
+		switch x.is {
+		case "":
+			return
+		case "going":
+			title, closes = t.Checking, false
+		case "ready":
+			title, closes = t.Ready, false
+		case "failed":
+			title, tint = t.Failed, redTint
+		case "found":
+			title = t.Found(x.found)
+		case "undone":
+			title, tint = t.Undone, amberTint
+		case "fresh":
+			title = t.Fresh
 		}
-		ui.Column().Label(title).Style(s.Margin(0, 10), s.Padding(10, 12), s.Gap(8), s.Radius(10), s.Background(accentTint), s.NoShrink(true)).Children(func() {
+		ui.Column().Label(title).Style(s.Margin(0, 10), s.Padding(10, 12), s.Gap(8), s.Radius(10), s.Background(tint), s.NoShrink(true)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(title).Style(strong, s.Grow(1), s.MinWidth(0))
-				if x.fresh {
-					iconButton(icons.X, t.Close, func() {
-						m.Updates.Update(func(u Updates) Updates { u.Fresh = ""; return u })
-					}).Style(s.Width(22), s.Height(22), s.Margin(-2, -4, -2, 0))
+				if closes {
+					iconButton(icons.X, t.Close, hush).Style(s.Width(22), s.Height(22), s.Margin(-2, -4, -2, 0))
 				}
 			})
-			switch {
-			case x.fresh:
-				if news := t.News[x.version]; news != "" {
-					ui.Text(news).Style(small)
-				}
-			case x.ready:
+			switch x.is {
+			case "going":
+				m.progress()
+			case "ready":
+				ui.Text(t.ReadyLong).Style(small)
 				button(t.Restart, nil, primary, m.Updater.Restart).Style(s.Width(s.Fill))
-			case x.going:
-				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Spinner().Style(s.Width(14), s.Height(14))
-					ui.Text(t.Checking).Style(small)
-				})
-			default:
+			case "failed":
+				ui.Text(t.Why[x.why]).Style(small)
+				m.nextStep(x.why).Style(s.Width(s.Fill))
+			case "found":
 				button(t.Do, nil, primary, m.Updater.Update).Style(s.Width(s.Fill))
+			case "undone":
+				ui.Text(t.UndoneSub).Style(small)
+			case "fresh":
+				ui.Column().Style(s.Gap(2)).Children(func() {
+					for _, n := range picked3(t.Items(x.fresh), x.lines) {
+						m.newsRow(n, hush)
+					}
+				})
 			}
+		})
+	})
+}
+
+// picked3 is at most three of the news: those that were not said before.
+func picked3(all []words.Item, lines string) (out []words.Item) {
+	for _, n := range strings.Fields(lines) {
+		if i, err := strconv.Atoi(n); err == nil && i < len(all) && len(out) < 3 {
+			out = append(out, all[i])
+		}
+	}
+	return out
+}
+
+// newsRow is one thing that is new, and leads to where it is.
+func (m *Model) newsRow(n words.Item, went func()) {
+	at := slices.IndexFunc(m.places(), func(p Place) bool { return p.ID == n.Page })
+	if at < 0 {
+		ui.Row().Style(s.Gap(8), s.Padding(4, 0)).Children(func() {
+			ui.Text("·").Style(small, s.Width(14), s.TextAlign(s.Center), s.NoShrink(true))
+			ui.Text(n.Text).Style(small, s.Grow(1), s.MinWidth(0))
+		})
+		return
+	}
+	ui.ButtonBase().Label(n.Text).Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Padding(5, 4), s.Margin(0, -4), s.Radius(6),
+		s.Hover(s.Background(quiet)), s.FocusVisible(s.Background(quiet))).
+		OnClick(func() { went(); m.Go(n.Page) }).Children(func() {
+		ui.Icon(m.places()[at].Icon).Style(s.Width(14), s.Height(14), s.TextColor(accent), s.NoShrink(true))
+		ui.Text(n.Text).Style(s.FontSize(12), s.LineHeight(1.45), s.Grow(1), s.MinWidth(0))
+		ui.Icon(icons.ChevronRight).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+	})
+}
+
+func (m *Model) progress() {
+	at := func() int { return m.Updates.Get().Percent }
+	ui.Show(func() bool { return at() > 0 }, func() {
+		ui.Column().Style(s.Gap(6)).Children(func() {
+			ui.Box().Style(s.Height(4), s.Radius(2), s.Background(quietOver), s.Width(s.Fill)).Children(func() {
+				ui.Box().Style(s.Height(4), s.Radius(2), s.Background(accent), s.Dynamic(func() s.Attr { return s.Width(s.Percent(float32(at()))) }))
+			})
+			ui.Text(func() string { return m.T.Update.Loading(at()) }).Style(small, digits)
+		})
+	})
+	ui.Show(func() bool { return at() == 0 }, func() { ui.Spinner().Style(s.Width(14), s.Height(14)) })
+}
+
+// nextStep is the one thing to do after a failure.
+func (m *Model) nextStep(why string) ui.Element {
+	t := m.T.Update
+	if why == "place" {
+		return button(t.Download, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(downloads) })
+	}
+	return button(t.Again, icons.RefreshCw, plain, m.Updater.Update)
+}
+
+// newsDialog is what the last versions brought.
+func (m *Model) newsDialog() {
+	t := m.T.Update
+	ui.DialogFor(m.whatsNew, func(_ bool, panel ui.Element) {
+		shut := func() { m.whatsNew.Set(false) }
+		panel.Label(m.T.Menu.News).Style(s.Width(460), s.Padding(20, 24), s.Gap(12), s.Radius(14))
+		ui.Row().Style(s.Align(s.Center)).Children(func() {
+			ui.Text(m.T.Menu.News).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
+			iconButton(icons.X, t.Close, shut)
+		})
+		ui.ScrollView().Style(s.MaxHeight(440), s.Margin(0, -8), s.Padding(0, 8)).Children(func() {
+			ui.Column().Style(s.Gap(16)).Children(func() {
+				for i, v := range t.Versions() {
+					ui.Column().Style(s.Gap(2), s.NoShrink(true)).Children(func() {
+						name := v
+						if i == 0 {
+							name = t.This
+						}
+						ui.Text(name).Style(strong, digits, s.Margin(0, 0, 4, 0))
+						for _, n := range t.Items(v) {
+							m.newsRow(n, shut)
+						}
+					})
+				}
+			})
 		})
 	})
 }
@@ -113,88 +239,111 @@ func (m *Model) Unsaved() bool {
 	return false
 }
 
-// updateSection is what is installed, whether it is the newest, and one button
-// for both.
+// updateSection is whether this is the newest, and one button for the app and
+// shikigami together.
 func (m *Model) updateSection() {
 	t := m.T.Update
+	type state struct{ title, sub, does string }
+	at := func() state {
+		u, x := m.Updates.Get(), m.snap.Get()
+		late := x.Update != nil && desk.Older(x.Version, x.Update.Latest)
+		looked := u.Checked
+		if x.Update != nil && x.Update.Checked.After(looked) {
+			looked = x.Update.Checked
+		}
+		found := state{t.Is, "", "do"}
+		if u.Auto {
+			found.sub = t.Self
+		}
+		switch {
+		case u.Busy && u.Percent > 0:
+			return state{t.Checking, t.Loading(u.Percent), "wait"}
+		case u.Busy || x.Behind == desk.Renewing:
+			return state{t.Checking, "", "wait"}
+		case u.Ready:
+			return state{t.Ready, t.ReadySub, "restart"}
+		case u.Failed:
+			return state{t.Failed, t.Why[u.Why], "failed:" + u.Why}
+		case late && x.Update.Failed:
+			return state{t.Failed, t.Why["other"], "failed:other"}
+		case u.Found != "" || late:
+			return found
+		case looked.IsZero():
+			return state{t.Never, "", "check"}
+		}
+		return state{t.Latest, t.Looked(m.ago(looked)()), "check"}
+	}
 	section(t.Title, func() {
+		setting(func() string { return at().title }, func() string {
+			both := "App " + m.AppVersion
+			if v := m.snap.Get().Version; v != "" {
+				both = dotted(both, m.T.AppName+" "+v)
+			}
+			return dotted(both, at().sub)
+		}, func() {
+			ui.DynamicOn(func() string { return at().does }, func(does string) {
+				switch does {
+				case "wait":
+					ui.Spinner().Style(s.Width(18), s.Height(18), s.Margin(0, 6))
+				case "restart":
+					button(t.Restart, nil, primary, m.Updater.Restart)
+				case "do":
+					button(t.Do, nil, primary, m.Updater.Update)
+				case "check":
+					button(t.Check, icons.RefreshCw, plain, m.Updater.Update)
+				default:
+					m.nextStep(strings.TrimPrefix(does, "failed:"))
+				}
+			})
+		})
+		line()
 		auto := ui.NewSignal(m.Updates.Peek().Auto)
 		ui.Watch(func() bool { return m.Updates.Get().Auto }, func(on, _ bool) { auto.Set(on) })
 		setting(t.Auto, t.AutoSub, func() {
 			ui.Switch(auto, "").Label(t.Auto).OnChange(func() { m.Updater.SetAuto(auto.Peek()) })
 		})
 		line()
-		setting(t.App, func() string {
-			u, how := m.Updates.Get(), ""
-			switch {
-			case u.Ready:
-				how = t.Waits(u.Found)
-			case u.Found != "":
-				how = t.IsOut(u.Found)
-			case !u.Checked.IsZero():
-				how = t.Latest
-			}
-			return dotted(m.AppVersion, how)
-		}, func() {
-			ui.Show(func() bool { return m.Updates.Get().Ready }, func() { button(t.Restart, nil, primary, m.Updater.Restart) })
+		ui.Row().Style(row).Children(func() {
+			ui.Text(t.What).Style(strong, s.Grow(1))
+			button(t.See, nil, plain, func() { m.whatsNew.Set(true) }).Label(t.What)
 		})
-		line()
-		setting(m.T.AppName, func() string {
-			x, how := m.snap.Get(), ""
-			switch {
-			case x.Behind == desk.Renewing:
-				how = t.Renewing
-			case x.Update == nil:
-			case desk.Older(x.Version, x.Update.Latest) && x.Update.Failed:
-				how = t.Stuck
-			case desk.Older(x.Version, x.Update.Latest):
-				how = t.IsOut(x.Update.Latest)
-			case x.Update.Latest != "":
-				how = t.Latest
-			}
-			return dotted(x.Version, how)
-		}, func() {})
-		line()
-		setting(t.LastCheck, func() string {
-			u, at := m.Updates.Get(), m.Updates.Get().Checked
-			if x := m.snap.Get().Update; x != nil && x.Checked.After(at) {
-				at = x.Checked
-			}
-			switch {
-			case u.Busy:
-				return t.Checking
-			case u.Failed:
-				return t.Failed
-			case at.IsZero():
-				return t.Never
-			}
-			return m.ago(at)()
-		}, func() {
-			ui.DynamicOn(func() bool { return m.Updates.Get().Busy }, func(busy bool) {
-				if busy {
+		m.brewRow()
+	})
+}
+
+// brewRow offers to leave the updates to Homebrew, and says what came of it.
+func (m *Model) brewRow() {
+	t := m.T.Update
+	is := func() string {
+		switch u := m.Updates.Get(); {
+		case u.Brewing:
+			return "going"
+		case u.Brewed:
+			return "done"
+		case u.Unbrewed:
+			return "failed"
+		case u.Brew:
+			return "offer"
+		}
+		return ""
+	}
+	ui.DynamicOn(is, func(now string) {
+		if now == "" {
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			line()
+			setting("Homebrew", map[string]string{"going": t.Brewing, "done": t.Brewed, "failed": t.BrewFailed, "offer": t.BrewSub}[now], func() {
+				switch now {
+				case "going":
 					ui.Spinner().Style(s.Width(18), s.Height(18), s.Margin(0, 6))
-					return
+				case "done":
+					glyph(icons.Check, toneGood, 28)
+				case "failed":
+					button(t.Again, icons.RefreshCw, plain, m.Updater.Brew).Label(t.Again + " Homebrew")
+				default:
+					button(t.Brew, nil, plain, m.Updater.Brew)
 				}
-				button(t.Check, icons.RefreshCw, plain, m.Updater.Update)
-			})
-		})
-		ui.Show(func() bool { return m.Updates.Get().Brew }, func() {
-			ui.Column().Style(s.Width(s.Fill)).Children(func() {
-				line()
-				setting("Homebrew", func() string {
-					if m.Updates.Get().Brewing {
-						return t.Brewing
-					}
-					return t.BrewSub
-				}, func() {
-					ui.DynamicOn(func() bool { return m.Updates.Get().Brewing }, func(on bool) {
-						if on {
-							ui.Spinner().Style(s.Width(18), s.Height(18), s.Margin(0, 6))
-							return
-						}
-						button(t.Brew, nil, plain, m.Updater.Brew)
-					})
-				})
 			})
 		})
 	})

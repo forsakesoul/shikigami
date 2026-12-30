@@ -20,7 +20,7 @@ func TestCalm(t *testing.T) {
 	b.settle()
 	w := b.m.T.Calm
 	b.has(w.Title, "周报以后要不要把跳过的测试也列上？")
-	if n := b.m.Glance().Asks; n != 3 {
+	if n := b.m.Glance().Asks - len(b.m.snap.Peek().Blocked); n != 3 {
 		t.Fatalf("%d count as waiting", n)
 	}
 	b.click(w.Send(0)) // nothing written: nothing happens

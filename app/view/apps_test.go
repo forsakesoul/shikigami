@@ -21,7 +21,7 @@ func TestNoLark(t *testing.T) {
 	w := b.m.T
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
-		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
+		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Net.Meet},
 	} {
@@ -33,6 +33,10 @@ func TestNoLark(t *testing.T) {
 			}
 		}
 	}
+	// Somebody can decide for the user in any app; the setting says in which.
+	b.m.Go(pageSettings)
+	b.settle()
+	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
 	b.settle()
 	b.has(w.Apps.Who)
@@ -72,19 +76,18 @@ func TestDingTalkRow(t *testing.T) {
 		b.settle()
 	}
 	set(desk.Connection{App: desk.DingTalk, State: "signin"})
-	b.has(w.Apps.DingTalkOff, w.Apps.Again)
+	b.has(w.Apps.DingTalkOff, w.Apps.SignIn)
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "signin", How: "dws?"})
-	b.has("dws?", w.Apps.Again)
+	b.has(w.Apps.SignedOut, w.Apps.SignIn) // the button needs no command
 	for _, x := range []string{w.Apps.LarkOff, w.FaultFix[desk.LarkOffline]} {
 		if b.tt.HasText(x) {
 			t.Errorf("shows %q", x)
 		}
 	}
-	for _, x := range []string{w.Apps.SignIn, w.Apps.Connect} {
-		if b.tt.Click(x+" "+w.Net.Apps["dingtalk"]) == nil {
-			t.Errorf("offers %q", x)
-		}
+	if b.tt.Click(w.Apps.Connect+" "+w.Net.Apps["dingtalk"]) == nil {
+		t.Error("offers to connect what is connected")
 	}
+	b.click(w.Apps.SignIn + " " + w.Net.Apps["dingtalk"])
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})
 	b.has(w.Apps.On + " · " + w.Apps.DingTalkOn)
 }

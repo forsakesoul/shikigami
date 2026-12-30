@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { LARK_DEFAULT_INTERVAL_S, LARK_OLD_INTERVAL_S } from "./chat.ts";
 import { Desk, home, receiverRunning } from "./oncall.ts";
+import { unitProgram } from "./oncall-systemd.ts";
 import { runsThis, serviceRecord } from "./oncall-task.ts";
 import { brewed, program, sameProgram } from "../../brew.ts";
 import { cmdSkill } from "../../skill.ts";
@@ -96,11 +97,13 @@ async function refreshPoller(read: Read, ensure: Ensure, t: Words, w: Waiting): 
  * Called after atomic installation. Do not run 'oncall install' here: it resets the plan.
  * The poller and the receiver do not depend on each other: one that fails must not leave the other on the old version.
  */
-export async function refresh(read: Read, ensure: Ensure, receiver: typeof refreshReceiver = refreshReceiver, w: Waiting = patient): Promise<void> {
+export async function refresh(read: Read, ensure: Ensure, receiver: typeof refreshReceiver = refreshReceiver, w: Waiting = patient,
+  /** The poller moves on by itself. The installer on Linux may run inside the poller's own service, which systemd ends as a whole. */
+  itself = process.platform === "linux" && !brewed()): Promise<void> {
   const t = words[detectLang()], failed: string[] = [];
   // install.sh does this itself; Homebrew has no such step.
   if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") try { cmdSkill(["install"], detectLang()); } catch (e) { console.error(String(e)); }
-  for (const step of [() => refreshPoller(read, ensure, t, w), () => receiver(t, w)])
+  for (const step of [...(itself ? [] : [() => refreshPoller(read, ensure, t, w)]), () => receiver(t, w)])
     try { await step(); } catch (e) { failed.push(e instanceof Error ? e.message : String(e)); }
   if (failed.length > 0) throw Error(failed.join("\n"));
 }
@@ -108,6 +111,7 @@ export async function refresh(read: Read, ensure: Ensure, receiver: typeof refre
 /** How the service of this program runs the receiver; null when it is not set up, or for another program. */
 function serviceRole(): string | null {
   if (process.platform === "win32") { const r = serviceRecord(home()); return r && runsThis(r) ? "serve" : null; }
+  if (process.platform === "linux") { const bin = unitProgram(); return bin !== null && sameProgram(bin, program()) ? "serve" : null; }
   if (process.platform !== "darwin") return null;
   const plist = join(
     homedir(),

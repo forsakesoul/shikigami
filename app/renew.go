@@ -2,21 +2,27 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/egoist/mygo"
 
-	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/keep"
 	"github.com/leeguooooo/shikigami/app/view"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 // The app stays in the menu bar for weeks, and a new version that is
@@ -27,6 +33,10 @@ const (
 	awayOpen   = 15 * time.Minute
 	// awayTyping is for a window that was left in the middle of a text field.
 	awayTyping = 2 * time.Hour
+	// sayAfter: no quiet moment came for a whole day, so the user is told.
+	sayAfter = 24 * time.Hour
+	// handsOff is a pause in typing.
+	handsOff = 5 * time.Second
 )
 
 // inUse is what keeps the app from starting again.
@@ -49,6 +59,12 @@ func (u inUse) mayRenew() bool {
 		return u.away >= awayTyping
 	}
 	return max(u.away, u.behind) >= awayOpen
+}
+
+// maySay tells that the user may be told of a version that is installed for
+// that long: not in the middle of something.
+func (u inUse) maySay(waited time.Duration) bool {
+	return waited >= sayAfter && !u.panel && !u.pairing && !u.unsaved && !u.typing && u.away >= handsOff
 }
 
 // How the window comes back after an update.
@@ -82,13 +98,17 @@ type updates struct {
 	found   string    // the version that is installed
 	due     time.Time // when the one that was found is installed; zero for none
 	left    time.Time
+	said    func() // notes that the news were seen; nil once it is done
 }
 
 func (a *app) keepCurrent(dir string, first bool) {
 	u := &updates{a: a, choice: keep.Auto{Home: a.link.Home(), Old: filepath.Join(dir, "updater.json")}, turn: keep.Turn{File: filepath.Join(dir, "turn.json"), Home: a.link.Home(), Place: keep.Place()}, nudge: make(chan struct{}, 1)}
 	a.fresh = u
 	a.m.Updater = u
-	a.m.Updates.Set(view.Updates{Auto: u.choice.On(), Fresh: became(filepath.Join(dir, "version"), a.m.AppVersion, first)})
+	noteVersion(filepath.Join(dir, "version"), a.m.AppVersion)
+	now := view.Updates{Auto: u.choice.On(), Undone: mygo.Updater.RolledBack()}
+	now.Fresh, now.Lines, u.said = unsaid(filepath.Join(dir, "news.json"), a.m.AppVersion, first)
+	a.m.Updates.Set(now)
 	a.link.Renews = u.choice.On
 	go func() {
 		if a.link.CanBrew() {
@@ -99,22 +119,70 @@ func (a *app) keepCurrent(dir string, first bool) {
 	go u.keep()
 }
 
-// became is this version when it is the first start of it, and "" else, or when
-// there was none before. It notes the version for the next start.
-func became(file, now string, first bool) string {
-	b, err := os.ReadFile(file)
-	was := strings.TrimSpace(string(b))
-	if was == now {
-		return ""
-	}
+// noteVersion leaves a mark that the app was here, see keepIn.
+func noteVersion(file, now string) {
 	if err := os.WriteFile(file, []byte(now+"\n"), 0o644); err != nil {
 		log.Println("update:", err)
-		return "" // it would be said at every start
 	}
-	if err != nil && !first || desk.Older(was, now) {
-		return now
+}
+
+// unsaid is what this version brought and was not said yet: where that stands
+// in words.Update.News, and which lines of it. said notes them as seen, for
+// good. To somebody who has the app since today all of it is new and nothing
+// is said.
+func unsaid(file, version string, first bool) (about, lines string, said func()) {
+	news := words.For("en").Update
+	about = news.About(version)
+	seen := []string{}
+	if b, err := os.ReadFile(file); err == nil {
+		_ = json.Unmarshal(b, &seen)
 	}
-	return ""
+	var open []string
+	for i, x := range news.Items(about) {
+		if !slices.Contains(seen, x.Text) {
+			open, seen = append(open, strconv.Itoa(i)), append(seen, x.Text)
+		}
+	}
+	if len(open) == 0 {
+		return "", "", nil
+	}
+	said = func() {
+		b, err := json.Marshal(seen)
+		if err == nil {
+			err = os.WriteFile(file, b, 0o644)
+		}
+		if err != nil {
+			log.Println("update:", err)
+		}
+	}
+	if first {
+		said()
+		return "", "", nil
+	}
+	return about, strings.Join(open, " "), said
+}
+
+// share is how much is loaded in percent, 0 while that cannot be told.
+func share(have, all int64) int {
+	if all <= 0 {
+		return 0
+	}
+	return int(min(100, have*100/all))
+}
+
+// why sorts what went wrong by what the user can do about it: a key of
+// words.Update.Why.
+func why(err error) string {
+	var net net.Error
+	switch {
+	case errors.Is(err, syscall.ENOSPC):
+		return "space"
+	case errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.EROFS):
+		return "place"
+	case errors.As(err, &net), errors.Is(err, context.DeadlineExceeded), errors.Is(err, io.ErrUnexpectedEOF):
+		return "net"
+	}
+	return "other"
 }
 
 // soon looks now, unless that was just done.
@@ -143,7 +211,7 @@ func (u *updates) keep() {
 			log.Println("update:", err)
 			next.Reset(min(lookAgain<<min(fails, 3), lookEvery))
 			if fails++; fails == tellAfter {
-				u.show(func(x *view.Updates) { x.Failed = true })
+				u.show(func(x *view.Updates) { x.Failed, x.Asked, x.Why = true, false, why(err) })
 			}
 			continue
 		}
@@ -206,7 +274,7 @@ func (u *updates) look(install, asked bool) error {
 	u.due = time.Time{}
 	if up == nil {
 		u.turn.Over()
-		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed, x.Later = "", now, false, false })
+		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed = "", now, false })
 		return nil
 	}
 	u.show(func(x *view.Updates) { x.Found, x.Checked = up.Version, now })
@@ -216,12 +284,17 @@ func (u *updates) look(install, asked bool) error {
 	if !asked {
 		if due := u.turn.Due(up.Version, now); now.Before(due) && !withdrawn(ctx, releasePage+u.a.m.AppVersion) {
 			u.due = due
-			u.show(func(x *view.Updates) { x.Later, x.Failed = true, false })
+			u.show(func(x *view.Updates) { x.Failed = false })
 			return nil
 		}
 	}
-	u.show(func(x *view.Updates) { x.Later = false })
-	if err := up.Install(ctx, nil); err != nil {
+	last := 0
+	if err := up.Install(ctx, func(have, all int64) {
+		if now := share(have, all); now != last {
+			last = now
+			u.show(func(x *view.Updates) { x.Percent = now })
+		}
+	}); err != nil {
 		return err
 	}
 	u.found = up.Version
@@ -236,7 +309,10 @@ func (u *updates) Update() {
 	if u.a.m.Updates.Peek().Busy {
 		return
 	}
-	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Busy, x.Failed = true, false; return x })
+	u.a.m.Updates.Update(func(x view.Updates) view.Updates {
+		x.Busy, x.Failed, x.Asked, x.Percent, x.Hushed = true, false, true, 0, ""
+		return x
+	})
 	go func() {
 		both := make(chan error, 2)
 		go func() { both <- u.look(true, true) }()
@@ -245,7 +321,13 @@ func (u *updates) Update() {
 		if err != nil {
 			log.Println("update:", err)
 		}
-		u.show(func(x *view.Updates) { x.Busy, x.Failed = false, err != nil })
+		u.show(func(x *view.Updates) {
+			x.Busy, x.Failed, x.Percent = false, err != nil, 0
+			x.Due = x.Due || x.Ready // whoever asked waits for it
+			if err != nil {
+				x.Why = why(err)
+			}
+		})
 	}()
 }
 
@@ -265,19 +347,24 @@ func (u *updates) Brew() {
 	if u.a.m.Updates.Peek().Brewing {
 		return
 	}
-	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Brewing = true; return x })
+	u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Brewing, x.Unbrewed = true, false; return x })
 	go func() {
 		err := u.a.link.Brew(context.Background())
 		can := u.a.link.CanBrew()
 		if err != nil {
 			log.Println("update:", err)
 		}
-		u.show(func(x *view.Updates) { x.Brewing, x.Brew, x.Failed = false, can, err != nil })
+		u.show(func(x *view.Updates) { x.Brewing, x.Brew, x.Brewed, x.Unbrewed = false, can, err == nil, err != nil })
 	}()
 }
 
-// follow shows the choice, which the command may have changed.
+// follow shows the choice, which the command may have changed, and notes that
+// the news were in front of the user.
 func (u *updates) follow() {
+	if u.said != nil && u.a.win != nil && u.a.win.IsFocused() {
+		u.said()
+		u.said = nil
+	}
 	on := u.choice.On()
 	if u.a.m.Updates.Peek().Auto != on {
 		u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Auto = on; return x })
@@ -291,6 +378,7 @@ func (u *updates) Restart() {
 
 // wait starts the installed version in a moment when nobody uses the app.
 func (u *updates) wait() {
+	since := time.Now()
 	for range time.Tick(30 * time.Second) {
 		mygo.RunOnMain(func() {
 			a := u.a
@@ -317,6 +405,8 @@ func (u *updates) wait() {
 					back = backOpen
 				}
 				mygo.App.Relaunch(renewArgs(a.m.Page(), back)...)
+			} else if !a.m.Updates.Peek().Due && now.maySay(time.Since(since)) {
+				a.m.Updates.Update(func(x view.Updates) view.Updates { x.Due = true; return x })
 			}
 		})
 	}

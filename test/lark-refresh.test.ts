@@ -80,7 +80,7 @@ test("after an upgrade a slow start is waited for, and one service that fails do
     const w: Waiting = { owned: () => true, starting: () => o.starts === true, patience: 1000, pause: 5, notice: 300 }; // wide margins: a busy CI Mac takes its time
     // Like the real one on a busy Mac: it gives up before the new poller has written its record.
     const ensure = o.ensure ?? (async () => { record = null; if (o.after !== undefined) setTimeout(() => { record = now; }, o.after); return null; });
-    const error = await refresh(() => record, ensure, async () => { received++; await o.receiver?.(); }, w).then(() => "", (e: Error) => e.message);
+    const error = await refresh(() => record, ensure, async () => { received++; await o.receiver?.(); }, w, false).then(() => "", (e: Error) => e.message);
     return { error, received, said: [...said] };
   };
   try {
@@ -94,4 +94,9 @@ test("after an upgrade a slow start is waited for, and one service that fails do
     expect(await go({ from: { ...old, interval: 1 } })).toMatchObject({ error: "Check Lark polling interval", received: 1 });
     expect(await go({ from: now })).toEqual({ error: "", received: 1, said: [] });
   } finally { console.log = log; }
+});
+test("where the poller moves on by itself only the receiver is refreshed", async () => {
+  let looked = 0, received = 0;
+  await refresh(() => { looked++; return null; }, async () => null, async () => { received++; }, undefined, true);
+  expect([looked, received]).toEqual([0, 1]);
 });

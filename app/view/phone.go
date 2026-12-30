@@ -283,6 +283,7 @@ func (m *Model) join() {
 			})
 		default:
 			w := t.Failures[desk.Unpaired]
+			ui.Row().Style(s.Padding(8, 12), s.Justify(s.End), s.NoShrink(true)).Children(func() { m.tongue() })
 			ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(24)).Children(func() {
 				ui.Image(icons.Fox).Style(s.Width(88), s.Height(88))
 				ui.Text(w.Title).Style(display)

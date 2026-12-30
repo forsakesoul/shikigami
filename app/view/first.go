@@ -41,6 +41,7 @@ func (m *Model) begin() {
 func (m *Model) welcome(why desk.Fault) {
 	t := m.T.First
 	framed(func() {
+		m.tongues()
 		ui.Column().Style(s.Align(s.Center), s.Gap(6), s.Margin(0, 0, 6, 0)).Children(func() {
 			ui.Image(icons.Fox).Style(s.Width(88), s.Height(88))
 			ui.Text(t.Title).Style(display, s.Margin(8, 0, 0, 0), s.TextAlign(s.Center))

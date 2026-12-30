@@ -1,0 +1,22 @@
+# https://shikigami-stats.leeguoo.com/v1 takes the anonymous count of worker.ts. Deploy with `sh stats/publish.sh`.
+name = "shikigami-stats"
+main = "worker.ts"
+account_id = "3d050f54dac3fb90c344e3889ec45792"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "shikigami-stats.leeguoo.com", custom_domain = true }]
+
+# Nothing about a request is logged.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shikigami-stats"
+# database_id: comes with the first deployment
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4101"
+simple = { limit = 20, period = 60 }

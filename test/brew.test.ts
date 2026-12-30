@@ -104,6 +104,15 @@ test("from the installer to Homebrew: the old place becomes a link, and the app 
   expect(await cmdToBrew("0.4.0", { ...how(), execPath: old() })).toBe(0);
   expect(said.at(-1)).toContain("already");
 });
+test("a tap from before Shikigami was in it is brought up to date first", async () => {
+  put(old(), shiki("0.3.0")); tap("0.4.0");
+  const brew = join(prefix, "bin", "brew"), git = join(prefix, "bin", "git");
+  // Until git has pulled, Homebrew knows no such formula.
+  put(git, 'case "$*" in *pull*) : > "' + home + '/pulled" ;; esac');
+  writeFileSync(brew, readFileSync(brew, "utf8").replace("#!/bin/sh\n", '#!/bin/sh\n[ "$1" = install ] && [ ! -e "' + home + '/pulled" ] && exit 1\n'));
+  expect(await move()).toBe(0);
+  expect(version(old())).toBe("shikigami 0.4.0");
+});
 test("the app that cannot be taken over does not undo it", async () => {
   put(old(), shiki("0.3.0")); tap("0.4.0", "cask");
   expect(await move()).toBe(0);

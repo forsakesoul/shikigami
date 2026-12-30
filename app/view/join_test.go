@@ -85,7 +85,7 @@ func TestSlackStates(t *testing.T) {
 	set(desk.Connection{App: desk.Slack, Connected: true, State: "ready", How: "looks every minute"})
 	b.has(a.On+" · looks every minute", a.Manage)
 	set(desk.Connection{App: desk.Slack, Connected: true, State: "signin", How: "signed out"})
-	b.has("signed out", a.Connect)
+	b.has(a.SignedOut, a.Connect) // not in the service's words, which name a command
 	set(desk.Connection{App: desk.Slack, State: "signin", How: "a command"})
 	b.has(a.SlackOff)
 	set(desk.Connection{App: desk.Slack, State: "approval", How: "waits for an admin"})

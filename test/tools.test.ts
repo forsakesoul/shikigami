@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { chooseAuto } from "../src/update-state.ts";
-import { keepTools, said, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
+import { keepTools, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -199,4 +199,61 @@ test("the user's own schedule is left alone", async () => {
   expect(await k.go()).toBe("theirs");
   expect(k.calls).toEqual([["auto", "status", "--json"]]);
   expect(await keepTools({ ...env, CI: "1" }, { use: () => null, now: () => 0 })).toBe("none");
+});
+
+// ---- the first look at the page ----
+
+const first = { groups: [{ id: "start", title: four("Start") }], tools: [{ ...tool("chrome-use"), installed: undefined }, { ...tool("mail-use"), installed: undefined }] };
+/** A use that does not answer before it is let go. */
+const slow = () => { let go = () => {}; const gate = new Promise<void>((r) => { go = r; }), use = deps.use; deps.use = (ms) => { const run = use(ms); return run && (async (args) => { await gate; return run(args); }); }; return () => { go(); }; };
+
+test("however slow the look is, a page that was never read shows the list that came along at once", async () => {
+  const go = slow();
+  t = new Tools({ ...deps, shipped: () => first });
+  await act("tl-list");
+  expect(view().items.map((x: any) => [x.id, x.title, x.state])).toEqual([["chrome-use", "Do chrome-use", "looking"], ["mail-use", "Do mail-use", "looking"]]);
+  expect(view().trouble).toBeUndefined();
+  go(); await settled();
+  expect([item("chrome-use").state, item("mail-use").state, view().items.length]).toEqual(["none", "ready", 4]);
+});
+
+test("the last look is kept, shows at once the next time, and is replaced by the new one", async () => {
+  let saved: any = null;
+  const kept = { ...deps, shipped: () => first, kept: () => saved, keep: (v: any) => { saved = JSON.parse(JSON.stringify(v)); } };
+  t = new Tools(kept);
+  await t.warm(); await settled();
+  expect(saved.tools).toHaveLength(4);
+  there.delete("mail-use"); there.add("chrome-use"); // done elsewhere meanwhile
+  const go = slow();
+  t = new Tools({ ...kept, use: deps.use });
+  expect([item("chrome-use").state, item("mail-use").state]).toEqual(["none", "ready"]);
+  await act("tl-list");
+  expect(item("mail-use").state).toBe("ready");
+  go(); await settled();
+  expect([item("chrome-use").state, item("mail-use").state]).toEqual(["ready", "none"]);
+});
+
+test("what was kept is not believed when something is installed or removed", async () => {
+  const saved = { groups: first.groups, tools: [tool("chrome-use"), tool("mail-use", { installed: true })], ready: [{ name: "mail-use", installed: true, ready: true }] };
+  there = new Set(["chrome-use"]);
+  t = new Tools({ ...deps, kept: () => saved });
+  expect([await act("tl-install", "chrome-use"), await act("tl-remove", "mail-use")]).toEqual(["gone", "gone"]);
+  expect([item("chrome-use").state, item("mail-use").state]).toEqual(["ready", "none"]);
+  expect(ran.some((r) => r[0] === "install" || r[0] === "uninstall")).toBe(false);
+});
+
+test("without a new list, what is installed is still told", async () => {
+  listed = false; deps.get = async () => null;
+  t = new Tools({ ...deps, shipped: () => first });
+  await act("tl-list");
+  expect([item("chrome-use").state, item("mail-use").state, view().trouble]).toEqual(["none", "ready", undefined]);
+});
+
+test("the list that comes along is whole: four languages, and only names and sources of the family", () => {
+  const env = { HOME: tempDir("tools-list-"), PATH: "/nowhere" }, real = toolDeps(env), v = new Tools({ ...real, use: () => null }).view("es") as any;
+  expect(v.items.length).toBe((real.shipped!().tools as unknown[]).length);
+  for (const x of v.items) expect([x.id, typeof x.title, typeof x.line, x.state]).toEqual([x.id, "string", "string", "looking"]);
+  for (const x of real.shipped!().tools as any[]) for (const text of [x.title, x.line]) expect(Object.keys(text).sort()).toEqual(["en", "es", "ja", "zh"]);
+  real.keep!({ groups: [], tools: [tool("mail-use")], ready: [] });
+  expect((real.kept!() as any).tools[0].name).toBe("mail-use");
 });

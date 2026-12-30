@@ -119,7 +119,12 @@ func main() {
 		a.m.Appearance.Set(2)
 	}
 	a.m.Language.Set(mygo.App.ChosenLocale())
-	a.m.Choose = mygo.App.SetLocale
+	a.m.Choose = func(tag string) {
+		mygo.App.SetLocale(tag)
+		if a.win != nil {
+			a.menu() // the choice shows there also when the words stay the same
+		}
+	}
 	mygo.App.OnLocaleChanged(func(string) { a.speak() })
 	mygo.App.SetName(t.AppName)
 	if dir, err := os.UserConfigDir(); err == nil {
@@ -178,6 +183,7 @@ func (a *app) ready() {
 			a.win.Hide()
 		}
 	})
+	a.shown = ui.Untrack(a.m.Glance)
 	a.menu()
 	if err := a.icon(); err != nil {
 		log.Println("tray:", err)
@@ -263,9 +269,10 @@ func (a *app) main() {
 	a.m.Main()
 	// The window outlives every other view, so what follows the state for
 	// the whole app is here.
-	ui.Watch(a.m.Glance, func(g, _ view.Glance) { a.show(g) })
+	ui.Watch(a.m.Glance, func(g, _ view.Glance) { a.show(g); a.menu() })
 	ui.Watch(a.m.Appearance.Get, func(v, _ int) {
 		mygo.Theme.SetSource([]mygo.ThemeSource{mygo.ThemeSystem, mygo.ThemeLight, mygo.ThemeDark}[v])
+		a.menu() // the choice is marked there
 	})
 	var tick func()
 	tick = func() {
@@ -286,9 +293,6 @@ func (a *app) speak() {
 	}
 	a.t = t
 	mygo.App.SetName(t.AppName)
-	if a.panel != nil {
-		a.panel.Close()
-	}
 	if a.demo != nil {
 		a.demo.Speak(t.Locale)
 	} else {
@@ -297,8 +301,8 @@ func (a *app) speak() {
 	a.m.Speak(t)
 	if a.win != nil {
 		a.win.SetTitle(t.AppName)
-		a.menu()
-		a.show(a.shown)
+		a.show(ui.Untrack(a.m.Glance))
+		a.menu() // also where the state sounds the same
 	}
 }
 
@@ -312,42 +316,9 @@ func (a *app) open() {
 	}
 }
 
-func (a *app) menu() {
-	t := a.t
-	click := func(fn func()) func(*mygo.MenuItem, *mygo.Window) { return func(*mygo.MenuItem, *mygo.Window) { fn() } }
-	page := func(label, id, key string) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: key, Click: click(func() { a.m.Go(id); a.open() })}
-	}
-	own := &mygo.MenuItem{Role: mygo.RoleAppMenu}
-	if a.fresh != nil {
-		own = &mygo.MenuItem{Label: t.AppName, Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleAbout}, {Label: t.CheckUpdates, Click: click(func() { a.m.Go("settings"); a.open(); a.fresh.Update() })}, mygo.Separator(),
-			{Role: mygo.RoleServices}, mygo.Separator(),
-			{Role: mygo.RoleHide}, {Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide}, mygo.Separator(),
-			{Role: mygo.RoleQuit},
-		}}
-	}
-	menus := []*mygo.MenuItem{
-		own,
-		{Role: mygo.RoleEditMenu},
-		{Label: t.MenuDuty, Submenu: []*mygo.MenuItem{
-			{Label: t.PauseAll + " / " + t.ResumeAll, Accelerator: "CmdOrCtrl+Shift+P", Click: click(a.m.Toggle)},
-		}},
-		{Label: t.MenuView, Submenu: []*mygo.MenuItem{
-			page(t.Home, "home", "CmdOrCtrl+1"), page(t.Chats, "chats", "CmdOrCtrl+2"), page(t.Sessions2, "sessions", "CmdOrCtrl+3"), page(t.People, "people", "CmdOrCtrl+4"), page(t.Mail, "mail", "CmdOrCtrl+5"), page(t.Douyin.Name, "douyin", "CmdOrCtrl+6"), page(t.Daily.Title, "daily", "CmdOrCtrl+7"),
-			page(t.Settings, "settings", "CmdOrCtrl+,"), mygo.Separator(),
-			{Label: t.Search, Accelerator: "CmdOrCtrl+K", Click: click(func() { a.open(); a.m.Find() })},
-		}},
-	}
-	if a.demo != nil {
-		menus = append(menus, &mygo.MenuItem{Label: t.MenuScenes, Submenu: a.scenes(click)})
-	}
-	mygo.App.SetMenu(mygo.NewMenu(append(menus, &mygo.MenuItem{Role: mygo.RoleWindowMenu})))
-}
-
-func (a *app) scenes(click func(func()) func(*mygo.MenuItem, *mygo.Window)) (scenes []*mygo.MenuItem) {
+func (a *app) scenes() (scenes []*mygo.MenuItem) {
 	for _, x := range demo.Scenes {
-		scenes = append(scenes, &mygo.MenuItem{Label: a.t.Scenes[string(x)], Type: mygo.MenuItemRadio, Checked: x == a.demo.Scene(), Click: click(func() { a.demo.Show(x); a.m.Reload() })})
+		scenes = append(scenes, &mygo.MenuItem{Label: a.t.Scenes[string(x)], Type: mygo.MenuItemRadio, Checked: x == a.demo.Scene(), Click: func(*mygo.MenuItem, *mygo.Window) { a.demo.Show(x); a.m.Reload(); a.menu() }})
 	}
 	return scenes
 }

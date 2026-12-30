@@ -76,6 +76,7 @@ import { confined, troubleOf } from "../../confined.ts";
 import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish, REST_MS } from "./routing.ts";
 import { handed, UNREAD_MS } from "./absent-holder.ts";
+import type { ChatPlatform } from "../types.ts";
 import { canWait, deaf, handedTo, hangs, updateState, readState, type WakeState } from "../../wake.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { People } from "./people-view.ts";
@@ -195,11 +196,15 @@ export const home = () =>
 const followsOn = (line: string): boolean => { const f = /^式神/.test(line) ? follow(line) : null; return f !== null && (f.op !== "add" || f.when !== ""); };
 const report = (error: unknown) =>
   error instanceof Error ? error.message.slice(0, 100) : "check service";
-const stillOn: Record<Locale, (apps: string) => string> = {
-  en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". Pause it in the Shikigami app, or take back everything once more.",
-  zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。请在式神 App 里暂停，或者再收回一次。",
-  ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。式神アプリで一時停止するか、もう一度すべて解除してください。",
-  es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". Páusala en la app Shikigami o vuelve a retomarlo todo.",
+/** On a Mac they press it in the app. Elsewhere there is only the command. */
+export const stillOn = (os: NodeJS.Platform): Record<Locale, (apps: string) => string> => {
+  const app = os === "darwin";
+  return {
+    en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". " + (app ? "Pause it in the Shikigami app" : "Pause it with shikigami oncall pause") + ", or take back everything once more.",
+    zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。" + (app ? "请在式神 App 里暂停" : "请运行 shikigami oncall 暂停") + "，或者再收回一次。",
+    ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。" + (app ? "式神アプリで一時停止するか" : "shikigami oncall pause で一時停止するか") + "、もう一度すべて解除してください。",
+    es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". " + (app ? "Páusala en la app Shikigami" : "Páusala con shikigami oncall pause") + " o vuelve a retomarlo todo.",
+  };
 };
 /** Whether a receiver holds the service lock. `ps` cannot tell: on a busy Mac it may leave out a live process's arguments. */
 export function receiverRunning(dir = home()): boolean {
@@ -232,6 +237,14 @@ export const OVERDUE = "Heartbeat overdue", NO_ROUND = "No round finished";
 const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || why === "request" || (status === "unread" && scope === "person");
 /** So many looks without Lark, some two minutes, before the user hears of it. */
 const CUT_OFF = 27;
+
+/** A session was given this message already. */
+class Given extends Error {}
+/** Did this message come for a session that was closed by then? */
+const unseen = (s: WakeState, chat: string, id: string): boolean => {
+  const sole = handedTo(s, chat)?.sole;
+  return s.orphans?.[chat]?.items.some((x) => x.id === id) === true || (sole?.gone !== undefined && sole.waiting?.some((x) => x.id === id) === true);
+};
 
 export class Desk {
   db: Database;
@@ -608,7 +621,7 @@ export class Desk {
       if (p) this.applySelection(p, "stop");
       if (failed.length > 0) {
         const l = localeOf(this.get("locale"));
-        await tell(this, stillOn[l](failed.map((x) => APPS[x.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ")), { id: "still-on", tier: "fault", title: "Shikigami" }).catch(() => {});
+        await tell(this, stillOn(process.platform)[l](failed.map((x) => APPS[x.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ")), { id: "still-on", tier: "fault", title: "Shikigami" }).catch(() => {});
       } else clear(this, "still-on");
       return { ...this.status(), ...(failed.length > 0 ? { stillAnswering: failed } : {}) };
     }
@@ -1118,6 +1131,14 @@ export class Desk {
       if (!m || r.fingerprint === fingerprint) return this.save(p, r, "review", "run");
     }
     if (!m) return;
+    // Nobody saw it while its session was closed, and by now an answer out of the blue would be odd: the user hears of it.
+    if (!assignment && action === "draft" && now() - writtenAt(m) > AGAIN_FOR_MS && this.missed(t, m.message_id!)) {
+      if (r.run) stopRun(r.run);
+      r.run = r.previous = r.ready = r.look = undefined;
+      r.cursor = m.message_id;
+      r.wants = { asked: asked([...fresh].reverse()).slice(0, 300) };
+      return this.save(p, r, "silent", "open");
+    }
     if (r.status === "waiting" && r.ready) {
       if (r.fingerprint === fingerprint && action === "draft") {
         if (now() - r.ready.since > AGAIN_FOR_MS) { r.ready = undefined; return this.save(p, r, "review", "front"); }
@@ -1658,8 +1679,22 @@ export class Desk {
         throw Error("Conversation changed");
     };
     r.sent = hash(reply);
+    let claimed = false;
     try {
       await this.api.send(t, m, reply, runId, guard, () => {
+        const wakes = this.wakes();
+        if (wakes !== undefined) {
+          // In the lock that sessions take a chat in: whoever comes first has the message. "sending" is written before the lock
+          // is left, so that a crash from here on counts as "it may be out".
+          updateState(process.env, wakes, (state) => {
+            const id = m.message_id!;
+            if (!this.available(p, t) || state.inflight.includes(id)) throw Error("Already assigned");
+            // Given to a session that got it. If nobody has seen it there, or the user has said what to answer, on-call answers.
+            if (state.handled.includes(id)) { if (!this.told(t.chat) && !unseen(state, t.in ?? t.chat, id)) throw new Given(); } else { state.handled.push(id); claimed = true; }
+            this.save(p, r, "sending");
+          });
+          return;
+        }
         if (this.activeService)
           updateState(process.env, (state) => {
             const c = control(state);
@@ -1676,18 +1711,24 @@ export class Desk {
             } else {
               if (
                 binding(state, t.chat) ||
-                state.handled.includes(m.message_id!) ||
+                (state.handled.includes(m.message_id!) && !unseen(state, t.chat, m.message_id!)) ||
                 state.inflight.includes(m.message_id!)
               )
                 throw Error("Already assigned");
-              state.handled.push(m.message_id!);
+              if (!state.handled.includes(m.message_id!)) { state.handled.push(m.message_id!); claimed = true; }
             }
           });
         this.save(p, r, "sending");
       });
     } catch (e) {
       if (this.plan().epoch !== p.epoch) return;
-      if (e instanceof Kept) {
+      if (claimed && e instanceof NotSent) this.unclaim(m.message_id!);
+      if (e instanceof Given) {
+        r.ready = r.previous = r.look = undefined;
+        r.cursor = m.message_id;
+        r.quiet = { zh: "已经交给会话了", en: "A session has it", ja: "セッションに渡っています", es: "Lo tiene una sesión" }[localeOf(this.get("locale"))];
+        this.save(p, r, "silent");
+      } else if (e instanceof Kept) {
         // Waiting does not help soon. The user gets the text and can send it by hand.
         r.ready = r.previous = undefined;
         r.cursor = m.message_id;
@@ -1695,7 +1736,6 @@ export class Desk {
       } else if (e instanceof NotSent) {
         // Nothing went out: keep the reply and try again soon. Only real sends count towards the hourly limit.
         this.db.run("delete from events where chat=? and (state='waiting' or rowid=(select max(rowid) from events where chat=? and state='sending'))", [t.chat, t.chat]);
-        if (this.activeService) updateState(process.env, (state) => { state.handled = state.handled.filter((x) => x !== m.message_id); });
         r.ready = { text: reply, since: r.ready?.since ?? now() };
         this.save(p, r, "waiting");
       } else if (r.status !== "sending") {
@@ -1705,6 +1745,18 @@ export class Desk {
       } else this.event(t.chat, report(e));
     }
   }
+  /** Did it come for a session that was closed by then? */
+  private missed(t: Target, id: string): boolean {
+    const wakes = this.wakes();
+    return unseen(wakes === undefined ? readState() : readState(process.env, wakes), t.in ?? t.chat, id);
+  }
+  /** Nothing went out: a session may have the message. */
+  private unclaim(id: string): void {
+    const wakes = this.wakes(), drop = (state: WakeState) => { state.handled = state.handled.filter((x) => x !== id); };
+    if (wakes !== undefined) updateState(process.env, wakes, drop); else updateState(process.env, drop);
+  }
+  /** Where this app keeps who waits for an answer. Lark has its own rules, for groups that sessions follow (routing.ts). */
+  protected wakes(): ChatPlatform | undefined { return undefined; }
   async assignments(p: Plan, targets: Map<string, Target>) {
     const state = readState(),
       c = control(state);
@@ -1897,6 +1949,7 @@ export class Desk {
     if (process.env.OCS_HOME || process.platform === "win32") return null; // a home of its own has no service, and Windows has no poller yet
     this.set("poller-kick", now());
     this.event("", "poller-restarted");
+    if (process.platform === "linux") return this.exec("systemctl", "--user", "restart", "shikigami-lark.service");
     return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");
   }
   /** Its heart beats, but no round ended for a while, and nothing says why. */

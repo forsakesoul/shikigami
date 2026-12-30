@@ -4,19 +4,19 @@ English · [简体中文](oncall.zh-CN.md)
 
 On-call answers your chats from your own account while you are away. Until you choose a chat it only stands by and answers nobody.
 
-**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal.
+**New here?** [Install Shikigami](../README.md#quick-start), open the Mac app and press **Start**. It goes through the rest with you, and you can skip to [The Mac app](#the-mac-app). What follows is for setting it up from a terminal. **You do not need Lark**: any one of Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp is enough, see [Without Lark](#without-lark).
 
 ## Set it up from a terminal
 
 If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
-After signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
+With Lark: after signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
 ```sh
 shikigami oncall install
 ```
 
-**WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
+<a id="without-lark"></a>**Without Lark:** run `shikigami oncall prepare`. It lists how to connect each chat app, and one is enough. No Lark account is needed. It starts without any chat app too, if you only use sessions and mail. For WeChat, install wechat-use and sign in to its WeChat first, then cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
 **From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Karl`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
 - `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
@@ -41,13 +41,26 @@ About once a month Homebrew cleans up after an installation. That can take minut
 
 ## Windows
 
-A trial version, for Lark only. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
+A trial version. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
-You need `lark-cli.exe` and Claude Code, both signed in, or Ollama, LM Studio or magpie. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, in a project or anywhere else. Administrator rights are not needed.
+You need Claude Code, signed in, or Ollama, LM Studio or magpie. With Lark you also need `lark-cli.exe`, signed in. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, or `shikigami oncall prepare` if you have no Lark, in a project or anywhere else. Administrator rights are not needed.
+
+**Without Lark** you can connect Slack (`shikigami slack connect`), Telegram (`shikigami telegram connect`) or DingTalk (install `dws.exe`, then `dws auth login`). After that everything is done in a terminal: `shikigami oncall cover Karl`, `status`, `pause`, `resume`, and `answer` for the requests of your sessions. A session can run these for you, except `answer`, which is yours alone. **Nobody has tried these three on Windows yet**: the automatic test only makes sure that on-call starts there without Lark. WeChat and WhatsApp cannot be connected on Windows yet. Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
-Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. Requests of sessions come to you in Lark.
+Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
+
+## Linux
+
+A trial version. Installation, a restart after a crash, an update and the removal were tested with the real systemd on GitHub's Linux computers, and not yet for days on somebody's own computer.
+
+Run `shikigami oncall install`. Lark is not needed. Afterwards connect any one: `shikigami slack connect`, `shikigami telegram connect`, or DingTalk with dws. WeChat works on a Mac only. Administrator rights are not needed.
+
+It runs as a systemd service of your own: `systemctl --user status shikigami-oncall`. If it ends, it is started again within seconds, and after an update the new version takes over. `shikigami oncall uninstall` removes it. What went wrong is in `~/.shikigami/oncall/error.log`.
+- **To go on after you sign out**, on a server for example: run `loginctl enable-linger` once. The installation tells you if it is off.
+- **Without systemd** (most containers, and WSL where it is not switched on) the installation says so. Then keep `shikigami oncall serve` open in a terminal, for example in tmux.
+- **There is no app.** Pause, resume and answer with the commands above. Away from the computer, requests go to [your own chat](#without-lark-your-own-chat).
 
 ## Tap to choose
 
@@ -330,9 +343,9 @@ shikigami oncall ask 'Release v1.2 to production. Restarts for 10 s. Undo: switc
 The request appears at the top of the on-call tab. When you are at the Mac it comes up there as a notification, otherwise it goes to your own Lark chat. Answer with 👍 or 👎, reply to the message in your own words, or use the buttons on the tab. The answer wakes that session.
 
 - **At the Mac?** When you used it in the last three minutes and it is not locked, a request comes as a notification of the Mac app, and goes to Lark only if you do not answer within five minutes, or at once if the app says that macOS did not show it. When you are away it goes to Lark alone. An answer on either side takes the notification away. Shikigami reads only the time since your last input and whether the screen is locked. See [Notifications](#notifications).
-- <a id="without-lark-your-own-chat"></a>**Without Lark** the same holds, and it goes to your chat with yourself in the app you use. In Slack you can answer there. Each request has a number: reply `yes #3` or `no #3`, or `#3 your words`. While only one waits, the number may be left out; with several you are asked which one you mean. What cannot be undone, is risky or changes a setting is only decided in the app on the Mac or the phone. What a session writes there is not your answer. Follow-ups work there too: `Shikigami, ask Lin tomorrow at 9`. WeChat (File Transfer) and DingTalk only tell you: answer in the app. Shikigami cannot be sure there whether you or a session wrote something. If you use several, Slack is taken first.
+- <a id="without-lark-your-own-chat"></a>**Without Lark** the same holds, and it goes to your chat with yourself in the app you use. In Slack you can answer there. Each request has a number: reply `yes #3` or `no #3`, or `#3 your words`. While only one waits, the number may be left out; with several you are asked which one you mean. What cannot be undone, is risky or changes a setting is decided in the app on the Mac or the phone, or in your own terminal with `shikigami oncall answer`. What a session writes there is not your answer. Follow-ups work there too: `Shikigami, ask Lin tomorrow at 9`. WeChat (File Transfer) and DingTalk only tell you: answer in the app. Shikigami cannot be sure there whether you or a session wrote something. If you use several, Slack is taken first.
 - **Not now?** Reply "ask me tomorrow", "later" or "ask me again at 15:00", or use the buttons on the tab. You get one line that says when, and the request comes up again then. Until that time it is neither a yes nor a no, it does not hold up other requests, and 👍 or 👎 still works. "Later" is an hour, not at night. A reply to a list puts off all of it. "Do it on Friday" is an answer and goes to the session.
-- **Somebody else can decide.** For a group, a project or everywhere you can name people whom sessions ask instead of you. High-risk matters still come to you unless you switch that on. See [Let somebody else decide](delegates.md).
+- **Somebody else can decide.** For a group, a project or everywhere you can name people whom sessions ask instead of you. High-risk matters still come to you unless you switch that on. This works in the other chat apps too, as a beta. See [Let somebody else decide](delegates.md).
 - **Free hand.** A switch on the on-call tab and in the Mac app, under Settings > Trust. While it is on, every session does what can be undone without asking you, including production releases, changes to test systems and access opened for a while. Each step is noted first with how to undo it, and you get the summary at 9:00 and 21:00. Deleting data, spending, revoking a key in use and anything else that cannot be undone is left undone. A notification on the Mac tells you within three minutes, no message in Lark does. What one session asks in that time becomes one question with one answer. Before it asks at all, a session has to look for a way that can be undone, such as a backup or switching off instead of deleting. It is in the same summary, with what exactly cannot be undone. Reply "do 1" to have number 1 done; 👍 on the summary does nothing. What still comes to you at once: a phone that wants to connect, a step that the session's own permission check stopped, and messages of a chat set to **Show me first**. Requests that waited when you switched it on go back to their sessions, neither agreed to nor refused. Switch it off at any time, or reply "stop" to the summary. The session itself judges what can be undone, and Shikigami cannot check it.
 - **The summary at 9:00 and 21:00** is short: first what waits for you, one sentence each, then one line with how many things sessions did by themselves. With nothing to say, none comes. What they did and how to undo it is in the Mac app under **Daily report**, in **Done by sessions on their own**, by session and folded, for two weeks. Without the app, ask a session what the others did, or use `shikigami oncall mandate done`. Without Lark the summary goes to your chat with yourself when you are not at the Mac.
 - **One yes for a kind of work.** For an incident or a rollout a session asks once: `oncall ask --for 24 --with <sessions> '<scope>'`. After your 👍 the named sessions do what is in the scope for those hours (72 at most) without asking, if it can be undone. Before each step they note what they do and how to undo it. You get a summary at 9:00 and 21:00, only if something was done. Reply "stop" to the request or to the summary, or use **Take back** on the tab, and it ends at once.
@@ -461,7 +474,7 @@ The leave ends by itself. The on-call tab lists leaves with **Change days** and 
 
 Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me". You get a card with the days, who decides what, what waits for you, and the mark on messages. It holds once you react with 👍, or agree in the app or on the on-call tab. To change something, write the whole sentence again. If a person, group or project is not recognised, nothing is set and you are told which part was unclear. You can also tell a session: it fills in the card, and the yes is still yours.
 
-**Without Lark** you can set the days, but nobody else can decide for you yet: everything waits for you. Tell a session, or write "I'm on leave until Jan 5" to yourself in an app where Shikigami reads your own chat. You agree in the app on the Mac or the phone, not in the chat. The mark, the requests once a day and the end work as below; there is no handover note.
+**Without Lark** you can set the days, but the card cannot name anybody. People whom you set to [decide for you in that app](delegates.md#without-lark) go on deciding; everything else waits for you. Tell a session, or write "I'm on leave until Jan 5" to yourself in an app where Shikigami reads your own chat. You agree in the app on the Mac or the phone, not in the chat. The mark, the requests once a day and the end work as below; there is no handover note.
 
 While you are on leave:
 
@@ -561,7 +574,7 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 - **Before each reply** it reads the chat again. When Telegram gives no answer to a send, the chat's history decides, and nothing is sent a second time. With another account it starts over on standby and on trial.
 - **When Telegram asks for fewer requests**, on-call waits as long as it says and goes on by itself.
 - **Signed out**, for example because you ended the session under Devices, on-call stops there and you hear of it once.
-- Without Lark, what needs you goes to Saved Messages. Answer it in the app: what is written there is not read.
+- Without Lark, what needs you goes to Saved Messages. Answer it in the app or with `shikigami oncall answer`: what is written there is not read.
 - People in Telegram count as private life until you move them to work on their card, and what is open there is not listed in the daily report.
 - Messages of covered chats go to the AI that writes the replies, as in every chat app. Telegram's terms ask for the consent of those concerned.
 

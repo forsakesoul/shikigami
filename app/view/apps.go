@@ -126,10 +126,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		case app == desk.WeChat && c.State == "signin":
 			return t.WeChatShut
 		case c.Connected && c.State == "signin":
-			if app != desk.Lark && app != desk.Telegram && app != desk.WhatsApp && c.How != "" { // these have a button for it, no command is needed
-				return c.How
-			}
-			return t.SignedOut
+			return t.SignedOut // each has a button for it, no command is needed
 		case c.Connected && c.State == "trouble":
 			return c.How
 		case c.Connected && (app == desk.Lark && x.All || app == desk.WeChat && x.WeChatAll):
@@ -221,7 +218,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				return "install"
 			case c.State == "missing" || c.State == "approval":
 				return "see"
-			case app == desk.Lark && c.State == "signin":
+			case (app == desk.Lark || app == desk.DingTalk) && c.State == "signin":
 				return "signin"
 			case app == desk.Lark && c.State == "ready":
 				return "connect"

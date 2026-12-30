@@ -137,6 +137,8 @@ type Model struct {
 	AppVersion string
 	Updater    Updater
 	Updates    *ui.Signal[Updates]
+	// whatsNew: what the last versions brought shows.
+	whatsNew *ui.Signal[bool]
 	// remote is set on a phone, and invited is the link that it was opened with.
 	remote  Remote
 	invited *ui.Signal[string]
@@ -159,7 +161,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false),
 	}
 }
 
@@ -412,26 +414,6 @@ func (m *Model) Find() {
 		m.remember(0)
 	}
 	m.finding.Open.Set(true)
-}
-
-// Glance is the least that says how things are, for the menu bar.
-type Glance struct {
-	Ready, Paused, Trouble bool
-	Asks                   int
-	// Newer is a version of the app that waits for the user, or for the app to
-	// start again.
-	Newer string
-	// Installed: it only has to start.
-	Installed bool
-}
-
-func (m *Model) Glance() Glance {
-	x := m.snap.Get()
-	g := Glance{Ready: m.phase.Get() == ready, Paused: x.Paused, Trouble: m.phase.Get() == failed || x.Fault != desk.NoFault, Asks: len(due(x.Asks))}
-	if u := m.Updates.Get(); u.Ready || !u.Auto || u.Later {
-		g.Newer, g.Installed = u.Found, u.Ready
-	}
-	return g
 }
 
 func (m *Model) covered() int {
