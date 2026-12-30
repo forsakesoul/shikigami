@@ -81,7 +81,7 @@ func (b *bench) state(id string) desk.State { return b.m.chatOf(id).State }
 
 func TestEveryPage(t *testing.T) {
 	for _, scene := range demo.Scenes {
-		for _, page := range []string{pageHome, pageDaily, pageChats, pageSessions, pageMail, pageDouyin, pageFront, pagePeople, pageTodos, pageDates, pageMemory, pageHandover, pageTools, pageSettings} {
+		for _, page := range []string{pageHome, pageAssist, pageDaily, pageChats, pageSessions, pageMail, pageDouyin, pageFront, pagePeople, pageTodos, pageDates, pageMemory, pageHandover, pageTools, pageSettings} {
 			t.Run(string(scene)+"/"+page, func(t *testing.T) {
 				b := open(t, scene, page)
 				if page == pagePeople && scene == demo.Normal {

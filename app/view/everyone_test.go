@@ -18,7 +18,7 @@ import (
 // do not add it to the list.
 func TestEveryPageWithoutLark(t *testing.T) {
 	for _, tag := range words.Tags {
-		for _, page := range []string{pageHome, pageChats, pageSessions, pageMail, pageDaily, pageDouyin, pagePeople, pageTodos, pageDates, pageMemory, pageSettings} {
+		for _, page := range []string{pageHome, pageAssist, pageChats, pageSessions, pageMail, pageDaily, pageDouyin, pagePeople, pageTodos, pageDates, pageMemory, pageSettings} {
 			t.Run(tag+"/"+page, func(t *testing.T) {
 				b := open(t, demo.NoLark, page)
 				b.speak(tag)

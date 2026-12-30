@@ -76,6 +76,10 @@ export async function shutWhy(env: NodeJS.ProcessEnv, app: ChatApp, where: () =>
   return list.length === 0 ? undefined : shutIn(env, app, await where(), lang, list);
 }
 
+/** What the same sessions hear when the user takes that back. Their watches ended with it. */
+export const openNote = (title: string, name: string, chat: string, zh: boolean): string => zh
+  ? "[" + title + "] 用户又打开了「" + name + "」（" + chat + "），刚才那条不算了。还要等那里的回复，就重新登记一次。"
+  : "[" + title + "] The user switched “" + name + "” (" + chat + ") on again: the note before this no longer holds. If you still wait for a reply there, register the watch anew.";
 /** What a session hears that was in a chat when the user switched it off. */
 export const shutNote = (title: string, name: string, chat: string, zh: boolean): string => zh
   ? "[" + title + "] 用户关了「" + name + "」（" + chat + "），别再往那里发，也别换别的工具发。那里的消息不再叫醒你。手上还没办完的，告诉用户。"

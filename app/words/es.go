@@ -69,6 +69,7 @@ var es = Text{
 	Front:     frontEs,
 	Memory:    memoryEs,
 	Net:       netEs,
+	Assist:    assistEs,
 	Round:     roundEs,
 	Board:     boardEs,
 	Dates:     datesEs,

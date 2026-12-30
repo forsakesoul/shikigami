@@ -26,6 +26,8 @@ export type Act =
   | { do: "all" | "unall" | "pause" | "resume" | "close" | "more" | "trial" | "live" }
   /** Switched off means shut (../shut.ts): no answers, and no session gets in, also under "all". */
   | { do: "start" | "hold"; target: Target }
+  /** Takes the last "hold" of this chat back: it goes on as before. */
+  | { do: "unhold"; chat: string }
   /** Not shut any more, and not covered either: sessions may go there again. */
   | { do: "admit"; chat: string }
   /** Stop following it for good. The user stays in the group and the session stays open. */
@@ -228,6 +230,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
     case "leave":
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined || !desk.leaveChat(act.chat, act.owner)) throw Error("Expired");
       return undefined;
+    case "unhold": if (!desk.unshut(act.chat)) throw Error("Changed"); return undefined;
     case "admit": desk.admit(act.chat); return undefined;
     case "pause": {
       const groups = followed(desk);

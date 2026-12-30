@@ -539,6 +539,8 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
+	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo:
+		return d.talk(a)
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {

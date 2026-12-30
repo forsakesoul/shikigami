@@ -71,6 +71,7 @@ var verbs = map[string]bool{
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"de-pick": true, "de-say": true, "de-drop": true,
+	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true,
 }
 
 // shift is a step of moving on-call between Macs of the user, written anew, or
@@ -160,7 +161,7 @@ func sift(line []byte) (on, answer []byte) {
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
 		switch m.Act.Do { // the only ones with words of the user
-		case "reply", "de-pick", "de-say", "wt-send":
+		case "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act
