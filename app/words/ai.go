@@ -10,6 +10,19 @@ type AI struct {
 	None, NoneSub, Again          string
 	Model, Use                    string
 	Setting, SettingSub, Changed  string
+	// Lacks says what keeps one from being used and what to do, by its Why.
+	Lacks map[string]string
+	// HowTo leads there from where it failed.
+	HowTo string
+}
+
+// Lack says why an AI is not ready, and what helps.
+func (x AI) Lack(why, name, key string) string {
+	s, ok := x.Lacks[why]
+	if !ok {
+		s = x.Lacks["signin"]
+	}
+	return strings.ReplaceAll(Named(s, name), "{KEY}", key)
 }
 
 // Named puts the name of the AI where a text speaks of it. Without a name it
@@ -27,6 +40,12 @@ var aiZh = AI{
 	None: "没找到能用的 AI", NoneSub: "装好并登录 Claude Code、Codex、OpenCode、Pi 中的任何一个，或者打开 Ollama、LM Studio、magpie，再点「重新找」。", Again: "重新找",
 	Model: "模型", Use: "用它学习",
 	Setting: "用哪个 AI", SettingSub: "学习、拟回复、看邮件和认日程都用它", Changed: "已经换好",
+	Lacks: map[string]string{
+		"signin":   "{AI} 装了，还没登录。登录后点「重新找」。",
+		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「重新找」。",
+		"keychain": "{AI} 的登录存在钥匙串里，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
+	},
+	HowTo: "去设置",
 }
 
 var aiEn = AI{
@@ -35,6 +54,12 @@ var aiEn = AI{
 	None: "No AI found to use", NoneSub: "Install and sign in to any of Claude Code, Codex, OpenCode and Pi, or open Ollama, LM Studio or magpie. Then look again.", Again: "Look again",
 	Model: "Model", Use: "Learn with it",
 	Setting: "Which AI", SettingSub: "It learns, drafts replies, goes through mail and finds dates", Changed: "Changed",
+	Lacks: map[string]string{
+		"signin":   "{AI} is installed and not signed in. Sign in, then look again.",
+		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then look again.",
+		"keychain": "The sign-in of {AI} is in the keychain, where Shikigami cannot use it. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
+	},
+	HowTo: "Go to Settings",
 }
 
 var aiJa = AI{
@@ -43,6 +68,12 @@ var aiJa = AI{
 	None: "使える AI が見つかりません", NoneSub: "Claude Code、Codex、OpenCode、Pi のどれかを入れてログインするか、Ollama、LM Studio、magpie を開いてから、もう一度探してください。", Again: "もう一度探す",
 	Model: "モデル", Use: "これで学ぶ",
 	Setting: "使う AI", SettingSub: "学習、返信の下書き、メールの確認、予定の検出に使います", Changed: "切り替えました",
+	Lacks: map[string]string{
+		"signin":   "{AI} は入っていますが、ログインしていません。ログインしてから、もう一度探してください。",
+		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから、もう一度探してください。",
+		"keychain": "{AI} のログインはキーチェーンにあり、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
+	},
+	HowTo: "設定を開く",
 }
 
 var aiEs = AI{
@@ -51,4 +82,10 @@ var aiEs = AI{
 	None: "No se encontró ninguna IA", NoneSub: "Instala Claude Code, Codex, OpenCode o Pi e inicia sesión, o abre Ollama, LM Studio o magpie. Después busca otra vez.", Again: "Buscar otra vez",
 	Model: "Modelo", Use: "Aprender con ella",
 	Setting: "Qué IA usar", SettingSub: "Aprende, redacta respuestas, revisa el correo y detecta fechas", Changed: "Cambiada",
+	Lacks: map[string]string{
+		"signin":   "{AI} está instalada, sin sesión iniciada. Inicia sesión y busca otra vez.",
+		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y busca otra vez.",
+		"keychain": "La sesión de {AI} está en el llavero y Shikigami no puede usarla. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
+	},
+	HowTo: "Ir a Ajustes",
 }

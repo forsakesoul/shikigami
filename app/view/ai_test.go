@@ -35,6 +35,47 @@ func TestChooseAI(t *testing.T) {
 	}
 }
 
+// What keeps the AI in use from working is said with what helps, in all
+// languages, and the variable is named.
+func TestLackingAI(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T.AI
+	is := func(x desk.FoundAI) {
+		b.alter(func(s *desk.Snapshot) {
+			s.AI = &desk.AI{On: x.ID, Name: x.Name, Chosen: true, Found: []desk.FoundAI{x}}
+		})
+		b.settle()
+	}
+	is(desk.FoundAI{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"})
+	b.has(w.Lack("key", "Codex", "RELAY_KEY"), w.Again)
+	if b.tt.HasText(b.m.T.Extras.SignIn("Codex")) {
+		t.Error("offers to sign in")
+	}
+	is(desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
+	b.has(w.Lack("keychain", "Codex", ""), b.m.T.Extras.SignIn("Codex"))
+	// None is in use yet, since the only one here is not ready.
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{Found: []desk.FoundAI{{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"}}}
+	})
+	b.settle()
+	b.has(w.Lack("key", "Codex", "RELAY_KEY"))
+	is(desk.FoundAI{ID: "codex", Name: "Codex", Ready: true})
+	if b.tt.HasText(b.m.T.Extras.SignIn("Codex")) {
+		t.Error("offers to sign in")
+	}
+	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
+		w := words.For(lang).AI
+		for _, why := range []string{"signin", "key", "keychain", ""} {
+			if x := w.Lack(why, "Codex", "RELAY_KEY"); x == "" || strings.Contains(x, "{") || strings.Contains(x, "RELAY_KEY") != (why == "key") {
+				t.Errorf("%s %s: %q", lang, why, x)
+			}
+		}
+		if w.HowTo == "" {
+			t.Error(lang)
+		}
+	}
+}
+
 // WeChat has no question of its own: the choice comes first, once.
 func TestChooseAIForWeChat(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
@@ -105,6 +146,16 @@ func TestAIShots(t *testing.T) {
 		{"ai-wechat", "zh-Hans", pagePeople, true, func(b *bench) { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: "x", Text: "on"}) }},
 		{"ai-es", "es", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
 		{"ai-settings", "zh-Hans", pageSettings, false, func(b *bench) {}},
+		{"ai-no-key", "zh-Hans", pageSettings, false, func(b *bench) {
+			b.alter(func(s *desk.Snapshot) {
+				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"})
+			})
+		}},
+		{"ai-keychain-es", "es", pageSettings, false, func(b *bench) {
+			b.alter(func(s *desk.Snapshot) {
+				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
+			})
+		}},
 	} {
 		b := open(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
@@ -118,7 +169,7 @@ func TestAIShots(t *testing.T) {
 			b.click("Ollama")
 		}
 		if x.page == pageSettings {
-			b.tt = ui.NewTester(b.m.Main, 1080, 2000)
+			b.tt = ui.NewTester(b.m.Main, 1080, 2900)
 		}
 		b.tt.Advance(time.Second)
 		f, err := os.Create(filepath.Join(dir, x.name+".png"))

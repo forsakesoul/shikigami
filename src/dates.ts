@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Asker, Refusal } from "./confined.ts";
+import { answers, type Asker, type Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { isApproved } from "./mark.ts";
 import { secretive } from "./secretive.ts";
@@ -521,8 +521,11 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
       const why = answer.ok ? "failed" as const : answer.why;
       if (why === "stopped") return;
       // Tried again later, but not for ever: a message that breaks the answer must not hold up the rest.
-      const skip = (why === "failed" || why === "slow") && (state.read[source.name]?.failed ?? 0) >= 2;
-      mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (why === "failed" || why === "slow") x.read[source.name]!.failed = failed + 1; });
+      // It is the message only if the AI answers something else.
+      const well = why === "failed" || why === "slow" ? await answers(d.ask, signal) : undefined;
+      if (signal.aborted) return;
+      const skip = well?.ok === true && (state.read[source.name]?.failed ?? 0) >= 2, said = well?.ok === false && well.why !== "stopped" ? well.why : why;
+      mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why: said, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (well?.ok) x.read[source.name]!.failed = failed + 1; });
       return;
     }
     const ids = known.map((p) => p.id);

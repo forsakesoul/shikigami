@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import type { RunTrouble } from "./run-trouble.ts";
+import { forgetShell, withShell } from "./shell-env.ts";
 
 /** In the order they are taken when the user has not chosen: programs with an account, then what runs on this Mac, then magpie, where any model may cost. */
 export const AIS = ["codex", "claude", "opencode", "pi", "ollama", "lmstudio", "magpie"] as const;
@@ -18,7 +20,8 @@ export const SERVED: Partial<Record<AiId, { at: string; list: string; ask: strin
 };
 export interface Ai { id: AiId; /** Only for those that are served. */ model?: string }
 export interface Choice extends Ai { /** first: taken because it was there. */ by: "user" | "first" }
-export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[] }
+export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[]; /** Why it is not ready. keychain: its login is where only the program itself gets at it. */ why?: Lack; /** The variable with the key that is not there. */ lacks?: string }
+export type Lack = Extract<RunTrouble, "key" | "signin"> | "keychain";
 type Env = NodeJS.ProcessEnv;
 
 const homeOf = (env: Env) => env.HOME || homedir();
@@ -43,10 +46,49 @@ const filled = (file: string): boolean => { try { const x = JSON.parse(read(file
 /** Where OpenCode keeps the user's settings. */
 export const opencodeSettings = (env: Env): string[] => ["config.json", "opencode.json", "opencode.jsonc"].map((f) => join(env.XDG_CONFIG_HOME || join(homeOf(env), ".config"), "opencode", f));
 
-/** Is it signed in? Without one of its own keys being read further than to see that it is there. */
-function signedIn(id: AiId, bin: string, env: Env): boolean {
+export const codexHome = (env: Env): string => env.CODEX_HOME || join(homeOf(env), ".codex");
+/** Codex signed in for Shikigami alone, where its usual login is out of reach (confined.ts). */
+export const ownCodexLogin = (env: Env): string => join(placeOf(env), "codex", "auth.json");
+/** The settings that hold, with those of the profile in use. */
+export function codexSettings(text: string): Record<string, any> {
+  const all = Bun.TOML.parse(text) as Record<string, any>;
+  return { ...all, ...(typeof all.profile === "string" ? all.profiles?.[all.profile] : undefined) };
+}
+/** How the user's Codex reaches its model: by a provider of their own, and with whose key. */
+function codexWay(env: Env): { own: boolean; login: boolean; key?: string; names: string[] } {
+  let c: Record<string, any> = {};
+  try { c = codexSettings(read(join(codexHome(env), "config.toml"))); } catch { /* Codex says so itself */ }
+  const id = c.model_provider, p = typeof id === "string" ? c.model_providers?.[id] : undefined, key = typeof p?.env_key === "string" && p.env_key !== "" ? p.env_key as string : undefined;
+  const more = p?.env_http_headers !== null && typeof p?.env_http_headers === "object" ? Object.values(p.env_http_headers).filter((x): x is string => typeof x === "string") : [];
+  return { own: typeof id === "string" && id !== "openai", login: p?.requires_openai_auth === true, ...(key ? { key } : {}), names: [...(key ? [key] : []), ...more] };
+}
+/** The variables that the user's settings of an AI name for a key. */
+export function namedIn(id: AiId, env: Env): string[] {
+  if (id === "codex") return codexWay(env).names;
+  if (id === "opencode") return opencodeSettings(env).flatMap((f) => [...read(f).matchAll(/\{env:([A-Za-z_]\w*)\}/g)].map((m) => m[1]!));
+  // Pi takes the name of a variable where a key can stand. A key itself must not be taken for one.
+  if (id === "pi") return [...read(join(env.PI_CODING_AGENT_DIR || join(homeOf(env), ".pi", "agent"), "models.json")).matchAll(/"\$?\{?([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:KEY|TOKEN|SECRET|AUTH))\}?"/g)].map((m) => m[1]!);
+  return [];
+}
+/** What this AI is started with: the environment, and what the user sets only in their shell. */
+export const envFor = (id: AiId, env: Env): Env => (SERVED[id] ? env : withShell(env, namedIn(id, env)));
+/** The key that Codex is told to take from a variable that is not there. */
+export function lacksKey(id: AiId, env: Env): string | undefined {
+  const key = id === "codex" ? codexWay(env).key : undefined;
+  return key !== undefined && !env[key] ? key : undefined;
+}
+
+/** What keeps it from being used, if anything. Without one of its own keys being read further than to see that it is there. */
+function lackOf(id: AiId, bin: string, env: Env): { why: Lack; lacks?: string } | undefined {
+  if (id !== "codex") return signedIn(id, bin, env) ? undefined : { why: "signin" };
+  const way = codexWay(env), key = lacksKey(id, env);
+  if (key !== undefined) return { why: "key", lacks: key };
+  if ((way.own && !way.login) || env.CODEX_API_KEY || env.CODEX_ACCESS_TOKEN || filled(join(codexHome(env), "auth.json")) || filled(ownCodexLogin(env))) return undefined;
+  // Signed in, and no file of it: it is in the keychain.
+  return { why: spawnSync(bin, ["login", "status"], { env, timeout: 10_000, stdio: "ignore" }).status === 0 ? "keychain" : "signin" };
+}
+function signedIn(id: Exclude<AiId, "codex">, bin: string, env: Env): boolean {
   const home = homeOf(env);
-  if (id === "codex") return !!env.CODEX_API_KEY || !!env.CODEX_ACCESS_TOKEN || filled(join(env.CODEX_HOME || join(home, ".codex"), "auth.json")) || /^\s*model_provider\s*=/m.test(read(join(env.CODEX_HOME || join(home, ".codex"), "config.toml")));
   if (id === "claude") {
     const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] });
     try { return JSON.parse(r.stdout).loggedIn === true; } catch { return false; }
@@ -68,13 +110,15 @@ function served(id: AiId): string[] | undefined {
 }
 export type Look = (env: Env) => FoundAi[];
 /** What is on this computer, in the order of AIS. Takes a moment. */
-export const findAis: Look = (env) => AIS.flatMap((id): FoundAi[] => {
+export const findAis: Look = (env) => { forgetShell(); return AIS.flatMap((id): FoundAi[] => {
   // It shares its login by a symbolic link (confined.ts), which Windows allows only in developer mode. Not tried there yet.
   if (id === "codex" && process.platform === "win32") return [];
   if (SERVED[id]) { const models = served(id); return models ? [{ id, name: AI_NAME[id], ready: models.length > 0, models }] : []; }
   const bin = programOf(id, env);
-  return bin === null ? [] : [{ id, name: AI_NAME[id], ready: signedIn(id, bin, env) }];
-});
+  if (bin === null) return [];
+  const lack = lackOf(id, bin, envFor(id, env));
+  return [{ id, name: AI_NAME[id], ready: lack === undefined, ...lack }];
+}); };
 
 const file = (env: Env) => join(placeOf(env), "ai.json");
 export function choiceOf(env: Env): Choice | undefined {

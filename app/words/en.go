@@ -162,7 +162,7 @@ var en = Text{
 	YoursUntil:    func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
 	OnHoldWaiting: func(n int) string { return fmt.Sprintf("paused, %d unanswered", n) },
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "Your {AI} allowance is used up, nothing was written", desk.ReasonModel: "{AI} cannot use its current model, nothing was written", desk.ReasonSignIn: "{AI} is not signed in, nothing was written", desk.ReasonStart: "{AI} does not start, nothing was written", desk.ReasonOld: "{AI} is too old to run confined, upgrade it first",
+		desk.ReasonQuota: "Your {AI} allowance is used up, nothing was written", desk.ReasonModel: "{AI} cannot use its current model, nothing was written", desk.ReasonKey: "{AI} has no key, nothing was written. The settings say which one is missing", desk.ReasonNet: "{AI} cannot reach its server, nothing was written. Check the network and the proxy", desk.ReasonSignIn: "{AI} is not signed in, nothing was written", desk.ReasonStart: "{AI} does not start, nothing was written", desk.ReasonOld: "{AI} is too old to run confined, upgrade it first",
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
 		desk.ReasonUnsure: "Not sure the reply arrived", desk.ReasonOffline: "Its session is closed",
 		desk.ReasonGap: "Too many messages at once to read them all", desk.ReasonRun: "No draft came back", desk.ReasonSender: "Not sure who wrote it",

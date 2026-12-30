@@ -7,6 +7,7 @@ import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-cont
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { again, background, facts, forget, judge, know, knows, knowStatus, learn, learning, start, stop, type Fact, type Reader } from "../src/platforms/lark/know.ts";
+import { TRIAL } from "../src/confined.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -180,6 +181,49 @@ test("the run says itself what is wrong", async () => {
   again(desk);
   await round(T0 + HOUR + 60_000);
   expect(knowStatus(desk).trouble).toBe("old");
+});
+test("a failure without a reason: something harmless is asked before a chat counts as read", async () => {
+  const well = desk.agent, asked: string[] = [];
+  let fine = false;
+  /** This chat always fails; the harmless question does only while the AI is out of order. */
+  desk.agent = (...a) => {
+    if (a[0] === "spawn") { asked.push(a.at(-1)!); return { id: a[a.indexOf("--run-id") + 1] }; }
+    return a[0] === "result" ? (fine && asked.at(-1) === TRIAL ? { id: a[1], state: "ended", code: 0, reply: '{"ok":true}' } : { id: a[1], state: "failed", code: 1, reply: "", trouble: "failed" }) : {};
+  };
+  start(desk);
+  await round(T0 + HOUR);
+  await learn(desk, reader, T0 + HOUR);
+  expect(asked.at(-1)).toBe(TRIAL);
+  expect(knowStatus(desk).trouble).toBe("failed");
+  expect(desk.get<number>("learned:oc_a")).toBeUndefined();
+  fine = true;
+  again(desk);
+  await round(T0 + 2 * HOUR);
+  await learn(desk, reader, T0 + 2 * HOUR);
+  expect(knowStatus(desk).trouble).toBeUndefined();
+  expect(desk.get<number>("learned:oc_a")).toBeGreaterThan(0); // it is the chat: not again and again
+  desk.agent = well;
+});
+test("chats that an older version took for read although the AI had failed are read again, once", async () => {
+  start(desk);
+  desk.set("learned:oc_a", T0 + HOUR); // failed, and marked all the same
+  await round(T0 + HOUR);
+  await round(T0 + HOUR + 60_000);
+  expect(prompts).toHaveLength(1);
+  expect(only()).toMatchObject({ who: KARL });
+  expect(desk.get<number>("reread")).toBe(T0 + HOUR);
+});
+test("chats that an older version took for read are read once more, only where nothing was ever learned", async () => {
+  start(desk);
+  desk.set("learned:oc_a", T0 + HOUR);
+  await round(T0 + HOUR);
+  expect(only()).toMatchObject({ who: KARL });
+  const had = prompts.length;
+  desk.set("reread", 0); // as if the update came now
+  desk.set("learned:oc_a", T0 + HOUR);
+  await round(T0 + 2 * HOUR);
+  expect(desk.get<number>("learned:oc_a")).toBe(T0 + HOUR);
+  expect(prompts).toHaveLength(had);
 });
 test("Codex does not start: said, and tried again after an hour", async () => {
   const well = desk.agent;
