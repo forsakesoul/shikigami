@@ -17,6 +17,10 @@ type AI struct {
 	// Small has a smaller model sort and find.
 	Small    string
 	SmallSub func(model string) string
+	// Sort is whom a message goes to where no rule says it; Sorts are its
+	// choices: given to that session, only said, not asked.
+	Sort, SortSub string
+	Sorts         [3]string
 }
 
 // Lack says why an AI is not ready, and what helps.
@@ -52,6 +56,8 @@ var aiZh = AI{
 	Small: "整理的活用小模型", SmallSub: func(m string) string {
 		return "日报、认日程和看邮件用 " + m + "，省额度，偶尔会把「等对方回」记成「还在做」。替你回聊天的模型不变"
 	},
+	Sort: "消息交给哪个会话", SortSub: "飞书私聊里，规则定不了的消息让 AI 看是哪个会话的事。私人聊天不会交给工作会话",
+	Sorts: [3]string{"自动送", "只提示", "关"},
 }
 
 var aiEn = AI{
@@ -69,6 +75,8 @@ var aiEn = AI{
 	Small: "Small model for sorting", SmallSub: func(m string) string {
 		return "The daily report, dates and mail use " + m + ". It saves allowance, and now and then notes “waiting for them” as “still going on”. Chat replies keep your model"
 	},
+	Sort: "Whose message it is", SortSub: "Where no rule says which session a direct Lark message is for, the AI does. Private chats never go to a work session",
+	Sorts: [3]string{"Hand over", "Only say", "Off"},
 }
 
 var aiJa = AI{
@@ -86,6 +94,8 @@ var aiJa = AI{
 	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
 		return "日報、予定の検出、メールの確認に " + m + " を使います。利用枠を節約できますが、「相手の返事待ち」を「進行中」とすることがあります。チャットの返信のモデルは変わりません"
 	},
+	Sort: "メッセージの担当", SortSub: "Lark の個人チャットでルールでは決まらないとき、どのセッションの件か AI が判断します。私的なチャットは仕事のセッションに渡しません",
+	Sorts: [3]string{"自動で渡す", "知らせる", "オフ"},
 }
 
 var aiEs = AI{
@@ -103,4 +113,6 @@ var aiEs = AI{
 	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {
 		return "El informe diario, las fechas y el correo usan " + m + ". Ahorra cuota; a veces anota «a la espera de respuesta» como «en curso». Las respuestas de chat siguen con tu modelo"
 	},
+	Sort: "De quién es el mensaje", SortSub: "Si ninguna regla dice a qué sesión toca un mensaje directo de Lark, lo decide la IA. Los chats privados nunca van a una sesión de trabajo",
+	Sorts: [3]string{"Entregar", "Avisar", "No"},
 }

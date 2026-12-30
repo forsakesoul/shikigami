@@ -11,6 +11,7 @@ shikigami lark reply -- --message-id om_xxx --text "…" [--reply-in-thread]    
 shikigami lark watch om_xxx            # watch a message that was already sent with lark-cli
 shikigami lark handoff ou_xxx --to claude-1a2b3c4d   # give a whole direct chat to another session
 shikigami lark pass om_xxx --to claude-1a2b3c4d --note "…"   # give one message to another session
+shikigami lark sorted                                        # how often a model was asked whose a message is, and whether it held
 shikigami lark recall om_xxx           # take back a message a session sent, when the user says so
 shikigami lark list [om_xxx|oc_xxx|address]   # who waits for what: everything, or one message, chat or session
 shikigami lark status                  # how much is watched, and what is wrong
@@ -108,6 +109,23 @@ Several sessions may write in the same chat. An answer goes to one of them, in t
    typed.
 4. **The session that follows the chat**, for everything else. If it answers something you typed, the wake says so and names up to three sessions it could be for, each with what it works on, and the `lark pass` command for the first. When another running session wrote there in the last 24 hours, the wake
    adds one line with its address and says to check whose the message is before answering.
+
+In a direct chat a small model is asked before the fourth step when more than one session is possible: the message answers
+something you typed and the third step found nobody, or it quotes nothing and another session wrote there within a day.
+
+- It sees the message, up to five lines before it, and of up to eight sessions their name, folder and what they work on now, never
+  a transcript. A message that holds a password or code, or a word for one, is not sent to it.
+- It names one session, none, or says that it cannot tell. The session it names is woken, with the reason, the address of the one that
+  follows the chat and the `lark pass` command. What comes next goes there too, as after `lark pass`. In every other case the fourth step applies.
+- The message waits 8 seconds at most. An answer that comes later is one more line to the session that got the message, unless it
+  has answered or passed it on.
+- A private chat, one with somebody you moved out of work, is only for sessions that follow it or wrote there. That holds for the third step as well.
+- A session that passes on what it was given this way is not named again in that chat for a day, until it writes there itself.
+- **Whose message it is** in the settings of the app, or `shikigami lark sorted auto|hint|off`, says what becomes of the answer: the message goes
+  there, its session is only told, or nothing is asked. As long as you have not chosen, only what GPT-6.1 Terra or Haiku finds is
+  handed over (see [the small model](oncall.md)); with any other model it is only said, as those were not tried out.
+- `shikigami lark sorted` counts what was asked in the last seven days and whether it held. `state.json` keeps for that the message ID, the chat
+  ID, the addresses, the time and the outcome, no text and no reason.
 
 A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.

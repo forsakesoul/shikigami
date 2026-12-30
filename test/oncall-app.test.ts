@@ -731,6 +731,14 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
     expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
     expect(ai().saves).toBeTrue();
+    // Whose a message is: nothing is set at first, and then it goes by whether a small model is asked.
+    expect(ai().sort).toBe("auto");
+    await act("ai-small", { text: "off" });
+    expect(ai().sort).toBe("hint");
+    expect(await act("ai-sort", { text: "maybe" })).toMatchObject({ error: "unknown" });
+    for (const to of ["off", "auto", "hint"]) { expect(await act("ai-sort", { text: to })).toEqual({ id: 1, ok: {} }); expect(ai().sort).toBe(to); }
+    await act("ai-small", { text: "on" });
+    expect(ai().sort).toBe("hint");
     may = false;
     expect(await act("ai-small", { text: "off" })).toMatchObject({ error: "readonly" });
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });

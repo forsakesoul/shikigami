@@ -66,6 +66,11 @@ const COMMANDS: Record<string, Command> = {
     about: ["Gives one message to another session. Only that session may answer it; the chat stays where it was.", "把一条消息转给另一个会话，只有它能回这条，聊天归谁不变。", "メッセージ 1 件を別のセッションに渡します。返信できるのはそのセッションだけで、チャットの担当は変わりません。", "Pasa un mensaje a otra sesión. Solo ella puede responderlo; el chat sigue donde estaba."],
     flags: { "--to": ["a session that is running", "转给一个正在运行的会话", "動作中のセッション", "una sesión en marcha"], "--note": ["why it goes there", "为什么转给它", "渡す理由", "por qué se le pasa"] },
   },
+  sorted: {
+    forms: ["sorted [auto|hint|off|default] [--json]"],
+    about: ["How often a model was asked whose a message is, and whether it was right. With a word it sets what becomes of the answer: auto gives the message to that session, hint only says so. Set it only when the user asked for it.", "看模型判断消息归谁问了多少次、准不准。带一个词就是改设置：auto 自动送给那个会话，hint 只提示。用户说了要改才改。", "メッセージの担当をモデルに確認した回数と、当たっていたかを表示します。語を付けると設定を変えます。auto はそのセッションに渡し、hint は知らせるだけです。変更はユーザーが頼んだときだけ。", "Cuántas veces se preguntó a un modelo de quién es un mensaje y si acertó. Con una palabra se ajusta: auto entrega el mensaje a esa sesión, hint solo avisa. Cámbialo solo si el usuario lo pidió."],
+    flags: { "--json": JSON_ },
+  },
   recall: {
     forms: ["recall <om_id>"],
     about: ["Takes back a message that a session sent from this computer, and stops watching it. Only when the user asked for it.", "撤回会话从这台电脑代发的一条消息，并停止等它的回复。用户说了要撤回才能用。", "このコンピューターからセッションが代わりに送ったメッセージを取り消し、返信待ちもやめます。ユーザーが頼んだときだけ使えます。", "Retira un mensaje que una sesión envió desde este equipo y deja de esperar respuesta. Solo si el usuario lo pidió."],

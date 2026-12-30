@@ -13,7 +13,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
-import { appNamed, appOf, APPS, circleOf, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
+import { appNamed, appOf, APPS, circleOf, HOME, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
@@ -804,6 +804,15 @@ export function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: T
       return use((db.query("select v from local where k glob 'fact:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact), traitsIn(db), db);
     } finally { db.close(); }
   } catch { return null; }
+}
+/** Whether a chat with somebody is the user's work: by its app, unless they moved the person. Not when that cannot be read. */
+export function atWork(env: NodeJS.ProcessEnv, app: AppName, peer: string | undefined): boolean {
+  if (peer === undefined) return false;
+  if (!existsSync(deskPath(env))) return HOME[app] === "work";
+  return outside(env, (_facts, _traits, db) => {
+    const row = db.query("select v from local where k='circles'").get() as { v: string } | null, k = keyOf(app, peer);
+    return ((row ? JSON.parse(row.v) as Record<string, string> | null : null)?.[k] ?? HOME[appOf(k)]) === "work";
+  }) === true;
 }
 const changed = (line: string | undefined, name: string, lang: Locale): string => ({
   zh: line === undefined ? name + "：之前告诉你的资料已经去掉，别再用。" : "资料变了，以这条为准：" + line,

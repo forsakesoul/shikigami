@@ -298,4 +298,19 @@ func (m *Model) aiSetting() {
 		})
 		line()
 	})
+	// So far only for the sessions in direct chats of Lark.
+	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.On != "" && x.Sort != "" && !m.noLark() }, func() {
+		setting(t.Sort, func() string { return t.SortSub }, func() {
+			m.options(t.Sort, func() int {
+				if x := m.snap.Get().AI; x != nil {
+					return max(slices.Index(sortLevels, x.Sort), 0)
+				}
+				return 0
+			}, func(i int) { m.Do(desk.Action{Do: desk.SortBy, Text: sortLevels[i]}) }, t.Sorts[:]...)
+		})
+		line()
+	})
 }
+
+// sortLevels are the values of desk.AI.Sort, in the order of the choices.
+var sortLevels = []string{"auto", "hint", "off"}
