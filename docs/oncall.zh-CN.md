@@ -41,7 +41,7 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 
 Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟，还会卸掉当初随别的包装进来、现在没有包在用的那些。这是 Homebrew 自己的规矩，对你所有的包都一样。这次不想清理，就在命令前面加上 `HOMEBREW_NO_INSTALL_CLEANUP=1`。式神自己更新时不会触发清理。
 
-- **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本。App 自己更新。
+- **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本，想马上换就运行 `shikigami upgrade`。App 自己更新。
 - **从安装脚本换过来。** 运行 `shikigami upgrade --brew`，或在 App 设置的「更新」里点「换过去」。先装好 Homebrew 那份并确认能运行，再把 `~/.local/bin/shikigami` 换成指向它的链接，登录项和 hook 都不用改，值班重启一次。设置和接管范围不变。哪一步失败了，原来的程序都照常运行。不换也没关系。
 - **两份都在时。** 值班用登录项里写的那份，App 也用它，两份各自更新。式神会提醒一次。
 - **卸载。** 先运行 `shikigami oncall uninstall`，再运行 `brew uninstall --cask shikigami-app` 和 `brew uninstall --formula shikigami`。忘了第一步，值班会在十分钟后发现，告诉你一声，再删掉登录项和 hook。要是这段时间电脑一直关着，`~/Library/LaunchAgents` 里会留下一个不起作用的登录项，可以手动删。聊天、记录和设置都留在 `~/.shikigami` 和 `~/.ocs/lark`，加了 `--zap` 也不删，它只清 App 自己存的东西。重新装好后运行 `shikigami oncall prepare` 就能接着用。

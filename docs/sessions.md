@@ -70,6 +70,7 @@ What is put away is in `~/.ocs/lark/put-away.json`; `put-away.log` beside it has
 ## What is read and kept
 
 - The transcripts of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) are read and never changed or deleted.
+- On a Mac, directories in Documents, Desktop and Downloads are not looked at for the list, as macOS would ask you about it. Sessions there are grouped by the name of their directory, so subdirectories and worktrees of one repository can stand apart, and a directory that is gone is only noticed when you open the session.
 - To search quickly, what you and the agent wrote is copied to `~/.shikigami/sessions.sqlite`, which only your user can read. The output of tools is not copied. When a transcript is deleted, its copy goes at the next look.
 - Nothing is sent anywhere, and nothing of it is logged.
 - The first look reads all transcripts in the background: about a minute for 15 GB. After that only what was added is read. Delete the database at any time to start again. Pins and the options of sessions that are closed are lost with it.

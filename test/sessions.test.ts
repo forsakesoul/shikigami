@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { appendFileSync, chmodSync, mkdirSync, utimesSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { History, projectOf, type Roots } from "../src/sessions/history.ts";
+import { asksFirst, History, projectOf, type Roots } from "../src/sessions/history.ts";
 import { knowers, lastTyped, terms } from "../src/sessions/near.ts";
 import { running, Sessions, Trouble, type Deps } from "../src/sessions/index.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -208,6 +208,16 @@ test("a worktree belongs to its repository, also once it is gone", () => {
   mkdirSync(join(app, ".git")); mkdirSync(join(tree, "src"), { recursive: true });
   writeFileSync(join(tree, ".git"), "gitdir: " + app + "/.git/worktrees/app-login\n");
   expect([projectOf(join(tree, "src")).dir, projectOf(join(app, ".claude", "worktrees", "x", "src")).dir, projectOf(app + "-old-look").dir, projectOf(join(root, "nowhere")).name]).toEqual([app, app, app, "nowhere"]);
+});
+
+test("where macOS would ask the user, a project goes by its path and nothing is looked at", () => {
+  const docs = "/Users/ann/Documents";
+  expect([docs, docs + "/shop", docs.toLowerCase() + "/shop", "/Users/ann/Desktop/x", "/Users/ann/Downloads/x"].map((d) => asksFirst(d, "/Users/ann", true))).toEqual([true, true, true, true, true]);
+  expect([docs + "-old/shop", "/Users/ann/code/Documents/shop", "/Users/bob/Documents/shop"].map((d) => asksFirst(d, "/Users/ann", true))).toEqual([false, false, false]);
+  expect(asksFirst(docs + "/shop", "/Users/ann", false)).toBeFalse();
+  // There is a repository above, and looking would have found it.
+  mkdirSync(join(app, ".git")); mkdirSync(join(app, "src"), { recursive: true });
+  expect([projectOf(join(app, "src"), true).dir, projectOf(join(app, ".claude", "worktrees", "x", "lib"), true).dir]).toEqual([join(app, "src"), app]);
 });
 
 test("what runs is told from the process, not from a note it left behind", () => {

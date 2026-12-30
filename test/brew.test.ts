@@ -1,4 +1,5 @@
 // Shikigami from Homebrew. Homebrew, its folders, git and the programs are made up; no real one is asked or changed.
+import { Database } from "bun:sqlite";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -68,6 +69,60 @@ test("an update goes through Homebrew, for this package alone, and the services 
   expect(version(join(prefix, "bin", "shikigami"))).toBe("shikigami 0.4.0");
   expect(calls()).toEqual(["0.4.0 lark _refresh"]);
   expect(brews().filter((l) => /^(upgrade|install|cleanup|update)/.test(l))).toEqual(["upgrade --formula leeguooooo/tap/shikigami", "cleanup leeguooooo/tap/shikigami"]);
+});
+
+/** Homebrew that takes the link away and then does not get on. */
+const cut = (then: string, link = "exit 1") => {
+  pour("0.3.0"); tap("0.4.0");
+  const brew = join(prefix, "bin", "brew");
+  writeFileSync(brew, readFileSync(brew, "utf8").replace('case "$1" in', 'case "$1" in upgrade) rm -f "' + prefix + '/bin/shikigami"; mkdir -p "' + prefix + '/Cellar/shikigami/0.4.0"; ' + then + " ;; link) " + link + " ;;"));
+};
+const gone = (pid: string) => { try { process.kill(Number(pid), 0); return false; } catch { return true; } };
+const link = () => join(prefix, "bin", "shikigami");
+test("an upgrade that breaks off leaves the command: Homebrew links it again, or it is put back as Homebrew does", async () => {
+  const go = () => cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0") });
+  cut("exit 1", 'ln -s ../Cellar/shikigami/0.3.0/bin/shikigami "' + prefix + '/bin/shikigami"');
+  expect(await go()).toBe(2);
+  expect([version(link()), said.at(-1)]).toEqual(["shikigami 0.3.0", "shikigami: Homebrew could not install 0.4.0; the installed version still works"]);
+  expect(existsSync(join(prefix, "var"))).toBeFalse();
+  cut("exit 1");
+  expect(await go()).toBe(2);
+  expect(version(link())).toBe("shikigami 0.3.0");
+  expect([readlinkSync(link()), readlinkSync(join(prefix, "var", "homebrew", "linked", "shikigami"))]).toEqual(["../Cellar/shikigami/0.3.0/bin/shikigami", "../../../Cellar/shikigami/0.3.0"]);
+  // Broken off before, and nobody put it back.
+  rmSync(link()); cut("exit 1"); rmSync(link());
+  expect(await go()).toBe(2);
+  expect(version(link())).toBe("shikigami 0.3.0");
+  expect(calls()).toEqual([]);
+});
+for (const how_ of ["takes too long", "is told to stop"]) test("an upgrade that " + how_ + " is ended with all it started, and the command is there", async () => {
+  // One child that does not listen, with a child of its own.
+  cut('/bin/sh -c \'trap "" TERM; echo $$ > "' + home + '/child"; sleep 300 & echo $! > "' + home + '/grandchild"; while :; do sleep 1; done\' & echo $! > /dev/null; wait');
+  const listen = process.listenerCount("SIGTERM"), run = cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0"), patience: how_ === "takes too long" ? 1500 : 60_000 });
+  if (how_ === "is told to stop") { while (!existsSync(join(home, "grandchild"))) await Bun.sleep(50); process.emit("SIGTERM"); }
+  expect(await run).toBe(2);
+  expect(version(link())).toBe("shikigami 0.3.0");
+  for (const f of ["child", "grandchild"]) expect(gone(readFileSync(join(home, f), "utf8").trim())).toBeTrue();
+  expect(process.listenerCount("SIGTERM")).toBe(listen);
+}, 30_000);
+test("upgraded with Homebrew by hand: asked to upgrade, on-call that runs since before moves on, and only then", async () => {
+  pour("0.4.0"); tap("0.4.0");
+  const go = () => cmdUpgrade("0.4.0", { check: false, json: false }, { ...how(), execPath: keg("0.4.0") });
+  expect(await go()).toBe(0);
+  expect(calls()).toEqual([]); // no on-call
+  mkdirSync(join(home, ".shikigami", "oncall"), { recursive: true });
+  const db = new Database(join(home, ".shikigami", "oncall", "desk.sqlite"));
+  db.exec("create table local(k text primary key, v text)");
+  const began = (at: number) => db.query("insert or replace into local values('started',?)").run(JSON.stringify(at));
+  began(Date.now() + 60_000);
+  expect(await go()).toBe(0);
+  expect(calls()).toEqual([]);
+  began(Date.now() - 3_600_000);
+  expect(await cmdUpgrade("0.4.0", { check: true, json: false }, { ...how(), execPath: keg("0.4.0") })).toBe(0);
+  expect(calls()).toEqual([]);
+  expect(await go()).toBe(0);
+  expect(calls()).toEqual(["0.4.0 lark _refresh"]);
+  db.close();
 });
 
 test("a tap that is behind is no failure; a pinned one is left alone; what fails keeps the version there is", async () => {
