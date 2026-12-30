@@ -24,6 +24,7 @@ func (m *Model) home() {
 			})
 		})
 		m.hero()
+		m.twiceNote()
 		m.behind()
 		m.weChatNews()
 		m.folderCard()
@@ -39,6 +40,7 @@ func (m *Model) home() {
 		m.board()
 		m.switches()
 		m.stuck()
+		m.onlyThere()
 	})
 }
 
@@ -94,7 +96,7 @@ func (m *Model) switches() {
 			}
 		})
 		// It cannot be set up on a phone.
-		ui.Show(func() bool { x := at().Douyin; return x != nil && !onPhone && (t.Douyin.Offer || len(x.Accounts) > 0) }, func() {
+		ui.Show(func() bool { x := at().Douyin; return x != nil && !m.afar() && (t.Douyin.Offer || len(x.Accounts) > 0) }, func() {
 			setting(t.Douyin.Name, func() string {
 				on, open := 0, 0
 				for _, a := range m.site().Accounts {
@@ -192,7 +194,7 @@ func (m *Model) forYou() {
 		ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
 			between(func() bool { l := of(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
 			m.ask(a)
-			if a.Who != "" && !onPhone {
+			if a.Who != "" && !m.afar() {
 				m.writtenBy(a)
 			}
 		})
@@ -257,7 +259,7 @@ func (m *Model) whenFree() {
 					ui.Row().Style(s.Gap(6)).Children(func() {
 						ui.Text(a.From).Style(small, oneLine)
 						ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true), s.Grow(1))
-						if a.CanOpen && !onPhone {
+						if a.CanOpen && !m.afar() {
 							iconButton(icons.SquareTerminal, m.T.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
 						}
 					})
@@ -336,7 +338,7 @@ func (m *Model) ask(a desk.Ask) {
 			})
 			ui.Text(first).Style(small, oneLine)
 		})
-		if a.CanOpen {
+		if a.CanOpen && !m.afar() {
 			iconButton(icons.SquareTerminal, t.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
 		}
 		answers()
@@ -382,7 +384,7 @@ func (m *Model) stuck() {
 func (m *Model) fix(c desk.Chat, k look) {
 	if c.Reason == desk.ReasonOffline {
 		button(m.T.Reopen, icons.RotateCcw, k, func() { m.Do(desk.Action{Do: desk.Reopen, ID: c.ID, App: c.App, Name: c.Name}) }).Disabled(m.locked)
-	} else if onPhone { // the Mac cannot show the chat here
+	} else if m.afar() { // the Mac cannot show the chat here
 		button(m.T.Resume, nil, k, m.about(c, desk.Cover)).Disabled(m.locked)
 	} else {
 		button(m.T.OpenChat[c.App], icons.ExternalLink, k, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: c.ID, App: c.App}) })

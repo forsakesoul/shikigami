@@ -21,6 +21,7 @@ type Phones interface {
 	CloseLink()
 	Answer(key string, yes bool) error
 	Remove(key string) error
+	Rename(name string) error
 }
 
 // Linked shows the list of phones anew. It may be called on any goroutine.
@@ -29,36 +30,6 @@ func (m *Model) Linked() {
 		x := m.Phones.Status()
 		m.phones.Set(x)
 		m.linking.Set(x.Link != "" || x.Asking != nil)
-	})
-}
-
-func (m *Model) phoneSection() {
-	if m.Phones == nil {
-		return
-	}
-	t := m.T
-	of := func() []pair.Phone { return m.phones.Get().Phones }
-	section(t.PhoneSection, func() {
-		setting(t.ConnectPhone, t.ConnectPhoneSub, func() {
-			button(t.ShowCode, nil, plain, m.link).Disabled(m.opening)
-		})
-		ui.For(of, func(p pair.Phone) string { return p.Key }, func(p pair.Phone) {
-			line()
-			setting(p.Name, func() string {
-				if m.phones.Get().Online[p.Key] {
-					return t.Online
-				}
-				return t.PairedAgo(m.ago(p.Since)())
-			}, func() {
-				button(t.Remove, nil, danger, func() {
-					go func() {
-						if err := m.Phones.Remove(p.Key); err != nil {
-							m.post(func() { m.fail(err) })
-						}
-					}()
-				}).Label(t.Remove + " " + p.Name)
-			})
-		})
 	})
 }
 
@@ -84,26 +55,33 @@ func (m *Model) pairing() {
 		return
 	}
 	t := m.T
-	type shown struct{ link, key, name, code string }
+	scan, copied, title := t.ScanSub, t.LinkCopied, t.ConnectPhone
+	if m.Macs != nil {
+		scan, copied, title = t.Macs.ScanSub, t.Macs.Copied, t.Macs.Let
+	}
+	type shown struct {
+		link, key, name, code string
+		mac                   bool
+	}
 	now := func() shown {
 		x := m.phones.Get()
 		if a := x.Asking; a != nil {
-			return shown{key: a.Key, name: a.Name, code: a.Code}
+			return shown{key: a.Key, name: a.Name, code: a.Code, mac: a.Mac}
 		}
 		return shown{link: x.Link}
 	}
 	ui.Dialog(m.linking, func(panel ui.Element) {
-		panel.Label(t.ConnectPhone).Style(s.Width(400), s.Padding(24), s.Radius(14))
+		panel.Label(title).Style(s.Width(400), s.Padding(24), s.Radius(14))
 		ui.DynamicOn(now, func(x shown) {
 			ui.Column().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				if x.key == "" {
 					ui.Text(t.ScanTitle).Style(heading)
 					code(x.link, 264)
-					ui.Text(t.ScanSub).Style(small, s.TextAlign(s.Center))
+					ui.Text(scan).Style(small, s.TextAlign(s.Center))
 					ui.Row().Style(s.Gap(8), s.Margin(12, 0, 0, 0)).Children(func() {
 						button(t.CopyLink, icons.Copy, plain, func() {
 							mygo.Clipboard.WriteText(x.link)
-							m.say(ui.Toast{Title: t.LinkCopied})
+							m.say(ui.Toast{Title: copied})
 						})
 						button(t.Cancel, nil, plain, func() { m.linking.Set(false) }).Focus()
 					})
@@ -111,7 +89,11 @@ func (m *Model) pairing() {
 				}
 				ui.Text(t.AsksToPair(x.name)).Style(heading, s.TextAlign(s.Center))
 				number(x.code)
-				ui.Text(t.SameCode).Style(normal, s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted))
+				same := t.SameCode
+				if x.mac && m.Macs != nil {
+					same = t.Macs.Same
+				}
+				ui.Text(same).Style(normal, s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted))
 				answer := func(yes bool) func() {
 					return func() {
 						go func() {

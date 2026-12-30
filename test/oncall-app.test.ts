@@ -913,6 +913,20 @@ test("one snapshot reads a desk once, however many chats and requests there are"
   expect(rooms).toBeLessThanOrEqual(3);
 });
 
+test("another Mac can tell the same account, on duty or not, and learns no ID", async () => {
+  const duty = () => (s.state() as { duty: { app: string; who: string; on: boolean }[] }).duty.find((d) => d.app === "lark");
+  desk.set("self", "oc_self_chat");
+  const plan = desk.plan();
+  desk.set("plan", { ...plan, allSince: 1 });
+  const on = duty()!;
+  expect(on.on).toBe(true);
+  expect(on.who).toMatch(/^[0-9a-f]{16}$/);
+  desk.set("plan", { ...plan, owner: "ou_the_same_user_in_another_app", allSince: 0, targets: {} });
+  expect(duty()).toEqual({ ...on, on: false });
+  desk.set("self", "oc_somebody_else");
+  expect(duty()!.who).not.toBe(on.who);
+});
+
 test("who connected WeChat before is told once what it announced, and who connects it now read it already", async () => {
   const news = () => (s.state() as { weChatNews?: boolean }).weChatNews;
   const lines = { id: 1, do: "hello", protocol: PROTOCOL, people: true };

@@ -22,7 +22,7 @@ func (m *Model) round() desk.Round {
 	return desk.Round{}
 }
 
-func (m *Model) hasRound() bool { return m.mailbox().Round != nil && !onPhone }
+func (m *Model) hasRound() bool { return m.mailbox().Round != nil && !m.afar() }
 
 // goThrough is the one button for it: it starts, stops, or starts again.
 func (m *Model) goThrough() {

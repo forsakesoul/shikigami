@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Your other Macs.** Connect them once, under Settings, Devices, and switch between them at the top left of the window: see how on-call stands there, pause it, choose chats and answer requests. Both sides show the same number and both have to agree. If two of them are on call for the same account, the app says so.
+
 ## 0.30.0
 
 - **The daily report** is by project, person or group. What waits for you comes first, and each project, person and group has a report of its own. On a phone too.

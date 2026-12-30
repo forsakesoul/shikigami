@@ -40,12 +40,15 @@ var (
 	ErrRefused  = errors.New("the Mac turned this phone away")
 	ErrLink     = errors.New("not a pairing link")
 	ErrVersion  = errors.New("the two apps do not fit together")
+	ErrSelf     = errors.New("the link of this very Mac")
 )
 
 // greeting is the first line of a phone.
 type greeting struct {
 	Phone int    `json:"phone"` // version
 	Name  string `json:"name"`
+	// Mac: it is no phone but another Mac, which can be looked at in turn.
+	Mac bool `json:"mac,omitempty"`
 }
 
 // verdict is what the Mac says to it, before anything else. With a code the

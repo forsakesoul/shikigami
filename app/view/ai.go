@@ -164,7 +164,7 @@ func (m *Model) lacking() {
 		ui.Column().Style(s.Gap(8), s.Padding(0, 16, 14, 16)).Children(func() {
 			ui.Text(t.Lack(x.why, x.name, x.key)).Style(small, s.TextColor(amber)).Selectable()
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				if x.signs && !onPhone {
+				if x.signs && !m.afar() {
 					button(m.T.Extras.SignIn(x.name), nil, primary, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: x.id}) }).Disabled(m.locked)
 				}
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)

@@ -287,6 +287,14 @@ func (p *phones) Answer(_ string, yes bool) error {
 	return nil
 }
 
+func (p *phones) Rename(name string) error {
+	p.mu.Lock()
+	p.now.Name = name
+	p.mu.Unlock()
+	p.m.Linked()
+	return nil
+}
+
 func (p *phones) Remove(key string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

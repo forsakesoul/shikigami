@@ -72,7 +72,7 @@ export class Phones {
     for (const a of all) if (a.state === "open" && !same(a)) decide(this.desk, a.id, "expired", undefined, undefined, this.deps.now());
     if (!q || all.some(same)) return;
     if (typeof q.key !== "string" || typeof q.name !== "string" || typeof q.code !== "string" || !/^\d{6}$/.test(q.code) || until <= this.deps.now()) return;
-    if (this.desk.plan()) await ask(this.desk, q.name.slice(0, 40), "", this.deps.now(), undefined, { phone: { key: q.key, name: q.name.slice(0, 40), code: q.code, until } });
+    if (this.desk.plan()) await ask(this.desk, q.name.slice(0, 40), "", this.deps.now(), undefined, { phone: { key: q.key, name: q.name.slice(0, 40), code: q.code, until, ...(q.mac === true ? { mac: true } : {}) } });
   }
 }
 

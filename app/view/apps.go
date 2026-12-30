@@ -208,7 +208,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		})
 		ui.DynamicOn(func() string {
 			c := now()
-			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
+			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !m.afar() {
 				switch {
 				case app == desk.Lark && !c.Connected && c.State == "ready":
 					return "connect" // signed in already
@@ -221,7 +221,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				}
 				return "join"
 			}
-			if app == desk.WeChat && !onPhone { // each of them leads on
+			if app == desk.WeChat && !m.afar() { // each of them leads on
 				switch {
 				case c.State == "signin":
 					return "open"
@@ -297,7 +297,7 @@ func (m *Model) needsLark(title, sub string) {
 			ui.Text(title).Style(heading)
 			ui.Text(sub).Style(small)
 		})
-		if !onPhone { // it is connected on the Mac
+		if !m.afar() { // it is connected on the Mac
 			button(m.T.Apps.GoConnect, nil, plain, func() { m.Go(pageSettings) })
 		}
 	})

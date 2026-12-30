@@ -161,6 +161,25 @@ type Model struct {
 	phones  *ui.Signal[pair.Status]
 	linking *ui.Signal[bool] // the code for a new one shows
 	opening *ui.Signal[bool]
+	// Macs are the user's other ones; nil where none can be looked at. Reach
+	// connects to the service of one, until end.
+	Macs  Macs
+	Reach func(id string) (svc desk.Service, end func())
+	// host is the model of this Mac in one of another Mac, else nil. The rest
+	// is only in the former: showing is the ID of the one to look at, empty for
+	// this one, and near whether the others are connected.
+	host     *Model
+	fars     map[string]*far
+	others   *ui.Signal[[]pair.Other]
+	showing  *ui.Signal[string]
+	near     bool
+	fronts   int
+	meeting  *ui.Signal[meeting]
+	met      context.CancelFunc
+	sure     chan struct{}
+	renaming *ui.Signal[renamed]
+	// heard is told of every state that was read, or nil.
+	heard func(desk.Snapshot)
 	// AppVersion is this app's own. Updater brings a newer one; nil where
 	// something else does.
 	AppVersion string
@@ -205,6 +224,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
+		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
 	}
@@ -314,6 +334,9 @@ func (m *Model) load() {
 			m.snap.Set(got)
 			m.keep(got.Waiting)
 			m.phase.Set(ready)
+			if m.heard != nil {
+				m.heard(got)
+			}
 		})
 	}()
 }
@@ -321,11 +344,23 @@ func (m *Model) load() {
 // Speak changes the language.
 func (m *Model) Speak(t *words.Text) {
 	m.T = t
+	for _, f := range m.fars {
+		f.m.Speak(t)
+		if f.end != nil { // what the service there says is in the language too
+			f.rest()
+			f.start()
+		}
+	}
 	m.spoken.Set(t.Locale)
 }
 
 // Tick moves the times shown on.
-func (m *Model) Tick() { m.now.Set(time.Now()) }
+func (m *Model) Tick() {
+	m.now.Set(time.Now())
+	for _, f := range m.fars {
+		f.m.Tick()
+	}
+}
 
 // Do asks the service to act. It answers with the question to ask first, or
 // is done.
@@ -458,8 +493,9 @@ func (m *Model) Ask(id string) { m.Do(desk.Action{Do: desk.Agree, ID: id}) }
 // Fail says why something did not happen.
 func (m *Model) Fail(err error) { m.fail(err) }
 
-// Go shows a page.
+// Go shows a page, and of this Mac when the menus ask for it.
 func (m *Model) Go(page string) {
+	m.showing.Set("")
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
 	if m.day.Peek().Of.Key != "" {

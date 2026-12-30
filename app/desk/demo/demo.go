@@ -215,6 +215,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 			c.Trusts = append(c.Trusts, desk.Trusted{ID: x.ID, Name: x.Name, App: x.App})
 		}
 	}
+	c.Duty = []desk.Shift{{App: desk.Lark, Who: "me", On: !c.Paused && !c.Trial && (c.All || slices.ContainsFunc(c.Chats, func(x desk.Chat) bool { return x.App == desk.Lark && x.State == desk.Covered }))}}
 	return c, nil
 }
 

@@ -26,7 +26,26 @@ func (m *Model) Main() {
 		}
 		return s.Attr{}
 	}))
-	ui.DynamicOn(m.spoken.Get, func(string) { m.window(vibrant) })
+	ui.DynamicOn(m.spoken.Get, func(string) {
+		ui.DynamicOn(m.showing.Get, func(id string) { m.looked(id).window(vibrant) })
+		m.dialogs()
+	})
+}
+
+// dialogs are those of this Mac. They show whichever is looked at: the menus
+// open them too.
+func (m *Model) dialogs() {
+	m.asking()
+	m.choosing()
+	m.rexDialog()
+	m.pairing()
+	m.macDialogs()
+	m.stepDialog()
+	m.letterDialog()
+	m.newsDialog()
+	m.leaveDialog()
+	m.absentDialog()
+	m.palette()
 }
 
 func (m *Model) window(vibrant ui.Reader[bool]) {
@@ -34,6 +53,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 		m.sidebar(vibrant)
 		rule()
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(pageColor)).Children(func() {
+			m.lookingAt()
 			ui.DynamicOn(m.phase.Get, func(p phase) {
 				switch p {
 				case loading:
@@ -47,7 +67,11 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 						}
 						ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
 						ui.DynamicOn(m.fault.Get, func(why desk.Fault) {
-							if !onPhone && (why == desk.Missing || why == desk.NotSetUp) {
+							if m.host != nil {
+								m.unreachable(why)
+								return
+							}
+							if !m.afar() && (why == desk.Missing || why == desk.NotSetUp) {
 								m.welcome(why)
 								return
 							}
@@ -100,16 +124,10 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 			})
 		})
 	})
-	m.asking()
-	m.choosing()
-	m.rexDialog()
-	m.pairing()
-	m.stepDialog()
-	m.letterDialog()
-	m.newsDialog()
-	m.leaveDialog()
-	m.absentDialog()
-	m.palette()
+	if m.host != nil {
+		m.asking()
+		m.absentDialog()
+	}
 }
 
 // failure is the whole page while there is no service to show.
@@ -136,6 +154,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 		return s.Background(s.Palette.Surface)
 	})).Children(func() {
 		ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
+		m.switcher()
 		ui.Sidebar(m.page, func() {
 			all := m.places()
 			for i, p := range all {
@@ -164,12 +183,12 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 				})
 			}
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
-		m.newer()
+		m.root().newer()
 		m.status()
 		ui.Row().Style(s.Padding(0, 10, 10, 10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			m.tongue()
+			m.root().tongue()
 			ui.Spacer()
-			m.helpButton()
+			m.root().helpButton()
 		})
 	})
 }
@@ -180,10 +199,19 @@ func (m *Model) status() {
 		ui.Row().Style(s.Margin(10), s.Padding(8, 8, 8, 12), s.Gap(10), s.Radius(10), s.Background(quiet), s.NoShrink(true)).Children(func() {
 			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.NoShrink(true), s.Background(func() s.Color { return m.mood().tone.ink }))
 			ui.Text(func() string { return m.mood().title }).Style(strong, oneLine, s.Grow(1))
-			ui.DynamicOn(func() bool { return m.snap.Get().Paused }, func(paused bool) {
-				if paused {
+			ui.DynamicOn(func() string {
+				switch {
+				case m.snap.Get().Paused:
+					return "paused"
+				case m.standby() && len(m.root().others.Get()) > 0: // another Mac may be the one
+					return ""
+				}
+				return "on"
+			}, func(is string) {
+				switch is {
+				case "paused":
 					iconButton(icons.Play, m.T.ResumeAll, m.Toggle).Disabled(m.locked)
-				} else {
+				case "on":
 					iconButton(icons.Pause, m.T.PauseAll, m.Toggle).Disabled(m.locked)
 				}
 			})
@@ -208,6 +236,12 @@ func (m *Model) face(size float32) {
 	})
 }
 
+// standby: nothing is looked after here.
+func (m *Model) standby() bool {
+	x := m.snap.Get()
+	return !x.Paused && !x.Trial && !x.All && !x.WeChatAll && m.covered() == 0
+}
+
 // mood is the state of everything in one line, the worst first.
 func (m *Model) mood() mood {
 	x, t := m.snap.Get(), m.T
@@ -219,8 +253,12 @@ func (m *Model) mood() mood {
 		return mood{t.PausedAll, t.PausedSub, toneWait, icons.Pause}
 	case x.Trial:
 		return mood{t.Trying, t.TryingSub, toneAccent, icons.PencilLine}
-	case !x.All && !x.WeChatAll && m.covered() == 0:
-		return mood{t.Standby, t.StandbySub, toneQuiet, nil}
+	case m.standby():
+		sub := t.StandbySub
+		if name := m.elseOnDuty(); name != "" {
+			sub = t.Macs.Else(name)
+		}
+		return mood{t.Standby, sub, toneQuiet, nil}
 	case x.All:
 		return mood{t.OnDuty, t.LookingAfterAll, toneGood, nil}
 	}

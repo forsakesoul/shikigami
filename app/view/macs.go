@@ -1,0 +1,575 @@
+package view
+
+import (
+	"context"
+	"errors"
+	"log"
+	"slices"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
+	"github.com/leeguooooo/shikigami/app/pair"
+)
+
+// Macs is the list of the user's other Macs; see pair.Macs.
+type Macs interface {
+	List() ([]pair.Other, error)
+	Pair(ctx context.Context, link string, code func(string), sure <-chan struct{}) error
+	Rename(id, name string) error
+	Saw(id string, duty bool)
+	Part(id string) error
+}
+
+// restAfter is how long the others stay connected with the window behind.
+const restAfter = 5 * time.Minute
+
+// farPages are those that another Mac shows here, the same as on a phone.
+var farPages = phonePages
+
+// far is another Mac. It has a model of its own, so that its pages, questions
+// and drafts never mix with those of this one.
+type far struct {
+	pair.Other
+	m   *Model
+	end func() // nil while it is not connected
+}
+
+// meeting is where connecting another Mac stands.
+type meeting struct {
+	at   string // "", ask, wait, code or sure
+	code string
+}
+
+// renamed is the Mac that gets a name, this one with an empty id.
+type renamed struct{ id, name string }
+
+// afar: what is looked at is on another Mac, from a phone or from here. It
+// shows and does what a phone may.
+func (m *Model) afar() bool { return onPhone || m.host != nil }
+
+// root is the model of this Mac.
+func (m *Model) root() *Model {
+	if m.host != nil {
+		return m.host
+	}
+	return m
+}
+
+// see shows another Mac, or with an empty id this one.
+func (m *Model) see(id string) {
+	if f := m.fars[id]; f != nil {
+		f.start()
+	}
+	m.showing.Set(id)
+}
+
+func (m *Model) looked(id string) *Model {
+	if f := m.fars[id]; f != nil {
+		return f.m
+	}
+	return m
+}
+
+// MacsChanged shows the list of them anew. It may be called on any goroutine.
+func (m *Model) MacsChanged() {
+	list, err := m.Macs.List()
+	if err != nil {
+		log.Println("macs:", err)
+		return
+	}
+	m.post(func() { m.gather(list) })
+}
+
+func (m *Model) gather(list []pair.Other) {
+	has := func(id string) bool { return slices.ContainsFunc(list, func(o pair.Other) bool { return o.ID == id }) }
+	if id := m.showing.Peek(); id != "" && !has(id) {
+		m.showing.Set("")
+	}
+	for id, f := range m.fars {
+		if !has(id) {
+			f.rest()
+			delete(m.fars, id)
+		}
+	}
+	for _, o := range list {
+		if f := m.fars[o.ID]; f != nil {
+			f.Other = o
+			continue
+		}
+		f := &far{Other: o, m: NewModel(nil, m.T, m.post)}
+		f.m.host = m
+		f.m.say = func(t ui.Toast) { m.say(t) }
+		f.m.heard = func(x desk.Snapshot) { go m.Macs.Saw(o.ID, f.m.onDuty()) }
+		m.fars[o.ID] = f
+		if m.near {
+			f.start()
+		}
+	}
+	m.others.Set(list)
+}
+
+func (f *far) start() {
+	if f.end != nil {
+		return
+	}
+	svc, end := f.m.host.Reach(f.ID)
+	f.m.svc = svc
+	f.m.phase.Set(loading)
+	f.m.Start()
+	f.end = func() { f.m.Stop(); end() }
+}
+
+func (f *far) rest() {
+	if f.end != nil {
+		f.end()
+		f.end = nil
+	}
+}
+
+// Front tells whether the user looks at the window: only then are the other
+// Macs connected, and for a while after.
+func (m *Model) Front(on bool) {
+	m.fronts++
+	if on {
+		m.near = true
+		for _, f := range m.fars {
+			f.start()
+		}
+		return
+	}
+	now := m.fronts
+	time.AfterFunc(restAfter, func() {
+		m.post(func() {
+			if m.fronts == now {
+				m.letGo()
+			}
+		})
+	})
+}
+
+func (m *Model) letGo() {
+	m.near = false
+	for _, f := range m.fars {
+		f.rest()
+	}
+}
+
+// onDuty: this one answers somebody now.
+func (m *Model) onDuty() bool {
+	x := m.snap.Peek()
+	return !x.Paused && !x.Trial && slices.ContainsFunc(x.Duty, func(d desk.Shift) bool { return d.On })
+}
+
+// dutyOf is the accounts that are answered for on a Mac that can be seen.
+func (m *Model) dutyOf() []desk.Shift {
+	x := m.snap.Get()
+	if m.phase.Get() != ready || x.Paused || x.Trial {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(x.Duty), func(d desk.Shift) bool { return !d.On })
+}
+
+// peers are all that show now besides this one, with their names.
+func (m *Model) peers() map[string]*Model {
+	r := m.root()
+	out := map[string]*Model{}
+	for _, o := range r.others.Get() {
+		if f := r.fars[o.ID]; f != nil && f.m != m {
+			out[o.Called()] = f.m
+		}
+	}
+	if m != r {
+		out[r.phones.Get().Name] = r
+	}
+	return out
+}
+
+// elseOnDuty is the name of another one that answers for the same account.
+func (m *Model) elseOnDuty() string {
+	mine := m.snap.Get().Duty
+	var names []string
+	for name, p := range m.peers() {
+		if slices.ContainsFunc(p.dutyOf(), func(d desk.Shift) bool {
+			return slices.ContainsFunc(mine, func(x desk.Shift) bool { return x.App == d.App && x.Who == d.Who })
+		}) {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return slices.Min(names)
+}
+
+// twice is the app in which this Mac and another one both answer for the same
+// account, or "".
+func (m *Model) twice() desk.App {
+	mine := m.dutyOf()
+	for _, d := range mine {
+		for _, p := range m.peers() {
+			if slices.ContainsFunc(p.dutyOf(), func(x desk.Shift) bool { return x.App == d.App && x.Who == d.Who }) {
+				return d.App
+			}
+		}
+	}
+	return ""
+}
+
+// twiceNote says so, where the switches are.
+func (m *Model) twiceNote() {
+	ui.DynamicOn(m.twice, func(app desk.App) {
+		if app == "" {
+			return
+		}
+		ui.Row().Style(s.Padding(12, 16), s.Gap(12), s.Radius(10), s.Background(amberTint), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+			glyph(icons.CircleAlert, toneWait, 32)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.Text(m.T.Macs.Twice(m.T.Net.Apps[string(app)])).Style(strong)
+				ui.Text(m.T.Macs.TwiceSub).Style(small)
+			})
+		})
+	})
+}
+
+// stand is how another Mac is, in a line.
+func (m *Model) stand(o pair.Other) string {
+	f, t := m.fars[o.ID], m.T.Macs
+	if f == nil {
+		return ""
+	}
+	switch f.m.phase.Get() {
+	case loading:
+		return t.Joining
+	case ready:
+		wait := ""
+		if n := f.m.waiting(); n > 0 {
+			wait = m.T.Island.Wait(n)
+		}
+		return dotted(m.T.Online, f.m.mood().title, wait)
+	}
+	switch f.m.fault.Get() {
+	case desk.Unpaired:
+		return t.Gone
+	case desk.AppOld, desk.TooOld:
+		return t.Versions
+	case desk.NotSetUp, desk.Missing:
+		return dotted(m.T.Online, t.None)
+	}
+	if o.Seen.IsZero() {
+		return t.Off
+	}
+	if o.Duty {
+		return dotted(t.Off, t.OnThen(m.ago(o.Seen)()))
+	}
+	return dotted(t.Off, t.Last(m.ago(o.Seen)()))
+}
+
+// switcher is the choice of the Mac to look at, for somebody with several.
+func (m *Model) switcher() {
+	r := m.root()
+	ui.Show(func() bool { return len(r.others.Get()) > 0 }, func() {
+		name := func() string {
+			if m == r {
+				return r.phones.Get().Name
+			}
+			return m.name()
+		}
+		ink, ground := s.Palette.Text, quiet
+		if m != r {
+			ink, ground = accent, accentTint
+		}
+		ui.Row().Style(s.Padding(0, 10, 8, 10), s.NoShrink(true)).Children(func() {
+			b := ui.ButtonBase().Label(name).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Gap(8), s.Radius(9), s.Background(ground), s.Align(s.Center), s.Hover(s.Opacity(.85)))
+			b.Children(func() {
+				ui.Icon(icons.Monitor).Style(s.Width(16), s.Height(16), s.TextColor(ink), s.NoShrink(true))
+				ui.Text(name).Style(strong, oneLine, s.Grow(1), s.MinWidth(0), s.TextColor(ink))
+				ui.Icon(icons.ChevronDown).Style(s.Width(14), s.Height(14), s.TextColor(ink), s.NoShrink(true))
+			})
+			b.PopoverMenuButton(func(menu *ui.Menu) { ui.Untrack(func() bool { r.choose(menu); return true }) })
+		})
+	})
+}
+
+// name is what the user calls the Mac that this model is of.
+func (m *Model) name() string {
+	r := m.root()
+	for _, o := range r.others.Get() {
+		if f := r.fars[o.ID]; f != nil && f.m == m {
+			return o.Called()
+		}
+	}
+	return r.phones.Get().Name
+}
+
+func (m *Model) choose(menu *ui.Menu) {
+	t, now := m.T.Macs, m.showing.Peek()
+	menu.Item(m.phones.Peek().Name).Subtitle(dotted(t.This, m.mood().title)).Radio(now == "").OnClick(func() { m.see("") })
+	for _, o := range m.others.Peek() {
+		f := m.fars[o.ID]
+		menu.Item(o.Called()).Subtitle(m.stand(o)).Radio(now == o.ID).
+			Disabled(f == nil || f.m.phase.Peek() == failed && now != o.ID).
+			OnClick(func() { m.see(o.ID) })
+	}
+	menu.Separator()
+	menu.Item(t.ConnectMenu).OnClick(func() { m.meeting.Set(meeting{at: "ask"}) })
+}
+
+// lookingAt says on every page of another Mac whose it is.
+func (m *Model) lookingAt() {
+	if m.host == nil {
+		return
+	}
+	t, r := m.T.Macs, m.host
+	bar := ui.Row().DragWindow()
+	bar.Style(s.Height(42), s.Gap(8), s.NoShrink(true), s.Align(s.Center), s.Background(accentTint), besideButtons(24, 24, func() float32 { return 0 })).Children(func() {
+		ui.Icon(icons.Monitor).Style(s.Width(16), s.Height(16), s.TextColor(accent), s.NoShrink(true))
+		ui.Text(func() string { return t.Looking(m.name()) }).Style(strong, oneLine, s.Grow(1), s.MinWidth(0), s.TextColor(accent))
+		button(func() string { return t.Back(r.phones.Get().Name) }, icons.RotateCcw, plain, func() { r.see("") })
+	})
+}
+
+// farSection is what the settings have of another Mac.
+func (m *Model) farSection() {
+	r, w := m.host, m.T.Macs
+	id := r.showing.Peek()
+	section(w.Section, func() {
+		m.device(icons.Monitor, m.name, func() string { return dotted(m.T.Online, m.mood().title) }, func() {
+			button(w.Rename, nil, bare, func() { r.renaming.Set(renamed{id, ui.Untrack(m.name)}) })
+			button(w.Part, nil, danger, func() { r.carry(func() error { return r.Macs.Part(id) }) })
+		})
+	})
+}
+
+// onlyThere lists what has to be seen on the other Mac itself.
+func (m *Model) onlyThere() {
+	if m.host == nil {
+		return
+	}
+	section(m.T.Macs.Elsewhere, func() {
+		ui.Text(m.T.Macs.ElsewhereSub).Style(small, s.Padding(12, 16))
+	})
+}
+
+// unreachable is the whole page of a Mac that does not answer.
+func (m *Model) unreachable(why desk.Fault) {
+	t := m.T.Macs
+	title, body := t.Unreached(ui.Untrack(m.name)), t.UnreachedSub
+	switch why {
+	case desk.Unpaired:
+		title, body = t.Gone, t.GoneSub
+	case desk.AppOld, desk.TooOld:
+		title, body = t.Versions, t.VersionsSub
+	case desk.NotSetUp, desk.Missing:
+		title, body = t.None, t.NoneSub
+	}
+	nothing(icons.Unplug, title, body, func() {
+		button(m.T.Failures[desk.Far].Fix, icons.RefreshCw, primary, m.Reload)
+	})
+}
+
+// deviceSection is this Mac, the others and the phones, and how to add one.
+func (m *Model) deviceSection() {
+	if m.Phones == nil {
+		return
+	}
+	t, w := m.T, m.T.Macs
+	section(w.Section, func() {
+		several := func() bool { return len(m.others.Get()) > 0 }
+		ui.Show(several, func() {
+			m.device(icons.Monitor, func() string { return m.phones.Get().Name }, func() string { return dotted(w.This, m.mood().title) }, func() {
+				button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{name: m.phones.Peek().Name}) }).Label(w.Rename + " " + ui.Untrack(func() string { return m.phones.Get().Name }))
+			})
+			line()
+		})
+		ui.For(m.others.Get, func(o pair.Other) string { return o.ID + o.Called() + o.Seen.String() }, func(o pair.Other) {
+			m.device(icons.Monitor, func() string { return o.Called() }, func() string { return m.stand(o) }, func() {
+				button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{o.ID, o.Called()}) }).Label(w.Rename + " " + o.Called())
+				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Macs.Part(o.ID) }) }).Label(w.Part + " " + o.Called())
+				ui.Show(func() bool { f := m.fars[o.ID]; return f != nil && f.m.phase.Get() == ready }, func() {
+					button(w.Switch, nil, plain, func() { m.see(o.ID) }).Label(w.Switch + " " + o.Called())
+				})
+			})
+			line()
+		})
+		// A Mac that can be looked at has its line above.
+		phones := func() []pair.Phone {
+			list := m.others.Get()
+			return slices.DeleteFunc(slices.Clone(m.phones.Get().Phones), func(p pair.Phone) bool {
+				return slices.ContainsFunc(list, func(o pair.Other) bool { return o.Key == p.Key })
+			})
+		}
+		ui.For(phones, func(p pair.Phone) string { return p.Key }, func(p pair.Phone) {
+			icon := icons.Smartphone
+			if p.Mac {
+				icon = icons.Monitor
+			}
+			m.device(icon, func() string { return p.Name }, func() string {
+				if m.phones.Get().Online[p.Key] {
+					return t.Online
+				}
+				return t.PairedAgo(m.ago(p.Since)())
+			}, func() {
+				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Phones.Remove(p.Key) }) }).Label(w.Part + " " + p.Name)
+			})
+			line()
+		})
+		if m.Macs == nil {
+			setting(t.ConnectPhone, t.ConnectPhoneSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+			return
+		}
+		setting(w.Connect, w.ConnectSub, func() {
+			button(t.PasteLink, nil, plain, func() {
+				if link := readCopy(); pair.IsLink(link) {
+					m.pairWith(link)
+				} else {
+					m.meeting.Set(meeting{at: "ask"})
+				}
+			})
+		})
+		line()
+		setting(w.Let, w.LetSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+	})
+}
+
+func (m *Model) device(icon *ui.SVG, name, how func() string, control func()) {
+	ui.Row().Style(row).Children(func() {
+		glyph(icon, toneQuiet, 32)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(name).Style(strong, oneLine)
+			ui.Text(how).Style(small)
+		})
+		control()
+	})
+}
+
+// carry does something slow about the devices, and says when it fails.
+func (m *Model) carry(do func() error) {
+	go func() {
+		if err := do(); err != nil {
+			m.post(func() { m.fail(err) })
+		}
+	}()
+}
+
+// pairWith connects the Mac behind a link, with a yes on both sides.
+func (m *Model) pairWith(link string) {
+	if !pair.IsLink(link) {
+		m.say(ui.Toast{Title: m.T.NotALink, Type: "error"})
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	sure := make(chan struct{})
+	m.met, m.sure = cancel, sure
+	m.meeting.Set(meeting{at: "wait"})
+	go func() {
+		err := m.Macs.Pair(ctx, link, func(code string) {
+			m.post(func() {
+				if ctx.Err() == nil {
+					m.meeting.Set(meeting{"code", code})
+				}
+			})
+		}, sure)
+		m.post(func() {
+			if ctx.Err() != nil {
+				return // given up here
+			}
+			m.meeting.Set(meeting{})
+			t := m.T.Macs
+			switch {
+			case err == nil:
+				list := m.others.Peek()
+				if len(list) > 0 {
+					m.say(ui.Toast{Title: t.Paired(list[len(list)-1].Called())})
+				}
+			case errors.Is(err, pair.ErrRefused):
+				m.say(ui.Toast{Title: t.Refused, Type: "error"})
+			case errors.Is(err, pair.ErrSelf):
+				m.say(ui.Toast{Title: t.Self, Type: "error"})
+			case errors.Is(err, pair.ErrVersion):
+				m.say(ui.Toast{Title: t.Old, Type: "error"})
+			default:
+				log.Println("macs:", err)
+				m.say(ui.Toast{Title: t.NoReply, Type: "error"})
+			}
+		})
+	}()
+}
+
+// macDialogs are the windows for connecting a Mac and for its name.
+func (m *Model) macDialogs() {
+	if m.Macs == nil {
+		return
+	}
+	t := m.T
+	w := t.Macs
+	ui.DialogFor(m.meeting, func(x meeting, panel ui.Element) {
+		panel.Label(w.Connect).Style(s.Width(420), s.Padding(24), s.Radius(14))
+		shut := func() { m.meeting.Set(meeting{}) }
+		ui.Column().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			quietly := func(text string) {
+				ui.Text(text).Style(normal, s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted))
+			}
+			buttons := func(fn func()) { ui.Row().Style(s.Gap(8), s.Margin(12, 0, 0, 0)).Children(fn) }
+			switch x.at {
+			case "ask":
+				ui.Text(w.Connect).Style(heading)
+				quietly(w.ConnectSub)
+				buttons(func() {
+					button(t.Cancel, nil, plain, shut)
+					button(t.PasteLink, nil, primary, func() { m.pairWith(readCopy()) })
+				})
+			case "wait", "sure":
+				ui.Spinner().Style(s.Width(24), s.Height(24))
+				quietly(map[string]string{"wait": t.Connecting, "sure": w.Waiting}[x.at])
+				if x.code != "" {
+					number(x.code)
+				}
+				buttons(func() { button(t.Cancel, nil, plain, shut) })
+			case "code":
+				ui.Text(w.Ours).Style(heading, s.TextAlign(s.Center))
+				number(x.code)
+				quietly(w.OursSub)
+				buttons(func() {
+					button(t.Cancel, nil, plain, shut).Focus() // Return never connects
+					button(w.Match, nil, primary, func() {
+						close(m.sure)
+						m.meeting.Set(meeting{"sure", x.code})
+					})
+				})
+			}
+		})
+	})
+	// Closed in any way, nothing is connected any more.
+	ui.Watch(func() bool { return m.meeting.Get().at != "" }, func(open, was bool) {
+		if was && !open && m.met != nil {
+			m.met()
+			m.met = nil
+		}
+	})
+	ui.DialogFor(m.renaming, func(x renamed, panel ui.Element) {
+		panel.Label(w.Rename).Style(s.Width(360), s.Padding(24), s.Radius(14))
+		name := ui.NewSignal(x.name)
+		save := func() {
+			m.renaming.Set(renamed{})
+			m.carry(func() error {
+				if x.id == "" {
+					return m.Phones.Rename(name.Peek())
+				}
+				return m.Macs.Rename(x.id, name.Peek())
+			})
+		}
+		ui.Column().Style(s.Gap(12)).Children(func() {
+			ui.Text(w.Rename).Style(heading)
+			ui.TextInput(name).OnSubmit(save).Label(w.NewName).Style(s.Width(s.Fill), s.Height(32)).Focus()
+			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				button(t.Cancel, nil, plain, func() { m.renaming.Set(renamed{}) })
+				button(w.Save, nil, primary, save).Disabled(func() bool { return strings.TrimSpace(name.Get()) == "" })
+			})
+		})
+	})
+}
