@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Memory says "Waits for you"** where it showed the bare word "me".
+
 ## 0.31.0
 
 - **An assistant**, on the Mac and on a phone. Ask who is waiting or who is covered, or tell it to stop covering somebody, pause everything or undo that. It cannot do anything with a time or a condition yet.
