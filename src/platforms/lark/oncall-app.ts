@@ -57,6 +57,7 @@ import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, RULES, type Rule } from "./know.ts";
 import { befriend, friendsAgain, friendTrouble } from "./friends.ts";
+import { sweep, unsweep } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
@@ -101,7 +102,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -589,7 +590,7 @@ export class AppSession {
       const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
       const not = verb === "pp-settle" ? text(a.text, 20_000).split(",").filter(Boolean).slice(0, 200) : [];
       if (ids.length + not.length === 0) throw new Refused("gone");
-      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-heard" ? p.heard(id, text(a.tag), other) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
       return { undo: done.undo };
     } finally { this.done(); }
   }
@@ -651,6 +652,11 @@ export class AppSession {
       }
       if (verb === "vo-set" || verb === "vo-off") return this.useVoice(verb === "vo-set" ? wish.id : null);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
+      if (verb === "all-stop") { sweep(this.desk, false); this.done(); return undefined; }
+      if (verb === "all-learn" || verb === "all-forget") {
+        if (verb === "all-learn" && !this.desk.others.some((d) => d.app === "wechat")) throw new Refused("gone");
+        return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") unsweep(this.desk); else sweep(this.desk, true, this.deps.now()); this.changed(); });
+      }
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
       if (verb.startsWith("pp-")) return this.person(verb, a);

@@ -75,6 +75,7 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Problems  Problems
+	Heard     Heard
 	Permits   Permits
 
 	// Pages.

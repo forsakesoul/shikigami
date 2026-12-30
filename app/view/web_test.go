@@ -79,11 +79,28 @@ func TestStudy(t *testing.T) {
 		t.Error("not on")
 	}
 	b.click(b.m.T.Net.Sources)
-	b.has("资料从哪里来", "从飞书聊天里学习", "只读你点名的人", "还没有读过", "抖音评论")
-	b.click("从微信聊天里学习 林知夏")
-	if on("wechat:p1w") || !on("wechat:p6") {
-		t.Error("the wrong one is off")
+	b.has("资料从哪里来", "从飞书聊天里学习", "全部学一次", "抖音评论")
+	b.click("全部学一次")
+	b.has("从全部微信聊天里学一次？", "每天最多问 20 次")
+	b.click("开始学习")
+	b.has("35 / 221 个聊天")
+	b.alter(func(s *desk.Snapshot) {
+		s.Net.Sweep = &desk.Sweep{On: true, People: 40, Learned: 12, None: 5, Since: "2026-09-06"}
+	})
+	b.has("学了 12 / 40，另有 5 人看过，没有可记的。这台 Mac 上最早的微信记录是 2026 年 9 月 6 日")
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		if f, err := os.Create(dir + "/sweep.png"); err == nil {
+			_ = png.Encode(f, b.tt.Image())
+			_ = f.Close()
+		}
 	}
+	b.m.Do(desk.Action{Do: desk.StopAll})
+	b.settle()
+	b.has("已停，学到的还在")
+	b.click(b.m.T.Forget)
+	b.has("忘掉从微信学到的？")
+	b.click("忘掉")
+	b.has("全部学一次")
 	b.alter(func(s *desk.Snapshot) {
 		s.WeChatReady = false
 		for i := range s.Net.People {
@@ -92,7 +109,7 @@ func TestStudy(t *testing.T) {
 			}
 		}
 	})
-	if b.tt.HasText("只读你点名的人") {
+	if b.tt.HasText("全部学一次") {
 		t.Error("offered without WeChat")
 	}
 }

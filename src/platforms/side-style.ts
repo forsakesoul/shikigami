@@ -17,7 +17,7 @@ export function sideStyle(desk: Desk, main: Desk, reads: StyleReads, env: NodeJS
   const app = desk.app as Exclude<ChatApp, "lark">, self = desk.plan().owner as string;
   const met = [...Object.values(desk.plan().targets as Record<string, Target>), ...desk.rooms().map((r) => r.target)];
   // Those named for learning, and those handed over. Of the rest nothing is read.
-  const people = new Map([...met.filter((t) => t.scope === "person").map((t) => [t.chat, t.peer] as const), ...friends(main).filter((f) => appOf(f.key) === app).map((f) => [f.chat, f.peer ?? f.key.slice(app.length + 1)] as const)]);
+  const people = new Map([...met.filter((t) => t.scope === "person").map((t) => [t.chat, t.peer] as const), ...friends(main).filter((f) => !f.auto && appOf(f.key) === app).map((f) => [f.chat, f.peer ?? f.key.slice(app.length + 1)] as const)]);
   return {
     self, recorded: false, isChat: reads.isChat, usage: "shikigami " + app + " oncall style samples|stats [<chat> …] [--direct] [--days <1-90>] [--limit <n>]",
     kind: async (chat) => (people.has(chat) ? "direct" : "group"),

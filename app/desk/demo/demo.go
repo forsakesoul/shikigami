@@ -244,7 +244,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return "", true
 	case desk.HandOver:
 		return find(d.s.Net.Web.Sessions, a.Person), true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.ForgetThing, desk.AccountOn, desk.AccountRemove:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -656,6 +656,16 @@ func (d *Service) apply(a desk.Action) error {
 		s.Learning.Last, s.Learning.Trouble = d.Now(), ""
 	case desk.StopRead:
 		s.Learning.On = false
+	case desk.LearnAll:
+		s.Net = swept(s.Net, &desk.Sweep{On: true, Counted: []int{35, 221}})
+	case desk.StopAll:
+		if x := s.Net.Sweep; x != nil {
+			y := *x
+			y.On = false
+			s.Net = swept(s.Net, &y)
+		}
+	case desk.ForgetAll:
+		s.Net = swept(s.Net, nil)
 	case desk.Forget:
 		s.Learning = desk.Learning{}
 	case desk.Begin:

@@ -19,6 +19,8 @@ type Net struct {
 	Back  time.Time
 	Whole bool
 	Web   Web
+	// Sweep is how far the learning from all of WeChat is. Nil: never begun.
+	Sweep *Sweep
 	// Faces are the files with people's pictures, by the key of an account,
 	// "me", or "chat:" and the ID of a group.
 	Faces map[string]string
@@ -29,6 +31,10 @@ type Net struct {
 	// Gone is who left the company, by the key of the account, and the day that
 	// was found out: not the day they left.
 	Gone map[string]string
+	// Heard are those the user only hears about; HeardOff: nobody of that kind
+	// is noted any more.
+	Heard    []Heard
+	HeardOff bool
 }
 
 // Org is what follows from the little that is known of who reports to whom.
@@ -150,6 +156,16 @@ type Side struct {
 type Study struct {
 	On   bool
 	Last time.Time
+}
+
+// Sweep: the chats are counted first, then the AI reads about so many People.
+type Sweep struct {
+	On bool
+	// Counted is how many chats of how many, while that goes on.
+	Counted []int
+	// Of the People something was Learned about these, and about None nothing.
+	People, Learned, None int
+	Since                 string // the day of the oldest message, like 2026-12-28
 }
 
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,

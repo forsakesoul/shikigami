@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { sorter, type Asker } from "../confined.ts";
 import { clean, dailyPath, grounded, Ledger, numbers, speak } from "../daily.ts";
 import { standings } from "../daily-ends.ts";
+import { dayOf, look as datesOf, type Time } from "../dates.ts";
 import { localeOf, type Locale } from "../i18n.ts";
-import { Matters, memoryPath, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
+import { Matters, memoryPath, type Agreed, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
 import { secretive } from "../secretive.ts";
 import { sessionAddress } from "../sessions/address.ts";
 import { History } from "../sessions/history.ts";
@@ -55,6 +56,9 @@ export function noteReader(root: () => string | null): () => Page[] {
     return out;
   };
 }
+const when = (t: Time): string => { if ("day" in t) return t.day + (t.to ? " – " + t.to : ""); const d = new Date(t.at); return dayOf(t.at) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+/** What was agreed on in any chat app: not what is still asked about, nobody's leave, and no quotes. */
+const agreed = (env: NodeJS.ProcessEnv): Agreed[] => datesOf(env, Date.now()).plans.flatMap((p) => (p.state === "on" && p.time && !p.leave ? [{ id: p.id, title: p.title, line: [when(p.time), p.where].filter(Boolean).join(" · "), app: p.source, chat: p.chat, at: p.from.at }] : []));
 export function sourcesOf(desk: () => Pick<Desk, "db" | "get">, env: NodeJS.ProcessEnv, history: () => History = (() => { let h: History | undefined; return () => (h ??= new History()); })(), notes: () => string | null = () => notesDir(env)): Sources {
   const path = dailyPath(env);
   let ledger: Ledger | undefined;
@@ -71,6 +75,7 @@ export function sourcesOf(desk: () => Pick<Desk, "db" | "get">, env: NodeJS.Proc
       return l.reports().map((r) => ({ ...r, matters: r.matters.map((m) => { const s = at.of(m).state; return s === m.state ? m : { ...m, state: s }; }) }));
     },
     people: () => folk(desk(), localeOf(desk().get("locale"))),
+    dates: () => agreed(env),
     notes: noteReader(notes), sessions: all,
     said: (q) => history().share(q),
     mentions: (address, text) => { const s = all().find((x) => x.address === address); return s !== undefined && history().says(s.id, text); },
@@ -117,17 +122,17 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
 
 const words: Record<Locale, { none: string; empty: string; weak: string; forgot: (t: string) => string; usage: string; gone: string; kinds: Record<Hit["kind"] | "chat", string>; why: Record<string, string>; waits: (w: string) => string; note: string }> = {
   zh: { none: "没找到。", empty: "还没有记下的事。式神日报每天整理一次，有了日报就有。", weak: "没有完全对得上的，这些可能有关：", forgot: (t) => "已忘掉「" + t + "」，以后也不会再整理出来。日报、聊天和会话记录都还在。", gone: "没有这件事。",
-    usage: "recall [<想找的话>] [--json] | recall show <编号> | recall forget <编号>", kinds: { matter: "事", person: "人", session: "会话", note: "笔记", chat: "聊天" },
-    why: { with: "跟这个人聊的", asked: "在这里聊过", named: "这个人在聊天里", worked: "是它做的", cited: "会话里写到了这条笔记" }, waits: (w) => "等 " + w, note: "只存在这台电脑上。" },
+    usage: "recall [<想找的话>] [--json] | recall show <编号> | recall forget <编号>", kinds: { matter: "事", person: "人", session: "会话", note: "笔记", chat: "聊天", date: "日程" },
+    why: { with: "跟这个人聊的", asked: "在这里聊过", named: "这个人在聊天里", worked: "是它做的", cited: "会话里写到了这条笔记", agreed: "在同一个聊天里说定的" }, waits: (w) => "等 " + w, note: "只存在这台电脑上。" },
   en: { none: "Nothing found.", empty: "Nothing kept yet. It comes from the daily report, once a day.", weak: "Nothing fits fully. These may be related:", forgot: (t) => "Forgot “" + t + "”. It will not be put together again. The daily report, chats and sessions stay as they are.", gone: "No such matter.",
-    usage: "recall [<words>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "matter", person: "person", session: "session", note: "note", chat: "chat" },
-    why: { with: "talked with them", asked: "talked about here", named: "took part in the chat", worked: "did the work", cited: "a session wrote about this note" }, waits: (w) => "waiting for " + w, note: "Kept on this computer only." },
+    usage: "recall [<words>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "matter", person: "person", session: "session", note: "note", chat: "chat", date: "date" },
+    why: { with: "talked with them", asked: "talked about here", named: "took part in the chat", worked: "did the work", cited: "a session wrote about this note", agreed: "agreed in the same chat" }, waits: (w) => "waiting for " + w, note: "Kept on this computer only." },
   ja: { none: "見つかりませんでした。", empty: "まだ記録がありません。日報から 1 日 1 回まとめます。", weak: "ぴったりのものはありません。関係がありそうなもの：", forgot: (t) => "「" + t + "」を忘れました。もう作り直しません。日報、チャット、セッションはそのままです。", gone: "その件はありません。",
-    usage: "recall [<探す言葉>] [--json] | recall show <番号> | recall forget <番号>", kinds: { matter: "件", person: "人", session: "セッション", note: "メモ", chat: "チャット" },
-    why: { with: "この人と話した", asked: "ここで話した", named: "チャットにいた", worked: "作業した", cited: "セッションがこのメモに触れた" }, waits: (w) => w + "待ち", note: "このパソコンにだけ保存しています。" },
+    usage: "recall [<探す言葉>] [--json] | recall show <番号> | recall forget <番号>", kinds: { matter: "件", person: "人", session: "セッション", note: "メモ", chat: "チャット", date: "予定" },
+    why: { with: "この人と話した", asked: "ここで話した", named: "チャットにいた", worked: "作業した", cited: "セッションがこのメモに触れた", agreed: "同じチャットで決まった" }, waits: (w) => w + "待ち", note: "このパソコンにだけ保存しています。" },
   es: { none: "No se ha encontrado nada.", empty: "Aún no hay nada guardado. Sale del informe diario, una vez al día.", weak: "Nada encaja del todo. Esto puede tener que ver:", forgot: (t) => "Olvidado: «" + t + "». No se volverá a crear. El informe diario, los chats y las sesiones siguen igual.", gone: "No existe ese asunto.",
-    usage: "recall [<palabras>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "asunto", person: "persona", session: "sesión", note: "nota", chat: "chat" },
-    why: { with: "se habló con esta persona", asked: "se habló aquí", named: "estaba en el chat", worked: "hizo el trabajo", cited: "una sesión escribió sobre esta nota" }, waits: (w) => "espera a " + w, note: "Solo se guarda en este ordenador." },
+    usage: "recall [<palabras>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "asunto", person: "persona", session: "sesión", note: "nota", chat: "chat", date: "fecha" },
+    why: { with: "se habló con esta persona", asked: "se habló aquí", named: "estaba en el chat", worked: "hizo el trabajo", cited: "una sesión escribió sobre esta nota", agreed: "se acordó en el mismo chat" }, waits: (w) => "espera a " + w, note: "Solo se guarda en este ordenador." },
 };
 const day = (ms: number) => { const d = new Date(ms), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
 /** `shikigami recall`. No AI is asked here: a session that runs it is one. */

@@ -119,6 +119,7 @@ func (w *webbing) card(id string) {
 		})
 	})
 	w.shared(id, func() string { return now().Name })
+	w.passedOn(now)
 	// How much they talk, and whom they report to.
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
 		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
