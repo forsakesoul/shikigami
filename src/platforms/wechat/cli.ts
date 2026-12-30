@@ -9,7 +9,7 @@ import type { Goes } from "../oncall-gate.ts";
 import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { accountWords, as, joinChat, splitChat, told } from "./accounts.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, history, isObject, json, wechatCliPath } from "./chat.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, find, history, isObject, json, wechatCliPath } from "./chat.ts";
 
 /** `send` arguments as wechat-use takes them: --text/--recipient or positional TEXT RECIPIENT. */
 function target(args: string[]): { text: string; recipient: string; at: number } | null {
@@ -154,6 +154,7 @@ export function wechatWake(lang: Locale): WakeCli {
     binary: wechatCliPath,
     runner: (bin, env) => cliRunner(bin, env, 120_000),
     selfIds: async () => ({ user: WECHAT_SELF }),
+    find,
     may: async ({ env, ...c }) => {
       if (c.kind === "reply") return undefined; // refused by send
       const to = await route(c.run, c.args, lang);

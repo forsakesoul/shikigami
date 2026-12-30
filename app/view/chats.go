@@ -34,8 +34,34 @@ func answered(c desk.Chat) bool {
 	return c.ID != "" && c.State != desk.Off && !stopped(c)
 }
 
-// under is the line below a chat's name.
+// under is the line below a chat's name. The title of its session comes last:
+// it can be long, and what does not fit is cut off.
 func (m *Model) under(c desk.Chat) string {
+	line := m.stands(c)
+	if c.SessionName == "" {
+		return line
+	}
+	if c.State == desk.Covered && c.Session != desk.NoSession {
+		line += " · " + m.T.Sessions[c.Session]
+	}
+	return line + " · " + c.SessionName
+}
+
+// toSession is what a click on that line does, or empty: on a phone it only
+// shows.
+func (m *Model) toSession(c desk.Chat) desk.Verb {
+	switch {
+	case onPhone || c.SessionName == "" || c.Session == desk.NoSession:
+		return ""
+	case c.Session != desk.Closed:
+		return desk.OpenSession
+	case m.locked.Get():
+		return ""
+	}
+	return desk.Reopen
+}
+
+func (m *Model) stands(c desk.Chat) string {
 	t, kind := m.T, m.T.Kind(c.App, c.Scope)
 	if c.Account != "" {
 		kind += " · " + c.Account
@@ -49,10 +75,7 @@ func (m *Model) under(c desk.Chat) string {
 		}
 		return kind + " · " + t.YoursUntil(c.Until)
 	case desk.Held:
-		if c.Waiting == 0 {
-			return kind + " · " + t.OnHold
-		}
-		return kind + " · " + t.OnHoldWaiting(c.Waiting)
+		return kind + " · " + t.OnHold
 	}
 	return kind
 }
@@ -164,6 +187,14 @@ func (m *Model) finder(scope func() int) {
 		}
 	}
 	ui.Watch(query.Get, func(q, _ string) { look(q) })
+	// Only Lark says that there is no chat yet.
+	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
+	never := func() []desk.Found {
+		if scope.Get() == 2 {
+			return nil
+		}
+		return slices.DeleteFunc(slices.Clone(seen.Get().found), func(p desk.Found) bool { return !p.Never })
+	}
 	{
 		ui.SearchField(query).Placeholder(t.SearchChats).Label(t.SearchChats).Style(s.Height(34))
 		list := func(title string, of func() []desk.Chat) {
@@ -178,14 +209,41 @@ func (m *Model) finder(scope func() int) {
 		}
 		list(t.Covered, mine)
 		list(t.NotCovered, others)
+		ui.Show(func() bool { return len(never()) > 0 }, func() {
+			section(t.Seek.Never, func() {
+				ui.For(never, func(p desk.Found) string { return p.Key }, func(p desk.Found) {
+					between(func() bool { l := never(); return len(l) == 0 || l[0].Key == p.Key })
+					ui.Row().Style(row, s.Padding(9, 16)).Children(func() {
+						m.portrait(p.Key, p.Name, false, 32)
+						ui.Text(p.Name).Style(strong, oneLine)
+						ui.Text(dotted(p.Match, p.Team)).Style(small, oneLine)
+					})
+				})
+			})
+		})
 		ui.Show(func() bool { return searching.Get() > 0 }, func() {
 			ui.Row().Style(s.Gap(10), s.Justify(s.Center)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(t.Searching).Style(small)
 			})
 		})
-		ui.Show(func() bool { return searching.Get() == 0 && len(mine())+len(others()) == 0 }, func() {
-			nothing(icons.Search, t.NoMatch, "", nil)
+		ui.Show(func() bool { return searching.Get() == 0 && len(mine())+len(others())+len(never()) == 0 }, func() {
+			ui.DynamicOn(func() string {
+				q := strings.TrimSpace(query.Get())
+				if q == "" {
+					return ""
+				}
+				var in []string
+				for _, c := range m.snap.Get().Apps {
+					if c.Connected && slices.Contains(m.searched(), c.App) {
+						in = append(in, m.appName(c.App))
+					}
+				}
+				if len(in) == 0 {
+					return ""
+				}
+				return t.Seek.NotFound(q, strings.Join(in, t.Seek.And))
+			}, func(where string) { nothing(icons.Search, t.NoMatch, where, nil) })
 		})
 	}
 }
@@ -222,7 +280,14 @@ func (m *Model) chatRow(c desk.Chat) {
 		}
 		return answered(c)
 	}
-	ui.Row().Style(row, s.Padding(9, 16)).ContextMenu(func(menu *ui.Menu) { m.chatMenu(menu, ui.Untrack(now)) }).Children(func() {
+	menu := func(menu *ui.Menu) {
+		if x := ui.Untrack(now); x.ID != "" {
+			m.chatMenu(menu, x)
+		} else if !m.locked.Peek() { // only found: nothing else can be set yet
+			menu.Item(t.KeepOut).OnClick(m.about(c, desk.Hold))
+		}
+	}
+	ui.Row().Style(row, s.Padding(9, 16)).ContextMenu(menu).Children(func() {
 		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
@@ -236,24 +301,37 @@ func (m *Model) chatRow(c desk.Chat) {
 				ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
 				ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
 			})
-			ui.Text(func() string {
-				if x := now(); x.ID != "" {
-					return m.under(x)
+			line := func() ui.Element {
+				return ui.Text(func() string {
+					if x := now(); x.ID != "" {
+						return m.under(x)
+					}
+					return m.under(c)
+				}).Style(small, oneLine, s.TextColor(func() s.Color {
+					if now().State == desk.Stuck {
+						return amber
+					}
+					return s.Palette.TextMuted
+				}))
+			}
+			ui.DynamicOn(func() desk.Verb { return m.toSession(now()) }, func(do desk.Verb) {
+				if do == "" {
+					line()
+					return
 				}
-				return m.under(c)
-			}).Style(small, oneLine, s.TextColor(func() s.Color {
-				if x := now(); x.State == desk.Stuck || x.Waiting > 0 {
-					return amber
+				label := t.OpenSession
+				if do == desk.Reopen {
+					label = t.Reopen
 				}
-				return s.Palette.TextMuted
-			}))
+				ui.ButtonBase().Label(label+" "+c.Name).Tooltip(label).OnClick(m.about(c, do)).
+					Style(s.MinWidth(0), s.AlignSelf(s.Start), s.MaxWidth(s.Percent(100)), s.Justify(s.Start)).
+					Children(func() { line().Style(s.Hover(s.Underline(true))) })
+			})
 		})
-		ui.Show(func() bool { return stopped(now()) }, func() {
+		ui.Show(func() bool { x := now(); return stopped(x) && x.State != desk.Held }, func() {
 			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)
 		})
-		ui.Show(func() bool { return now().ID != "" }, func() {
-			iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(func(menu *ui.Menu) { m.chatMenu(menu, ui.Untrack(now)) })
-		})
+		iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu)
 		m.toggle(t.Cover+" "+c.Name, on, func(on bool) {
 			if on {
 				m.about(c, desk.Cover)()
@@ -287,21 +365,17 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
 		return
 	}
-	if c.State == desk.Yours { // the row has Resume; this keeps it from going on by itself
-		menu.Item(t.PauseIt).OnClick(m.about(c, desk.Hold))
-		menu.Separator()
-	} else if c.State == desk.Stuck && !stopped(c) {
+	if c.State == desk.Stuck && !stopped(c) {
 		menu.Item(t.Resume).OnClick(m.about(c, desk.Cover))
 		menu.Separator()
 	}
 	if c.Followed {
 		menu.Item(t.Review).Checked(c.Review).OnClick(flip(c.Review, desk.ReviewOn, desk.Direct))
 	}
+	menu.Item(t.KeepOut).Checked(c.State == desk.Held).OnClick(flip(c.State == desk.Held, desk.Hold, desk.Admit))
 	if onPhone { // what is left shows something on the Mac, or is set up there
 		if c.Followed {
 			menu.Item(t.Leave).Danger().OnClick(m.about(c, desk.Leave))
-		} else if c.State != desk.Off {
-			menu.Item(t.TurnOff).OnClick(m.about(c, desk.TurnOff))
 		}
 		return
 	}
@@ -324,10 +398,8 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.OpenSession).OnClick(m.about(c, desk.OpenSession))
 	}
 	menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
-	menu.Separator()
 	if c.Followed {
+		menu.Separator()
 		menu.Item(t.Leave).Danger().OnClick(m.about(c, desk.Leave))
-	} else if c.State != desk.Off {
-		menu.Item(t.TurnOff).OnClick(m.about(c, desk.TurnOff))
 	}
 }

@@ -111,15 +111,14 @@ type Text struct {
 
 	// Chats.
 	CoverChat, SearchChats, Searching, NoMatch string
-	Yours, OnHold, PauseIt                     string
+	Yours, OnHold, KeepOut                     string
 	YoursUntil                                 func(t time.Time) string
-	OnHoldWaiting                              func(n int) string
 	Reasons                                    map[desk.Reason]string
 	Sessions                                   map[desk.Session]string
 	Kind                                       func(app desk.App, scope desk.Scope) string
 	OpenSession, Reopen                        string
 	OpenChat                                   map[desk.App]string
-	Resume, TurnOff, Leave, Cover              string
+	Resume, Leave, Cover                       string
 	Review                                     string
 	TrustPerson                                string
 	More                                       string

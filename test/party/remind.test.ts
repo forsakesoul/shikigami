@@ -10,9 +10,9 @@ import { chooseVoice, dropVoice } from "../../src/voice.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 const said = (n: number, content: string, over: object = {}) => ({ message_id: "om_msg" + n, chat_id: CHAT, content, message_position: String(n), msg_type: "text",
-  sender: { id: KARL, name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+  sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
 
 function group(over: Partial<PartyPollDeps> = {}, all = true) {

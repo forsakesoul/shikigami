@@ -126,6 +126,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"next": "chats: Switch a chat off and no AI gets in, on-call or session, until you switch it on again. In the “…” menu for chats that no AI has touched too",
 		"0.28.0": "memory: What was settled, with whom and in which session: ask in your own words, or open it from somebody's card" + "\n" +
 			"todos: What a mail wants you to do is noted here, and in Apple Reminders if you like" + "\n" +
 			"settings: The daily report, dates and mail use a small model, which saves allowance. You can switch back" + "\n" +
@@ -163,6 +164,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"next": "chats: 关掉一个聊天，AI 就进不去了，值班和会话都不行，直到你自己打开。还没有 AI 碰过的聊天，在「…」里也能先挡住",
 		"0.28.0": "memory: 新的「记忆」页：直接问一句，就能找到什么事定了什么、跟谁、在哪个会话；人脉资料里也能点过去" + "\n" +
 			"todos: 邮件里要你办的事会记到这里，也能同步到「提醒事项」" + "\n" +
 			"settings: 日报、认日程和看邮件改用小模型，省额度，可以换回来" + "\n" +
@@ -200,6 +202,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"next": "chats: チャットをオフにすると、オンに戻すまで当番もセッションも AI は入れません。まだ AI が触れていないチャットも「…」で止められます",
 		"0.28.0": "memory: 何が、誰と、どのセッションで決まったかを、ふつうの言葉で探せます。人のカードからも開けます" + "\n" +
 			"todos: メールで頼まれたことをここに記録します。リマインダーにも入れられます" + "\n" +
 			"settings: 日報、予定、メールは小さいモデルで利用枠を節約します。元に戻せます" + "\n" +
@@ -237,6 +240,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"next": "chats: Apaga un chat y ninguna IA entra, ni la guardia ni una sesión, hasta que lo enciendas. También en «…» para chats que ninguna IA ha tocado",
 		"0.28.0": "memory: Qué se decidió, con quién y en qué sesión: pregunta con tus palabras o ábrelo desde la ficha de una persona" + "\n" +
 			"todos: Lo que un correo te pide hacer se anota aquí y, si quieres, en Recordatorios" + "\n" +
 			"settings: El informe, las fechas y el correo usan un modelo pequeño que ahorra cuota. Puedes volver atrás" + "\n" +

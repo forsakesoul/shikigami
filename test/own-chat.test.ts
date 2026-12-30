@@ -29,7 +29,18 @@ const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
 /** Each app with a made-up tool, and the user's own chat in it. WhatsApp has none: what an account sends itself may not arrive. */
 const MAKE: Record<Exclude<ChatApp, "lark" | "whatsapp">, { owner: string; make(): SideDesk }> = {
   wechat: { owner: "wxid_me0001", make: () => new WechatDesk(new WechatApi("wechat-use", async (args) => {
-    if (args[0] === "send") { if (broken) return { code: 1, stdout: "", stderr: "错误码：wechat_in_foreground" }; add(value(args, "--text"), true); return ok({ ok: true, submitted: true }); }
+    if (args[0] === "send") {
+      if (broken) {
+        const error = "工具专用微信当前在前台，本次未提交；切到其他应用后再发新的请求，原请求不会自动重发。";
+        return { code: 2, stdout: JSON.stringify({
+          ok: false, status: "send_failed", reason: "wechat_in_foreground", sent: false, retryable: false,
+          request_id: value(args, "--request-id"), expected_account: "wxid_me0001", expected_recipient: value(args, "--wxid"),
+          remediation_command: "wechat-use setup --prepare-send", error,
+        }), stderr: error };
+      }
+      add(value(args, "--text"), true);
+      return ok({ ok: true, submitted: true });
+    }
     throw Error("WeChat was read");
   }, (chat) => ({ expected_account: "wxid_me0001", resolved_wxid: chat }), 1), join(tempDir("own-"), "wechat")) },
   dingtalk: { owner: "corp1:77", make: () => new DingtalkDesk(new DingtalkApi(async (args) => {

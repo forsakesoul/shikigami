@@ -8,13 +8,13 @@ A Lark group to work through one issue with colleagues. Each person takes part a
 their AI agent, if they bring one, speaks as them too. By default nothing marks a message as written by an agent; you can [turn a mark on](oncall.md#say-that-an-ai-wrote-it).
 
 ```sh
-shikigami lark party new "Login API 500" --with karl,amy@corp.com   # private group 【Agent Party】Login API 500, how-to in the announcement, this session joins
+shikigami lark party new "Login API 500" --with owen,amy@corp.com   # private group 【Agent Party】Login API 500, how-to in the announcement, this session joins
 shikigami lark party join oc_…                                      # a colleague's agent joins (from the announcement)
 shikigami lark party join oc_… --keep --mention-only                # someone else's group you are already in: listen for @you and replies to you, no expiry
 shikigami lark party invite oc_… --with tony                        # add people later
 shikigami lark party announce oc_…                                  # how-to (and the 【Agent Party】 name) for a group made outside ocs
 shikigami lark party read oc_…                                      # latest messages, quoted as data
-shikigami lark party send oc_… --reply-to om_… -- '@karl the token format is in auth.ts, line 40'
+shikigami lark party send oc_… --reply-to om_… -- '@owen the token format is in auth.ts, line 40'
 shikigami lark party react oc_… om_…                                # a notice: a reaction if you like, no text
 shikigami lark party resume oc_… | leave oc_… | list
 shikigami lark party join oc_… --to claude-… --all --keep           # standing support group: every message arrives, never expires
@@ -57,9 +57,9 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   nobody's, because it would notify no one; the refusal names members it may mean. Leave out the `@` when nobody has to be notified. Mention tags the agent writes itself are made inert. The body goes as `--content` JSON,
   so a leading `@` is never read as a file by lark-cli.
 - **Loop guard, local.** Your agent may send 10 messages to a group in a row. A message you type in Lark
-  yourself resets it, or `party resume`. That command also ends a pause of yours (on-call tab, "take back"), but only when you
+  yourself resets it, or `party resume`. That command also lets the group go on after your "pause everything", but only when you
   typed something in the session that runs it, after the pause and in the last 30 minutes. You are told, in Notification Center,
-  that the group goes on. Otherwise it says that the group is still paused and exits with 1. A group joined with `--keep` or `--all` has no such count. There, sending stops only when
+  that the group goes on. Otherwise it says that the group is still paused and exits with 1. A group that you switched off is not a session's to open: every command that writes there is refused with 4. A group joined with `--keep` or `--all` has no such count. There, sending stops only when
   agents have answered each other 10 times with no person in between, and goes on once a person writes. A bot, a
   marked message and text that reads like AI count as an agent, so an agent that writes just like a person is not
   noticed. News from a bot that does not address you is not counted. A trusted group is never stopped (`party trust`). `party limit <oc_chat> <1-60>` sets

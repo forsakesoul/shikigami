@@ -9,7 +9,7 @@ import { readState, updateState } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 
 autoCleanupTempDirs();
-const CHAT = "oc_results1", ME = "ou_me", KARL = "ou_karl", UMA = "ou_uma", T0 = Date.parse("2026-12-28T10:00:00+08:00"), MIN = 60_000;
+const CHAT = "oc_results1", ME = "ou_me", OWEN = "ou_owen", UMA = "ou_uma", T0 = Date.parse("2026-12-28T10:00:00+08:00"), MIN = 60_000;
 const stamp = (at: number) => { const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); };
 
 function group(hold: number | null = 5, asked = "麻烦把登录页的样式改一下") {
@@ -18,7 +18,7 @@ function group(hold: number | null = 5, asked = "麻烦把登录页的样式改�
   joinParty({ chat: CHAT, owner: "claude-1", cursor: 0, tenant: "t1", keep: true, mentionOnly: true }, env, T0);
   if (hold !== null) expect(setHold(CHAT, hold, env, T0)).toBe(true);
   const run = async (args: readonly string[]) => ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: args[1] === "reactions" ? { items: [] } : { messages: args[1] === "+messages-mget" ? [] : chat } }) });
-  const add = (content: string, extra: Record<string, unknown> = {}) => { n++; chat.push({ message_id: "om_r" + n, chat_id: CHAT, message_position: String(n), create_time: stamp(clock), msg_type: "text", content, sender: { id: KARL, name: "Karl", sender_type: "user", tenant_key: "t1" }, reply_to: "om_r1", ...extra } as LarkMessage); return "om_r" + n; };
+  const add = (content: string, extra: Record<string, unknown> = {}) => { n++; chat.push({ message_id: "om_r" + n, chat_id: CHAT, message_position: String(n), create_time: stamp(clock), msg_type: "text", content, sender: { id: OWEN, name: "Owen", sender_type: "user", tenant_key: "t1" }, reply_to: "om_r1", ...extra } as LarkMessage); return "om_r" + n; };
   add(asked, { sender: { id: ME, name: "leo", sender_type: "user" }, reply_to: undefined });
   return { env, chat, woken, add, fail: (x: number) => { code = x; }, state: () => party(readState(env)),
     // Every round reads the state from its file, as after a restart.

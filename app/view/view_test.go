@@ -91,6 +91,30 @@ func TestSwitchOffAndOn(t *testing.T) {
 	}
 }
 
+// A chat that no AI was ever in can be shut as well. It stays in the list, and letting AI in again does not cover it.
+func TestKeepOut(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	keep := func(name string) {
+		b.click(b.m.T.More + " " + name)
+		if err := b.tt.ChooseMenuItem(b.m.T.KeepOut); err != nil {
+			t.Fatal(err)
+		}
+		b.settle()
+	}
+	keep("苏木")
+	if b.state("o1") != desk.Held || b.m.question.Peek() != nil || b.tt.Checked("接管 苏木") {
+		t.Fatal(b.state("o1"), b.m.question.Peek())
+	}
+	c := b.m.chatOf("o1")
+	if want := b.m.T.Kind(c.App, c.Scope) + " · " + b.m.T.OnHold; !b.tt.HasText(want) {
+		t.Errorf("no %q in %q", want, b.tt.Texts())
+	}
+	keep("苏木")
+	if b.state("o1") != "" || b.tt.Checked("接管 苏木") {
+		t.Fatal(b.state("o1"))
+	}
+}
+
 // Covering a new chat asks; without the yes its switch goes back.
 func TestCoverAsks(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
@@ -159,7 +183,28 @@ func TestStopped(t *testing.T) {
 			t.Errorf("%+v", x.c)
 		}
 	}
-	if got := b.m.under(desk.Chat{App: desk.Lark, Scope: desk.Person, State: desk.Held, Waiting: 2}); !strings.Contains(got, "有 2 条没回") {
+}
+
+// The line below a chat says which session looks after it, and leads there on
+// the Mac.
+func TestChatSession(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T
+	c := b.m.chatOf("c2")
+	if got := b.m.under(c); !strings.HasSuffix(got, w.Sessions[desk.Working]+" · "+c.SessionName) {
 		t.Error(got)
+	}
+	b.has(b.m.under(c), b.m.under(b.m.chatOf("c8")))
+	b.click(w.OpenSession + " " + c.Name)
+	b.click(w.Reopen + " " + b.m.chatOf("c8").Name)
+	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
+		t.Error("on-call itself answers there, and yet it leads to a session")
+	}
+	onPhone = true
+	t.Cleanup(func() { onPhone = false })
+	b = open(t, demo.Normal, pageChats)
+	b.has(b.m.under(c))
+	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
+		t.Error("a phone cannot show a session")
 	}
 }

@@ -75,8 +75,8 @@ test("without a plugin the prompts are what they were; with one, a line, and non
     expect(prompts(lang)).toContain('"big jobs"');
     expect(handoverPrompt("x@chatroom", "G", lang, "shikigami", "wechat", false, undefined, "", pluginHint(lang, "shikigami", s.env))).not.toContain("plugin run");
   }
-  for (const why of ["open", "look", "paused"] as const) await wakeSession(s.desk, "oc_lin", "Lin", why);
-  expect(woken.map((t) => t.includes("plugin run"))).toEqual([false, true, true, false]);
+  for (const why of ["open", "look"] as const) await wakeSession(s.desk, "oc_lin", "Lin", why);
+  expect(woken.map((t) => t.includes("plugin run"))).toEqual([false, true, true]);
   expect(woken[1]!.startsWith(woken[0]!)).toBeTrue();
   writeFileSync(join(s.dir, "start.sh"), "#!/bin/sh\nexit 0\n");
   expect(pluginHint("en", "shikigami", s.env)).toBe("");

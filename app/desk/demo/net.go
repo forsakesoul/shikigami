@@ -12,10 +12,10 @@ import (
 
 // notes are what is made up about the people.
 var notes = map[string]names{
-	"zh-Hans": {"call": "知夏", "mention": "小林", "nick": "小江", "nick2": "林姐", "backend": "后端负责人", "frontend": "前端工程师", "qa": "测试", "design": "设计师", "head": "技术总监", "pm": "产品经理", "ops": "运维", "t1": "账务组", "t2": "星图组", "c1": "杭州", "c2": "成都", "o1": "3 楼", "d1": "账务 · 对账接口", "d2": "星图 · 发布", "friend": "朋友", "sis": "表妹", "met": "大学同学", "about": "一起爬山", "old": "老粉，常问种菜"},
-	"en":      {"call": "Nora", "mention": "Ledger Nora", "nick": "Izzy", "nick2": "Ellis", "backend": "Backend lead", "frontend": "Frontend engineer", "qa": "Tester", "design": "Designer", "head": "Head of engineering", "pm": "Product manager", "ops": "Operations", "t1": "Ledger", "t2": "Starmap", "c1": "Bristol", "c2": "Leeds", "o1": "3rd floor", "d1": "Ledger · reconciliation API", "d2": "Starmap · releases", "friend": "Friend", "sis": "Cousin", "met": "At university", "about": "We go hiking", "old": "Long-time follower, asks about plants"},
-	"ja":      {"call": "七瀬さん", "mention": "あかりちゃん", "nick": "かえちゃん", "nick2": "ななさん", "backend": "バックエンド責任者", "frontend": "フロントエンド担当", "qa": "テスト担当", "design": "デザイナー", "head": "技術部長", "pm": "プロダクト担当", "ops": "インフラ担当", "t1": "経理チーム", "t2": "スターマップ", "c1": "京都", "c2": "札幌", "o1": "3 階", "d1": "経理 · 照合 API", "d2": "スターマップ · リリース", "friend": "友だち", "sis": "いとこ", "met": "大学で", "about": "一緒に山登り", "old": "昔からのファン、野菜の質問が多い"},
-	"es":      {"call": "Elena", "mention": "Ele", "nick": "Albi", "nick2": "Vidal", "backend": "Responsable de backend", "frontend": "Ingeniero de frontend", "qa": "Pruebas", "design": "Diseño", "head": "Directora técnica", "pm": "Producto", "ops": "Operaciones", "t1": "Contabilidad", "t2": "Starmap", "c1": "Valencia", "c2": "Bilbao", "o1": "3.ª planta", "d1": "Contabilidad · API de conciliación", "d2": "Starmap · versiones", "friend": "Amigo", "sis": "Prima", "met": "En la universidad", "about": "Vamos de excursión", "old": "Seguidor de siempre, pregunta por plantas"},
+	"zh-Hans": {"room": "周末徒步", "call": "知夏", "mention": "小林", "nick": "小江", "nick2": "林姐", "backend": "后端负责人", "frontend": "前端工程师", "qa": "测试", "design": "设计师", "head": "技术总监", "pm": "产品经理", "ops": "运维", "t1": "账务组", "t2": "星图组", "c1": "杭州", "c2": "成都", "o1": "3 楼", "d1": "账务 · 对账接口", "d2": "星图 · 发布", "friend": "朋友", "sis": "表妹", "met": "大学同学", "about": "一起爬山", "old": "老粉，常问种菜"},
+	"en":      {"room": "Weekend hikes", "call": "Nora", "mention": "Ledger Nora", "nick": "Izzy", "nick2": "Ellis", "backend": "Backend lead", "frontend": "Frontend engineer", "qa": "Tester", "design": "Designer", "head": "Head of engineering", "pm": "Product manager", "ops": "Operations", "t1": "Ledger", "t2": "Starmap", "c1": "Bristol", "c2": "Leeds", "o1": "3rd floor", "d1": "Ledger · reconciliation API", "d2": "Starmap · releases", "friend": "Friend", "sis": "Cousin", "met": "At university", "about": "We go hiking", "old": "Long-time follower, asks about plants"},
+	"ja":      {"room": "週末ハイキング", "call": "七瀬さん", "mention": "あかりちゃん", "nick": "かえちゃん", "nick2": "ななさん", "backend": "バックエンド責任者", "frontend": "フロントエンド担当", "qa": "テスト担当", "design": "デザイナー", "head": "技術部長", "pm": "プロダクト担当", "ops": "インフラ担当", "t1": "経理チーム", "t2": "スターマップ", "c1": "京都", "c2": "札幌", "o1": "3 階", "d1": "経理 · 照合 API", "d2": "スターマップ · リリース", "friend": "友だち", "sis": "いとこ", "met": "大学で", "about": "一緒に山登り", "old": "昔からのファン、野菜の質問が多い"},
+	"es":      {"room": "Excursiones", "call": "Elena", "mention": "Ele", "nick": "Albi", "nick2": "Vidal", "backend": "Responsable de backend", "frontend": "Ingeniero de frontend", "qa": "Pruebas", "design": "Diseño", "head": "Directora técnica", "pm": "Producto", "ops": "Operaciones", "t1": "Contabilidad", "t2": "Starmap", "c1": "Valencia", "c2": "Bilbao", "o1": "3.ª planta", "d1": "Contabilidad · API de conciliación", "d2": "Starmap · versiones", "friend": "Amigo", "sis": "Prima", "met": "En la universidad", "about": "Vamos de excursión", "old": "Seguidor de siempre, pregunta por plantas"},
 }
 
 // net is the made-up people of the other pages, and some more.
@@ -96,6 +96,15 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		"o3": {{To: "p7", Why: "many", N: 2}, {To: "p2", Why: "many", N: 2}, {To: "p1", Why: "title"}},
 	}}
 	x.Counted.State, x.Counted.Often = "done", 8
+	// Two who are in a WeChat group with the user.
+	for i := range x.People {
+		if k := &x.People[i]; k.ID == "wechat:p6" || k.ID == "wechat:o8" {
+			k.Rooms, k.Drop = []desk.Room{{Chat: "wechat:1@chatroom", Name: w["room"]}}, k.ID == "wechat:o8"
+			if k.Drop {
+				k.Sides[0].Parts = append(k.Sides[0].Parts, desk.Part{What: "met", Text: w["room"], Sure: true, By: "group"})
+			}
+		}
+	}
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
@@ -275,7 +284,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			return got, errGone
 		}
 		h := desk.Handle{Key: a.Tag + ":@" + a.Text, App: a.Tag, Name: a.Text, By: "said"}
-		c := desk.Fans
+		c := k.Sides[0].Circle
 		if a.Tag == "wechat" {
 			c = desk.Life
 		}
@@ -311,6 +320,8 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		if d.s.Asks = slices.DeleteFunc(slices.Clone(d.s.Asks), func(y desk.Ask) bool { return y.ID == a.ID }); len(d.s.Asks) == n {
 			return got, errGone
 		}
+	case desk.NoteDrop:
+		x.People = slices.DeleteFunc(x.People, func(y desk.Known) bool { return y.ID == a.ID && y.Drop })
 	case desk.NoteLearn:
 		_, side := at(a.ID)
 		if side == nil || side.Learn == nil {

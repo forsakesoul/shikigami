@@ -46,7 +46,7 @@ type Net struct {
 	Troubles                                                                                                                                                                                                                                           map[string]string
 	Progress                                                                                                                                                                                                                                           func(known, all int) string
 	Sources, From, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                                string
-	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed                                                                                                                                                                                              string
+	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed, Drop, Dropped                                                                                                                                                                               string
 	HandTo                                                                                                                                                                                                                                             func(string) string
 	Idle                                                                                                                                                                                                                                               func(int) string
 	Kinds                                                                                                                                                                                                                                              map[string]string
@@ -94,7 +94,7 @@ var netZh = Net{
 		return fmt.Sprintf("工作 %d 人，生活 %d 人", a, b)
 	},
 	Example: named("同样说「要晚一天」，对%s会这样写"), Sent: named("交给了%s"), SentBy: named("%s 交来的"), Project: named("项目：%s"),
-	By:        map[string]string{"said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
+	By:        map[string]string{"group": "一起聊的群", "said": "你说的", "book": "飞书通讯录", "mac": "这台 Mac 的时区", "read": "聊天里读到的", "once": "只见过一次，先不用", "chart": "从你选的推出来的", "title": "从团队和职位推出来的"},
 	Egs:       map[string]string{"brief": "登录今天上不了，支付回调还没验完。明天中午前给你结果。", "direct": "今天上不了，回调还没验，明天中午前好", "polite": "登录功能今天还不能上线，支付回调仍在验证，明天中午前向您同步结果。", "casual": "今天搞不完，明天弄"},
 	Rules:     map[string]string{"left": "不推荐这个人负责事情，也不让别人去找。你自己照常能找", "yes": "不约电话，让对方过来或当面说", "no": "不说「你过来」，约语音或线上会", "": "不知道在不在一处，不提打电话和见面", "work": "只在工作聊天里用", "both": "工作聊天里不提生活里的事，反过来也一样", "life": "工作会话看不到这张资料", "fans": "公开评论只写草稿，由你点发送", "second": "还没直接来往，不会替你主动找这个人"},
 	Relations: []string{"家人", "朋友", "同学", "邻居"},
@@ -132,7 +132,7 @@ var netZh = Net{
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
 	BookSub:    "每周核对一次部门，跟着上面的学习开关",
-	WeChatSub:  "只读你点名的人。在下面搜名字，点一下就开始",
+	WeChatSub:  "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
 	FansFrom:   "抖音评论",
 	FansSub:    "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
 	Never:      "还没有读过",
@@ -182,6 +182,8 @@ var netZh = Net{
 
 	ToLife:   "归到生活",
 	ToFans:   "归到粉丝",
+	Drop:     "不要记这个人",
+	Dropped:  "不再记这个人",
 	Noted:    "记下了",
 	NotedN:   func(n int) string { return fmt.Sprintf("记下了 %d 条", n) },
 	Unclear:  named("没听懂：%s"),
@@ -238,7 +240,7 @@ var netEn = Net{
 	Followers: func(n int) string { return fmt.Sprintf("Audience %d", n) }, MoreAsks: func(n int) string { return fmt.Sprintf("%d more", n) },
 	Count:   func(a, b int) string { return fmt.Sprintf("Work %d, private %d", a, b) },
 	Example: named("“It will be a day late”, as written to %s"), Sent: named("Handed to %s"), SentBy: named("From %s"), Project: named("Project: %s"),
-	By:        map[string]string{"said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title"},
+	By:        map[string]string{"group": "A group you talk in together", "said": "You said so", "book": "Lark contacts", "mac": "Time zone of this Mac", "read": "Read in chats", "once": "Seen only once, not used yet", "chart": "Follows from what you chose", "title": "Follows from team and title"},
 	Egs:       map[string]string{"brief": "Login does not ship today: the payment callback is not verified. You have the result by noon tomorrow.", "direct": "Not today, callback still unverified. Tomorrow noon.", "polite": "Login cannot go live today, as we are still verifying the payment callback. I will send you the result by noon tomorrow.", "casual": "won't make it today, tomorrow then"},
 	Rules:     map[string]string{"left": "Not named as responsible, and nobody is sent to them. You can still write to them", "yes": "Suggests to talk in person, not a call", "no": "Never says “come over”, suggests a call or an online meeting", "": "Does not know whether you share an office, so mentions neither calls nor visits", "work": "Used in work chats only", "both": "Keeps private matters out of work chats, and the other way round", "life": "Work sessions cannot see this card", "fans": "Only drafts public replies, you press send", "second": "You have not talked directly, so it never writes to them first"},
 	Relations: []string{"Family", "Friend", "Schoolmate", "Neighbour"},
@@ -276,7 +278,7 @@ var netEn = Net{
 	YouSaidSub: "Goes first. No guess changes it",
 	Book:       "Lark contacts",
 	BookSub:    "Departments, once a week, while the switch above is on",
-	WeChatSub:  "Only people you name. Find them below, one click starts it",
+	WeChatSub:  "Only people you name, and groups you hand over. Find them below, one click starts it",
 	FansFrom:   "Douyin comments",
 	FansSub:    "Counts who comments and how often. With many comments, a model sums up once a day what people say",
 	Never:      "Not read yet",
@@ -326,6 +328,8 @@ var netEn = Net{
 
 	ToLife:   "Move to private",
 	ToFans:   "Move to audience",
+	Drop:     "Leave this person out",
+	Dropped:  "Left out",
 	Noted:    "Noted",
 	NotedN:   func(n int) string { return fmt.Sprintf("Things noted: %d", n) },
 	Unclear:  named("Not understood: %s"),
@@ -380,7 +384,7 @@ var netJa = Net{
 		return fmt.Sprintf("仕事 %d 人、私生活 %d 人", a, b)
 	},
 	Example: named("「1 日遅れる」を %s に伝えるなら"), Sent: named("%s に渡した"), SentBy: named("%s から"), Project: named("プロジェクト：%s"),
-	By:        map[string]string{"said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
+	By:        map[string]string{"group": "一緒に話しているグループ", "said": "あなたが言った", "book": "Lark の連絡先", "mac": "この Mac のタイムゾーン", "read": "チャットで読んだ", "once": "一度だけ見た。まだ使わない", "chart": "選んだ内容から推測", "title": "チームと役職から推測"},
 	Egs:       map[string]string{"brief": "ログインは本日出せません。決済コールバックの検証が残っています。明日の正午までに結果をお伝えします。", "direct": "今日は無理です。コールバック未検証、明日の昼までに", "polite": "ログイン機能は本日の公開が難しい状況です。決済コールバックを検証中で、明日の正午までに結果をご報告いたします。", "casual": "今日は終わらない、明日やる"},
 	Rules:     map[string]string{"left": "担当者として挙げず、この人に聞くよう案内もしません。あなたからは普段どおり連絡できます", "yes": "電話ではなく、直接話すことを提案", "no": "「来て」とは言わず、通話かオンライン会議を提案", "": "同じ場所か不明なので、電話や対面には触れない", "work": "仕事のチャットだけで使う", "both": "仕事では私生活の話をせず、その逆もしない", "life": "仕事のセッションからは見えない", "fans": "公開コメントは下書きだけ。送信はあなたが押す", "second": "直接のやり取りがないので、こちらから連絡しない"},
 	Relations: []string{"家族", "友人", "同級生", "近所の人"},
@@ -418,7 +422,7 @@ var netJa = Net{
 	YouSaidSub: "最優先です。推測で変わることはありません",
 	Book:       "Lark の連絡先",
 	BookSub:    "上の設定がオンの間、週に 1 回部署を確認します",
-	WeChatSub:  "あなたが選んだ人だけです。下で名前を検索し、押すと始まります",
+	WeChatSub:  "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
 	FansFrom:   "Douyin のコメント",
 	FansSub:    "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
 	Never:      "まだ読んでいません",
@@ -468,6 +472,8 @@ var netJa = Net{
 
 	ToLife:   "プライベートに移す",
 	ToFans:   "ファンに移す",
+	Drop:     "この人を記録しない",
+	Dropped:  "今後は記録しません",
 	Noted:    "記録しました",
 	NotedN:   func(n int) string { return fmt.Sprintf("%d 件を記録しました", n) },
 	Unclear:  named("わかりませんでした：%s"),
@@ -526,7 +532,7 @@ var netEs = Net{
 		return fmt.Sprintf("Trabajo %d, vida privada %d", a, b)
 	},
 	Example: named("«Se retrasa un día», dicho a %s"), Sent: named("Pasado a %s"), SentBy: named("De %s"), Project: named("Proyecto: %s"),
-	By:        map[string]string{"said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
+	By:        map[string]string{"group": "Un grupo en el que habláis", "said": "Lo dijiste tú", "book": "Contactos de Lark", "mac": "Zona horaria de este Mac", "read": "Leído en los chats", "once": "Visto una sola vez, aún no se usa", "chart": "Se deduce de lo que elegiste", "title": "Se deduce del equipo y el cargo"},
 	Egs:       map[string]string{"brief": "El acceso no sale hoy: falta comprobar el aviso de pago. Tendrás el resultado mañana antes del mediodía.", "direct": "Hoy no sale, falta comprobar el aviso de pago. Mañana a mediodía", "polite": "El acceso no puede publicarse hoy, pues seguimos comprobando el aviso de pago. Le informaré del resultado mañana antes del mediodía.", "casual": "hoy no llego, mañana lo hago"},
 	Rules:     map[string]string{"left": "No se le nombra como responsable ni se manda a nadie a hablar con esa persona. Tú puedes escribirle igual", "yes": "Propone hablar en persona, no llamar", "no": "Nunca dice «pásate», propone una llamada o reunión en línea", "": "No sabe si compartís oficina, así que no menciona llamadas ni visitas", "work": "Solo se usa en chats de trabajo", "both": "No lleva lo privado al trabajo, ni al revés", "life": "Las sesiones de trabajo no ven esta ficha", "fans": "Solo prepara respuestas públicas, tú pulsas enviar", "second": "No habéis hablado directamente, así que nunca le escribe primero"},
 	Relations: []string{"Familia", "Amigo", "Compañero de clase", "Vecino"},
@@ -564,7 +570,7 @@ var netEs = Net{
 	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
 	Book:       "Contactos de Lark",
 	BookSub:    "Los departamentos, una vez por semana, con el ajuste de arriba activado",
-	WeChatSub:  "Solo personas que elijas. Búscalas abajo y basta un clic",
+	WeChatSub:  "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
 	FansFrom:   "Comentarios de Douyin",
 	FansSub:    "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
 	Never:      "Aún sin leer",
@@ -614,6 +620,8 @@ var netEs = Net{
 
 	ToLife:   "Pasar a vida privada",
 	ToFans:   "Pasar a público",
+	Drop:     "No anotar a esta persona",
+	Dropped:  "Ya no se anota",
 	Noted:    "Anotado",
 	NotedN:   func(n int) string { return fmt.Sprintf("Cosas anotadas: %d", n) },
 	Unclear:  named("No se entendió: %s"),

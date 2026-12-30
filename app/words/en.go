@@ -165,9 +165,8 @@ var en = Text{
 
 	CoverChat: "Choose chats", SearchChats: "Search people and groups", Searching: "Looking for other chats", NoMatch: "Nothing found",
 
-	Yours: "back with you", OnHold: "paused", PauseIt: "Pause",
-	YoursUntil:    func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("paused, %d unanswered", n) },
+	Yours: "back with you", OnHold: "you switched it off, no AI gets in", KeepOut: "Keep AI out",
+	YoursUntil: func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "Your {AI} allowance is used up, nothing was written", desk.ReasonModel: "{AI} cannot use its current model, nothing was written", desk.ReasonKey: "{AI} has no key, nothing was written. The settings say which one is missing", desk.ReasonNet: "{AI} cannot reach its server, nothing was written. Check the network and the proxy", desk.ReasonSignIn: "{AI} is not signed in, nothing was written", desk.ReasonStart: "{AI} does not start, nothing was written", desk.ReasonOld: "{AI} is too old to run confined, upgrade it first",
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
@@ -184,7 +183,7 @@ var en = Text{
 	},
 	OpenSession: "Open the session", Reopen: "Reopen the session",
 	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack", desk.Telegram: "Open Telegram", desk.WhatsApp: "Open WhatsApp"},
-	Resume:   "Resume", TurnOff: "Turn off", Leave: "Stop following…", Cover: "Cover",
+	Resume:   "Resume", Leave: "Stop following…", Cover: "Cover",
 
 	Review:      "Show me first",
 	TrustPerson: "Trust this person",
@@ -307,7 +306,7 @@ var en = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("“%s” was handed to another session"),
 		desk.Open: named("Opened “%s”"), desk.Close: named("Closed “%s”. It opens again at any time"),
 		desk.Agree: fixed("Agreed. The session goes on"), desk.Refuse: fixed("The session was told not to"), desk.NoticeTest: fixed(notifyEn.Tried), desk.MarkDone: fixed(dailyEn.Finished), desk.MarkOpen: fixed(dailyEn.NotFinished), desk.Reply: fixed(calmEn.Told), desk.Later: fixed("You are asked again at 9:00"),
-		desk.Cover: named("Covering “%s”"), desk.Hold: named("Paused “%s”"), desk.TurnOff: named("Turned off “%s”"), desk.Leave: named("No longer following “%s”"),
+		desk.Cover: named("Covering “%s”"), desk.Hold: named("“%s” is off, no AI gets in"), desk.Admit: named("AI may go into “%s” again"), desk.Leave: named("No longer following “%s”"),
 		desk.PickFor: fixed("Sent to them"), desk.SayFor: fixed("Sent to them"), desk.DropFor: fixed("Put away, nothing was sent"), desk.NoAnswer: fixed("Put away until they write again"),
 		desk.HandSend: fixed("The handover note is sent"), desk.HandMake: fixed("It is being written again"),
 		desk.SetAway: fixed("Your leave is set"), desk.EndAbsence: fixed("Noted, they are back"), desk.EndAway: fixed("Your leave is over"), desk.Unsettle: fixed("Changed to no. The session is told"), desk.SeenAway: fixed("Put away"),

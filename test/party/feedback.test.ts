@@ -9,9 +9,9 @@ import { LARK_CHAT, type LarkMessage } from "../../src/platforms/lark/chat.ts";
 import { originOf, pollOnce, readState, registerWatch } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 
-const CHAT = "oc_feedback1", ME = "ou_me", KARL = "ou_karl", T0 = Date.parse("2026-12-28T10:00:00+08:00");
+const CHAT = "oc_feedback1", ME = "ou_me", OWEN = "ou_owen", T0 = Date.parse("2026-12-28T10:00:00+08:00");
 const stamp = (at: number) => { const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); };
-const said = (n: number, content: string, extra: Record<string, unknown> = {}): LarkMessage => ({ message_id: "om_said" + n, chat_id: CHAT, message_position: String(n), create_time: stamp(T0 + n * 1000), msg_type: "text", content, sender: { id: KARL, name: "Karl", sender_type: "user", tenant_key: "t1" }, ...extra } as LarkMessage);
+const said = (n: number, content: string, extra: Record<string, unknown> = {}): LarkMessage => ({ message_id: "om_said" + n, chat_id: CHAT, message_position: String(n), create_time: stamp(T0 + n * 1000), msg_type: "text", content, sender: { id: OWEN, name: "Owen", sender_type: "user", tenant_key: "t1" }, ...extra } as LarkMessage);
 const OLD = { ...said(0, "Can the login fix go out today?"), message_id: "om_old", sender: { id: ME, name: "leo", sender_type: "user" } } as LarkMessage;
 
 function group() {

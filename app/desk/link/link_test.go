@@ -399,7 +399,7 @@ func TestRestart(t *testing.T) {
 	if _, err := c.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Do(ctx, desk.Action{Do: desk.TurnOff}); err == nil {
+	if _, err := c.Do(ctx, desk.Action{Do: "off"}); err == nil {
 		t.Fatal("no error")
 	}
 	if _, err := c.Load(ctx); err != nil {

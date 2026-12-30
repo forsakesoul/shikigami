@@ -116,7 +116,12 @@ try {
   await until("a reply in Chinese", () => sent().length === 4, 120_000);
   check("the reply is the Chinese draft", sent()[3]!.includes("今天上午发的"));
 
-  check("uninstall", run("lark", "oncall", "uninstall").status === 0);
+  // The look every five minutes may come at that very moment.
+  const looks = Bun.spawn(["powershell", "-NoProfile", "-Command", "while ($true) { schtasks /Run /TN '" + taskName() + "' *> $null; Start-Sleep -Milliseconds 200 }"], { stdout: "ignore", stderr: "ignore" });
+  await Bun.sleep(3_000);
+  const gone = run("lark", "oncall", "uninstall").status === 0;
+  looks.kill();
+  check("uninstall", gone);
   await until("nothing runs any more", () => processes().length === 0, 20_000);
   check("the task is gone", spawnSync("schtasks", ["/Query", "/TN", taskName()]).status !== 0);
   console.log("old programs left:", readdirSync(bin).filter((f) => f.includes(".old-")).length);

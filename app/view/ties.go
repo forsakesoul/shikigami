@@ -90,6 +90,21 @@ func (t ties) shared(id string) []tie {
 	return nil
 }
 
+// mates are those who talk with the user in the same group as somebody, by the
+// group. The names of the groups are in the order of the list.
+func mates(people []desk.Known, id string) (rooms []desk.Room, in map[string][]string) {
+	in = map[string][]string{}
+	rooms = find(people, func(k desk.Known) bool { return k.ID == id }).Rooms
+	for _, r := range rooms {
+		for _, k := range people {
+			if k.ID != id && slices.ContainsFunc(k.Rooms, func(x desk.Room) bool { return x.Chat == r.Chat }) {
+				in[r.Chat] = append(in[r.Chat], k.ID)
+			}
+		}
+	}
+	return rooms, in
+}
+
 // kin is everybody who belongs to somebody in the graph.
 func (t ties) kin(id string) map[string]bool {
 	out := map[string]bool{id: true}

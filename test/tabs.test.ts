@@ -86,8 +86,8 @@ test("the on-call tab says that it runs, what it covers, who follows each group 
   ];
   const links = { icon: (owner: string) => (owner === "claude-a" ? "🟢" : "🔴"), pane: (owner: string) => (owner === "claude-a" ? B(1) : undefined), names: new Map([["oc_9", "小林"]]) };
   const { text, buttons } = screen(s, "zh", links);
-  expect(text).toContain("🟢 登录联调  [会话]  [飞书]  [暂停]  [关闭]");
-  expect(text).toMatch(/🔴 支付.*群  \[飞书\]  \[暂停\]  \[关闭\]/);
+  expect(text).toContain("🟢 登录联调  [会话]  [飞书]  [关掉]  [不再跟进]");
+  expect(text).toMatch(/🔴 支付.*群  \[飞书\]  \[关掉\]  \[不再跟进\]/);
   const go = buttons.filter((b) => b.target.kind !== "act");
   expect(go.map((b) => b.target)).toEqual([{ kind: "pane", block: B(1) }, { kind: "chat", chat: "oc_1" }, { kind: "chat", chat: "oc_2" }]);
   // Two spaces, 🟢 and Chinese are two cells each: "[会话]" is cells 16 to 21.

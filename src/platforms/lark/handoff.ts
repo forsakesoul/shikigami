@@ -112,7 +112,7 @@ export function refused(state: WakeState, chat: string, me: readonly string[], T
   return other === undefined || same(other.owner, me) ? undefined : T.answering(other.owner, chat, as);
 }
 
-const flagOf = (args: readonly string[], name: string): string | undefined => {
+export const flagOf = (args: readonly string[], name: string): string | undefined => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);
 };
@@ -131,7 +131,7 @@ export async function targetOf(state: WakeState, args: readonly string[], run: L
   if (user !== undefined) {
     const known = whole.find((w) => w.sole!.peer === user);
     if (known !== undefined) return { chat: known.chat };
-    return whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
+    return look || whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
   }
   if (replyTo === undefined) return {};
   const known = state.watches.find((w) => w.id === replyTo || w.replies.includes(replyTo));
@@ -232,6 +232,8 @@ export interface HandoffDeps {
   live: () => Promise<ReadonlyMap<string, string> | null>;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   handParty: HandParty;
+  /** Why no session may have this chat: the user switched it off. */
+  shut?: (chat: string, peer?: string) => string | undefined;
   /** Opens a session with this first task and gives its address. */
   spawn: (title: string, task: string) => Promise<{ address: string } | { error: string }>;
   say: (line: string) => void;
@@ -241,7 +243,10 @@ export interface HandoffDeps {
 
 /** `to` undefined: open a new session. Throws when nothing was changed. */
 export async function handoff(what: string, to: string | undefined, brief: string | undefined, deps: HandoffDeps): Promise<string> {
-  const { env, T } = deps, direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct;
+  const { env, T } = deps, early = deps.shut?.(what, what); // by its id, before Lark is asked
+  if (early !== undefined) throw new Error(early);
+  const direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct, shut = deps.shut?.(chat, direct.peer);
+  if (shut !== undefined) throw new Error(shut);
   let owner: string | undefined, live: ReadonlyMap<string, string> | null = null;
   if (to !== undefined) {
     live = await deps.live();
