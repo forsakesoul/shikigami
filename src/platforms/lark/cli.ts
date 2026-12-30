@@ -41,7 +41,7 @@ import {
   askOcs, spawnerOf, liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, looping, skipsAck, wakesUs, type PartyPollDeps } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, looping, skipsAck, wakesUs, type PartyPollDeps } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "./party/pressing.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -64,6 +64,7 @@ import { larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
+import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
 
 /** Kept: it reads of each transcript only what is new. */
@@ -82,6 +83,13 @@ export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for",
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
 }
+
+/** The flags of each command but `party` and `oncall`, which check their own. */
+export const LARK_FLAGS: Record<string, readonly string[]> = {
+  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+  migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
+  party: [],
+};
 
 export interface Parsed { positional: string[]; flags: Map<string, string | true> }
 
@@ -228,7 +236,9 @@ export function larkWake(lang: Locale): WakeCli {
       return {
         owners: p.members.map((m) => m.owner),
         json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late, unseen: orphaned(state) },
-        lines: [...p.members.map((m) => memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state)), ...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id)), ...orphaned(state).map((x) => larkMessages(lang).statusUnseen(x.owner, x.chat, x.ids.length))],
+        follows: p.members.map((m) => ({ chat: m.chat, owner: m.owner, line: memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state), stuck: m.trusted === undefined && (looping(p, m.chat) || sendCount(p, m) >= sendLimit(m)) })),
+        followed: larkMessages(lang).statusGroups,
+        lines: [...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id)), ...orphaned(state).map((x) => larkMessages(lang).statusUnseen(x.owner, x.chat, x.ids.length))],
         needsAutostart: p.members.some((m) => m.keep === true),
       };
     },
@@ -238,7 +248,7 @@ export function larkWake(lang: Locale): WakeCli {
 export function larkHelp(words: string[], lang: Locale): string {
   const L = larkMessages(lang).usage;
   if (words[0] === "oncall") return L.slice(0, L.indexOf("shikigami lark")) + L.split("\n").find((l) => l.includes("shikigami oncall "))!.trim() + "\n\n" + copy[lang].help;
-  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "handoff" ? handoffMessages(lang).usage : words[0] === "pass" ? passMessages(lang).usage : words[0] === "recall" ? recallMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : L;
+  return words[0] === "desk" ? deskMessages(lang).usage : words[0] === "party" ? partyMessages(lang).partyHelp : commandHelp(words[0], lang) ?? L;
 }
 
 export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -260,14 +270,12 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     transfer: (chat, owner, to) => transferParty(chat, owner, to, env),
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
-  const allowed: Record<string, string[]> = {
-    cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check"], reply: ["to", "for", "once", "check"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
-    migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
-    party: [],
-  };
+  const allowed: Record<string, readonly string[]> = LARK_FLAGS;
   if (sub === undefined || allowed[sub] === undefined) throw new Error(L.usage);
   // `party` checks its own (PARTY_FLAGS): a second list here once refused --checked, which the check of a draft asks for.
-  if (sub !== "party") for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
+  /** How this command is written, without the others. */
+  const use = commandHelp(sub, lang) ?? L.usage;
+  if (sub !== "party") for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(noFlag(sub, key, lang) + "\n" + use);
   if ((sub === "send" || sub === "reply") && (parsed.flags.has("check") || rest.includes("--check"))) {
     const text = inlineText(rest);
     if (!text) throw new Error("Use --check -- --text <draft> or --markdown <draft>");
@@ -279,7 +287,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   if (sub === "cover" && rest.length === 1) return cover(rest[0]!, flag("for"), flag("reply-to"), flag("external"));
   if (sub === "hook") return hook(rest, L, env);
   if (process.platform === "win32" && sub==="migrate") {
-    if(rest.length)throw Error(L.usage);
+    if(rest.length)throw Error(use);
     // Pre-split Windows builds had no OCS Lark login service. Both CLIs
     // use OCS_HOME/lark directly. Never rewrite cursors or adopt foreign PIDs.
     const state=readState(env);
@@ -394,7 +402,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
 
   switch (sub) {
     case "migrate": {
-      if (rest.length) throw Error(L.usage);
+      if (rest.length) throw Error(use);
       const plan = larkAutostartPlan(env);
       if (plan?.kind !== "file") throw Error(L.autostartUnsupported);
       const result = await migrate({
@@ -404,15 +412,19 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       console.log(JSON.stringify(result));
       return;
     }
-    case "list": return W.listWatches(parsed.flags.has("json"), L, env);
-    case "status": return W.status(parsed.flags.has("json"), L, env);
+    case "list":
+      if (rest.length > 1) throw new Error(use);
+      return W.listWatches(parsed.flags.has("json"), L, env, rest[0]);
+    case "status":
+      if (rest.length > 0) throw new Error(use);
+      return W.status(parsed.flags.has("json"), L, env);
     case "autostart":
-      if (rest.length !== 1) throw new Error(L.usage);
+      if (rest.length !== 1) throw new Error(use);
       return W.autostart(rest[0], L, env);
     case "stop": return W.stop(L, env);
     case "unwatch": {
       const id = rest[0];
-      if (rest.length !== 1 || id === undefined) throw new Error(L.usage);
+      if (rest.length !== 1 || id === undefined) throw new Error(use);
       const state = readState(env), chat = CHAT_ID_RE.test(id) ? id : state.watches.find((w) => w.id === id)?.chat;
       const whole = chat === undefined ? undefined : holder(state, chat), me = whole === undefined ? [] : whoAmI(env);
       // Outside a session it is the user, who may end anything.
@@ -422,7 +434,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       return W.unwatch(id, L, env);
     }
     case "start": case "serve": {
-      if (rest.length !== 0) throw new Error(L.usage);
+      if (rest.length !== 0) throw new Error(use);
       const interval = parseInterval(flag("interval"), L, LARK_DEFAULT_INTERVAL_S);
       if (sub === "serve") return W.serve(interval, parsed.flags.has("once"), env);
       const pid = await W.ensurePoller(interval, env);
@@ -480,7 +492,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "watch" && parsed.flags.has("from")) {
     const from = flag("from") ?? "", to = W.resolveOwner(flag("to"), L, env);
-    if (rest.length !== 0 || [...parsed.flags.keys()].some((k) => k !== "from" && k !== "to") || W.resolveOwner(from, L, env).toLowerCase() === to.toLowerCase()) throw new Error(L.usage);
+    if (rest.length !== 0 || [...parsed.flags.keys()].some((k) => k !== "from" && k !== "to") || W.resolveOwner(from, L, env).toLowerCase() === to.toLowerCase()) throw new Error(use);
     const live = await liveAddresses(env);
     if (live === null) throw new Error(H.noRoster);
     const next = live.get(to.toLowerCase());
@@ -502,7 +514,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
 
   if (sub === "watch") {
     const id = rest[0];
-    if (rest.length !== 1 || id === undefined) throw new Error(L.usage);
+    if (rest.length !== 1 || id === undefined) throw new Error(use);
     if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
     const as = parseAs(flag("as"), L);
     const result = parseLarkJson(await run(["im", "+messages-mget", "--as", as, "--message-ids", id, "--format", "json"]));

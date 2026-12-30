@@ -155,14 +155,14 @@ shikigami lark party trust oc_… off
 - Joining again with the same session keeps the trust; another session taking the group over drops it, and
   `party leave` ends it.
 
-`shikigami lark status` shows each group with its mode, whether login start is on, a paused loop guard, and
+`shikigami lark party list` shows each group with its mode. `shikigami lark status` only counts them and shows whether login start is on, a paused loop guard, and
 **wake targets that are not running**: an owner that `ocs who` does not list, and owners whose wakes
 `ocs dm` parked because no session was live (stored in that address's DM channel, nobody has seen them).
 Rebind with `party join <oc_chat> --to <address>`. With the on-call service installed, you are also
 [asked in Lark](oncall.md#when-a-groups-agent-is-gone) and can stop or hand over with a tap.
 
-For each live Claude wake target it also shows **how big its context is** (the last model call in its own
-transcript): every wake re-reads that much, and how big it was at its first model call. A fresh session already
+It also names each live Claude wake target **whose context has grown big** (the last model call in its own
+transcript, and how big it was at its first): every wake re-reads that much; `--json` has it for all. A fresh session already
 starts large (instructions, skills, MCP tools), so the suggestion to bind the group to a fresh session comes once the
 context has grown 100k tokens past that start, not at a fixed size. When the start cannot be read, it falls back to
 100k in total. This is read-only: status never switches sessions or sends anything.
@@ -241,7 +241,7 @@ The files are in `~/.shikigami/desk`, readable only by you. The one for the MCP 
 
 ### Go on in a fresh session
 
-Every wake re-reads the whole context of a session, so one that has followed a group for days gets dear. `shikigami lark status` shows how much each has grown. The session itself, or you, can put a fresh one in its place:
+Every wake re-reads the whole context of a session, so one that has followed a group for days gets dear. `shikigami lark status` names those that have grown a lot. The session itself, or you, can put a fresh one in its place:
 
 ```sh
 shikigami lark party fresh oc_example --brief notes.md

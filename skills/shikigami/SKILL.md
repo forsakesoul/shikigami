@@ -14,6 +14,7 @@ run them yourself and tell them the result in their language.
 ```sh
 shikigami --version
 shikigami lark status --json          # groups and messages that wake a session, and sessions that are gone
+shikigami lark list oc_xxx           # who waits for replies in one chat or follows it; also om_xxx or a session address
 shikigami oncall status          # on-call: what is covered, what waits for the user (macOS; Linux and Windows as a trial version)
 ```
 

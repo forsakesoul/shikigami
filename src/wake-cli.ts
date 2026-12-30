@@ -89,6 +89,9 @@ export interface WakeText extends NoteText {
   removed: (id: string) => string;
   notWatched: (id: string) => string;
   none: string;
+  /** `list <chat, message or address>` found nothing. */
+  nobody: (what: string) => string;
+  statusWatches: (n: number, chats: number) => string;
   autostartOn: (where: string) => string;
   autostartOff: (removed: boolean) => string;
   autostartUnsupported: string;
@@ -175,8 +178,10 @@ export interface WakeCli {
   may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean }): Promise<string | undefined>;
   /** `take`, `handoff` and `give-back`: a session has a whole chat (platforms/take.ts). */
   whole?(c: { sub: string; rest: string[]; all: boolean; to?: string; brief?: string; env: NodeJS.ProcessEnv; run: CliRun; deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered> }): Promise<void>;
-  /** More for `status`: wake targets, JSON fields and lines (Lark's party members). */
-  status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean };
+  /** More for `status`: wake targets, JSON fields, and lines for what is wrong. */
+  status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean;
+    /** Whole chats that a session follows apart from the watches (Lark's groups). `stuck`: something is wrong there. */
+    follows?: { chat: string; owner: string; line: string; stuck: boolean }[]; followed?: (n: number) => string };
 }
 
 /** A message the platform CLI just sent. position null = the poller looks it up. */
@@ -359,10 +364,15 @@ function resolveOwner(explicit: string | undefined, L: WakeText, env: NodeJS.Pro
 }
 
 
-function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv): void {
-  const watches = readState(env, P).watches.filter((w) => w.expires > Date.now());
+/** `only`: a chat, a message or the address of a session. */
+function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, only?: string): void {
+  const key = only?.toLowerCase(), about = (x: { chat: string; owner: string }) => key === undefined || x.chat === only || x.owner.toLowerCase() === key;
+  const watches = readState(env, P).watches.filter((w) => w.expires > Date.now() && (about(w) || w.id === only));
+  // Who follows the whole chat is the answer too, when somebody asks about one. JSON stays the list of watches.
+  const follows = only === undefined ? [] : (cli.status?.(env).follows ?? []).filter(about);
+  for (const f of follows) (json ? console.error : console.log)(f.line);
   if (json) { console.log(JSON.stringify(watches)); return; }
-  if (watches.length === 0) { console.log(L.none); return; }
+  if (watches.length + follows.length === 0) { console.log(only === undefined ? L.none : L.nobody(only)); return; }
   for (const w of watches) console.log(watchLine(w));
 }
 
@@ -420,21 +430,21 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     if (autostart !== null && (autostart !== "off" || extra.needsAutostart)) console.log(L.statusAutostart(autostart, extra.needsAutostart));
     // The login item exists but the manager has it unloaded: it will not start the poller, not even at login (#134).
     if (autostart === "on" && plan !== null && typeof process.getuid === "function" && pollerService(plan, process.platform, process.getuid())?.loaded?.() === false) console.log(L.statusNotLoaded);
-    console.log(live.length === 0 ? L.none : "shikigami " + P.id + ": " + live.length + " watched message(s)");
-    const apart = L.statusWatchesGone !== undefined;
-    for (const w of live) if (!apart || !missing.includes(w.owner)) console.log(watchLine(w));
-    if (apart) for (const owner of missing) {
+    // How many, and what is wrong; every single one is in `list` (#360).
+    console.log(live.length === 0 ? L.none : L.statusWatches(live.length, new Set(live.map((w) => w.chat)).size));
+    const follows = extra.follows ?? [];
+    if (follows.length > 0 && extra.followed !== undefined) console.log(extra.followed(follows.length));
+    for (const f of follows) if (f.stuck || missing.includes(f.owner)) console.log(f.line);
+    if (L.statusWatchesGone !== undefined) for (const owner of missing) {
       const own = live.filter((w) => w.owner === owner);
-      if (own.length === 0) continue;
-      console.log(L.statusWatchesGone!(owner, own.length, new Set(own.map((w) => w.chat)).size));
-      for (const w of own) console.log("  " + watchLine(w));
+      if (own.length > 0) console.log(L.statusWatchesGone(owner, own.length, new Set(own.map((w) => w.chat)).size));
     }
     for (const line of extra.lines) console.log(line);
     if (running === null && owners.length > 0) console.log(L.statusWhoFailed);
     for (const [owner, tokens] of Object.entries(contexts)) {
       const start = contextStarts[owner] ?? null;
       // Unknown start (a transcript cut off at the head): fall back to the size itself.
-      console.log(L.statusContext(owner, tokens, tokens - (start ?? 0) >= CONTEXT_WARN_TOKENS, start));
+      if (tokens - (start ?? 0) >= CONTEXT_WARN_TOKENS) console.log(L.statusContext(owner, tokens, true, start));
     }
     for (const owner of owners) {
       const gone = missing.includes(owner);
@@ -790,7 +800,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
   if (process.platform === "win32" && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
   switch (sub) {
-    case "list": if (rest.length !== 0) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env);
+    case "list": if (rest.length > 1) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env, rest[0]);
     case "status": if (rest.length !== 0) throw new Error(L.usage); return W.status(parsed.flags.has("json"), L, env);
     case "autostart": if (rest.length !== 1) throw new Error(L.usage); return W.autostart(rest[0], L, env);
     case "stop": if (rest.length !== 0) throw new Error(L.usage); return W.stop(L, env);
