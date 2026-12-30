@@ -491,7 +491,7 @@ test("the command line passes the flags of delegate suggest on", async () => {
     await p.exited;
     // It gets as far as the command itself, which has nobody to suggest to in an empty home.
     expect(said).not.toMatch(/unknown (?:flag|option)|usage/i);
-    expect(said).toMatch(/not set up|Only for a session|session/i);
+    expect(said).toMatch(/not set up|Only for a session|session|No chat app is connected/i);
   }
 });
 

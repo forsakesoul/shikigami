@@ -20,10 +20,12 @@ export const joinChat = (account: string, chat: string): string => (account === 
 export const as = (run: CliRun, account: string): CliRun => (account === "" ? run : (args) => run(["--account", account, ...args]));
 
 const when = (v: unknown): number => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) ? n : Date.parse(String(v)) || 0; };
-/** From `wechat-use accounts --json`: who is signed in to each copy, the first copy first. It also lists those signed in before, so the one seen last counts. */
+/** From `wechat-use accounts --json`: who is signed in to each copy, the first copy first. It also lists those signed in before, and copies that are gone: `configured` says which count. Without that field, from an older wechat-use, the one seen last does. */
 export function signedIn(value: unknown): Account[] {
   const rows = (value as { accounts?: unknown } | null)?.accounts, by = new Map<string, Account & { seen: number }>();
-  for (const x of (Array.isArray(rows) ? rows : []) as Record<string, unknown>[]) {
+  const all = (Array.isArray(rows) ? rows : []) as Record<string, unknown>[], says = all.some((x) => typeof x?.configured === "boolean");
+  for (const x of all) {
+    if (says && x?.configured !== true) continue;
     if (typeof x?.bundle_id !== "string" || !COPY.test(x.bundle_id) || typeof x.wxid !== "string" || !ID.test(x.wxid)) continue;
     const seen = when(x.last_seen), old = by.get(x.bundle_id);
     if (!old || seen > old.seen) by.set(x.bundle_id, { id: x.wxid, alias: typeof x.alias === "string" ? x.alias.trim() : "", bundle: x.bundle_id, seen });
@@ -56,14 +58,20 @@ export async function several(run: CliRun, now = Date.now()): Promise<Account[]>
 }
 
 export interface Told { code: string; message: string; instances: { account: string; alias: string; online: boolean }[] }
-/** The error object that wechat-use prints when it cannot tell which account, or that one is not there. */
+/** What wechat-use prints when it cannot tell which account, or that one is not there: the reason in words, and beside it a code and what it is about.
+ * A copy that nobody ever signed in to has no account, and one that is closed has no pid. */
 export function told(result: Pick<CliResult, "stdout">): Told | undefined {
-  let e: unknown;
-  try { e = (JSON.parse(result.stdout) as { error?: unknown } | null)?.error; } catch { return undefined; }
-  const x = e as { code?: unknown; message?: unknown; instances?: unknown } | null;
-  if (typeof x !== "object" || x === null || typeof x.code !== "string") return undefined;
-  return { code: x.code, message: typeof x.message === "string" ? x.message : "", instances: (Array.isArray(x.instances) ? x.instances as Record<string, unknown>[] : []).map((i) => ({ account: typeof i?.account === "string" ? i.account : "", alias: typeof i?.alias === "string" ? i.alias : "", online: i?.logged_in === true })) };
+  let x: { error?: unknown; error_code?: unknown; target?: { instances?: unknown } | null } | null;
+  try { x = JSON.parse(result.stdout) as typeof x; } catch { return undefined; }
+  if (typeof x?.error_code !== "string" || !x.error_code.startsWith("WXS-TARGET-")) return undefined;
+  const some = x.target?.instances;
+  return { code: x.error_code, message: typeof x.error === "string" ? x.error : "", instances: (Array.isArray(some) ? some as Record<string, unknown>[] : []).map((i) => ({ account: typeof i?.account === "string" ? i.account : "", alias: typeof i?.alias === "string" ? i.alias : "", online: i?.logged_in === true })) };
 }
+
+/** A second account has just been signed in: nothing was read or sent, and the call has to name one. */
+export const unclear = (t: Told | undefined): t is Told => t?.code === "WXS-TARGET-AMBIGUOUS";
+/** Forgets who was signed in, so that the next look asks again. */
+export const lookAgain = (run: CliRun): void => { looks.delete(run); };
 
 export const title = (a: { id: string; alias: string }): string => a.alias || a.id;
 /** Said to a session. Another account is never taken instead. */

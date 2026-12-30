@@ -27,14 +27,16 @@ home of its own, away from the real one:
 SHIKIGAMI_HOME=/tmp/try/shikigami OCS_HOME=/tmp/try/ocs go run .
 ```
 
-The app speaks English, 简体中文, 日本語 and Español: the system's language, or the one chosen in its
-settings, and English for everybody else. `MYGO_LOCALE=ja go run . -demo` shows a language for one run.
+The app speaks English, 简体中文, 日本語 and Español: the system's language, or the one chosen, and English for
+everybody else. The globe is at the bottom of the sidebar, on the first page, in the menu bar's panel and menu, in the
+app's own menu and at the top of Settings. It names each language in that language, and the choice holds at once. `MYGO_LOCALE=ja go run . -demo` shows a language for one run.
 What the service says to the app, such as the text of a request, follows the app's language too. On-call
 keeps its own for its tab and for Lark. The bundle is `Shikigami.app`; Finder calls it 式神 in Chinese and
 Japanese (`locales/`).
 
-With `-demo`, the Demo menu changes the scene. Cmd+1 to Cmd+7 and Cmd+, change the page, Cmd+K searches,
-Cmd+Shift+P pauses everything.
+With `-demo`, the Demo menu changes the scene. Cmd+1 to Cmd+9 and Cmd+, change the page in the order of the
+sidebar, Cmd+K searches, Cmd+Shift+P pauses everything. The sidebar, the menus and the search take their pages from
+`Places` in `view/menu.go`.
 
 ## Windows
 
@@ -88,7 +90,7 @@ does, it reopens by itself once it was not used for about 15 minutes, never over
 Settings > Updates has the switch, both versions and a button that updates the app and Shikigami at once. The switch is
 the same as `shikigami upgrade --auto on|off`. The app takes only updates signed with the author's key.
 `shikigami upgrade` is for the command and leaves the app alone. An app before 0.2.0 has to be replaced once by hand.
-`words/update.go` says in every language what a version brought: add a line with the entry in `CHANGELOG.md`.
+`words/update.go` says in every language what a version brought, one line for each thing: `chats: Groups in DingTalk can be covered`, with the page where it is. The best three go first, and every language has the same lines. Add them with the entry in `CHANGELOG.md`, under `next` while the version is not known.
 
 The iPhone app is another program. TestFlight can put it on a Mac, where it still asks to be paired with one: delete
 it there and install this one. `app/phone/testflight.sh` leaves that setting alone. It is in App Store Connect, in the

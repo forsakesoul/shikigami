@@ -584,6 +584,15 @@ test("a closed WeChat is opened while somebody is covered, and a missing sign-in
     expect(opened).toHaveLength(2);
   } finally { setSystemTime(); d.db.close(); }
 });
+test("asked for by the user it comes to the front, and it is always the one of its own", async () => {
+  const opened: unknown[] = [], app = "/Users/me/Applications/WeChat-tool.app";
+  let managed: unknown = { app_path: app };
+  const api = new WechatApi("wechat-use", async () => ({ code: 0, stdout: JSON.stringify({ managed }), stderr: "" }), undefined, 1, (a, front) => { opened.push([a, front]); return true; });
+  expect([await api.open(true), await api.open()]).toEqual([true, true]);
+  managed = null;
+  expect(await api.open(true)).toBeFalse();
+  expect(opened).toEqual([[app, true], [app, false]]);
+});
 test.skipIf(process.platform !== "darwin")("shikigami wechat oncall status works while WeChat is closed", () => {
   const home = tempDir("wechat-status-");
   const run = (bin: string) => Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "wechat", "oncall", "status"], {

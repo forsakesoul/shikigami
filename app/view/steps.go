@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -22,6 +23,31 @@ type stepped struct {
 	on    bool // it is connected
 	had   bool // it was, and the sign-in ended
 	over  bool // nothing is left to stop
+	went  bool // the user opened a page from here
+}
+
+// openPage, watchCopy and readCopy are replaced in tests.
+var (
+	openPage  = func(url string) { _ = mygo.Shell.OpenExternal(url) }
+	watchCopy = func(fn func()) (off func()) { return mygo.Clipboard.OnChanged(fn) }
+	readCopy  = func() string { return mygo.Clipboard.ReadText() }
+)
+
+// copied finds the field that a copied text belongs in, and what goes there.
+// Anything else is let go of at once.
+func copied(ask []desk.Blank, text string) (int, string) {
+	if text = strings.TrimSpace(text); text == "" || len(text) > 200 {
+		return -1, ""
+	}
+	for i, f := range ask {
+		if f.Like == "" {
+			continue
+		}
+		if like, err := regexp.Compile("^(?:" + f.Like + ")$"); err == nil && like.MatchString(text) {
+			return i, text
+		}
+	}
+	return -1, ""
 }
 
 // stepEvery is how often a step is asked for that waits for something outside
@@ -129,9 +155,51 @@ func (m *Model) stepDialog() {
 				return
 			}
 			ui.Text(x.Text).Style(normal)
-			if x.Link != nil && strings.HasPrefix(x.Link.URL, "https://") {
-				ui.Row().Children(func() {
-					button(x.Link.Label, icons.ExternalLink, plain, func() { _ = mygo.Shell.OpenExternal(x.Link.URL) })
+			// The page is what comes first, and the one button until it was opened.
+			linked := x.Link != nil && strings.HasPrefix(x.Link.URL, "https://")
+			seen, watched := ui.NewSignal(!linked || len(x.Ask) > 0 && j.went), ui.NewSignal(false)
+			fields := make([]*ui.Signal[string], len(x.Ask))
+			var send func()
+			off := func() {}
+			ui.OnCleanup(func() { off() })
+			watch := func() {
+				all := 0
+				for _, f := range x.Ask {
+					if f.Like != "" {
+						all++
+					}
+				}
+				if all == 0 || watched.Peek() {
+					return
+				}
+				watched.Set(true)
+				// It goes on by itself once all of them came anew: half of a pair that
+				// was wrong is not tried again.
+				came := map[int]bool{}
+				off = watchCopy(func() {
+					if m.steps.Peek() != j {
+						return
+					}
+					i, text := copied(x.Ask, readCopy())
+					if i < 0 {
+						return
+					}
+					fields[i].Set(text)
+					if came[i] = true; len(came) == all {
+						clear(came)
+						send()
+					}
+				})
+			}
+			visit := func() {
+				j.went = true
+				seen.Set(true)
+				watch()
+				openPage(x.Link.URL)
+			}
+			if linked {
+				ui.Show(seen, func() {
+					ui.Row().Children(func() { button(x.Link.Label, icons.ExternalLink, plain, visit) })
 				})
 			}
 			if x.Next == "scan" {
@@ -140,7 +208,6 @@ func (m *Model) stepDialog() {
 				row(func() { button(m.T.Cancel, nil, plain, shut).Focus() })
 				return
 			}
-			fields := make([]*ui.Signal[string], len(x.Ask))
 			empty := func(of func(*ui.Signal[string]) string) bool {
 				some := false
 				for _, f := range fields {
@@ -148,7 +215,7 @@ func (m *Model) stepDialog() {
 				}
 				return some
 			}
-			send := func() {
+			send = func() {
 				if empty((*ui.Signal[string]).Peek) {
 					return
 				}
@@ -165,7 +232,11 @@ func (m *Model) stepDialog() {
 					in.Focus()
 				}
 			}
+			ui.Show(watched, func() { ui.Text(t.Watching).Style(small) })
 			trouble()
+			if j.went {
+				watch()
+			}
 			row(func() {
 				if j.had {
 					cut()
@@ -177,10 +248,19 @@ func (m *Model) stepDialog() {
 					label = t.Again
 				case len(x.Ask) > 0:
 					label = t.Next
+				case linked:
+					label = t.Next
 				default:
 					no.Focus() // Return agrees to nothing
 				}
-				button(label, nil, primary, send).Disabled(func() bool { return empty((*ui.Signal[string]).Get) || busy.Get() })
+				ready := func() bool { return !empty((*ui.Signal[string]).Get) }
+				ui.DynamicOn(func() bool { return seen.Get() || len(fields) > 0 && ready() }, func(on bool) {
+					if !on {
+						button(x.Link.Label, icons.ExternalLink, primary, visit)
+						return
+					}
+					button(label, nil, primary, send).Disabled(func() bool { return !ready() || busy.Get() })
+				})
 			})
 		})
 		ask("start", "")

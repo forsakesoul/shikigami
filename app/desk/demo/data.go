@@ -137,6 +137,11 @@ func withoutLark(s *desk.Snapshot) {
 	s.Trusts = slices.DeleteFunc(s.Trusts, func(x desk.Trusted) bool { return x.App != desk.WeChat })
 	s.Away, s.Decide = nil, nil
 	s.Delegates, s.Suggested, s.Learning, s.TrustAll = []desk.Delegate{}, nil, desk.Learning{}, false
+	if i := slices.IndexFunc(s.Contacts, func(c desk.Contact) bool { return c.App == desk.WeChat && !c.Me }); i >= 0 {
+		who := []desk.Decider{{ID: s.Contacts[i].ID, Name: s.Contacts[i].Name}}
+		s.Delegates = []desk.Delegate{{ID: "wechat|project:atlas", Scope: "project", Name: "Atlas", App: desk.WeChat, People: who}}
+		s.Suggested = []desk.Delegate{{ID: "wechat|all", Scope: "all", App: desk.WeChat, From: "Atlas", People: who}}
+	}
 	n := *s.Net
 	n.Asks, n.Nicks, n.Org, n.Gone, n.Web = nil, nil, desk.Org{}, nil, desk.Web{}
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {

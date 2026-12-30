@@ -1,4 +1,7 @@
+import { count } from "./count.ts";
 import { scene } from "./scene.js";
+
+count(window);
 
 const $ = (s, at = document) => at.querySelector(s), $$ = (s, at = document) => [...at.querySelectorAll(s)];
 const words = JSON.parse($("#words").textContent), body = document.body;
@@ -79,6 +82,14 @@ addEventListener("resize", () => { stage(true); scrolled(); });
 /* ---------- the paper fox can be poked ---------- */
 
 $("#fox").addEventListener("click", () => paper?.burst());
+
+/* ---------- the menu of languages ---------- */
+
+{
+  const menu = $(".lang");
+  addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; $("summary", menu).focus(); } });
+}
 
 /* ---------- copy ---------- */
 

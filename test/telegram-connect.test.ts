@@ -37,7 +37,15 @@ beforeEach(() => {
 
 test("what it means comes first, then the id, then a code to scan, and only then is there a sign-in", async () => {
   expect(await step("start")).toMatchObject({ done: false, next: "agree", text: expect.stringContaining("terms") });
-  expect(await step("agree")).toMatchObject({ next: "key", ask: [{ label: "api_id" }, { label: "api_hash", secret: true }], link: { url: "https://my.telegram.org/apps" } });
+  // One thing at a time, each with its page.
+  const link = { url: "https://my.telegram.org/apps" };
+  expect(await step("agree")).toMatchObject({ next: "form", link });
+  expect(await step("form")).toMatchObject({ next: "copy", link });
+  const last = await step("copy");
+  expect(last).toMatchObject({ next: "key", ask: [{ label: "api_id" }, { label: "api_hash", secret: true }], link });
+  const [id, hash] = last.ask!.map((a) => new RegExp("^(?:" + a.like + ")$")) as [RegExp, RegExp];
+  expect([id.test("1234567"), hash.test(HASH)]).toEqual([true, true]);
+  for (const other of ["1234", "+15550100123", "a note", HASH + "0", "12 345"]) expect([id.test(other), hash.test(other)]).toEqual([false, false]);
   expect([made, calls]).toEqual([[], []]);
   for (const bad of ["", "12345", "abc\n" + HASH, "12345\nshort", "0\n" + HASH]) expect(await step("key", bad)).toMatchObject({ next: "key", wrong: expect.stringContaining("32") });
   answers = [token("one"), token("two"), success];
@@ -122,6 +130,6 @@ test("every language says what it is about, and that it is a trial", async () =>
     expect(telegramAbout(l, "Me")).toContain("Me");
     expect(telegramAbout(l)).toContain(trial);
     expect((await step("start", "", l)).text).toContain(trial);
-    expect((await step("agree", "", l)).text).toContain("my.telegram.org");
+    for (const [at, page] of [["agree", "3"], ["form", "Create application"], ["copy", "api_hash"]] as const) expect((await step(at, "", l)).text).toContain(page);
   }
 });

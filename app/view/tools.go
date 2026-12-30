@@ -64,8 +64,14 @@ func (m *Model) toolbox() {
 	sheet(func() {
 		m.toolTrouble("")
 		m.restExtras()
-		ui.DynamicOn(func() int { return len(m.box().Items) }, func(n int) {
-			if n == 0 {
+		ui.DynamicOn(func() string { // drawn anew only when there are other tools, not when one of them stands otherwise
+			var ids strings.Builder
+			for _, x := range m.box().Items {
+				ids.WriteString(x.Group + "/" + x.ID + " ")
+			}
+			return ids.String()
+		}, func(ids string) {
+			if ids == "" {
 				ui.DynamicOn(func() bool { x := m.box().Trouble; return x != nil && x.What == "list" }, func(bad bool) {
 					if bad {
 						nothing(icons.Unplug, t.NoList, t.NoListSub, func() { button(t.Again, icons.RefreshCw, primary, m.press(desk.ToolsList, "", "")).Disabled(m.locked) })

@@ -15,40 +15,48 @@ import (
 // request shows.
 func (m *Model) Panel(open func(), quit func()) func() {
 	return func() {
-		t, c := m.T, ui.Current()
+		c := ui.Current()
 		c.SetThemes(themes())
 		c.Root().Style(s.Background(s.Transparent))
-		// Opaque: the material of a popover follows the system and not the
-		// look chosen in the app.
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
-			ui.DynamicOn(m.phase.Get, func(p phase) {
-				switch p {
-				case loading:
-					ui.Row().Style(s.Padding(20), s.Gap(10)).Children(func() {
-						ui.Spinner()
-						ui.Text(t.Loading).Style(normal)
-					})
-				case failed:
-					ui.Row().Style(s.Padding(16), s.Gap(12)).Children(func() {
-						glyph(icons.Unplug, toneBad, 36)
-						ui.Text(func() string { return t.Failures[m.fault.Get()].Title }).Style(strong, s.Grow(1))
-						button(t.OpenApp, nil, plain, open)
-					})
-				default:
-					m.panelBody(open)
-				}
-			})
-			ui.Show(func() bool { return m.Glance().Newer != "" }, func() {
-				ui.Box().Style(s.Padding(0, 6, 12, 6), s.NoShrink(true)).Children(m.newer)
-			})
-			line()
-			ui.Row().Style(s.Padding(6, 8), s.NoShrink(true)).Children(func() {
-				button(t.OpenApp, nil, bare, open)
-				ui.Spacer()
-				button(t.Quit, nil, bare, quit)
-			})
-		})
+		ui.DynamicOn(m.spoken.Get, func(string) { m.panel(open, quit) })
 	}
+}
+
+func (m *Model) panel(open func(), quit func()) {
+	t := m.T
+	// Opaque: the material of a popover follows the system and not the
+	// look chosen in the app.
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+		ui.DynamicOn(m.phase.Get, func(p phase) {
+			switch p {
+			case loading:
+				ui.Row().Style(s.Padding(20), s.Gap(10)).Children(func() {
+					ui.Spinner()
+					ui.Text(t.Loading).Style(normal)
+				})
+			case failed:
+				ui.Row().Style(s.Padding(16), s.Gap(12)).Children(func() {
+					glyph(icons.Unplug, toneBad, 36)
+					ui.Text(func() string { return t.Failures[m.fault.Get()].Title }).Style(strong, s.Grow(1))
+					button(t.OpenApp, nil, plain, open)
+				})
+			default:
+				m.panelBody(open)
+			}
+		})
+		ui.Show(func() bool { return m.Glance().Newer != "" }, func() {
+			ui.Box().Style(s.Padding(0, 6, 12, 6), s.NoShrink(true)).Children(m.newer)
+		})
+		line()
+		ui.Row().Style(s.Padding(6, 8), s.NoShrink(true)).Children(func() {
+			button(t.OpenApp, nil, bare, open)
+			ui.Spacer()
+			// The system's menu: one drawn here would not fit the panel.
+			iconButton(icons.Globe, t.Tongue(), func() {}).Menu(m.tongueMenu)
+			iconButton(icons.Settings, t.Settings, func() { m.Go(pageSettings); open() })
+			button(t.Quit, nil, bare, quit)
+		})
+	})
 }
 
 func (m *Model) panelBody(open func()) {
@@ -63,8 +71,8 @@ func (m *Model) panelBody(open func()) {
 	ui.Box().Style(s.Padding(0, 16, 16, 16), s.NoShrink(true)).Children(func() {
 		ui.DynamicOn(func() string {
 			x := m.snap.Get()
-			if x.Fault != desk.NoFault {
-				return string(x.Fault)
+			if bad := m.trouble(); bad != nil {
+				return "broken"
 			}
 			if x.Paused {
 				return "paused"
@@ -78,7 +86,7 @@ func (m *Model) panelBody(open func()) {
 			case "paused":
 				b = button(t.ResumeAll, icons.Play, primary, m.Toggle)
 			default:
-				b = button(t.FaultFix[desk.Fault(k)], nil, primary, func() { m.Do(desk.Action{Do: desk.Retry}) })
+				b = m.mends(open)
 			}
 			b.Style(s.Width(s.Fill), s.Height(34)).Disabled(m.locked)
 		})

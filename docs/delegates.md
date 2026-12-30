@@ -22,6 +22,24 @@ The narrowest one counts: group, then project, then everywhere. Without any, you
 
 Only you can set, change or end this, by a click on the on-call tab or in the Mac app. There is no command for it, and a paired phone cannot do it. The people you name cannot change it or pass it on.
 
+## Without Lark
+
+**Beta: nobody has tried this with a real account yet.** It is off until you agree to a suggestion. Please tell us how it went, without names or chats.
+
+In WeChat, DingTalk, Slack, Telegram and WhatsApp the same three settings exist, kept apart for each app and account. Tell a session "ask Tess about project Starmap". It suggests that with the exact name of the person in that app. You agree in the app under **Settings > People who decide for you**, or, without the Mac app, with `shikigami oncall answer` in your own terminal.
+
+These apps are different from Lark in what they tell, so:
+
+- **Always in a direct chat**, also for a group: one person at a time, one question at a time. Reactions are not read. What the person writes next is the answer.
+- **You write there yourself, or anything else goes out there in your name:** nothing after that is taken for an answer, and the question comes to you.
+- **After four hours without an answer** the next person is asked, and after the last one, you.
+- **High-risk matters always come to you.** There is no switch for them here.
+- **While the app is on trial or paused**, nobody is asked. End the trial of that app first.
+- **To end it**, use the app, or `shikigami <app> oncall delegate end <key>`; `delegate` lists the keys. A session can end it for you, but never set it.
+- During your [leave](oncall.md#when-you-are-on-leave-yourself) these settings go on. A leave cannot name people of these apps yet.
+
+If people are set both in Lark and in another app, the narrower setting counts; between two of the same kind, Lark.
+
 ## What they see
 
 They are asked from your Lark account, in the words of the session:

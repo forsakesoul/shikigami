@@ -20,8 +20,6 @@ func size(format string) func(int) string {
 	return func(mb int) string { return fmt.Sprintf(format, mb) }
 }
 
-func percent(n int) string { return fmt.Sprintf("%d%%", n) }
-
 var extrasZh = Extras{
 	Title: "推荐一起装", Sub: "这些能让式神更好用，都从各自官方的地方下载，核对后才装。不想要的去掉勾，跳过也能用，以后在「工具」里还能装。",
 	Get: "装上勾选的", Again: "再试一次", Terms: "看条款",

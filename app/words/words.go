@@ -51,6 +51,7 @@ type Text struct {
 	Daily    Daily
 	Year     Year
 	Update   Update
+	Menu     Menu
 	Apps     Apps
 	First    First
 	Extras   Extras

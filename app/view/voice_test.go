@@ -3,6 +3,8 @@ package view
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
@@ -11,6 +13,8 @@ import (
 // cannot be used says why, and an older shikigami shows nothing of it.
 func TestVoice(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // it is far down a long page
+	b.settle()
 	voice := func() *desk.Voice { return b.m.snap.Peek().Voice }
 	words := b.m.T.Voice
 	b.has(words.Setting, words.Sub, words.Default)

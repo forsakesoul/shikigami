@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
-import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account } from "./accounts.ts";
+import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
 
 /** With the account in front where it is not the first one (accounts.ts). */
 export const WECHAT_CHAT_RE = new RegExp("^(?:" + ACCOUNT + "~)?(?:\\d{1,20}@chatroom|wxid_[A-Za-z0-9_-]{4,40}|[A-Za-z][A-Za-z0-9_-]{4,40})$");
@@ -115,18 +115,21 @@ export async function accountsOf(run: CliRun, env: NodeJS.ProcessEnv = process.e
   first = list.length === 0 ? undefined : firstOf(list, ownerIn(firstDesk(env)));
   return { list, ...(first ? { first } : {}) };
 }
-/** The command for a chat, in the account it belongs to. */
-async function at(run: CliRun, chat: string): Promise<{ run: CliRun; raw: string }> {
-  const { first } = await accountsOf(run), { account, chat: raw } = splitChat(chat);
-  return { run: as(run, account || (first?.id ?? "")), raw };
-}
 
 export function wechatChatSource(run: CliRun): ChatSource {
   return {
     // History is read per chat; there is no lookup by id. `shikigami wechat send` records the position itself.
     lookup: async () => ({ ok: true, value: [] }),
     chatMode: async (_as, chat) => ({ ok: true, value: chat.endsWith("@chatroom") ? "group" : "p2p" }),
-    listChat: async (_as, chat, start) => { const to = await at(run, chat); return history(to.run, to.raw, Date.parse(start) / 1000, chat); },
+    listChat: async (_as, chat, start) => {
+      let second = false; // signed in since the last look
+      const base: CliRun = async (args) => { const r = await run(args); if (r.code !== 0 && unclear(told(r))) second = true; return r; };
+      const read = async () => { const { first } = await accountsOf(run), { account, chat: raw } = splitChat(chat); return history(as(base, account || (first?.id ?? "")), raw, Date.parse(start) / 1000, chat); };
+      const got = await read();
+      if (!second) return got;
+      lookAgain(run);
+      return read();
+    },
     listThread: async () => ({ ok: true, value: [] }),
   };
 }

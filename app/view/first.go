@@ -41,6 +41,7 @@ func (m *Model) begin() {
 func (m *Model) welcome(why desk.Fault) {
 	t := m.T.First
 	framed(func() {
+		m.tongues()
 		ui.Column().Style(s.Align(s.Center), s.Gap(6), s.Margin(0, 0, 6, 0)).Children(func() {
 			ui.Image(icons.Fox).Style(s.Width(88), s.Height(88))
 			ui.Text(t.Title).Style(display, s.Margin(8, 0, 0, 0), s.TextAlign(s.Center))
@@ -194,21 +195,13 @@ func (m *Model) path(at string) {
 }
 
 func (m *Model) stepApp() {
-	t, r := m.T.First, &risk{asked: ui.NewSignal(false), known: ui.NewSignal(false)}
+	t, r := m.T.First, newRisk()
 	titled(t.Which, t.WhichSub)
-	ui.Column().Style(card).Children(func() { m.appRows(r) })
-	open := func(app desk.App) func() bool {
-		return func() bool {
-			c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
-			return c.App != "" && !c.Connected
-		}
-	}
-	ui.Show(open(desk.Lark), func() { hint(icons.Info, toneQuiet, t.Browser) })
-	wechat := open(desk.WeChat)
-	ui.Show(func() bool { return r.asked.Get() && wechat() }, func() {
-		hint(icons.CircleAlert, toneWait, t.Risk)
-		ui.Row().Style(s.Padding(0, 4)).Children(func() { ui.Checkbox(r.known, t.RiskYes) })
-	})
+	ui.Column().Style(card).Children(func() { m.appRows(r, false) })
+	ui.Show(func() bool {
+		c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.Lark })
+		return c.App != "" && !c.Connected
+	}, func() { hint(icons.Info, toneQuiet, t.Browser) })
 }
 
 func (m *Model) stepAI(pick *ui.Signal[picked]) {

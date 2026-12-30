@@ -21,7 +21,7 @@ func TestNoLark(t *testing.T) {
 	w := b.m.T
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
-		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
+		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Net.Meet},
 	} {
@@ -33,6 +33,10 @@ func TestNoLark(t *testing.T) {
 			}
 		}
 	}
+	// Somebody can decide for the user in any app; the setting says in which.
+	b.m.Go(pageSettings)
+	b.settle()
+	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
 	b.settle()
 	b.has(w.Apps.Who)
@@ -72,19 +76,18 @@ func TestDingTalkRow(t *testing.T) {
 		b.settle()
 	}
 	set(desk.Connection{App: desk.DingTalk, State: "signin"})
-	b.has(w.Apps.DingTalkOff, w.Apps.Again)
+	b.has(w.Apps.DingTalkOff, w.Apps.SignIn)
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "signin", How: "dws?"})
-	b.has("dws?", w.Apps.Again)
+	b.has(w.Apps.SignedOut, w.Apps.SignIn) // the button needs no command
 	for _, x := range []string{w.Apps.LarkOff, w.FaultFix[desk.LarkOffline]} {
 		if b.tt.HasText(x) {
 			t.Errorf("shows %q", x)
 		}
 	}
-	for _, x := range []string{w.Apps.SignIn, w.Apps.Connect} {
-		if b.tt.Click(x+" "+w.Net.Apps["dingtalk"]) == nil {
-			t.Errorf("offers %q", x)
-		}
+	if b.tt.Click(w.Apps.Connect+" "+w.Net.Apps["dingtalk"]) == nil {
+		t.Error("offers to connect what is connected")
 	}
+	b.click(w.Apps.SignIn + " " + w.Net.Apps["dingtalk"])
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})
 	b.has(w.Apps.On + " · " + w.Apps.DingTalkOn)
 }
@@ -138,5 +141,46 @@ func TestAppOrder(t *testing.T) {
 		if strings.Join(got, " ") != want {
 			t.Errorf("%s: %q", tag, got)
 		}
+	}
+}
+
+// WeChat that is closed is not ticked off, and every state has a button that
+// leads on.
+func TestWeChatRow(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T.Apps
+	name := b.m.T.Net.Apps["wechat"]
+	for _, x := range []struct {
+		c            desk.Connection
+		text, button string
+	}{
+		{desk.Connection{State: "missing"}, w.WeChatOff, b.m.T.First.Install + " " + name},
+		{desk.Connection{State: "signin", How: "a command"}, w.WeChatShut, w.OpenWeChat},
+		{desk.Connection{Connected: true, State: "signin", How: "a command"}, w.WeChatShut, w.OpenWeChat},
+		{desk.Connection{State: "unclear"}, w.WeChatUnset, w.SetUp + " " + name},
+		{desk.Connection{Connected: true, State: "trouble", How: "It broke"}, "It broke", w.SetUp + " " + name},
+		{desk.Connection{State: "ready"}, w.Almost, ""},
+	} {
+		x.c.App = desk.WeChat
+		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{s.Apps[0], x.c} })
+		b.settle()
+		b.has(x.text)
+		if b.tt.HasText("a command") {
+			t.Errorf("%+v shows a command", x.c)
+		}
+		if x.button != "" {
+			if at, ok := b.tt.AccessNamed(x.button); !ok || at.Disabled {
+				t.Errorf("%+v has no %q", x.c, x.button)
+			}
+		}
+	}
+	b.alter(func(s *desk.Snapshot) {
+		s.Apps = []desk.Connection{s.Apps[0], {App: desk.WeChat, Connected: true, State: "signin"}}
+	})
+	b.settle()
+	b.click(w.OpenWeChat)
+	b.settle()
+	if b.tt.HasText(w.WeChatShut) {
+		t.Error("the button does nothing")
 	}
 }
