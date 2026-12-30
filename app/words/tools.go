@@ -6,8 +6,6 @@ import (
 
 // Tools is what the page of tools says. What a tool does is said by the tool.
 type Tools struct {
-	// Want asks once, at the end of the first use.
-	Want                                                                                                                                                                                                                                                                                                                                                                                                string
 	Title, Loading, NoList, NoListSub, Again, Install, Look, LookFirst, Fix, Upgrade, Remove, None, Ready, Used, Checking, Unclear, Unsupported, Adding, Renewing, Removing, Opening, Waits, Close, Footer, Back, Free, Personal, Source, Sees, Brings, Compare, Uncompared, Instead, Records, Tries, TriesSub, Try, TryStarts, TryWorks, TryDone, TryFailed, TryWait, TryNoText, GoSee, PutAway, Fixed string
 	Newest                                                                                                                                                                                                                                                                                                                                                                                              func(string) string
 	// Left names the step that is missing.
@@ -33,7 +31,6 @@ func more(format string) func(string, int) string {
 }
 
 var toolsZh = Tools{
-	Want:        "还想让它会什么",
 	Title:       "工具",
 	Loading:     "正在看有哪些工具…",
 	NoList:      "现在拿不到工具名单",
@@ -89,7 +86,6 @@ var toolsZh = Tools{
 }
 
 var toolsEn = Tools{
-	Want:        "What else should it be able to do?",
 	Title:       "Tools",
 	Loading:     "Looking for tools…",
 	NoList:      "The list of tools cannot be read now",
@@ -145,7 +141,6 @@ var toolsEn = Tools{
 }
 
 var toolsJa = Tools{
-	Want:        "ほかにできるようにしたいことは？",
 	Title:       "ツール",
 	Loading:     "ツールを調べています…",
 	NoList:      "ツールの一覧を取得できません",
@@ -201,7 +196,6 @@ var toolsJa = Tools{
 }
 
 var toolsEs = Tools{
-	Want:        "¿Qué más quieres que sepa hacer?",
 	Title:       "Herramientas",
 	Loading:     "Buscando herramientas…",
 	NoList:      "Ahora no se puede leer la lista",

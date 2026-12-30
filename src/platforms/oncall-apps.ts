@@ -1,4 +1,5 @@
 // The chat apps besides Lark that on-call answers in. The service, the App and the tab take them from here.
+import { spawnSync } from "node:child_process";
 import { detectLang, type ChatApp, type Locale } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
@@ -27,8 +28,8 @@ export type SideDesk = Desk & WithOwn & {
   /** Answers until the service stops. */
   follow(main: Desk): Promise<void>;
 };
-/** Where a chat app stands. approval: somebody else has to allow it first, which can take days and is no fault. unclear: it could not be found out just now. */
-export type Standing = { state: "ready" | "missing" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string };
+/** Where a chat app stands. unfit: it does not run on this computer. approval: somebody else has to allow it first, which can take days and is no fault. unclear: it could not be found out just now. */
+export type Standing = { state: "ready" | "missing" | "unfit" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string };
 export type SideApp = {
   /** Its desk, one for each account, or null where its program is not installed. */
   make(): SideDesk | SideDesk[] | null;
@@ -50,7 +51,7 @@ export async function slackAwaits(desk: Desk | undefined, look = lookAgain, env 
 }
 const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   wechat: { make: wechatDesks, more: async (main) => (main.others.some((d) => d.app === "wechat") ? moreWechats(main) : wechatDesks()), async standing(desk) {
-    if (!desk) return { state: "missing" };
+    if (!desk) return { state: fitsWechat() ? "missing" : "unfit" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
   } },
   dingtalk: { make: dingtalkDesk, more: async (main) => (main.others.some((d) => d.app === "dingtalk") ? [] : [dingtalkDesk() ?? []].flat()), async standing(desk) {
@@ -86,6 +87,9 @@ export const helping = (main: Desk) => ({
     return dws === null ? undefined : "#!/bin/sh\nexec '" + dws.replaceAll("'", "'\\''") + "' auth login\n";
   },
 });
+/** What wechat-use needs. A shikigami for Intel under Rosetta says x64 on Apple silicon too, so macOS is asked. */
+export const fitsWechat = (platform = process.platform as string, arch = process.arch as string, ask = (): string | undefined => spawnSync("sysctl", ["-n", "hw.optional.arm64"], { encoding: "utf8", timeout: 5_000 }).stdout?.trim()): boolean =>
+  platform === "darwin" && (arch === "arm64" || ask() === "1");
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
 async function larkStanding(main: Desk): Promise<Standing> {
   if (!larkCliPath()) return { state: "missing" };
@@ -122,13 +126,13 @@ export function followApps(main: Desk, again = 30_000): void {
   void (async () => { while (!main.stopping) { for (const d of await widen(main)) start(d); await Bun.sleep(60_000); } })();
 }
 
-/** Every chat app and where it stands. When that is unclear the last answer holds: a hiccup signs nobody out. */
+/** Every chat app and where it stands. When that is unclear the last answer holds: a hiccup signs nobody out. Not that it was missing: only what is there can be unclear, such as a WeChat that waits for its activation code. */
 export async function standings(main: Desk, ask: Record<string, (desk: Desk | undefined) => Promise<Standing>> = { lark: larkStanding as (d: Desk | undefined) => Promise<Standing>, ...Object.fromEntries(Object.entries(SIDE).map(([k, a]) => [k, a.standing])) }) {
   await widen(main);
   return Promise.all(Object.entries(ask).map(async ([app, look]) => {
     const desk = app === "lark" ? main : main.others.find((d) => d.app === app), key = "standing:" + app;
     const now = await look(desk).catch((): Standing => ({ state: "unclear" })), last = main.get<Standing | null>(key);
     if (now.state !== "unclear") main.set(key, now);
-    return { app, connected: !!desk?.plan(), ...(now.state === "unclear" && last ? { ...last, unclear: true } : now) };
+    return { app, connected: !!desk?.plan(), ...(now.state === "unclear" && last && last.state !== "missing" && last.state !== "unfit" ? { ...last, unclear: true } : now) };
   }));
 }
