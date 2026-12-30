@@ -39,7 +39,7 @@ export interface Asked {
   known?: readonly string[];
 }
 /** none: no session works on it. failed: there was no answer. */
-export type Verdict = { is: "session"; owner: string; why: string; /** The small model said it, which was tried out for this. */ light?: true } | { is: "none" | "unsure"; why: string } | { is: "failed"; why: Refusal };
+export type Verdict = { is: "session"; owner: string; why: string } | { is: "none" | "unsure"; why: string } | { is: "failed"; why: Refusal };
 
 /** Whom it could be for, the likeliest first. A private chat is only for a session that follows it or wrote there. */
 export function candidates(open: readonly Open[], work: boolean, now: number): Open[] {
@@ -89,8 +89,7 @@ export async function sortOut(a: Asked, open: readonly Open[], signal: AbortSign
     try {
       const got = await (d.ask ?? usual)(question(a, some), SCHEMA, signal);
       if (!got.ok) return { is: "failed", why: got.why };
-      const v = verdict(got.text, some) ?? { is: "failed", why: "failed" };
-      return v.is === "session" && got.light ? { ...v, light: true } : v;
+      return verdict(got.text, some) ?? { is: "failed", why: "failed" };
     } catch { return { is: "failed", why: "failed" }; }
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,9 +103,9 @@ const usual = sorter(undefined, GIVE_UP_MS);
 export const LEVELS = ["auto", "hint", "off"] as const;
 export type Level = (typeof LEVELS)[number];
 const file = (env: NodeJS.ProcessEnv) => join(placeOf(env), "sorting.json");
-/** The user's word; undefined while there is none. */
-export function levelOf(env: NodeJS.ProcessEnv): Level | undefined {
-  try { const x = (JSON.parse(readFileSync(file(env), "utf8")) as { level?: unknown }).level; return LEVELS.find((l) => l === x); } catch { return undefined; }
+/** The user's word, else hint: giving messages away by itself has to prove better than the rules first. */
+export function levelOf(env: NodeJS.ProcessEnv): Level {
+  try { const x = (JSON.parse(readFileSync(file(env), "utf8")) as { level?: unknown }).level; return LEVELS.find((l) => l === x) ?? "hint"; } catch { return "hint"; }
 }
 export function setLevel(env: NodeJS.ProcessEnv, to: Level): void {
   mkdirSync(placeOf(env), { recursive: true, mode: 0o700 });
@@ -114,8 +113,7 @@ export function setLevel(env: NodeJS.ProcessEnv, to: Level): void {
   writeFileSync(part, JSON.stringify({ level: to }), { mode: 0o600 });
   renameSync(part, file(env));
 }
-/** Without a word of the user only the small models give messages away: no other was tried out for it. */
-export const gives = (level: Level | undefined, v: Verdict): boolean => v.is === "session" && (level === "auto" || (level === undefined && v.light === true));
+export const gives = (level: Level, v: Verdict): boolean => v.is === "session" && level === "auto";
 
 /** What a session is and does right now: the newest it said of itself, then what was last typed there. */
 export function worksOn(h: { doing(owner: string, now: number, fresh: boolean): Doing | undefined; statuses(owner: string): Stood[] }, owner: string, now: number): { title?: string; doing?: string } {

@@ -752,8 +752,7 @@ export class AppSession {
     if (!this.ais) return undefined;
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true;
     return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small, saves,
-      // Not set: as gives() in triage.ts has it.
-      sort: levelOf(process.env) ?? (small !== "" && saves ? "auto" : "hint") };
+      sort: levelOf(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
   private saveUp(to: string): undefined {
