@@ -11,6 +11,7 @@ import { progress } from "./sweep.ts";
 import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, unmeet, type ApartWhat, type AppName, type Circle } from "./people.ts";
+import { askVia, forgetHeard, heard, heardIs, heardOff, setHeard } from "../heard.ts";
 import { namesIn, pronounOf, pronouns, pronounSaid, pronounWord, setPronoun } from "./pronoun.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
@@ -121,13 +122,18 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (open.length > 0) p.loose = { ids: open.map((f) => f.id), to: heirs(open, out.key) };
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
+  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), heard: heardOf(desk, now), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
+/** Those the user only hears about, with whom each word is from. */
+function heardOf(desk: Desk, now: number) {
+  return heard(desk.db, now).slice(0, 100).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), circle: h.circle, via: h.via, last: new Date(h.last).toISOString(),
+    words: h.words.slice(-12).reverse().map((w) => ({ by: h.via.find((x) => x.key === w.by)?.name ?? h.via[0]?.name ?? "", app: w.app, where: w.where, at: new Date(w.at).toISOString(), kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) }));
+}
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'fact:*' or k glob 'away:*' or k glob 'met:*' or k in ('circles','unlinked','nickasks','heirless')";
+const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'fact:*' or k glob 'away:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','unlinked','nickasks','heirless','heard-no','heard-off')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE + " order by rowid").all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
@@ -235,6 +241,17 @@ export class People {
     const b = this.find(name, to);
     if (b === "several") throw Error("Several are called " + name);
     return this.change(() => { if (!link(this.desk, a, b ? { app: to, ...b } : { app: to, key: nameKey(to, name), name }, "said", this.now())) throw Error("One account"); });
+  }
+  /** What the user says about somebody they only hear about: whom to ask, that it is somebody they know, or not wanted. */
+  heard(id: string, what: string, other = "") {
+    return this.change(() => {
+      const d = this.desk;
+      const done = what === "on" || what === "off" ? (setHeard(d, what === "on"), true)
+        : what === "via" ? askVia(d, id, { key: other, name: this.name(other) })
+        : what === "is" ? (this.name(other), heardIs(d, id, other))
+        : what === "drop" ? forgetHeard(d, id) : false;
+      if (!done) throw Error("Nobody of that kind is noted");
+    });
   }
   part(a: string, b: string) { this.name(a); this.name(b); return this.change(() => part(this.desk, a, b)); }
   unlink(k: string) { return this.change(() => { if (!unlink(this.desk, k)) throw Error("Not linked"); }); }

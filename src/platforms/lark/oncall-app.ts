@@ -23,7 +23,7 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { agreedRuns, openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
@@ -69,6 +69,7 @@ import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { Recommended } from "../../recommended.ts";
+import { outcomes, type Outcome } from "../../plugins.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
 import { smallOf } from "../../confined.ts";
 import { Notices } from "./oncall-notices.ts";
@@ -101,7 +102,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -229,6 +230,8 @@ export interface Deps {
   ais?: () => FoundAi[];
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
+  /** What became of plugin runs: src/plugins.ts. */
+  outcomes?: (ids: string[]) => Outcome[];
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -585,7 +588,7 @@ export class AppSession {
       const ids = text(a.id, 20_000).split(",").filter(Boolean).slice(0, 200);
       const not = verb === "pp-settle" ? text(a.text, 20_000).split(",").filter(Boolean).slice(0, 200) : [];
       if (ids.length + not.length === 0) throw new Refused("gone");
-      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
+      const done = verb === "pp-heir" ? p.inherit(ids, other) : verb === "pp-settle" ? p.settle(ids, not, other) : verb === "pp-set" ? p.set(ids, text(a.tag), text(a.text), other || undefined) : verb === "pp-heard" ? p.heard(id, text(a.tag), other) : verb === "pp-link" ? (other ? p.link(id, other) : p.account(id, text(a.tag), text(a.text))) : verb === "pp-part" ? p.part(id, other) : verb === "pp-unlink" ? p.unlink(id) : p.move(id, text(a.tag));
       return { undo: done.undo };
     } finally { this.done(); }
   }
@@ -1420,6 +1423,7 @@ export class AppSession {
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
+      ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
@@ -1496,7 +1500,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const mine = () => (names ??= new Sessions(sys));
   const extras = trying ? undefined : new Recommended();
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
+    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),

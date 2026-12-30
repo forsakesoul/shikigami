@@ -75,6 +75,7 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Problems  Problems
+	Heard     Heard
 	Permits   Permits
 
 	// Pages.
@@ -100,10 +101,12 @@ type Text struct {
 
 	// Waiting for the user.
 	ForYou, NothingWaits, NothingWaitsSub string
-	WantsTo                               func(who string) string
-	WantsToSend                           func(who, chat string) string
-	Refuse, AgreeDots, AskTomorrow        string
-	AsksAgain                             func(t time.Time) string
+	// Runs is what became of a plugin run, by its state.
+	Runs                           map[string]string
+	WantsTo                        func(who string) string
+	WantsToSend                    func(who, chat string) string
+	Refuse, AgreeDots, AskTomorrow string
+	AsksAgain                      func(t time.Time) string
 	// Sessions that stand at a question or a permission prompt, and those with a command left running.
 	WaitForYou, InBackground string
 	// Sessions put away until a message comes.

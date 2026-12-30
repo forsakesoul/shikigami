@@ -153,6 +153,14 @@ type Ask struct {
 	Final string
 }
 
+// PluginRun is what became of a plugin run that the user agreed to. State is
+// starting, accepted (no result yet), completed, failed or unknown.
+type PluginRun struct {
+	ID, Plugin, Title, State string
+	// At is when the result came, or before that when it started.
+	At time.Time
+}
+
 // Rule is what a tag does to messages for the people who have it.
 type Rule string
 
@@ -401,6 +409,7 @@ type Snapshot struct {
 	First string
 
 	Asks     []Ask
+	Runs     []PluginRun // agreed to in the last day; none on a phone
 	Blocked  []Halted
 	Board    []Pending
 	Chats    []Chat

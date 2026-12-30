@@ -79,7 +79,8 @@ var es = Text{
 	Seek:      seekEs,
 	Calendars: calendarsEs,
 	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Prons: pronEs,
-	Calm: calmEs, WxNews: weChatEs, Folder: folderEs, Island: islandEs,
+	Heard: heardEs,
+	Calm:  calmEs, WxNews: weChatEs, Folder: folderEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,
 	Update: updateEs, Menu: menuEs,
@@ -146,6 +147,7 @@ var es = Text{
 	DemoOpen: "Datos inventados: no hay nada que abrir", CopyCommand: "Copiar el comando para retomarla",
 
 	ForYou: "Esperan tu decisión", NothingWaits: "Nada espera tu decisión", NothingWaitsSub: "Las sesiones preguntan aquí antes de publicar, borrar datos y cosas así",
+	Runs:        map[string]string{"starting": "Arrancando", "accepted": "En marcha, sin resultado aún", "completed": "Hecho", "failed": "Falló", "unknown": "No está claro si arrancó"},
 	WantsTo:     named("%s quiere hacer algo"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s quiere escribir en «%s»", who, chat) },
 	Refuse:      "Rechazar", AgreeDots: "Aceptar…", AskTomorrow: "Preguntar mañana por la mañana", WaitForYou: "Sesiones que esperan tu respuesta", InBackground: "un comando sigue en marcha",

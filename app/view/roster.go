@@ -87,6 +87,7 @@ func (w *webbing) list() {
 					ui.For(func() []string { return w.within(r) }, func(id string) string { return id }, func(id string) { w.entry(id, r) })
 				})
 			})
+			w.heardList()
 		})
 		ui.Show(func() bool { return len(w.picked.Get()) > 0 }, w.together)
 	})

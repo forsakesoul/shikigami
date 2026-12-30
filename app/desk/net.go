@@ -31,6 +31,10 @@ type Net struct {
 	// Gone is who left the company, by the key of the account, and the day that
 	// was found out: not the day they left.
 	Gone map[string]string
+	// Heard are those the user only hears about; HeardOff: nobody of that kind
+	// is noted any more.
+	Heard    []Heard
+	HeardOff bool
 }
 
 // Org is what follows from the little that is known of who reports to whom.

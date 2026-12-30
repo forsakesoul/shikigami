@@ -87,7 +87,8 @@ var en = Text{
 	Seek:      seekEn,
 	Calendars: calendarsEn,
 	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Prons: pronEn,
-	Calm: calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
+	Heard: heardEn,
+	Calm:  calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn, Menu: menuEn,
@@ -154,6 +155,7 @@ var en = Text{
 	DemoOpen: "Made-up data: there is nothing to open", CopyCommand: "Copy the command that resumes it",
 
 	ForYou: "Waiting for you", NothingWaits: "Nothing waits for you", NothingWaitsSub: "Sessions ask here before a release, deleting data and the like",
+	Runs:        map[string]string{"starting": "Starting", "accepted": "Started, no result yet", "completed": "Done", "failed": "Failed", "unknown": "Not clear whether it started"},
 	WantsTo:     named("%s wants to do something"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s wants to write in “%s”", who, chat) },
 	Refuse:      "Refuse", AgreeDots: "Agree…", AskTomorrow: "Ask me tomorrow morning", WaitForYou: "Sessions waiting for your answer", InBackground: "a command still runs",
