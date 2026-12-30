@@ -183,6 +183,11 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	defer cancel()
 	one := &Mac{Store: &held{}, dial: m.dial, isMac: true}
 	if err := one.Pair(ctx, link, m.Host.Status().Name, code); err != nil {
+		// Approval can reach disk before its reply reaches us. Use the pending
+		// credentials once more before discarding this temporary store.
+		if k, loadErr := one.load(); loadErr == nil && k.Next != nil {
+			m.bye(Other{Address: k.Next.Address, Node: k.Next.Node})
+		}
 		return err
 	}
 	k, err := one.load()
