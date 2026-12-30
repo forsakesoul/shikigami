@@ -199,7 +199,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:%' or k like 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
   forgetFaces(desk);
 }
 /** The user's word on a fact. */
@@ -487,9 +487,9 @@ export async function upkeep(desk: Desk, now = Date.now()): Promise<void> {
 function lost(desk: Desk, l: Learning, now: number): boolean {
   if (desk.get<number | null>("reread")) return false;
   desk.set("reread", now);
-  const read = desk.db.query("select 1 from local where k like 'learned:%' limit 1").get() !== null;
+  const read = desk.db.query("select 1 from local where k glob 'learned:*' limit 1").get() !== null;
   if (!read || facts(desk).some((f) => !f.said) || traitsIn(desk.db).some((t) => t.by === "read")) return false;
-  desk.db.run("delete from local where k like 'learned:%'");
+  desk.db.run("delete from local where k glob 'learned:*'");
   const p = past(desk);
   if (p) desk.set("past", { ...begin(desk, now), from: p.year ? Math.min(p.from, now - FIRST_DAYS * DAY) : now - FIRST_DAYS * DAY, ...(p.year ? { year: true } : {}) } satisfies Past);
   put(desk, { ...l, at: 0, queue: [], total: 0 });
