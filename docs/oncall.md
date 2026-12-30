@@ -439,21 +439,6 @@ shikigami oncall board done 0b1e
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
 
-**Trace a message.** Replace 0b1e with the ID returned by add. Report one observed result at a time. These commands do not contact GitHub or send messages. The app shows reported progress and marks missing results unknown. Other activity in the chat does not count as a reply.
-
-```sh
-shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
-shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
-shikigami oncall board set 0b1e --event ci:passed
-shikigami oncall board trace om_demo
-shikigami oncall board trace demo/app#2 --json
-shikigami oncall board trace --filter unreplied
-```
-
-`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
-
-Look up an item, message, past session, issue or PR to include retained finished items. Each item keeps up to 64 events. Handoffs reset delivery and turn status. Filters cover open board items only. Use `approval` for items waiting for you, `delivery` for failed or unclear delivery and `unreplied` for ended turns with no successful reply recorded.
-
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
 ## Notifications

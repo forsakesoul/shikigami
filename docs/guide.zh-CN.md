@@ -139,7 +139,6 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 关掉的 Claude Code 或 Codex 会话想接着做，看[找回会话](sessions.zh-CN.md)。
 
-用 `shikigami oncall board trace` 从飞书消息、Issue 或 PR [找回负责的会话和上报进度](oncall.zh-CN.md#手上的事)。
 
 想找某件事当时怎么定的、跟谁、在哪个会话，看[式神记得什么](memory.zh-CN.md)。
 
