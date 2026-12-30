@@ -214,6 +214,8 @@ export interface WakeState {
   orphans?: Record<string, Orphans>;
   /** direct chat → the session that was woken for a matter the user began there by hand. */
   topics?: Record<string, { owner: string; at: number; /** Another session passed a message of it on: what comes next goes along. */ passed?: true }>;
+  /** chat → the session that got what was written there last, and when. `id`: how `unclear` knows it. No text is kept. */
+  given?: Record<string, { owner: string; at: number; id: string }>;
   /** message id → the session a model named for it. No text is kept. */
   sorted?: Record<string, SortedRow>;
   /** direct chat → sessions that read it with `party read`, and when. */
@@ -277,6 +279,10 @@ const LOOK_AGAIN_MS = 20_000, LOOK_OLD_MS = 10 * 60_000;
 export function noteSender(state: WakeState, id: string, s: Omit<Sender, "at">, now: number): void {
   const kept = Object.entries(state.senders ?? {}).filter(([k, x]) => k !== id && now - x.at < SENT_KEEP_MS);
   state.senders = Object.fromEntries([...kept, [id, { ...s, at: now }] as const].slice(-SENT_KEEP));
+}
+export function noteGiven(state: WakeState, chat: string, owner: string, id: string, now: number): void {
+  const kept = Object.entries(state.given ?? {}).filter(([c, x]) => c !== chat && now - x.at < SENT_KEEP_MS);
+  state.given = Object.fromEntries([...kept, [chat, { owner, at: now, id }] as const].slice(-SENT_KEEP));
 }
 /** Whose the answer to these messages is, the first that is known. In a chat that was handed over as a whole everything is its session's. */
 export function claimOf(state: WakeState, chat: string, ids: ReadonlyArray<string | null | undefined>, now = Date.now()): Claim | undefined {
@@ -845,6 +851,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     delete state.attempts[id];
     repeated(state, [id]);
     state.handled.push(id);
+    if (!retry) noteGiven(state, watch.chat, watch.owner, id, now());
     const whole = handedTo(state, watch.chat, now());
     if (whole?.sole !== undefined) {
       whole.expires = Math.max(whole.expires, now() + SOLE_MS);
@@ -886,6 +893,7 @@ function again(state: WakeState, message: Message, watch: Watch, inThread: boole
   const thread = typeof message.thread_id === "string" ? message.thread_id : "", chat = watch.as + ":" + watch.chat, before = position - 1;
   if (inThread ? state.threads[thread] === undefined : state.chats[chat] === undefined) return false; // nobody listens there any more
   delete state.unclear[id];
+  if (state.given?.[watch.chat]?.id === id) delete state.given[watch.chat];
   state.attempts[id] = attempts;
   state.handled = state.handled.filter((x) => x !== id);
   if (inThread) state.threads[thread] = Math.min(state.threads[thread]!, before); else {

@@ -31,7 +31,7 @@ import type { DeskNote } from "../desk.ts";
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated, unclear } from "../../../unsettled.ts";
-import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteGiven, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
@@ -1036,6 +1036,7 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     state.handled.push(...keys,...items.map(x=>String(x.message.message_id)));
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
+      if (items.some((x) => x.kind !== "message")) noteGiven(state, m.chat, member.owner, keys.at(-1)!, deps.now());
       const wait = party(state).waits?.[member.chat];
       const last = items.filter((x) => x.kind !== "message" && x.held !== true && x.message.goes_on_from === undefined && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
       if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }

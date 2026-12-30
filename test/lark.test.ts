@@ -172,6 +172,7 @@ test("poll: ocs answers after the timeout: stored settles it, nothing stored sen
     expect(sent).toHaveLength(1);
     late!(code);
     late!(code); // heard twice counts once
+    expect(readState(env).given?.[CHAT]?.id).toBe(code === 1 ? undefined : "om_reply0001");
     expect(readState(env).unclear).toEqual({});
     expect(readState(env).watches).toHaveLength(code === 1 ? 1 : 0);
     await pollOnce(deps);

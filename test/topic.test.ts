@@ -236,7 +236,9 @@ test("#201: after one pass the talk goes along, also once the other session has 
   w.types("om_hand1", "does it load now?");
   w.says("om_m1", "it does");
   await w.round();
+  expect(readState(w.env).given?.[CHAT]?.owner).toBe(SHOP);
   await w.pass("om_m1", SHOP, OTTER);
+  expect(readState(w.env).given?.[CHAT]?.owner).toBe(OTTER);
   w.says("om_m2", "but slowly");
   await w.round();
   await w.round(1_000);
