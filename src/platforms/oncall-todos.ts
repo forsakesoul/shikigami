@@ -32,6 +32,15 @@ export async function followTodos(main: Desk, d: Deps = {
   clearInterval(beat);
 }
 
+/** Has macOS ask for access. Only the user's press gets here. The answer may take minutes, so the app does not wait for it. */
+async function allow(env: NodeJS.ProcessEnv, bin = remindersCliPath(env)): Promise<void> {
+  if (bin === null) return;
+  const r = await cliRunner(bin, env, 5 * 60_000)(["authorize", "--json"]);
+  let access: unknown;
+  try { access = (JSON.parse(r.stdout) as { status?: { access?: string } }).status?.access; } catch { return; }
+  change(env, Date.now(), (s) => { if (!s.app) return; if (access === "granted") delete s.app.trouble; else if (access !== "not_asked") s.app.trouble = "denied"; });
+}
+
 const LEVELS: readonly Level[] = ["auto", "list", "off"], VERBS: Record<string, Verb> = { "td-keep": "keep", "td-done": "done", "td-undone": "undone", "td-drop": "drop" };
 const iso = (at: number) => new Date(at).toISOString();
 /** The app's part of it. Whether the app may press the buttons was checked before. */
@@ -45,7 +54,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
         return {
           level: active(s) ? s.on!.level : "off", asked: s.on !== undefined, stuck: s.failed !== undefined && s.failed.n > 1, ...(s.looked ? { looked: iso(s.looked) } : {}),
           // Where they show besides here. Empty: not known yet, as nothing was to be written.
-          reminders: s.app?.trouble ?? (s.app?.list ? "ok" : ""), list: s.app?.list ?? "",
+          reminders: s.app?.trouble === "none" && process.platform !== "darwin" ? "" : s.app?.trouble ?? (s.app?.list ? "ok" : ""), list: s.app?.list ?? "",
           items: shown(s, now()).map((t) => ({
             id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined, seems: t.seems !== undefined,
             ...(t.ended ? { ended: { by: t.ended.by, at: iso(t.ended.at), why: t.ended.why ?? "" } } : {}),
@@ -55,6 +64,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
     async act(verb, id, words, locale) {
+      if (verb === "td-allow") { void allow(env).catch(() => {}); return undefined; }
       if (verb === "td-shut") { open = undefined; return undefined; }
       const said = VERBS[verb];
       if (said) return change(env, now(), (s) => decide(s, id, said, now())) ? undefined : "gone";

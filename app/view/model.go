@@ -37,6 +37,7 @@ const (
 	pageFront    = "front"
 	pagePeople   = "people"
 	pageDates    = "dates"
+	pageTodos    = "todos"
 	pageHandover = "handover"
 	pageTools    = "tools"
 	pageSettings = "settings"

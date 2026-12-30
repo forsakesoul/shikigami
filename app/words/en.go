@@ -76,6 +76,7 @@ var en = Text{
 	Round:  roundEn,
 	Board:  boardEn,
 	Dates:  datesEn,
+	Todos:  todosEn,
 	Tools:  toolsEn,
 	Notify: notifyEn,
 	Leaves: leaveEn,
@@ -265,6 +266,7 @@ var en = Text{
 	Ask: map[desk.Verb]Question{
 		desk.SetAway:   {Title: fixed("Set this leave?"), Body: body("Read it through. You can change it later or end it early."), Yes: "Set it"},
 		desk.HandSend:  {Title: named("Send the handover note to %s?"), Body: body("It goes out from your Lark, in your direct chat. This is all of it. It cannot be changed here afterwards."), Yes: "Send"},
+		desk.TodoLevel: {Title: fixed("Look through new mail by itself?"), Body: body("Every half hour it looks at new mail of the last 7 days in the mailboxes below. What was sent to many and what you have answered is left out here; the rest goes to the AI you choose, at most 12 times a day. The text of mails about passwords or codes does not.\n\nWhat you have to answer or do is noted under To-dos, at most 10 a day. Mail from strangers is only listed. Once reminders-use is installed and allowed, title, date, sender and mailbox of what is noted go into Reminders, and with iCloud to your phone.\n\nIt answers nobody, pays nothing and changes nothing in your mailbox. You can turn it off at any time."), Yes: "Turn on"},
 		desk.DatesOn:   {Title: fixed("Find dates in your messages?"), Body: body("From now on it looks at what is new in the places below: chats every 10 minutes, mail every half hour. Messages with a date, and a few lines before them, go to the AI you choose; those about passwords or codes do not. What is agreed on is noted, and follows when others move it or call it off; you can undo each. What is not settled is left alone, and you are not asked. When colleagues say themselves which days they are on leave, that is noted without the reason, sessions leave them alone, and you are told. What has an hour goes into a calendar of its own in Lark, made with the first entry, that only you can see; without Lark, into the macOS calendar. What has only a day goes into Reminders. It says what, when and where it comes from, not what was written. It answers nobody and changes nothing in your mailbox."), Yes: "Turn on"},
 		desk.MailRound: {Title: fixed("Have AI go through your mail?"), Body: body("It reads what these mailboxes received in the last 7 days. The text goes to the AI you choose, and the result stays on this Mac. The text of mails about passwords or codes is not handed over. Nothing is sent and nothing in the mailboxes is changed. You are not asked again unless there is a new mailbox."), Yes: "Start"},
 		desk.HandOver: {Title: named("Hand “%s” to another session?"), Body: func(desk.App) string {

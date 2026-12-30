@@ -186,6 +186,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	c.Douyin, c.WeCom, c.Tools = cloneSite(c.Douyin), cloneRelay(c.WeCom), cloneTools(c.Tools)
 	c.Front = cloneFront(c.Front)
 	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
+	c.Todos = cloneTodos(c.Todos)
 	if c.AI != nil {
 		x := *c.AI
 		c.AI = &x
@@ -259,6 +260,9 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.toolDetail(a), true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
+	case desk.TodoLevel:
+		// Asked once, about the mailboxes it reads.
+		return mailbox, a.Text != "off" && d.s.Todos.Looked.IsZero()
 	case desk.Cover:
 		// Going on after a pause needs no question; a new chat does.
 		c := d.chat(a.ID)
@@ -461,6 +465,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Dates.Place = a.Text
 	case desk.DateNoted:
 		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
+	case desk.TodoLevel, desk.TodoKeep, desk.TodoDone, desk.TodoUndone, desk.TodoDrop, desk.TodoOpen, desk.TodoShut, desk.TodoAllow:
+		return d.duty(a)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
 	case desk.MailStart:

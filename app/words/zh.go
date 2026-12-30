@@ -67,6 +67,7 @@ var zh = Text{
 	Round:  roundZh,
 	Board:  boardZh,
 	Dates:  datesZh,
+	Todos:  todosZh,
 	Tools:  toolsZh,
 	Notify: notifyZh,
 	Leaves: leaveZh,
@@ -251,6 +252,7 @@ var zh = Text{
 	Ask: map[desk.Verb]Question{
 		desk.SetAway:   {Title: fixed("就这样休假？"), Body: body("看完点「开始生效」。之后随时能改，也能提前结束。"), Yes: "开始生效"},
 		desk.HandSend:  {Title: named("把交接单发给「%s」？"), Body: body("用你的飞书私聊发出，下面是全文。发出后这里不能再改。"), Yes: "发送"},
+		desk.TodoLevel: {Title: fixed("打开后自己看新邮件？"), Body: body("每半小时看一次下面这些邮箱最近 7 天的新来信，先去掉群发的和你已经回过的，剩下的交给你选的 AI，一天最多问它 12 次。涉及密码和验证码的信，正文不交出去。\n\n要你回、要你办的记到「待办」，一天最多 10 条。陌生人的来信只列出来。装了 reminders-use 并允许以后，记下的标题、日期、发件人和邮箱会写进「提醒事项」，用 iCloud 的话会同步到你的手机。\n\n不回信，不付款，也不改邮箱里的任何东西。随时能关。"), Yes: "打开"},
 		desk.DatesOn:   {Title: fixed("从消息里认出日程？"), Body: body("打开后会自己看下面这些地方的新消息：聊天每 10 分钟一次，邮件每半小时一次。带日期的消息和它前面几句会交给你选的 AI，涉及密码和验证码的不交。说定了的直接记下，对方改期或取消也跟着变，每一条都能撤销。没说定的不记，也不来问你。同事自己说了哪天休假的也记下，不记原因，会话那几天不找 TA，记下后告诉你一声。有钟点的写进飞书里单独的「式神」日历，第一次写的时候才建，只有你看得到；没有飞书就写进 macOS 日历。只有日期的进提醒事项。只写事情、时间和来源，不写原话。不回消息，也不改邮箱。"), Yes: "打开"},
 		desk.MailRound: {Title: fixed("让 AI 过一遍邮件？"), Body: body("会读下面这些邮箱最近 7 天的收件，内容交给你选的 AI 处理，结果只留在这台 Mac。涉及密码和验证码的信，正文不交出去。不发送，也不改邮箱里的任何东西。以后再点就不问了，除非多了邮箱。"), Yes: "开始"},
 		desk.HandOver: {Title: named("把「%s」交给另一个会话？"), Body: func(desk.App) string {
