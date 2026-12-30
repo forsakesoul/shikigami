@@ -29,7 +29,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	n, tags := cast[lang], words.For(lang).PresetTags
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	s := desk.Snapshot{
-		Version: "0.27.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
+		Version: "0.28.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
 	}
 	s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}, {App: desk.WeChat, Connected: scene != Empty, State: "ready"}, {App: desk.DingTalk, State: "missing"}, {App: desk.Slack, State: "missing"}, {App: desk.Telegram, State: "missing"}, {App: desk.WhatsApp, State: "missing"}}
 	if scene == Empty {
