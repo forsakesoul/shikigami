@@ -9,6 +9,8 @@ import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
 import { telegramAccount } from "./telegram/gramjs.ts";
 import { slackTokenPath } from "./slack/chat.ts";
+import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
+import { linkedOnce } from "./whatsapp/wacli.ts";
 import { WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
@@ -41,6 +43,10 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     if (slackTokenPath() === null || !(desk instanceof SlackDesk)) return { state: "missing" };
     const l = detectLang(), how = desk.note(l);
     return (await desk.api.alive()) ? { state: "ready", ...(how ? { how } : {}) } : { state: "signin", how: desk.signin(l) };
+  } },
+  whatsapp: { make: whatsappDesk, async standing(desk) {
+    if (!linkedOnce() || !(desk instanceof WhatsappDesk)) return { state: "missing" };
+    try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WhatsappTrouble && e.login) return { state: "signin", how: desk.signin(detectLang()) }; throw e; }
   } },
   telegram: { make: telegramDesk, async standing(desk) {
     if (telegramAccount() === null || !(desk instanceof TelegramDesk)) return { state: "missing" };

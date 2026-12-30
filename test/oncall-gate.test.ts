@@ -11,6 +11,7 @@ import { gate } from "../src/platforms/oncall-gate.ts";
 import { SLACK_CHAT } from "../src/platforms/slack/chat.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { TELEGRAM_CHAT } from "../src/platforms/telegram/chat.ts";
+import { ME, WHATSAPP_CHAT } from "../src/platforms/whatsapp/chat.ts";
 import { WECHAT_CHAT, WECHAT_SELF } from "../src/platforms/wechat/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -36,6 +37,12 @@ const APPS = [
     if (a[0] === "conversations.open") return a.includes("prevent_creation=true") ? ok(known ? { ok: true, channel: { id: "D0FAKEZHOU" } } : { ok: false, error: "channel_not_found" }) : { code: 1, stdout: "", stderr: "must not open" };
     if (a[0] === "conversations.history") return ok({ ok: true, messages: own.map((m, i) => ({ type: "message", ts: (m.at / 1000).toFixed(3) + "00" + i, user: sender ?? "U0FAKEME01", text: m.text })), has_more: false });
     if (a[0] === "users.info") return ok({ ok: true, user: { id: "U0FAKEME01", name: "me" } });
+    return { code: 1, stdout: "", stderr: "must not send" };
+  } },
+  { app: "whatsapp", P: WHATSAPP_CHAT, chat: "15550100001@s.whatsapp.net", me: ME, args: (text: string) => ["--chat", known ? "15550100001@s.whatsapp.net" : "Zhou", "--text", text], run: async (a: readonly string[]) => {
+    calls.push(a.join(" "));
+    if (a[0] === "auth") return ok({ success: true, data: { authenticated: true, linked_jid: "15550100009@s.whatsapp.net" }, error: null });
+    if (a[0] === "messages") return ok({ success: true, data: { messages: own.map((m, i) => ({ ChatJID: "15550100001@s.whatsapp.net", MsgID: "AAAA" + i, SenderJID: sender ?? "15550100009@s.whatsapp.net", FromMe: sender === undefined, Timestamp: new Date(m.at).toISOString(), Text: m.text })), page: { has_more: false } }, error: null });
     return { code: 1, stdout: "", stderr: "must not send" };
   } },
   { app: "telegram", P: TELEGRAM_CHAT, chat: "700000001", me: "700000009", args: (text: string) => ["--chat", "@zhou_made_up", "--text", text], run: async (a: readonly string[]) => {
@@ -130,7 +137,7 @@ for (const x of APPS) {
   });
   test(x.app + ": somebody on leave is left alone, unless they write themselves or the user says now", async () => {
     setUp();
-    const id = { wechat: "wxid_zhou1", dingtalk: "openLin001", slack: "U0FAKEZHOU", telegram: "700000001" }[x.app];
+    const id = { wechat: "wxid_zhou1", dingtalk: "openLin001", slack: "U0FAKEZHOU", telegram: "700000001", whatsapp: "15550100001@s.whatsapp.net" }[x.app];
     setLeave(main, x.app + ":" + id, "Zhou", { from: "2026-12-29", to: "2027-01-05" }, "", NOW);
     expect(await go()).toContain("oncall away 'Zhou' later");
     expect(await go("Hello", { now: true })).toBeUndefined();
