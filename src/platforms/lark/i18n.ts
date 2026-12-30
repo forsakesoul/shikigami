@@ -16,6 +16,7 @@ const en = {
     "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | watch --from <closed session> [--to <address>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "       shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]\n" +
     "       shikigami lark pass <om_id> --to <address> [--note <text>]\n" +
+    "       shikigami lark recall <om_id>\n" +
     "       shikigami lark desk open <oc_chat> [--project <dir>] [--all] [--mode <mode>] [--brief <file>] [--dry-run] | auto <oc_chat> on|off\n" +
     "       shikigami lark migrate [--dry-run] | start|serve [--interval <seconds>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "       shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +
@@ -104,6 +105,7 @@ const zh: typeof en = {
     "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | watch --from <关掉的会话> [--to <地址>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "      shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>]\n" +
     "      shikigami lark pass <om_id> --to <地址> [--note <说明>]\n" +
+    "      shikigami lark recall <om_id>\n" +
     "      shikigami lark desk open <oc_chat> [--project <目录>] [--all] [--mode <mode>] [--brief <文件>] [--dry-run] | auto <oc_chat> on|off\n" +
     "      shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "      shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <条数>]\n" +
@@ -220,6 +222,7 @@ const ja: typeof en = {
     "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | watch --from <閉じたセッション> [--to <アドレス>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "        shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>]\n" +
     "        shikigami lark pass <om_id> --to <アドレス> [--note <説明>]\n" +
+    "        shikigami lark recall <om_id>\n" +
     "        shikigami lark desk open <oc_chat> [--project <ディレクトリ>] [--all] [--mode <mode>] [--brief <ファイル>] [--dry-run] | auto <oc_chat> on|off\n" +
     "        shikigami lark migrate [--dry-run] | start|serve [--interval <秒>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "        shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <件数>]\n" +
@@ -267,6 +270,7 @@ const es: typeof en = {
     "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | watch --from <sesión cerrada> [--to <dirección>] | unwatch <om_id|oc_chat> | list [--json]\n" +
     "     shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>]\n" +
     "     shikigami lark pass <om_id> --to <dirección> [--note <texto>]\n" +
+    "     shikigami lark recall <om_id>\n" +
     "     shikigami lark desk open <oc_chat> [--project <directorio>] [--all] [--mode <mode>] [--brief <archivo>] [--dry-run] | auto <oc_chat> on|off\n" +
     "     shikigami lark migrate [--dry-run] | start|serve [--interval <segundos>] [--once] | status [--json] | stop | autostart on|off | hook [install|uninstall]\n" +
     "     shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]\n" +
