@@ -159,6 +159,10 @@ export type Target = {
   /** The covered chat that this is a thread of. It is a conversation of its own, and covered as long as that chat is. */
   in?: string;
   assignment?: import("./routing.ts").Assignment;
+  /** Of an excluded chat: the user switched it off, and no session gets in (../shut.ts). */
+  byUser?: true;
+  /** Of an excluded chat: nothing was answered there before, so covering it asks first. */
+  never?: true;
   since: number;
 };
 export type Plan = {

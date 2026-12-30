@@ -64,7 +64,7 @@ export const answerable = (a: Ask): boolean =>
   !(a.phone || a.leave || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
 
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
-const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (d.get<string[]>("held-chats") ?? []).length > 0 || d.rooms().length > 0); };
+const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || p.excluded.length > 0 || d.rooms().length > 0); };
 const ownOf = async (d: Desk): Promise<OwnChat | null> => {
   const own = d as Desk & Partial<WithOwn>, chat = (await own.own?.().catch(() => null)) ?? null;
   return chat && !own.hears ? { send: chat.send } : chat;

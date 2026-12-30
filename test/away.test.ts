@@ -189,7 +189,7 @@ test("sessions and drafts know of it, and are told once", () => {
 
 test("the tab shows it, changes its last day and ends it", async () => {
   rest();
-  const show = (panel?: Panel) => screen(desk.status(), "zh", { icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: null, held: [], target: () => undefined }).text;
+  const show = (panel?: Panel) => screen(desk.status(), "zh", { icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: null, target: () => undefined }).text;
   expect(show()).toContain("林知夏  12月29日 – 1月5日");
   let panel = await perform(desk, { do: "away", what: "days", who: LIN, name: "林知夏" }, undefined, NOW);
   expect(panel).toMatchObject({ kind: "away", options: ["2027-01-03", "2027-01-04", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-12"] });

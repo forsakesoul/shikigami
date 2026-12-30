@@ -444,7 +444,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     if (request.action === "start" && !receiverRunning()) console.error(idleText(detectLang()));
     return;
   }
-  const after = await desk.command(line);
+  const after = await desk.command(line, ownTerminal(session) ? "user" : "session");
   console.log(JSON.stringify(after));
   if ("stillAnswering" in after) process.exitCode = 1;
 }

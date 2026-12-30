@@ -92,17 +92,16 @@ Each chat has its own state:
 | State | Meaning | Back again |
 | --- | --- | --- |
 | 🟢 | Covered, or followed by its session. | |
-| 🟡 Paused | Stopped for now and remembered. | **Resume** |
-| ⚪ Turned off | Not covered any more, also when you cover all chats. | **Cover** |
+| ⚪ You switched it off | No AI gets in: no replies, and no session may read along or send. | **Resume** |
 | Back with you | You wrote in the chat yourself. | By itself five minutes after your last message, or **Resume** |
 
-**When you write in a chat yourself**, on-call keeps quiet there for five minutes, counted from your last message, and then goes on. It answers what came in after your last message, and says nothing when there is nothing new. The tab and the app say when it goes on. To keep the chat to yourself for longer, use **Pause**.
+**When you write in a chat yourself**, on-call keeps quiet there for five minutes, counted from your last message, and then goes on. It answers what came in after your last message, and says nothing when there is nothing new. The tab and the app say when it goes on. To keep the chat to yourself for longer, switch it off.
 
-**A paused chat stays paused until you resume it.** When the other side of a direct chat writes meanwhile, on-call wakes the chat's session, which shows you a reply and sends nothing without your yes, also for people you trust. With no session running you get one message in Lark, and no more until you have answered. For a group that a session follows you can also type in that session that it goes on. The tab and the app show how many messages have no answer. **Resume** goes on with what came in after the last message from your account.
+**A chat you switch off is shut for AI until you switch it on again.** On-call answers nothing there. Any session that tries to wait for answers, take the chat over, or send there is refused, whatever options it adds. Scheduled follow-ups and drafts for the chat are dropped, and the sessions that were in it are told once. A session cannot open it again: you do that in the app, on the tab, in the Lark menu or in your own terminal. The chat stays in the list so that you find it. To shut one that no AI has touched yet, pick **Keep AI out** in its “…” menu in the app. This holds in every chat app and for every account. It covers what goes through Shikigami, not another tool that a session might use on its own.
 
-Messages that arrive during **Pause everything**, in a paused group or while a chat is off are not answered later, and nobody is told of them. **Pause everything** also pauses the groups that sessions follow. Resuming brings back the same chats. Stopping "cover all" goes back to the chats you had chosen before it. Turning off a group stops following it: you stay in the group and the session stays open.
+Messages that arrive during **Pause everything** or while a chat is off are not answered later, and nobody is told of them. **Pause everything** is for now: it also stops the groups that sessions follow, and resuming brings back the same chats. What you switched off stays off. Stopping "cover all" goes back to the chats you had chosen before it. **Stop following** a group only takes its session off it: you stay in the group and the session stays open.
 
-You can say how a chat should be answered, for example "only banter, joke back". Tell the chat's session, which passes it on with `shikigami oncall note <chat> '<text>'` (`shikigami wechat oncall note` for WeChat). The tab shows it as 📝 beside the name. It stays through a pause and when you write in the chat yourself. It goes when you turn coverage of the chat off. When on-call leaves a message without an answer, the tab says why. If the other side of a direct chat may still be waiting, it wakes the chat's session. With no session running, you get a message in Lark.
+You can say how a chat should be answered, for example "only banter, joke back". Tell the chat's session, which passes it on with `shikigami oncall note <chat> '<text>'` (`shikigami wechat oncall note` for WeChat). The tab shows it as 📝 beside the name. It stays while the chat is off and when you write in the chat yourself. When on-call leaves a message without an answer, the tab says why. If the other side of a direct chat may still be waiting, it wakes the chat's session. With no session running, you get a message in Lark.
 
 ### Trial: see the replies before they go out
 
@@ -565,8 +564,8 @@ Agents can read the list with `shikigami oncall trusted` (or `shikigami wechat o
 On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call tab has a second part for WeChat. It works like the one for Lark, with its own coverage:
 
 - **Cover a person** and **Cover a group** list recent chats. Every new chat asks you to confirm. Or run `shikigami wechat oncall cover <name>`, `cover group <name>` and `take back <name>`.
-- **Cover all** answers direct chats, and only where you have written before (going by the last 50 messages). Official accounts and strangers get no reply. Family and friends are included: turn off the ones that you want to answer yourself. Groups are always chosen one by one. The command is `shikigami wechat oncall cover all`.
-- While somebody is covered and that WeChat is closed, Shikigami opens it in the background, at most once in 30 minutes. If it then waits for a sign-in, you get one message in Lark: signing in is up to you. To keep WeChat closed, pause or turn off its coverage first.
+- **Cover all** answers direct chats, and only where you have written before (going by the last 50 messages). Official accounts and strangers get no reply. Family and friends are included: switch off the ones that you want to answer yourself. Groups are always chosen one by one. The command is `shikigami wechat oncall cover all`.
+- While somebody is covered and that WeChat is closed, Shikigami opens it in the background, at most once in 30 minutes. If it then waits for a sign-in, you get one message in Lark: signing in is up to you. To keep WeChat closed, pause everything or switch those chats off first.
 - Before each reply Shikigami checks that the account and the recipient are still the same. With another account signed in, WeChat starts over on standby.
 - WeChat refuses to send while its window is in front. The reply waits, goes out once you switch to another window, and is given up after 30 minutes.
 - Pictures, voice messages, transfers and other messages that are not text wait for you. You are told in Lark, like about every chat that needs you.

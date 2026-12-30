@@ -41,7 +41,8 @@ import { forApp } from "./no-ids.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
 import type { Folk, Hit } from "./oncall-menu.ts";
-import { pausable, pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
+import { shutOf } from "../shut.ts";
+import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
@@ -91,7 +92,7 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "admit", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
@@ -1046,22 +1047,16 @@ export class AppSession {
     if (!target && !member) throw new Refused("gone");
     const name = this.nameOf(desk, chat);
     const one = (act: Act) => ({ parts: [{ desk, act }], name });
+    // An app on a phone may still say "off".
+    if (w.do === "hold" || w.do === "off") return one({ do: "hold", target: target ?? { chat, name, scope: member!.scope === "person" ? "person" : "group", since: 0 } });
+    if (w.do === "admit") return one({ do: "admit", chat });
     if (member) {
-      const leave: Act = { do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" };
-      // Nothing to pause: the session only waits for an answer there. It stops waiting.
-      if (!member.party && (w.do === "hold" || w.do === "off")) return one(leave);
       switch (w.do) {
-        case "cover": return one({ do: "unmute", chat, name });
-        case "hold": return one({ do: "mute", chat, name });
-        case "leave": return one(leave);
+        case "cover": return one({ do: "admit", chat });
+        case "leave": return one({ do: "leave", chat, name, owner: member.owner ?? "", direct: member.scope === "person" });
         case "review": case "direct": return one({ do: "review", chat, on: w.do === "review" });
       }
-    } else if (target) {
-      switch (w.do) {
-        case "cover": return one({ do: "start", target });
-        case "hold": case "off": return one({ do: w.do, target });
-      }
-    }
+    } else if (target && w.do === "cover") return one({ do: "start", target });
     throw new Refused("gone");
   }
 
@@ -1267,7 +1262,7 @@ export class AppSession {
   private hung(): boolean { return hangs(process.env, this.deps.now()); }
 
   private chats(d: Desk, tabs: Tabs) {
-    const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), held = new Set(pausedChats(d));
+    const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), shut = new Set(shutOf(p).map((t) => t.chat));
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
     const out = new Map<string, object>(), marks = shownMarks()?.chats ?? {};
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
@@ -1280,7 +1275,7 @@ export class AppSession {
       if (!x.party && x.by === undefined) continue;
       const owner = x.owner ?? x.by ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
       const closed = tab?.gone === true && live === undefined;
-      const state = x.priority === "manual" && !stopped.has(x.chat) ? (p.excluded.includes(x.chat) ? "held" : "yours") : closed ? "stuck" : "covered";
+      const state = x.priority === "manual" && !stopped.has(x.chat) ? (shut.has(x.chat) ? "held" : p.excluded.includes(x.chat) ? "off" : "yours") : closed ? "stuck" : "covered";
       put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
     }
     for (const x of [...v.people, ...v.groups]) put(x.chat, x.name, x.scope, rooms.get(x.chat)?.status === "unread" ? "stuck" : "covered");
@@ -1288,8 +1283,8 @@ export class AppSession {
     // "Pause everything" remembers them; they go on together.
     for (const t of Object.values(paused?.targets ?? {})) if (!p.excluded.includes(t.chat)) put(t.chat, t.name, t.scope, "covered");
     for (const x of v.manual) {
-      const state = rooms.get(x.chat)?.status === "handoff" ? "yours" : held.has(x.chat) ? "held" : "off";
-      put(x.chat, x.name, x.scope, state, state === "yours" ? { until: clockMinute(d.restsUntil(x.chat)) } : state === "held" ? { waiting: d.unanswered(x.chat) } : {});
+      const state = rooms.get(x.chat)?.status === "handoff" ? "yours" : shut.has(x.chat) ? "held" : "off";
+      put(x.chat, x.name, x.scope, state, state === "yours" ? { until: clockMinute(d.restsUntil(x.chat)) } : {});
     }
     return [...out.values()];
   }

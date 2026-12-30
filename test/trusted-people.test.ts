@@ -157,9 +157,9 @@ test("all colleagues: the own organisation only, no bots, and single people or c
 
 test("a trusted chat covers everybody who writes there, bots aside; the buttons sit on the rows", async () => {
   const rows = () => screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map(), trust: (c) => desk.trustOf(c), target: () => lin });
-  expect(rows().text).toContain("🟢 小林  [会话]  [飞书]  [暂停]  [关闭]  [信任]");
+  expect(rows().text).toContain("🟢 小林  [会话]  [飞书]  [关掉]  [信任]");
   desk.setTrusted(LIN, "小林");
-  expect(rows().text).toContain("[关闭]  [取消信任]");
+  expect(rows().text).toContain("[关掉]  [取消信任]");
   desk.setTrusted("oc_team", "群");
   expect(trusts(desk.trust(), "oc_team", from(KARL, "t_other"))).toBeTrue();
   expect(trusts(desk.trust(), "oc_team", from("cli_bot", "t_own", "app"))).toBeFalse();

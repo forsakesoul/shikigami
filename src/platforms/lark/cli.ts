@@ -13,6 +13,8 @@ import { fresh, freshMessages, openClaude, type FreshDeps } from "./fresh.ts";
 import { clearDesks, deskMessages, lay as layDesk, plan as planDesk, tellGrown, trusted } from "./desk.ts";
 import { startOf } from "./reopen.ts";
 import { cover } from "./cover.ts";
+import { ownTerminal } from "./own-terminal.ts";
+import { shutIn, shutWhy } from "../shut.ts";
 import { pass, passMessages } from "./pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
@@ -64,7 +66,7 @@ import { noMark } from "../../mark.ts";
 import { larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
-import { briefing, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
+import { briefing, flagOf, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
 import { requestHits } from "./request.ts";
@@ -288,7 +290,11 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     console.log(JSON.stringify({sent: false, checked: hits !== null, notes}));
     return;
   }
-  if (sub === "cover" && rest.length === 1) return cover(rest[0]!, flag("for"), flag("reply-to"), flag("external"));
+  if (sub === "cover" && rest.length === 1) {
+    const why = shutIn(env, "lark", { person: rest[0]! }, lang);
+    if (why !== undefined) throw new Error("shikigami lark: " + why);
+    return cover(rest[0]!, flag("for"), flag("reply-to"), flag("external"));
+  }
   if (sub === "hook") return hook(rest, L, env);
   if (process.platform === "win32" && sub==="migrate") {
     if(rest.length)throw Error(use);
@@ -314,6 +320,15 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     process.exitCode = 4;
     return true;
   };
+  /** Stops a command that goes into a chat which the user switched off. No option gets by that. */
+  const barred = (to: { chat?: string; person?: string }): boolean => {
+    const why = shutIn(env, "lark", to, lang);
+    if (why === undefined) return false;
+    console.error("shikigami lark: " + why);
+    process.exitCode = 4;
+    return true;
+  };
+  if ((sub === "party" && CHAT_ID_RE.test(rest[1] ?? "") && (["join", "react", "fresh"].includes(rest[0]!) || (rest[0] === "send" && !parsed.flags.has("check")) || (rest[0] === "resume" && !ownTerminal(() => W.resolveOwner(undefined, L, env))))) || (sub === "desk" && rest[0] === "open")) { if (barred({ chat: rest[1] })) return; }
   if (sub === "party" && ((rest[0] === "send" && !parsed.flags.has("check")) || rest[0] === "react") && stopped(rest[1], () => whoAmI(env), rest[0] === "react" ? rest[2] : flag("reply-to"))) return;
   if (sub === "party" && rest[0] === "join" && stopped(rest[1], () => { const to = flag("to"); return to === undefined ? whoAmI(env) : [to.toLowerCase()]; })) return;
   const briefOf = (): string | undefined => {
@@ -467,7 +482,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     try { brief = from === undefined ? undefined : readFileSync(from === "-" ? 0 : from, "utf8"); } catch { throw new Error(H.noBrief(from!)); }
     const outside = larkEnvironment(env);
     await handoff(what, to, brief, {
-      env, run, T: H, handParty, self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
+      env, run, T: H, handParty, shut: (chat, person) => shutIn(env, "lark", { chat, person }, lang), self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
       deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: async (title, task) => openSession(title, task, env), say: (line) => console.log(line),
     });
     await W.reportPoller(L, env);
@@ -481,7 +496,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const outside = larkEnvironment(env), me = whoAmI(env);
     await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
       follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
-      stopped: (chat, m) => me.length > 0 && stopped(chat, () => me, m), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
+      stopped: (chat, m) => barred({ chat }) || (me.length > 0 && stopped(chat, () => me, m)), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
     return;
   }
   if (sub === "recall") {
@@ -525,6 +540,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (!result.ok) throw new Error(L.lookupFailed(id, result.error.message || result.error.type));
     const message = ((result.data.messages as LarkMessage[] | undefined) ?? []).find((m) => m.message_id === id);
     if (message === undefined || typeof message.chat_id !== "string" || !CHAT_ID_RE.test(message.chat_id)) throw new Error(L.lookupFailed(id, "not found"));
+    if (barred({ chat: message.chat_id })) return;
     if (stopped(message.chat_id, () => [owner.toLowerCase(), ...(flag("to") === undefined ? whoAmI(env) : [])])) return;
     overlap(message.chat_id);
     await W.watch({ id, chat: message.chat_id, as, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"),
@@ -540,6 +556,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   const asIndex = args.indexOf("--as");
   const as = parseAs(args[asIndex + 1], L);
   if (!args.includes("--dry-run")) {
+    const shut = await shutWhy(env, "lark", async () => ({ chat: (await targetOf(readState(env), args, run, Date.now(), true).catch(() => undefined))?.chat, person: flagOf(args, "--user-id") }), lang);
+    if (shut !== undefined) { console.error("shikigami lark: " + shut); process.exitCode = 4; return; }
     const now = readState(env), before = party(now).members.flatMap((m) => m.former ?? []);
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;

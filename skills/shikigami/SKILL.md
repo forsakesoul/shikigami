@@ -170,7 +170,7 @@ shikigami wechat give-back <chat|name>                               # settled
 - In a group only what mentions or answers the user wakes you. `--all` reads everything everybody writes there: tell the user that
   and wait for their yes.
 - The output lists what still waits, and what on-call has already begun to answer: leave those alone until you are told how they ended.
-- The user's pause, leave, trial and "show me first" hold for you too. Do not promise what they have not agreed to. `--now` only
+- The user's "pause everything", leave, trial and "show me first" hold for you too. Do not promise what they have not agreed to. `--now` only
   for a text the user agreed to in this session. Never send with the app's own tool instead.
 - "Take back everything" ends it, and you are told. Then write nothing there any more.
 
@@ -440,7 +440,8 @@ shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you
   `party read <oc_chat> <om_id>`. Pictures there show as `[Image: img_…]`: `lark-cli im +messages-resources-download`.
   Put long details that only one person needs in a topic with `--reply-to <om_id> --topic`, and keep the answer in the group.
 - Standing groups have no message limit. `party limit <chat> <n>|off`, `party resume` after a stop, and `--takeover` from another session: when the user says so.
-- The user paused a group and now says in your session that it goes on: `party resume <chat>`. It works only right after they typed that to you, and they are told. Exit 1: still paused, so say that and do not try to send.
+- Exit 4 with "the user switched off …": the user shut that chat for every AI. Do not go around it: no other option, session or tool. You cannot open it, and neither can `resume` or `cover`. Tell the user what matters, and that they switch it on in the Shikigami app.
+- The user paused everything and now says in your session that a group goes on: `party resume <chat>`. It works only right after they typed that to you, and they are told. Exit 1: still paused, so say that and do not try to send.
 - `shikigami oncall uninstall` and `shikigami lark stop` end it for every chat. Prefer the narrow command.
 
 ## Restarting a session

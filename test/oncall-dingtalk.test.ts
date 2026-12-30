@@ -417,10 +417,10 @@ test("on the trial that an account starts with, the text is shown first; on one 
   expect(followList(desk).halted).toBeTrue();
 });
 
-for (const [what, set] of [["set to show me first", () => setReview(desk, CHAT, true)], ["that the user paused", () => desk.set("hold:" + CHAT, { at: 1 })]] as const) test("in a chat " + what + ", a follow-up is shown before it goes out", async () => {
+test("in a chat set to show me first, a follow-up is shown before it goes out", async () => {
   byDay();
   desk.ready(); desk.setTrial(false);
-  set();
+  setReview(desk, CHAT, true);
   wish();
   await later(601); await later(); await later();
   expect(sends()).toEqual([]);
