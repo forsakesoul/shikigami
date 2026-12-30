@@ -12,8 +12,8 @@ import (
 	"github.com/leeguooooo/shikigami/app/words"
 )
 
-// Where the user can change their mind about it.
-const calendarSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+// Where the user can change their mind about it, with the name of the page.
+const privacySettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_"
 
 // calendar has Calendar and Reminders follow the dates that were found, and
 // returns what ends it.
@@ -39,7 +39,7 @@ func (a *app) calendar() (stop func()) {
 		Changed: func(x planner.Access) { mygo.RunOnMain(func() { a.m.Calendar.Set(string(x)) }) }}
 	a.m.AskCalendar = func() {
 		if a.m.Calendar.Peek() == string(planner.Denied) {
-			if err := mygo.Shell.OpenExternal(calendarSettings); err != nil {
+			if err := mygo.Shell.OpenExternal(privacySettings + "Calendars"); err != nil {
 				log.Println("calendar:", err)
 			}
 			return
@@ -47,6 +47,7 @@ func (a *app) calendar() (stop func()) {
 		go func() {
 			b.Ask(ctx)
 			tell()
+			mygo.RunOnMain(a.m.LookPermits)
 		}()
 	}
 	unwatch := a.link.Watch(tell)

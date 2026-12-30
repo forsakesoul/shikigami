@@ -386,6 +386,9 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Folder is set while the folder for sessions of chats is not confirmed yet:
+	// "needed" when the next one would wait for that, else "open".
+	Folder string
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -574,6 +577,8 @@ const (
 	PutAwayOff Verb = "pa-off"
 	// WeChatSeen says that the user read what WeChat announced.
 	WeChatSeen Verb = "wx-seen"
+	// ConfirmFolder opens the tab in which Claude Code asks for it.
+	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it

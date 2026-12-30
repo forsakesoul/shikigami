@@ -267,14 +267,15 @@ test.skipIf(process.platform === "win32")("a new session is opened with the AI t
   const host = async () => { expect(await toolDeps(env, () => home).start("T", "task")).toBe("x-1"); return /--host (\w+)/.exec(readFileSync(join(home, "said"), "utf8"))?.[1]; };
   process.env.SHIKIGAMI_HOME = home;
   try {
-    const before = workCommand("p");
+    const work = () => workCommand("p", home, "en").command, before = work();
     for (const [id, by] of [["codex", "first"], ["ollama", "user"]] as const) {
       choose(env, { id }, by);
-      expect([id, await host(), workCommand("p")]).toEqual([id, undefined, before]);
+      expect([id, await host(), work()]).toEqual([id, undefined, before]);
     }
     for (const id of ["codex", "claude"] as const) {
       choose(env, { id });
-      expect([await host(), workCommand("p")]).toEqual([id, [id, "p"]]);
+      const got = work();
+      expect([await host(), got[0], got.at(-1)!.split("\n")[0]]).toEqual([id, id, "p"]);
     }
   } finally { if (was === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = was; }
 });

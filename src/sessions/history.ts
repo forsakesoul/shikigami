@@ -212,7 +212,7 @@ export class History {
     this.db.exec("pragma busy_timeout=5000; pragma journal_mode=wal; pragma synchronous=normal; pragma secure_delete=on");
     this.db.exec(`create table if not exists sessions(id text primary key, agent text, path text, size integer, mtime integer, at integer, dir text, title text, first text, entry text, typed integer, replies integer, last integer);
       create table if not exists said(id text, body text); create index if not exists said_id on said(id);
-      create table if not exists pins(id text primary key); create table if not exists starts(id text primary key, cwd text, args text);
+      create table if not exists pins(id text primary key); create table if not exists starts(id text primary key, cwd text, args text); create table if not exists terminals(id text primary key, app text);
       create table if not exists tabs(id text primary key, name text);
       create table if not exists prints(id text primary key, at integer, print text)`);
     const v = (this.db.query("pragma user_version").get() as { user_version: number }).user_version;
@@ -486,6 +486,12 @@ export class History {
   /** How a running session was started, so that it can be started again the same way. */
   remember(id: string, cwd: string, args: string[] | undefined): void {
     this.db.query("insert or replace into starts values(?,?,?)").run(id, cwd, args === undefined ? null : JSON.stringify(args));
+  }
+  /** The terminal a session was last seen in. */
+  ran(id: string, app: string): void { this.db.query("insert or replace into terminals values(?,?)").run(id, app); }
+  /** That of this session, or without an id the one a session was seen in last. */
+  terminal(id?: string): string | undefined {
+    return (id === undefined ? this.db.query("select app from terminals order by rowid desc limit 1").get() as { app: string } | null : this.db.query("select app from terminals where id=?").get(id) as { app: string } | null)?.app;
   }
   /** `args` is missing when one of them is not known here; undefined when it was never seen running. */
   start(id: string): { cwd: string; args?: string[] } | undefined {

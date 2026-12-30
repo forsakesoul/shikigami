@@ -66,7 +66,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
           const group = items[0]!.group, title = group && items.every((i) => i.group?.id === group.id) ? group.name : items[0]!.who + (items.length > 1 ? " +" + (items.length - 1) : "");
           const prompt = workPrompt(gids, locale, voiceOf(env));
           if (room.open) return (await room.open(title, prompt, room.cwd())) ? undefined : "failed";
-          const block = await sessionWith(room.run, room.cwd(), title, prompt);
+          const block = await sessionWith(room.run, room.cwd(), title, prompt, locale);
           if (block === null) return "failed";
           working(env, there.map((i) => i.id), block, now());
           await show(block);

@@ -50,9 +50,8 @@ func TestFront(t *testing.T) {
 		t.Error("still there")
 	}
 	b.click("Otter testers")
-	b.click(w.Pause)
-	if x := b.m.snap.Peek().Front; !x.Groups[1].On || !x.Paused {
-		t.Errorf("group %v, paused %v", x.Groups[1].On, x.Paused)
+	if x := b.m.snap.Peek().Front; !x.Groups[1].On {
+		t.Errorf("group %v", x.Groups[1].On)
 	}
 	b.has(w.LevelSub, w.Levels["me"], "answers.md", w.FilesSub, w.RepoSub)
 	old := pickFile

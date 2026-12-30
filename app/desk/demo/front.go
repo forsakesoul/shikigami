@@ -17,7 +17,7 @@ func Fronted(now time.Time) *desk.Front {
 		return []desk.RelayLine{{ID: id, Text: text, At: ago(m)}}
 	}
 	return &desk.Front{
-		Connected: true, Bot: "@otter_desk_bot", Looked: now, Used: 4, Cap: 100, Caps: []int{20, 50, 100, 200, 500},
+		Connected: true, Bot: "@otter_desk_bot", Looked: now, Used: 4, Cap: 100,
 		Level: "me", Files: []desk.FrontFile{{Path: "/Users/nora/otter/answers.md"}}, Repo: "example/otter", SignedIn: true,
 		Sessions: []desk.FrontSession{{ID: "claude-0a1b2c3d", Name: "Otter repairs"}},
 		Cases: []desk.FrontCase{
@@ -36,7 +36,7 @@ func Fronted(now time.Time) *desk.Front {
 }
 
 func offFront() *desk.Front {
-	return &desk.Front{Level: "me", Cap: 100, Caps: []int{20, 50, 100, 200, 500}}
+	return &desk.Front{Level: "me", Cap: 100}
 }
 
 func cloneFront(x *desk.Front) *desk.Front {
@@ -75,10 +75,6 @@ func (d *Service) front(a desk.Action) error {
 		}
 		c.Title, c.Text, _ = strings.Cut(a.Text, "\n")
 		c.URL = "https://github.com/example/otter/issues/" + strconv.Itoa(c.Number)
-	case desk.FrontPause, desk.FrontResume:
-		x.Paused = a.Do == desk.FrontPause
-	case desk.FrontCap:
-		x.Cap, _ = strconv.Atoi(a.Text)
 	case desk.FrontLevel:
 		x.Level = a.Text
 	case desk.FrontFileAdd:

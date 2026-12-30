@@ -26,6 +26,7 @@ func (m *Model) home() {
 		m.hero()
 		m.behind()
 		m.weChatNews()
+		m.folderCard()
 		m.noNotices()
 		m.counting()
 		m.offerRex()
