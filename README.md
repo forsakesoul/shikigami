@@ -20,6 +20,8 @@
   <a href="#you-and-it-interchangeably">Seamless handover</a> · <a href="#on-call-around-the-clock">On call</a> · <a href="#architecture">Architecture</a> · <a href="#quick-start">Quick start</a> · <a href="docs/configuration.md">Configuration</a> · <a href="docs/operations.md">Operations</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+Shikigami is an open source AI secretary that runs on your own computer. While you are away, it answers Lark (Feishu) and WeChat from your own accounts, carries on with your work in Claude Code or Codex, and asks you when you have to decide. DingTalk, Slack, Telegram and WhatsApp connect too, as a trial. It is not related to the desktop companions and the Steam app of the same name.
+
 A teammate messages you at 2 a.m. “Login is returning 500 again.” If the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
 
 **Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. Ask a teammate to send a question, then reply in that same chat to take over. Check the [controls](#controls-and-safety) before you add a group or all chats.
