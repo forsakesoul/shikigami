@@ -91,6 +91,7 @@ test("every part and every button of the page is on the list", () => {
   const html = read("site/page.html") + read("site/build.ts"), ids = [...html.matchAll(/<section id="(\w+)"/g)].map((m) => m[1]!), marks = [...html.matchAll(/data-count="([\w-]+)"/g)].map((m) => m[1]!);
   expect(ids).toEqual(SCREENS.filter((s) => ids.includes(s))); // in this order
   expect(ids.length).toBeGreaterThan(12);
+  for (const language of ["zh", "en", "ja", "es", "ko"]) expect(visited({ ...good, language })).not.toBeNull();
   expect(marks.filter((m) => !(CLICKS as readonly string[]).includes(m))).toEqual([]);
 });
 
