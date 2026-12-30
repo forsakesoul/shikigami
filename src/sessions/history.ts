@@ -79,7 +79,7 @@ function statusIn(said: string, at: number, into: Found): void {
 const slug = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, "-");
 
 /** Whether the user wrote this row. Other sessions, notices and hooks also arrive as "user". */
-function byHand(o: any): boolean {
+export function byHand(o: any): boolean {
   if (o.isMeta || o.isSidechain || o.isCompactSummary || o.toolUseResult !== undefined || o.entrypoint === "sdk-cli") return false;
   const kind = typeof o.origin === "object" ? o.origin?.kind : o.origin;
   // Transcripts from before there was an origin.
@@ -149,7 +149,7 @@ function codexLine(line: Buffer, into: Found): void {
 }
 
 /** Whole lines from `from` on, and where the next look begins. The last line may still be being written. */
-function* lines(fd: number, from: number, to: number): Generator<{ line: Buffer; end: number }> {
+export function* lines(fd: number, from: number, to: number): Generator<{ line: Buffer; end: number }> {
   let rest = Buffer.alloc(0), at = from;
   const chunk = Buffer.alloc(CHUNK);
   while (at < to) {

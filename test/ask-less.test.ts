@@ -1,0 +1,70 @@
+// What a session can find out itself does not go to the user. All names and matters here are made up.
+import { mkdirSync, readFileSync, statSync, utimesSync, writeFileSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { stopsInTabs } from "../src/sessions/asked.ts";
+import { backText, handBack, kindOf, lacksWork, workWords } from "../src/platforms/lark/ask-less.ts";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { marks } from "../src/platforms/lark/oncall-ask.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const S = "claude-atlas", T0 = Date.parse("2026-12-30T03:00:00Z"), MIN = 60_000;
+let desk: Desk;
+beforeEach(() => { desk = new Desk(new OncallApi("ou_me"), tempDir("ask-less-")); });
+afterEach(() => desk.db.close());
+
+test("a fact, a choice that can be taken back, and what only the user can give", () => {
+  for (const t of ["登录接口在哪个仓库？", "这个字段是什么意思？", "支付模块谁负责？", "这个分支是不是已经过期了？", "Where is the login handler?", "Who owns the billing module?", "Why does the build fail?", "この関数はどこですか？", "¿Dónde está el módulo de facturas?"]) expect([t, kindOf(t)]).toEqual([t, "fact"]);
+  for (const t of ["按钮用蓝色还是绿色？", "变量叫什么名字好？", "要不要加一个单元测试？", "Should I name it Atlas or Nova?", "Which approach is better?", "ボタンは青、それとも緑？", "¿Qué nombre uso?"]) expect([t, kindOf(t)]).toEqual([t, "choice"]);
+  for (const t of ["要不要发到生产？", "旧表在哪里删掉？", "Should I delete the old rows or keep them?", "Which key should I revoke?", "要不要重启测试环境的服务？", "你明天有空参加评审吗？", "你更喜欢哪种？", "Do you want blue or green?", "这次要花钱买额度，还是等下个月？", "¿Borro la tabla o la dejo?", "本番に公開しますか、それとも待ちますか？", "Which customers should get the mail?"]) expect([t, kindOf(t)]).toEqual([t, "user"]);
+  for (const t of ["把首页改成两栏", "Move the header"]) expect([t, kindOf(t)]).toEqual([t, "unclear"]);
+});
+
+test("handed back once; the same matter in other words goes through, and nothing is stuck", () => {
+  expect(handBack(desk, S, "登录接口在哪个仓库？", T0)).toBe("fact");
+  expect(handBack(desk, S, "登录接口在哪个仓库？", T0 + MIN)).toBeUndefined();
+  expect(handBack(desk, S, "登录接口到底在哪个仓库里？", T0 + 60 * MIN)).toBeUndefined();
+  expect(handBack(desk, S, "支付模块谁负责？", T0 + 60 * MIN)).toBe("fact"); // another matter
+  expect(handBack(desk, "claude-nova", "登录接口在哪个仓库？", T0 + MIN)).toBe("fact"); // another session
+  expect(handBack(desk, S, "登录接口在哪个仓库？", T0 + 25 * 60 * MIN)).toBe("fact"); // a day later
+  for (const t of ["要不要发到生产？", "把首页改成两栏"]) expect(handBack(desk, "claude-x", t, T0)).toBeUndefined();
+});
+
+test("what was looked up and what is advised have to be there, and the user sees both", () => {
+  expect(lacksWork("the code and the log, nothing", "take the blue one")).toBeUndefined();
+  expect(lacksWork(undefined, undefined, [{ address: "claude-nova", title: "Billing" }])).toMatch(/--checked .* and --advise .*claude-nova/s);
+  expect(lacksWork("the code and the log", " ")).not.toContain("--checked");
+  expect(lacksWork("no", "take the blue one")).toContain("--checked");
+  expect(backText("fact")).toContain("run the same command again");
+  for (const l of ["zh", "en", "ja", "es"] as const) expect(marks({ checked: "the log", advise: "blue" }, l)).toEqual([workWords[l].checked + "the log", workWords[l].advise + "blue"]);
+});
+
+test("how often a session stops for the user in its tab is counted, without a word of it", async () => {
+  const home = tempDir("asked-"), dir = join(home, "claude", "projects", "-made-up"), at = { claude: join(home, "claude"), codex: join(home, "codex"), db: join(home, "s", "sessions.sqlite") };
+  mkdirSync(dir, { recursive: true });
+  let n = 0;
+  const line = (o: object, time: string) => JSON.stringify({ ...o, uuid: "u" + ++n, timestamp: time }) + "\n";
+  const step = (id: string, time: string, name = "AskUserQuestion", input: object = { questions: [{ question: "a private matter" }] }, more: object = {}) => line({ type: "assistant", message: { content: [{ type: "tool_use", id: "toolu_" + id, name, input }] }, ...more }, time);
+  const ends = (state: string, time: string) => line({ type: "assistant", message: { content: [{ type: "text", text: "Blue or green?\n[ocs-status: " + state + "] a private matter" }] } }, time);
+  const typed = (time: string, by = "human") => line({ type: "user", origin: { kind: by }, message: { content: "blue" } }, time);
+  const D29 = "2026-12-29T01:00:00.000Z", D30 = "2026-12-30T01:00:00.000Z", again = step("2", D30);
+  const a = join(dir, "a.jsonl");
+  writeFileSync(a, step("1", D29) + again + step("3", D30, "Bash", { command: "grep AskUserQuestion(" }) + step("4", D30, undefined, undefined, { isSidechain: true }) + step("5", D30, "REPL", { code: "await tools.AskUserQuestion({})" }));
+  writeFileSync(join(dir, "b.jsonl"), again); // the same conversation, continued in another file
+  const now = T0 + 12 * 3_600_000, count = async (from = "2026-12-29") => (await stopsInTabs(Date.parse(from + "T00:00:00Z"), at, now)).length;
+  for (const f of ["a.jsonl", "b.jsonl"]) utimesSync(join(dir, f), now / 1000, now / 1000);
+  expect([await count(), await count("2026-12-30")]).toEqual([3, 2]);
+  // The end of a turn: said again after another session wrote, it is the same wait. After the user typed, it is a new one.
+  appendFileSync(a, ends("needs-user", D30) + typed(D30, "peer") + ends("needs-user", D30));
+  expect(await count()).toBe(4);
+  appendFileSync(a, ends("needs-user", D30) + ends("done", D30));
+  expect(await count()).toBe(4);
+  appendFileSync(a, typed(D30) + ends("needs-user", D30));
+  expect(await count()).toBe(5);
+  const kept = join(home, "s", "stops-in-tabs.json");
+  expect(readFileSync(kept, "utf8")).not.toContain("private");
+  if (process.platform !== "win32") expect(statSync(kept).mode & 0o077).toBe(0);
+  expect(await stopsInTabs(0, { ...at, claude: join(home, "none") }, now)).toEqual([]);
+});

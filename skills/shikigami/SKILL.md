@@ -301,12 +301,18 @@ shikigami oncall board done <id>             # as soon as it is
 
 ## When the user has to decide
 
+**Do not ask what you can find out.** Look in the code, the logs, the chat, `oncall know` for who does what, and ask the sessions
+that know (`ocs dm`). What can be taken back you decide yourself: do it, then say what you chose and how to change it. The user is
+for what only they can give: what cannot be undone, money, access and secrets, their own wishes and plans. Then ask everything
+at once, with what you looked up and what you advise. The same holds for a question in your own tab, and before you end a turn
+waiting for the user: is there work left that needs no answer? Do that first.
+
 Looking things up, running tests and changing code on your own branch need no question: just do them, without
 `oncall ask`. Ask only for production releases, deleting data, money, and access or secrets, or when your host's permission
 check stopped you. If the user is not in this session, put it to them and go on with other work:
 
 ```sh
-shikigami oncall ask '<what you want to do, its effect, how to undo it>'   # the answer wakes this session
+shikigami oncall ask --checked '<where you looked, what you found>' --advise '<what you would do, and why>' '<what you want to do, its effect, how to undo it>'   # the answer wakes this session
 shikigami oncall ask '<…>' <session>                                      # for a session you coordinate; it gets the answer
 shikigami oncall ask --short '<one sentence, at most 80 characters>' '<…>'   # what the user's notification says: what you want, how long, can it be undone
 shikigami oncall ask --no-hurry '<question>'                           # not urgent: on the user's list, nothing rings; the answer wakes you. Settled another way: ask --drop <id>
@@ -314,6 +320,10 @@ shikigami oncall ask --read-only '<…>'                                    # it
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami oncall asked <id>                                               # the recorded answer
 ```
+
+- `--checked` and `--advise` belong to every request, also `--no-hurry`, `--single` and `--user`; only `--read-only`, `--blocked`, `--final` and `--for` do without. The user reads both: write what is true.
+- "Not asked yet: this reads like …" comes once. Find it out or decide it. If only the user can say it, run the same command again.
+- `--final` is not for what you made yourself in this job and nobody else uses: scratch files, test data, your own branch.
 
 More than one step of the same job, such as an incident or a rollout: ask **once** for the whole kind of work, early and
 while the user is awake. They may be asleep for hours.
