@@ -69,5 +69,7 @@ export function runChatContract(name: string, setup: () => ChatFixture) {
     for (let i = 0; i < 3; i++) await pollOnce(deps);
     expect(woken).toHaveLength(1);
     expect(readState(env, f.platform).handled).toContain(f.reply);
+    // The app says who has it.
+    expect(readState(env, f.platform).given).toEqual({ [f.sent.chat]: { owner: "claude-0a1b2c3d", at: f.sent.at + 60_000, id: f.reply } });
   });
 }

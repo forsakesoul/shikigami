@@ -34,6 +34,9 @@ func waitKey(w desk.Wait) string {
 	if w.Shut {
 		k += "shut"
 	}
+	if g := w.Given; g != nil {
+		k += g.Name + g.At.String() + g.State + g.Session
+	}
 	if a := w.Answer; a != nil {
 		k += a.ID + a.State + a.Trouble
 	}
@@ -134,6 +137,9 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 			ui.Text(w.Name).Style(strong, oneLine)
 			ui.Text(func() string { return dotted(m.ago(w.From)(), m.T.Kind(w.App, w.Scope), w.Account, t.Why[w.Idle]) }).Style(small, oneLine)
 			ui.Text(said).Style(normal, s.MaxLines(3)).Selectable()
+			if open && w.Given != nil {
+				m.givenTo(*w.Given)
+			}
 			if open && w.Answer != nil {
 				m.answering(w, *w.Answer)
 			}
@@ -143,9 +149,34 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 		})
 		if !m.afar() {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
+		}
+		if !onPhone {
 			buttons()
 		}
 	})
+}
+
+// givenTo says which session got what they wrote. A click shows that
+// one, on the Mac it runs on.
+func (m *Model) givenTo(g desk.Given) {
+	line := func() ui.Element {
+		return ui.Text(func() string {
+			at := g.At.Local()
+			when := at.Format("15:04")
+			if at.Format(time.DateOnly) != m.now.Get().Local().Format(time.DateOnly) {
+				when = m.T.Dates.Day(at) + " " + when
+			}
+			return m.T.Waits.Given(when, g.Name) + m.T.Waits.Now[g.State]
+		}).Style(small, s.MaxLines(2))
+	}
+	if m.afar() || g.Session == "" {
+		line()
+		return
+	}
+	ui.ButtonBase().Label(strings.TrimSpace(m.T.OpenSession+" "+g.Name)).Tooltip(m.T.OpenSession).
+		OnClick(func() { m.Do(desk.Action{Do: desk.OpenSession, ID: g.Session}) }).
+		Style(s.MinWidth(0), s.AlignSelf(s.Start), s.MaxWidth(s.Percent(100)), s.Justify(s.Start)).
+		Children(func() { line().Style(s.Hover(s.Underline(true))) })
 }
 
 // answering is the answer below what they wrote: the AI writes, the user
@@ -200,10 +231,11 @@ func (m *Model) keep(list []desk.Wait) {
 	if was, at := m.KeptWaits.Load(); time.Since(at) < time.Minute && slices.EqualFunc(was, list, func(a, b desk.Wait) bool { return a.ID == b.ID && a.At.Equal(b.At) && a.Idle == b.Idle }) {
 		return
 	}
-	// Nothing can be sent from there, so no draft is kept.
+	// Nothing can be sent from there, so no draft is kept, nor what a session did
+	// back then.
 	list = slices.Clone(list)
 	for i := range list {
-		list[i].Answer = nil
+		list[i].Answer, list[i].Given = nil, nil
 	}
 	m.KeptWaits.Save(list, time.Now())
 }

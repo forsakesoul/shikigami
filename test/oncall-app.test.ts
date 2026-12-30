@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -19,7 +19,9 @@ import { marksOf, setMark } from "../src/mark.ts";
 import { chooseVoice, dropVoice, voiceCandidates, voiceOf } from "../src/voice.ts";
 import { Trouble, type Sessions } from "../src/sessions/index.ts";
 import { meets, OUR_APP } from "../src/signed-parent.ts";
-import { readState, registerWatch, updateState } from "../src/wake.ts";
+import { noteGiven, readState, registerWatch, updateState } from "../src/wake.ts";
+import { hear } from "../src/platforms/waiting.ts";
+import { unclear } from "../src/unsettled.ts";
 import { chatPlatform } from "../src/platforms/index.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -106,6 +108,41 @@ test("a session in another terminal is shown there: from a request, a group, a c
   (s as any).live = [{ id: "claude-a", name: "", project: "", busy: false, keys: ["claude-a"], pid: undefined }];
   expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
   expect(opened).toEqual([]);
+});
+
+test("who waits: which session got it and whether it works, only as far as that is seen", async () => {
+  const from = now - 10 * 60_000, given = () => (s.state() as any).waiting[0]?.given, at = new Date(now - 60_000).toISOString();
+  const entry = (id: string, status?: string) => ({ id, kind: id.split("-")[0], name: "ledger", project: "ledger", capabilities: { wake: "available" }, status });
+  let entries: object[] = [];
+  s = new AppSession(desk, { ...deps, run: async (...c) => (c[0] === "ocs" ? JSON.stringify({ entries }) : ""), doing: (id: string) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "", from: "summary", at: now, last: now } : undefined) } as Deps);
+  const seen = async (...list: object[]) => {
+    entries = list;
+    rmSync(join(process.env.OCS_HOME!, "lark", "who.json"), { force: true }); // the answer from a moment ago
+    await s.lookAtSessions(); s.state(); await s.lookAtDoings();
+    return given();
+  };
+  hear(desk, [{ chat: "oc_lin", scope: "person", name: "小林", mine: false, who: "", peer: "ou_lin", text: "对完了吗", type: "text", at: from }]);
+  expect(given()).toBeUndefined();
+  const give = (owner: string, when = now - 60_000) => updateState(process.env, (x) => noteGiven(x, "oc_lin", owner, "om_1", when));
+  give("claude-a", from - 3_600_000); // an earlier matter
+  expect(given()).toBeUndefined();
+  give("claude-a");
+  expect(given()).toEqual({ name: "", at, state: "" }); // nobody has looked yet
+  // On a phone: the project, and nothing to open.
+  expect(await seen(entry("claude-a", "busy"))).toEqual({ name: "ledger", at, state: "working" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await seen(entry("claude-a", "idle"))).toEqual({ name: "八月对账", at, state: "idle", session: "claude-a" });
+  expect(await seen(entry("claude-a", "shell"))).toMatchObject({ state: "" });
+  expect(await seen(entry("claude-b", "busy"))).toEqual({ name: "八月对账", at, state: "closed" });
+  give("claude-b"); // passed on
+  expect(given()).toMatchObject({ name: "ledger", state: "working", session: "claude-b" });
+  updateState(process.env, (x) => unclear(x, ["om_1"], "claude-b", now));
+  expect(given()).toMatchObject({ state: "unsure" });
+  give("claude-c@studio"); // on another computer
+  updateState(process.env, (x) => { x.unclear = {}; });
+  expect(given()).toEqual({ name: "", at, state: "" });
+  hear(desk, [{ chat: "oc_lin", scope: "person", name: "小林", mine: true, who: "", text: "", type: "text", at: now }]);
+  expect((s.state() as any).waiting).toEqual([]);
 });
 
 test("whatever perform() wants confirmed comes back as a question, and only its ID does it, once", async () => {
