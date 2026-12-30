@@ -468,6 +468,9 @@ func (d *Service) apply(a desk.Action) error {
 			r.Running, r.Stopped, r.Last, r.Read = false, true, d.Now(), r.Done
 		}
 	case desk.MailWork:
+		if !s.Rex {
+			return desk.ErrNoRex
+		}
 		ids := strings.Split(a.ID, ",")
 		for i, x := range s.Mail.Round.Items {
 			if slices.Contains(ids, x.ID) {
@@ -658,7 +661,18 @@ func (d *Service) apply(a desk.Action) error {
 		return d.relay(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
-	case desk.OpenSession, desk.OpenChat:
+	case desk.NoRex:
+		x := *s.Extras
+		x.Items = slices.Clone(x.Items)
+		for i := range x.Items {
+			x.Items[i].Declined = x.Items[i].ID == "rex"
+		}
+		s.Extras = &x
+	case desk.OpenSession:
+		if !s.Rex {
+			return desk.ErrNoRex
+		}
+	case desk.OpenRex, desk.OpenChat:
 		// Nothing to open in a made-up service.
 	}
 	return nil

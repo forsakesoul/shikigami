@@ -100,6 +100,10 @@ type Model struct {
 	question *ui.Signal[*desk.Question]
 	// wanting is what waits for the user to choose an AI.
 	wanting *ui.Signal[*desk.Action]
+	// rexFor is what waits for Rex to be installed, rexKnown that the user read
+	// what comes after it.
+	rexFor   *ui.Signal[*desk.Action]
+	rexKnown *ui.Signal[bool]
 	// joins is the window that connects a chat app with keys.
 	joins *ui.Signal[*keyed]
 	// steps is the one that leads through it step by step.
@@ -164,7 +168,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
-		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), joins: ui.NewSignal[*keyed](nil), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
+		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), joins: ui.NewSignal[*keyed](nil), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
@@ -290,6 +294,7 @@ func (m *Model) Do(a desk.Action) {
 		q, err := m.svc.Do(context.Background(), a)
 		m.post(func() {
 			switch {
+			case m.wantsRex(a, err):
 			case err != nil:
 				m.fail(err)
 			case q != nil:
@@ -333,7 +338,7 @@ func (m *Model) words(err error) string {
 	for _, x := range []struct {
 		is   error
 		text string
-	}{{desk.ErrExpired, m.T.Expired}, {desk.ErrReadOnly, m.T.ReadOnly}, {desk.ErrBlocked, m.T.Blocked}, {desk.ErrGone, m.T.Gone}, {desk.ErrUnsure, m.T.Unsure}} {
+	}{{desk.ErrExpired, m.T.Expired}, {desk.ErrReadOnly, m.T.ReadOnly}, {desk.ErrBlocked, m.T.Blocked}, {desk.ErrGone, m.T.Gone}, {desk.ErrUnsure, m.T.Unsure}, {desk.ErrNoRex, m.T.Extras.Cannot}} {
 		if errors.Is(err, x.is) {
 			return x.text
 		}

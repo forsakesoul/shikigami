@@ -179,7 +179,7 @@ func (m *Model) pile(p pile) {
 					return dotted(p.name, itoa(len(now())))
 				}).Style(s.Grow(1), s.MinWidth(0))
 				if p.id != "" {
-					ui.Show(func() bool { return m.round().Work }, func() {
+					ui.Show(func() bool { return m.round().Work || m.canGetRex() }, func() {
 						button(func() string {
 							if !slices.ContainsFunc(now(), func(x desk.Finding) bool { return !x.Working }) {
 								return t.GoTo
@@ -232,7 +232,7 @@ func (m *Model) needs(x desk.Finding) {
 		look = toneQuiet
 	}
 	ui.Row().Style(row, s.Align(s.Start)).Children(func() {
-		ui.Show(func() bool { return m.round().Work }, func() {
+		ui.Show(func() bool { return m.round().Work || m.canGetRex() }, func() {
 			on := ui.NewSignal(ui.Untrack(func() bool { return m.chosen.Get()[x.ID] }))
 			ui.Watch(func() bool { return m.chosen.Get()[x.ID] }, func(v, _ bool) { on.Set(v) })
 			ui.Checkbox(on, "").Label(t.Tick + " " + x.Who).OnChange(func() {
@@ -265,7 +265,7 @@ func (m *Model) needs(x desk.Finding) {
 				ui.Text(t.NoText).Style(small, s.TextColor(amber))
 			}
 			ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0)).Children(func() {
-				ui.Show(func() bool { return m.round().Work }, func() {
+				ui.Show(func() bool { return m.round().Work || m.canGetRex() }, func() {
 					label := t.Work
 					if x.Working {
 						label = t.GoTo

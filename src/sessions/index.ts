@@ -9,7 +9,7 @@ import { selfCommand } from "../idle.ts";
 import { spawnDetached } from "../detach.ts";
 import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
-import { MARK, readTabs, REX_APP, UNNAMED } from "../platforms/lark/tabs.ts";
+import { MARK, readTabs, rexApp, UNNAMED } from "../platforms/lark/tabs.ts";
 import { sessionAddress } from "./address.ts";
 import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
@@ -34,7 +34,7 @@ export interface Deps {
   windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null };
 }
 
-const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? (existsSync(REX_APP) ? REX_APP : null);
+const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
 export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   env, roots: roots(env), now: Date.now, start: (pid) => startOf(pid), kill: (pid) => process.kill(pid, "SIGTERM"), sleep: Bun.sleep, mac: process.platform === "darwin",
   run: (command, ...args) => exec(command === "rex" ? rexPath(env) ?? "rex" : command!, ...args),

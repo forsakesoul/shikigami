@@ -484,6 +484,8 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 			return a, desk.ErrGone
 		case "unsure":
 			return a, desk.ErrUnsure
+		case "rex":
+			return a, desk.ErrNoRex
 		case "moved":
 			return a, &desk.Moved{Dir: a.Message}
 		}

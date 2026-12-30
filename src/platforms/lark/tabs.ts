@@ -3,6 +3,7 @@
 // The same look keeps a group with its session: a new conversation in the tab takes over, a restart of Rex reopens it.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { listening } from "../../sessions/put-state.ts";
 import { larkDir } from "./chat.ts";
@@ -14,7 +15,8 @@ const MISSES = 3;
 export const MARK = /^(?:🟢|🟡|🔴|⚪)\uFE0F?\s*/u;
 /** The name Rex gives a tab nobody named. */
 export const UNNAMED = /^Window [0-9a-f]{6,12}$/;
-export const REX_APP = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
+/** The command inside the app, for whoever has not put it on the PATH. */
+export const rexApp = (env: NodeJS.ProcessEnv = process.env): string | null => ["/Applications", join(env.HOME || homedir(), "Applications")].map((d) => join(d, "Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex")).find((f) => existsSync(f)) ?? null;
 
 export type Tab = {
   block?: string; misses: number;
@@ -158,7 +160,7 @@ export async function refreshTabs(env: NodeJS.ProcessEnv, members: readonly TabM
   if (now - last < EVERY_MS) return;
   last = now;
   // The login item's PATH does not include Rex.
-  const bin = Bun.which("rex", { PATH: env.PATH ?? "" }) ?? (existsSync(REX_APP) ? REX_APP : null);
+  const bin = Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
   if (bin === null) return;
   try {
     const old = readTabs(env);

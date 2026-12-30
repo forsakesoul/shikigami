@@ -229,6 +229,21 @@ test("the first use begins with what is recommended, and with the chat apps wher
   expect(await act("rc-install", { text: "rex" })).toMatchObject({ error: "unknown" });
 });
 
+test("without Rex, what needs a tab of it says so, and the rest does not", async () => {
+  desk.prepare(); beat(); cover();
+  let said = 0;
+  const again = async (rex: boolean) => { s = new AppSession(desk, { ...(s as any).deps, hasRex: () => rex, round: { view: () => ({ items: [] }), act: async () => undefined }, extras: { look: () => {}, view: () => ({ looked: true, busy: false, items: [] }), install: () => true, no: () => { said++; } } }); await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true }); };
+  await again(false);
+  expect(state().rex).toBeFalse();
+  expect(await act("session", { app: "wechat", id: ZHOU })).toMatchObject({ error: "rex" });
+  expect(await act("ml-work", { id: "m1" })).toMatchObject({ error: "rex" });
+  expect(await act("session", { app: "wechat", id: "nobody" })).toMatchObject({ error: "gone" });
+  expect(await act("rc-no")).toEqual({ id: 1, ok: {} });
+  expect(said).toBe(1);
+  await again(true);
+  expect(await act("ml-work", { id: "m1" })).toEqual({ id: 1, ok: {} });
+});
+
 test("whoever is set up already never sees the first use, and no trial starts for them", async () => {
   desk.prepare(); beat(); cover();
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
