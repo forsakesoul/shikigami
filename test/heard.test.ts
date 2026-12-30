@@ -1,6 +1,6 @@
 // People the user only hears about. Every name and message is made up; the model's part is played here, so what is tested is what the program lets through.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { change, look as lookDates, lookRound, turnOn, type Said } from "../src/dates.ts";
+import { change, lookRound, turnOn, type Said } from "../src/dates.ts";
 import type { Locale } from "../src/i18n.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -8,7 +8,7 @@ import { apply, concerned, forget, know, learnPrompt, type Learning } from "../s
 import { befriend } from "../src/platforms/lark/friends.ts";
 import { link, setApart } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
-import { amendHeard, dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, joinHeard, nameOk, partHeard, passesOn, quietApps, setQuiet, settleHeard, takeHeard, type Line } from "../src/platforms/heard.ts";
+import { dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, nameOk, quietApps, setQuiet, takeHeard, type Line } from "../src/platforms/heard.ts";
 import { hearsay, remindHeard } from "../src/platforms/oncall-dates.ts";
 import { look as lookTodos, turnOn as todosOn } from "../src/todos.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -86,14 +86,18 @@ test("one person through two colleagues, and two people of one name", () => {
   expect(heard(desk.db, NOW).map((h) => h.via.map((v) => v.name).join())).toEqual(expect.arrayContaining(["顾言,Mara", "Nora"]) as never);
 });
 
-test("somebody who is known goes to their own card, and one of two is not guessed", () => {
+test("nothing is noted of somebody the user knows, or whom they said it is", () => {
   setApart(desk, "slack:U0LIN0001", "小林", "about", "前端", NOW);
-  hear(line("小林说可以"), find("小林", "可以")); // 15
-  expect(heard(desk.db, NOW)).toMatchObject([{ name: "小林", is: "slack:U0LIN0001" }]);
-  expect(heardIn(desk.db, "小林呢", "zh", NOW)).toEqual([]); // not as somebody only heard about
-  setApart(desk, "slack:U0LIN0002", "小林", "about", "后端", NOW);
-  hear(line("小林说不行"), find("小林", "不行")); // 16
-  expect(heard(desk.db, NOW)[0]!.words).toHaveLength(1);
+  twice("小林"); // 15
+  expect(names()).toEqual([]);
+  twice();
+  const id = heard(desk.db, NOW)[0]!.id;
+  expect(heardIs(desk, id, "whatsapp:x")).toBeFalse(); // another circle
+  expect(heardIs(desk, id, "slack:U0LIN0001")).toBeTrue();
+  hear(line("老秦说又变了", { at: NOW }), find("老秦", "又变了"));
+  expect([names(), heardIn(desk.db, "老秦呢", "zh", NOW), dueNow(desk, NOW)]).toEqual([[], [], []]);
+  expect(heardIs(desk, id, null)).toBeTrue();
+  expect(heard(desk.db, NOW)[0]!.words).toHaveLength(2);
 });
 
 test("a promise is kept, dropped or due; then there is one to-do, to ask whoever passed it on", () => {
@@ -108,10 +112,6 @@ test("a promise is kept, dropped or due; then there is one to-do, to ask whoever
   hear(line("老秦的文档收到了", { at: NOW }), find("老秦", "文档收到了", { kind: "did", over: w.id })); // 4
   remindHeard(desk, env, NOW + 2 * MIN);
   expect(lookTodos(env, NOW).todos).toMatchObject([{ state: "done" }]);
-  hear(line("老秦答应 12 月 29 日给报价", { at: NOW - 4 * DAY }), find("老秦", "给报价", { kind: "promised", due: "12 月 29 日" }));
-  const p = heard(desk.db, NOW)[0]!.words.find((x) => x.text === "给报价")!;
-  expect(settleHeard(desk, heard(desk.db, NOW)[0]!.id, p.id, true, NOW)).toBeTrue();
-  expect(dueNow(desk, NOW)).toEqual([]);
 });
 
 test("a draft repeats it only where it was heard and to whoever passed it on; the user's sessions get all of it, with whom it is from", () => {
@@ -146,28 +146,18 @@ test("WeChat only through those the user named, and no app that the user switche
   expect([names(), quietApps(desk)]).toEqual([["老秦"], ["slack"]]);
 });
 
-test("the user corrects, joins, takes apart and forgets, and what is forgotten is not made again", async () => {
-  twice();
-  const id = heard(desk.db, NOW)[0]!.id;
-  amendHeard(desk, id, { name: "秦朗", side: "澄海" });
-  hear(line("泊远的老秦说泊远要加人", { at: NOW }), find("老秦", "要加人", { side: "泊远" })); // the old name, but another side
-  hear(line("老秦说字段改好了", { at: NOW }), find("老秦", "字段改好了", { does: "字段" }));
-  expect(heard(desk.db, NOW)).toMatchObject([{ id, name: "秦朗", side: "澄海", words: [{}, {}, { text: "字段改好了" }] }]);
+test("the user says whom to ask and who is not wanted, and what is forgotten is not made again", async () => {
+  twice(); twice("Tomas", {}, { by: MARA, byName: "Mara" });
+  const id = heard(desk.db, NOW).find((h) => h.name === "老秦")!.id, other = heard(desk.db, NOW).find((h) => h.name === "Tomas")!.id;
+  const say = (args: string[], who: [string, string] = ["", ""]) => heardCommand(desk, args, "en", async () => who, NOW);
+  expect(await say(["via", id, "Mara"], [MARA, "Mara"])).toBe("Noted");
+  hear(line("老秦说字段改好了", { at: NOW }), find("老秦", "字段改好了"));
+  expect(JSON.parse(await say(["秦"])).heard).toMatchObject([{ name: "老秦", via: ["Mara"], said: [{ text: "字段改好了" }, {}, {}] }]);
+  expect(await say(["drop", other])).toContain("not noted again");
   twice("Tomas", {}, { by: MARA, byName: "Mara" });
-  const other = heard(desk.db, NOW).find((h) => h.name === "Tomas")!.id;
-  expect(joinHeard(desk, id, other)!.words).toHaveLength(5);
-  expect(partHeard(desk, id)).toBeTrue();
-  expect(names().sort()).toEqual(["Tomas", "秦朗"]);
-  expect(heardIs(desk, other, "slack:U0TOMAS01")).toBeTrue();
-  expect(heardIs(desk, other, "whatsapp:x")).toBeFalse(); // another circle
-  expect(await heardCommand(desk, ["drop", other], "en", async () => ["", ""], NOW)).toContain("not noted again");
-  twice("Tomas", {}, { by: MARA, byName: "Mara" });
-  expect(names()).toEqual(["秦朗"]);
+  expect(names()).toEqual(["老秦"]);
   expect(desk.db.query("select v from local where k='heard-no'").get()).not.toMatchObject({ v: expect.stringContaining("Tomas") });
-  const shown = JSON.parse(await heardCommand(desk, ["秦"], "zh", async () => ["", ""], NOW));
-  expect(shown.heard).toMatchObject([{ name: "秦朗", side: "澄海", via: ["顾言"] }]);
-  expect(await heardCommand(desk, ["set", id, "--via", "Mara"], "en", async () => [MARA, "Mara"], NOW)).toContain("reached through Mara");
-  await expect(heardCommand(desk, ["set", id, "--job", "x"], "en", async () => ["", ""], NOW)).rejects.toThrow("know heard");
+  await expect(say(["via", id])).rejects.toThrow("know heard");
   forget(desk);
   expect(desk.db.query("select count(*) n from local where k glob 'heard*'").get()).toEqual({ n: 0 });
 });
@@ -180,36 +170,32 @@ test("away after 90 quiet days, unless the user said something about them", () =
   expect(forgetHeard(desk, "nobody")).toBeFalse();
 });
 
-test("read along with the question about dates, never with one of its own, and not lost until then", async () => {
+test("read along with the question about dates, never with one of its own", async () => {
   turnOn(env, ["slack"], "zh", NOW); change(env, NOW, (s) => { s.place = "mac"; });
   const say = (text: string, at: number, more: Partial<Said> = {}): Said => ({ source: "slack", chat: "D1", id: "s" + ++n, at, who: "顾言", from: GU, text, where: "顾言", mine: false, known: true, direct: true, ...more });
-  let now = NOW, said: Said[] = [say("老秦说接口改好了", NOW - 5 * MIN), say("好的", NOW - 4 * MIN)];
-  const asked: string[] = [], schemas: any[] = [], since: number[] = [];
-  let heardNow: object[] = [];
+  let now = NOW;
+  const said: Said[] = [say("老秦说接口改好了", NOW - 5 * MIN)], asked: string[] = [], schemas: any[] = [];
+  let found: object[] = [];
   const round = async () => {
-    await lookRound({ env, now: () => now, along: hearsay(desk), sources: [{ name: "slack", every: 10 * MIN, read: async (from) => { since.push(from); return said.filter((m) => m.at >= from); } }],
-      ask: async (q, schema) => { asked.push(q); schemas.push(schema); return { ok: true, text: JSON.stringify({ items: [], heard: heardNow }) }; } }, new AbortController().signal);
+    await lookRound({ env, now: () => now, along: hearsay(desk), sources: [{ name: "slack", every: 10 * MIN, read: async (from) => said.filter((m) => m.at >= from) }],
+      ask: async (q, schema) => { asked.push(q); schemas.push(schema); return { ok: true, text: JSON.stringify({ items: [], heard: found }) }; } }, new AbortController().signal);
     now += 11 * MIN;
   };
   await round();
   expect(asked).toEqual([]); // nothing with a date
-  now += 5 * 3_600_000;
-  said.push(say("周五下午三点评审会", now - MIN), say("我让老秦补份文档", now - MIN));
-  heardNow = [find("老秦", "补份文档", { kind: "wanted", proof: [2] }), find("老秦", "接口改好了", { proof: [3] }), find("老秦", "接口改好了", { proof: [1] })];
+  said.push(say("老秦答应周五给文档", now - MIN));
+  found = [find("老秦", "给文档", { kind: "promised", due: "周五" })];
   await round();
-  expect(asked).toHaveLength(1);
-  expect(asked[0]).toContain("老秦说接口改好了"); // hours later, read again rather than kept
+  expect([asked.length, schemas[0].required]).toEqual([1, ["items", "heard"]]);
   expect(asked[0]).toContain('"heard":[{"name"');
-  expect(schemas[0].required).toEqual(["items", "heard"]);
-  expect(since[1]).toBeLessThan(NOW - 5 * MIN);
-  const order = [...asked[0]!.matchAll(/^\{"n":(\d+).*?"text":"([^"]*)"/gm)].map((m) => [Number(m[1]), m[2]]);
-  expect(order).toEqual(expect.arrayContaining([[1, "周五下午三点评审会"]]) as never);
-  expect(names()).toEqual(["老秦"]);
-  expect(lookDates(env, now).read.slack!.along).toBeUndefined();
-  said.push(say("记得明天交表", now - MIN));
+  said.push(say("老秦说周六不行", now - MIN));
+  found = [find("老秦", "周六不行")];
   await round();
-  expect(asked).toHaveLength(2);
-  expect(asked[1]).not.toContain('"text":"我让老秦补份文档","n"'); // not judged twice
+  expect(names()).toEqual(["老秦"]);
+  setQuiet(desk, "slack", true); // then the question is as it was
+  said.push(say("老秦说周日也不行", now - MIN));
+  await round();
+  expect([asked.length, asked[2]!.includes("heard"), schemas[2].required]).toEqual([3, false, ["items"]]);
 });
 
 test("in Lark with the reading of who does what, with the same rules", () => {
@@ -232,24 +218,18 @@ test("the page of people: shown with whom each word is from, changed, and taken 
   const p = new People(desk, () => [{ key: GU, app: "slack", name: "顾言" }, { key: MARA, app: "slack", name: "Mara" }], () => NOW), view = () => peopleView(desk, [], NOW, "zh", new Set());
   const [a, b] = [view().heard.find((h) => h.name === "老秦")!, view().heard.find((h) => h.name === "Tomas")!];
   expect(a).toMatchObject({ circle: "work", via: [{ key: GU }], words: [{ by: "顾言", kind: "wanted" }, { by: "顾言", kind: "said" }] });
-  p.heard(a.id, "side", "澄海", ""); p.heard(a.id, "via", "", MARA);
-  expect(view().heard.find((h) => h.id === a.id)).toMatchObject({ side: "澄海", via: [{ name: "Mara" }] });
-  const joined = p.heard(a.id, "same", "", b.id);
-  expect(view().heard).toMatchObject([{ joined: true }]);
-  expect(p.undo(joined.undo)).toBeTrue();
-  expect(view().heard).toHaveLength(2);
+  p.heard(a.id, "via", "", MARA);
+  expect(view().heard.find((h) => h.id === a.id)).toMatchObject({ via: [{ name: "Mara" }] });
+  const is = p.heard(a.id, "is", "", GU);
+  expect(view().heard).toHaveLength(1);
+  expect(p.undo(is.undo)).toBeTrue();
   const gone = p.heard(b.id, "drop", "", "");
   expect([view().heard.length, desk.get("heard-no") === undefined]).toEqual([1, false]);
   expect(p.undo(gone.undo)).toBeTrue();
   expect(view().heard).toHaveLength(2);
   p.heard("slack", "quiet", "off", "");
   expect(view().quiet).toEqual(["slack"]);
-  for (const [id, what, text, other] of [["nobody", "name", "x", ""], [a.id, "via", "", "slack:U0NOBODY1"], [a.id, "rename", "x", ""], ["icq", "quiet", "off", ""]]) expect(() => p.heard(id!, what!, text!, other!)).toThrow("noted");
-});
-
-test("what reads as passed on", () => {
-  for (const t of ["老秦说行", "让老秦看下", "Tomas told me", "I'll ask her; she wants it", "佐野さんが送ると言ってました", "Bruno dice que sí"]) expect([t, passesOn(t)]).toEqual([t, true]);
-  for (const t of ["好的", "晚安", "ok thanks", "了解です"]) expect([t, passesOn(t)]).toEqual([t, false]);
+  for (const [id, what, text, other] of [["nobody", "drop", "", ""], [a.id, "via", "", "slack:U0NOBODY1"], [a.id, "rename", "x", ""], ["icq", "quiet", "off", ""]]) expect(() => p.heard(id!, what!, text!, other!)).toThrow("noted");
 });
 
 test("oncall know heard works without Lark", async () => {

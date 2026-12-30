@@ -4,7 +4,7 @@ import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
 import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Along, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
 import { APPS, CHAT_APPS, type Locale } from "../i18n.ts";
-import { dueNow, HEARD_FORM, HEARD_SCHEMA, heardOne, heardPart, lineOf, mayPass, passesOn, takeHeard, toldDue } from "./heard.ts";
+import { dueNow, HEARD_FORM, HEARD_SCHEMA, heardOne, heardPart, lineOf, mayPass, takeHeard, toldDue } from "./heard.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { wroteHere } from "./oncall-gate.ts";
 import { heardDays, heardLeaves } from "./lark/away.ts";
@@ -137,9 +137,8 @@ export function mailSource(desk: Pick<Desk, "db">, mail: () => CliRun | null = (
 }
 /** Whom people pass something on from, found in the same questions. Lark's chats are read for it with the people there (lark/know.ts). */
 export const hearsay = (main: Desk): Along => ({
-  wants: (m) => m.source !== "lark" && passesOn(m.text) && mayPass(main, lineOf(m)),
   form: HEARD_FORM, schema: HEARD_SCHEMA,
-  rules: (lines, speak) => heardPart(main, lines.filter((m) => m.source !== "lark").map(lineOf), speak),
+  rules: (lines, speak) => { const passed = lines.filter((m) => m.source !== "lark").map(lineOf).filter((l) => mayPass(main, l)); return passed.length === 0 ? "" : heardPart(main, passed, speak); },
   take: (found, at, all) => takeHeard(main, found, (n) => { const m = at(n); return m && m.source !== "lark" ? lineOf(m) : undefined; }, all.map(lineOf)),
 });
 const askWords: Record<Locale, (via: string, name: string, what: string) => string> = {

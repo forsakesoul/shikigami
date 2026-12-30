@@ -1,4 +1,4 @@
-// People the user only hears about: a colleague passes on what somebody says who is in none of the user's chats (docs/heard.md).
+// People the user only hears about: a colleague passes on what somebody says who is in none of the user's chats (docs/oncall.md).
 // A model only points at lines; what counts is decided here: the name, the numbers and the dates have to stand in the line, and
 // whoever wrote that line is the one who passes it on. Nobody is made of one remark. Kept on this computer, beside the people.
 // One set of rules for every chat app and for mail.
@@ -23,17 +23,14 @@ export type Kind = (typeof KINDS)[number];
 /** Something that was passed on. by: the key of who did. due: the day it is promised for. */
 export interface Word { id: string; by: string; at: number; app: AppName; chat: string; where: string; message: string; kind: Kind; text: string; due?: string; /** Kept, or no longer wanted: since when. */ over?: number; /** The user was reminded. */ told?: true }
 export interface Via { key: string; name: string }
-type Own = "name" | "side" | "does" | "via";
 export interface Heard {
   id: string; name: string; circle: Circle; side?: string; does?: string; via: Via[]; first: number; last: number; words: Word[];
   /** Heard of once: shown to nobody. */
   wait?: true;
-  /** What the user said themselves, which nothing that is read changes. */
-  own?: Own[];
-  /** The account it turned out to be. */
+  /** The user said whom to ask: nothing that is read changes it. */
+  fixed?: true;
+  /** The account the user says it is. Then it is shown no more, and nothing more is noted of them. */
   is?: string;
-  /** Those that the user put into this one, as they were. */
-  parts?: Heard[];
 }
 type Store = Pick<Desk, "db" | "set" | "get">;
 /** A message that may pass something on. */
@@ -45,7 +42,7 @@ const drop = (desk: Store, id: string) => desk.db.run("delete from local where k
 const flat = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[\s·.・]+/gu, "");
 const hash = (name: string, by: string) => createHash("sha256").update(flat(name) + "\n" + by).digest("hex").slice(0, 24);
 /** Those to show, the last mentioned first. */
-export const heard = (db: Database, now = Date.now()): Heard[] => all(db).filter((h) => !h.wait && (h.own?.length || now - h.last <= QUIET)).sort((a, b) => b.last - a.last);
+export const heard = (db: Database, now = Date.now()): Heard[] => all(db).filter((h) => !h.wait && h.is === undefined && (h.fixed || now - h.last <= QUIET)).sort((a, b) => b.last - a.last);
 export const heardOne = (db: Database, id: string): Heard | undefined => all(db).find((h) => h.id === id && !h.wait);
 
 // ---- where it is looked for
@@ -57,10 +54,6 @@ export function setQuiet(desk: Store, app: AppName, quiet: boolean): void { desk
 export function mayPass(desk: Desk, l: Pick<Line, "app" | "by" | "mine" | "aside">): boolean {
   return !l.mine && !l.aside && l.by !== undefined && !quietApps(desk).includes(l.app) && (l.app !== "wechat" || friends(desk).some((f) => f.key === l.by));
 }
-const PASSED = /说|讲|让|叫|答应|回复|反馈|表示|确认|承诺|告诉|转告|那边|問|找|と(?:の)?こと|って(?:言|い)|だって|言ってい?[またる]|そうです|伝え|頼|依頼|\b(?:said|says|told|tells|asked|asks|promised|confirmed|mentioned|wants?|needs?|will|according to|heard from|dice|dijo|me ha dicho|comenta|pide|pidió|promet\w+|confirm\w+|quiere|según)\b/iu;
-/** Does it read as if it passed something on? Only to choose which messages without a date are read along. */
-export const passesOn = (text: string): boolean => text.length <= 1200 && PASSED.test(text);
-
 // ---- the question
 
 const RULES = 'heard, at most ' + AT_ONCE + ': somebody who does not write here and whose words or acts a line passes on, or whom the writer goes to for something. Not a product, company, team, bot or public figure, not somebody only named in passing, and not the writer\'s own words. One entry per person and matter. name: copied from the line, without a title. ' +
@@ -75,7 +68,7 @@ export const HEARD_SCHEMA = { type: "array", items: {
 /** The rules, and who of those heard of comes up in these lines, or is spoken of by whoever writes them. */
 export function heardPart(desk: Desk, lines: readonly Line[], speak: string, now = Date.now()): string {
   const talk = lines.map((l) => l.text).join("\n"), here = new Set(lines.flatMap((l) => (l.by ? [circleOf(desk, l.by)] : [])));
-  const list = all(desk.db).filter((h) => here.has(h.circle) && now - h.last <= QUIET && says(talk, h.name)).sort((a, b) => b.last - a.last).slice(0, 10);
+  const list = all(desk.db).filter((h) => here.has(h.circle) && h.is === undefined && now - h.last <= QUIET && says(talk, h.name)).sort((a, b) => b.last - a.last).slice(0, 10);
   return RULES + "text and does in " + speak + ".\nHeard before: " + JSON.stringify(list.map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), by: h.via.map((v) => v.name), matters: h.words.slice(-3).map((w) => w.text), promised: h.words.filter((w) => w.kind === "promised" && !w.over).slice(-5).map((w) => ({ id: w.id, text: w.text, ...(w.due ? { due: w.due } : {}) })) }))) + "\n";
 }
 
@@ -90,13 +83,10 @@ export function nameOk(name: string): boolean {
   return n >= 2 && n <= NAME && !/[\d@/:]/.test(name) && !NOBODY.test(name) && !MACHINE.test(name) && !secretive(name) && name.split(" ").length <= 4;
 }
 const str = (x: unknown): string => (typeof x === "string" && !/^(?:null|none|unknown|n\/a)$/i.test(x.trim()) ? x : "");
-/** Who among the people of this circle goes by the name: the keys, one for each person. */
-function called(desk: Desk, name: string, circle: Circle, lines: readonly Line[]): string[] {
-  const folk = persons(desk.db), n = flat(name), keys = new Set<string>();
-  const add = (k: string) => { if (circleOf(desk, k) === circle) keys.add(personOf(folk, k)?.id ?? k); };
-  for (const { name: x, keys: ks } of book(desk.db).values()) if (flat(x) === n) for (const k of ks) add(k);
-  for (const l of lines) if (l.by && flat(l.byName) === n) add(l.by);
-  return [...keys].map((k) => folk.find((p) => p.id === k)?.accounts[0]?.key ?? k);
+/** Does somebody among the people of this circle go by the name? */
+function called(desk: Desk, name: string, circle: Circle, lines: readonly Line[]): boolean {
+  const n = flat(name), here = (k: string) => circleOf(desk, k) === circle;
+  return [...book(desk.db).values()].some((x) => flat(x.name) === n && [...x.keys].some(here)) || lines.some((l) => l.by !== undefined && flat(l.byName) === n && here(l.by));
 }
 /** Passed on twice by one person, in messages that are not of one moment. */
 const enough = (h: Heard) => h.via.some((v) => { const at = h.words.filter((w) => w.by === v.key).map((w) => w.at); return Math.max(...at) - Math.min(...at) >= APART; });
@@ -105,7 +95,7 @@ export function takeHeard(desk: Desk, found: unknown, at: (n: number) => Line | 
   if (!Array.isArray(found)) return;
   desk.db.transaction(() => {
     for (const x of found.slice(0, AT_ONCE) as Record<string, unknown>[]) {
-      if (typeof x !== "object" || x === null || x.known === "unsure") continue;
+      if (typeof x !== "object" || x === null || x.known !== "no") continue;
       const proof = [...new Set(Array.isArray(x.proof) ? x.proof as unknown[] : [])].flatMap((n) => { const l = typeof n === "number" ? at(n) : undefined; return l && mayPass(desk, l) ? [l] : []; });
       const over = str(x.over);
       if (over !== "") for (const h of all(desk.db)) {
@@ -120,7 +110,7 @@ export function takeHeard(desk: Desk, found: unknown, at: (n: number) => Line | 
     const list = all(desk.db);
     for (const h of list) if (h.wait && now - h.last > WAIT) drop(desk, h.id);
     const left = all(desk.db);
-    for (const h of left.filter((h) => !h.own?.length).sort((a, b) => Number(b.wait ?? false) - Number(a.wait ?? false) || a.last - b.last).slice(0, Math.max(0, left.length - MOST))) drop(desk, h.id);
+    for (const h of left.filter((h) => !h.fixed && h.is === undefined).sort((a, b) => Number(b.wait ?? false) - Number(a.wait ?? false) || a.last - b.last).slice(0, Math.max(0, left.length - MOST))) drop(desk, h.id);
   })();
 }
 function one(desk: Desk, x: Record<string, unknown>, l: Line, name: string, kind: Kind, lines: readonly Line[], now: number): void {
@@ -129,24 +119,21 @@ function one(desk: Desk, x: Record<string, unknown>, l: Line, name: string, kind
   if (!said(name) || flat(name) === flat(l.byName) || (desk.get<string[] | null>("heard-no") ?? []).includes(hash(name, by))) return;
   const text = tidy(str(x.text), TEXT), side = tidy(str(x.side), SIDE), does = tidy(str(x.does), SIDE);
   if (text === "" || !grounded(text, said2)) return;
-  const who = called(desk, name, circle, lines);
-  if (who.length > 1 || who.includes(by) || (who.length === 0 && x.known === "yes")) return; // which one is not guessed
+  if (called(desk, name, circle, lines)) return; // the user can ask them
   const theirs = side !== "" && lines.some((y) => y.chat === l.chat && y.text.includes(side)) ? side : "", list = all(desk.db);
-  const like = list.filter((h) => h.circle === circle && [h, ...(h.parts ?? [])].some((p) => flat(p.name) === flat(name)));
+  const like = list.filter((h) => h.circle === circle && flat(h.name) === flat(name));
   const clash = (h: Heard) => theirs !== "" && h.side !== undefined && flat(h.side) !== flat(theirs);
-  const old = who[0] !== undefined ? list.find((h) => h.is === who[0])
-    : like.find((h) => !clash(h) && h.words.some((w) => w.by === by)) ?? like.find((h) => theirs !== "" && h.side !== undefined && !clash(h)) ?? like.find((h) => h.id === x.same && !clash(h));
-  if (old?.words.some((w) => w.message === l.id && w.app === l.app && (w.kind === kind || w.text === text))) return;
+  const old = like.find((h) => !clash(h) && h.words.some((w) => w.by === by)) ?? like.find((h) => theirs !== "" && h.side !== undefined && !clash(h)) ?? like.find((h) => h.id === x.same && !clash(h));
+  if (old?.is !== undefined || old?.words.some((w) => w.message === l.id && w.app === l.app && (w.kind === kind || w.text === text))) return;
   const due = str(x.due).trim(), day = kind === "promised" && due !== "" && l.text.includes(due) ? timeOf([due], l.at) : undefined;
   const word: Word = { id: randomUUID().slice(0, 8), by, at: l.at, app: l.app, chat: l.chat, where: l.where.slice(0, NAME), message: l.id, kind, text, ...(typeof day === "object" ? { due: "day" in day ? day.day : dayOf(day.at) } : {}) };
-  const base: Heard = old ?? { id: randomUUID().slice(0, 8), name, circle, via: [], first: l.at, last: l.at, words: [], wait: true, ...(who[0] !== undefined ? { is: who[0] } : {}) };
-  const mine = (o: Own) => base.own?.includes(o) === true;
+  const base: Heard = old ?? { id: randomUUID().slice(0, 8), name, circle, via: [], first: l.at, last: l.at, words: [], wait: true };
   const next: Heard = {
-    ...base, ...(theirs !== "" && !mine("side") ? { side: theirs } : {}), ...(does !== "" && !mine("does") && grounded(does, said2) ? { does } : {}),
-    via: mine("via") || base.via.some((v) => v.key === by) ? base.via : [...base.via, { key: by, name: l.byName }],
+    ...base, ...(theirs !== "" ? { side: theirs } : {}), ...(does !== "" && grounded(does, said2) ? { does } : {}),
+    via: base.fixed || base.via.some((v) => v.key === by) ? base.via : [...base.via, { key: by, name: l.byName }],
     first: Math.min(base.first, l.at), last: Math.max(base.last, l.at), words: [...base.words, word].sort((a, b) => a.at - b.at).slice(-WORDS),
   };
-  if (next.wait && (next.is !== undefined || enough(next))) delete next.wait;
+  if (next.wait && enough(next)) delete next.wait;
   keep(desk, next);
 }
 /** The same, from the round that looks for dates. */
@@ -154,38 +141,15 @@ export const lineOf = (m: Said): Line => ({ id: m.id, at: m.at, ...(m.from ? { b
 
 // ---- the user's word
 
-export function amendHeard(desk: Desk, id: string, to: { name?: string; side?: string; does?: string; via?: Via }): Heard | undefined {
-  const h = all(desk.db).find((x) => x.id === id);
-  if (!h) return undefined;
-  const next = { ...h }, own = new Set(h.own);
-  if (to.name !== undefined) { const n = plain(to.name); if (n === "" || [...n].length > NAME) return undefined; next.name = n; own.add("name"); if (flat(n) !== flat(h.name)) next.parts = [...(h.parts ?? []), { ...h, words: [], parts: undefined }]; }
-  for (const k of ["side", "does"] as const) if (to[k] !== undefined) { const t = plain(to[k]!).slice(0, SIDE); if (t === "") delete next[k]; else next[k] = t; own.add(k); }
-  if (to.via) { next.via = [to.via]; own.add("via"); }
-  next.own = [...own];
-  delete next.wait;
-  keep(desk, next);
-  return next;
-}
-/** Two of them are one. */
-export function joinHeard(desk: Desk, id: string, other: string): Heard | undefined {
-  const list = all(desk.db), a = list.find((x) => x.id === id), b = list.find((x) => x.id === other);
-  if (!a || !b || a === b || a.circle !== b.circle) return undefined;
-  const next: Heard = { ...a, side: a.side ?? b.side, does: a.does ?? b.does, is: a.is ?? b.is, via: [...a.via, ...b.via.filter((v) => !a.via.some((x) => x.key === v.key))], first: Math.min(a.first, b.first), last: Math.max(a.last, b.last), words: [...a.words, ...b.words].sort((x, y) => x.at - y.at).slice(-WORDS), parts: [...(a.parts ?? []), { ...a, parts: undefined }, b] };
-  delete next.wait;
-  desk.db.transaction(() => { drop(desk, b.id); keep(desk, next); })();
-  return next;
-}
-/** Takes the last joining back. What was heard since stays with the first. */
-export function partHeard(desk: Desk, id: string): boolean {
-  const h = all(desk.db).find((x) => x.id === id), b = h?.parts?.at(-1), a = h?.parts?.at(-2);
-  if (!h || !a || !b || a.id !== id || b.id === id) return false;
-  const theirs = new Set(b.words.map((w) => w.id));
-  desk.db.transaction(() => { keep(desk, b); keep(desk, { ...a, last: Math.max(a.last, h.last), words: h.words.filter((w) => !theirs.has(w.id)), parts: h.parts!.slice(0, -2) }); })();
-  return true;
+/** Whom to ask about them. */
+export function askVia(desk: Desk, id: string, via: Via): boolean {
+  const h = heardOne(desk.db, id);
+  if (h) keep(desk, { ...h, via: [via], fixed: true });
+  return h !== undefined;
 }
 /** They turned out to be somebody with an account, or not after all. */
 export function heardIs(desk: Desk, id: string, k: string | null): boolean {
-  const h = all(desk.db).find((x) => x.id === id);
+  const h = heardOne(desk.db, id);
   if (!h || (k !== null && circleOf(desk, k) !== h.circle)) return false;
   const { is: _was, ...rest } = h;
   keep(desk, k === null ? rest : { ...rest, is: k });
@@ -196,20 +160,11 @@ export function forgetHeard(desk: Desk, id: string): boolean {
   const h = all(desk.db).find((x) => x.id === id);
   if (!h) return false;
   desk.db.transaction(() => {
-    const names = [h, ...(h.parts ?? [])], no = names.flatMap((p) => [...p.via, ...h.via].map((v) => hash(p.name, v.key)));
-    desk.set("heard-no", [...new Set([...(desk.get<string[] | null>("heard-no") ?? []), ...no])].slice(-500));
+    desk.set("heard-no", [...new Set([...(desk.get<string[] | null>("heard-no") ?? []), ...h.via.map((v) => hash(h.name, v.key)), ...h.words.map((w) => hash(h.name, w.by))])].slice(-500));
     drop(desk, id);
   })();
   return true;
 }
-/** What was promised is done, or is not after all. */
-export function settleHeard(desk: Desk, id: string, word: string, done: boolean, now = Date.now()): boolean {
-  const h = all(desk.db).find((x) => x.id === id);
-  if (!h?.words.some((w) => w.id === word)) return false;
-  keep(desk, { ...h, words: h.words.map((w) => { if (w.id !== word) return w; const { over: _o, ...rest } = w; return done ? { ...rest, over: now } : rest; }) });
-  return true;
-}
-
 // ---- where it is used
 
 const DAYS: Record<Locale, string> = { zh: "zh-CN", en: "en-US", ja: "ja-JP", es: "es-ES" };
@@ -245,35 +200,27 @@ export function heardText(h: Heard, lang: Locale, most = 2): string {
 }
 /** For the user's own sessions, which may use all of it. app: a session that answers a chat of private life or of work gets only what belongs there. */
 export const heardIn = (db: Database, text: string, lang: Locale, now = Date.now(), app: AppName = "lark"): string[] =>
-  known(db, text, now, HOME[app]).filter((h) => h.is === undefined).slice(0, 2).map((h) => heardText(h, lang));
+  known(db, text, now, HOME[app]).slice(0, 2).map((h) => heardText(h, lang));
 
 // ---- in a terminal
 
-export const heardUsage = "know heard [<name>] | know heard set <id> [--name <name>] [--side <company or team>] [--does <what they look after>] [--via <who is in touch with them>] | know heard same <id> <id> | know heard apart <id> | know heard is <id> <name of somebody known>|off | know heard done <id> <id of the promise> [off] | know heard drop <id> | know heard in <lark|slack|mail|…> on|off";
+export const heardUsage = "know heard [<name>] | know heard via <id> <who is in touch with them> | know heard is <id> <name of somebody known>|off | know heard drop <id> | know heard in <lark|slack|mail|…> on|off";
 /** `oncall know heard`. find: somebody known, by name. */
 export async function heardCommand(desk: Desk, args: string[], lang: Locale, find: (name: string) => Promise<[string, string]>, now = Date.now()): Promise<string> {
   const [verb = "", id = "", ...rest] = args, bad = () => Error(heardUsage), gone = () => Error("No such person: " + id);
   if (verb === "--help") return heardUsage;
-  if (verb === "set") {
-    const to: { name?: string; side?: string; does?: string; via?: Via } = {};
-    if (rest.length === 0 || rest.length % 2 !== 0) throw bad();
-    for (let i = 0; i < rest.length; i += 2) {
-      const v = rest[i + 1]!;
-      if (rest[i] === "--via") { const [key, name] = await find(v); to.via = { key, name }; } else if (rest[i] === "--name" || rest[i] === "--side" || rest[i] === "--does") to[rest[i]!.slice(2) as "name"] = v; else throw bad();
-    }
-    const h = amendHeard(desk, id, to);
-    if (!h) throw gone();
-    return "Noted. " + heardText(h, lang);
+  if (verb === "via") {
+    if (rest.length !== 1) throw bad();
+    const [key, name] = await find(rest[0]!);
+    if (!askVia(desk, id, { key, name })) throw gone();
+    return "Noted";
   }
-  if (verb === "same") { const h = rest.length === 1 ? joinHeard(desk, id, rest[0]!) : undefined; if (!h) throw rest.length === 1 ? gone() : bad(); return "One person now. know heard apart " + h.id + " takes it back"; }
-  if (verb === "apart") { if (!partHeard(desk, id)) throw gone(); return "Two again"; }
   if (verb === "is") {
     if (rest.length !== 1) throw bad();
     const who = rest[0] === "off" ? null : await find(rest[0]!);
     if (!heardIs(desk, id, who && who[0])) throw gone();
-    return "Noted";
+    return who ? "Noted. Nothing more is noted of them here; know heard is " + id + " off takes it back" : "Noted";
   }
-  if (verb === "done") { if (rest.length < 1 || (rest.length > 1 && rest[1] !== "off")) throw bad(); if (!settleHeard(desk, id, rest[0]!, rest[1] !== "off", now)) throw gone(); return "Noted"; }
   if (verb === "drop") { if (rest.length > 0) throw bad(); if (!forgetHeard(desk, id)) throw gone(); return "Forgotten, and not noted again"; }
   if (verb === "in") {
     const app = appNamed(id);
@@ -282,8 +229,8 @@ export async function heardCommand(desk: Desk, args: string[], lang: Locale, fin
     return rest[0] === "off" ? "Nobody is noted from there any more. Those noted stay" : "People heard about there are noted" + (app === "wechat" ? ", from those the user picked for learning only" : "");
   }
   if (args.some((a) => a.startsWith("--"))) throw bad();
-  const words = args.join(" ").toLowerCase(), list = heard(desk.db, now).filter((h) => [h.name, h.side ?? "", h.does ?? "", ...h.via.map((v) => v.name), ...(h.parts ?? []).map((p) => p.name)].join(" ").toLowerCase().includes(words));
-  return JSON.stringify({ heard: list.slice(0, 40).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), via: h.via.map((v) => v.name), ...(h.is ? { is: h.is } : {}), said: h.words.slice(-8).reverse().map((w) => ({ id: w.id, by: viaName(h, w.by), day: dayOf(w.at), where: w.where, kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) })), ...(quietApps(desk).length ? { "not noted from": quietApps(desk) } : {}) });
+  const words = args.join(" ").toLowerCase(), list = heard(desk.db, now).filter((h) => [h.name, h.side ?? "", h.does ?? "", ...h.via.map((v) => v.name)].join(" ").toLowerCase().includes(words));
+  return JSON.stringify({ heard: list.slice(0, 40).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), via: h.via.map((v) => v.name), said: h.words.slice(-8).reverse().map((w) => ({ by: viaName(h, w.by), day: dayOf(w.at), where: w.where, kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) })), ...(quietApps(desk).length ? { "not noted from": quietApps(desk) } : {}) });
 }
 
 // ---- promises

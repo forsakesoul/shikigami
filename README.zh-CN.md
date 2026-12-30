@@ -149,7 +149,7 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 关掉的 Claude Code 或 Codex 会话想接着做，看[找回会话](docs/sessions.zh-CN.md)。
 
-想找某件事当时怎么定的、跟谁、在哪个会话，看[式神记得什么](docs/memory.zh-CN.md)。没直接联系过、只听同事转述过的人，看[听说过的人](docs/heard.zh-CN.md)。
+想找某件事当时怎么定的、跟谁、在哪个会话，看[式神记得什么](docs/memory.zh-CN.md)。
 
 Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami oncall install`。给自己发「式神」打开菜单，选定范围后才开始代答。
 

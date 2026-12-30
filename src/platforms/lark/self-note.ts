@@ -1,7 +1,7 @@
 // A sentence about somebody that the user writes to themselves in Lark: "Gu Yan moved to Shanghai". It is noted when all of it is
 // plain and about people who are known; anything else in that chat is left alone. What was noted is said there, with a way back.
 import type { Locale } from "../../i18n.ts";
-import type { Took, People } from "./people-view.ts";
+import type { Heard, People } from "./people-view.ts";
 import { isMarked } from "../../mark.ts";
 import { isMarkAnswer, markNote } from "./mark-say.ts";
 
@@ -25,6 +25,6 @@ export function selfNote(people: People, text: string, lang: Locale, last?: stri
   const whose = noted.length === 0 ? people.openLeave(line0) : undefined;
   if (whose !== undefined) return { say: W.ask + W.until(whose) };
   if (noted.length === 0 || undo === undefined) return undefined;
-  const line = (h: Took) => (h.name === "me" ? { zh: "你", en: "you", ja: "あなた", es: "tú" }[lang] : h.name) + " · " + (W.what[h.what] ?? h.what) + " " + (h.what === "near" ? W.near[h.text === "yes" ? 0 : 1] : h.text);
+  const line = (h: Heard) => (h.name === "me" ? { zh: "你", en: "you", ja: "あなた", es: "tú" }[lang] : h.name) + " · " + (W.what[h.what] ?? h.what) + " " + (h.what === "near" ? W.near[h.text === "yes" ? 0 : 1] : h.text);
   return { say: W.noted + noted.map((h) => line(h).trimEnd()).join(lang === "zh" || lang === "ja" ? "；" : "; ") + (lang === "zh" || lang === "ja" ? "。" : ". ") + (noted.some((h) => h.what === "away") ? W.rest : "") + W.back, undo };
 }

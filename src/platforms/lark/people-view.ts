@@ -10,7 +10,7 @@ import { friend, friends } from "./friends.ts";
 import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
-import { amendHeard, forgetHeard, heard, heardIs, joinHeard, partHeard, quietApps, setQuiet, settleHeard } from "../heard.ts";
+import { askVia, forgetHeard, heard, heardIs, quietApps, setQuiet } from "../heard.ts";
 import { namesIn, pronounOf, pronouns, pronounSaid, pronounWord, setPronoun } from "./pronoun.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
@@ -77,7 +77,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
       parts: [...(lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
-        // Took on one day only: shown, and not used yet.
+        // Heard on one day only: shown, and not used yet.
         return c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}), ...more }] : once ? [{ what: w, text: once.text, sure: false, by: "once", ...more }] : [];
       }) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" }))), ...(pron ? [{ what: "pron", text: pron.text, sure: pron.by === "said", by: pron.by }] : [])],
       duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
@@ -122,15 +122,14 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
 
 /** Those the user only hears about, with whom each word is from. */
 function heardOf(desk: Desk, now: number) {
-  return heard(desk.db, now).slice(0, 100).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), circle: h.circle, via: h.via, ...(h.is ? { is: h.is } : {}), ...((h.parts?.length ?? 0) > 1 ? { joined: true } : {}), last: new Date(h.last).toISOString(),
-    words: h.words.slice(-12).reverse().map((w) => ({ id: w.id, by: h.via.find((x) => x.key === w.by)?.name ?? h.via[0]?.name ?? "", app: w.app, where: w.where, at: new Date(w.at).toISOString(), kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) }));
+  return heard(desk.db, now).slice(0, 100).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), circle: h.circle, via: h.via, last: new Date(h.last).toISOString(),
+    words: h.words.slice(-12).reverse().map((w) => ({ by: h.via.find((x) => x.key === w.by)?.name ?? h.via[0]?.name ?? "", app: w.app, where: w.where, at: new Date(w.at).toISOString(), kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) }));
 }
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
 const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'fact:*' or k glob 'away:*' or k glob 'heard:*' or k in ('circles','unlinked','nickasks','heirless','heard-no','heard-off')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE + " order by rowid").all() as Row[];
-/** What was understood of a sentence. */
-export interface Took { name: string; what: string; text: string }
+export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
 export interface Which { key: string; name: string; text: string }
 
@@ -237,17 +236,13 @@ export class People {
     if (b === "several") throw Error("Several are called " + name);
     return this.change(() => { if (!link(this.desk, a, b ? { app: to, ...b } : { app: to, key: nameKey(to, name), name }, "said", this.now())) throw Error("One account"); });
   }
-  /** What the user says about somebody they only hear about: a part of what is noted, that they are another one, or not wanted. */
+  /** What the user says about somebody they only hear about: whom to ask, that it is somebody they know, or not wanted. */
   heard(id: string, what: string, text: string, other: string) {
     return this.change(() => {
       const d = this.desk, app = what === "quiet" ? appNamed(id) : undefined;
       const done = what === "quiet" ? app !== undefined && (setQuiet(d, app, text !== "on"), true)
-        : what === "name" || what === "side" || what === "does" ? amendHeard(d, id, { [what]: text }) !== undefined
-        : what === "via" ? amendHeard(d, id, { via: { key: other, name: this.name(other) } }) !== undefined
-        : what === "same" ? joinHeard(d, id, other) !== undefined
-        : what === "apart" ? partHeard(d, id)
-        : what === "is" ? (other !== "" && this.name(other), heardIs(d, id, other || null))
-        : what === "done" || what === "open" ? settleHeard(d, id, text, what === "done", this.now())
+        : what === "via" ? askVia(d, id, { key: other, name: this.name(other) })
+        : what === "is" ? (this.name(other), heardIs(d, id, other))
         : what === "drop" ? forgetHeard(d, id) : false;
       if (!done) throw Error("Nobody of that kind is noted");
     });
@@ -263,8 +258,8 @@ export class People {
   /** A sentence of the user's, or several. What is not plain is left out and handed back. */
   /** `known`: from a note to oneself, where a sentence may mean something else: only about people that are known, and all of it or nothing. */
   /** `chosen`: whose card is open, for a sentence that only says "them". */
-  hear(text: string, known = false, chosen = ""): { undo?: string; noted: Took[]; unclear: string[]; which?: Which } {
-    const parts = text.split(/[。；;\n]|(?<=[^\d])\.(?=\s|$)|[，,](?=[^，,]{1,20}(?:是我|坐我|和我|跟我|的(?:抖音|小红书|微信)))/u).map((s) => s.trim()).filter(Boolean).slice(0, 20), noted: Took[] = [], unclear: string[] = [];
+  hear(text: string, known = false, chosen = ""): { undo?: string; noted: Heard[]; unclear: string[]; which?: Which } {
+    const parts = text.split(/[。；;\n]|(?<=[^\d])\.(?=\s|$)|[，,](?=[^，,]{1,20}(?:是我|坐我|和我|跟我|的(?:抖音|小红书|微信)))/u).map((s) => s.trim()).filter(Boolean).slice(0, 20), noted: Heard[] = [], unclear: string[] = [];
     let undo: string | undefined, which: Which | undefined;
     try {
       undo = this.change(() => {
@@ -279,13 +274,13 @@ export class People {
     return { ...(noted.length ? { undo } : {}), noted, unclear, ...(which ? { which } : {}) };
   }
   /** What the user calls somebody, if that is what the sentence is about. */
-  private naming(s: string, chosen: string, loose: boolean): { noted: Took[]; which?: Which } | undefined {
+  private naming(s: string, chosen: string, loose: boolean): { noted: Heard[]; which?: Which } | undefined {
     const at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报|whatsapp)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
     const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known, loose);
     if (!got) return undefined;
     const all = got.list.map((x) => ({ ...x, key: x.who === "" ? chosen : known(x.who) ?? "" }));
     if (all.some((x) => x.key === "" || x.key === ME)) return undefined;
-    const noted: Took[] = [];
+    const noted: Heard[] = [];
     let which: Which | undefined;
     for (const x of all) {
       const name = this.name(x.key);
@@ -330,7 +325,7 @@ export class People {
   /** Whose leave a sentence is about that does not say until when. */
   openLeave(text: string): string | undefined { const l = this.leave(text.trim()); return l?.is === "open" ? l.name : undefined; }
   /** "Use she for Nora", for one or several people who are all known. */
-  private pronoun(raw: string): Took | undefined {
+  private pronoun(raw: string): Heard | undefined {
     const said = pronounSaid(raw), whole = said && this.find(clean(said.who)), list = !said ? [] : whole ? [whole] : namesIn(said.who).map((n) => this.find(clean(n)));
     const sure = list.flatMap((a) => (a && a !== "several" ? [a] : []));
     if (!said || sure.length === 0 || sure.length < list.length) return undefined;
@@ -338,7 +333,7 @@ export class People {
     const lang = localeOf(this.desk.get("locale"));
     return { name: sure.map((a) => a.name).join(lang === "zh" || lang === "ja" ? "、" : ", "), what: "pron", text: pronounWord(lang, said.is) };
   }
-  private one(raw: string): Took | undefined {
+  private one(raw: string): Heard | undefined {
     const off = this.leave(raw.trim());
     if (off) {
       if (off.is === "open") return undefined;

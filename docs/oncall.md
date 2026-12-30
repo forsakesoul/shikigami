@@ -317,6 +317,16 @@ Home addresses are refused. Health, family, pay and opinions of people are not t
 
 The text of the chats goes to the model that writes the drafts. The notes stay on this Mac. The model is told to leave out private life, judgements of people and secrets. Entries have no effect on whom you trust. **Stop learning** keeps the notes, **Forget everything** (under the list) deletes them. WeChat is not read.
 
+### People you only hear about
+
+Colleagues pass things on: "Tomas promised the document for Friday." You never talked to Tomas, but want to know what they promised and whom to ask. Somebody mentioned twice or more, at least ten minutes apart, is noted, each time with who said so and when. They are the last group of the list on the **People** page, and `know heard <name>` finds them.
+
+- **Where from**: in Lark, together with the learning. DingTalk, Slack, Telegram, WhatsApp, mail and WeChat are read together with Dates, and only messages with a date in them, so what is passed on without one is missed there. In WeChat only the people you picked for learning count. The AI is never asked for this alone. Each app can be turned off under **People → Learning**.
+- **What is left out**: people you know; anybody without a name, such as "the client"; passwords, codes, and why somebody is away. Names, numbers and dates have to stand in the message. Without news for 90 days they are removed.
+- **Who may use it**: sessions that work for you get all of it, with who said so. A draft to somebody else repeats it only in the chat where it was said, or to whoever said it; elsewhere it only says whom to ask. Work and private life stay apart.
+- **Promises**: when the day comes without news, there is one to-do, to ask whoever passed it on. Shikigami does not ask for you.
+- **If it is wrong**: change whom to ask, say which of your people it is, or do not keep them. They are not noted again.
+
 ## Answers from your own notes
 
 With [memory-use](https://github.com/leeguooooo/memory-use) set up on this Mac, on-call can answer from what you noted: "what was the domain of the test environment?" gets the one you wrote down last week. Your notes are private, so **none is used until you release it**.

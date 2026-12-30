@@ -30,9 +30,6 @@ type Todo struct {
 	// "link" and "data".
 	Held  string
 	Wants []string
-	// Source is where it is from: mail, or heard for what somebody promised
-	// through others.
-	Source string
 	// CanOpen: the mail can be shown. Seems: it looks done, and the user changed
 	// it, so they tick it off.
 	CanOpen, Seems bool

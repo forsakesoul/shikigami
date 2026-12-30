@@ -47,7 +47,6 @@ type webbing struct {
 	worker  *ui.Signal[string]          // the session whose chats show; none: those of the person
 	rows    *ui.Signal[int]             // 1: the sessions as a list
 	toLeft  bool                        // the list opens at who left the company
-	toHeard bool                        // or at those only heard about
 	// other has who was found by another name, with what was looked for.
 	other *ui.Signal[map[string]string]
 }
@@ -61,7 +60,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, false, ui.NewSignalFunc(map[string]string(nil), nil)}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, ui.NewSignalFunc(map[string]string(nil), nil)}
 	w.findOthers()
 	m.openCard = ""
 	m.told.Set(told{})

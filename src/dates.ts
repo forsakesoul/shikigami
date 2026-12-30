@@ -100,7 +100,7 @@ export type Trouble = Exclude<Refusal, "stopped"> | "unread";
 export interface Dates {
   /** Since when, and the channels that the user said yes to. */
   on?: { at: number; sources: string[]; /** The mailboxes among them, by the ID mail-use gives them. */ boxes: string[]; locale: Locale };
-  read: Record<string, { to: number; looked: number; failed?: number; /** Since when something waits to be read along with a question (Along). */ along?: number }>;
+  read: Record<string, { to: number; looked: number; failed?: number }>;
   seen: Record<string, number>;
   asked?: { day: string; n: number };
   trouble?: { why: Trouble; at: number };
@@ -356,18 +356,13 @@ export const SCHEMA = {
     } } } },
 };
 const speak: Record<Locale, string> = { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" };
-/**
- * What else is found in the same messages, without a question of its own (platforms/heard.ts). A message with no date in it
- * waits for the next question that is asked anyway, so long that nothing is missed over a weekend.
- */
+/** What else is found in the messages that are asked about anyway (platforms/heard.ts). */
 export interface Along {
-  /** May this one be read for it, and is it worth it? */
-  wants(m: Said): boolean;
   form: string; schema: object;
+  /** Empty: none of these is to be read for it. */
   rules(lines: Said[], speak: string): string;
   take(found: unknown, at: (n: number) => Said | undefined, all: Said[]): void;
 }
-const ALONG = 8, ALONG_WAIT = 3 * DAY;
 export function question(lines: object[], known: object[], locale: Locale, now: number, along?: { form: string; rules: string }): string {
   return "You are the owner's secretary. Find what belongs in the owner's calendar: meetings, calls, visits, appointments, trips, and things that the owner has to do by a date. Only read the lines below; use no tools. " +
     "Leave out advertisements, sales, newsletters, what is over, dates that are only mentioned, what a machine does at a time, and what concerns only others. Most lines have nothing; an empty list is a good answer. " +
@@ -517,27 +512,25 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
   const { env } = d, start = d.now();
   /** As long as the user has not turned it off, or off and on, meanwhile. */
   const mine = (fn: (s: Dates) => void): boolean => change(env, d.now(), (s) => { if (s.on?.at !== turn.at) return false; fn(s); return true; });
-  const looked = (s: Dates, upTo: number) => { s.read[source.name] = { to: Math.max(to, upTo), looked: start, ...(waits.length > 0 ? { along: Math.min(...waits.map((m) => m.at)) } : {}) }; };
-  let all: Said[] | null, waits: Said[] = [];
-  const back = d.along ? look(env, start).read[source.name]?.along : undefined;
-  try { all = await source.read(Math.min(to - HOUR, Math.max(start - ALONG_WAIT, (back ?? to) - 1000)), signal, turn.boxes); } catch { all = null; }
+  const looked = (s: Dates, upTo: number) => { s.read[source.name] = { to: Math.max(to, upTo), looked: start }; };
+  let all: Said[] | null;
+  try { all = await source.read(to - HOUR, signal, turn.boxes); } catch { all = null; }
   if (signal.aborted) return;
-  if (all === null) { mine((s) => { looked(s, 0); if (back !== undefined) s.read[source.name]!.along = back; s.trouble = { why: "unread", at: d.now() }; }); return; }
+  if (all === null) { mine((s) => { looked(s, 0); s.trouble = { why: "unread", at: d.now() }; }); return; }
   all.sort((a, b) => a.at - b.at);
   const s = look(env, d.now()), key = (m: Said) => hash(m.source + "\n" + m.chat + "\n" + m.id);
   const open = new Set(s.plans.filter((p) => (p.ask?.why === "open" || p.ask?.why === "moved") && start - p.ask.from.at < OPEN).map((p) => p.chat));
   const planned = new Set(s.plans.filter((p) => p.state !== "off" && !p.hands && !(p.time && over(p.time, start))).map((p) => p.chat));
   const worth = (m: Said) => { const chat = m.source + ":" + m.chat; return dated(m.text) || open.has(chat) || (planned.has(chat) && CHANGED.test(m.text)); };
   const fresh = all.filter((m) => (m.late || m.at > to - LATE) && !m.aside && s.seen[key(m)] === undefined && !secretive(m.text) && worth(m));
-  waits = d.along ? all.filter((m) => !m.aside && !fresh.includes(m) && start - m.at < ALONG_WAIT && s.seen[key(m)] === undefined && !secretive(m.text) && d.along!.wants(m)) : [];
   /** Asks about some of them and takes in what is found. False: that was all for now. */
-  const pass = async (dates: Said[], again?: Asker): Promise<boolean> => {
-    const more = again ? [] : waits.slice(-ALONG), part = [...dates, ...more], along = again ? undefined : d.along;
+  const pass = async (part: Said[], again?: Asker): Promise<boolean> => {
     const today = dayOf(d.now()), state = look(env, d.now());
     if (!again && state.asked?.day === today && state.asked.n >= A_DAY) { mine((x) => looked(x, part[0]!.at - 1)); return false; }
     const known = state.plans.filter((p) => !p.leave && !(p.time && over(p.time, d.now()))).slice(-KNOWN); // whose leave it is, is found by who writes
     if (!mine((x) => { if (!again) x.asked = { day: today, n: (x.asked?.day === today ? x.asked.n : 0) + 1 }; })) return false;
-    const answer = await (again ?? d.ask)(question(linesOf(part, all), known.map((p, k) => ({ number: k + 1, title: p.title, chat: p.where, ...(p.time ? { time: "day" in p.time ? p.time.day : stamp(p.time.at) } : {}), open: p.ask !== undefined, ...(p.gone ? { cancelled: true } : {}) })), state.on?.locale ?? "en", d.now(), along && { form: along.form, rules: along.rules(part, speak[state.on?.locale ?? "en"]) }), along ? { ...SCHEMA, required: [...SCHEMA.required, "heard"], properties: { ...SCHEMA.properties, heard: along.schema } } : SCHEMA, signal);
+    const rules = again ? "" : d.along?.rules(part, speak[state.on?.locale ?? "en"]) ?? "", along = rules === "" ? undefined : d.along;
+    const answer = await (again ?? d.ask)(question(linesOf(part, all), known.map((p, k) => ({ number: k + 1, title: p.title, chat: p.where, ...(p.time ? { time: "day" in p.time ? p.time.day : stamp(p.time.at) } : {}), open: p.ask !== undefined, ...(p.gone ? { cancelled: true } : {}) })), state.on?.locale ?? "en", d.now(), along && { form: along.form, rules }), along ? { ...SCHEMA, required: [...SCHEMA.required, "heard"], properties: { ...SCHEMA.properties, heard: along.schema } } : SCHEMA, signal);
     if (signal.aborted) return false;
     const got = answer.ok ? findings(answer.text) : null;
     if (got === null) {
@@ -551,8 +544,7 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
       mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why: said, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (well?.ok) x.read[source.name]!.failed = failed + 1; });
       return false;
     }
-    const ids = known.map((p) => p.id), left = answer.ok && answer.light && d.careful ? dates.filter((m, k) => DEADLINE.test(m.text) && !got.some((f) => f.n === k + 1)) : [], mailDays = d.mailDays?.() ?? false;
-    waits = waits.filter((m) => !more.includes(m));
+    const ids = known.map((p) => p.id), left = answer.ok && answer.light && d.careful ? part.filter((m, k) => DEADLINE.test(m.text) && !got.some((f) => f.n === k + 1)) : [], mailDays = d.mailDays?.() ?? false;
     if (along && answer.ok && look(env, d.now()).on?.at === turn.at) try { along.take(heardIn(answer.text), (n) => part[n - 1], all!); } catch { /* the dates count all the same */ }
     if (!mine((x) => {
       for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said && !(again && f.same !== null && newer(x, ids[f.same - 1], said))) take(x, f, said, ids, d.now(), d.days, mailDays); }
