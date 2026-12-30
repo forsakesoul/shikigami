@@ -1,0 +1,98 @@
+// Matters and what belongs to them. Every name, id and text here is invented.
+import { expect, test } from "bun:test";
+import type { Matter, Report } from "../src/daily.ts";
+import { Matters, pieces, type Folk, type Page, type Sources } from "../src/matters.ts";
+import cases from "./matters-cases.json";
+
+const T = new Date(2026, 11, 26, 12).getTime(), DAY = 86_400_000;
+const matter = (id: string, title: string, outcome: string, more: Partial<Matter> = {}): Matter => ({ id, title, outcome, state: "done", who: "", name: "", group: false, others: [], app: "", chat: "", where: "", from: T, to: T + 3_600_000, sent: 0, session: "", sessionName: "", life: false, ...more });
+const report = (day: string, ...matters: Matter[]): Report => ({ day, made: T, headline: "", matters, decided: [], open: [], tries: 1 });
+const GU: Folk = { key: "ou_gu", keys: ["ou_gu", "wechat:wx_gu"], name: "顾言", names: ["老顾"], about: "支付渠道" };
+function setup(reports: Report[], people: Folk[] = [], notes: Page[] = [], talk: Record<string, string> = {}) {
+  const at = { reports, people, notes, talk };
+  const sources: Sources = {
+    reports: () => at.reports, people: () => at.people, notes: () => at.notes,
+    sessions: () => Object.keys(at.talk).map((a) => ({ id: a, address: a, title: a, dir: "/x", last: T })),
+    said: (q) => new Map(Object.entries(at.talk).map(([a, body]) => { const has = new Set(pieces(body)); return [a, q.filter((p) => has.has(p)).length]; })),
+    mentions: (a, text) => (at.talk[a] ?? "").includes(text),
+  };
+  const m = new Matters(":memory:", sources);
+  m.sync(T);
+  return { m, at, again: () => m.sync(T, 0) };
+}
+const refund = () => [
+  report("2026-12-26", matter("a1", "退款超时", "渠道响应慢", { state: "open", who: "ou_gu", name: "顾言", app: "lark", chat: "oc_pay", where: "支付联调群", session: "claude-1", sessionName: "退款接口" })),
+  report("2026-12-28", matter("b2", "退款超时处理", "超时改成 30 秒，失败重试两次", { first: "a1", from: T + 2 * DAY, to: T + 2 * DAY, others: [{ who: "wechat:wx_gu", name: "老顾" }], session: "claude-1", sessionName: "退款接口" })),
+];
+
+test("days of one matter are one, with whom and where, and how it ended last", () => {
+  const { m } = setup(refund(), [GU]);
+  expect(m.list()).toMatchObject([{ id: "a1", title: "退款超时", outcome: "超时改成 30 秒，失败重试两次", state: "done", from: T, to: T + 2 * DAY }]);
+  expect(m.steps("a1").map((s) => s.text)).toEqual(["渠道响应慢", "超时改成 30 秒，失败重试两次"]);
+  expect(m.links("a1").map((l) => l.kind + " " + l.ref + " " + l.why).sort()).toEqual(["chat lark:oc_pay asked", "person ou_gu with", "person wechat:wx_gu named", "session claude-1 worked"]);
+  // One person with two accounts.
+  expect(m.list("wechat:wx_gu").map((t) => t.id)).toEqual(["a1"]);
+  expect(m.list("ou_nobody")).toEqual([]);
+});
+test("what the user cuts, renames or forgets stays so when the reports change", () => {
+  const { m, at, again } = setup(refund(), [GU]);
+  expect([m.rename("a1", "退款接口超时"), m.unlink("a1", "chat", "lark:oc_pay"), m.unlink("a1", "chat", "lark:oc_pay")]).toEqual([true, true, false]);
+  at.reports = [...refund(), report("2026-12-29", matter("c3", "退款超时", "上线了", { first: "a1", to: T + 3 * DAY, app: "lark", chat: "oc_pay" }), matter("d4", "搬办公室", "一月搬"))];
+  again();
+  expect(m.get("a1")).toMatchObject({ title: "退款接口超时", renamed: true, outcome: "上线了" });
+  expect(m.links("a1").some((l) => l.kind === "chat")).toBeFalse();
+  expect(m.forget("a1")).toBeTrue();
+  at.reports = at.reports.map((r) => ({ ...r, matters: r.matters.map((x) => ({ ...x, outcome: x.outcome + "。" })) }));
+  again();
+  expect(m.list().map((t) => t.id)).toEqual(["d4"]);
+  expect(m.search("退款超时")).toEqual([]);
+  expect(JSON.stringify(m.db.query("select * from gone").all())).not.toContain("a1");
+});
+test("a note belongs to a matter when its session wrote the path and it is about the same; not by words alone", () => {
+  const note = (path: string, title: string, text: string): Page => ({ path, title, text, at: T });
+  const { m, at, again } = setup(refund(), [], [note("work/pay.md", "退款", "退款超时：失败重试两次"), note("work/other.md", "退款超时旧笔记", "退款超时"), note("work/nas.md", "NAS", "备份")], { "claude-1": "写进 work/pay.md 和 work/nas.md 了" });
+  expect(m.links("a1").filter((l) => l.kind === "note").map((l) => l.ref)).toEqual(["work/pay.md"]);
+  at.notes = [];
+  again();
+  expect(m.links("a1").some((l) => l.kind === "note")).toBeFalse();
+  expect(m.search("失败重试").map((h) => h.kind)).toEqual(["matter"]);
+});
+test("somebody is found by any of their names, and is gone from the search once they are forgotten", () => {
+  const { m, at, again } = setup(refund(), [GU]);
+  expect(m.search("老顾").map((h) => h.kind + " " + h.ref)).toContain("person ou_gu");
+  at.people = [];
+  again();
+  expect(m.search("老顾").some((h) => h.kind === "person")).toBeFalse();
+});
+test("no password is indexed or shown", () => {
+  const { m } = setup([], [], [{ path: "home/nas.md", title: "NAS", text: "放在客厅柜子里\n密码：sunflower\n备份每周一次", at: T }]);
+  expect(m.search("sunflower")).toEqual([]);
+  expect(m.search("备份每周")).toMatchObject([{ kind: "note", line: "备份每周一次" }]);
+  expect(JSON.stringify(m.db.query("select * from words").all())).not.toContain("sunflower");
+  expect(JSON.stringify(m.search("NAS 密码"))).not.toContain("sunflower");
+});
+test("a session is found by what was said in it", () => {
+  const { m } = setup([], [], [], { "claude-1": "把超时从 10 秒改成 30 秒", "claude-2": "换图标" });
+  expect(m.search("超时 改成 30 秒")).toMatchObject([{ kind: "session", ref: "claude-1" }]);
+});
+test("the questions people ask: the right matter comes up, and nothing where there is none", () => {
+  const { m } = setup([report("2026-12-26", ...cases.docs.map(([id, title, text]) => matter(id!, title!, text!)))]);
+  let first = 0, three = 0, silent = 0, sure = 0;
+  const missed: string[] = [];
+  for (const [q, want] of cases.qs as [string, string][]) {
+    const hits = m.search(q), got = hits.map((h) => h.ref);
+    if (want === "") { if (hits.every((h) => h.weak)) silent++; else missed.push(q + " -> " + got.join()); continue; }
+    if (!hits[0]?.weak && got[0] === want) sure++;
+    if (got[0] === want) first++;
+    if (got.slice(0, 3).includes(want)) three++; else missed.push(q);
+  }
+  if (process.env.SHOW_MISSED) console.log({ first, three, silent, sure, missed });
+  expect(first).toBeGreaterThanOrEqual(33);
+  expect(sure).toBeGreaterThanOrEqual(28);
+  expect(silent).toBe(6);
+});
+test("a matter that got a new name is found by the old one and the new one", () => {
+  const { m } = setup(refund(), [GU]);
+  m.rename("a1", "渠道对接");
+  for (const q of ["渠道对接怎么样了", "退款超时最后怎么定的"]) expect(m.search(q)[0]).toMatchObject({ kind: "matter", ref: "a1", title: "渠道对接" });
+});

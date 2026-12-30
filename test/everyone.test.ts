@@ -17,7 +17,7 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const COMMANDS = ["oncall help", "oncall status", "oncall 状态", "oncall apps", "oncall board --json", "oncall know", "oncall memory", "oncall followup", "oncall followup list", "oncall away", "oncall leave", "oncall trial", "oncall trusted",
-  "oncall delegate", "oncall mandate", "oncall asked", "oncall answer", "oncall pause", "oncall resume", "oncall 接管 小林", "oncall 交还 小林", "oncall take back", "sessions", "mail status", "front status", "help"];
+  "oncall delegate", "oncall mandate", "oncall asked", "oncall answer", "oncall pause", "oncall resume", "oncall 接管 小林", "oncall 交还 小林", "oncall take back", "sessions", "mail status", "front status", "recall", "recall login", "recall --json", "help"];
 const dead = "http://127.0.0.1:9"; // no request leaves this computer
 type Only = "slack" | "whatsapp";
 function person(app?: Only) {

@@ -43,7 +43,7 @@ function flagError(error: unknown, lang: Locale): unknown {
 
 async function main() {
   // On-call is there for every chat app. Its command was `shikigami lark oncall` first, and that goes on working.
-  const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said;
+  const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said[0] === "recall" ? ["lark", "oncall", ...said] : said;
   if (cmd === "--version" || cmd === "version") {
     console.log("shikigami " + version);
     return;
@@ -89,7 +89,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -105,7 +105,7 @@ async function main() {
     const { spec, run, help } = await command();
     // Only before `--`: what follows is message text or another CLI's flags.
     const own = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
-    if (own.includes("--help") || own.includes("-h")) {
+    if (own[1] !== "recall" && (own.includes("--help") || own.includes("-h"))) {
       console.log(help(own.filter((a) => !a.startsWith("-")), detectLang()));
       return;
     }
@@ -113,7 +113,7 @@ async function main() {
     for (const k of spec.value) options[k] = { type: "string" };
     for (const k of spec.bool) options[k] = { type: "boolean" };
     // These read their own flags. The other on-call commands go on refusing any they do not know.
-    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave"].includes(args[1] ?? "") || (args[0] === "oncall" && args[1] === "free");
+    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && args[1] === "free");
     const parse = () => { try { return parseArgs({ args, options, allowPositionals: true }); } catch (error) { throw flagError(error, detectLang()); } };
     const { positionals, values } = free ? { positionals: args.filter((a, i) => i !== args.indexOf("--")), values: {} } : parse();
     if (
