@@ -3,7 +3,6 @@ package view
 import (
 	"image"
 	"image/draw"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,14 +28,7 @@ func TestSiteShots(t *testing.T) {
 		r := image.Rect(int(x*2), int(y*2), int((x+w)*2), int((y+h)*2)).Intersect(img.Bounds())
 		out := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
 		draw.Draw(out, out.Bounds(), img, r.Min, draw.Src)
-		f, err := os.Create(filepath.Join(dir, name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, out); err != nil {
-			t.Fatal(err)
-		}
+		shoot(t, filepath.Join(dir, name+".png"), out)
 	}
 	type said struct{ tag, rows, rowsSaid, names, old, days, who, did, undo, by, nora string }
 	// What is asked in a group, by its language: the group, who asks, what, the draft, and a second one about money.

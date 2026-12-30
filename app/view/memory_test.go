@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -102,14 +101,7 @@ func TestMemoryShots(t *testing.T) {
 		b := open(t, demo.Normal, pageMemory)
 		b.speak(tag)
 		shot := func(name string) {
-			f, err := os.Create(filepath.Join(dir, name+"-"+tag+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
+			shoot(t, filepath.Join(dir, name+"-"+tag+".png"), b.tt.Image())
 		}
 		shot("list")
 		b.m.openThing("t1")

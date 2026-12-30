@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -107,14 +106,7 @@ func TestFrontShots(t *testing.T) {
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, "front-"+name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shoot(t, filepath.Join(dir, "front-"+name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

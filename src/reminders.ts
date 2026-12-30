@@ -1,11 +1,9 @@
 // The to-dos (todos.ts) in Apple Reminders as well, and so on the user's phone, through the program reminders-use. Without it, or
 // on another system, they are in Shikigami's own list only. What the user does there counts: it is always heard first, and what
 // they ticked off, changed or removed there is not written over. reminders-use sees to that too, for what was not heard yet.
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
 import { dayOf } from "./dates.ts";
 import type { Locale } from "./i18n.ts";
+import { programPath } from "./program-path.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { active, change, decide, look, nameIn, ticked, type Todo, type Todos } from "./todos.ts";
 
@@ -15,15 +13,7 @@ const EVERY = 10 * MIN;
 /** The computer slept if nothing ran for so long. iCloud then needs a while, and does not say when it is through. */
 const SLEPT = 5 * MIN, SETTLE = 5 * MIN;
 
-export function remindersCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.OCS_REMINDERS_CLI;
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  if (process.platform !== "darwin") return null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "reminders-use"))) return join(dir, "reminders-use");
-  }
-  return null;
-}
+export const remindersCliPath = (env: NodeJS.ProcessEnv = process.env): string | null => (process.platform === "darwin" || env.OCS_REMINDERS_CLI ? programPath(env, "reminders-use", "OCS_REMINDERS_CLI") : null);
 const ALLOWED = new Set(["add", "done", "undo", "rm", "changes", "lists", "show"]);
 /** For cliRunner: nothing that opens or removes a list, or asks for access. */
 export function refuseReminders(args: readonly string[]): string | null {

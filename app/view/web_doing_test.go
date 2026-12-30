@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"strings"
 	"testing"
@@ -76,12 +75,7 @@ func TestShotDoing(t *testing.T) {
 		if x.list {
 			b.click("列表")
 		}
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 	b := open(t, demo.Normal, pagePeople)
 	b.tt = ui.NewTester(b.m.Main, 1320, 800)
@@ -91,10 +85,5 @@ func TestShotDoing(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.tt.Advance(2 * time.Second)
-	f, err := os.Create(dir + "/doing-hover.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = png.Encode(f, b.tt.Image())
-	_ = f.Close()
+	shoot(t, dir+"/doing-hover.png", b.tt.Image())
 }

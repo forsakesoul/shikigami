@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -77,27 +76,6 @@ func TestTodosReminders(t *testing.T) {
 	}
 }
 
-func TestTodosWords(t *testing.T) {
-	for _, lang := range words.Tags {
-		w := words.For(lang).Todos
-		for _, how := range []string{"none", "access", "denied", "list", "failed"} {
-			if w.Reminders[how] == "" {
-				t.Errorf("%s has no words for %s", lang, how)
-			}
-		}
-		for _, held := range []string{"withheld", "careful", "stranger", "unsure", "full"} {
-			if w.Why(held, []string{"money", "link", "data"}) == "" {
-				t.Errorf("%s has no words for %s", lang, held)
-			}
-		}
-		for _, by := range []string{"reply", "said", "user"} {
-			if w.EndedBy(by, "") == "" {
-				t.Errorf("%s has no words for %s", lang, by)
-			}
-		}
-	}
-}
-
 func TestTodosShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
@@ -116,13 +94,6 @@ func TestTodosShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, b.tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }

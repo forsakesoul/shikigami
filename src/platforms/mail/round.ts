@@ -5,13 +5,10 @@
 import { askedRule, draftVoice, promptTail } from "../../reply-style.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import type { Answer, Asker, Refusal } from "../../confined.ts";
 import { secretive, SECRETS } from "../../secretive.ts";
-import { acquireLock } from "../../store.ts";
-import { platformDir } from "../../wake.ts";
+import { kept } from "../../kept.ts";
 import type { CliRun } from "../types.ts";
 import { accounts, day, inboxSince, isObject, line, mailId, mailJson, mailRefs, mailThread, sentPath, showAll, type Json, type MailAccount } from "./chat.ts";
 
@@ -67,36 +64,13 @@ export interface Round {
 }
 
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
-const path = (env: NodeJS.ProcessEnv) => join(platformDir(env, "mail"), "round.json");
-function load(env: NodeJS.ProcessEnv): Round {
-  let s: Partial<Round> = {};
-  // One that cannot be read is not taken for empty: everything would be read and listed anew.
-  try { s = JSON.parse(readFileSync(path(env), "utf8")) as Partial<Round>; } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
-  return { ...s, seen: s.seen ?? {}, items: s.items ?? [] };
-}
+const whole = (s: Partial<Round>): Round => ({ ...s, seen: s.seen ?? {}, items: s.items ?? [] });
 function tidy(s: Round, now: number): void {
   if (s.run && now - s.run.beat > (s.run.step === "wait" ? PICKED_UP_MS : GONE_MS)) { s.trouble = s.run.step === "wait" ? "service" : "cut"; s.run = undefined; }
   for (const [k, at] of Object.entries(s.seen)) if (now - at > KEEP_MS) delete s.seen[k];
   s.items = s.items.filter((x) => now - x.found <= KEEP_MS);
 }
-/** Read, change and write under a lock. */
-export function change<T>(env: NodeJS.ProcessEnv, now: number, fn: (s: Round) => T): T {
-  mkdirSync(platformDir(env, "mail"), { recursive: true, mode: 0o700 });
-  const unlock = acquireLock(path(env) + ".lock", env);
-  try {
-    const s = load(env), before = JSON.stringify(s);
-    tidy(s, now);
-    const got = fn(s);
-    if (JSON.stringify(s) !== before) {
-      const tmp = path(env) + "." + process.pid + ".tmp";
-      writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-      renameSync(tmp, path(env));
-    }
-    return got;
-  } finally { unlock(); }
-}
-/** As it is, without a lock: for showing. */
-export function look(env: NodeJS.ProcessEnv, now: number): Round { const s = load(env); tidy(s, now); return s; }
+export const { change, look } = kept("mail", "round.json", whole, tidy);
 
 // ---- the user's side
 
