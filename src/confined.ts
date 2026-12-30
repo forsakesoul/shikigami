@@ -269,8 +269,8 @@ export function asking(run = confined, patienceMs = 5 * 60_000, light = false): 
   };
   return (prompt, schema, signal) => ask(prompt, schema, signal, light && Date.now() >= without);
 }
-/** For the daily report, dates and mail. */
-export const sorter = (run = confined): Asker => asking(run, undefined, true);
+/** For the daily report, dates, mail and whose a message is. */
+export const sorter = (run = confined, patienceMs?: number): Asker => asking(run, patienceMs, true);
 /** Whether the AI answers at all, with nothing of the user in it. Tells a text that breaks the answer from an AI that is out of order. */
 export const TRIAL = 'This is a test. Answer with {"ok":true} and nothing else.';
 export const answers = (ask: Asker, signal: AbortSignal = new AbortController().signal): Promise<Answer> =>
