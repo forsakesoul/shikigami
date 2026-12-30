@@ -17,7 +17,7 @@ const ASIDE = /^(?:Tested with|Not (?:yet )?tried|Counted on)|\b(?:was|were) not
 /** Not to be named on the website yet. */
 const LATER = /wecom|企业微信|企業微信/i;
 
-/** The notes of one version in one language. `own`: false when only English is there. */
+/** The notes of one version in one language. `own`: false when a part is there only in English. */
 export function notes(version: string, text: string, lang: string): { body: string; own: boolean } {
   const whole = VERSIONS[version]?.[lang];
   if (whole !== undefined) return { body: whole, own: true };
@@ -64,11 +64,11 @@ export async function releases(root: string): Promise<Release[]> {
 }
 
 const TEXT: Record<string, { title: string; description: string; home: string; lead: string; trial: string; english: string; feed: string; older: string; latest: (v: string, date: string) => string }> = {
-  zh: { title: "更新记录", description: "式神每个版本改了什么，最新的在最前面。", home: "回首页", lead: "每个版本你能用到的变化，最新的在最前面。式神会自己更新。", trial: "Slack、钉钉、Telegram、WhatsApp，以及 Linux 和 Windows 都还是试用版。", english: "这一版的说明只有英文。", feed: "RSS 订阅", older: "更早的版本", latest: (v, d) => `最新版 v${v}，${d}` },
+  zh: { title: "更新记录", description: "式神每个版本改了什么，最新的在最前面。", home: "回首页", lead: "每个版本你能用到的变化，最新的在最前面。式神会自己更新。", trial: "Slack、钉钉、Telegram、WhatsApp，以及 Linux 和 Windows 都还是试用版。", english: "没有翻译的部分是英文。", feed: "RSS 订阅", older: "更早的版本", latest: (v, d) => `最新版 v${v}，${d}` },
   en: { title: "Changelog", description: "What changed in each version of Shikigami, the newest first.", home: "Home", lead: "What changed for you in each version, the newest first. Shikigami updates itself.", trial: "Slack, DingTalk, Telegram and WhatsApp are still trials, and so are Linux and Windows.", english: "", feed: "RSS feed", older: "Older versions", latest: (v, d) => `Latest: v${v}, ${d}` },
-  ja: { title: "更新履歴", description: "式神の各バージョンで変わったこと。新しい順です。", home: "ホームへ", lead: "各バージョンで変わったことを新しい順に載せています。式神は自動で更新されます。", trial: "Slack、DingTalk、Telegram、WhatsApp と、Linux、Windows はまだ試用版です。", english: "このバージョンの説明は英語のみです。", feed: "RSS フィード", older: "以前のバージョン", latest: (v, d) => `最新版 v${v}（${d}）` },
-  es: { title: "Novedades", description: "Qué cambió en cada versión de Shikigami, primero la más reciente.", home: "Inicio", lead: "Qué cambió para ti en cada versión, primero la más reciente. Shikigami se actualiza solo.", trial: "Slack, DingTalk, Telegram y WhatsApp siguen a prueba, igual que Linux y Windows.", english: "Las notas de esta versión están solo en inglés.", feed: "Canal RSS", older: "Versiones anteriores", latest: (v, d) => `Última: v${v}, ${d}` },
-  ko: { title: "변경 내역", description: "시키가미 버전마다 바뀐 점. 최신 버전이 맨 위에 있습니다.", home: "홈으로", lead: "버전마다 바뀐 점을 최신순으로 적었습니다. 시키가미는 스스로 업데이트합니다.", trial: "Slack, DingTalk, Telegram, WhatsApp과 Linux, Windows는 아직 시험판입니다.", english: "이 버전의 설명은 영어로만 있습니다.", feed: "RSS 피드", older: "이전 버전", latest: (v, d) => `최신 v${v}, ${d}` },
+  ja: { title: "更新履歴", description: "式神の各バージョンで変わったこと。新しい順です。", home: "ホームへ", lead: "各バージョンで変わったことを新しい順に載せています。式神は自動で更新されます。", trial: "Slack、DingTalk、Telegram、WhatsApp と、Linux、Windows はまだ試用版です。", english: "翻訳のない部分は英語のままです。", feed: "RSS フィード", older: "以前のバージョン", latest: (v, d) => `最新版 v${v}（${d}）` },
+  es: { title: "Novedades", description: "Qué cambió en cada versión de Shikigami, primero la más reciente.", home: "Inicio", lead: "Qué cambió para ti en cada versión, primero la más reciente. Shikigami se actualiza solo.", trial: "Slack, DingTalk, Telegram y WhatsApp siguen a prueba, igual que Linux y Windows.", english: "Lo que no está traducido aparece en inglés.", feed: "Canal RSS", older: "Versiones anteriores", latest: (v, d) => `Última: v${v}, ${d}` },
+  ko: { title: "변경 내역", description: "시키가미 버전마다 바뀐 점. 최신 버전이 맨 위에 있습니다.", home: "홈으로", lead: "버전마다 바뀐 점을 최신순으로 적었습니다. 시키가미는 스스로 업데이트합니다.", trial: "Slack, DingTalk, Telegram, WhatsApp과 Linux, Windows는 아직 시험판입니다.", english: "번역이 없는 부분은 영어로 실었습니다.", feed: "RSS 피드", older: "이전 버전", latest: (v, d) => `최신 v${v}, ${d}` },
 };
 const code = (w: Words) => w.lang.slice(0, 2);
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -82,7 +82,7 @@ export function changelogPage(w: Words, list: readonly Release[], base: string, 
   const one = (r: Release, i: number) => {
     const n = notes(r.version, r.text, code(w)), id = "v" + r.version;
     return `<details id="${id}"${i < OPEN ? " open" : ""}><summary><h2>${id}</h2> <time datetime="${r.date}">${r.date}</time> <a href="#${id}" aria-label="${id}">#</a></summary>
-${n.own ? "" : `<p><small>${T.english}</small></p>\n`}<div${n.own ? "" : ' lang="en"'}>${html(n.body)}</div></details>`;
+${n.own ? "" : `<p><small>${T.english}</small></p>\n`}<div${n.own || /[\p{Script=Han}\p{Script=Hangul}]{4}/u.test(n.body) ? "" : ' lang="en"'}>${html(n.body)}</div></details>`;
   };
   return `<!doctype html>
 <html lang="${w.lang}">
