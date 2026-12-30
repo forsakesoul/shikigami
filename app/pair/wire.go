@@ -127,7 +127,8 @@ func sift(line []byte) (on, answer []byte) {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
-		if m.Act.Do == "reply" { // the only one with words of the user
+		switch m.Act.Do { // the only ones with words of the user
+		case "reply", "de-pick", "de-say":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

@@ -387,11 +387,13 @@ func TestSift(t *testing.T) {
 
 // The words of an answer go along, and with nothing else.
 func TestSiftReply(t *testing.T) {
-	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"reply","id":"a4","text":"the blue one"}}`))
-	if !strings.Contains(string(on), "the blue one") {
-		t.Errorf("%s", on)
+	for _, do := range []string{"reply", "de-pick", "de-say"} {
+		on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `","id":"a4","text":"the blue one"}}`))
+		if !strings.Contains(string(on), "the blue one") {
+			t.Errorf("%s: %s", do, on)
+		}
 	}
-	on, _ = sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
+	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
 	if strings.Contains(string(on), "text") {
 		t.Errorf("%s", on)
 	}
