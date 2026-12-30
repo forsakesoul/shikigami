@@ -256,9 +256,9 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			}
 		})
-		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention"}
+		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention", "pron"}
 		if x.App == "lark" {
-			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "care"}
+			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "pron", "care"}
 		}
 		for _, what := range whats {
 			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
@@ -320,7 +320,7 @@ const partWide = 84
 // part is one thing about somebody, and where it is from. A click offers other
 // values under it; a guess can be confirmed as it is.
 func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Part) {
-	t, label := w.T.Net, w.T.Net.Parts[what]
+	t, label := w.T.Net, w.partName(what)
 	mark := key + "|" + what
 	set := func(text, boss string) {
 		w.edit.Set("")
@@ -369,7 +369,9 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 						if !p.Sure {
 							e.Style(s.DottedUnderline(true), s.DecorationColor(gray), s.UnderlineOffset(3))
 						}
-						if !p.Sure && p.By != "once" {
+						if what == "pron" && !p.Sure {
+							from = w.T.Prons.Seen
+						} else if !p.Sure && p.By != "once" {
 							from = t.Perhaps + from
 						}
 						if from != "" {
@@ -428,7 +430,7 @@ func (w *webbing) choices(label, what, key string, circle desk.Circle, p desk.Pa
 				option(v, label+" "+v, p.Text == v, func() { set(v, "") })
 			}
 		}
-		if what != "boss" && what != "near" && what != "care" {
+		if what != "boss" && what != "near" && what != "care" && what != "pron" {
 			v := ui.NewSignal("")
 			ui.TextInput(v).Placeholder(t.Other).OnSubmit(func() {
 				if x := strings.TrimSpace(v.Peek()); x != "" {

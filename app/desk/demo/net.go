@@ -60,9 +60,9 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	}
 	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
 		duty(of(1, 1, at("lark", "p1", n["c1"], said("title", w["backend"]), said("team", w["t1"]), boss("p2", n["c4"]), said("city", w["c1"]), said("near", "yes"), read("tone", "direct"),
-			said("call", w["call"]), desk.Part{What: "mention", Text: w["mention"], By: "read", Also: []string{w["nick2"]}}),
+			said("call", w["call"]), desk.Part{What: "mention", Text: w["mention"], By: "read", Also: []string{w["nick2"]}}, read("pron", "she")),
 			at("wechat", "wechat:p1w", n["c1"], said("relation", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
-		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("care", "ask"))),
+		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("pron", "he"), said("care", "ask"))),
 		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
 		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
 		of(2, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),

@@ -71,7 +71,7 @@ var es = Text{
 	Tools:  toolsEs,
 	Notify: notifyEs,
 	Leaves: leaveEs,
-	Away:   awayEs, Handover: handoverEs, Decide: decideEs,
+	Away:   awayEs, Handover: handoverEs, Decide: decideEs, Prons: pronEs,
 	Calm: calmEs, WxNews: weChatEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,

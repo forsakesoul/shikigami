@@ -676,6 +676,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     };
     const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
+    // Lark says more about who wrote; how to speak of those who come up is told in every app.
+    const { pronounLine } = await import("./platforms/lark/pronoun.ts"), { appNamed } = await import("./platforms/lark/people.ts"), spokenOf = appNamed(P.id), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
     let lastActive = Date.now();
     let idsAt = Date.now();
     let fullAt = 0;
@@ -698,7 +700,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
             text,
             deliver,
-            context: (owner) => claudeMemory(owner, env), about: cli.about && ((m, told, w) => cli.about!(env, m, told, w)),
+            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? (spokenOf ? pronounLine(env, spokenOf, m.content ?? "", [], told, zh ? "zh" : "en") : { lines: [], tells: [] }),
             authFailed: async (owners, error) => {
               stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
               for (const owner of owners) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);

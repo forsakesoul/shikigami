@@ -168,7 +168,8 @@ func (w *webbing) together() {
 				continue
 			}
 			for _, x := range k.Sides {
-				if x.Circle == desk.Work {
+				// How somebody is mentioned is the same for work and private life.
+				if x.Circle == desk.Work || what.Get() == "pron" {
 					out = append(out, x.Key)
 					break
 				}
@@ -178,11 +179,11 @@ func (w *webbing) together() {
 	}
 	ui.Row().Style(s.Padding(10, 20), s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Background(pane)).Children(func() {
 		ui.Text(func() string { return t.Chosen(len(keys())) }).Style(strong, s.NoWrap(true), s.NoShrink(true))
-		ui.SelectNamed(what, []string{"team", "city", "office", "near", "tone", "care"}, func(x string) string { return t.Parts[x] }).Label(t.SetFor).Style(s.Width(140))
+		ui.SelectNamed(what, []string{"team", "city", "office", "near", "tone", "pron", "care"}, w.partName).Label(t.SetFor).Style(s.Width(140))
 		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.DynamicOn(what.Get, func(x string) {
 				if names := w.names(x); names != nil {
-					ui.SelectNamed(value, append([]string{""}, ordered(x)...), func(v string) string { return cmp.Or(names[v], t.NotSet) }).Label(t.Parts[x]).Style(s.Width(s.Fill))
+					ui.SelectNamed(value, append([]string{""}, ordered(x)...), func(v string) string { return cmp.Or(names[v], t.NotSet) }).Label(w.partName(x)).Style(s.Width(s.Fill))
 				} else {
 					ui.TextInput(value).Placeholder(t.Parts[x]).Label(t.Parts[x]).Style(s.Width(s.Fill), s.Height(30), s.FontSize(13))
 				}
@@ -196,14 +197,22 @@ func (w *webbing) together() {
 	})
 }
 
+// partName is what a part is called on the card.
+func (w *webbing) partName(what string) string {
+	if what == "pron" {
+		return w.T.Prons.Label
+	}
+	return w.T.Net.Parts[what]
+}
+
 // names are the choices of a part that is not written freely.
 func (w *webbing) names(what string) map[string]string {
 	t := w.T.Net
-	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near}[what]
+	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near, "pron": w.T.Prons.Names}[what]
 }
 
 func ordered(what string) []string {
-	return map[string][]string{"tone": {"brief", "direct", "polite", "casual"}, "care": {"ask", "show"}, "near": {"yes", "no"}}[what]
+	return map[string][]string{"tone": {"brief", "direct", "polite", "casual"}, "care": {"ask", "show"}, "near": {"yes", "no"}, "pron": {"he", "she", "they"}}[what]
 }
 
 // branch is a line of the organisation: a team, or somebody in it.

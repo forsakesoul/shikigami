@@ -50,6 +50,7 @@ import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
 import { absentAll, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
+import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
 import { leaveText, wroteLately } from "./away.ts";
 import { slips, slipText } from "./names.ts";
@@ -95,15 +96,15 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 
 /** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
 function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
-  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] };
-  return { lines: [...who.lines, ...here.lines], tells: [...who.tells, ...here.tells] };
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
+  return { lines: [...who.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...called.tells, ...here.tells] };
 }
 
 /** Wakes the session that sent what a message in a group answers, though another session follows the group. */
 export function senderWaker(c: Pick<RoundContext, "env" | "run" | "log" | "deliver" | "ids" | "text"> & { now: () => number }, lang: Locale): NonNullable<PartyPollDeps["toSender"]> {
   return (m, claim, inThread, counts, history) => {
     const s = readState(c.env), follows = party(s).members.find((x) => x.chat === claim.chat)?.owner ?? "";
-    return wakeFor({ historyFor: () => history, env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => whoLines(c.env, x.sender?.id ? [x.sender.id] : [], told, lang),
+    return wakeFor({ historyFor: () => history, env: c.env, run: c.run, now: c.now, log: c.log, deliver: c.deliver, selfIds: c.ids, context: (owner) => claudeMemory(owner, c.env), about: (x, told) => about(c.env, x, told, lang),
       // With the checks, the label and the count of the group.
       platform: { ...LARK_CHAT, replyCommand: (x) => "shikigami lark party send " + claim.chat + " --reply-to " + String(x.message_id) + " -- '…'" },
       text: { ...c.text, onlyLark: larkMessages(lang).viaGroup(follows) } }, counts, m, claimWatch(s, claim, "user"), inThread);

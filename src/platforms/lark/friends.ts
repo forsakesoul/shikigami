@@ -12,6 +12,7 @@ import type { LarkMessage } from "./chat.ts";
 import type { Desk } from "./oncall.ts";
 import { draftState } from "./oncall-policy.ts";
 import { apart, appOf, circleOf, HOME, setApart, type ApartWhat, type AppName } from "./people.ts";
+import { heardPronouns } from "./pronoun.ts";
 import { readsAsAi } from "./style.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
@@ -108,6 +109,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     lines.push({ n: lines.length + 1, at: new Date(messageTime(m)!).toISOString().slice(0, 10), who: own ? "me" : "them", ...(agent ? { agent: true } : {}), text });
     if (own && !agent) mine.push(lines.length);
   }
+  heardPronouns(desk, app, mine.map((n) => ({ id: String(picked[n - 1]!.m.message_id), text: picked[n - 1]!.text })), f.key);
   const run: Run = { id: randomUUID(), key: f.key, until: now + RUN_MS, upTo: messageTime(rows[0]!)!, mine, lines: lines.length, days: picked.map(({ m }) => new Date(messageTime(m)!).toISOString().slice(0, 10)) };
   desk.set("friends", { list: of(desk).list, run } satisfies Friends);
   try {

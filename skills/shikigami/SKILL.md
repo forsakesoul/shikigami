@@ -178,6 +178,7 @@ shikigami oncall know add <name|me> ['<what exactly>'] [--project <name>] [--are
 shikigami oncall know edit <id> --area backend                # change one part; '' empties it
 shikigami oncall know same '<project>' '<other name of it>'     # the user says that two names mean one project
 shikigami oncall know tag <name> '<boss, client, …>' [off]     # what somebody is to the user
+shikigami oncall know pronoun <name> <he|she|they|off>       # what to write when they are mentioned; they = neither he nor she
 shikigami oncall know card <name|me>      # title, team, whom they report to, city, office, and whether that is the user's office
 shikigami oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <name to their face>] [--mention <name when speaking to others>] [--care ask|show]   # '' takes one away; care: ask = requests wait for the user, show = every message does
 shikigami oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # the user said it is the same person; know unlink <name> <app>
@@ -191,6 +192,7 @@ shikigami oncall know back                # only when the user asks to learn fro
   Fill in the parts they named and leave out the others. Use a project name that `know` already lists.
 - "X is my boss", "tag X as supplier": `know tag`. A tag can hold messages to that person until the user has seen them, so
   never take one off unless the user says so.
+- "Use she for Nora", "Gu is a he": `know pronoun`, at once. Only the user's word counts, never your own guess from a name or a picture.
 - The user says who somebody is or where they sit ("Ken leads the frontend", "she sits opposite me", "Mia moved to Osaka"), also in
   passing or to correct a message: note it at once with `know set`, one call per person, and say in a few words what you noted. Do not ask
   for it. Never home addresses, health, pay or opinions of people.

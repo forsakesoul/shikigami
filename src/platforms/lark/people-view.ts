@@ -10,6 +10,7 @@ import { friend, friends } from "./friends.ts";
 import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, type ApartWhat, type AppName, type Circle } from "./people.ts";
+import { namesIn, pronounOf, pronouns, pronounSaid, pronounWord, setPronoun } from "./pronoun.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { setMark, undoMark, type MarkChange } from "../../mark.ts";
@@ -61,6 +62,8 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   for (const t of traits) if (t.state === "on") put(t.who, t.name);
   for (const f of list) if (f.state === "yes" || (f.state === "guess" && use.some((u) => u.f.id === f.id))) put(f.who, f.name);
   for (const n of notes) put(n.key, n.name);
+  const says = pronouns(desk.db);
+  for (const p of says) if (p.said) put(p.key, p.name);
   for (const f of friends(desk)) put(f.key, f.name);
   for (const p of all) for (const a of p.accounts) put(a.key, a.name);
   const talk = spoken(desk, now);
@@ -68,14 +71,14 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   const marks = shownMarks()?.people ?? {};
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
-    const f = friend(desk, k);
+    const f = friend(desk, k), pron = k === ME ? undefined : pronounOf(says, all, k);
     return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
-      parts: lark ? WHATS.flatMap((w): Part[] => {
+      parts: [...(lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
         // Heard on one day only: shown, and not used yet.
         return c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}), ...more }] : once ? [{ what: w, text: once.text, sure: false, by: "once", ...more }] : [];
-      }) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" })),
+      }) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" }))), ...(pron ? [{ what: "pron", text: pron.text, sure: pron.by === "said", by: pron.by }] : [])],
       duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
       tags: list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => ({ id: f.id, text: f.text, sure: f.state === "yes" })) };
   };
@@ -118,7 +121,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
 
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'fact:*' or k glob 'away:*' or k in ('circles','unlinked','nickasks','heirless')";
+const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:%' or k like 'fact:*' or k glob 'away:*' or k in ('circles','unlinked','nickasks','heirless')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE + " order by rowid").all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
@@ -166,7 +169,7 @@ export class People {
   /** The names people are known by, for finding one in a sentence. */
   called(): string[] { return this.names(); }
   name(k: string): string {
-    const all = [...this.contacts(), ...friends(this.desk), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
+    const all = [...this.contacts(), ...friends(this.desk), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...pronouns(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
     const n = all.find((x) => x.key === k)?.name;
     if (n === undefined) throw Error("Nobody of that kind is noted");
     return n;
@@ -205,6 +208,7 @@ export class People {
   }
   private put(k: string, what: string, text: string, boss?: string): void {
     const name = k === ME ? "me" : this.name(k), now = this.now();
+    if (what === "pron") return setPronoun(this.desk, k, name, text, now);
     if (appOf(k) !== "lark") {
       if (!(APART as readonly string[]).includes(what)) throw Error("Not noted outside work: " + what);
       return setApart(this.desk, k, name, what as ApartWhat, text, now);
@@ -278,11 +282,11 @@ export class People {
     if (/^(?:我(?:调到|搬到|搬去|人在|常驻|是|做))/u.test(s)) return true;
     return this.names().some((n) => key(n).length >= 2 && t.startsWith(key(n)));
   }
-  private names(): string[] { return [...this.contacts(), ...metIn(this.desk.db), ...traitsIn(this.desk.db), ...facts(this.desk), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)].map((x) => x.name).filter((n) => n !== "me"); }
+  private names(): string[] { return [...this.contacts(), ...metIn(this.desk.db), ...traitsIn(this.desk.db), ...facts(this.desk), ...apart(this.desk.db), ...pronouns(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)].map((x) => x.name).filter((n) => n !== "me"); }
   /** Those of that name, the ones from Lark first. */
   private find(name: string, app?: AppName): { key: string; name: string } | "several" | undefined {
     const want = key(name), seen = new Map<string, string>();
-    for (const x of [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)])
+    for (const x of [...this.contacts(), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...pronouns(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)])
       if (x.key !== ME && key(x.name) === want && (app === undefined || appOf(x.key) === app)) seen.set(x.key, x.name);
     const gone = leftIn(this.desk.db), work = [...seen].filter(([k]) => appOf(k) === "lark"), here = work.filter(([k]) => !gone.has(k)), list = here.length ? here : work.length ? work : [...seen];
     if (list.length === 0 && (app === undefined || app === "lark")) { // by what the user or others call them
@@ -303,6 +307,15 @@ export class People {
   }
   /** Whose leave a sentence is about that does not say until when. */
   openLeave(text: string): string | undefined { const l = this.leave(text.trim()); return l?.is === "open" ? l.name : undefined; }
+  /** "Use she for Nora", for one or several people who are all known. */
+  private pronoun(raw: string): Heard | undefined {
+    const said = pronounSaid(raw), whole = said && this.find(clean(said.who)), list = !said ? [] : whole ? [whole] : namesIn(said.who).map((n) => this.find(clean(n)));
+    const sure = list.flatMap((a) => (a && a !== "several" ? [a] : []));
+    if (!said || sure.length === 0 || sure.length < list.length) return undefined;
+    for (const a of sure) this.put(a.key, "pron", said.is);
+    const lang = localeOf(this.desk.get("locale"));
+    return { name: sure.map((a) => a.name).join(lang === "zh" || lang === "ja" ? "、" : ", "), what: "pron", text: pronounWord(lang, said.is) };
+  }
   private one(raw: string): Heard | undefined {
     const off = this.leave(raw.trim());
     if (off) {
@@ -310,6 +323,8 @@ export class People {
       if (off.is === "back") return endLeave(this.desk, off.key) && { name: off.name, what: "back", text: "" };
       return { name: off.name, what: "away", text: spanText(setLeave(this.desk, off.key, off.name, off.is, "", this.now()), localeOf(this.desk.get("locale"))) };
     }
+    const pron = this.pronoun(raw);
+    if (pron) return pron;
     const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报|whatsapp|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
     let m = /^(.+?)\s*的\s*(抖音|小红书|微信|钉钉|slack|telegram|电报|whatsapp|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|dingtalk|slack|telegram|whatsapp|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
     if (m) {
