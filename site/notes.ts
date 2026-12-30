@@ -4,6 +4,7 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "If you use WeChat, read this first": { zh: "用微信的请先看这条", ja: "WeChat をお使いの方へ", es: "Si usas WeChat, lee esto primero", ko: "WeChat을 쓴다면 먼저 읽어 주세요" },
   "Your leave, set in the app": { zh: "在 App 里设休假", ja: "アプリで休暇を設定", es: "Tus ausencias, en la app", ko: "앱에서 휴가 설정" },
   "Slack, Telegram and WhatsApp, connected in the app": { zh: "在 App 里连接 Slack、Telegram 和 WhatsApp", ja: "Slack、Telegram、WhatsApp をアプリで接続", es: "Slack, Telegram y WhatsApp, desde la app", ko: "앱에서 Slack, Telegram, WhatsApp 연결" },
   "Better answers": { zh: "回复更稳妥", ja: "より確かな返信", es: "Mejores respuestas", ko: "더 나은 답장" },
@@ -14,6 +15,9 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "If you use WeChat, read this first": {
+    ko: "보도에 따르면 WeChat은 12월 3일 공지에서 자동 답장과 여러 개 실행을 금지된 프로그램으로 꼽았습니다. 시키가미는 WeChat에서 둘 다 해당해 계정이 제재될 수 있습니다. 중요한 계정에는 쓰지 마세요. 초안만 쓰게 하고 직접 보내면 위험은 줄지만 없어지지는 않습니다. 앱에서도 WeChat을 연결하기 전에 이 내용을 보여 줍니다.",
+  },
   "Your leave, set in the app": {
     ko: "Dates 페이지에서 쉬는 날과 그동안 결정할 사람을 고릅니다. 평소대로 두거나, 전체·그룹·프로젝트별로 사람을 지정하거나, 돌아올 때까지 모두 기다리게 할 수 있습니다. 전체 내용을 읽고 확인해야 적용됩니다. 날짜를 바꾸거나 일찍 끝낼 수 있고, 시작 전이면 취소할 수 있습니다. 동료의 휴가도 같은 페이지에 있습니다. 휴가 동안만 사람을 지정하려면 Lark가 필요합니다.",
   },
