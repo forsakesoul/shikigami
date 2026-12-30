@@ -220,6 +220,29 @@ test("each chat app has its own switches; pausing takes both", async () => {
   expect(s.state()).toMatchObject({ paused: true, weChatAll: true });
 });
 
+test("a chat in another app that only a session follows goes by its name, never by its id", async () => {
+  const room = "1234567@chatroom", asked: string[] = [];
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: {}, excluded: [] });
+  wechat.wake = () => ({ ...readState(), watches: [{ id: "m1", chat: room, as: "user", replies: [], owner: "claude-b", position: 1, created: now, expires: Date.now() + 3_600_000, p2p: false }] as never });
+  wechat.search = async (_scope, q) => { asked.push(q); if (asked.length === 1) throw Error("closed"); return [{ chat: room, scope: "group", name: "周末爬山", since: 0 }]; };
+  desk.others = [wechat];
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "zh" });
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "微信群" });
+  await s.lookAtNames();
+  expect(asked).toEqual([room]); // not again at once
+  now += 11 * 60_000;
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "周末爬山" });
+  // Elsewhere it is among those to choose from.
+  wechat.app = "slack";
+  s = new AppSession(desk, deps);
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, apps: ["slack"] });
+  wechat.candidates = async () => ({ items: [{ chat: room, scope: "group", name: "#launch", since: 0 }] });
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "#launch" });
+});
+
 test("two accounts in WeChat: each chat says whose it is, and each account is covered by itself", async () => {
   const B = "wxid_second", mine = "wxid_a", other = B + "~wxid_a", two = deskOf(B);
   two.app = "wechat"; two.acct = B; two.label = "客服"; two.wake = wechat.wake;
@@ -703,11 +726,13 @@ test("sessions go by their title and say what they do, for the window on this Ma
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(JSON.stringify(s.state())).not.toMatch(/八月对账|差三笔/);
   expect((s.state() as any).asks[0].from).toBe("ledger-a9");
+  expect(chat("oc_g")).toMatchObject({ sessionName: "ledger", session: "idle" }); // the phone gets the project
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   s.state();
   await s.lookAtDoings();
   const x = s.state() as any;
   expect(x.asks[0].from).toBe("八月对账");
+  expect(chat("oc_g")).toMatchObject({ sessionName: "八月对账" });
   expect(x.people.web.sessions.find((w: any) => w.id === "claude-a")).toMatchObject({ name: "八月对账", code: "ledger-a9", doing: "差三笔，等补单", since: expect.any(String), last: expect.any(String) });
 });
 
