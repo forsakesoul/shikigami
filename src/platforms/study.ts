@@ -2,6 +2,7 @@
 // in the groups that were handed over. In WeChat all of it, once the user said so (lark/sweep.ts).
 import { befriended, friends } from "./lark/friends.ts";
 import { countGroup, groupDue, type GroupReader } from "./lark/groups.ts";
+import { paused } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { sweeping, sweepStep, type Room } from "./lark/sweep.ts";
 import { countPrivate, privateDue } from "./lark/talk.ts";
@@ -15,7 +16,7 @@ const tried = new WeakMap<Desk, number>();
 export async function study(desk: Desk & { app: Exclude<Desk["app"], "lark"> }, main: Desk, open: () => GroupReader, times: () => Promise<{ chat: string; at: number }[]> = async () => [], rooms?: () => Promise<Room[]>): Promise<void> {
   const app = desk.app, count = Date.now() >= (tried.get(desk) ?? 0) && privateDue(main, Date.now(), app, desk.ref), named = friends(main).some((f) => f.key.startsWith(app + ":") && desk.holds(f.chat)), groups = groupDue(main, desk), all = rooms !== undefined && desk.ref === app && sweeping(main);
   // "Pause everything" holds for reading too.
-  if ((main.get("paused") ?? null) !== null || (desk.get("paused") ?? null) !== null || (!named && !groups && !all && !(count && app === "wechat"))) return;
+  if (paused(main, desk) || (!named && !groups && !all && !(count && app === "wechat"))) return;
   if (count) tried.set(desk, Date.now() + AGAIN_MS);
   const from = open(), reader: GroupReader = desk.acct || desk.label ? Object.assign(Object.create(from) as GroupReader, { holds: (c: string) => desk.holds(c) }) : from;
   if (groups) await countGroup(main, desk, reader).catch(() => {});

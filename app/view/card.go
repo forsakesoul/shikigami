@@ -32,7 +32,7 @@ func (w *webbing) cardTop(key string, name func() string, under func()) {
 			ui.Text(name).Style(s.FontSize(18), s.FontWeight(s.Semibold), s.LineHeight(1.3), oneLine).Selectable()
 			under()
 		})
-		if key != "me" {
+		if key != "me" || ui.Untrack(w.chosen.Get) == "me" {
 			iconButton(icons.X, w.T.Net.Close, func() { w.choose("") })
 		}
 	})
@@ -83,6 +83,7 @@ func (w *webbing) mine() {
 			}
 		})
 	})
+	ui.For(func() []desk.Duty { return w.web().Mine }, func(d desk.Duty) string { return fmt.Sprint(d) }, func(d desk.Duty) { w.duty(t.Me, d) })
 }
 
 // card is everything about one person, each circle for itself.

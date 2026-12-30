@@ -18,6 +18,7 @@ const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然�
 var zh = Text{
 	AI:       aiZh,
 	Backup:   backupZh,
+	Learn:    learnZh,
 	Voice:    voiceZh,
 	Stats:    statsZh,
 	Problems: problemsZh,
@@ -219,7 +220,7 @@ var zh = Text{
 		return "全局"
 	},
 	SuggestedBy: named("「%s」提的，等你确认"), WaitsFor: named("在等 %s 答复"),
-	LearnSection: "熟悉分工", KeepLearning: "从聊天里学习", LearnOff: "没有在学习。记住的会保留", LearnSoon: "马上开始",
+	LearnSection: "熟悉分工", KeepLearning: "从聊天里学习", LearnOff: "没有在学习。记住的会保留", LearnSoon: "正在数聊天",
 	ForgetAll: "全部忘掉", ForgetSub: "删掉记住的分工，并停止学习", Forget: "忘掉…",
 	Learned: func(ago string) string { return ago + "学过一次，有新消息会接着学" },
 	Reading: func(done, total int) string { return fmt.Sprintf("正在读聊天 %d/%d", done, total) },

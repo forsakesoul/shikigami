@@ -32,28 +32,10 @@ func (w *webbing) study(now func() desk.Side) {
 // sources is where the notes about people come from, and what of it is on.
 func (w *webbing) sources() {
 	t, m := w.T.Net, w.Model
-	at := m.snap.Get
 	section(t.From, func() {
 		setting(t.YouSaid, t.YouSaidSub, func() {})
 		line()
-		setting(m.T.KeepLearning, func() string {
-			l := at().Learning
-			switch {
-			case m.appless():
-				return m.T.Apps.LearnOnly
-			case !l.On:
-				return m.T.LearnOff
-			case l.Total > 0:
-				return m.T.Reading(l.Done, l.Total)
-			case l.Last.IsZero():
-				return m.T.LearnSoon
-			}
-			return m.T.Learned(m.ago(l.Last)())
-		}, func() {
-			ui.Show(func() bool { return !m.appless() }, func() {
-				m.toggle(m.T.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
-			})
-		})
+		m.learnSetting()
 		line()
 		setting(t.Book, t.BookSub, func() {})
 		ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) {
@@ -64,7 +46,16 @@ func (w *webbing) sources() {
 					w.findFriend(a)
 					return
 				}
-				setting(t.Study(t.Apps[string(a)]), t.WeChatSub, func() {})
+				setting(t.Study(t.Apps[string(a)]), func() string {
+					switch {
+					case len(w.studied(a)) == 0:
+					case m.held(a):
+						return m.heldText()
+					case m.snap.Get().Learning.Waits[a] != "":
+						return m.T.Learn.Unread(t.Apps[string(a)])
+					}
+					return t.WeChatSub
+				}, func() { ui.Show(func() bool { return len(w.studied(a)) > 0 && m.held(a) }, m.goOnButton) })
 				ui.For(func() []string { return w.studied(a) }, func(k string) string { return k }, func(key string) {
 					now := func() desk.Side {
 						return find(w.web().People, func(k desk.Known) bool { return k.Side(key).Key != "" }).Side(key)
@@ -98,19 +89,22 @@ func (w *webbing) sweep() {
 			return t.AllSub
 		case !x.On:
 			return t.AllOff
+		case x.Why == "paused":
+			return m.heldText()
 		case len(x.Counted) == 2 && x.Counted[1] == 0:
-			return m.T.LearnSoon
+			return cmp.Or(m.T.Learn.Waits[x.Why], m.T.LearnSoon)
 		case len(x.Counted) == 2:
-			return t.AllCount(x.Counted[0], x.Counted[1])
+			return dotted(t.AllCount(x.Counted[0], x.Counted[1]), m.T.Learn.Waits[x.Why])
 		}
 		since, _ := time.Parse(time.DateOnly, x.Since)
-		return t.AllDone(x.Learned, x.People, x.None, since)
+		return dotted(t.AllDone(x.Learned, x.People, x.None, since), m.T.Learn.Waits[x.Why])
 	}, func() {
 		ui.Show(func() bool { return at() == nil }, func() {
 			button(t.AllOnce, nil, plain, func() { m.Do(desk.Action{Do: desk.LearnAll, App: desk.WeChat}) }).Disabled(m.locked)
 		})
 		ui.Show(func() bool { return at() != nil }, func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool { x := at(); return x != nil && x.Why == "paused" }, m.goOnButton)
 				ui.Show(func() bool { x := at(); return x != nil && x.On && x.Learned > 0 }, func() {
 					button(t.AllWho, nil, plain, func() { w.peopleTab.Set(1) })
 				})

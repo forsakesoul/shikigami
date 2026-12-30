@@ -249,3 +249,29 @@ test("read again at once, and only while the learning is on", async () => {
 test("why a run failed", () => {
   for (const [text, kind] of [["You've hit your usage limit", "quota"], ['{"status":429}', "quota"], ["The 'x' model is not supported when using Codex", "model"], ["401 Unauthorized", "signin"], ["something", "failed"]] as const) expect(kindOf(text)).toBe(kind);
 });
+
+test("Pause everything stops the learning in Lark too, and it goes on where it was", async () => {
+  start(desk);
+  desk.set("paused", { all: false, targets: {}, groups: [] });
+  await round(T0 + HOUR);
+  expect([reads, prompts, knowStatus(desk).why]).toEqual([[], [], "paused"]);
+  desk.set("paused", null);
+  await learn(desk, reader, T0 + HOUR); await learn(desk, reader, T0 + HOUR);
+  expect(prompts).toHaveLength(1);
+  desk.set("paused", { all: false, targets: {}, groups: [] }); // while the AI is at it
+  await round(T0 + HOUR);
+  expect(facts(desk)).toEqual([]);
+  desk.set("paused", null);
+  await round(T0 + HOUR);
+  expect([only().text, prompts.length, knowStatus(desk).why]).toEqual(["负责登录服务", 1, undefined]);
+});
+
+test("a look that found hardly anything new says so", async () => {
+  start(desk);
+  expect(knowStatus(desk).nothing).toBeFalse();
+  await round(T0 + HOUR);
+  expect(knowStatus(desk).nothing).toBeFalse();
+  again(desk);
+  await round(T0 + 2 * HOUR);
+  expect([prompts.length, knowStatus(desk).nothing]).toEqual([1, true]);
+});

@@ -176,6 +176,11 @@ export function usable(list: readonly Fact[], traits: readonly Trait[], now = Da
   return out;
 }
 
+/** "Pause everything" holds for learning too, the same in every chat app: no chat is read, and the AI is asked nothing. */
+export const paused = (main: Desk, desk: Desk = main): boolean => [main, desk].some((d) => (d.get("paused") ?? null) !== null);
+/** Without Lark the others are all there is. */
+const held = (desk: Desk): boolean => { const all = desk.others.filter((d) => d.plan()); return paused(desk) || (!desk.plan() && all.length > 0 && all.every((d) => paused(desk, d))); };
+
 export function start(desk: Desk, now = Date.now()): void {
   // Learned before: go on from there. The first time, the last 30 days.
   put(desk, { ...learning(desk), on: true, at: 0, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
@@ -226,7 +231,7 @@ export function judge(desk: Desk, id: string, ok: boolean, now = Date.now()): bo
 /** The user corrects parts of a duty; an empty value takes a part away. What it says then is confirmed. */
 export function amend(desk: Desk, id: string, change: Partial<Record<Part | "text", string>>, now = Date.now()): Fact {
   const f = desk.get<Fact | null>("fact:" + id);
-  if (!f || f.kind !== "role" || !live(f)) throw Error("No such duty: " + id);
+  if (!f || f.kind === "tag" || !live(f)) throw Error("No such duty: " + id);
   const next = duty(desk, { ...partsOf(f), ...change });
   const { project: _p, area: _a, module: _m, ...rest } = f, before = partsOf(f);
   const was = corrected(next, before) ? [...(f.was ?? []), before].slice(-KEPT) : f.was;
@@ -518,6 +523,7 @@ function lost(desk: Desk, l: Learning, now: number): boolean {
 }
 /** One step: look at the running reading, start the next one, or see which chats have something new. */
 export async function learn(desk: Desk, reader: Reader, now = Date.now(), full = busy): Promise<void> {
+  if (held(desk)) return;
   if (desk.plan()) await upkeep(desk, now).catch(() => {});
   let l = learning(desk);
   if (!l.on || (!desk.plan() && !desk.others.some((d) => d.plan()))) return;
@@ -526,8 +532,8 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now(), full =
     if (now - l.trouble.at < REST_MS) return;
     l = { ...l, trouble: undefined };
   }
-  // Stopped while this step was waiting for Lark: leave it stopped.
-  const still = () => { const n = learning(desk); return n.on && n.at === l.at; };
+  // Stopped or paused while this step was waiting for Lark: leave it stopped.
+  const still = () => { const n = learning(desk); return n.on && n.at === l.at && !held(desk); };
   /** The chat is read later, and nothing of it counts as read. */
   const rest = (from: { job: Job; past?: boolean }, why: RunTrouble) => {
     const p = past(desk), old = from.past === true && p !== null;
@@ -668,7 +674,9 @@ export function knowStatus(desk: Desk) {
   const l = learning(desk), list = facts(desk);
   const merge = projects(desk).asks;
   const open = list.filter((f) => (f.state === "guess" && !stale(f)) || f.doubt).sort((a, b) => Number(b.doubt ?? false) - Number(a.doubt ?? false) || b.seen - a.seen || b.last - a.last);
-  return { tags: tagList(desk), on: l.on, at: l.at, total: l.total, left: l.queue.length + ((l.run && !l.run.past) || (l.probe && !l.probe.past) ? 1 : 0), trouble: l.trouble?.why, sure: list.filter((f) => f.state === "yes").length, open: open.length + merge.length,
+  return { tags: tagList(desk), on: l.on, at: l.at, total: l.total, left: l.queue.length + ((l.run && !l.run.past) || (l.probe && !l.probe.past) ? 1 : 0), trouble: l.trouble?.why, why: held(desk) ? "paused" as const : l.queue.length > 0 && Date.now() < (l.wait ?? 0) ? "busy" as const : undefined,
+    // The last round is over, and no chat had enough new in it to ask the AI.
+    nothing: l.at > 0 && l.queue.length === 0 && !l.run && !l.probe && l.asked === 0, sure: list.filter((f) => f.state === "yes").length, open: open.length + merge.length,
     noted: list.filter((f) => f.kind !== "tag" && live(f)).length, merge: merge.slice(0, 3),
     ask: open.slice(0, 5).map((f) => ({ id: f.id, name: f.name, me: f.who === ME, ...partsOf(f), role: f.kind === "role", text: (f.kind === "tag" ? "🏷 " : "") + f.text, chat: f.chat, last: f.last, doubt: f.doubt === true })) };
 }

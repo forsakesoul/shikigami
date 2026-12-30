@@ -5,12 +5,11 @@ import { wroteHere } from "../oncall-gate.ts";
 import type { LarkMessage } from "./chat.ts";
 import { ME } from "./card.ts";
 import { friends, mayAsk, personal } from "./friends.ts";
-import { larkReader, MESSAGES, type Reader } from "./know.ts";
+import { larkReader, MESSAGES, paused, type Reader } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
 import { appOf, keyOf } from "./people.ts";
 
-const paused = (main: Desk, desk: Desk): boolean => [main, desk].some((d) => (d.get("paused") ?? null) !== null);
 /** Of the other apps only the chats that on-call covers: nothing is asked of all chats at once. Paused, none. */
 export function covered(main: Desk, desk: Desk): Target[] {
   const p = desk.plan();

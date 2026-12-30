@@ -58,7 +58,7 @@ import { addressOf, reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
-import { learning, RULES, type Rule } from "./know.ts";
+import { learning, paused as held, RULES, type Rule } from "./know.ts";
 import { befriend, friendsAgain, friendTrouble } from "./friends.ts";
 import { sweep, unsweep } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
@@ -1630,10 +1630,16 @@ export class AppSession {
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       duty: this.duty(),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
-      learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
+      learning: { ...(k?.why ? { why: k.why } : {}), ...(k?.on && k.nothing ? { nothing: true } : {}), waits: this.studyWaits(), known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
   }
 
+  /** The apps beside Lark whose chats are not read for learning now, and why. Of two accounts both have to wait. */
+  private studyWaits(): Record<string, "paused" | "unread"> {
+    const why = (d: Desk) => (held(this.desk, d) ? "paused" as const : d.get("error") ? "unread" as const : undefined), out: Record<string, "paused" | "unread"> = {};
+    for (const d of this.desk.others.filter((x) => x.plan())) { const all = this.desk.others.filter((x) => x.app === d.app && x.plan()).map(why), w = all[0]; if (w && all.every(Boolean)) out[d.app] = w; }
+    return out;
+  }
   /** Looks at the sessions on this Mac. */
   async lookAtSessions(): Promise<void> {
     const data = await who(process.env, () => this.deps.run("ocs", "who", "--json"), { need: [] });

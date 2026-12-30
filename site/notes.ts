@@ -4,6 +4,7 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Learning says what it is doing": { zh: "点了学习，看得出它在做什么", ja: "学習が今何をしているか分かるように", es: "El aprendizaje dice qué está haciendo", ko: "학습이 지금 무엇을 하는지 보여 줍니다" },
   "Memory keeps one matter together": { zh: "记忆：同一件事接成一件", ja: "記憶：同じ件を 1 つにまとめます", es: "Memoria: un asunto, una sola entrada", ko: "기억: 같은 일을 하나로" },
   "Lark colleagues come along to a new computer": { zh: "换电脑，飞书同事的资料也能带走", ja: "Lark の同僚の情報も新しいパソコンへ", es: "Los colegas de Lark también pasan al ordenador nuevo", ko: "Lark 동료 정보도 새 컴퓨터로" },
   "Backups, and a new computer": { zh: "备份，换电脑也能带走", ja: "バックアップと新しいパソコンへの引っ越し", es: "Copias de seguridad, y otro ordenador", ko: "백업, 그리고 새 컴퓨터로 옮기기" },
@@ -50,6 +51,9 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Learning says what it is doing": {
+    ko: "학습을 누르면 이제 결과를 알려 줍니다. 대화를 세는 중인지, 방금 보았지만 새로운 것이 없는지, 무엇을 기다리는지 나옵니다. WeChat의 전체 학습이 0에 머물러 있으면 그 이유도 나옵니다.\n\n- 모두 일시 정지하면 다른 앱처럼 Lark 학습도 멈추고, 옆 버튼으로 다시 시작하면 이어서 배웁니다.\n- 확인을 기다리는 추측이 몇 개인지 보이고, 눌러서 바로 볼 수 있습니다.\n- 다시 시작한 직후 `shikigami doctor`가 실행 중이 아니라고 말하지 않습니다.",
+  },
   "Memory keeps one matter together": {
     ko: "같은 일도 날마다 다르게 부를 때가 많습니다. 이제 기억이 그 날들을 하나로 잇습니다. 분명히 같은 것은 바로 합치고, 비슷한 것은 일일 보고와 함께 AI에게 물어 따로 요청하지 않습니다. AI도 모를 때만 하루 한 번까지 묻고, 답하지 않아도 됩니다.\n\n- 잘못 합쳐진 날은 떼어 낼 수 있고 다시 합쳐지지 않습니다.\n- 다른 대화나 다른 앱에서 정한 날짜도 그 일에 연결됩니다.\n- 일주일 동안 소식이 없는 일은 맨 아래로 내려가며, 끝난 것으로 보지 않습니다.\n\n지어낸 예로 확인했습니다.",
   },

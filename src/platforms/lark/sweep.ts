@@ -5,6 +5,7 @@ import type { LarkMessage } from "./chat.ts";
 import { befriend, byRemark, friend, friends, mayAsk, typedBy } from "./friends.ts";
 import { groupStudied, stopGroupStudy, studyGroup, studying } from "./group-study.ts";
 import { partners, type GroupReader } from "./groups.ts";
+import { paused } from "./know.ts";
 import type { Desk } from "./oncall.ts";
 import { busy, forgetLines } from "./session-lines.ts";
 import { apart, keyOf, metBeside, metDirect, type Met } from "./people.ts";
@@ -21,7 +22,7 @@ const FEW = 3;
 interface Seen { name: string; /** Days on which the two talked. */ days: string[]; n: number; last: number; chat?: string; cut?: number; rooms: Record<string, { name: string; n: number; cut?: number }> }
 interface Job { chat: string; cut?: number; who: string[]; tries?: number }
 /** left: what is still to be counted, until there is a top. looked: who was read about in a group. again: they are counted anew, as every month. */
-interface Sweep { on: boolean; id: number; owner: string; left?: (Room & { tries?: number })[]; total: number; missed: number; oldest?: number; people: Record<string, Seen>; top?: string[]; jobs: Job[]; looked: string[]; again?: true; wait?: number; /** It has waited for the computer already. */ rested?: true }
+interface Sweep { on: boolean; id: number; owner: string; left?: (Room & { tries?: number })[]; total: number; missed: number; oldest?: number; people: Record<string, Seen>; top?: string[]; jobs: Job[]; looked: string[]; again?: true; wait?: number; /** The transcripts on this computer are read before the first chat. */ prep?: true; /** It has waited for the computer already. */ rested?: true }
 const of = (main: Desk): Sweep | null => main.get<Sweep | null>("sweep") ?? null;
 const fresh = (now: number): Sweep => ({ on: true, id: now, owner: "", total: 0, missed: 0, people: {}, jobs: [], looked: [] });
 
@@ -41,13 +42,16 @@ export function unsweep(main: Desk): void {
 }
 export const sweeping = (main: Desk, now = Date.now()): boolean => { const s = of(main); return s?.on === true && now >= (s.wait ?? 0); };
 
-export interface Progress { on: boolean; /** Chats that were counted, while that goes on. */ counted?: [number, number]; /** Whom the AI is to read about, about whom something was learned, and about whom nothing. */ people: number; learned: number; none: number; /** The day of the oldest message there is. */ since?: string }
-export function progress(main: Desk): Progress | undefined {
+export interface Progress { on: boolean; /** Chats that were counted, while that goes on. */ counted?: [number, number]; /** Whom the AI is to read about, about whom something was learned, and about whom nothing. */ people: number; learned: number; none: number; /** Why it stands still: everything is paused, the computer has much to do, what sessions sent is looked up first, WeChat cannot be read or has another account, or the questions of today are used up. */ why?: "paused" | "busy" | "records" | "unread" | "account" | "today"; /** The day of the oldest message there is. */ since?: string }
+export function progress(main: Desk, now = Date.now()): Progress | undefined {
   const s = of(main);
   if (!s) return undefined;
-  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), waits = new Set(s.jobs.flatMap((j) => j.who));
-  const all = (s.top ?? []).flatMap((who) => { const f = friend(main, who); return f ? [{ who, done: f.at !== undefined }] : s.looked.includes(who) || waits.has(who) ? [{ who, done: s.looked.includes(who) }] : []; }), done = all.filter((x) => x.done);
-  return { on: s.on, ...(s.top ? {} : { counted: [s.total - (s.left?.length ?? 0), s.total] as [number, number] }), people: all.length, learned: done.filter((x) => told.has(x.who)).length, none: done.filter((x) => !told.has(x.who)).length, ...(s.oldest ? { since: dayOf(s.oldest) } : {}) };
+  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), jobs = new Set(s.jobs.flatMap((j) => j.who));
+  const all = (s.top ?? []).flatMap((who) => { const f = friend(main, who); return f ? [{ who, done: f.at !== undefined }] : s.looked.includes(who) || jobs.has(who) ? [{ who, done: s.looked.includes(who) }] : []; }), done = all.filter((x) => x.done);
+  const desk = main.others.find((d) => d.ref === "wechat"), me = desk?.plan()?.owner, open = !s.top || done.length < all.length, waits = now < (s.wait ?? 0);
+  const why = !s.on ? undefined : paused(main, desk) ? "paused" : !open ? undefined : !desk?.plan() || desk.get("error") ? "unread" : s.owner !== "" && me && me !== s.owner ? "account"
+    : !s.top && waits && s.rested ? "busy" : !s.top && s.prep ? "records" : !s.top && waits && (s.left?.length ?? 0) === s.total ? "unread" : s.top && !mayAsk(main, now) ? "today" : undefined;
+  return { on: s.on, ...(s.top ? {} : { counted: [s.total - (s.left?.length ?? 0), s.total] as [number, number] }), people: all.length, learned: done.filter((x) => told.has(x.who)).length, none: done.filter((x) => !told.has(x.who)).length, ...(why ? { why } : {}), ...(s.oldest ? { since: dayOf(s.oldest) } : {}) };
 }
 
 /** One chat, counted: who talked with the user there. */
@@ -113,7 +117,8 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
       if (s) main.set("sweep", choose(main, s, now, remarks));
       return;
     }
-    try { if (reader.ready && !(await reader.ready(now - BACK))) return; } catch { return put({ wait: now + 10 * 60_000 }); }
+    try { if (reader.ready && !(await reader.ready(now - BACK))) { if (!was.prep) put({ prep: true }); return; } } catch { return put({ wait: now + 10 * 60_000 }); }
+    if (was.prep) put({ prep: undefined });
     let got: Awaited<ReturnType<typeof look>>;
     try { got = await look(room, reader, now); }
     catch (e) { const tries = (room.tries ?? 0) + (later(e) ? 0 : 1); return put({ wait: now + 60_000, ...(tries < TRIES ? { left: [...rest, { ...room, tries }] } : { left: rest, missed: was.missed + 1 }) }); }

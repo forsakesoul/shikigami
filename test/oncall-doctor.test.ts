@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { LOCALES } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { checkup, type Seen } from "../src/platforms/oncall-doctor.ts";
+import { checkup, runs, type Seen } from "../src/platforms/oncall-doctor.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -89,4 +89,24 @@ test("no name, chat, account or error text is in it", () => {
   side.set("room:D_CHAT", { own: [], status: "review", since: NOW, at: NOW, turns: 0, why: "net", target: { chat: "D_CHAT", name: "Alex Example", scope: "person", since: NOW } });
   const r = look({ apps: [{ app: "slack", connected: true, state: "signin", how: "secret-error" }], ais: [{ ...codex, ready: false, why: "key", lacks: "SECRET_NAME" } as never] });
   expect(r.text).not.toMatch(/secret|Alex|U_ACCOUNT|D_CHAT/i);
+});
+
+test("right after a restart it is starting, and one that is just being replaced is waited for", async () => {
+  main.set("started", NOW - 3000); main.set("heartbeat", 0); main.set("lastPoll", NOW - 5 * 60_000);
+  expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("has just started") });
+  main.set("started", NOW - 10 * 60_000); main.set("lastPoll", NOW - 11 * 60_000);
+  expect(look()).toMatchObject({ ok: false, text: expect.stringContaining("gets nowhere") });
+  let n = 0, slept = 0;
+  const wait = async () => { slept++; };
+  main.set("heartbeat", Date.now());
+  expect([await runs(main, () => ++n > 4, wait), slept]).toEqual([true, 4]);
+  slept = 0; main.set("heartbeat", Date.now() - 10 * 60_000);
+  expect([await runs(main, () => false, wait), slept]).toEqual([false, 0]);
+});
+
+test("names the apps in which learning stands still because of the pause", () => {
+  side.set("paused", { groups: [] });
+  expect(look().text).not.toContain("Learning");
+  main.set("know", { on: true, at: 0, total: 0, queue: [] });
+  expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("Learning is paused as well: Slack\n  Run: shikigami oncall resume") });
 });

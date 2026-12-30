@@ -24,6 +24,9 @@ func (m *Model) heardOne(id string) desk.Heard {
 // hearsay are those only heard about in the circle that shows, and of them
 // those that match what is looked for.
 func (w *webbing) hearsay() []desk.Heard {
+	if w.unsure() {
+		return nil
+	}
 	c, q := w.in(), w.query.Get()
 	return slices.DeleteFunc(slices.Clone(w.web().Heard), func(h desk.Heard) bool {
 		return c != "" && h.Circle != c || !(matches(h.Name, q) || matches(h.Side, q) || matches(h.Does, q) || slices.ContainsFunc(h.Via, func(p desk.Passer) bool { return matches(p.Name, q) }))

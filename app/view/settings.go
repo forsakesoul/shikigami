@@ -72,23 +72,9 @@ func (m *Model) settings() {
 			m.aiSetting()
 			m.folderSetting()
 			m.voiceSetting()
-			setting(t.KeepLearning, func() string {
-				l := at().Learning
-				switch {
-				case m.appless():
-					return t.Apps.LearnOnly
-				case !l.On:
-					return t.LearnOff
-				case l.Total > 0:
-					return t.Reading(l.Done, l.Total)
-				case l.Last.IsZero():
-					return t.LearnSoon
-				}
-				return t.Learned(m.ago(l.Last)())
-			}, func() {
-				ui.Show(func() bool { return !m.appless() }, func() {
-					m.toggle(t.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
-				})
+			m.learnSetting()
+			ui.Show(func() bool { return m.guesses() > 0 }, func() {
+				ui.Row().Style(row).Children(func() { m.guessButton(func() { m.Go(pagePeople) }) })
 			})
 			ui.Show(func() bool { return at().Learning.Known > 0 }, func() {
 				line()

@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.33.1
+
+- **Learning says what it does:** counting chats, nothing new just now, or what it waits for, such as a pause. Resume is beside it.
+- **Guesses that wait for you** are counted beside Learning, and one click leads to them. What was noted about yourself can be confirmed too.
+- Needs shikigami 0.89.1.
+
 ## 0.33.0
 
 - **Memory links a date to the matter it is about,** also when it was agreed in another chat or another chat app.

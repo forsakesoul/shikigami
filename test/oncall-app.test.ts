@@ -1174,3 +1174,20 @@ test("what became of a plugin run is for the Mac, not for a phone", async () => 
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   expect((s.state() as any).runs).toMatchObject([{ id: "0a1b2c3d", state: "accepted" }]);
 });
+
+test("tells the app in which chat apps learning stands still, and why", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  const learning = () => (s.state() as any).learning;
+  wechat.set("plan", { ...plan, owner: "wxid_me", targets: {} });
+  desk.others.push(wechat);
+  await confirm((await act("learn")).ask!.question);
+  expect(learning()).toMatchObject({ on: true, waits: {} });
+  expect(learning()).not.toHaveProperty("why");
+  wechat.set("error", "closed");
+  expect(learning().waits).toEqual({ wechat: "unread" });
+  wechat.set("error", null);
+  await act("pause");
+  expect(learning()).toMatchObject({ on: true, why: "paused", waits: { wechat: "paused" } });
+  await act("resume");
+  expect(learning()).not.toHaveProperty("why");
+});
