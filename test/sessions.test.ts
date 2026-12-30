@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, utimesSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { History, projectOf, type Roots } from "../src/sessions/history.ts";
 import { knowers, lastTyped, terms } from "../src/sessions/near.ts";
@@ -101,6 +101,83 @@ test("only what was added is read, a half-written line waits, and a deleted tran
   expect(h.list()).toHaveLength(0);
   expect((h as any).db.query("select count(*) n from said").get().n).toBe(0);
   expect(statSync(at.db).mode & 0o077).toBe(0);
+  h.close();
+});
+
+test("a directory that cannot be read for a moment takes nothing out of the list; a deleted transcript goes", async () => {
+  if (process.platform === "win32" || process.getuid?.() === 0) return;
+  const file = talk(U(1), said("user", "苹果")), day = join(at.codex, "sessions", "2026", "12", "01");
+  talk(U(2), said("user", "香蕉"));
+  mkdirSync(day, { recursive: true });
+  writeFileSync(join(day, "rollout-" + U(3) + ".jsonl"), "");
+  mkdirSync(join(at.codex, "sessions", "2026", "12", "02"));
+  writeFileSync(join(at.codex, "sessions", "2026", "12", "02", "rollout-" + U(4) + ".jsonl"), "");
+  const s = new Sessions(deps), h = s.history, ids = () => h.list().map((p) => p.id[0]).sort();
+  h.read();
+  expect(ids()).toEqual(["1", "2", "3", "4"]);
+  const closed = [join(file, ".."), day];
+  for (const d of closed) chmodSync(d, 0o000);
+  try {
+    h.pending(); h.glance(); h.read();
+    expect(ids()).toEqual(["1", "2", "3", "4"]);
+    expect(h.list("苹果")).toHaveLength(1);
+    expect((await s.list()).old).toBe(true);
+  } finally { for (const d of closed) chmodSync(d, 0o755); }
+  appendFileSync(file, said("user", "橘子"));
+  h.read();
+  expect(h.list("橘子")).toHaveLength(1);
+  expect((await s.list()).old).toBe(false);
+  rmSync(file); rmSync(join(day, "rollout-" + U(3) + ".jsonl"));
+  h.pending();
+  expect(ids()).toEqual(["2", "4"]);
+  h.close();
+});
+
+test("a transcript that was written anew is read anew: same length, shorter, longer, or another file in its place", () => {
+  const title = (t: string) => JSON.stringify({ type: "custom-title", customTitle: t }) + "\n", recap = (t: string) => JSON.stringify({ type: "system", subtype: "away_summary", content: t, timestamp: new Date(clock).toISOString() }) + "\n";
+  let tick = 0;
+  const put = (body: string, how: "over" | "place" = "over") => { const to = how === "over" ? file : file + ".new"; writeFileSync(to, body); utimesSync(to, new Date(), new Date(Date.now() + 5_000 * ++tick)); if (how === "place") renameSync(to, file); };
+  const file = talk(U(1), title("QQOLD") + said("user", "苹果") + recap("old work")), h = new History(at), now = () => { h.read(); return h.list()[0]!; }, doing = () => h.doing(U(1), Date.now(), true)?.text;
+  expect(now()).toMatchObject({ title: "QQOLD" });
+  expect(doing()).toBe("old work");
+  expect(h.statuses(U(1)).map((x) => x.text)).toEqual(["old work"]);
+  put(title("QQNEW") + said("user", "香蕉") + recap("new work"));
+  expect(h.pending()).toBe(statSync(file).size);
+  expect(now()).toMatchObject({ title: "QQNEW" });
+  expect([h.list("苹果").length, h.list("QQOLD").length, h.list("香蕉").length]).toEqual([0, 0, 1]);
+  expect(doing()).toBe("new work");
+  expect(h.statuses(U(1)).map((x) => x.text)).toEqual(["new work"]);
+  put(said("user", "梨"));
+  expect(now().title).toBe("梨"); // no title of the text before
+  expect(h.list("香蕉")).toHaveLength(0);
+  const longer = title("LONG") + Array.from({ length: 5 }, (_, i) => said("user", "葡萄" + i)).join("") + recap("long work");
+  put(longer);
+  expect(now()).toMatchObject({ title: "LONG" });
+  expect(h.list("梨")).toHaveLength(0);
+  expect(doing()).toBe("long work");
+  put(longer.replaceAll("葡萄", "西瓜"), "place");
+  now();
+  expect([h.list("葡萄").length, h.list("西瓜").length]).toEqual([0, 1]);
+  // Added to, it is still only read on, and half a line waits.
+  const line = said("user", "橘子"), at0 = statSync(file).size;
+  appendFileSync(file, line.slice(0, 30));
+  now();
+  expect((h as any).db.query("select at from sessions").get().at).toBe(at0);
+  appendFileSync(file, line.slice(30));
+  now();
+  expect((h as any).db.query("select typed from sessions").get().typed).toBe(6);
+  expect(h.list("橘子")).toHaveLength(1);
+  h.close();
+});
+
+test("Claude Code's summary is found whatever the order of its fields, and not that of a side conversation", () => {
+  const at0 = new Date(clock).toISOString(), more = { subtype: "away_summary", content: "useful summary", timestamp: at0 };
+  talk(U(1), JSON.stringify({ type: "system", ...more }) + "\n");
+  talk(U(2), JSON.stringify({ ...more, type: "system" }) + "\n");
+  talk(U(3), JSON.stringify({ type: "system", isSidechain: true, ...more }) + "\n");
+  const h = new History(at);
+  h.read();
+  expect([1, 2, 3].map((n) => { const d = h.doing(U(n)); return [d?.from, d?.text]; })).toEqual([["summary", "useful summary"], ["summary", "useful summary"], ["", ""]]);
   h.close();
 });
 
