@@ -15,7 +15,20 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  app:
+  vet:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./... && go vet -tags e2e ./...
+        env: { GOOS: darwin, GOARCH: amd64 }
+  native:
     # Apple silicon runners queue for minutes.
     runs-on: macos-15-intel
     defaults:
@@ -29,9 +42,24 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./... && go vet -tags e2e ./...
-      - run: go test ./...
-      - run: go tool mygo build
-      - run: sh island/build.sh simulator && go tool mygo build -platform ios/simulator
-        working-directory: app/phone
+      - name: Test and build on one Mac
+        shell: bash
+        run: |
+          # MyGo generates sources. Keep the tests on the original checkout.
+          git worktree add --detach "$RUNNER_TEMP/build" HEAD
+          go test ./... &
+          tests=$!
+          cd "$RUNNER_TEMP/build/app"
+          go tool mygo build &
+          desktop=$!
+          cd phone
+          sh island/build.sh simulator
+          go tool mygo build -platform ios/simulator
+          wait "$desktop"
+          wait "$tests"
+  app:
+    needs: [vet, native]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.vet.result }}" = success && test "${{ needs.native.result }}" = success
