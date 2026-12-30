@@ -84,8 +84,8 @@ export const es: typeof zh = {
   s1: "Alba contestó: ahora son 30 minutos", s2: "La renovación del token está cambiada y las pruebas pasan. ¿Lo digo en el grupo?", me: "Tú", s3: "A Alba se lo digo yo. Sigue con la documentación", s4: "De acuerdo, no envío nada al grupo",
 
   getH: "Ponlo en tu ordenador", getP: "Un solo programa, y no trae ningún modelo. Las respuestas y el código los escriben las herramientas de IA que ya tienes. Las versiones nuevas se instalan solas.",
-  brew: "Con Homebrew", brewNote: "En un Mac instala el comando y la app: abre Shikigami y pulsa Empezar. En Linux ejecuta brew install leeguooooo/tap/shikigami y después shikigami oncall install.",
-  unix: "macOS / Linux sin Homebrew", win: "Windows x64, en PowerShell",
+  brew: "Si prefieres Homebrew", brewNote: "En un Mac instala el comando y la app. En Linux ejecuta brew install leeguooooo/tap/shikigami. La primera instalación puede quedarse parada. Si no avanza en unos minutos, pulsa Ctrl-C y usa la línea de macOS / Linux de arriba.",
+  unix: "macOS / Linux", unixNote: "En un Mac instala el comando y la app, y abre Shikigami: pulsa Empezar. En Linux ejecuta después shikigami oncall install.", win: "Windows x64, en PowerShell",
   first: "Primero, un solo chat",
   steps: [
     "En un Mac, abre Shikigami y pulsa Empezar. Puedes instalar también los programas recomendados, Rex entre ellos. Luego elige tu app de chat, tu IA y los chats que debe responder.",

@@ -121,3 +121,10 @@ if [ "$app" = 1 ]; then
       'アプリを入れられませんでした。コマンドはそのまま使えます。もう一度: shikigami app install' 'No se instaló la app. El comando funciona sin ella. Inténtalo de nuevo: shikigami app install' >&2
   fi
 fi
+# A new Mac does not have ~/.local/bin in PATH. The app and the services find the command there, a terminal does not.
+case "$upgrading:$PATH:" in 1:*|*":$dest:"*) ;; *)
+  case "$os:${SHELL:-}" in *:*/zsh) rc=.zshrc ;; linux:*/bash) rc=.bashrc ;; *:*/bash) rc=.bash_profile ;; *) rc=.profile ;; esac
+  say "To type shikigami in a terminal, run this once and open a new one:" "想在终端里直接用 shikigami，运行一次下面这条，再开一个新终端：" \
+    "ターミナルで shikigami を使うには、次を一度実行してから新しいターミナルを開いてください:" "Para usar shikigami en una terminal, ejecuta esto una vez y abre otra:"
+  echo "  echo 'export PATH=\"$dest:\$PATH\"' >> ~/$rc" ;;
+esac

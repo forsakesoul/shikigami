@@ -109,33 +109,29 @@ Rex is free and made by Superlogical, not by us. It needs Apple silicon and macO
 
 ## Installing and updating
 
-Install with [Homebrew](https://brew.sh). On a Mac this brings the command and the [Mac app](../app/README.md). On Linux run `brew install leeguooooo/tap/shikigami`.
-
-```sh
-brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
-```
-
-Then open Shikigami and press Start. It goes through the rest with you, and [Homebrew keeps it current](oncall.md#homebrew) without your doing anything.
-
-**Installed it before in another way?** You need not do anything, it goes on updating itself. To move to Homebrew, open Shikigami and press Switch under Settings > Updates. Settings and covered chats stay.
-
-Without Homebrew, on macOS or Linux, the installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
+On macOS or Linux the installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
-shikigami --version
-shikigami help
 ```
 
-The installer also puts a [skill](../skills/shikigami/SKILL.md) into Claude Code, Codex and Pi if they are on this computer, and `shikigami upgrade` keeps it current. Open a new session and say what you need, for example “follow this Lark group” or “who is covered right now?”. You do not have to learn the commands. `shikigami skill uninstall` removes it, and `SHIKIGAMI_INSTALL_SKILL=0` leaves it out.
+On a Mac it also brings the [Mac app](../app/README.md) and opens it: press Start, and the app goes through the rest with you. Set `SHIKIGAMI_INSTALL_APP=0` to leave the app out. You can also begin with the app alone: it installs the command.
 
-On a Mac the installer also brings the [Mac app](../app/README.md) and opens it, and the app goes through the rest with you. Set `SHIKIGAMI_INSTALL_APP=0` to leave it out. You can also begin with the app alone: it installs the command.
+The installer also puts a [skill](../skills/shikigami/SKILL.md) into Claude Code, Codex and Pi if they are on this computer, and `shikigami upgrade` keeps it current. Open a new session and say what you need, for example “follow this Lark group” or “who is covered right now?”. You do not have to learn the commands. `shikigami skill uninstall` removes it, and `SHIKIGAMI_INSTALL_SKILL=0` leaves it out.
 
 Windows x64 (PowerShell). Reopen the terminal after installation.
 
 ```powershell
 irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
 ```
+
+**With [Homebrew](https://brew.sh)**, if you keep your programs there. On Linux run `brew install leeguooooo/tap/shikigami`; on a Mac this brings the command and the app:
+
+```sh
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+Then open Shikigami and press Start. The first installation can stand still without a message; [what to do then, and how updates work](oncall.md#homebrew). If you installed Shikigami in another way, you can move to Homebrew later: press Switch under Settings > Updates. Settings and covered chats stay.
 
 To find a closed Claude Code or Codex session and carry on with it, see [Go back to a session](sessions.md).
 
