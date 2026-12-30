@@ -4,7 +4,7 @@ import { zh, en } from "./words.ts";
 import { es } from "./words-es.ts";
 import { ja } from "./words-ja.ts";
 import { ko } from "./words-ko.ts";
-import { privacyEn, privacyEs, privacyJa, privacyPage, privacyZh } from "./privacy.ts";
+import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
 const read = (name: string) => Bun.file(`${here}/${name}`).text();
@@ -83,7 +83,7 @@ for (const w of all) {
   });
   await Bun.write(`${dist}/${w.path}index.html`, link(html));
 }
-const policies = [[zh, privacyZh], [en, privacyEn], [ja, privacyJa], [es, privacyEs]] as const;
+const policies = [[zh, privacyZh], [en, privacyEn], [ja, privacyJa], [es, privacyEs], [ko, privacyKo]] as const;
 for (const [w, policy] of policies) {
   const others = policies.filter(([o]) => o !== w).map(([o]) => `<a href="/${o.path}privacy/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
   await Bun.write(`${dist}/${w.path}privacy/index.html`, privacyPage(policy, w.lang, "../", others));
