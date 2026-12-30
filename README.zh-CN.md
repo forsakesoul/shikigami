@@ -54,7 +54,9 @@
 
 ## 快速开始
 
-需要 macOS 13 以上，和已经登录的 [Claude Code](https://code.claude.com/docs) 或 [Codex](https://developers.openai.com/codex)。
+先装好并登录 [Claude Code](https://code.claude.com/docs) 或 [Codex](https://developers.openai.com/codex)。
+
+**Mac**（macOS 13 以上），用 [Homebrew](https://brew.sh) 装：
 
 ```sh
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
@@ -64,7 +66,21 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 2. 选一个测试聊天，请人发条消息，看看它写的草稿。
 3. 满意了，点**直接替我回**。
 
-Linux、Windows 和不用 Homebrew 的装法见[安装和更新](docs/guide.zh-CN.md#安装和更新)。
+**Windows**（x64，试用版），在 PowerShell 里运行：
+
+```powershell
+irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
+```
+
+装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows 上要用 Claude Code 写稿，Codex 还不行。主要用命令操作，微信和 WhatsApp 还接不了。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
+
+**Linux**（试用版）：
+
+```sh
+brew install leeguooooo/tap/shikigami
+```
+
+[在 Linux 上设置](docs/oncall.zh-CN.md#linux) · [不用 Homebrew](docs/guide.zh-CN.md#安装和更新)
 
 ## 看看界面
 
