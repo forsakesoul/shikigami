@@ -220,7 +220,7 @@ export function ownCity(desk: Store, lang: Locale, now: number, zone = Intl.Date
 }
 
 const say = {
-  zh: { maybe: (s: string) => "多半" + s, is: (s: string) => "是" + s, title: (s: string) => s, team: (s: string) => "团队：" + s, boss: (s: string) => "汇报给" + s, city: (s: string) => "在" + s, office: (s: string) => "办公室：" + s, call: (s: string) => "用户当面叫 TA「" + s + "」", mention: (s: string) => "用户跟别人提起时叫 TA「" + s + "」，绝不对本人这么叫", plain: "不用昵称，叫名字", yes: "和用户同一间办公室", no: "和用户不在一处", sep: "，", colon: "：",
+  zh: { maybe: (s: string) => "多半" + s, is: (s: string) => "是" + s, title: (s: string) => s, team: (s: string) => "团队：" + s, boss: (s: string) => "汇报给" + s, city: (s: string) => "在" + s, office: (s: string) => "办公室：" + s, call: (s: string) => "用户当面叫「" + s + "」", mention: (s: string) => "用户跟别人提起时叫「" + s + "」，绝不对本人这么叫", plain: "不用昵称，叫名字", yes: "和用户同一间办公室", no: "和用户不在一处", sep: "，", colon: "：",
     unknown: "不知道和用户是不是在一处：别提打电话、当面说、过来找这类见面方式。", me: "用户本人" },
   en: { maybe: (s: string) => "probably " + s, is: (s: string) => s, title: (s: string) => s, team: (s: string) => "team " + s, boss: (s: string) => "reports to " + s, city: (s: string) => "in " + s, office: (s: string) => "office " + s, call: (s: string) => "the user calls them \"" + s + "\" to their face", mention: (s: string) => "the user calls them \"" + s + "\" when speaking to others, never write that to them", plain: "no nickname, use the name", yes: "in the same office as the user", no: "not where the user works", sep: ", ", colon: ": ",
     unknown: "Not known whether they work where the user does: suggest no call, no visit and no meeting in person.", me: "the user" },

@@ -257,7 +257,7 @@ export const words: Record<Locale, Words> = {
     cancelled: (n) => "已取消对「" + n + "」的跟进", moved: (n, time) => "对「" + n + "」的跟进改到 " + time,
     late: (n, time, wish) => "本来 " + time + " 要问「" + n + "」：" + wish + "\n当时没问成（Mac 没醒着，或者值班停着）。现在还问吗？", show: (n) => "跟进，要发给「" + n + "」：", because: "先给你看：",
     skip: (n) => "没问「" + n + "」：", fail: (n) => "跟进「" + n + "」没发，要你自己来：",
-    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", pace: "没有发，再多发账号可能被限制", front: "微信窗口一直在最前面，发不出去", unsent: "试了半小时都没发出去", left: "TA 已离职，不再问了" },
+    result: { ...troubleText.zh, answered: "对方已经回了", settled: "事情已经完了", asked: "你自己已经问过", you: "你自己接着聊了", quiet: "一直没回", no: "你说不问", lapsed: "没等到你的答复", cancelled: "已取消", account: "换了账号", check: "写出来的话没通过检查", run: "没写出来", grave: "牵涉到发生产、删数据、花钱或权限", sent: "不确定有没有发出去，请看一眼聊天", pace: "没有发，再多发账号可能被限制", front: "微信窗口一直在最前面，发不出去", unsent: "试了半小时都没发出去", left: "对方已离职，不再问了" },
     quiet: (n, text) => "「" + n + "」还没回你问的：" + text + "\n不会自动再问。", came: (n) => "「" + n + "」回了：", opened: "原来的会话不在了，已经另开一个来处理。", over: (n) => "对「" + n + "」的重复跟进到期了，不再问。", halted: "已暂停，恢复后再问", untried: "这个软件还在试写，写好先给你看，你同意才发。",
   },
   en: {

@@ -248,19 +248,19 @@ const esScope = (s: Scope) => (s.kind === "group" ? (s.direct ? "chat directo co
 export const delegateWords: Record<Locale, Words> = {
   zh: {
     title: "替你决定的人", none: "还没有。跟会话说「这个群的事问某某」「某项目的事问某某」，它提出来，你在这里确认",
-    scope: zhScope, set: (s, p) => zhScope(s) + "：" + names(p, "、"), graveOn: "高风险的也由 TA 定", grave: "高风险的也交给 TA", plain: "高风险的改回问我", end: "撤掉", drop: (n) => "去掉 " + n,
+    scope: zhScope, set: (s, p) => zhScope(s) + "：" + names(p, "、"), graveOn: "高风险的也由对方定", grave: "高风险的也交给对方", plain: "高风险的改回问我", end: "撤掉", drop: (n) => "去掉 " + n,
     wish: (s, p, by) => "建议：" + zhScope(s) + "的事由 " + names(p, "、") + " 决定（" + by + " 提的）", agree: "同意", dismiss: "不用",
-    confirm: (s, p, g) => s.kind === "group" && s.direct ? "以后" + zhScope(s) + "里的请示也问 " + names(p, "、") + "，不再问你？只管这个私聊。会用你的账号在私聊里问 TA，TA 的回复或表情就算答复。你自己答的优先。" + (g ? "跟群里的设置一样，撤不回的事、发生产、删数据、花钱、给权限或密钥也由 TA 定。" : "撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。") + "随时可以撤掉。"
-      : (s.kind === "all" ? "以后所有会话的请示都先问 " + names(p, "、") + "，不再问你？这会影响所有群和私聊，只有单独设了人的群和项目除外。" : "以后" + zhScope(s) + "的请示都问 " + names(p, "、") + "，不再问你？" + (s.kind === "group" ? "只管这个群，和 TA 的私聊、别的群都不算。" : ""))
-      + "会用你的账号去问：TA 在那个群里就在群里 @ TA，群里的人都看得到；不在群里就私聊。" + (p.length > 1 ? "任何一个人答了就算，先答的为准；有人反对就先停，转来问你。私聊时从第一个人问起。" : "") + "TA 的回复或表情就算答复，TA 不能转给别人。你自己答的优先。撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。随时可以撤掉。",
+    confirm: (s, p, g) => s.kind === "group" && s.direct ? "以后" + zhScope(s) + "里的请示也问 " + names(p, "、") + "，不再问你？只管这个私聊。会用你的账号在私聊里问，对方的回复或表情就算答复。你自己答的优先。" + (g ? "跟群里的设置一样，撤不回的事、发生产、删数据、花钱、给权限或密钥也由对方定。" : "撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。") + "随时可以撤掉。"
+      : (s.kind === "all" ? "以后所有会话的请示都先问 " + names(p, "、") + "，不再问你？这会影响所有群和私聊，只有单独设了人的群和项目除外。" : "以后" + zhScope(s) + "的请示都问 " + names(p, "、") + "，不再问你？" + (s.kind === "group" ? "只管这个群，你们的私聊、别的群都不算。" : ""))
+      + "会用你的账号去问：人在那个群里就在群里 @，群里的人都看得到；不在群里就私聊。" + (p.length > 1 ? "任何一个人答了就算，先答的为准；有人反对就先停，转来问你。私聊时从第一个人问起。" : "") + "对方的回复或表情就算答复，但不能再转给别人。你自己答的优先。撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。随时可以撤掉。",
     confirmGrave: (s, p) => (s.kind === "all" ? "所有群和私聊里，" : zhScope(s) + "的") + "撤不回的事、发生产、删数据、花钱、给权限或密钥，也由 " + names(p, "、") + " 决定，不再问你？随时可以改回来。",
     waits: (n, g) => "⏳ 在等 " + n + " 答复（" + (g ? "群「" + g + "」" : "私聊") + "）。你也可以直接定，以你的为准。", moved: (n) => "↪️ 本来要问 " + n + "，没有问成，或者你改了设置，所以来问你。",
     objected: (yes, no, said) => "↪️ " + yes + " 同意过，后来 " + no + " 反对" + (said ? "：「" + said + "」" : "") + "。会话还没动手，已经停下，等你定。", late: (no, text, said) => "⚠️ " + no + " 反对一件已经动手的事" + (said ? "：「" + said + "」" : "") + "。会话已经收到，会先停下。事情是：" + text, nudge: "这个你看行吗？回这条就行",
     only: "（不含私聊和别的群）",
-    notHere: (n, g, grave, chat) => n + " 在" + g.map((x) => "群「" + x + "」").join("、") + "能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "，这个私聊里不算：TA 在这里说行，不等于用户同意。要用户定的事，用 shikigami oncall ask --chat " + chat + " '…'。",
+    notHere: (n, g, grave, chat) => n + " 在" + g.map((x) => "群「" + x + "」").join("、") + "能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "，这个私聊里不算：这个人在这里说行，不等于用户同意。要用户定的事，用 shikigami oncall ask --chat " + chat + " '…'。",
     hereToo: (n, grave, chat) => "用户设了：这个私聊里的事 " + n + " 也能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "。要定的事用 shikigami oncall ask --chat " + chat + " '…' 去问，直接在聊天里说的不算。",
-    widen: (w) => "🤝 同意，而且以后和 " + w.person.name + " 的私聊里也由 TA 定。TA 在群「" + w.group + "」已经能替你定；" + (w.grave ? "跟那边一样，高风险的也由 TA 定" : "跟那边一样，高风险的仍然问你") + "。只管这个私聊，随时可以撤掉。",
-    widenButton: (w) => "同意，和 " + w.person.name + " 的私聊里以后也由 TA 定", widened: (w) => "好，和 " + w.person.name + " 的私聊里以后也由 TA 替你定" + (w.grave ? "，包括高风险的事" : "，高风险的仍然问你") + "。可以在值班标签或 Mac App 里撤掉。", notWidened: (w) => "那件事已经按同意处理。和 " + w.person.name + " 的私聊没有设上，因为群里的设置在这期间改过。",
+    widen: (w) => "🤝 同意，而且以后和 " + w.person.name + " 的私聊里也由对方定。对方在群「" + w.group + "」已经能替你定；" + (w.grave ? "跟那边一样，高风险的也由对方定" : "跟那边一样，高风险的仍然问你") + "。只管这个私聊，随时可以撤掉。",
+    widenButton: (w) => "同意，和 " + w.person.name + " 的私聊里以后也由对方定", widened: (w) => "好，和 " + w.person.name + " 的私聊里以后也由对方替你定" + (w.grave ? "，包括高风险的事" : "，高风险的仍然问你") + "。可以在值班标签或 Mac App 里撤掉。", notWidened: (w) => "那件事已经按同意处理。和 " + w.person.name + " 的私聊没有设上，因为群里的设置在这期间改过。",
   },
   en: {
     title: "People who decide for you", none: "Nobody yet. Tell a session “ask Tess about things in this group” or “about this project”: it suggests that, and you confirm it here",
