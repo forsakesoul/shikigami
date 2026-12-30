@@ -8,8 +8,22 @@ const words = JSON.parse($("#words").textContent), body = document.body;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let paper = null;
-try { paper = scene($("#sky"), { still }); } catch (e) { console.error(e); }
-if (!paper) body.classList.add("flat");
+try { paper = scene($("#sky"), { still, lost: flat }); } catch (e) { console.error(e); }
+if (!paper) flat();
+
+/** No WebGL2: a short film of the same night, which nobody else loads. With reduced motion only its first picture. */
+function flat() {
+  paper = null;
+  if (body.classList.contains("flat")) return;
+  body.classList.add("flat", "night");
+  const [poster, film] = matchMedia("(max-width: 820px)").matches ? ["/assets/night.phone.webp", "/assets/night.phone.mp4"] : ["/assets/night.webp", "/assets/night.mp4"];
+  const v = document.createElement("video");
+  v.id = "sky"; v.poster = poster; v.ariaHidden = "true";
+  v.muted = v.loop = v.autoplay = v.playsInline = true;
+  $("#sky").replaceWith(v);
+  // Loaded whole: the host sends no byte ranges, and Safari plays nothing without them.
+  if (!still) fetch(film).then((r) => r.blob()).then((b) => { v.src = URL.createObjectURL(b); }).catch(console.error);
+}
 
 /* ---------- which act is on stage ---------- */
 
@@ -42,7 +56,7 @@ function stage(jump) {
   if (narrow.matches) place.y += off();
   paper?.fold(shape);
   paper?.[jump ? "jump" : "aim"]({ day, ...place });
-  body.classList.toggle("night", day < 1.5);
+  body.classList.toggle("night", !paper || day < 1.5);
   $("#clock").textContent = opening ? "18:42" : own ? (covered ? "18:43" : "08:30") : d.time;
   $("#who").textContent = day === 1 ? words.on : words.you;
 }

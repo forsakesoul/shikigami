@@ -41,7 +41,7 @@ for (const f of await readdir(here + "/assets")) {
 for (const f of ["OFL.txt", "OFL.ko.txt"]) await Bun.write(`${dist}/assets/${f}`, Bun.file(`${here}/assets/${f}`));
 const js = await Bun.build({ entrypoints: [here + "/page.js"], minify: true, target: "browser" });
 if (!js.success) throw new AggregateError(js.logs);
-await put("page.js", await js.outputs[0]!.text());
+await put("page.js", link(await js.outputs[0]!.text()));
 await put("style.css", link(css));
 
 /** The link to the other language is remembered: worker.ts and the page for wrong addresses look at it. */
