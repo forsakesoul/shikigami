@@ -9,6 +9,7 @@
 - **Updates keep quiet.** They install themselves in a quiet moment, say why when one fails, and show once what is new.
 - **The language** changes in two clicks, from every page and menu.
 - The sidebar and the menus have one order, and ⌘1 to ⌘9 follow it. When a chat app cannot be read, the Overview says which one and signs you in again.
+- When the AI does not work, Settings say what it lacks: a sign-in, a key by its name, or the network.
 - The Tools page opens at once.
 - Needs shikigami 0.85.0.
 
