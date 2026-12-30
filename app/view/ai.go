@@ -49,7 +49,7 @@ func (m *Model) noAI() *trouble {
 		}
 		out.title, out.sub = m.ai(m.T.Net.Troubles["quota"]), t.QuotaSub(n)
 	}
-	if onPhone {
+	if m.afar() {
 		out.fix = "" // that is done at the Mac
 	}
 	return out
@@ -66,7 +66,7 @@ func (m *Model) getAI() {
 }
 
 func (m *Model) firstAI() (out []desk.Extra) {
-	if x := m.snap.Get().AI; onPhone || x == nil || len(x.Found) > 0 {
+	if x := m.snap.Get().AI; m.afar() || x == nil || len(x.Found) > 0 {
 		return nil
 	}
 	for _, x := range m.more().Items {
@@ -230,7 +230,7 @@ func (m *Model) lacking() {
 		ui.Column().Style(s.Gap(8), s.Padding(0, 16, 14, 16)).Children(func() {
 			ui.Text(t.Lack(x.why, x.name, x.key)).Style(small, s.TextColor(amber)).Selectable()
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				if x.signs && !onPhone {
+				if x.signs && !m.afar() {
 					button(m.T.Extras.SignIn(x.name), nil, primary, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: x.id}) }).Disabled(m.locked)
 				}
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)

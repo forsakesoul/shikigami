@@ -37,7 +37,7 @@ func (m *Model) places() []Place {
 	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil })
 	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
-	return []Place{
+	all := []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
 		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
 		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, m.showsSessions},
@@ -53,6 +53,10 @@ func (m *Model) places() []Place {
 		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
 		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},
 	}
+	if m.host != nil {
+		return slices.DeleteFunc(all, func(p Place) bool { return !slices.Contains(farPages, p.ID) })
+	}
+	return all
 }
 
 // Places are the pages that the sidebar shows now.
@@ -152,7 +156,7 @@ func (m *Model) trouble() *trouble {
 	case desk.NoFault:
 	case desk.LarkOffline:
 		out := &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
-		if !onPhone {
+		if !m.afar() {
 			out.lead = desk.Lark
 		}
 		return out
@@ -185,7 +189,7 @@ func (m *Model) trouble() *trouble {
 		default:
 			continue
 		}
-		if onPhone {
+		if m.afar() {
 			out.fix = "" // that is done at the Mac
 		}
 		return out

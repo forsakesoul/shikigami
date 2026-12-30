@@ -92,6 +92,9 @@ test("a session in another terminal is shown there: from a request, a group, a c
     expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
     (s as any).live = ["claude-a", "claude-c", "claude-0123abcd"].map((id) => ({ id, name: id, project: "", busy: false, keys: [id], pid: undefined }));
     expect((s.state() as any).asks[0].canOpen).toBe(true);
+    may = false;
+    expect(await act("session", { id: "a1" })).toMatchObject({ error: "readonly" });
+    may = true;
     for (const id of ["a1", "oc_g", "oc_lin"]) expect(await act("session", { id })).toEqual({ id: 1, ok: {} });
     expect(await act("session", { id: "claude-c" })).toEqual({ id: 1, ok: { app: "Orca", tty: "" } });
     expect(opened.splice(0)).toEqual(["claude-a", "claude-a", "claude-0123abcd", "claude-c"]);
@@ -936,6 +939,20 @@ test("one snapshot reads a desk once, however many chats and requests there are"
   s.state();
   expect(statuses).toBe(1);
   expect(rooms).toBeLessThanOrEqual(3);
+});
+
+test("another Mac can tell the same account, on duty or not, and learns no ID", async () => {
+  const duty = () => (s.state() as { duty: { app: string; who: string; on: boolean }[] }).duty.find((d) => d.app === "lark");
+  desk.set("self", "oc_self_chat");
+  const plan = desk.plan();
+  desk.set("plan", { ...plan, allSince: 1 });
+  const on = duty()!;
+  expect(on.on).toBe(true);
+  expect(on.who).toMatch(/^[0-9a-f]{16}$/);
+  desk.set("plan", { ...plan, owner: "ou_the_same_user_in_another_app", allSince: 0, targets: {} });
+  expect(duty()).toMatchObject({ who: on.who, on: false });
+  desk.set("self", "oc_somebody_else");
+  expect(duty()!.who).not.toBe(on.who);
 });
 
 test("who connected WeChat before is told once what it announced, and who connects it now read it already", async () => {

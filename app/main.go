@@ -8,7 +8,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -107,6 +109,11 @@ func main() {
 			a.permits()
 		}
 		a.m.Phones = a.host
+		if runtime.GOOS == "darwin" {
+			macs := pair.NewMacs(keep.Secret("macs"), a.host)
+			macs.Changed = a.m.MacsChanged
+			a.m.Macs, a.m.Reach = macs, func(id string) (desk.Service, func()) { return reach(macs, id) }
+		}
 		a.m.Counter = link.Stats
 		a.m.Reporter = link.Problems
 		go a.count()
@@ -201,7 +208,7 @@ func (a *app) ready() {
 			a.m.LookPermits()
 		}
 	})
-	sees := func(on bool) func() { return func() { a.focused = on; a.inFront() } }
+	sees := func(on bool) func() { return func() { a.focused = on; a.inFront(); a.m.Front(on) } }
 	a.win.OnFocus(sees(true))
 	a.win.OnBlur(sees(false))
 	a.win.OnHide(sees(false))
@@ -229,6 +236,10 @@ func (a *app) ready() {
 	}
 	if a.host != nil {
 		go a.phones()
+		a.m.Linked()
+	}
+	if a.m.Macs != nil {
+		go a.m.MacsChanged()
 	}
 	a.m.Start()
 	if a.renewed == backClosed {
@@ -261,7 +272,7 @@ func (a *app) pairing() *link.Pairing {
 			x := a.host.Status()
 			p := link.Pair{Link: x.Link, Until: x.Until}
 			if q := x.Asking; q != nil {
-				p.Asking = &link.Asking{Key: q.Key, Name: q.Name, Code: q.Code}
+				p.Asking = &link.Asking{Key: q.Key, Name: q.Name, Code: q.Code, Mac: q.Mac}
 			}
 			return p
 		},
@@ -276,6 +287,24 @@ func (a *app) pairing() *link.Pairing {
 			}
 		},
 	}
+}
+
+// reach is the service of another Mac, with what went wrong as the view knows it.
+func reach(macs *pair.Macs, id string) (desk.Service, func()) {
+	c := link.New()
+	c.Dial = func(ctx context.Context) (io.ReadWriteCloser, error) {
+		conn, err := macs.Dial(ctx, id)
+		switch {
+		case errors.Is(err, pair.ErrUnpaired):
+			return nil, desk.Unpaired
+		case errors.Is(err, pair.ErrVersion):
+			return nil, desk.AppOld
+		}
+		return conn, err
+	}
+	c.Speak(i18n.Base(words.For(mygo.App.Locale()).Locale))
+	c.Start()
+	return c, c.Close
 }
 
 // phones lets the paired ones connect, as soon as there is a network.

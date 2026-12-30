@@ -33,6 +33,8 @@ shikigami dingtalk status
 
 Everything after `--` goes to the platform CLI unchanged. Each platform runs its own poller and keeps its cursors in `$OCS_HOME/<id>`, so watches on one platform never touch another. `autostart on` installs a login item per platform.
 
+When nothing can be read for three minutes, the sessions that sent something there within the last hour are told once, and once more when it works again: first read what came meanwhile, then decide whether to send. Nothing is sent again by itself. Sessions that only wait for an answer are not woken for this; what they missed reaches them as usual afterwards. A Shikigami command that fails to read or send meanwhile says since when and why.
+
 ## DingTalk
 
 Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Under Settings in the app choose **Sign in**, or run `shikigami dingtalk connect` (`--intl` for DingTalk outside China). It installs dws 1.0.74 if you have none, checked against its published checksum, and opens DingTalk's own page in your browser. If your organization has not allowed the CLI yet, that page sends the request to an admin; sign in again once they agreed. On Windows install dws yourself and run `dws auth login`. **Not tried with a real organization yet.**

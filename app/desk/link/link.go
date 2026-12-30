@@ -93,6 +93,7 @@ type Asking struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 	Code string `json:"code"`
+	Mac  bool   `json:"mac,omitempty"`
 }
 
 type proc struct {
@@ -688,6 +689,21 @@ func (c *Client) Calendars(ctx context.Context, ids []string, keep bool) (x desk
 		err = json.Unmarshal(got.OK, &x)
 	}
 	return x, err
+}
+
+func (c *Client) Shift(ctx context.Context, s desk.ShiftStep) (r desk.ShiftDone, err error) {
+	m := map[string]any{"do": "shift", "app": s.App, "who": s.Who, "step": s.Do, "shift": s.ID}
+	if s.To != nil {
+		m["to"] = s.To
+	}
+	if s.Cover != nil {
+		m["cover"] = s.Cover
+	}
+	got, err := c.call(ctx, m)
+	if err == nil {
+		err = json.Unmarshal(got.OK, &r)
+	}
+	return r, err
 }
 
 func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err error) {

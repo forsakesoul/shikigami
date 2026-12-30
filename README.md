@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/leeguooooo/shikigami/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/shikigami?filter=v*&style=flat-square&label=release&color=2b55d3" alt="Latest release"></a>
+  <a href="https://github.com/leeguooooo/shikigami/stargazers"><img src="https://img.shields.io/github/stars/leeguooooo/shikigami?style=flat-square&label=stars&color=e3b341" alt="GitHub stars"></a>
   <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/leeguooooo/shikigami/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-14264a?style=flat-square" alt="macOS 13+">
   <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows-trial-8a94a8?style=flat-square" alt="Linux and Windows: trial">
@@ -167,7 +168,36 @@ Each works on its own, too.
 
 Found a problem or missing something? [Open an issue](https://github.com/leeguooooo/shikigami/issues/new/choose). For code, read the [contributing guide](CONTRIBUTING.md) first. Remove conversation content, account identifiers and credentials from reports.
 
+Thanks to everybody who has worked on it:
+
+<a href="https://github.com/leeguooooo/shikigami/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=leeguooooo/shikigami" alt="Contributors">
+</a>
+
+## Support
+
+Shikigami is free, and every feature stays open to everybody. If it saves you time and you would like to give something back, you can sponsor it with a card from any country:
+
+<a href="https://github.com/sponsors/leeguooooo"><img src="https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+
+WeChat Pay and Alipay work too:
+
+<p>
+  <img src="docs/assets/sponsor/wechat.webp" height="300" alt="WeChat Pay code">
+  &nbsp;&nbsp;
+  <img src="docs/assets/sponsor/alipay.webp" height="300" alt="Alipay code">
+</p>
+
+## Star history
+
 If Shikigami is useful to you, a star helps others find it.
+
+<a href="https://www.star-history.com/#leeguooooo/shikigami&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date" width="640" alt="Star history chart">
+  </picture>
+</a>
 
 ## License
 

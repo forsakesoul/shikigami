@@ -18,6 +18,8 @@ import (
 // Mac is the phone's side: the one Mac it is paired with.
 type Mac struct {
 	Store Store
+	// isMac: this is no phone but another Mac.
+	isMac bool
 
 	// dial is replaced in tests.
 	dial func(ctx context.Context, address, node string) (net.Conn, error)
@@ -215,18 +217,26 @@ func (m *Mac) Dial(ctx context.Context) (io.ReadWriteCloser, error) {
 	if k.Address == "" {
 		return nil, ErrUnpaired
 	}
-	c, in, v, err := m.greet(ctx, k, "")
+	w, _, err := m.connect(ctx, k)
 	if err != nil {
 		return nil, err
 	}
-	if !v.Paired {
-		_ = c.Close()
-		return nil, ErrUnpaired
-	}
-	_ = c.SetDeadline(time.Time{})
-	w := &wire{Conn: c, in: in, end: make(chan struct{})}
 	go w.beat()
 	return w, nil
+}
+
+// connect gets as far as the service, and says what the Mac is called now.
+func (m *Mac) connect(ctx context.Context, k known) (*wire, string, error) {
+	c, in, v, err := m.greet(ctx, k, "")
+	if err != nil {
+		return nil, "", err
+	}
+	if !v.Paired {
+		_ = c.Close()
+		return nil, "", ErrUnpaired
+	}
+	_ = c.SetDeadline(time.Time{})
+	return &wire{Conn: c, in: in, end: make(chan struct{})}, nameOf(v.Name), nil
 }
 
 func (m *Mac) greet(ctx context.Context, k known, name string) (net.Conn, *bufio.Scanner, verdict, error) {
@@ -242,7 +252,7 @@ func (m *Mac) greet(ctx context.Context, k known, name string) (net.Conn, *bufio
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
 	_ = c.SetDeadline(time.Now().Add(patience))
-	b, _ := json.Marshal(greeting{Phone: version, Name: name})
+	b, _ := json.Marshal(greeting{Phone: version, Name: name, Mac: m.isMac})
 	if _, err := c.Write(append(b, '\n')); err != nil {
 		return fail(err)
 	}

@@ -126,7 +126,9 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next": "settings: When no rule says which session a Lark message is for, the AI says which one works on it. In Settings you can let it hand the message over" + "\n" +
+		"next": "settings: Connect your other Macs and switch between them at the top left. Both sides have to agree once" + "\n" +
+			"home: Put another Mac on call in one step. It goes on with the same chats and the messages without an answer" + "\n" +
+			"settings: When no rule says which session a Lark message is for, the AI says which one works on it. In Settings you can let it hand the message over" + "\n" +
 			"sessions: Open a session from a request or from its chat in any terminal it runs in, not only Rex",
 		"0.30.1": "people: Who does what is worked out from any chat app, not only Lark. Change or confirm it on the card of a person" + "\n" +
 			"sessions: A covered chat can have a session before anybody writes there",
@@ -175,7 +177,9 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next": "settings: 飞书消息规则定不了归谁时，AI 会提示是哪个会话在做的事。想让它直接送过去，在设置里选" + "\n" +
+		"next": "settings: 连接你的另一台 Mac，在窗口左上角来回切换。两边各同意一次就行" + "\n" +
+			"home: 换一台 Mac 值班，一步就行。接管的对话和还没回的消息会一起交过去" + "\n" +
+			"settings: 飞书消息规则定不了归谁时，AI 会提示是哪个会话在做的事。想让它直接送过去，在设置里选" + "\n" +
 			"sessions: 从「等你决定」或聊天那一行打开会话，会话开在「终端」、iTerm、Ghostty 或 Orca 里也能跳过去，不用装 Rex",
 		"0.30.1": "people: 谁负责什么，从哪个聊天软件都能整理，不再只认飞书。在人脉卡片上可以改和确认" + "\n" +
 			"sessions: 接管的聊天还没人说话，也能先开会话",
@@ -224,7 +228,9 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next": "settings: Lark のメッセージの担当がルールで決まらないとき、AI がどのセッションの件か知らせます。設定で自動で渡すこともできます" + "\n" +
+		"next": "settings: 別の Mac をつなぎ、ウインドウの左上で切り替えられます。両方で一度ずつ同意します" + "\n" +
+			"home: 当番の Mac を 1 回の操作で切り替えられます。対応中のチャットと未返信のメッセージも引き継ぎます" + "\n" +
+			"settings: Lark のメッセージの担当がルールで決まらないとき、AI がどのセッションの件か知らせます。設定で自動で渡すこともできます" + "\n" +
 			"sessions: 確認の依頼やチャットの行からセッションへ、Rex 以外のターミナルでも移動できます",
 		"0.30.1": "people: 誰が何の担当かを、Lark だけでなくどのチャットアプリからもまとめます。人のカードで直す、確認することもできます" + "\n" +
 			"sessions: 任せたチャットは、まだ誰も書いていなくてもセッションを作れます",
@@ -273,7 +279,9 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next": "settings: Si ninguna regla dice de qué sesión es un mensaje de Lark, la IA indica cuál trabaja en eso. En Ajustes puedes hacer que se lo entregue" + "\n" +
+		"next": "settings: Conecta tus otros Mac y cambia entre ellos arriba a la izquierda. Hay que aceptar una vez en cada uno" + "\n" +
+			"home: Pasa la guardia a otro Mac en un paso. Sigue con los mismos chats y los mensajes sin respuesta" + "\n" +
+			"settings: Si ninguna regla dice de qué sesión es un mensaje de Lark, la IA indica cuál trabaja en eso. En Ajustes puedes hacer que se lo entregue" + "\n" +
 			"sessions: Desde una petición o su chat se abre la sesión en la terminal en la que esté, no solo en Rex",
 		"0.30.1": "people: Quién hace qué se deduce de cualquier app de chat, no solo de Lark. Se cambia o confirma en la ficha de cada persona" + "\n" +
 			"sessions: Un chat encargado puede tener sesión antes de que nadie escriba",

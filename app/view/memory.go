@@ -36,7 +36,7 @@ func (m *Model) rememberer() desk.Rememberer {
 }
 
 func (m *Model) remembers() bool {
-	return !onPhone && m.snap.Get().Memory != nil && m.rememberer() != nil
+	return !m.afar() && m.snap.Get().Memory != nil && m.rememberer() != nil
 }
 
 // recalled changes what shows, on the main thread.

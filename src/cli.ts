@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
-import { detectLang, type Locale } from "./i18n.ts";
+import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { platformCommand, pluginConsent } from "./platforms/index.ts";
+import { chatPlatform, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -127,13 +127,18 @@ async function main() {
       )
     )
       throw Error(text[detectLang()].user);
-    await run(
+    const goes = () => run(
       {
         positional: positionals,
         flags: new Map(Object.entries(values)) as Map<string, string | true>,
       },
       detectLang(),
     );
+    // A session reads or writes there: why that failed, if nothing can be read just now. 4: it was not to go out.
+    const touches = ["send", "reply", "read", "take"].includes(args[0] ?? "") || (args[0] === "oncall" && args.includes("say"));
+    const why = async () => { const hint = touches && isChatApp(cmd) ? (await import("./outage.ts")).outageHint(process.env, chatPlatform(cmd), APPS[cmd][detectLang()]) : undefined; if (hint) console.error("shikigami " + cmd + ": " + hint); };
+    try { await goes(); } catch (error) { await why(); throw error; }
+    if (process.exitCode && process.exitCode !== 4) await why();
     if (!process.exitCode) bringApp([cmd!, ...args]);
     return;
   }
