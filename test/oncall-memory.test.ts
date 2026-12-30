@@ -7,6 +7,7 @@ import { dailyPath, Ledger, type Matter } from "../src/daily.ts";
 import { mark, rootOf } from "../src/daily-ends.ts";
 import { Matters, type Hit } from "../src/matters.ts";
 import { answer, folk, memoryPage, noteReader, recall, sourcesOf } from "../src/platforms/oncall-memory.ts";
+import { note } from "../src/dates.ts";
 import { know } from "../src/platforms/lark/know.ts";
 import { AppSession } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -123,4 +124,14 @@ test("shikigami recall: lists, finds, shows, and says what it changed, in four l
   // What starts like a command and names no matter is a search.
   expect(run("en", "show", "退款接口")).toBe(0);
   expect(out.join("\n")).toContain("note");
+});
+test("a date from any chat app is linked, without what was said", () => {
+  const now = Date.now(), l = new Ledger(dailyPath(env)), r = l.report("2026-12-28")!;
+  l.put({ ...r, matters: r.matters.map((m) => ({ ...m, from: now, to: now })) });
+  l.close();
+  note(env, { source: "wechat", chat: "wx_gu", where: "顾言", title: "退款超时上线", day: "2099-01-05", from: { who: "顾言", at: now, quote: "五号上，暗号 quokka" } }, now);
+  const one = page.one("a1") as { links: { kind: string }[] };
+  expect(one.links.filter((x) => x.kind === "date")).toMatchObject([{ name: "退款超时上线", why: "agreed" }]);
+  expect(page.find("上线")).toMatchObject({ hits: [{ kind: "date", line: "2099-01-05 · 顾言" }] });
+  expect(JSON.stringify([one, page.find("上线")])).not.toContain("quokka");
 });
