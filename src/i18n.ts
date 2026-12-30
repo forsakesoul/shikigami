@@ -47,6 +47,7 @@ export const TRYOUT: Partial<Record<keyof typeof APPS, Record<Locale, string>>> 
 /** The chat apps that on-call can answer in. One more starts here; the type check then names what else it needs. */
 export type ChatApp = keyof typeof APPS;
 export const CHAT_APPS = Object.keys(APPS) as ChatApp[];
+export const isChatApp = (x: string): x is ChatApp => Object.hasOwn(APPS, x);
 /** The app somebody named; what is not known counts as Lark, as it did when there was nothing else. */
 export const chatApp = (x: unknown): ChatApp => CHAT_APPS.find((a) => a === x) ?? "lark";
 
