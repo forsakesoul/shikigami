@@ -513,3 +513,12 @@ test("the user's own terminal can agree too: `oncall answer` shows the whole req
   expect(await s.run()).toBe(0);
   expect(s.started()).toBe(1);
 });
+
+test("a command that is a link runs under the link's own name, so that a virtual environment is found", async () => {
+  const s = setup(), link = join(s.dir, "tool"), seen = join(s.home, "argv0");
+  symlinkSync("/bin/sh", link);
+  writeFileSync(join(s.dir, "plugin.json"), JSON.stringify({ version: 1, name: "crew", description: "Runs a crew", when: "big jobs", command: [link, "-c", `printf %s "$0" > '${seen}'; echo '{"accepted":true}'`] }));
+  await s.add();
+  expect(await start(s)).toBe(0);
+  expect(readFileSync(seen, "utf8")).toBe(link);
+});

@@ -214,6 +214,9 @@ function launch(plugin: Plugin, env: Env, input: object, timeout: number): Promi
   const passed: Env = {};
   for (const key of PASSED) if (env[key] !== undefined) passed[key] = env[key];
   for (const key of ["SHIKIGAMI_HOME", "OCS_HOME"]) if (passed[key]) passed[key] = resolve(passed[key]!);
+  // Started by the path as written: a linked interpreter finds its virtual environment by that. It must still lead to the checked file.
+  const command = resolve(plugin.dir, plugin.manifest.command[0]!);
+  try { if (realpathSync(command) !== plugin.entry) throw Error(); } catch { return Promise.resolve({ state: "failed" }); }
   return new Promise((done) => {
     const chunks: Buffer[] = [];
     let size = 0, settled = false;
@@ -231,7 +234,7 @@ function launch(plugin: Plugin, env: Env, input: object, timeout: number): Promi
         done({ state: reply.accepted ? "accepted" : "failed", ...(reply.ref ? { ref: clean(reply.ref, 200) } : {}), ...(reply.message ? { message: clean(reply.message, 500) } : {}) });
       } catch { done({ state: "unknown" }); }
     };
-    const child = spawn(plugin.entry, plugin.manifest.command.slice(1), { cwd: plugin.dir, env: passed, stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(command, plugin.manifest.command.slice(1), { cwd: plugin.dir, env: passed, stdio: ["pipe", "pipe", "ignore"] });
     const timer = setTimeout(() => { child.kill("SIGKILL"); finish(null); }, timeout);
     child.on("error", () => finish(null));
     child.stdout!.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_STDOUT) chunks.push(c); });
