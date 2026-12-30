@@ -1,5 +1,15 @@
 # Shikigami for Mac
 
+## 0.29.0
+
+- **Waiting**, the first tab of Chats: who waits for your answer, from all your chat apps. Draft a reply has the AI write one, you change it and send it, and can take it back for 10 seconds. On a phone too.
+- **Off means off.** Switch a chat off and no AI gets in, on-call or session, until you switch it on again. "Keep AI out" in the "…" menu does it for a chat that no AI has touched.
+- **The row of a chat says which session has it**, and opens it. A session in Orca opens in its own tab.
+- **People** of WeChat, DingTalk, Slack, Telegram and WhatsApp groups that you handed over appear by themselves. Colleagues you never wrote with are found in the directory, also when you choose chats to cover. A colleague with a linked Discord or Weibo account is no fan any more.
+- Sessions opened from Tools and Mail use the AI you picked in Settings, if it is Claude Code or Codex.
+- WeChat groups are shown by name.
+- Needs shikigami 0.85.2.
+
 ## 0.28.0
 
 - **Memory**, a page of its own. Ask in your own words what was settled, with whom and in which session. The card of a person shows the matters you have with them. Matters come from the daily report.

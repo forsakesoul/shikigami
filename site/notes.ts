@@ -4,6 +4,10 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Who waits for you, in one list": { zh: "谁在等你回，一栏看完", ja: "返信待ちを 1 つの一覧に", es: "Quién espera tu respuesta, en una lista", ko: "답장을 기다리는 사람을 한 목록에서" },
+  "Off means off": { zh: "关掉就是关掉", ja: "オフは本当にオフ", es: "Apagado es apagado", ko: "끄면 정말 꺼집니다" },
+  "WeChat groups": { zh: "微信群", ja: "WeChat グループ", es: "Grupos de WeChat", ko: "WeChat 그룹" },
+  "Smaller changes": { zh: "其他变化", ja: "そのほか", es: "Además", ko: "그 밖의 변경" },
   "To-dos from your mail": { zh: "邮件变待办", ja: "メールからやることへ", es: "Pendientes desde el correo", ko: "메일에서 할 일로" },
   "A front desk for your group (beta)": { zh: "群前台（试用）", ja: "グループの受付（ベータ）", es: "Una recepción para tu grupo (beta)", ko: "그룹 안내 데스크 (시험판)" },
   "Fewer questions for you": { zh: "少来问你", ja: "あなたへの質問を減らす", es: "Menos preguntas para ti", ko: "나에게 덜 묻기" },
@@ -22,6 +26,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Who waits for you, in one list": {
+    ko: "Chats 페이지의 첫 번째 탭이 새로운 Waiting입니다. Mac과 휴대폰 모두에서 볼 수 있습니다. 상대가 마지막으로 말한 개인 대화와, 그룹에서 나를 언급하거나 나에게 답한 메시지를 모든 채팅 앱에서 모아 보여 줍니다. 상사나 고객으로 표시한 사람이 먼저, 그다음은 오래 기다린 순서입니다. 어느 앱에서든 답하면 목록에서 사라집니다. Draft a reply를 누르면 AI가 그 대화를 읽고 답장을 씁니다. 고친 뒤 Send를 누르면 10초 뒤 원래 앱에서 나갑니다. 그 전에는 취소할 수 있고, 앱을 닫으면 보내지 않습니다. 내가 정해야 하는 일은 지어내지 않고 무엇이 부족한지 알려 줍니다. 상대가 다시 썼거나 세션이 답하는 중이면 보내지 않고 글은 남겨 둡니다. 목록에는 AI를 쓰지 않으며, 맡기지 않은 대화는 Draft a reply를 눌렀을 때만 AI가 읽습니다. 메시지 내용은 이 컴퓨터에 7일만 보관합니다. 목록과 초안 3건은 실제 대화로 시험했지만, 보내기는 만든 데이터로만 시험했습니다. 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Off means off": {
+    ko: "대화를 끄면 다시 켤 때까지 당번도 세션도, 어떤 AI도 들어갈 수 없습니다. 여섯 가지 채팅 앱 모두 같습니다. 들어가려는 세션에는 사용자가 껐다고 알려 줍니다. 아직 AI가 손대지 않은 대화는 '…' 메뉴의 Keep AI out으로 막습니다. 대화 하나만 일시 정지하던 기능은 이것으로 바뀌었습니다. 전에 직접 끈 대화는 그대로 꺼져 있습니다.",
+  },
+  "WeChat groups": {
+    ko: "WeChat 그룹마다 한 시간에 보낼 수 있는 메시지 수를 정할 수 있습니다. 기본은 10건이고 1~60건까지이며, 내 터미널에서 `shikigami wechat oncall limit <그룹> <건수>`를 실행합니다. 나가지 않은 메시지는 세지 않고, 나갔는지 확실하지 않은 것은 셉니다. 세션은 한 번에 한 사람의 한 가지 일에만 답하고, 언급과 질문을 먼저 봅니다. 맡긴 그룹에서 이야기한 사람은 People 페이지에 자동으로 나타납니다. 그룹마다 많이 이야기한 순서로 최대 12명입니다. DingTalk, Slack, Telegram, WhatsApp도 같고, 이 컴퓨터에서 세기만 하며 AI는 쓰지 않습니다. 뺀 사람은 다시 나타나지 않습니다. 그룹은 번호가 아니라 이름으로 표시됩니다.",
+  },
+  "Smaller changes": {
+    ko: "사람이나 그룹별로 정한 AI 표시가 이제 WeChat, Slack, Telegram, DingTalk에서 세션이 보내는 모든 메시지에 붙습니다. 전에는 첫 메시지에서 빠질 수 있었습니다. 허락한 답장이 잘못 거부되던 문제를 고쳤습니다(`oncall say … --agreed`, #437). 대화 줄에 어느 세션이 맡고 있는지 나오고, 누르면 그 세션으로 갑니다. Mac의 Orca에서 실행 중이면 해당 탭이 열립니다. 연락한 적 없는 동료도 People 페이지와 맡길 대화를 고를 때 찾을 수 있습니다. Discord나 Weibo 계정을 연결한 동료는 더 이상 팬으로 세지 않습니다. 메시지에 휴가 중인 사람이 나오면 깨어난 세션에 알려 줍니다. Tools와 Mail에서 여는 세션은 설정에서 고른 Claude Code나 Codex를 씁니다(#442). `shikigami wechat watch <id>`는 내가 보내지 않은 메시지에도 쓸 수 있습니다(#428). Windows에서 당번을 지우거나 다시 설치할 때 가끔 실패하던 문제를 고쳤습니다.",
+  },
   "To-dos from your mail": {
     ko: "새 To-dos 페이지에 메일에서 내가 해야 할 일이 모입니다. 켜기 전에는 동작하지 않습니다. 30분마다 최근 일주일의 새 메일을 보고 답장이나 처리가 필요한 것을 하루 최대 10건까지 적어 둡니다. 단체 메일과 이미 답한 메일은 빼고, 답장하면 그것만 기다리던 항목은 완료됩니다. 연락한 적 없는 사람이 돈, 클릭, 정보를 요구하면 주의 표시와 함께 목록에만 보여 주며 링크는 누를 수 없습니다. Tools 페이지에서 [reminders-use](https://github.com/leeguooooo/reminders-use)를 설치하면 Apple 미리 알림의 전용 목록에도 들어가고, iCloud를 쓰면 휴대폰에서 완료해도 반영됩니다. 제목과 보낸 사람은 이 컴퓨터에만 저장되고, 메일을 읽는 AI는 도구를 쓸 수 없습니다. mail-use가 필요합니다. 실제 메일함에서 매일 쓰는 것과 iCloud 동기화 속도는 아직 시험하지 못했습니다.",
   },
