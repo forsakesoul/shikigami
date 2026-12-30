@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.86.0": {
+    en: "The AI mark decides how you write: marked, others can tell you from the user; unmarked, write as the user. Claim nothing you do not know to be true",
+    zh: "AI 标记决定话怎么说：带标记，要让对方分得清你和用户；不带标记，就用用户本人的口气。不确定做过、看过、答应过的事，别说有",
+    ja: "AI の印で書き方が決まります。印ありは、あなたとユーザーを区別できるように。印なしは、ユーザー本人として書きます。確かでないことを、したと書かないこと",
+    es: "La marca de IA decide cómo escribes: con marca, que te distingan del usuario; sin ella, escribe como el usuario. No afirmes nada que no sepas cierto",
+  },
   "0.85.2": {
     en: "A chat the user switched off is shut to every AI: tell them, do not go around it. In a WeChat group answer one person about one thing at a time",
     zh: "用户关掉的聊天，AI 都不能进：命令这样提示时告诉用户，别换办法绕过去。微信群里一条只回一个人的一件事",
