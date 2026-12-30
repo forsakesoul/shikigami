@@ -190,7 +190,7 @@ func (m *Model) finder(scope func() int) {
 	// Only Lark says that there is no chat yet.
 	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
 	never := func() []desk.Found {
-		if scope.Get() == 2 {
+		if scope() == 2 {
 			return nil
 		}
 		return slices.DeleteFunc(slices.Clone(seen.Get().found), func(p desk.Found) bool { return !p.Never })
