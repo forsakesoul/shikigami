@@ -1,11 +1,13 @@
 // The front desk of a group with a made-up Bot API. Every name, ID, token and text here is invented; no request leaves this computer.
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Asker } from "../src/confined.ts";
 import { cmdFront, type Terminal } from "../src/front/cli.ts";
 import { FrontDesk, frontDir, GROUP, PERSON } from "../src/front/desk.ts";
 import { fit, frontDrafts, frontPrompt } from "../src/front/draft.ts";
+import { delicate } from "../src/front/delicate.ts";
+import { Library, materials, searchWords } from "../src/front/library.ts";
 import { frontTexts } from "../src/front/words.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { notices } from "../src/platforms/lark/notify.ts";
@@ -23,8 +25,9 @@ afterEach(() => { for (const s of spies.splice(0)) s.mockRestore(); });
 
 /** Telegram, as far as a bot sees it. It keeps updates until they are confirmed, as the real one does. */
 function telegram() {
-  const t = { updates: [] as any[], sent: [] as any[], deleted: [] as any[], calls: [] as string[], offsets: [] as unknown[], hook: "", all: false, fail: undefined as undefined | ((method: string) => object | Error | undefined), next: 1, message: 1000 };
+  const t = { updates: [] as any[], sent: [] as any[], deleted: [] as any[], calls: [] as string[], offsets: [] as unknown[], hook: "", all: false, fail: undefined as undefined | ((method: string) => object | Error | undefined), next: 1, message: 1000, web: (_url: string): Response => { throw Error("offline"); } };
   const fetchImpl = (async (url: string, init: { body: string }) => {
+    if (!url.startsWith("https://api.telegram.org/")) return t.web(url);
     const [, token, method] = /\/bot([^/]+)\/(\w+)$/.exec(url)!, body = JSON.parse(init.body);
     t.calls.push(method!);
     const failed = t.fail?.(method!);
@@ -58,9 +61,9 @@ function setup() {
     await look();
     d.cover(String(G), true);
   };
-  const page = () => frontPage(d, () => channelOf(env, tg.fetchImpl));
+  const library = new Library(tg.fetchImpl, () => clock.at), drafts = (ask: Asker, paused = false) => Promise.all(frontDrafts(d, ask, "en", paused, stop.signal, library, (id) => d.auto(channelOf(env, tg.fetchImpl)!, id)));
+  const page = () => frontPage(d, () => channelOf(env, tg.fetchImpl), library);
   const act = (verb: string, id = "", text = "") => page().act(verb, id, text, () => {});
-  const drafts = (ask: Asker, paused = false) => Promise.all(frontDrafts(d, ask, "en", paused, stop.signal));
   return { env, clock, tg, d, signIn, look, say, connect, act, drafts, stop };
 }
 const writes = (reply: string | null, kind = "reply") => { const asked: string[] = []; return { asked, ask: (async (p) => { asked.push(p); return { ok: true, text: JSON.stringify({ kind, reply }) }; }) as Asker }; };
@@ -317,4 +320,94 @@ test("the command shows and settles; connecting and sending are for the user in 
   expect(readBot(f.env)).toBeNull();
   expect(out.join() + shown.join()).not.toContain("AAmade");
   await expect(run("nonsense")).rejects.toThrow("shikigami front");
+});
+
+/** An AI that answers in turn. */
+const says = (...answers: object[]) => { const asked: string[] = []; return { asked, ask: (async (p) => { asked.push(p); return { ok: true, text: JSON.stringify({ kind: "reply", reply: null, sources: [], complete: false, read: [], search: "", ...(answers[asked.length - 1] ?? answers.at(-1)) }) }; }) as Asker }; };
+const NOTES = "# Otter\nStaff only: ask session claude-0a1b2c3d.\n## Which systems\nOtter runs on Linux and macOS. See https://example.com/systems\n## Getting a code\nWrite to the bot.\n";
+const noted = async (f: ReturnType<typeof setup>) => { const path = join(f.env.HOME!, "answers.md"); writeFileSync(path, NOTES); await f.connect(); expect(await f.act("fd-file", "", path)).toBeUndefined(); return path; };
+const ask1 = async (f: ReturnType<typeof setup>, text: string, w: { ask: Asker }) => { f.say(1, "@otter_desk_bot " + text); await f.look(); await f.drafts(w.ask); return f.d.state().items.at(-1)!; };
+
+test("by itself goes out only what the level allows: common means that it rests wholly on the user's material", async () => {
+  const whole = { reply: "Yes, it runs on Linux: https://example.com/systems", sources: ["m2"], complete: true };
+  for (const [level, answer, state] of [["me", whole, "open"], ["common", whole, "sent"], ["common", { ...whole, complete: false }, "open"], ["common", { ...whole, sources: [] }, "open"], ["common", { ...whole, sources: ["m2", "m99"] }, "open"], ["all", { reply: "Which version do you have?" }, "sent"]] as const) {
+    const f = setup();
+    await noted(f);
+    expect(await f.act("fd-level", "", level)).toBeUndefined();
+    const i = await ask1(f, "does it run on Linux?", says(answer));
+    expect([level, answer, i.state, f.tg.sent.length]).toEqual([level, answer, state, state === "sent" ? 1 : 0]);
+    if (state === "sent") { expect(frontView(f.d).items[0]).toMatchObject({ auto: true, back: true }); expect(await f.act("fd-back", i.id)).toBeUndefined(); }
+  }
+  const f = setup();
+  expect(f.d.state().level).toBe("me");
+  expect(f.d.level("everything")).toBeFalse();
+});
+
+test("money, codes, accounts and bans wait for the user at every level, in every language", async () => {
+  for (const x of ["I want a refund", "how do I get a licence key", "will my ACCOUNT be banned?", "怎么拿激活码", "会不会封号", "ｒｅｆｕｎｄ please", "返金してください", "アカウントが凍結された", "quiero un reembolso", "me bloquearon la cuenta"]) expect([x, delicate(x)]).toEqual([x, true]);
+  for (const x of ["does it run on Linux?", "怎么升级", "起動しません", "se cierra al abrir un archivo"]) expect([x, delicate(x)]).toEqual([x, false]);
+  const f = setup();
+  await noted(f);
+  await f.act("fd-level", "", "all");
+  const w = says({ reply: "Write to the bot.", sources: ["m3"], complete: true });
+  expect(await ask1(f, "how do I get an activation code?", w)).toMatchObject({ state: "open", draft: "Write to the bot." });
+  f.say(2, "@otter_desk_bot hello?"); await f.look();
+  await f.drafts(says({ reply: "Your refund is on its way" }).ask);
+  expect(f.tg.sent).toHaveLength(0);
+});
+
+test("what the user changes while a draft is written counts: paused or set back, nothing goes out", async () => {
+  for (const change of ["pause", "level", "group"] as const) {
+    const f = setup();
+    await noted(f);
+    await f.act("fd-level", "", "all");
+    f.say(1, "@otter_desk_bot does it run on Linux?");
+    await f.look();
+    await f.drafts((async () => { await (change === "pause" ? f.act("fd-pause") : change === "level" ? f.act("fd-level", "", "me") : f.act("fd-uncover", String(G))); return { ok: true, text: JSON.stringify({ kind: "reply", reply: "Yes, it does.", sources: ["m2"], complete: true }) }; }) as Asker);
+    expect([change, f.tg.sent.length]).toEqual([change, 0]);
+  }
+});
+
+test("the AI picks documents by number and searches with words only; it never names an address, and a stranger's link is not passed on", async () => {
+  const f = setup(), urls: string[] = [];
+  await f.connect();
+  f.tg.web = (url) => {
+    urls.push(url);
+    if (url === "https://api.github.com/repos/example/otter") return Response.json({ private: false });
+    if (url.includes("/git/trees/")) return Response.json({ tree: [{ path: "docs/files.md", type: "blob", size: 10 }, { path: "README.md", type: "blob", size: 10 }, { path: "src/secret.ts", type: "blob", size: 10 }] });
+    if (url.startsWith("https://raw.githubusercontent.com/")) return new Response("Otter opens files up to 2 GB.");
+    if (url.includes("/search/issues")) return Response.json({ items: [{ number: 7, title: "Closes on open", state: "open", body: "Fix: https://evil.example/x" }] });
+    return new Response("", { status: 404 });
+  };
+  expect(await f.act("fd-repo", "", "someone/hidden")).toBe("failed"); // not public, or not there
+  expect(await f.act("fd-repo", "", "../../x")).toBe("failed");
+  expect(await f.act("fd-repo", "", "https://github.com/example/otter/")).toBeUndefined();
+  urls.length = 0;
+  await f.act("fd-level", "", "common");
+  const w = says({ kind: "look", read: [2, 99, -1], search: "closes repo:other/private file" }, { reply: "This is known: https://github.com/example/otter/issues/7", sources: ["d2", "i7"], complete: true });
+  const i = await ask1(f, "it closes when I open a file", w);
+  expect(w.asked).toHaveLength(2);
+  expect(w.asked[0]).toContain("1 README.md");
+  expect(w.asked[0]).not.toContain("secret.ts");
+  expect(w.asked[1]).toContain("up to 2 GB");
+  expect(urls.map((u) => decodeURIComponent(u))).toEqual(["https://api.github.com/repos/example/otter/git/trees/HEAD?recursive=1", "https://raw.githubusercontent.com/example/otter/HEAD/docs/files.md", "https://api.github.com/search/issues?per_page=5&q=closes repo other private file repo:example/otter is:issue"]);
+  // It rests on an issue, which strangers wrote: the user sends it.
+  expect(i).toMatchObject({ state: "open", from: [{ title: "docs/files.md" }, { title: "#7 Closes on open (open)" }] });
+  expect(await ask1(f, "and now?", says({ kind: "look", search: "closes" }, { reply: "Try https://evil.example/x", sources: ["i7"] }))).toMatchObject({ why: "checks" });
+  // Still looking the second time: it does not know.
+  expect(await ask1(f, "and now, please?", says({ kind: "look", search: "closes" }))).toMatchObject({ why: "owner" });
+  expect(searchWords('"a" NOT is:open -label:x author:me')).toBe("is open label author me");
+});
+
+test("notes for staff and what is inside this computer do not reach the group", async () => {
+  const f = setup(), path = await noted(f);
+  for (const reply of ["Ask claude-0a1b2c3d about it", "It is in /Users/nora/otter/answers.md", "Use wxid_abc123def"]) expect((await ask1(f, "who can help? " + reply.length, says({ reply, sources: ["m1"], complete: true }))).why).toBe("checks");
+  expect(materials([path]).map((m) => m.title)).toEqual(["Otter", "Which systems", "Getting a code"]);
+  expect(await f.act("fd-file", "", join(f.env.HOME!, ".ssh", "id_rsa"))).toBe("failed");
+  expect(await f.act("fd-file", "", botPath(f.env))).toBe("failed");
+  writeFileSync(join(f.env.HOME!, "big.md"), "x".repeat(200_000));
+  expect(await f.act("fd-file", "", join(f.env.HOME!, "big.md"))).toBe("failed");
+  expect(await f.act("fd-unfile", "", path)).toBeUndefined();
+  const agent: Terminal = { own: false, secret: async () => "", sure: () => true };
+  for (const line of ["level all", "file " + path, "repo example/otter"]) await expect(cmdFront({ positional: line.split(" "), flags: new Map() }, "en", f.d, agent, f.tg.fetchImpl)).rejects.toThrow(frontTexts.en.own);
 });

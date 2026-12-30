@@ -55,6 +55,16 @@ func TestFront(t *testing.T) {
 	if x := b.m.snap.Peek().Front; !x.Groups[1].On || !x.Paused {
 		t.Errorf("group %v, paused %v", x.Groups[1].On, x.Paused)
 	}
+	b.has(w.LevelSub, w.Levels["me"], "answers.md", w.FilesSub, w.RepoSub)
+	old := pickFile
+	pickFile = func(string) string { return "/Users/nora/otter/more.md" }
+	defer func() { pickFile = old }()
+	b.click(w.AddFile)
+	b.has("more.md")
+	b.click(w.Remove + " answers.md")
+	if x := b.m.snap.Peek().Front.Files; len(x) != 1 || x[0].Path != "/Users/nora/otter/more.md" {
+		t.Errorf("files %v", x)
+	}
 }
 
 // What the user typed is theirs.
@@ -93,7 +103,7 @@ func TestFrontShots(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
 		b := open(t, demo.Normal, pageFront)
 		b.speak(lang)
-		b.tt.Resize(1080, 1100)
+		b.tt.Resize(1080, 1700)
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()

@@ -19,8 +19,19 @@ type Front struct {
 	// Used are the drafts of today, and Cap is how many there may be.
 	Used, Cap int
 	Caps      []int
-	Groups    []FrontGroup
-	Items     []FrontItem
+	// Level is what goes out without a click: me, common or all.
+	Level string
+	// Files are what the AI answers from, and Repo a public one on GitHub.
+	Files  []FrontFile
+	Repo   string
+	Groups []FrontGroup
+	Items  []FrontItem
+}
+
+// FrontFile is a file of the user's to answer from.
+type FrontFile struct {
+	Path string
+	Gone bool
 }
 
 // FrontGroup is a group that the bot is in.
@@ -43,7 +54,9 @@ type FrontItem struct {
 	Why           string // no draft: quiet, owner, checks, run, send, person, group, day, or a trouble of the AI
 	Said          string // what went out
 	SaidAt        time.Time
-	Back          bool // it can still be taken back
+	Back          bool     // it can still be taken back
+	Basis         []string // what the draft rests on
+	Auto          bool     // it went out without a click
 	Lines         []RelayLine
 }
 
@@ -53,6 +66,10 @@ const (
 	FrontCover   Verb = "fd-cover"
 	FrontUncover Verb = "fd-uncover"
 	FrontCap     Verb = "fd-cap"
+	FrontLevel   Verb = "fd-level"
+	FrontFileAdd Verb = "fd-file"
+	FrontFileOff Verb = "fd-unfile"
+	FrontRepo    Verb = "fd-repo"
 	FrontAgain   Verb = "fd-again"
 	FrontDone    Verb = "fd-done"
 	FrontSend    Verb = "fd-send"

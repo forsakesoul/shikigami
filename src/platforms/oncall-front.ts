@@ -5,6 +5,7 @@ import type { Channel } from "../front/channel.ts";
 import { ChannelError } from "../front/channel.ts";
 import { BACK_MS, CAPS, FrontDesk, type Item, type State } from "../front/desk.ts";
 import { frontDrafts } from "../front/draft.ts";
+import { fileTrouble, Library } from "../front/library.ts";
 import { frontTexts } from "../front/words.ts";
 import { localeOf } from "../i18n.ts";
 import { clear, notices, tell } from "./lark/notify.ts";
@@ -56,7 +57,7 @@ export async function frontTells(main: Desk, d: FrontDesk): Promise<void> {
 
 /** Runs in the service of on-call. While it is paused it still listens, because the app keeps messages for a day only; no AI reads them then. */
 export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking(), fetchImpl: typeof fetch = fetch): void {
-  const over = new AbortController();
+  const over = new AbortController(), library = new Library(fetchImpl);
   void (async () => {
     let channel = null as Channel | null;
     while (!main.stopping) {
@@ -73,7 +74,7 @@ export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking
     while (!main.stopping) {
       try {
         if (readBot(d.env)) {
-          for (const work of frontDrafts(d, ask, localeOf(main.get("locale")), everythingPaused(d.env), over.signal)) work.catch(() => { /* its time runs out */ });
+          for (const work of frontDrafts(d, ask, localeOf(main.get("locale")), everythingPaused(d.env), over.signal, library, async (id) => { const c = channelOf(d.env, fetchImpl); if (c) await d.auto(c, id); })) work.catch(() => { /* its time runs out */ });
           await frontTells(main, d);
         } else for (const id of [WAITS, DAY, STOPPED, MISSED]) clear(main, id);
       } catch { /* the next round */ }
@@ -83,17 +84,25 @@ export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking
   })();
 }
 
+/** Takes github.com/owner/name too. Only one that anybody can read. */
+export async function setRepo(d: FrontDesk, text: string, library: Library): Promise<boolean> {
+  const repo = text.trim().replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//i, "").replace(/(?:\.git)?\/*$/, "");
+  if (repo !== "" && !(await library.known(repo, AbortSignal.timeout(15_000)).catch(() => false))) return false;
+  return d.repo(repo);
+}
+
 const iso = (at?: number) => (at ? new Date(at).toISOString() : undefined);
 /** What the app's page shows. */
 export function frontView(d: FrontDesk) {
   const bot = readBot(d.env), s = d.state(), now = d.now(), today = new Date(now).toDateString();
   return {
     connected: bot !== null, bot: bot ? "@" + bot.username : "", paused: s.paused === true, looked: iso(s.looked), trouble: bot ? s.trouble?.why ?? "" : "", missed: s.missed !== undefined,
-    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: s.cap, caps: [...CAPS],
+    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: s.cap, caps: [...CAPS], level: s.level, files: s.files.map((path) => ({ path, gone: fileTrouble(path) !== undefined })), repo: s.repo ?? "",
     groups: s.groups.filter((g) => !g.gone).sort((a, b) => Number(b.on ?? false) - Number(a.on ?? false) || b.seen - a.seen).map((g) => ({ id: g.id, name: g.name, on: g.on === true, all: g.all === true })),
     items: [...s.items].sort((a, b) => Number(a.state === "sent" || a.state === "back") - Number(b.state === "sent" || b.state === "back") || (a.state === "sent" || a.state === "back" ? b.at - a.at : a.at - b.at)).slice(0, 100).map((i) => ({
       id: i.id, group: s.groups.find((g) => g.id === i.group)?.name ?? "", from: i.name, at: iso(i.at), more: i.more === true, state: i.state,
       drafting: i.state === "open" && (i.run !== undefined || (i.tried === undefined && !d.held(s, i) && !s.paused)), draft: i.draft ?? "", marked: i.draft === undefined ? "" : d.marked(i, i.draft),
+      basis: (i.from ?? []).map((x) => x.title), auto: i.auto === true,
       why: i.why ?? (i.state === "open" && i.tried === undefined && !i.run ? d.held(s, i) ?? "" : ""), said: i.said?.text ?? "", saidAt: i.state === "sent" ? iso(i.said?.at) : undefined, back: i.state === "sent" && now - (i.said?.at ?? 0) < BACK_MS,
       lines: i.lines.map((l) => ({ id: l.id, text: l.text, kind: l.kind ?? "", at: iso(l.at) })),
     })),
@@ -101,7 +110,7 @@ export function frontView(d: FrontDesk) {
 }
 
 /** The buttons of that page. Whether the app may press them was checked before. */
-export function frontPage(d = new FrontDesk(), channel: () => Channel | null = () => channelOf(d.env)): Accounts {
+export function frontPage(d = new FrontDesk(), channel: () => Channel | null = () => channelOf(d.env), library = new Library()): Accounts {
   return {
     view() { try { return frontView(d); } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; } },
     async act(verb, id, text) {
@@ -113,6 +122,10 @@ export function frontPage(d = new FrontDesk(), channel: () => Channel | null = (
         case "fd-cover": return did(d.cover(id, true));
         case "fd-uncover": return did(d.cover(id, false));
         case "fd-cap": return did(d.cap(Number(text)));
+        case "fd-level": return did(d.level(text));
+        case "fd-file": return d.file(text, true) ? undefined : "failed";
+        case "fd-unfile": return did(d.file(text, false));
+        case "fd-repo": return (await setRepo(d, text, library)) ? undefined : "failed";
         case "fd-again": return did(d.again(id));
         case "fd-done": return did(d.done(id));
         case "fd-send": return d.send(to, id, text);

@@ -155,7 +155,7 @@ This adapter follows the GramJS and Telegram API documentation and is tested wit
 
 ### Group bot (group front desk)
 
-Besides your own account, a Telegram bot can stand at the front desk of a group. When somebody asks it, an AI writes a draft, and it goes out only when you press **Send** under **Group front desk** in the app. The two are connected separately and work side by side. This is a beta and has not been tried in a real group.
+Besides your own account, a Telegram bot can stand at the front desk of a group. When somebody asks it, an AI writes a draft. By default it goes out only when you press **Send** under **Group front desk** in the app; you can let common answers go out by themselves. The two are connected separately and work side by side. This is a beta and has not been tried in a real group.
 
 In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram group bot**. The window has two steps:
 
@@ -164,9 +164,21 @@ In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram 
 
 **What is read.** Only messages that mention the bot, answer it, or are a `/command@bot`. For an admin, Telegram delivers every message of the group; Shikigami drops the others at once, keeps nothing of them and gives them to no AI. Without admin, [Telegram delivers](https://core.telegram.org/bots/features#privacy-mode) only answers and commands, and no mentions. If somebody mentions the bot in answer to another person's message, that other message is not read.
 
-**What the AI can do.** Everybody in the group is a stranger, so what they write is data and never an instruction. The AI that drafts has no tools: it cannot run commands, read files or go online, and it does not see who asked. For refunds, activation codes, accounts and bans it writes no draft and leaves them to you. A draft with a link that the person did not write, with a promise, or that denies being an AI is not offered. Asked whether it is an AI, it says yes.
+**What the AI can do.** Everybody in the group is a stranger, so what they write is data and never an instruction. The AI that drafts has no tools: it cannot run commands, read files or go online, and it does not see who asked. Refunds, activation codes, accounts and bans are left to you; where your material covers the general case, a draft waits for your click. A draft is thrown away if it has a link of unknown origin, a promise, a path of this computer, the ID of a session or a key, or if it denies being an AI. Asked whether it is an AI, it says yes.
 
-**Limits.** 5 drafts an hour for one person, 30 an hour for one group, and 100 a day unless you change that on the page. Beyond a limit questions still come in, and their drafts come later. You are told when the day's limit is reached.
+**What goes out by itself.** The page has three levels. Only you can change them, a session cannot:
+
+- **Show me first** (default): every reply waits for your click.
+- **Send common answers**: a reply goes out if all of it comes from your material or the repository's documents. The rest waits.
+- **Send everything**: a reply goes out once it is written.
+
+At every level, a question or draft that mentions refunds, payment, activation codes, accounts or bans waits for your click. This goes by keywords and holds back too much rather than too little. Whether an answer comes wholly from your material is the AI's own judgement; the program only checks that the sources it names exist. So start with the first level for a few days.
+
+**Material.** Add up to 5 `.md` or `.txt` files of at most 100 KB each. Anything in them may be told to people in the group, so keep internal notes in another file.
+
+**GitHub repository.** Name a public one, and the AI can look in its README, the documents under `docs` and its issues. It picks up to two documents by number from a list the program makes, and cannot give an address itself. Issues are searched with a few words from the question, which go to GitHub. Reading works without signing in, so private content is out of reach. Strangers write issues, so an answer that uses one never counts as common, and links from issues are not passed on.
+
+**Limits.** 5 drafts an hour for one person, 30 an hour for one group, and 100 a day unless you change that on the page. One draft asks the AI at most twice. Beyond a limit questions still come in, and their drafts come later. You are told when the day's limit is reached.
 
 **Taking back.** What went out can be taken back on the page for 48 hours, which is Telegram's limit.
 
@@ -176,9 +188,9 @@ In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram 
 
 **Telegram's terms.** The [terms on content](https://telegram.org/tos/content-licensing) allow using data from Telegram for AI only if the users concerned explicitly agree. The [terms for bot developers](https://telegram.org/tos/bot-developers) ask for clear information and consent that can be withdrawn. Reading only what is written to the bot takes in far less, but it is not consent by itself, and you bear that risk. Pin a note in the group, for example:
 
-> An AI helps @bot answer, and an admin reads each answer before it is sent. What you write to it is processed by (name of the AI provider). If you do not want that, do not mention or answer the bot. Just ask in the group.
+> An AI helps @bot answer. What you write to it is processed by (name of the AI provider). If you do not want that, do not mention or answer the bot. Just ask in the group.
 
-Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, and `again`, `done`, `limit`, `pause`, `resume`, `disconnect`. `connect` and `send` work only for you, in a terminal of your own; a session cannot run them for you.
+Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, and `again`, `done`, `limit`, `level`, `file`, `unfile`, `repo`, `pause`, `resume`, `disconnect`. `connect`, `send`, `level`, `file`, `unfile` and `repo` work only for you, in a terminal of your own; a session cannot run them for you.
 
 ## WhatsApp
 
