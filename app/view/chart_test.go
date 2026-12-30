@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 func crowd(often, some, never, life, both int) []desk.Known {
@@ -16,6 +17,9 @@ func crowd(often, some, never, life, both int) []desk.Known {
 			x := desk.Side{Circle: c, Key: id + string(c)}
 			if c == desk.Work && len(out)%6 > 0 {
 				x.App, x.Parts = "lark", []desk.Part{{What: "team", Text: []string{"海棠组", "银杏组", "Payments", "白桦组"}[len(out)*7%4]}}
+			}
+			if c == desk.Life && len(out)%5 > 0 {
+				x.Parts = []desk.Part{{What: "relation", Text: "x", Kind: kinds[len(out)%5]}}
 			}
 			k.Sides = append(k.Sides, x)
 		}
@@ -40,8 +44,8 @@ func crowd(often, some, never, life, both int) []desk.Known {
 func TestPlot(t *testing.T) {
 	name := func(n int) string { return []string{"", "常聊 · 近 30 天 8 天以上", "聊过", "没聊过"}[n] }
 	for _, size := range [][2]float32{{368, 380}, {568, 560}, {640, 420}, {900, 640}, {1300, 900}} {
-		for _, n := range [][5]int{{}, {0, 0, 1, 0, 0}, {3, 1, 2, 2, 1}, {6, 8, 4, 6, 0}, {9, 23, 3, 5, 1}, {12, 60, 60, 16, 2}} {
-			for _, circle := range []desk.Circle{"", desk.Work} {
+		for _, n := range [][5]int{{}, {0, 0, 1, 0, 0}, {3, 1, 2, 2, 1}, {6, 8, 4, 6, 0}, {9, 23, 3, 5, 1}, {12, 60, 60, 16, 2}, {2, 4, 2, 30, 1}} {
+			for _, circle := range []desk.Circle{"", desk.Work, desk.Life} {
 				t.Run(fmt.Sprint(size, n, circle), func(t *testing.T) {
 					var people []desk.Known
 					for _, k := range crowd(n[0], n[1], n[2], n[3], n[4]) {
@@ -49,7 +53,7 @@ func TestPlot(t *testing.T) {
 							people = append(people, k)
 						}
 					}
-					c := plot(people, circle, size[0], size[1], circle != "", false, name)
+					c := plot(people, circle, size[0], size[1], circle != "", false, name, func(k desk.Known) string { return words.For("zh-Hans").Net.Relates[kindOf(k)] })
 					if len(c.spots)+c.left != len(people) {
 						t.Fatal(len(c.spots), c.left, len(people))
 					}
@@ -120,7 +124,7 @@ func TestPlot(t *testing.T) {
 // With 40 people in the usual window everybody can still be recognised, and
 // those the user talks to often are larger.
 func TestPictureSize(t *testing.T) {
-	c := plot(crowded(40), "", 767, 660, false, false, func(int) string { return "常聊 · 近 30 天 8 天以上" })
+	c := plot(crowded(40), "", 767, 660, false, false, func(int) string { return "常聊 · 近 30 天 8 天以上" }, kindOf)
 	if c.left > 0 {
 		t.Errorf("%d have no place", c.left)
 	}
