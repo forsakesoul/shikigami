@@ -43,6 +43,12 @@ test("too little proof, an AI's lines and anything else are left out", () => {
     { who: "p2", what: "about", value: "住院了", proof: [3, 7] }, { who: "p9", what: "call", value: "小九", proof: [1, 5] }, { who: "constructor", what: "call", value: "小九", proof: [1, 5] },
   ])).toEqual([]);
 });
+test("in a group that a session has, no line counts as the user's own", () => {
+  studyGroup(main, reader, CHAT, talk(), [LIN, HE], NOW, true);
+  reply = [{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "tone", value: "casual", proof: [1, 4, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }];
+  groupStudied(main, NOW);
+  expect(apart(main.db).map((x) => x.what)).toEqual(["about", "about"]);
+});
 test("the user's word and what a direct chat taught stay, and nobody comes back who was left out", () => {
   setApart(main, LIN.who, LIN.name, "call", "阿秋", NOW);
   setApart(main, LIN.who, LIN.name, "about", "一起钓鱼", NOW, "read");

@@ -71,5 +71,5 @@ export async function countGroup(main: Desk, desk: Desk, reader: GroupReader, no
   if (!wanted(main) || !held(desk, now).has(chat) || (main.get<number | null>(FORGOT) ?? 0) > from) return; // meanwhile it is not wanted any more
   metBeside(main, keyOf(desk.app, chat), name, found.map((p) => ({ who: keyOf(desk.app, p.id), name: p.name, last: p.last })));
   later(DAY);
-  studyGroup(main, reader, keyOf(desk.app, chat), rows, metIn(main.db).flatMap((m) => found.some((p) => keyOf(desk.app, p.id) === m.who) ? [{ who: m.who, name: m.name }] : []), now);
+  studyGroup(main, reader, keyOf(desk.app, chat), rows, metIn(main.db).flatMap((m) => found.some((p) => keyOf(desk.app, p.id) === m.who) ? [{ who: m.who, name: m.name }] : []), now, desk.wake().watches.some((w) => w.chatWide && w.chat === chat));
 }
