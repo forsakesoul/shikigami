@@ -21,7 +21,7 @@ autoCleanupTempDirs();
 const ME = "wxid_me0001", LIN = "wxid_lin001", GROUP = "123456@chatroom";
 const before = process.env.OCS_HOME, checker = process.env.OCS_STOP_SLOP;
 let busy = 0;
-let calls: string[][], history: object[], account: string, resolved: string | undefined, sendResult: { code: number; stdout: string };
+let calls: string[][], history: object[], account: string, resolved: string | undefined, sendResult: { code: number | null; stdout: string };
 let desk: Desk, wechat: WechatDesk;
 const row = (id: number, text: string, own = false, kind = "text") => ({ server_id: id, server_id_str: String(id), create_time: Math.ceil(Date.now() / 1000), display_text: text, message_kind: kind, sender_wxid: own ? ME : LIN, sender_is_self: own });
 const lines = (view: { text: string }) => view.text.split("\n");
@@ -828,4 +828,55 @@ test("a pending WeChat send holds the last slot and old timestamps expire", asyn
   finish();
   await first;
   expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+});
+
+test("WeChat group quota charges uncertain sends and refunds only definite refusals", async () => {
+  const { come } = await group();
+  await come({ ...row(342, "@我 在吗"), is_mentioned: true });
+  const send = () => say(wechat, GROUP, "在的", true);
+  const count = () => wechat.get<number[]>("sends:" + GROUP)?.length ?? 0;
+  resolved = LIN;
+  await expect(send()).rejects.toThrow("changed");
+  resolved = undefined;
+  for (const stdout of [
+    '{"error":{"code":"invalid_arguments"}}',
+    '{"status":"send_failed","reason":"invalid_send_request","sent":false}',
+    '{"submitted":false,"submission_state":"not_submitted"}',
+  ]) {
+    sendResult = { code: 2, stdout };
+    await expect(send()).rejects.toThrow("Not sent");
+  }
+  expect(count()).toBe(0);
+  const uncertain = [
+    { code: null, stdout: "" }, // timeout or signal
+    { code: 1, stdout: '{"submitted":false}' },
+    { code: 137, stdout: "" },
+    { code: 2, stdout: "bad JSON wechat_in_foreground" },
+    { code: 3, stdout: '{"submission_state":"unknown","reason":"wechat_in_foreground"}' },
+    { code: 2, stdout: '{"request_id":"other","reason":"wechat_in_foreground"}' },
+  ];
+  for (const result of uncertain) {
+    const before = count();
+    sendResult = result;
+    await expect(send()).rejects.toThrow("Unconfirmed send");
+    expect(count()).toBe(before + 1);
+  }
+  sendResult = { code: 3, stdout: '{"submitted":true}' };
+  await send();
+  expect(count()).toBe(uncertain.length + 1);
+});
+
+test("an interrupted WeChat sender holds quota until its original hour expires", async () => {
+  const { withGroupLimit } = await import("../src/platforms/lark/wechat-limit.ts");
+  wechat.set("send-limit:" + GROUP, 1);
+  const at = Date.now();
+  wechat.set("sending-group:" + GROUP, { interrupted: at });
+  const attempt = () => withGroupLimit(wechat, GROUP, async () => { throw Error("timeout"); });
+  await expect(attempt()).rejects.toThrow("Try again at");
+  try {
+    setSystemTime(at + 3600000);
+    await expect(attempt()).rejects.toThrow("timeout");
+    expect(wechat.get("sending-group:" + GROUP)).toEqual({});
+    expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+  } finally { setSystemTime(); }
 });
