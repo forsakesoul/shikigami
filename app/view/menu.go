@@ -87,11 +87,13 @@ type Help struct {
 	Label string
 	Icon  *ui.SVG
 	Do    func()
+	// Here: it shows in the window, and not on the web.
+	Here bool
 }
 
 const repo = "https://github.com/leeguooooo/shikigami"
 
-// Helps is where somebody finds out more, on the web.
+// Helps is where somebody finds out more.
 func (m *Model) Helps() []Help {
 	t := m.T
 	web := func(at string) func() {
@@ -106,10 +108,10 @@ func (m *Model) Helps() []Help {
 		how = repo + "/blob/main/docs/oncall.zh-CN.md"
 	}
 	return []Help{
-		{t.Menu.Guide, icons.BookOpen, web(how)},
-		{t.Menu.News, icons.Sparkles, web(repo + "/releases")},
-		{t.Menu.Report, icons.MessageCircle, web(repo + "/issues/new")},
-		{t.Privacy, icons.ShieldCheck, func() { m.website("privacy/") }},
+		{t.Menu.Guide, icons.BookOpen, web(how), false},
+		{t.Menu.News, icons.Sparkles, func() { m.whatsNew.Set(true) }, true},
+		{t.Menu.Report, icons.MessageCircle, web(repo + "/issues/new"), false},
+		{t.Privacy, icons.ShieldCheck, func() { m.website("privacy/") }, false},
 	}
 }
 
@@ -301,8 +303,11 @@ func (m *Model) Glance() Glance {
 		ids = append(ids, p.ID)
 	}
 	g.Pages = strings.Join(ids, " ")
-	if u := m.Updates.Get(); u.Ready || !u.Auto || u.Later {
-		g.Newer, g.Installed = u.Found, u.Ready
+	switch u := m.Updates.Get(); u.says() {
+	case "ready":
+		g.Newer, g.Installed = u.Found, true
+	case "found":
+		g.Newer = u.Found
 	}
 	return g
 }
