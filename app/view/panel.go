@@ -53,6 +53,7 @@ func (m *Model) panel(open func(), quit func()) {
 			ui.Spacer()
 			// The system's menu: one drawn here would not fit the panel.
 			iconButton(icons.Globe, t.Tongue(), func() {}).Menu(m.tongueMenu)
+			iconButton(icons.Settings, t.Settings, func() { m.Go(pageSettings); open() })
 			button(t.Quit, nil, bare, quit)
 		})
 	})
@@ -70,8 +71,8 @@ func (m *Model) panelBody(open func()) {
 	ui.Box().Style(s.Padding(0, 16, 16, 16), s.NoShrink(true)).Children(func() {
 		ui.DynamicOn(func() string {
 			x := m.snap.Get()
-			if x.Fault != desk.NoFault {
-				return string(x.Fault)
+			if bad := m.trouble(); bad != nil {
+				return "broken"
 			}
 			if x.Paused {
 				return "paused"
@@ -85,7 +86,7 @@ func (m *Model) panelBody(open func()) {
 			case "paused":
 				b = button(t.ResumeAll, icons.Play, primary, m.Toggle)
 			default:
-				b = button(t.FaultFix[desk.Fault(k)], nil, primary, func() { m.Do(desk.Action{Do: desk.Retry}) })
+				b = m.mends(open)
 			}
 			b.Style(s.Width(s.Fill), s.Height(34)).Disabled(m.locked)
 		})

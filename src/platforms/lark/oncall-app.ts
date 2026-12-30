@@ -151,8 +151,8 @@ const KNOWN: readonly string[] = ["lark", "wechat", "dingtalk"];
 export interface Helping {
   /** Shows the app that on-call works with; false where there is none. */
   show(app: string, chat?: string): Promise<boolean>;
-  /** What Terminal has to run, where something has to be installed or set up. */
-  setup(app: string, l: Locale): string | undefined;
+  /** What Terminal has to run, where something has to be installed or set up, or signed in to again. */
+  setup(app: string, l: Locale, state?: string): string | undefined;
 }
 
 export interface Deps {
@@ -282,7 +282,7 @@ export class AppSession {
     const state = this.apps().find((a) => a.app === app)?.state, help = this.deps.help;
     if (!help || state === "ready") return;
     if (state !== "signin" || !(await help.show(app))) {
-      const script = help.setup(app, this.locale ?? detectLang());
+      const script = help.setup(app, this.locale ?? detectLang(), state);
       if (script === undefined) return;
       if ((await this.inTerminal(app + "-setup.command", script)) === null) throw new Refused("failed");
     }

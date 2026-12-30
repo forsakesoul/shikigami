@@ -5,6 +5,7 @@ import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { ownRound, type WithOwn } from "./own-chat.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
+import { dwsPath } from "./dingtalk/dws.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
 import { telegramAccount } from "./telegram/gramjs.ts";
@@ -61,8 +62,12 @@ export const helping = (main: Desk) => ({
     const all = main.others.filter((d): d is WechatDesk => d instanceof WechatDesk && d.app === app);
     return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? all[0])?.api.open(true)) ?? false;
   },
-  /** What Terminal has to run to install it and set it up. */
-  setup: (app: string, l: Locale): string | undefined => (app === "wechat" ? wechatSetup(l, process.env.PATH ?? "/usr/bin:/bin") : undefined),
+  /** What Terminal has to run to install it and set it up, or to sign in again. */
+  setup(app: string, l: Locale, state?: string): string | undefined {
+    if (app === "wechat") return wechatSetup(l, process.env.PATH ?? "/usr/bin:/bin");
+    const dws = app === "dingtalk" && state === "signin" ? dwsPath() : null;
+    return dws === null ? undefined : "#!/bin/sh\nexec '" + dws.replaceAll("'", "'\\''") + "' auth login\n";
+  },
 });
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
 async function larkStanding(main: Desk): Promise<Standing> {
