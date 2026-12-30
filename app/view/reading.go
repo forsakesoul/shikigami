@@ -88,7 +88,7 @@ func (w *webbing) readWhat(menu *ui.Menu) {
 		n := len(w.studied(a))
 		menu.Item(dotted(t.Apps[string(a)], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)
 	}
-	if x.Douyin != nil {
+	if len(w.site().Accounts) > 0 {
 		menu.Item(t.FansFrom).Checked(true).OnClick(w.toLearning)
 	}
 	menu.Item(dotted(t.Apps["mail"], t.NotRead)).Disabled(true)

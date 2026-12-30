@@ -197,8 +197,16 @@ func TestDouyinToday(t *testing.T) {
 func TestDouyinHidden(t *testing.T) {
 	shown := func(b *bench) bool { return strings.Contains(strings.Join(b.tt.Texts(), " "), b.m.T.Douyin.Name) }
 	b := open(t, demo.Empty, pageHome)
-	b.has(b.m.T.Douyin.Name) // offered on the overview to those who read Chinese
+	if shown(b) {
+		t.Error("on the overview of somebody without an account")
+	}
+	b.m.Go(pageSettings)
+	b.settle()
+	b.click(b.m.T.Douyin.See + " " + b.m.T.Douyin.Name) // offered there to those who read Chinese
+	b.has(b.m.T.Douyin.None)
 	b.speak("en")
+	b.m.Go(pageSettings)
+	b.settle()
 	if shown(b) {
 		t.Error("a page for nobody")
 	}

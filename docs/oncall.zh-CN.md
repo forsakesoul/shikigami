@@ -466,21 +466,6 @@ shikigami oncall board done 0b1e
 - 会话写的那些由会话划掉，你也可以在 App 里点 ✓。在等某个人、又写了 `--chat` 的，只要有会话还在等那个聊天的回复，对方一回就标「对方已经回了」。
 - 只存在这台 Mac 上，写进去之前会去掉像密钥的内容。最多 200 件。
 
-**按原消息追踪。** 把 0b1e 换成添加时返回的编号。每次只上报一个有证据的结果。式神不会替你查询 GitHub 或发送消息。App 只显示上报的进度，没上报的显示未知。同一群里有人发言不会把这条消息标成已回复。
-
-```sh
-shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
-shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
-shikigami oncall board set 0b1e --event ci:passed
-shikigami oncall board trace om_demo
-shikigami oncall board trace demo/app#2 --json
-shikigami oncall board trace --filter unreplied
-```
-
-`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
-
-按事项编号、原消息、曾经负责的会话、Issue 或 PR 查找时也包括保留的已完成事项。每项最多保留 64 条记录。交接后，新会话的投递和本轮状态重新算。筛选只看未划掉的事项，`approval` 表示在等你，`delivery` 表示投递失败或待确认，`unreplied` 表示本轮已结束但还没有回复成功的记录。
-
 **被拦下的会话。** Claude Code 的权限检查有时不让会话做某一步，要你在它的标签里亲口说一句。这种会话会列在总览的「等你决定」最前面，写明它想做什么，点「跳过去」就到那个标签。式神不替你答，也绕不过这个检查。
 
 ## 通知
@@ -811,6 +796,7 @@ Claude Code 在没见过的目录里会先问要不要信任，你不在时会�
 - 最多同时起草三条，每个会话一小时内最多发十条。
 - 文字和富文本都会读，模型可以选择不回。图片、文件和语音读不了：私聊会发飞书提醒你去看，群里只记一条，之后的消息照常处理。
 - 草稿没通过检查、不确定有没有发出去等情况，会暂停这个会话，等你处理。值班标签的「待确认」里写着原因。
+- AI 额度用完时，会话也停在「待确认」，提醒你一次。同一条消息每十分钟再试，新消息来了马上试，额度恢复后自动接着回。超过半小时的消息不补，留给你自己回。
 - Mac 休眠、合盖、退出登录或授权过期时，值班会中断。它不会部署，不保证解决故障，也不会呼叫其他人。
 - 值班读消息时卡住，十分钟没有进展就自己重启，几秒内接着读。`shikigami oncall status` 的 `stuck` 记着上次卡在哪一步。App 上说「值班没有在运行」时，点「启动值班」也会重启它。
 - 登录身份会记住一分钟，只用于读消息。每次发消息前都重新核对，换了账号就不发。

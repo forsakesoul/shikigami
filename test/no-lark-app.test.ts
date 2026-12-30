@@ -235,6 +235,21 @@ test("the first use begins with what is recommended, and with the chat apps wher
   expect(await act("rc-install", { text: "rex" })).toMatchObject({ error: "unknown" });
 });
 
+test("an AI that was just installed is looked at, so that the user can sign in to it", async () => {
+  desk.prepare(); beat(); cover();
+  let found: object[] = [], looks = 0; const items = [{ id: "codex", state: "works" }];
+  s = new AppSession(desk, { ...(s as any).deps, prepare: async () => desk.prepare(), ais: () => { looks++; return found; }, extras: { look: () => {}, view: () => ({ looked: true, busy: false, items }), install: () => true, no: () => {} } });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  s.lookAtAis();
+  expect(state().ai).toMatchObject({ on: "", found: [] });
+  s.extrasChanged();
+  expect(looks).toBe(1);
+  found = [{ id: "codex", name: "Codex", ready: false, why: "signin" }]; items[0]!.state = "here";
+  s.extrasChanged(); s.extrasChanged();
+  expect(looks).toBe(2);
+  expect(state().ai.found).toEqual(found);
+});
+
 test("without Rex, what needs a tab offers it, and goes to the terminal where it cannot be had or is not wanted", async () => {
   desk.prepare(); beat(); cover();
   let items: object[] = [], said = 0;

@@ -95,18 +95,8 @@ func (m *Model) switches() {
 				line()
 			}
 		})
-		// It cannot be set up on a phone.
-		ui.Show(func() bool { x := at().Douyin; return x != nil && !m.afar() && (t.Douyin.Offer || len(x.Accounts) > 0) }, func() {
-			setting(t.Douyin.Name, func() string {
-				on, open := 0, 0
-				for _, a := range m.site().Accounts {
-					open += a.Open
-					if a.On && !a.Stopped {
-						on++
-					}
-				}
-				return t.Douyin.Covers(on, open)
-			}, func() {
+		ui.Show(func() bool { x := at().Douyin; return x != nil && !m.afar() && len(x.Accounts) > 0 }, func() {
+			setting(t.Douyin.Name, m.siteCovers, func() {
 				button(t.Douyin.See, nil, plain, func() { m.Go(pageDouyin) })
 			})
 			line()
