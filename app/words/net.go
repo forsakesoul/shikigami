@@ -182,7 +182,8 @@ var netZh = Net{
 
 	ToLife:   "归到生活",
 	ToFans:   "归到粉丝",
-	Drop:     "不要记这个人", Dropped: "不再记这个人",
+	Drop:     "不要记这个人",
+	Dropped:  "不再记这个人",
 	Noted:    "记下了",
 	NotedN:   func(n int) string { return fmt.Sprintf("记下了 %d 条", n) },
 	Unclear:  named("没听懂：%s"),
@@ -327,7 +328,8 @@ var netEn = Net{
 
 	ToLife:   "Move to private",
 	ToFans:   "Move to audience",
-	Drop:     "Leave this person out", Dropped: "Left out",
+	Drop:     "Leave this person out",
+	Dropped:  "Left out",
 	Noted:    "Noted",
 	NotedN:   func(n int) string { return fmt.Sprintf("Things noted: %d", n) },
 	Unclear:  named("Not understood: %s"),
@@ -470,7 +472,8 @@ var netJa = Net{
 
 	ToLife:   "プライベートに移す",
 	ToFans:   "ファンに移す",
-	Drop:     "この人を記録しない", Dropped: "今後は記録しません",
+	Drop:     "この人を記録しない",
+	Dropped:  "今後は記録しません",
 	Noted:    "記録しました",
 	NotedN:   func(n int) string { return fmt.Sprintf("%d 件を記録しました", n) },
 	Unclear:  named("わかりませんでした：%s"),
@@ -617,7 +620,8 @@ var netEs = Net{
 
 	ToLife:   "Pasar a vida privada",
 	ToFans:   "Pasar a público",
-	Drop:     "No anotar a esta persona", Dropped: "Ya no se anota",
+	Drop:     "No anotar a esta persona",
+	Dropped:  "Ya no se anota",
 	Noted:    "Anotado",
 	NotedN:   func(n int) string { return fmt.Sprintf("Cosas anotadas: %d", n) },
 	Unclear:  named("No se entendió: %s"),
