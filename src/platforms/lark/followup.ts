@@ -24,7 +24,7 @@ import { sayState, stateOf, type State } from "./free.ts";
 import { addressOf } from "./reopen.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
-import { later } from "../wechat/hold.ts";
+import { later } from "../later.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";

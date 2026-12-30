@@ -10,7 +10,7 @@ import { busy, forgetLines } from "./session-lines.ts";
 import { apart, keyOf, metBeside, metDirect, type Met } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
-import { later } from "../wechat/hold.ts";
+import { later } from "../later.ts";
 
 export interface Room { chat: string; name: string; group: boolean; /** When it was last used. */ at: number }
 const DAY = 86_400_000, BACK = 180 * DAY, AGAIN = 30 * DAY, TRIES = 3;
