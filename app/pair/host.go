@@ -430,19 +430,6 @@ func (h *Host) add(p Phone) error {
 	return err
 }
 
-// isMac notes it of one that was let in by an app from before there were any on
-// the list. It is called with mu held.
-func (h *Host) isMac(key string) {
-	k := *h.kept
-	k.Phones = append([]Phone{}, k.Phones...)
-	for i, p := range k.Phones {
-		if p.Key == key && !p.Mac {
-			k.Phones[i].Mac = true
-			_ = h.save(k)
-		}
-	}
-}
-
 // own answers what another Mac asks of the app itself. Anything else, and
 // everything from a phone, is not for it.
 func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
@@ -549,9 +536,6 @@ func (h *Host) serve(c net.Conn, key string) {
 	if !h.paired(key) {
 		h.mu.Unlock()
 		return
-	}
-	if g.Mac {
-		h.isMac(key)
 	}
 	if old := h.conns[key]; old != nil {
 		_ = old.Close() // the phone came back by another way

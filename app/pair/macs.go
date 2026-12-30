@@ -228,8 +228,8 @@ func (m *Macs) Dial(ctx context.Context, id string) (io.ReadWriteCloser, error) 
 	return w, nil
 }
 
-// both lets the other Mac look at this one. An app from before this refuses,
-// and is asked again at the next connection.
+// both lets the other Mac look at this one. An app that let this Mac in as a
+// phone refuses, as one from before this does, until the two are paired anew.
 func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 	address, err := m.Host.address(ctx)
 	if err != nil {

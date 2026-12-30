@@ -274,9 +274,9 @@ Another Mac shows and does what a phone may (above): the Overview, Chats and the
 
 Groups that sessions follow on the other Mac pause with it and go on when it is on call again. Follow-ups, sessions, settings and notes stay on the Mac they are on. A chat app that this Mac is not signed in to, or only drafts for, stays on call where it is. Both Macs need a version with this feature.
 
-If the other Mac cannot be reached, **Put this Mac on call anyway…** starts here from now on. The other may still answer, so people may get two answers. Once this app sees it again, it stops it.
+If the other Mac cannot be reached, **Put this Mac on call anyway…** starts here from now on, for the chats that the other one looked after when this app last saw it. The question lists them. The app keeps that list in the keychain of this Mac. Without one there is no such button, and you choose the chats yourself. The other may still answer, so people may get two answers. Once this app sees it again, it stops it.
 
-Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after, or until a change of the Mac on call is done. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. It is for Macs only so far.
+Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after, or until a change of the Mac on call is done. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. After the update, pair the two once more: the older app let the Mac in as a phone, and it stays one until you agree to it as a Mac. Until then on-call cannot be moved between the two either. It is for Macs only so far.
 
 ### What this does not stop
 
