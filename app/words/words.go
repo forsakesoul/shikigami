@@ -48,6 +48,7 @@ type Text struct {
 	Leaves   Leave
 	Handover Handover
 	Decide   Decide
+	Prons    Pron
 	Island   Island
 	Daily    Daily
 	Year     Year

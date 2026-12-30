@@ -287,12 +287,14 @@ Each person has a card: title, team, whom they report to, city, office, and whet
 - **Where it comes from**, the strongest first: what you say, the department in Lark's contacts (asked once a week), and what was read in chats. Something read once is not used. Once two readings agree it counts as probable, until newer messages say otherwise. A business trip or some days at home does not count.
 - **Your own city** is guessed from the time zone of this Mac, but only where a zone stands for one city, such as Tokyo or Singapore. China has a single zone, so there it stays empty. A new zone counts after 14 days.
 - **Say it in passing.** "Ken sits opposite me", "Mia moved to Osaka": any session notes it. Your word replaces a guess, and no reading changes it back.
+- **Mention as**: he, she, or neither, for when somebody is mentioned. Choose it on the People page, for several people at once if you like, or say "use she for Nora". Where you chose nothing, your own typed messages count: one that names a single person and goes on with "she" right after. Two such messages fill it in, three for "he". If they disagree it stays empty. Names, pictures and tone are never a reason. In WeChat and the other apps only the chats of people you named for learning are read. Drafts and sessions use it for everybody they mention.
 - **Where it is used.** Drafts and wakes get one line about whoever wrote. If it is not known where somebody works, they are told to propose no call and no visit.
 - **Before a message goes out** it is checked: a call or an online meeting with somebody in your office, or "come over" to somebody elsewhere, is refused with the reason. This happens only when the place is certain enough, and not when the other side brought it up. A draft of on-call waits for you instead.
 
 ```sh
 shikigami oncall know card <name|me>
 shikigami oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--call <name to their face>] [--mention <name to others>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
+shikigami oncall know pronoun <name> <he|she|they|off>   # what to write when this person is mentioned; they: neither he nor she, off: take it away
 shikigami oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
 shikigami oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
 shikigami oncall know org        # by team and by who reports to whom; "?" = guessed

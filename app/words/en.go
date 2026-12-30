@@ -78,7 +78,7 @@ var en = Text{
 	Tools:  toolsEn,
 	Notify: notifyEn,
 	Leaves: leaveEn,
-	Away:   awayEn, Handover: handoverEn, Decide: decideEn,
+	Away:   awayEn, Handover: handoverEn, Decide: decideEn, Prons: pronEn,
 	Calm: calmEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
