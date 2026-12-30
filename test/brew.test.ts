@@ -34,7 +34,7 @@ const tap = (v: string, fails = "", pinned = false) => {
   put(join(prefix, "pour"), 'v="$1"; d="' + prefix + '/Cellar/shikigami/$v/bin"; mkdir -p "$d"; sed "s/@V@/$v/g" "' + prefix + '/program" > "$d/shikigami"; chmod 755 "$d/shikigami"; ln -sf "../Cellar/shikigami/$v/bin/shikigami" "' + prefix + '/bin/shikigami"');
   writeFileSync(join(prefix, "program"), "#!/bin/sh\n" + (fails === "broken" ? "exit 1" : shiki("@V@")) + "\n");
   put(join(prefix, "bin", "git"), 'echo "git $*" >> "' + home + '/brews"; ' + (fails === "git" ? "exit 1" : "exit 0"));
-  put(join(prefix, "bin", "brew"), 'echo "$*" >> "' + home + '/brews"\ncase "$1" in --repository) echo "' + prefix + '" ;; info) echo \'' + JSON.stringify({ formulae: [{ versions: { stable: v }, pinned }] }) + '\' ;;\n install|upgrade) [ "$2" = --cask ] && exit ' + (fails === "cask" ? 1 : 0) + "; " + (fails === "brew" ? "exit 1" : '/bin/sh "' + prefix + '/pour" ' + v) + " ;; esac");
+  put(join(prefix, "bin", "brew"), 'echo "$*" >> "' + home + '/brews"\ncase "$1" in --repository) echo "' + prefix + '" ;; info) l=$(basename "$(readlink "' + prefix + '/var/homebrew/linked/shikigami")" 2>/dev/null); [ -e "' + home + '/unknown" ] && l=; [ "$l" = ' + v + ' ] && o=false || o=true; printf \'{"formulae":[{"versions":{"stable":"' + v + '"},"pinned":' + pinned + ',"linked_keg":"%s","outdated":%s,"installed":[{"version":"%s"}]}]}\' "$l" "$o" "$l" ;;\n install|upgrade) [ "$2" = --cask ] && exit ' + (fails === "cask" ? 1 : 0) + "; " + (fails === "brew" ? "exit 1" : '/bin/sh "' + prefix + '/pour" ' + v) + " ;; esac");
 };
 const brews = () => readFileSync(join(home, "brews"), "utf8").trim().split("\n");
 beforeEach(() => {
@@ -111,7 +111,7 @@ const cache = (v: string, more = "") => {
   const dir = join(home, "cache"); put(join(dir, "shikigami"), shiki(v));
   spawnSync("tar", ["-czf", join(dir, "got.tar.gz"), "-C", dir, "shikigami"]);
   mkdirSync(join(prefix, "Formula"), { recursive: true }); writeFileSync(join(prefix, "Formula", "shikigami.rb"), 'class Shikigami\n  def install\n    bin.install "shikigami"\n    bin.install_symlink "shikigami" => "shiki"\n' + more + "  end\nend\n");
-  writeFileSync(join(prefix, "Cellar", "shikigami", "0.3.0", "INSTALL_RECEIPT.json"), JSON.stringify({ installed_on_request: true, time: 1, source: { tap: "leeguooooo/tap", versions: { stable: "0.3.0", version_scheme: 0 } } }));
+  writeFileSync(join(prefix, "Cellar", "shikigami", "0.3.0", "INSTALL_RECEIPT.json"), JSON.stringify({ installed_on_request: true, later: { a: [1] }, time: 1, source: { tap: "leeguooooo/tap", also: "kept", versions: { stable: "0.3.0", version_scheme: 0 } } }));
   symlinkSync("shikigami", join(prefix, "Cellar", "shikigami", "0.3.0", "bin", "shiki")); symlinkSync("../Cellar/shikigami/0.3.0/bin/shiki", join(prefix, "bin", "shiki"));
   const brew = join(prefix, "bin", "brew"); writeFileSync(brew, readFileSync(brew, "utf8").replace('case "$1" in', 'case "$1" in --cache) echo "' + dir + '/got.tar.gz" ;;'));
 };
@@ -119,7 +119,7 @@ const placed = () => {
   const at = join(prefix, "Cellar", "shikigami", "0.4.0"), receipt = JSON.parse(readFileSync(join(at, "INSTALL_RECEIPT.json"), "utf8"));
   expect(version(link())).toBe("shikigami 0.4.0");
   expect([link(), join(prefix, "bin", "shiki"), join(prefix, "opt", "shikigami"), join(prefix, "var", "homebrew", "linked", "shikigami")].map((l) => readlinkSync(l))).toEqual(["../Cellar/shikigami/0.4.0/bin/shikigami", "../Cellar/shikigami/0.4.0/bin/shiki", "../Cellar/shikigami/0.4.0", "../../../Cellar/shikigami/0.4.0"]);
-  expect(receipt).toMatchObject({ installed_on_request: true, source: { tap: "leeguooooo/tap", versions: { stable: "0.4.0", version_scheme: 0 } } });
+  expect(receipt).toMatchObject({ installed_on_request: true, later: { a: [1] }, source: { tap: "leeguooooo/tap", also: "kept", versions: { stable: "0.4.0", version_scheme: 0 } } });
   expect(receipt.time).toBeGreaterThan(1);
   expect(existsSync(join(at, ".brew", "shikigami.rb"))).toBeTrue();
   expect(readdirSync(join(prefix, "var", "homebrew", "tmp"))).toEqual([]);
@@ -130,6 +130,15 @@ test("the new version is put in place without the sandbox of Homebrew, which can
   placed();
   expect(brews().filter((l) => /^(fetch|upgrade|cleanup)/.test(l)).map((l) => l.split(" ")[0])).toEqual(["fetch", "cleanup"]);
   expect(calls()).toEqual(["0.4.0 lark _refresh"]);
+});
+test("a version that Homebrew does not know afterwards is taken away again, and Homebrew does the upgrade itself", async () => {
+  pour("0.3.0"); tap("0.4.0"); cache("0.4.0"); writeFileSync(join(home, "unknown"), "");
+  const brew = join(prefix, "bin", "brew");
+  writeFileSync(brew, readFileSync(brew, "utf8").replace("install|upgrade)", 'install|upgrade) { ls "' + prefix + '/Cellar/shikigami"; "' + link() + '" --version; readlink "' + prefix + '/opt/shikigami" "' + prefix + '/bin/shiki"; } >> "' + home + '/seen";'));
+  expect(await cmdUpgrade("0.3.0", { check: false, json: false }, { ...how(), execPath: keg("0.3.0") })).toBe(0);
+  expect(readFileSync(join(home, "seen"), "utf8").trim().split("\n")).toEqual(["0.3.0", "shikigami 0.3.0", "../Cellar/shikigami/0.3.0", "../Cellar/shikigami/0.3.0/bin/shiki"]);
+  expect(brews().filter((l) => l.startsWith("upgrade"))).toHaveLength(1);
+  expect(version(link())).toBe("shikigami 0.4.0");
 });
 test("a formula that does more is left to Homebrew, and somebody else's shiki stays", async () => {
   pour("0.3.0"); tap("0.4.0"); cache("0.4.0", '    man1.install "shikigami.1"\n');

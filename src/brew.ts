@@ -91,7 +91,9 @@ async function fetched(b: Brewed, what: string[], env: Env): Promise<boolean> { 
 /** All of it stays within the ten minutes that the app gives an update. Homebrew goes on with a download where it was cut off. */
 const DOWNLOAD = 5 * 60_000, SOON = 2 * 60_000; // a slow computer may need more than a minute
 export async function installWith(b: Brewed, what: string[], env: Env): Promise<boolean> {
-  return (await fetched(b, what.filter((w) => w !== "--adopt"), env)) && (await runBrewFor(b, ["install", ...what], env, SOON)) === "ok";
+  const had = kegs(b), ok = (await fetched(b, what.filter((w) => w !== "--adopt"), env)) && (await runBrewFor(b, ["install", ...what], env, SOON)) === "ok";
+  if (!ok) dropParts(b, had);
+  return ok;
 }
 const ask = (b: Brewed, env: Env, ...args: string[]): string => String(runBrew(b, args, env, false).stdout ?? "").trim();
 /** All that our formula does to install. */
@@ -100,14 +102,15 @@ const INSTALLS = 'def install bin.install "shikigami" bin.install_symlink "shiki
  * `brew upgrade` does this in a sandbox that denies most services of macOS, and macOS reports each denial through sandboxd. While all threads
  * of sandboxd wait for something else, the denied process gets no answer and stands still for good, in any version of Homebrew
  * (Homebrew/brew#24235, #555). That comes and goes within seconds or stays for weeks, so neither a look before nor another try helps. Here
- * nothing of the formula runs, which needs no sandbox, and the command is there all the time. False: nothing was changed. */
+ * nothing of the formula runs, which needs no sandbox, and the command is there all the time. False: all is as it was, also when Homebrew
+ * does not know the version afterwards. */
 function place(b: Brewed, env: Env, was: string): boolean {
   const name = basename(b.keg), before = dirname(dirname(was)), v = offered(b, env)?.version ?? "", keg = join(b.keg, v), bin = join(keg, "bin", name);
   // An upgrade that somebody started and that hangs would take the new version away when it is ended.
   const lock = join(b.prefix, "var", "homebrew", "locks", name + ".formula.lock");
   const free = !existsSync(lock) || spawnSync(process.platform === "darwin" ? "/usr/bin/lockf" : "flock", process.platform === "darwin" ? ["-k", "-s", "-t", "0", lock, "/usr/bin/true"] : ["-n", lock, "true"], { stdio: "ignore" }).status === 0;
   if (!/^\d+(\.\d+)+$/.test(v) || !free) return false;
-  let dir = "";
+  let dir = "", made = false;
   try {
     const formula = join(ask(b, env, "--repository", TAP), "Formula", name + ".rb");
     if (!readFileSync(formula, "utf8").replace(/\s+/g, " ").includes(INSTALLS)) return false;
@@ -123,27 +126,40 @@ function place(b: Brewed, env: Env, was: string): boolean {
       const head = String(spawnSync("git", ["-C", dirname(formula), "rev-parse", "HEAD"], { encoding: "utf8", env: brewEnv(b, env) }).stdout ?? "").trim();
       writeFileSync(join(dir, "INSTALL_RECEIPT.json"), JSON.stringify({ ...receipt, time: now, source_modified_time: now, source: { ...receipt.source, tap_git_head: head || null, versions: { ...receipt.source?.versions, stable: v } } }, null, 2));
       renameSync(dir, keg);
+      made = true;
     }
-    if (!says(bin, env, v)) return false;
-    relink(b, bin);
-    if (says(b.bin, env, v)) return true;
-    relink(b, was);
+    if (says(bin, env, v)) {
+      relink(b, bin);
+      if (says(b.bin, env, v) && knows(b, env, v)) return true;
+      relink(b, was);
+    }
+    if (made) rmSync(keg, { recursive: true, force: true });
     return false;
   } catch { return false; } finally { if (dir) rmSync(dir, { recursive: true, force: true }); }
 }
+/** Does Homebrew take this version for installed, linked and current? */
+const knows = (b: Brewed, env: Env, v: string): boolean => {
+  const f = JSON.parse(ask(b, env, "info", "--json=v2", "--formula", FORMULA)).formulae[0];
+  return f.linked_keg === v && f.outdated === false && f.installed.some((i: { version: string }) => i.version === v);
+};
 const says = (bin: string, env: Env, v?: string): boolean => {
   const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
   return r.status === 0 && (v === undefined || r.stdout.trim() === "shikigami " + v);
 };
+const kegs = (b: Brewed): string[] => { try { return readdirSync(b.keg); } catch { return []; } };
+/** A part of a new version, without the receipt that Homebrew writes at the end, would pass for the newest one, and for an installed one. */
+function dropParts(b: Brewed, had: string[]): void {
+  for (const v of kegs(b)) if (!had.includes(v) && !existsSync(join(b.keg, v, "INSTALL_RECEIPT.json"))) rmSync(join(b.keg, v), { recursive: true, force: true });
+  if (had.length === 0 && existsSync(b.keg) && kegs(b).length === 0) rmSync(b.keg, { recursive: true });
+}
 /** Upgrades this package. A formula that installs in another way than this version knows is left to Homebrew. That takes the link away before
  * the new version is there: where it ends in between, the link to the version that was in use comes back. */
 export async function upgradeFormula(b: Brewed, env: Env, execPath = process.execPath, ms = SOON): Promise<boolean> {
   const was = real(existsSync(b.bin) ? b.bin : execPath), ours = existsSync(was) && brewed(was)?.keg === b.keg;
-  const kegs = () => { try { return readdirSync(b.keg); } catch { return []; } }, had = kegs();
+  const had = kegs(b);
   if (await fetched(b, ["--formula", FORMULA], env)) {
     if ((ours && place(b, env, was)) || (await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, ms)) === "ok") return true;
-    // A part of the new version, without the receipt that Homebrew writes at the end, would pass for the newest one.
-    for (const v of kegs()) if (!had.includes(v) && !existsSync(join(b.keg, v, "INSTALL_RECEIPT.json"))) rmSync(join(b.keg, v), { recursive: true, force: true });
+    dropParts(b, had);
   }
   if (!existsSync(b.bin) && ours) {
     await runBrewFor(b, ["link", "--formula", FORMULA], env, Math.min(ms, 30_000));
