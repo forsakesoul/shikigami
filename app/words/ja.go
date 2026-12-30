@@ -136,6 +136,7 @@ var ja = Text{
 	DemoOpen: "デモ用のデータなので、開くものがありません", CopyCommand: "再開用のコマンドをコピー",
 
 	ForYou: "判断待ち", NothingWaits: "判断待ちはありません", NothingWaitsSub: "リリースやデータ削除などの前に、セッションがここで確認します",
+	Runs:    map[string]string{"starting": "起動中", "accepted": "起動済み、結果待ち", "completed": "完了", "failed": "失敗", "unknown": "起動したか不明"},
 	WantsTo: named("%sから確認"),
 	WantsToSend: func(who, chat string) string {
 		return fmt.Sprintf("%sが「%s」に送信しようとしています", who, chat)

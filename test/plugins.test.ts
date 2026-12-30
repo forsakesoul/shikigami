@@ -4,12 +4,12 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { agreedRun, answerNote, ask, decide, hold, openAsks, pollAsks, useRun, type Ask } from "../src/platforms/lark/oncall-ask.ts";
+import { agreedRun, agreedRuns, answerNote, ask, decide, hold, openAsks, pollAsks, useRun, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { handoverPrompt, wakeSession } from "../src/platforms/lark/oncall-session.ts";
 import { answer } from "../src/platforms/oncall-any.ts";
 import { pluginConsent } from "../src/platforms/lark/plugin-consent.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { checkPlugin, cmdPlugin, pluginHint, type PluginDeps, type Run } from "../src/plugins.ts";
+import { checkPlugin, cmdPlugin, outcomes, pluginHint, type PluginDeps, type Run } from "../src/plugins.ts";
 import { SESSION_KEYS } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -600,4 +600,32 @@ test("no name of a directory can rewrite what the user agrees to", async () => {
     rmSync(spaced, { recursive: true });
   }
   expect(s.started()).toBe(0);
+});
+
+test("the app sees what became of a run after the yes, for a day, and looking changes nothing", async () => {
+  const s = setup(), seen = (at?: number) => outcomes(agreedRuns(s.desk, at), s.env), kept = () => JSON.stringify(s.runs());
+  await s.add();
+  await s.run();
+  expect(seen()).toEqual([]);
+  s.agree();
+  expect(seen()).toEqual([]); // the session has not started it yet
+  await s.run();
+  const run = s.runs()[0]!, file = join(s.state, "plugins/runs", run.id + ".json");
+  expect(seen()).toEqual([{ id: run.id, plugin: "crew", title: "Fix it", state: "accepted", at: new Date(run.created).toISOString() }]);
+  writeFileSync(file, JSON.stringify({ ...run, state: "starting", created: 1 }));
+  const was = kept();
+  expect(seen()[0]!.state).toBe("unknown");
+  expect(kept()).toBe(was);
+  for (const created of [1e300, -1e15]) {
+    writeFileSync(file, JSON.stringify({ ...run, created }));
+    expect(seen()[0]!.at).toBe("1970-01-01T00:00:00.000Z");
+  }
+  writeFileSync(file, JSON.stringify(run));
+  await s.cmd(["finish", run.id, "--file", s.result("no"), "--failed"]);
+  expect(seen()[0]!.state).toBe("failed");
+  expect(seen(Date.now() + 86_400_000)).toEqual([]);
+  // A run agreed to in the terminal was not asked in the app.
+  await s.run("Other", [], { ...s.owner, confirm: () => "yes" });
+  expect(s.runs()).toHaveLength(2);
+  expect(seen().map((r) => r.id)).toEqual([run.id]);
 });

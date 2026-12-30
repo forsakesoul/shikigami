@@ -23,7 +23,7 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { agreedRuns, openAsks, decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
@@ -68,6 +68,7 @@ import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { Recommended } from "../../recommended.ts";
+import { outcomes, type Outcome } from "../../plugins.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
 import { smallOf } from "../../confined.ts";
 import { Notices } from "./oncall-notices.ts";
@@ -228,6 +229,8 @@ export interface Deps {
   ais?: () => FoundAi[];
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
+  /** What became of plugin runs: src/plugins.ts. */
+  outcomes?: (ids: string[]) => Outcome[];
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -1414,6 +1417,7 @@ export class AppSession {
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
+      ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
@@ -1490,7 +1494,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const mine = () => (names ??= new Sessions(sys));
   const extras = trying ? undefined : new Recommended();
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
+    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
