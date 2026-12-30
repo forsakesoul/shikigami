@@ -1,3 +1,4 @@
+import { NotSent } from "./oncall-api.ts";
 import type { Desk } from "./oncall.ts";
 import { ownTerminal } from "./own-terminal.ts";
 
@@ -14,7 +15,7 @@ export function changeLimit(desk: Desk, chat: string, value: string, session?: (
 }
 
 // Hold a slot across the asynchronous send, without holding SQLite open.
-// A dropped process leaves a bounded reservation, never a successful send.
+// A crash leaves the reservation charged for the hour, with no delivery claim.
 export async function withGroupLimit(desk: Desk, chat: string, send: () => Promise<void>) {
   if (desk.app !== "wechat" || !chat.endsWith("@chatroom")) return send();
   const key = "sends:" + chat, pending = "sending-group:" + chat, token = crypto.randomUUID();
@@ -22,21 +23,24 @@ export async function withGroupLimit(desk: Desk, chat: string, send: () => Promi
   const slots = () => Object.entries(desk.get<Record<string, number>>(pending) ?? {}).filter(([, at]) => at > Date.now() - HOUR);
   desk.db.transaction(() => {
     const limit = groupLimit(desk, chat), sent = recent(), active = slots();
-    if (sent.length >= limit) {
-      const next = new Date(Math.ceil((sent[sent.length - limit]! + HOUR) / 1000) * 1000);
-      throw Error("Not sent. Hourly group limit " + limit + " reached. Try again at " + next.toString());
+    const charged = [...sent, ...active.map(([, at]) => at)].sort((a, b) => a - b);
+    if (charged.length >= limit) {
+      const next = new Date(Math.ceil((charged[charged.length - limit]! + HOUR) / 1000) * 1000);
+      const reason = active.length ? " (includes pending or interrupted sends)" : "";
+      throw Error("Not sent. Hourly group limit " + limit + " reached" + reason + ". Try again at " + next.toString());
     }
-    if (sent.length + active.length >= limit) throw Error("Not sent. Wait for the pending group send to finish");
     desk.set(pending, { ...Object.fromEntries(active), [token]: Date.now() });
   }).immediate();
-  let sent = false;
+  let charge = true;
   try {
     await send();
-    sent = true;
+  } catch (error) {
+    charge = !(error instanceof NotSent);
+    throw error;
   } finally {
     desk.db.transaction(() => {
       desk.set(pending, Object.fromEntries(slots().filter(([id]) => id !== token)));
-      if (sent) desk.set(key, [...recent(), Date.now()]);
+      if (charge) desk.set(key, [...recent(), Date.now()]);
     }).immediate();
   }
 }

@@ -256,7 +256,8 @@ export class WechatApi implements DeskApi {
     return null;
   }
   async say(chat: string, text: string): Promise<void> {
-    this.check(chat);
+    // Rehearsal cannot submit a message. Keep dispatch outside this catch.
+    try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
     await this.deliver(chat, text, randomUUID());
   }
   /** The File Transfer chat. Only to write there: WeChat does not tell what a session wrote with wechat-use from what the user
@@ -283,7 +284,21 @@ export class WechatApi implements DeskApi {
     // "submitted_unconfirmed" exits non-zero although the message usually went out.
     if (result.code === 0 || (isObject(out) && (out.submitted === true || out.sent === true))) return;
     const code = codeOf(result.stdout + "\n" + result.stderr);
-    if (code === "wechat_in_foreground") throw new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (" + code + ")");
+    // A timeout or signal may leave partial output. Never use arbitrary
+    // stderr or echoed message text as proof that the sender refused.
+    if (result.code !== null && isObject(out) && out.ok !== true && out.status !== "status_unknown"
+        && (out.request_id === undefined || out.request_id === id)) {
+      const reason = isObject(out.error) ? out.error.code : out.reason;
+      const state = out.submission_state;
+      if (state === undefined || state === "not_submitted") {
+        if (reason === "wechat_in_foreground") throw new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (wechat_in_foreground)");
+        const rejected = out.status === "send_failed" && out.sent === false && out.submitted === undefined
+          && typeof reason === "string" && ["invalid_send_request", "invalid_expected_account", "send_account_mismatch",
+            "send_resource_budget_refused", "native_mentions_unsupported", "mention_membership_refused"].includes(reason);
+        if (rejected || reason === "invalid_arguments" || reason === "invalid_args" || (state === "not_submitted" && out.submitted === false))
+          throw new NotSent("Not sent. WeChat refused the request before submission. Request " + id);
+      }
+    }
     throw Error("Unconfirmed send" + (code ? " (" + code + ")" : "") + ". It may have gone out: read the chat before sending again. Request " + id);
   }
   /** Under "cover all": direct chats with something new, where the user has written before. */
