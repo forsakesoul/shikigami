@@ -49,7 +49,7 @@ test("a draft is only saved, and filing needs the user's OK", () => {
 test("only the user lets reports go out by themselves, and a session's submit still needs their OK", () => {
   const s = setup(), id = s.draft();
   expect(s.run(["mode", "auto"]).code).toBe(4);
-  expect(s.run(["auto", "on"], () => "no").code).toBe(4);
+  expect(s.run(["mode", "auto"], () => "no").code).toBe(4);
   expect(s.run(["mode", "auto"], () => "yes").code).toBe(0);
   expect(s.run(["submit", id]).code).toBe(4);
   expect(s.posted()).toBe(false);
