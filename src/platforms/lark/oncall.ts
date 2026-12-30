@@ -195,11 +195,15 @@ export const home = () =>
 const followsOn = (line: string): boolean => { const f = /^式神/.test(line) ? follow(line) : null; return f !== null && (f.op !== "add" || f.when !== ""); };
 const report = (error: unknown) =>
   error instanceof Error ? error.message.slice(0, 100) : "check service";
-const stillOn: Record<Locale, (apps: string) => string> = {
-  en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". Pause it in the Shikigami app, or take back everything once more.",
-  zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。请在式神 App 里暂停，或者再收回一次。",
-  ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。式神アプリで一時停止するか、もう一度すべて解除してください。",
-  es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". Páusala en la app Shikigami o vuelve a retomarlo todo.",
+/** On a Mac they press it in the app. Elsewhere there is only the command. */
+export const stillOn = (os: NodeJS.Platform): Record<Locale, (apps: string) => string> => {
+  const app = os === "darwin";
+  return {
+    en: (a) => "⚠️ Not everything stopped: on-call still answers in " + a + ". " + (app ? "Pause it in the Shikigami app" : "Pause it with shikigami oncall pause") + ", or take back everything once more.",
+    zh: (a) => "⚠️ 没有全部停下来：" + a + "还在替你回。" + (app ? "请在式神 App 里暂停" : "请运行 shikigami oncall 暂停") + "，或者再收回一次。",
+    ja: (a) => "⚠️ すべては止まっていません。" + a + " ではまだ返信を続けています。" + (app ? "式神アプリで一時停止するか" : "shikigami oncall pause で一時停止するか") + "、もう一度すべて解除してください。",
+    es: (a) => "⚠️ No todo se ha parado: la guardia sigue respondiendo en " + a + ". " + (app ? "Páusala en la app Shikigami" : "Páusala con shikigami oncall pause") + " o vuelve a retomarlo todo.",
+  };
 };
 /** Whether a receiver holds the service lock. `ps` cannot tell: on a busy Mac it may leave out a live process's arguments. */
 export function receiverRunning(dir = home()): boolean {
@@ -608,7 +612,7 @@ export class Desk {
       if (p) this.applySelection(p, "stop");
       if (failed.length > 0) {
         const l = localeOf(this.get("locale"));
-        await tell(this, stillOn[l](failed.map((x) => APPS[x.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ")), { id: "still-on", tier: "fault", title: "Shikigami" }).catch(() => {});
+        await tell(this, stillOn(process.platform)[l](failed.map((x) => APPS[x.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ")), { id: "still-on", tier: "fault", title: "Shikigami" }).catch(() => {});
       } else clear(this, "still-on");
       return { ...this.status(), ...(failed.length > 0 ? { stillAnswering: failed } : {}) };
     }

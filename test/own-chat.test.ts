@@ -8,13 +8,14 @@ import { choose, notices, tell } from "../src/platforms/lark/notify.ts";
 import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
-import { Desk } from "../src/platforms/lark/oncall.ts";
+import { Desk, stillOn } from "../src/platforms/lark/oncall.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { TelegramApi, TelegramDesk } from "../src/platforms/oncall-telegram.ts";
 import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
-import { answerIn, ownRound, toUser, userWords } from "../src/platforms/own-chat.ts";
+import { LOCALES } from "../src/i18n.ts";
+import { answerIn, answerPlace, ownRound, toUser, userWords } from "../src/platforms/own-chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -143,7 +144,7 @@ for (const app of HEARS) {
     use(app);
     const a = await request("Clean the folder", { final: "the old files are gone" }), b = await request("Delete the old database");
     await pass();
-    expect(last()).toContain("Decide this one in the Shikigami app");
+    expect(last()).toContain("Decide this one " + answerPlace(process.platform).en);
     add("yes #1"); add("yes #2");
     await pass(); await pass();
     expect([state(a).state, state(b).state]).toEqual(["open", "open"]);
@@ -159,7 +160,7 @@ for (const app of HEARS) {
     await pass();
     const card = all(main)[0]!;
     expect(last()).toStartWith("【#1】🌴 Your leave");
-    expect(last()).toContain("Shikigami app");
+    expect(last()).toContain(answerPlace(process.platform).en);
     expect(last()).not.toContain("Lark");
     add("yes #1");
     await pass();
@@ -335,4 +336,17 @@ test("the summary goes to the user's own chat once, the same text as on the Mac,
   here = false;
   await pass();
   expect(rows).toHaveLength(1);
+});
+
+test("somebody without a Mac is not sent to the app", () => {
+  for (const l of LOCALES) {
+    expect(answerPlace("darwin")[l]).not.toContain("oncall answer");
+    for (const os of ["linux", "win32"] as const) {
+      expect(answerPlace(os)[l]).toContain("shikigami oncall answer");
+      expect(answerPlace(os)[l]).not.toMatch(/Mac|App\b/);
+      expect(stillOn(os)[l]("Slack")).toMatch(/shikigami oncall (pause|暂停)/);
+    }
+    // On a Mac nobody has to type a command.
+    expect(stillOn("darwin")[l]("Slack")).not.toContain("shikigami oncall");
+  }
 });

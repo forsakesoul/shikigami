@@ -1,11 +1,11 @@
 ---
 name: shikigami
-description: Use Shikigami (式神) to answer Lark / Feishu or WeChat from the user's own account and to be woken by replies. Use when the user wants an agent to take over a chat or group, stay on call while they are away, wait for a colleague's reply, ask somebody at a later time, open or join a Lark group to debug with others, pause or stop any of this, or asks who is covered. Also for messages that wake you with a shikigami command in them, for DingTalk, Slack, Telegram and WhatsApp replies, and for waiting on an answer by mail. 中文触发：式神、接管、值班、值守、替我回飞书、接管微信、盯着这个群、盯回复、有人回了叫我、明早问下某某、定时跟进、拉群联调、暂停接管、我回来了、现在接管了谁、等邮件回复、盯邮箱。
+description: Use Shikigami (式神) to answer Lark / Feishu, WeChat, DingTalk, Slack, Telegram or WhatsApp from the user's own account and to be woken by replies. Use when the user wants an agent to take over a chat or group, stay on call while they are away, wait for a colleague's reply, ask somebody at a later time, open or join a Lark group to debug with others, pause or stop any of this, or asks who is covered. Also for messages that wake you with a shikigami command in them, and for waiting on an answer by mail. 中文触发：式神、接管、值班、值守、替我回飞书、接管微信、盯着这个群、盯回复、有人回了叫我、明早问下某某、定时跟进、拉群联调、暂停接管、我回来了、现在接管了谁、等邮件回复、盯邮箱。
 ---
 
 # Shikigami · 式神
 
-Shikigami follows Lark chats on this computer, signed in as the user. It wakes an agent session when a
+Shikigami follows chats on this computer, signed in as the user: Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp. Any one is enough. Many commands below are for Lark; without it, see "They have no Lark" in the table. It wakes an agent session when a
 message needs an answer, and the agent answers as the user. The user should not have to type commands:
 run them yourself and tell them the result in their language.
 
@@ -20,8 +20,8 @@ shikigami oncall status          # on-call: what is covered, what waits for the 
 If the command is missing, install it. With Homebrew on a Mac: `brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app`; on Linux `brew install leeguooooo/tap/shikigami`. Without Homebrew, or if that fails: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.
 On a Mac this also installs and opens the Mac app, where the user goes on. `SHIKIGAMI_INSTALL_APP=0` leaves it out; use it if they want no app.
 If a command says that there is a Mac app, pass that on to the user once. After a yes run `shikigami app install`, after a no `shikigami app no`. Without a no, the app is installed and opened the first time on-call is switched on; tell the user when that happened.
-It needs [lark-cli](https://github.com/larksuite/cli) signed in as the user (`lark-cli auth login`, which the
-user completes) and [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions. Chinese messages
+It needs [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions, and for Lark only
+[lark-cli](https://github.com/larksuite/cli) signed in as the user (`lark-cli auth login`, which the user completes). Chinese messages
 also need [stop-slop](https://github.com/leeguooooo/stop-slop-zh).
 
 With stop-slop 1.28+, Chinese Lark wakes and draft jobs automatically get a short writing hint before drafting. Read it alongside the conversation. For a slow task, acknowledge once. A confirmation of scope usually means continuing the work in silence. A new question, risk or need for the other person's help changes that. Never treat this hint as approval or as a reason to abandon work. A second message in the same turn has no new wake. Reconsider whether it adds anything before sending.
@@ -51,7 +51,7 @@ that is not shown here.
 | A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring |
 | A group moved to a fresh session, when this one's context got long | `shikigami lark party fresh <oc_chat> --brief <file>`. Write down first what is open, who waits for what, and which sessions work for the group |
 | Someone or a group answered while they are away | `shikigami oncall cover <name>` or `cover group <name>` |
-| Every chat answered | `shikigami oncall cover all`, after they confirm that they mean all of Lark |
+| Every chat answered | `shikigami oncall cover all`, after they confirm that they mean every chat of that app |
 | Everything back | `shikigami oncall take back`; one chat: `take back <name>` or `take back group <name>` |
 | A WeChat chat answered (macOS, with wechat-use) | `shikigami wechat oncall cover <name>` or `cover group <name>`; stop with `take back <name>`. `cover all` answers every direct chat they have written in, family included: only after they confirm that. The session of a covered group is woken by its messages and answers with `shikigami wechat oncall say <chat> '<text>'`; `--agreed` at the end only for a text the user has agreed to |
 | To be woken by an answer to a mail, or by new mail | `shikigami mail send -- --to <address> --subject "…" --body "…" --confirm` (only after they agreed to that mail), `shikigami mail watch <gid>` or `watch --from <address> --subject <words>`; needs [mail-use](https://github.com/leeguooooo/mail-use) |
@@ -71,8 +71,8 @@ Find an `oc_…` id with `lark-cli im +chat-search --query "<name>" --as user`. 
 On-call has to be set up once, on a Mac that stays awake: `shikigami oncall install`, run in a git checkout the
 user trusts. It starts on standby and answers nobody until a chat is covered. After that the user can do
 everything without you: send themselves `式神` or `Shikigami` in Lark and tap a reaction, or click the buttons in the on-call
-tab in Rex. Somebody who uses WeChat and not Lark runs `shikigami oncall prepare` instead: it needs no account, and
-the Mac app tells them what needs them. `shikigami oncall apps` says which chat apps are installed and signed in.
+tab in Rex. Without Lark run `shikigami oncall prepare` instead: it needs no account and says how
+to connect a chat app. What needs the user is in the Mac app; without the app they run `shikigami oncall answer`. `shikigami oncall apps` says which chat apps are installed and signed in.
 
 Two WeChat accounts on one Mac: name one with `--account <account or alias>` (`shikigami wechat send -- --account …`, `shikigami wechat oncall … --account …`).
 If a command says the account is missing, unknown or signed out, ask the user. Never try the other account instead.

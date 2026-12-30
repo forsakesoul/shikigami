@@ -10,13 +10,13 @@ import type { ChatError, ChatResult, CliResult, CliRun } from "../types.ts";
 /** dws exit codes (docs: dingtalk-shared/references/error-codes.md): 2 auth, 4 personal-access-token interception. */
 const AUTH_EXITS = new Set([2, 4]);
 
-export function dwsPath(env: NodeJS.ProcessEnv = process.env, configured?: string): string | null {
+export function dwsPath(env: NodeJS.ProcessEnv = process.env, configured?: string, name = process.platform === "win32" ? "dws.exe" : "dws"): string | null {
   const explicit = env.OCS_DWS_CLI || configured;
   if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
   const dirs = [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
   for (const dir of dirs) {
     if (dir === "") continue;
-    const candidate = join(dir, "dws");
+    const candidate = join(dir, name);
     if (existsSync(candidate)) return candidate;
   }
   return null;
