@@ -196,7 +196,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k like 'talk-wechat~%' or k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
   forgetFaces(desk);
 }
 /** The user's word on a fact. */

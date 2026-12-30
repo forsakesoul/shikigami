@@ -28,7 +28,8 @@ import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
+import { accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account } from "./wechat/accounts.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
@@ -41,12 +42,12 @@ const TRIES = 3;
 const BUSY = /receive_unavailable/;
 const BUSY_MS = 60_000;
 /** The error code wechat-use names, such as receive_unavailable. */
-const codeOf = (text: string) => /(?:错误码|详情|error)[：:]\s*([a-z]+(?:_[a-z]+)+)/.exec(text)?.[1] ?? /\b(wechat_in_foreground|receive_unavailable|dispatch_unavailable)\b/.exec(text)?.[1];
+const codeOf = (text: string) => /\bWXS-[A-Z]+(?:-[A-Z]+)*\b/.exec(text)?.[0] ?? /(?:错误码|详情|error)[：:]\s*([a-z]+(?:_[a-z]+)+)/.exec(text)?.[1] ?? /\b(wechat_in_foreground|receive_unavailable|dispatch_unavailable)\b/.exec(text)?.[1];
 /**
  * wechat-use cannot tell whose WeChat this is: it is closed, or open and not signed in. The exit code does not say so,
  * a wrong option ends with 2 as well.
  */
-const CLOSED = /live account identity unavailable|(?:专用|独立)微信[^，。\n]{0,12}(?:未启动|未运行|没有运行)|\b(?:wechat_not_running|managed_wechat_unavailable)\b/;
+const CLOSED = /\bWXS-TARGET-OFFLINE\b|live account identity unavailable|(?:专用|独立)微信[^，。\n]{0,12}(?:未启动|未运行|没有运行)|\b(?:wechat_not_running|managed_wechat_unavailable)\b/;
 /** Why wechat-use gave up, for people: in the language of whoever reads it. */
 export class WechatTrouble extends Error {
   constructor(readonly text: (l: Locale) => string, readonly closed = false) { super(text(detectLang())); }
@@ -60,7 +61,7 @@ const LOGIN_MS = 2 * 60_000;
 export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
   if (CLOSED.test(stdout + "\n" + stderr)) return closed();
   let said: unknown;
-  try { said = (JSON.parse(stdout) as { error?: unknown }).error; } catch { /* stderr says it */ }
+  try { said = told({ stdout })?.message ?? (JSON.parse(stdout) as { error?: unknown }).error; } catch { /* stderr says it */ }
   const line = typeof said === "string" ? said : /详情[^：\n]*：\s*(.+)/.exec(stderr)?.[1] ?? stderr.trim().split("\n")[0]!.replace(/^错误：\s*/, "");
   const code = codeOf(stdout + "\n" + stderr), detail = (code && !line.includes(code) ? code + ", " : "") + (line.trim() || "no output");
   return new WechatTrouble((l) => setup[l].wechatTool(detail.slice(0, 120)));
@@ -70,15 +71,30 @@ type Session = Target & { at: number; type: unknown };
 
 export class WechatApi implements DeskApi {
   owner = "";
-  constructor(private bin: string, private run: CliRun = cliRunner(bin, process.env, 120_000), 
+  constructor(readonly bin: string, private base: CliRun = cliRunner(bin, process.env, 120_000), 
     /** Where a message would go, without sending one. */
-    private rehearse = (chat: string): Record<string, unknown> => invoke(bin, ["send", "--text=x", "--wxid", chat, "--dry-run", "--json"], undefined, ([out, err]) => { throw wechatTrouble(out!, err!); }),
+    private rehearse = (chat: string, pin = ""): Record<string, unknown> => invoke(bin, [...(pin ? ["--account", pin] : []), "send", "--text=x", "--wxid", chat, "--dry-run", "--json"], undefined, ([out, err]) => { throw wechatTrouble(out!, err!); }),
     private pause = 2_000,
     /** Opens an app behind the other windows. */
-    private launch: (app: string) => boolean = (app) => Bun.spawnSync(["/usr/bin/open", "-g", app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0) {}
+    private launch: (app: string) => boolean = (app) => Bun.spawnSync(["/usr/bin/open", "-g", app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
+    /** Of two accounts the one that is not the first: it stands in front of its chats' ids (wechat/accounts.ts). */
+    readonly account = "") { this.pin = account; }
+  /** Which account wechat-use is told to work in. "" while there is only one. */
+  pin: string;
+  private run: CliRun = (args) => as(this.base, this.pin)(args);
+  private id(raw: string): string { return joinChat(this.account, raw); }
+  /** The id as WeChat has it. A chat of the other account is never looked up in this one. */
+  private raw(chat: string): string {
+    const x = splitChat(chat);
+    if (x.account !== this.account) throw Error("This chat belongs to another WeChat account");
+    return x.chat;
+  }
+  /** The accounts on this Mac, none when there is only one, and which of them is the first. */
+  accounts(): ReturnType<typeof accountsOf> { return accountsOf(this.base); }
 
   /** Is the WeChat that wechat-use works with running? Undefined when it does not say. */
   async running(): Promise<boolean | undefined> {
+    if (this.pin) return undefined; // what follows only knows the first copy of WeChat
     const r = json(await this.run(["setup", "--json"])), service = r.ok && isObject(r.value) ? r.value.service : undefined;
     return isObject(service) && typeof service.wechat_running === "boolean" ? service.wechat_running : undefined;
   }
@@ -91,7 +107,7 @@ export class WechatApi implements DeskApi {
 
   /** The account messages would go out from. `accounts` cannot tell: it also lists those signed in here before. */
   identity(): string {
-    const { expected_account: me } = this.rehearse("filehelper");
+    const { expected_account: me } = this.rehearse("filehelper", this.pin);
     if (typeof me !== "string" || me === "") throw closed();
     return me;
   }
@@ -155,24 +171,24 @@ export class WechatApi implements DeskApi {
   private async talked(s: Session): Promise<boolean> {
     const seen = this.known.get(s.chat);
     if (seen === true || (seen !== undefined && seen === s.at)) return seen === true;
-    const rows = await this.rows("history", s.chat, "--order", "desc", "-n", String(PAGE), "--no-transcribe");
+    const rows = await this.rows("history", this.raw(s.chat), "--order", "desc", "-n", String(PAGE), "--no-transcribe");
     const own = rows.some((row) => toWechatMessage(row, s.chat)?.sender?.id === WECHAT_SELF);
     this.known.set(s.chat, own || s.at);
     return own;
   }
   /** Where the pictures of these contacts and groups are. Undefined: this wechat-use does not say. Of the others nothing is kept. */
   async pictures(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined> {
-    const all = [...ids], rows: Record<string, unknown>[] = [];
+    const all = [...ids].filter((i) => splitChat(i).account === this.account).map((i) => this.raw(i)), mine = new Set(all), rows: Record<string, unknown>[] = [];
     for (let i = 0; i < all.length; i += 2000) {
       try { rows.push(...(await this.rows("contacts", "--wxid", all.slice(i, i + 2000).join(",")))); }
       catch (e) { if (e instanceof Error && e.message.endsWith("(exit 2)")) return undefined; throw e; } // it does not know --wxid yet
     }
-    return new Map(rows.flatMap((x) => (typeof x.username === "string" && ids.has(x.username) && typeof x.avatar === "string" && x.avatar !== "" ? [[x.username, x.avatar] as const] : [])));
+    return new Map(rows.flatMap((x) => (typeof x.username === "string" && mine.has(x.username) && typeof x.avatar === "string" && x.avatar !== "" ? [[this.id(x.username), x.avatar] as const] : [])));
   }
   private target(scope: Target["scope"], chat: unknown, name: unknown): Target[] {
     if (typeof chat !== "string" || typeof name !== "string" || name === "" || !WECHAT_CHAT_RE.test(chat) || SYSTEM.test(chat) || chat === this.owner) return [];
     if (chat.endsWith("@chatroom") !== (scope === "group")) return [];
-    return [{ scope, chat, name, peer: scope === "person" ? chat : undefined, since: 0 }];
+    return [{ scope, chat: this.id(chat), name, peer: scope === "person" ? this.id(chat) : undefined, since: 0 }];
   }
   async resolve(scope: Target["scope"], name: string): Promise<Target> {
     const rows = await this.rows("contacts", "--query", name, "-n", "200");
@@ -187,7 +203,7 @@ export class WechatApi implements DeskApi {
   /** The last page of each chat, so that a draft gets the earlier messages without reading again. */
   private pages = new Map<string, Record<string, unknown>[]>();
   async read(t: Target, seen = false): Promise<{ messages: LarkMessage[]; has_more: boolean }> {
-    const page = (seen && this.pages.get(t.chat)) || await this.rows("history", t.chat, "--order", "desc", "-n", String(PAGE), "--no-transcribe");
+    const page = (seen && this.pages.get(t.chat)) || await this.rows("history", this.raw(t.chat), "--order", "desc", "-n", String(PAGE), "--no-transcribe");
     this.pages.delete(t.chat);
     this.pages.set(t.chat, page);
     if (this.pages.size > 20) this.pages.delete(this.pages.keys().next().value!);
@@ -197,7 +213,7 @@ export class WechatApi implements DeskApi {
   /** For learning, not for an answer: the pages kept for drafts stay as they are. */
   async past(chat: string, n: number): Promise<LarkMessage[]> {
     await this.membership();
-    return this.turned(await this.rows("history", chat, "--order", "desc", "-n", String(n), "--no-transcribe"), chat);
+    return this.turned(await this.rows("history", this.raw(chat), "--order", "desc", "-n", String(n), "--no-transcribe"), chat);
   }
   private turned(rows: Record<string, unknown>[], chat: string): LarkMessage[] {
     return rows.flatMap((row) => {
@@ -208,7 +224,7 @@ export class WechatApi implements DeskApi {
       // With @, or as a reply to the user: the one quoted is `chat_user` in a group and `from_user` elsewhere.
       const to = row.is_mentioned === true || (isObject(row.refer) && this.owner !== "" && (row.refer.chat_user === this.owner || row.refer.from_user === this.owner));
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
-      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id, sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
+      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id && this.id(m.sender.id), sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
     });
   }
   async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<null> {
@@ -228,19 +244,20 @@ export class WechatApi implements DeskApi {
   async ownChat(): Promise<OwnChat | null> {
     if (!this.owner) return null;
     return { send: async (text, id) => {
-      try { this.check(OWN); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat is closed"); }
-      await this.deliver(OWN, text, id, true);
+      const own = this.id(OWN);
+      try { this.check(own); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat is closed"); }
+      await this.deliver(own, text, id, true);
     } };
   }
   private check(chat: string): void {
-    const to = this.rehearse(chat);
-    if (!WECHAT_CHAT_RE.test(chat) || !this.owner || to.expected_account !== this.owner || to.resolved_wxid !== chat) { this.switched = true; throw Error("WeChat account or recipient changed"); }
+    const raw = this.raw(chat), to = this.rehearse(raw, this.pin);
+    if (!WECHAT_CHAT_RE.test(chat) || !this.owner || to.expected_account !== this.owner || to.resolved_wxid !== raw) { this.switched = true; throw Error("WeChat account or recipient changed"); }
   }
   /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
   wrote: (text: string) => void = () => {};
   private async deliver(chat: string, text: string, id: string, approved = false): Promise<void> {
     this.wrote(unmark(text));
-    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", chat, "--request-id", id, "--json"]);
+    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
     // "submitted_unconfirmed" exits non-zero although the message usually went out.
@@ -281,9 +298,18 @@ const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")
 
 export class WechatDesk extends Desk {
   override app = "wechat" as const;
-  constructor(public override api: WechatApi, dir = join(home(), "wechat")) {
+  constructor(public override api: WechatApi, dir = join(home(), api.account ? "wechat~" + api.account : "wechat")) {
     super(api, dir);
+    this.acct = api.account;
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
+  }
+  override holds(chat: string): boolean { return splitChat(chat).account === this.acct; }
+  override get readsAs(): string { return this.api.pin; }
+  /** There are two accounts, or one again: which this one is, and what the user calls it. */
+  named(list: readonly Account[], first?: Account): void {
+    const me = this.acct ? list.find((a) => a.id === this.acct) ?? { id: this.acct, alias: "" } : first;
+    if (!this.acct) this.api.pin = first?.id ?? "";
+    this.label = me ? title(me) : "";
   }
   readonly hears = false;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
@@ -306,7 +332,7 @@ export class WechatDesk extends Desk {
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
     if ((this.get("paused") ?? null) !== null) return [];
     if (!this.api.owner) this.ready();
-    const chats = new Map<string, string>(friends(main).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
+    const chats = new Map<string, string>(friends(main).filter((f) => this.holds(f.chat)).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
     for (const t of Object.values((this.plan()?.targets ?? {}) as Record<string, Target>)) chats.set(t.chat, t.name);
     for (const [chat, name] of chats) {
       const direct = !chat.endsWith("@chatroom"), rows = await this.api.past(chat, 300);
@@ -323,9 +349,9 @@ export class WechatDesk extends Desk {
   /** What the user typed themselves in the chats they named, for `style`. */
   style(main: Desk): StyleSource {
     const ours = new Set(this.ours());
-    return sideStyle(this, main, { isChat: (id) => WECHAT_CHAT_RE.test(id), ours: (m) => ours.has(print(m.content ?? "")), past: async (chat, since) => { const messages = await this.api.past(chat, 500); return { messages, complete: messages.length < 500 || messages.some((m) => (messageTime(m) ?? since) < since) }; } });
+    return sideStyle(this, main, { isChat: (id) => WECHAT_CHAT_RE.test(id) && this.holds(id), ours: (m) => ours.has(print(m.content ?? "")), past: async (chat, since) => { const messages = await this.api.past(chat, 500); return { messages, complete: messages.length < 500 || messages.some((m) => (messageTime(m) ?? since) < since) }; } });
   }
-  override wake() { return withoutClosed(readState(process.env, WECHAT_CHAT)); }
+  override wake() { const s = withoutClosed(readState(process.env, WECHAT_CHAT)); return s.watches.every((w) => this.holds(w.chat)) ? s : { ...s, watches: s.watches.filter((w) => this.holds(w.chat)) }; }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
@@ -335,6 +361,7 @@ export class WechatDesk extends Desk {
   /** Start on standby; another account signed in starts over, so nobody is answered from the wrong one. */
   override ready(): void {
     const owner = this.api.identity(), p = this.plan();
+    if (this.acct && owner !== this.acct) throw closed(); // never the plan of one for the other
     this.api.owner = owner;
     this.api.switched = false;
     if (p?.owner === owner) return;
@@ -365,7 +392,7 @@ export class WechatDesk extends Desk {
     const owner = main.me();
     if (!this.get("asked-login") && Date.now() - Math.max(since, this.get<number>("opened") ?? 0) > LOGIN_MS) {
       this.set("asked-login", true);
-      main.set("alert:wechat:login", { text: setup[lang].wechatLogin, name: APPS.wechat[lang], id: randomUUID(), owner });
+      main.set("alert:wechat:" + joinChat(this.acct, "login"), { text: setup[lang].wechatLogin, name: this.called(lang), id: randomUUID(), owner });
     }
     return setup[lang].wechatLogin;
   }
@@ -416,11 +443,13 @@ export class WechatDesk extends Desk {
     for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: APPS.wechat[localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
+  /** The desk of another account, beside this one. */
+  sibling(bin: string, account: string): WechatDesk { return new WechatDesk(new WechatApi(bin, undefined, undefined, undefined, undefined, account)); }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
     void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
@@ -431,18 +460,57 @@ export class WechatDesk extends Desk {
   }
 }
 
-/** Null where wechat-use is not installed. */
-export function wechatDesk(env: NodeJS.ProcessEnv = process.env): WechatDesk | null {
+/** One for each account, the first one first. None where wechat-use is not installed. */
+export function wechatDesks(env: NodeJS.ProcessEnv = process.env): WechatDesk[] {
   const bin = process.platform === "darwin" ? wechatCliPath(env) : null;
-  return bin === null ? null : new WechatDesk(new WechatApi(bin));
+  if (bin === null) return [];
+  const one = new WechatDesk(new WechatApi(bin));
+  let list: Account[] = [];
+  try { list = signedIn(invoke(bin, ["accounts", "--json"])); } catch { /* looked at again while it runs */ }
+  if (list.length < 2) return [one];
+  const first = firstOf(list, one.plan()?.owner);
+  one.named(list, first);
+  return [one, ...beside(one, list, first, bin)];
+}
+const beside = (one: WechatDesk, list: readonly Account[], first: Account | undefined, bin: string): WechatDesk[] => list.filter((a) => a.id !== first?.id).map((a) => {
+  const d = one.sibling(bin, a.id);
+  d.named(list, first);
+  return d;
+});
+/** Accounts that were added while this runs. Looks at most twice a minute. */
+export async function moreWechats(main: Desk): Promise<WechatDesk[]> {
+  const desks = main.others.filter((d): d is WechatDesk => d instanceof WechatDesk), one = desks.find((d) => d.acct === "");
+  if (!one) return [];
+  const { list } = await one.api.accounts(), first = list.length > 0 ? firstOf(list, one.plan()?.owner) : undefined;
+  for (const d of desks) if (list.length > 0 || d === one) d.named(list, first);
+  return beside(one, list.filter((a) => !desks.some((d) => d.acct === a.id)), first, one.api.bin);
+}
+
+/** With two accounts: the one that --account names or the chat belongs to. Only looking works without either. */
+export function chosen(desks: readonly WechatDesk[], given: readonly string[]): { desk: WechatDesk; args: string[] } {
+  const at = given.indexOf("--account"), name = at < 0 ? "" : given[at + 1] ?? "", args = at < 0 ? [...given] : given.filter((_, i) => i !== at && i !== at + 1);
+  const w = accountWords[detectLang()], all = desks.map((d) => ({ id: d.api.pin || d.acct, alias: d.label }));
+  if (at >= 0) {
+    const hits = desks.filter((d, i) => all[i]!.id === name || d.label === name);
+    if (hits.length !== 1) throw Error(name === "" || hits.length > 1 ? w.which(all) : w.unknown(name));
+    return { desk: hits[0]!, args };
+  }
+  // The place of the chat in the commands that take one. A text may look like anything.
+  const chat = ["say", "note"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
+  if (plain) {
+    const desk = desks.find((d) => d.holds(chat));
+    if (!desk) throw Error(w.unknown(splitChat(chat).account));
+    return { desk, args };
+  }
+  if (desks.length > 1 && !["", "status", "trusted"].includes(args[0] ?? "")) throw Error(w.which(all));
+  return { desk: desks[0]!, args };
 }
 
 /** `shikigami wechat oncall …` */
-export async function wechatOncall(args: string[], session?: (explicit?: string) => string): Promise<void> {
+export async function wechatOncall(given: string[], session?: (explicit?: string) => string, desks = wechatDesks()): Promise<void> {
   process.umask(0o077);
-  const desk = wechatDesk();
-  if (desk === null) throw Error(sendMessages(detectLang()).wechatOncall);
-  const [op, ...rest] = args;
+  if (desks.length === 0) throw Error(sendMessages(detectLang()).wechatOncall);
+  const { desk, args } = chosen(desks, given), [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
@@ -455,6 +523,7 @@ export async function wechatOncall(args: string[], session?: (explicit?: string)
     if (rest.length !== (agreed ? 3 : 2)) throw Error("say <chat> <text> [--agreed]");
     return say(desk, rest[0]!, rest[1]!, agreed);
   }
+  if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
   console.log(JSON.stringify(await desk.command(args.join(" "))));
 }

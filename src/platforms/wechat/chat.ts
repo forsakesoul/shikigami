@@ -6,8 +6,10 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
+import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account } from "./accounts.ts";
 
-export const WECHAT_CHAT_RE = /^(?:\d{1,20}@chatroom|wxid_[A-Za-z0-9_-]{4,40}|[A-Za-z][A-Za-z0-9_-]{4,40})$/;
+/** With the account in front where it is not the first one (accounts.ts). */
+export const WECHAT_CHAT_RE = new RegExp("^(?:" + ACCOUNT + "~)?(?:\\d{1,20}@chatroom|wxid_[A-Za-z0-9_-]{4,40}|[A-Za-z][A-Za-z0-9_-]{4,40})$");
 export const WECHAT_MESSAGE_RE = /^\d{1,20}$/;
 /** Sender id the source gives our own messages (wechat-use marks them sender_is_self, without our wxid). */
 export const WECHAT_SELF = "@self";
@@ -32,9 +34,9 @@ export function wechatCliPath(env: NodeJS.ProcessEnv = process.env): string | nu
 }
 
 function error(result: CliResult): ChatError {
-  const text = (result.stderr.trim() || result.stdout.trim()).slice(0, 300);
+  const named = told(result), text = (named ? named.code + ": " + named.message : result.stderr.trim() || result.stdout.trim()).slice(0, 300);
   // Not signed in, key not extracted, WeChat not running: a person has to fix it.
-  const auth = /not logged in|未登录|wechat-use init|setup|key|doctor|not running|未运行/i.test(text);
+  const auth = named?.code === "WXS-TARGET-OFFLINE" || /not logged in|未登录|wechat-use init|setup|key|doctor|not running|未运行/i.test(text);
   return { type: result.code === null ? "timeout" : "wechat-use", subtype: String(result.code ?? ""), message: text, exit: result.code, auth };
 }
 
@@ -77,9 +79,10 @@ export function toWechatMessage(row: Json, chat: string): Message | null {
   };
 }
 
-export async function history(run: CliRun, chat: string, sinceSeconds: number): Promise<ChatResult<{ messages: Message[]; hasMore: boolean }>> {
+/** called: the id the messages carry here. */
+export async function history(run: CliRun, chat: string, sinceSeconds: number, called = chat): Promise<ChatResult<{ messages: Message[]; hasMore: boolean }>> {
   // wechat-use returns the newest rows first, at most LIMIT: walk back with --until until the window is covered.
-  const byId = new Map<string, Message>();
+  const byId = new Map<string, Message>(), { account } = splitChat(called);
   let until: number | null = null;
   let previous: number | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -87,7 +90,7 @@ export async function history(run: CliRun, chat: string, sinceSeconds: number): 
       "--json", "-n", String(LIMIT), "--no-images", "--no-transcribe"]));
     if (!r.ok) return r;
     const rows = (isObject(r.value) && Array.isArray(r.value.rows) ? r.value.rows : Array.isArray(r.value) ? r.value : []).filter(isObject);
-    for (const m of rows.map((x) => toWechatMessage(x, chat))) if (m !== null) byId.set(String(m.message_id), m);
+    for (const m of rows.map((x) => toWechatMessage(x, called))) if (m !== null) byId.set(String(m.message_id), account && m.sender?.id && m.sender.id !== WECHAT_SELF ? { ...m, sender: { ...m.sender, id: joinChat(account, m.sender.id) } } : m);
     if (rows.length < LIMIT) return { ok: true, value: { messages: sorted(byId), hasMore: false } };
     const oldest = Math.min(...rows.map((x) => Number(x.create_time)).filter(Number.isFinite));
     // --until is exclusive: a page of one second only would never move on.
@@ -102,12 +105,28 @@ export async function history(run: CliRun, chat: string, sinceSeconds: number): 
 
 const sorted = (m: Map<string, Message>) => [...m.values()].sort((a, b) => Number(a.message_position ?? 0) - Number(b.message_position ?? 0));
 
+/** Where on-call for the first account keeps its things. */
+export const firstDesk = (env: NodeJS.ProcessEnv = process.env): string => join(env.SHIKIGAMI_HOME || join(homedir(), ".shikigami"), "oncall", "wechat", "desk.sqlite");
+/** Who has the plain ids, when there are two. Known once a chat was read. */
+let first: Account | undefined;
+/** The accounts, and which is the first. None when there is only one. */
+export async function accountsOf(run: CliRun, env: NodeJS.ProcessEnv = process.env): Promise<{ list: Account[]; first?: Account }> {
+  const list = await several(run);
+  first = list.length === 0 ? undefined : firstOf(list, ownerIn(firstDesk(env)));
+  return { list, ...(first ? { first } : {}) };
+}
+/** The command for a chat, in the account it belongs to. */
+async function at(run: CliRun, chat: string): Promise<{ run: CliRun; raw: string }> {
+  const { first } = await accountsOf(run), { account, chat: raw } = splitChat(chat);
+  return { run: as(run, account || (first?.id ?? "")), raw };
+}
+
 export function wechatChatSource(run: CliRun): ChatSource {
   return {
     // History is read per chat; there is no lookup by id. `shikigami wechat send` records the position itself.
     lookup: async () => ({ ok: true, value: [] }),
     chatMode: async (_as, chat) => ({ ok: true, value: chat.endsWith("@chatroom") ? "group" : "p2p" }),
-    listChat: (_as, chat, start) => history(run, chat, Date.parse(start) / 1000),
+    listChat: async (_as, chat, start) => { const to = await at(run, chat); return history(to.run, to.raw, Date.parse(start) / 1000, chat); },
     listThread: async () => ({ ok: true, value: [] }),
   };
 }
@@ -120,7 +139,7 @@ export const WECHAT_CHAT: ChatPlatform = {
   ids: { message: WECHAT_MESSAGE_RE, chat: WECHAT_CHAT_RE, thread: /^(?!)$/ },
   capabilities: WECHAT_CAPABILITIES,
   positionsMayTie: true,
-  replyCommand: (m) => "shikigami wechat send -- --recipient " + quote(String(m.chat_id)) + " --text '…'",
+  replyCommand: (m) => { const { account, chat } = splitChat(String(m.chat_id)), from = account || first?.id; return "shikigami wechat send -- " + (from ? "--account " + quote(from) + " " : "") + "--recipient " + quote(chat) + " --text '…'"; },
   source: wechatChatSource,
 };
 

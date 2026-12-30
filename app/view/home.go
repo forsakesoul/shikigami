@@ -38,6 +38,16 @@ func (m *Model) home() {
 	})
 }
 
+func accounts(x desk.Snapshot, app desk.App) []desk.Seat {
+	var out []desk.Seat
+	for _, a := range x.Accounts {
+		if a.App == app {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func (m *Model) switches() {
 	t := m.T
 	at := m.snap.Get
@@ -48,11 +58,36 @@ func (m *Model) switches() {
 			})
 			line()
 		})
-		ui.Show(func() bool { return at().WeChatReady }, func() {
+		ui.Show(func() bool { return at().WeChatReady && len(accounts(at(), desk.WeChat)) == 0 }, func() {
 			setting(t.AllWeChat, t.AllWeChatSub, func() {
 				m.toggle(t.AllWeChat, func() bool { return at().WeChatAll }, m.pair(desk.CoverAll, desk.UncoverAll, desk.WeChat))
 			})
 			line()
+		})
+		// Two accounts are covered one by one.
+		ui.DynamicOn(func() string {
+			key := ""
+			for _, a := range accounts(at(), desk.WeChat) {
+				key += a.ID + "\n" + a.Name + "\n"
+			}
+			return key
+		}, func(string) {
+			for _, a := range accounts(ui.Untrack(at), desk.WeChat) {
+				title := t.AllWeChat + " · " + a.Name
+				setting(title, t.AllWeChatSub, func() {
+					m.toggle(title, func() bool {
+						i := slices.IndexFunc(at().Accounts, func(b desk.Seat) bool { return b.App == a.App && b.ID == a.ID })
+						return i >= 0 && at().Accounts[i].All
+					}, func(on bool) {
+						do := desk.UncoverAll
+						if on {
+							do = desk.CoverAll
+						}
+						m.Do(desk.Action{Do: do, ID: a.ID, App: a.App})
+					})
+				})
+				line()
+			}
 		})
 		// It cannot be set up on a phone.
 		ui.Show(func() bool { x := at().Douyin; return x != nil && !onPhone && (t.Douyin.Offer || len(x.Accounts) > 0) }, func() {
