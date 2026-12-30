@@ -44,6 +44,7 @@ type Text struct {
 	Tools    Tools
 	Notify   Notify
 	Calm     Calm
+	WxNews   WeChatNews
 	Away     Away
 	Leaves   Leave
 	Handover Handover

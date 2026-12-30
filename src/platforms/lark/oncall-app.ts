@@ -84,13 +84,15 @@ const rewriteWords: Record<Locale, (card: string) => string> = {
 };
 class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
 
+/** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
+const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -310,6 +312,8 @@ export class AppSession {
     if (app !== "lark") await this.lead(app);
     const state = this.standing.find((s) => s.app === app)?.state;
     this.unlinked = "";
+    // The step before this told it, with a tick to give.
+    if (app === "wechat" && state === "missing") this.desk.set(WECHAT_NEWS, this.deps.now());
     if (app === "lark" && !this.desk.plan()) {
       if (state === "missing" || state === "signin") { if ((await this.setUpLark()) === null) throw new Refused("failed"); }
       else try { await this.desk.configure(); } catch (error) { this.unlinked = error instanceof Error ? error.message.slice(0, 200) : ""; this.changed(); throw new Refused("failed", this.unlinked); }
@@ -580,6 +584,7 @@ export class AppSession {
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
@@ -1272,6 +1277,7 @@ export class AppSession {
       paused: (lark.plan() ? [lark] : this.desks).some((d) => !!d.get<Paused | null>("paused")) && !busy.some((d) => d !== lark),
       all: s.coverage.mode === "all" || lark.get<Paused | null>("paused")?.all === true,
       ...(this.desks.some((d) => d.label) ? { accounts: this.desks.filter((d) => d.label && this.shows(d)).map((d) => ({ app: d.app, id: d.acct, name: d.label, all: d.plan().allSince > 0 || d.get<Paused | null>("paused")?.all === true })) } : {}),
+      ...(this.withPeople && wechat !== undefined && !this.desk.get(WECHAT_NEWS) ? { weChatNews: true } : {}),
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),

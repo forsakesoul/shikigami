@@ -445,6 +445,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Mail.Items) == n {
 			return errGone
 		}
+	case desk.WeChatSeen:
+		s.WeChatNews = false
 	case desk.Tick:
 		n := len(s.Board)
 		s.Board = slices.DeleteFunc(s.Board, func(x desk.Pending) bool { return x.ID != "" && x.ID == a.ID })

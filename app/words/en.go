@@ -80,7 +80,7 @@ var en = Text{
 	Notify: notifyEn,
 	Leaves: leaveEn,
 	Away:   awayEn, Handover: handoverEn, Decide: decideEn,
-	Calm: calmEn, Island: islandEn,
+	Calm: calmEn, WxNews: weChatEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn, Menu: menuEn,
