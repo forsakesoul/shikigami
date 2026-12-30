@@ -32,6 +32,8 @@ bun src/cli.ts help
 bun test test/engine.test.ts
 ```
 
+Tests use directories of their own. For any other script that calls code of `src`, use `bun test/apart.ts <script>`: plain `bun` would read and change your real Shikigami.
+
 | Area | Code | Tests |
 | --- | --- | --- |
 | Task lifecycle and authorization | [Engine](src/engine.ts), [policy](src/policy.ts) | [Engine tests](test/engine.test.ts) |
