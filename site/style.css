@@ -1,5 +1,6 @@
 @font-face { font-family: Lubrifont; src: url(assets/display.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: LubrifontJa; src: url(assets/display.ja.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: DoHyeonCut; src: url(assets/display.ko.woff2) format("woff2"); font-display: swap; }
 
 :root {
   --navy: #0a1c55; --deep: #050d2e; --cream: #fff6e3; --sheet: #fbf2df; --red: #d9271c; --gold: #f7a91b;
@@ -10,6 +11,7 @@
   --edge: clamp(20px, 5vw, 88px);
 }
 :root:lang(ja) { --display: LubrifontJa, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; --body: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
+:root:lang(ko) { --display: DoHyeonCut, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; --body: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { font: 17px/1.65 var(--body); color: var(--text); background: var(--deep); transition: color .9s; overflow-x: hidden; }

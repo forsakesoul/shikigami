@@ -1,11 +1,11 @@
-// Runs for "/" only: Chinese is there, the others under /en/, /ja/ and /es/. Whoever reads no Chinese goes to their own, unless
+// Runs for "/" only: Chinese is there, the others under /en/, /ja/, /es/ and /ko/. Whoever reads no Chinese goes to their own, unless
 // they chose. A crawler sends no Accept-Language and gets the page at the address it asked for, so every language stays findable.
 type Env = { ASSETS: { fetch(request: Request): Promise<Response> } };
-export type Lang = "zh" | "en" | "ja" | "es";
+export type Lang = "zh" | "en" | "ja" | "es" | "ko";
 
-/** What was picked with the link in the header, or else what the browser likes best of the four. Undefined: it does not say. */
+/** What was picked with the link in the header, or else what the browser likes best of the five. Undefined: it does not say. */
 export function wanted(cookie: string | null, accept: string | null): Lang | undefined {
-  const chosen = /(?:^|;\s*)lang=(zh|en|ja|es)(?:;|$)/.exec(cookie ?? "")?.[1];
+  const chosen = /(?:^|;\s*)lang=(zh|en|ja|es|ko)(?:;|$)/.exec(cookie ?? "")?.[1];
   if (chosen) return chosen as Lang;
   const tags = (accept ?? "").split(",").map((x) => {
     const [tag = "", ...rest] = x.trim().toLowerCase().split(/\s*;\s*/), q = Number(rest.find((r) => r.startsWith("q="))?.slice(2) ?? 1);
@@ -13,7 +13,7 @@ export function wanted(cookie: string | null, accept: string | null): Lang | und
   }).filter((x) => x.tag !== "" && x.tag !== "*" && x.q > 0).sort((a, b) => b.q - a.q);
   if (tags.length === 0) return undefined;
   // None of them, such as French: English.
-  return (tags.find((x) => /^(?:zh|en|ja|es)(?:-|$)/.test(x.tag))?.tag.slice(0, 2) ?? "en") as Lang;
+  return (tags.find((x) => /^(?:zh|en|ja|es|ko)(?:-|$)/.test(x.tag))?.tag.slice(0, 2) ?? "en") as Lang;
 }
 
 export default {
