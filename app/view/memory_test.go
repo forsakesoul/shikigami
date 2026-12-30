@@ -41,6 +41,18 @@ func TestMemory(t *testing.T) {
 	}
 }
 
+// What waits for the user says so, and not the word that the service has for them.
+func TestMemoryWaitsForYou(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T
+	b.has(w.Daily.WaitsYou)
+	b.click(find(b.m.memo.Peek().List.Matters, func(x desk.Thing) bool { return x.Waits == "me" }).Title)
+	b.has(w.Daily.WaitsYou)
+	if b.tt.HasText(w.Memory.Waits("me")) {
+		t.Errorf("shown: %q", b.tt.Texts())
+	}
+}
+
 // A date that was agreed there is one of its links and opens the page of dates.
 func TestMemoryDate(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
