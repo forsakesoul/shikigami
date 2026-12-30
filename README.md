@@ -24,7 +24,7 @@ Shikigami is an open source AI secretary that runs on your own computer. While y
 
 A teammate messages you at 2 a.m. “Login is returning 500 again.” If the request ID is missing, a useful reply is “Can you send the request ID?” If they follow up with “Found it, wrong environment,” the best reply is silence.
 
-**Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. Ask a teammate to send a question, then reply in that same chat to take over. Check the [controls](#controls-and-safety) before you add a group or all chats.
+**Try one conversation first.** After [setup](#quick-start), pick one test chat in the app. With Lark you can also send `Shikigami` to yourself and pick it in the menu. If you set up in the app, each chat app starts on trial: drafts are shown and nothing is sent until you choose **Answer for real**. Ask a teammate to send a question and look at the draft. Once it answers for real, write in that chat yourself to take over: it keeps quiet until five minutes after your last message, then goes on. To keep the chat to yourself, pause it. A reply that is already on its way can still arrive. Check the [controls](#controls-and-safety) before you add a group or all chats.
 
 ## You and it, interchangeably
 
@@ -64,7 +64,7 @@ Let Shikigami answer from your own account while you are asleep, in a meeting or
 
 **WeChat may penalise your account.** It reportedly announced on December 3, 2026 that automatic replies and running several WeChats count as banned tools. Shikigami does both there, so do not use a WeChat account that matters to you: [more on this](docs/oncall.md#wechat).
 
-On-call runs on macOS, and as a trial version on [Linux](docs/oncall.md#linux) and, for Lark, on [Windows](docs/oncall.md#windows). Besides Lark it answers [WeChat chats](docs/oncall.md#wechat) that you choose, chats in [DingTalk](docs/oncall.md#dingtalk), direct chats in [Slack](docs/oncall.md#slack), and direct chats and chosen groups in [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp), these four as a beta. You do not need Lark for these. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
+On-call runs on macOS, and as a trial version on [Linux](docs/oncall.md#linux) and [Windows](docs/oncall.md#windows). On Windows, nobody has tried Slack, Telegram and DingTalk yet, and WeChat and WhatsApp cannot be connected. Besides Lark it answers [WeChat chats](docs/oncall.md#wechat) that you choose, chats in [DingTalk](docs/oncall.md#dingtalk), direct chats in [Slack](docs/oncall.md#slack), and direct chats and chosen groups in [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp), these four as a beta. You do not need Lark for these. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
 
 If the client and backend teams need to debug together, [join an existing Lark group](docs/party.md) or create one. Running this command creates a private group and invites the people listed.
 
@@ -151,7 +151,7 @@ To find a closed Claude Code or Codex session and carry on with it, see [Go back
 
 To find what was settled, with whom and in which session, see [What Shikigami remembers](docs/memory.md).
 
-For [on-call coverage](docs/oncall.md) on macOS or [Windows](docs/oncall.md#windows), use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](docs/oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami oncall install` from a trusted Git checkout. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
+For [on-call coverage](docs/oncall.md) on macOS or [Windows](docs/oncall.md#windows), use v0.4.0 or later for automatic group fallback. With OCS, Lark CLI and [an AI you have](docs/oncall.md) (Codex, Claude Code, OpenCode, Pi or a local one) ready, run `shikigami oncall install` from a trusted Git checkout. On Windows any directory will do. Without Lark, run `shikigami oncall prepare` instead. Send yourself `Shikigami` to open the menu. Coverage starts only when you select a scope.
 
 Shikigami keeps itself current. While you use it or one of its services runs, it looks for a new version about once an hour and installs it when nothing is being written or sent. Computers take their turn within three hours of a release, so that a bad one can still be stopped. Running services move to it, and the chats that are looked after stay the same. `shikigami upgrade --auto off` turns this off, as does the switch in the Mac app. `shikigami upgrade` updates at once, and `--check` only looks. In CI, with `SHIKIGAMI_NO_UPDATE_CHECK=1` and from source nothing is updated. Versions before 0.2.0 have no `upgrade`: rerun the installer once. The other tools you installed are kept current by the [use manager](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md).
 
