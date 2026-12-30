@@ -143,6 +143,9 @@ test("groups with both of them; one person's accounts count together", async () 
   link(desk, { app: "lark", key: GU, name: "顾言" }, { app: "wechat", key: "wechat:wx_gu", name: "顾言" }, "said", NOW);
   await all();
   expect(view().people.find((p) => p.name === "陆小满")).toMatchObject({ groups: 2, talk: { ring: 3 } });
+  // An account on Discord says nothing about how much they talk.
+  link(desk, { app: "lark", key: LU, name: "陆小满" }, { app: "discord", key: "discord:@lu", name: "lu" }, "said", NOW);
+  expect(view().people.find((p) => p.name === "陆小满")).toMatchObject({ talk: { ring: 3 } });
   befriend(desk, { key: "wechat:wx_mum", chat: "wx_mum", name: "林秋" }, true, NOW);
   expect(privateDue(desk, NOW)).toBe(true);
   const mine = (ago: number, own = true) => ({ message_id: "m" + ago, create_time: time(ago), msg_type: "text", content: "好", sender: { id: own ? "wx_me" : "wx_mum" } });
