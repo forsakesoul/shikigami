@@ -115,7 +115,21 @@ func (m *Model) sessions() {
 			ui.SearchField(m.wanted).Placeholder(t.SearchSessions).Label(t.SearchSessions).Style(s.Height(34))
 			ui.Box().Style(s.Padding(0, 4)).Children(func() { ui.Text(t.SessionsSub).Style(small) })
 		})
-		ui.Show(func() bool { return m.past.Get().Reading }, func() {
+		ui.Show(m.unread.Get, func() {
+			ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Text(func() string {
+					if len(m.past.Get().Items) > 0 {
+						return t.SessionsFailedOld
+					}
+					return t.SessionsFailed
+				}).Style(small, s.Grow(1), s.MinWidth(0))
+				button(t.Net.TryAgain, icons.RefreshCw, plain, func() { m.remember(0) })
+			})
+		})
+		ui.Show(func() bool { return m.past.Get().Old && !m.unread.Get() }, func() {
+			ui.Text(t.SessionsOld).Style(small, s.Padding(0, 4))
+		})
+		ui.Show(func() bool { return m.past.Get().Reading && !m.unread.Get() }, func() {
 			ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(t.ReadingSessions).Style(small)
@@ -168,7 +182,7 @@ func (m *Model) sessions() {
 				})
 			})
 		})
-		ui.Show(func() bool { p := m.past.Get(); return len(p.Items) == 0 && !p.Reading }, func() {
+		ui.Show(func() bool { p := m.past.Get(); return len(p.Items) == 0 && !p.Reading && !m.unread.Get() }, func() {
 			ui.DynamicOn(func() bool { return m.wanted.Get() == "" }, func(none bool) {
 				if none {
 					nothing(icons.SquareTerminal, t.NoSessions, t.NoSessionsSub, nil)

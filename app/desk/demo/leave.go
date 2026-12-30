@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -66,8 +67,8 @@ func (d *Service) awayOf(a desk.Action) *desk.Away {
 		}
 		rule, who := desk.AwayRule{Scope: r.Scope, ID: r.ID, Name: name}, []string{}
 		for _, id := range r.People {
-			if c := d.contact(id); c != nil {
-				rule.People, who = append(rule.People, desk.Decider{ID: id, Name: c.Name}), append(who, c.Name)
+			if name, _ := d.nameOf(id); name != "" {
+				rule.People, who = append(rule.People, desk.Decider{ID: id, Name: name}), append(who, name)
 			}
 		}
 		if len(who) == 0 {
@@ -75,7 +76,29 @@ func (d *Service) awayOf(a desk.Action) *desk.Away {
 		}
 		x.Plan, x.Rules = append(x.Plan, rule), append(x.Rules, where+" → "+strings.Join(who, ", "))
 	}
+	d.opens(x)
 	return x
+}
+
+// opens says how a message begins now. Without a leave none has a mark here.
+func (d *Service) opens(x *desk.Away) {
+	x.Opens = "-"
+	if x.Mark && x.From <= time.Now().Format(time.DateOnly) {
+		x.Opens = cmp.Or(map[string]string{"en": "[on leave · AI reply]", "ja": "[休暇中・AI 代理返信]", "es": "[ausente · responde la IA]"}[string(d.lang)], "[休假中 · AI 代答]")
+	}
+}
+
+// nameOf is the name and the app of a contact or of somebody in the directory.
+func (d *Service) nameOf(key string) (string, desk.App) {
+	if c := d.contact(strings.TrimPrefix(key, "wechat:")); c != nil {
+		return c.Name, c.App
+	}
+	for _, c := range d.directory() {
+		if c.id == key {
+			return c.name, desk.Lark
+		}
+	}
+	return "", ""
 }
 
 func (d *Service) awayCard(a desk.Action) string {
@@ -101,19 +124,33 @@ func (d *Service) leave(a desk.Action) error {
 			return errGone
 		}
 		s.Away = x
+	case desk.MarkAway, desk.StartAway:
+		today := time.Now().Format(time.DateOnly)
+		if s.Away == nil || !s.Away.On || a.Do == desk.StartAway && s.Away.From <= today {
+			return errGone
+		}
+		x := *s.Away
+		if a.Do == desk.MarkAway {
+			x.Mark = a.Text == "on"
+		} else {
+			to, _ := time.ParseInLocation(time.DateOnly, x.To, time.Local)
+			x.From, x.Days = today, words.For(d.lang).Leaves.Span(time.Now(), to)
+		}
+		d.opens(&x)
+		s.Away = &x
 	case desk.EndAbsence:
 		if i < 0 {
 			return errGone
 		}
 		s.Absent = slices.Delete(slices.Clone(s.Absent), i, i+1)
 	case desk.NoteAbsence:
-		c := d.contact(strings.TrimPrefix(a.ID, "wechat:"))
+		name, app := d.nameOf(a.ID)
 		from, to, ok := strings.Cut(a.Text, " ")
 		last, err := time.ParseInLocation(time.DateOnly, to, time.Local)
-		if c == nil || !ok || err != nil {
+		if name == "" || !ok || err != nil {
 			return errGone
 		}
-		x := desk.Absence{ID: a.ID, Name: c.Name, App: c.App, From: from, To: to, Back: back(last)}
+		x := desk.Absence{ID: a.ID, Name: name, App: app, From: from, To: to, Back: back(last)}
 		s.Absent = slices.Clone(s.Absent)
 		if i < 0 {
 			s.Absent = append(s.Absent, x)

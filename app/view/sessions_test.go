@@ -1,6 +1,8 @@
 package view
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -122,4 +124,55 @@ func TestReadOnlySessions(t *testing.T) {
 	if b.thread("s4").State != desk.Idle {
 		t.Error("not opened")
 	}
+}
+
+type unreadable struct {
+	desk.Service
+	fails, old bool
+}
+
+func (u *unreadable) Sessions(ctx context.Context, query string, all bool) (desk.History, error) {
+	if u.fails {
+		return desk.History{}, errors.New("down")
+	}
+	h, err := u.Service.Sessions(ctx, query, all)
+	h.Old = u.old
+	return h, err
+}
+
+// A search that fails says so and keeps what was found before. That is not the
+// same as finding nothing.
+func TestSessionsUnread(t *testing.T) {
+	b := open(t, demo.Normal, pageSessions)
+	u := &unreadable{Service: b.m.svc}
+	b.m.svc = u
+	search := func(s string) {
+		b.m.wanted.Set(s)
+		b.tt.Frame()
+		b.settleFor(300 * time.Millisecond)
+	}
+	before := len(b.m.past.Peek().Items)
+	u.fails = true
+	search("巡检")
+	b.has(b.m.T.SessionsFailedOld)
+	if n := len(b.m.past.Peek().Items); n != before || b.tt.HasText(b.m.T.NoMatch) {
+		t.Errorf("%d left, shown: %q", n, b.tt.Texts())
+	}
+	u.fails, u.old = false, true
+	b.click(b.m.T.Net.TryAgain)
+	b.has(b.m.T.SessionsOld, "每日巡检")
+	if b.tt.HasText(b.m.T.SessionsFailedOld) {
+		t.Error("still says that it failed")
+	}
+	u.old = false
+	search("没有这个")
+	b.has(b.m.T.NoMatch)
+	if b.tt.HasText(b.m.T.SessionsFailedOld) || b.tt.HasText(b.m.T.SessionsOld) {
+		t.Error("nothing found is not a failure")
+	}
+	// Nothing was ever read.
+	b.m.past.Set(desk.History{Reading: true})
+	u.fails = true
+	search("巡检")
+	b.has(b.m.T.SessionsFailed)
 }

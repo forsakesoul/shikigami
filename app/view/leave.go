@@ -131,7 +131,7 @@ func (m *Model) myLeave(x *desk.Away) {
 			for _, r := range x.Rules {
 				ui.Text(r).Style(small)
 			}
-			if x.From != "" {
+			if x.From != "" && x.Opens == "" {
 				mark := t.Unmarked
 				if x.Mark {
 					mark = t.Marked
@@ -147,6 +147,33 @@ func (m *Model) myLeave(x *desk.Away) {
 			end, name = t.Cancel, x.Days
 		}
 		button(end, nil, plain, func() { m.Do(desk.Action{Do: desk.EndAway, Name: name}) }).Disabled(m.locked)
+	})
+	if x.Opens != "" && !onPhone {
+		line()
+		m.marking(x)
+	}
+}
+
+// marking switches the words in front of messages, and says how one begins now.
+func (m *Model) marking(x *desk.Away) {
+	t, soon := m.T.Leaves, x.From > ui.Untrack(m.today)
+	from, opens, but := "", t.Bare, ""
+	if soon && x.Mark {
+		from = t.MarkFrom(t.Day(dayOf(x.From)))
+	}
+	if x.Opens != "-" {
+		opens = t.Opening(x.Opens)
+	}
+	if x.Plain > 0 {
+		but = t.But(x.Plain)
+	}
+	setting(t.Mark, dotted(from, opens, but), func() {
+		if soon {
+			button(t.StartNow, nil, plain, m.press(desk.StartAway, "", "")).Disabled(m.locked)
+		}
+		m.toggle(t.Mark, func() bool { a := m.snap.Get().Away; return a != nil && a.Mark }, func(on bool) {
+			m.Do(desk.Action{Do: desk.MarkAway, Text: map[bool]string{true: "on", false: "off"}[on]})
+		})
 	})
 }
 
@@ -228,7 +255,7 @@ func (m *Model) absentDialog() {
 		r, who := ui.NewSignal(ui.DateRange{}).OwnedWrite(), ui.NewSignal("")
 		all := m.folk(func(c desk.Contact) bool { return true })
 		if a.ID == "" {
-			ui.Combobox(who, all.names).Placeholder(t.Somebody).Label(t.Person).Style(s.Width(s.Fill))
+			m.whoField(who, all, m.directories()).Placeholder(t.Somebody).Label(t.Person).Style(s.Width(s.Fill))
 		} else {
 			r.Set(ui.DateRange{Start: dayOf(a.From), End: dayOf(a.To)})
 		}
@@ -248,34 +275,9 @@ func (m *Model) absentDialog() {
 				}
 				m.absent.Set(nil)
 				m.Do(desk.Action{Do: desk.NoteAbsence, ID: id, Name: name, Text: x.Start.Format(time.DateOnly) + " " + x.End.Format(time.DateOnly)})
-			}).Disabled(func() bool { return r.Get().IsZero() || wrong() != "" || a.ID == "" && all.keys[who.Get()] == "" })
+			}).Disabled(func() bool { return r.Get().IsZero() || wrong() != "" || a.ID == "" && all.key(who.Get()) == "" })
 		})
 	})
-}
-
-// folk are people to choose from by name.
-type folk struct {
-	names []string
-	keys  map[string]string // of a name
-	named map[string]string // of a key
-}
-
-func (m *Model) folk(which func(desk.Contact) bool) folk {
-	f := folk{nil, map[string]string{}, map[string]string{}}
-	for _, c := range ui.Untrack(m.snap.Get).Contacts {
-		if c.Me || !which(c) {
-			continue
-		}
-		name := c.Name
-		if f.keys[name] != "" {
-			name += " (" + m.appName(c.App) + ")"
-		}
-		for i := 2; f.keys[name] != ""; i++ { // the same name twice in one app
-			name = fmt.Sprintf("%s %d", c.Name, i)
-		}
-		f.names, f.keys[name], f.named[keyOf(c)] = append(f.names, name), keyOf(c), name
-	}
-	return f
 }
 
 // planned is the user's own leave in its window. It stays there behind the
@@ -358,7 +360,7 @@ func (m *Model) leaveDialog() {
 					}
 					for _, y := range x.People {
 						if all.named[y.ID] == "" { // not among the contacts any more
-							all.names, all.keys[y.Name], all.named[y.ID] = append(all.names, y.Name), y.ID, y.Name
+							all.add(y.ID, y.Name, "", "")
 						}
 						add(where, all.named[y.ID])
 					}
@@ -368,7 +370,6 @@ func (m *Model) leaveDialog() {
 		if len(list.Peek()) == 0 {
 			add(t.Everything, "")
 		}
-		people := append([]string{t.WaitThere}, all.names...)
 
 		wrong := func() string {
 			x := r.Get()
@@ -383,7 +384,7 @@ func (m *Model) leaveDialog() {
 			return ""
 		}
 		half := func() bool {
-			return how.Get() == someNamed && slices.ContainsFunc(list.Get(), func(x ruling) bool { w := x.who.Get(); return w != t.WaitThere && all.keys[w] == "" })
+			return how.Get() == someNamed && slices.ContainsFunc(list.Get(), func(x ruling) bool { w := x.who.Get(); return w != t.WaitThere && all.key(w) == "" })
 		}
 
 		ui.Text(t.SetTitle).Style(s.FontSize(16), s.FontWeight(s.Semibold))
@@ -413,7 +414,7 @@ func (m *Model) leaveDialog() {
 								ui.For(list.Get, func(x ruling) int { return x.id }, func(x ruling) {
 									ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 										ui.Select(x.where, order).Label(t.Who).Style(s.Width(170))
-										ui.Combobox(x.who, people).Placeholder(t.Somebody).Label(t.Somebody).Style(s.Grow(1), s.MinWidth(0))
+										m.whoField(x.who, all, []desk.App{desk.Lark}, t.WaitThere).Placeholder(t.Somebody).Label(t.Somebody).Style(s.Grow(1), s.MinWidth(0))
 										iconButton(icons.X, t.Drop, func() {
 											list.Update(func(l []ruling) []ruling {
 												return slices.DeleteFunc(slices.Clone(l), func(y ruling) bool { return y.id == x.id })

@@ -90,6 +90,7 @@ func (m *Model) settings() {
 		if m.Updater != nil {
 			m.updateSection()
 		}
+		m.problemSection()
 		m.aboutSection()
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))

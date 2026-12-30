@@ -210,6 +210,9 @@ type History struct {
 	Hidden, More int
 	// Reading: the transcripts are still being read, and there will be more.
 	Reading bool
+	// Old: some transcripts cannot be read right now, and what is shown of them
+	// may be out of date.
+	Old bool
 	// PutAway is nil where the service cannot do it.
 	PutAway *PutAway
 }
@@ -610,6 +613,22 @@ type Page struct {
 	Next  string
 }
 
+// Folk are people an app finds by a name.
+type Folk struct {
+	Items []Found
+	// In is where it looked: "directory" of the company, the user's "contacts" or
+	// only "chats"; "failed" when it gave no answer now, and empty when the app
+	// is not connected.
+	In string
+}
+
+// Found is one of them. Key is as in Net, Team the department and Match the
+// other name they were found by.
+type Found struct {
+	Key, Name, Team, Match string
+	App                    App
+}
+
 // Service is the on-call service. Its methods may take long and are called off
 // the main thread.
 type Service interface {
@@ -627,6 +646,8 @@ type Service interface {
 	Sessions(ctx context.Context, query string, all bool) (History, error)
 	// Find lists chats that are not covered yet.
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
+	// Folk finds people by name in one app, also those the user never wrote with.
+	Folk(ctx context.Context, app App, query string) (Folk, error)
 	// Daily is the report of a day, empty for the last one.
 	Daily(ctx context.Context, day string) (Daily, error)
 	// Year is the review of a year that a daily report named.

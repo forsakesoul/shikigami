@@ -115,6 +115,7 @@ func (m *Model) days() {
 	t := m.T.Daily
 	column(t.Title, nil)
 	sheet(func() {
+		m.problemLine()
 		ui.DynamicOn(func() int {
 			switch x := m.day.Get(); {
 			case x.Failed:

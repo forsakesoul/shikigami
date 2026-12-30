@@ -22,13 +22,16 @@ type Text struct {
 	Sessions2, SearchSessions, NoSessions, NoSessionsSub     string
 	Open, OpenAgain, GoTo, CloseSession, Pin, Unpin, Pinned  string
 	SessionsSub, ReadingSessions, DirGone                    string
-	ShowAll, ShowFewer, ShownAll                             string
-	Older, OlderProjects, HiddenSessions, MoreSessions       func(n int) string
-	In                                                       func(app string) string
-	Moved                                                    func(dir string) string
-	Elsewhere                                                func(app, tty string) string
-	CloseWhy                                                 func(why, chat string) string
-	Follows                                                  func(chat string) string
+	// The search failed: with what was found before still in the list, and without.
+	// SessionsOld: some transcripts cannot be read.
+	SessionsFailedOld, SessionsFailed, SessionsOld     string
+	ShowAll, ShowFewer, ShownAll                       string
+	Older, OlderProjects, HiddenSessions, MoreSessions func(n int) string
+	In                                                 func(app string) string
+	Moved                                              func(dir string) string
+	Elsewhere                                          func(app, tty string) string
+	CloseWhy                                           func(why, chat string) string
+	Follows                                            func(chat string) string
 
 	// Mails that sessions wait for.
 	Mail, MailWaits, MailSub, NoMail, NoMailSub, NoSubject             string
@@ -48,6 +51,7 @@ type Text struct {
 	WxNews    WeChatNews
 	Away      Away
 	Leaves    Leave
+	Seek      Seek
 	Calendars Calendars
 	Handover  Handover
 	Decide    Decide
@@ -69,6 +73,7 @@ type Text struct {
 	AI        AI
 	Voice     Voice
 	Stats     Stats
+	Problems  Problems
 
 	// Pages.
 	Home, Chats, People, Settings string

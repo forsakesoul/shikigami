@@ -514,6 +514,15 @@ test("rationed, the daily report takes no page away from on-call", async () => {
 const toMe = "<@" + ME + "> is login back?";
 const channel = async (tokens?: string) => { slack.scopes = WIDE; expect(await connect(tokens)).toMatchObject({ ok: true, account: { channels: true } }); await desk.command("cover group general"); desk.setTrial(false); later(1_000); };
 
+test("everybody in the workspace is found, also without a chat, and by another name", async () => {
+  await connect();
+  desk.ready();
+  expect(desk.book()).toBe("directory");
+  expect((await desk.whois("ann")).map((p) => p.name)).toEqual(["Ann"]);
+  expect(await desk.whois("lee")).toMatchObject([{ name: "Ann", match: "Ann Lee" }]);
+  expect(await desk.whois(" ")).toEqual([]);
+});
+
 test("channels are asked for only by who wants them", async () => {
   const scopes = (wide: boolean) => JSON.parse(new URL(manifestLink(wide)).searchParams.get("manifest_json")!) as { oauth_config: { scopes: { user: string[] } }; settings: { event_subscriptions: { user_events: string[] } } };
   expect([scopes(true).oauth_config.scopes.user, scopes(true).settings.event_subscriptions.user_events]).toEqual([["im:history", "im:read", "im:write", "users:read", "chat:write", "channels:history", "channels:read", "groups:history", "groups:read"], ["message.im", "message.channels", "message.groups"]]);

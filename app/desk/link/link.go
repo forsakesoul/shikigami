@@ -636,6 +636,14 @@ func (c *Client) Find(ctx context.Context, app desk.App, scope desk.Scope, query
 	return p, err
 }
 
+func (c *Client) Folk(ctx context.Context, app desk.App, query string) (f desk.Folk, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "folk", "app": app, "query": query})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &f)
+	}
+	return f, err
+}
+
 func (c *Client) Sessions(ctx context.Context, query string, all bool) (h desk.History, err error) {
 	got, err := c.call(ctx, map[string]any{"do": "sessions", "query": query, "all": all})
 	if err == nil {

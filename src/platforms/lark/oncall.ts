@@ -10,7 +10,7 @@ import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
 import { appropriateLanguage } from "./oncall-policy.ts";
-import { candidates, menu, pollMenu, searched, type Hit } from "./oncall-menu.ts";
+import { candidates, directory, menu, pollMenu, searched, type Book, type Folk, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, workOf, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
@@ -365,6 +365,9 @@ export class Desk {
   search(scope: Target["scope"], query: string): Promise<Hit[]> {
     return searched(this, scope, query);
   }
+  /** People by name, also those without a chat, and where the app looks for them. */
+  whois(query: string): Promise<Folk[]> { return directory(this, query); }
+  book(): Book { return "directory"; }
   trust(): Trusted {
     const saved = this.get<Trusted | null>(TRUSTED), owner = this.plan()?.owner ?? "";
     return saved && saved.owner === owner ? saved : { owner, people: {} };

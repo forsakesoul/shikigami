@@ -41,7 +41,7 @@ import { roster } from "./oncall-absent.ts";
 import { forApp } from "./no-ids.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
-import type { Hit } from "./oncall-menu.ts";
+import type { Folk, Hit } from "./oncall-menu.ts";
 import { pausable, pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
@@ -59,6 +59,7 @@ import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { BESIDE, today } from "./free.ts";
 import { larkSetup } from "./lark-setup.ts";
+import { opening, without } from "../../mark.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
@@ -92,7 +93,7 @@ const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "off", "leave", "review", "direct", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop"] as const;
@@ -374,6 +375,7 @@ export class AppSession {
         case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
+        case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
         case "act": {
           const got = await this.act(m.act);
           return got === undefined ? { id, ok: {} } : "question" in got ? { id, ask: got } : { id, ok: got };
@@ -643,7 +645,7 @@ export class AppSession {
       if (verb.startsWith("pp-")) return this.person(verb, a);
       if (verb.startsWith("ml-")) return this.goThrough(verb, wish.id);
       if (verb.startsWith("ho-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(await handoverAct(this.desk, verb, wish.id, text(a.text, 3_000), this.deps.now)); }
-      if (verb === "leave-set" || verb.startsWith("lv-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(leaveAct(this.desk, verb, wish.id, text(a.text, 8_000), this.known(), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now)); }
+      if (verb === "leave-set" || verb.startsWith("lv-")) { if (!this.withPeople) throw new Refused("unknown"); return this.settle(leaveAct(this.desk, verb, wish.id, text(a.text, 8_000), [...this.named, ...this.known()], this.locale ?? localeOf(this.desk.get("locale")), this.deps.now)); }
       if (verb.startsWith("dt-")) return this.date(verb, wish.id, text(a.text, 1_000));
       if (verb.startsWith("td-")) return this.todo(verb, wish.id, text(a.text, 16));
       if (verb.startsWith("dy-")) return this.account(this.deps.accounts, verb, wish.id, text(a.text, 1_000));
@@ -957,9 +959,9 @@ export class AppSession {
   private async past(query: string, all: boolean) {
     const s = this.deps.sessions();
     s.refresh();
-    const { items, hidden, reading } = await s.list(query, all);
+    const { items, hidden, more, reading, old } = await s.list(query, all, LISTED);
     const put = readPuts(process.env);
-    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more: Math.max(0, items.length - LISTED), items: items.slice(0, LISTED).map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
+    return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more, ...(old ? { old } : {}), items: items.map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
       pinned: p.pinned, missing: p.missing, ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
   }
 
@@ -1153,6 +1155,34 @@ export class AppSession {
     if (found.length === 0) throw (got[0] as PromiseRejectedResult).reason;
     return Array.from({ length: SHOWN }, (_, i) => found.flatMap((f) => f[i] ?? [])).flat().slice(0, SHOWN);
   }
+  /** Everybody whom an app named here, by key: their names are the app's, whatever the page sends. */
+  private met = new Map<string, string>();
+  private get named() { return [...this.met].map(([key, name]) => ({ key, name })); }
+  private asked = new Map<string, { at: number; got: Promise<Folk[]> }>();
+  /** People by name in one app, also those the user never wrote with. `in`: where it looked; "" where the app is not
+   * connected, "failed" where it gave no answer now. Neither is an error: whoever is known can still be chosen. */
+  async folk(app: Desk["app"], query: string) {
+    if (!this.withPeople) throw new Refused("unknown");
+    const q = query.trim().slice(0, 50), desks = this.desks.filter((d) => d.app === app), now = this.deps.now();
+    if (desks.length === 0) return { items: [], in: "" };
+    if (q === "") return { items: [], in: desks[0]!.book() };
+    for (const [k, x] of this.asked) if (now - x.at > FOUND_MS) this.asked.delete(k);
+    const all = await Promise.allSettled(desks.map((d) => {
+      const k = d.ref + " " + q.toLowerCase(), had = this.asked.get(k);
+      if (had) return had.got;
+      const got = d.whois(q);
+      this.asked.set(k, { at: now, got });
+      got.catch(() => this.asked.delete(k));
+      return got;
+    }));
+    const items = all.flatMap((r, i) => (r.status === "fulfilled" ? r.value.filter((f) => f.peer !== desks[i]!.plan().owner) : []));
+    if (all.every((r) => r.status === "rejected")) return { items: [], in: "failed" };
+    const gone = app === "lark" ? leftIn(this.desk.db) : new Map(), last = (f: Folk) => Number(gone.has(f.peer));
+    const out = items.sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((f) => ({ key: keyOf(app, f.peer), name: f.name, app, ...(f.team ? { team: f.team } : {}), ...(f.match ? { match: f.match } : {}) }));
+    for (const x of out) { this.met.delete(x.key); this.met.set(x.key, x.name); }
+    for (const k of [...this.met.keys()].slice(0, -1_000)) this.met.delete(k);
+    return { items: out, in: desks[0]!.book() };
+  }
   private async findIn(d: Desk, scope: Target["scope"], query: string) {
     const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
     if (old === undefined || now - old.at > FOUND_MS) {
@@ -1306,7 +1336,11 @@ export class AppSession {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     const page = this.withPeople ? leavePage(this.desk, this.deps.now()) : {};
     if (x && !this.withPeople && "plan" in x) delete (x as { plan?: unknown }).plan; // who they are is for this Mac only
-    return x ? { ...page, leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
+    return x ? { ...page, leave: { ...x, ...(this.withPeople && x.on ? this.opens() : {}), decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
+  }
+  /** How what is sent now begins, "-" for no mark, and for how many people and chats the user wants none. */
+  private opens(): { opens?: string; plain?: number } {
+    try { return { opens: opening(this.locale ?? localeOf(this.desk.get("locale"))) || "-", plain: without() }; } catch { return {}; }
   }
   /** The desks that can have people who decide: Lark's, and those of the other apps that are connected. */
   private deciders(): Desk[] { return [this.desk, ...this.desk.others.filter((d) => d.plan())]; }

@@ -82,7 +82,7 @@ export const privacyEn: Policy = {
       "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
     ]],
     ["The iPhone app", [
-      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, none of that is stored on the phone, and it is gone once you disconnect.",
+      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports and the list of who waits, none of that is stored on the phone, and it is gone once you disconnect.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, and the last list of who waits for your answer. The key is in the iOS keychain and is not synced to other devices. The reports and the list are encrypted, and deleted when you unpair.",
       "The camera is used only to scan the pairing code. Its picture is neither saved nor sent. The clipboard is read only when you tap “Paste link”.",
       "Everything in “Try it with made-up data” is invented, and it connects to nothing.",
@@ -145,7 +145,7 @@ export const privacyJa: Policy = {
       "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
     ]],
     ["iPhone アプリ", [
-      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報を除いて iPhone には保存せず、接続が切れると消えます。",
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報と「返信待ち」の一覧を除いて iPhone には保存せず、接続が切れると消えます。",
       "iPhone に残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧だけです。鍵は iOS のキーチェーンにあり、ほかのデバイスには同期しません。日報と一覧は暗号化し、ペアリングを解除すると削除します。",
       "カメラはペアリングのコードを読み取るときだけ使います。映像は保存も送信もしません。クリップボードは「リンクを貼り付け」を押したときだけ読みます。",
       "デモに出てくるのは架空のデータで、どこにも接続しません。",
@@ -208,7 +208,7 @@ export const privacyEs: Policy = {
       "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
     ]],
     ["La app para iPhone", [
-      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios y la lista de quién espera, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
       "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste y la última lista de quién espera tu respuesta. La clave está en el llavero de iOS y no se sincroniza con otros dispositivos. Los informes y la lista están cifrados y se borran al desvincular.",
       "La cámara se usa solo para escanear el código de vinculación. La imagen no se guarda ni se envía. El portapapeles se lee solo cuando tocas el botón de pegar el enlace.",
       "En la demostración todos los datos son inventados, y no se conecta a nada.",
@@ -272,7 +272,7 @@ export const privacyKo: Policy = {
       "코드는 공개되어 있습니다: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">서버와 보낼 수 있는 항목의 목록</a>.",
     ]],
     ["iPhone 앱", [
-      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서와 답장 대기 목록을 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
       "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록만 보관합니다. 키는 iOS 키체인에 있고 다른 기기와 동기화되지 않습니다. 보고서와 목록은 암호화되며 페어링을 해제하면 지워집니다.",
       "카메라는 페어링 코드를 찍을 때만 씁니다. 화면은 저장하지도 보내지도 않습니다. 클립보드는 링크 붙여 넣기를 누를 때만 읽습니다.",
       "지어낸 데이터로 둘러보는 화면은 모두 가짜이며 어디에도 연결하지 않습니다.",
