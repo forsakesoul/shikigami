@@ -296,6 +296,64 @@ func TestPairedAgain(t *testing.T) {
 	})
 }
 
+// Disconnected here while the other one was off, that one still has this Mac on
+// its list. Paired again, both can look at each other, and the old entry is gone.
+func TestPairedAfterOneForgot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		laptop, studio := n.mac(t, "Laptop", false), n.mac(t, "Studio", false)
+		defer laptop.Host.Close()
+		defer studio.Host.Close()
+		meet(t, laptop, studio)
+		_ = reaches(t, laptop, laptop.all(t)[0].ID).Close()
+		at := studio.Host.tunnel.Address()
+		off := n[at]
+		delete(n, at)
+		if err := laptop.Part(laptop.all(t)[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		n[at] = off
+		if len(laptop.all(t)) != 0 || len(studio.all(t)) != 1 {
+			t.Fatalf("%+v, %+v", laptop.all(t), studio.all(t))
+		}
+		meet(t, laptop, studio)
+		_ = reaches(t, laptop, laptop.all(t)[0].ID).Close()
+		synctest.Wait()
+		if len(studio.all(t)) != 1 || len(studio.Host.Status().Phones) != 1 {
+			t.Fatalf("%+v, %+v", studio.all(t), studio.Host.Status().Phones)
+		}
+		_ = reaches(t, studio, studio.all(t)[0].ID).Close()
+	})
+}
+
+// Disconnected while the other Mac is still being let in, it stays out.
+func TestPartWhileLetIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		meet(t, a, b)
+		id := a.all(t)[0].ID
+		b.Host.Back = func(from, name, address string) (string, error) {
+			mine, err := b.back(from, name, address)
+			if err := a.Part(id); err != nil {
+				t.Error(err)
+			}
+			return mine, err
+		}
+		if c, err := a.Dial(t.Context(), id); err == nil {
+			_ = c.Close()
+			t.Error("connected all the same")
+		}
+		synctest.Wait()
+		if len(a.all(t)) != 0 || len(a.Host.Status().Phones) != 0 {
+			t.Errorf("%+v, %+v", a.all(t), a.Host.Status().Phones)
+		}
+	})
+}
+
 type unavailableList struct{ memory }
 
 func (*unavailableList) Save([]byte) error { return errors.New("list unavailable") }
@@ -345,7 +403,10 @@ func TestBackKeepsDeviceIdentity(t *testing.T) {
 		if err := a.Host.add(Phone{Key: second, Mac: true}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.back(second, "C", old.Address); err == nil || a.all(t)[0] != old {
+		if _, err := a.back(second, "C", "elsewhere"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.back(second, "C", old.Address); err == nil || len(a.all(t)) != 2 || a.all(t)[0].ID != old.ID || a.all(t)[0].Key != old.Key {
 			t.Fatal("another Mac replaced an existing device")
 		}
 		changed := 0

@@ -311,10 +311,12 @@ func (m *Macs) back(from, name, address string) (string, error) {
 	if !slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Mac && p.Key == from }) {
 		return "", ErrUnpaired
 	}
-	o, ok := m.find(func(o Other) bool { return o.Address == address || o.Key == from })
-	if ok && (o.Address != address || o.Key != from) {
+	o, ok := m.find(func(o Other) bool { return o.Key == from })
+	if ok && o.Address != address {
 		return "", ErrUnpaired
 	}
+	// Another key with that address is what this one had before it forgot: put
+	// takes its place.
 	if !ok {
 		node, err := key.NewNode().MarshalText()
 		if err != nil {
