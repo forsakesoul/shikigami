@@ -146,7 +146,12 @@ async function main() {
   process.umask(0o077);
   const home = process.env.SHIKIGAMI_HOME ?? join(homedir(), ".shikigami");
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  if (!existsSync(join(home, "config.json"))) throw Error(text[detectLang()].none);
+  if (!existsSync(join(home, "config.json"))) {
+    // Without the task worker the question is why on-call does not answer.
+    if (cmd !== "doctor") throw Error(text[detectLang()].none);
+    if (!(await (await import("./platforms/oncall-doctor.ts")).doctor(detectLang()))) process.exitCode = 2;
+    return;
+  }
   const cfg = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   const needsRouting = ["doctor", "serve", "once"].includes(cmd);
   if (needsRouting && cfg.projectRules)
