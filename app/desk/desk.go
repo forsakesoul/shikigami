@@ -436,6 +436,8 @@ type Snapshot struct {
 	Dates *Dates
 	// Todos is nil when shikigami is too old to say, and on a phone.
 	Todos *Todos
+	// Memory is nil when shikigami is too old to have one, and on a phone.
+	Memory *Memory
 	// Tools is nil when shikigami is too old to say, and on a phone.
 	Tools *Toolbox
 	// Extras is nil when shikigami is too old to say, and on a phone.

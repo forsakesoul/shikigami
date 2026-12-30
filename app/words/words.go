@@ -62,6 +62,7 @@ type Text struct {
 	Douyin   Site
 	WeCom    WeCom
 	Front    Front
+	Memory   Memory
 	Net      Net
 	AI       AI
 	Voice    Voice
