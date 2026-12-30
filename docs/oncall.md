@@ -266,7 +266,7 @@ Another Mac shows and does what a phone may (above): the Overview, Chats and the
 
 **One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen. Pause one of them. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
 
-Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. It is for Macs only so far.
+Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. After the update, pair the two once more: the older app let the Mac in as a phone, and it stays one until you agree to it as a Mac. It is for Macs only so far.
 
 ### What this does not stop
 

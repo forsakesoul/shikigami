@@ -208,8 +208,38 @@ func TestMacsRefused(t *testing.T) {
 	})
 }
 
-// With an app from before this, one way works, and the other one follows once
-// that app is up to date.
+// A Mac may do more than a phone, and it is one only if the user agreed to a
+// Mac. A key let in as a phone gains nothing by calling itself one later.
+func TestAPhoneIsNoMac(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		studio := n.mac(t, "Studio", false)
+		open(t, studio.Host)
+		m := phone(n[studio.Host.tunnel.Address()])
+		if err := join(t, studio.Host, m, true); err != nil {
+			t.Fatal(err)
+		}
+		m.isMac = true
+		for _, line := range []string{`{"id":0,"do":"back","address":"` + studio.Host.tunnel.Address() + `"}`, `{"id":0,"do":"bye"}`} {
+			c, err := m.Dial(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := talk(t, c, line); !strings.Contains(got, "unknown") {
+				t.Errorf("%s: %s", line, got)
+			}
+			_ = c.Close()
+		}
+		if p := studio.Host.Status().Phones; len(p) != 1 || p[0].Mac || len(studio.all(t)) != 0 {
+			t.Errorf("%+v, %+v", p, studio.all(t))
+		}
+		studio.Host.Close()
+		synctest.Wait()
+	})
+}
+
+// With an app from before this, one way works. It let in a phone, as far as it
+// knew: also once it is up to date, the other way needs a new yes as a Mac.
 func TestAnOldMac(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := net2{}
@@ -233,8 +263,13 @@ func TestAnOldMac(t *testing.T) {
 		studio.Host.mu.Unlock()
 		studio.Host.Back, studio.Host.Gone = studio.back, studio.gone
 		_ = reaches(t, laptop, id).Close()
-		if len(studio.all(t)) != 1 || len(laptop.Host.Status().Phones) != 1 {
-			t.Errorf("after the update: %+v", studio.all(t))
+		if len(studio.all(t)) != 0 || len(laptop.Host.Status().Phones) != 0 {
+			t.Errorf("after the update, without a yes: %+v", studio.all(t))
+		}
+		meet(t, laptop, studio)
+		_ = reaches(t, laptop, laptop.all(t)[0].ID).Close()
+		if len(laptop.all(t)) != 1 || len(studio.all(t)) != 1 || len(laptop.Host.Status().Phones) != 1 {
+			t.Errorf("paired anew: %+v, %+v", laptop.all(t), studio.all(t))
 		}
 		laptop.Host.Close()
 		studio.Host.Close()
