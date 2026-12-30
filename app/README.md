@@ -27,8 +27,9 @@ home of its own, away from the real one:
 SHIKIGAMI_HOME=/tmp/try/shikigami OCS_HOME=/tmp/try/ocs go run .
 ```
 
-The app speaks English, 简体中文, 日本語 and Español: the system's language, or the one chosen in its
-settings, and English for everybody else. `MYGO_LOCALE=ja go run . -demo` shows a language for one run.
+The app speaks English, 简体中文, 日本語 and Español: the system's language, or the one chosen, and English for
+everybody else. The globe is at the bottom of the sidebar, on the first page, in the menu bar's panel and menu, in the
+app's own menu and at the top of Settings. It names each language in that language, and the choice holds at once. `MYGO_LOCALE=ja go run . -demo` shows a language for one run.
 What the service says to the app, such as the text of a request, follows the app's language too. On-call
 keeps its own for its tab and for Lark. The bundle is `Shikigami.app`; Finder calls it 式神 in Chinese and
 Japanese (`locales/`).

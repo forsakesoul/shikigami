@@ -93,7 +93,6 @@ func TestNoChinese(t *testing.T) {
 // The language is chosen in the settings and holds at once.
 func TestChooseLanguage(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
-	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // it is at the end of a long page
 	chosen := "none"
 	b.m.Choose = func(tag string) { chosen = tag; b.speak(tag) }
 	b.click(b.m.T.Language)
@@ -103,5 +102,62 @@ func TestChooseLanguage(t *testing.T) {
 	}
 	if b.m.page.Peek() != pageSettings {
 		t.Error("went to another page")
+	}
+}
+
+// Nobody has to read the language that is on to change it: the globe with the
+// language's own name is beside every page, also when there is no service, and
+// the first page has all of them.
+func TestLanguageNearby(t *testing.T) {
+	for _, scene := range demo.Scenes {
+		b := open(t, scene, pageHome)
+		b.m.Choose = func(tag string) { b.speak(tag) }
+		b.click(b.m.T.Tongue())
+		b.click("Español")
+		if b.m.T.Locale != "es" || !b.tt.HasText("Español") || b.m.Language.Peek() != "es" {
+			t.Errorf("%s: still %s", scene, b.m.T.Locale)
+		}
+		b.click(b.m.T.Tongue())
+		b.click(b.m.T.Appearances[0])
+		if b.m.Language.Peek() != "" {
+			t.Errorf("%s: does not follow the system again", scene)
+		}
+	}
+	b := open(t, "new", pageHome)
+	b.m.Choose = func(tag string) { b.speak(tag) }
+	b.click("日本語")
+	if !b.tt.HasText(words.For("ja").First.Title) {
+		t.Errorf("the first page: %q", b.tt.Texts())
+	}
+}
+
+// The panel of the menu bar stays open and changes with the rest.
+func TestPanelLanguage(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.tt = ui.NewTester(b.m.Panel(func() {}, func() {}), 320, 520)
+	b.settle()
+	b.m.Choose = func(tag string) { b.speak(tag) }
+	b.click(b.m.T.Tongue())
+	if err := b.tt.ChooseMenuItem("English"); err != nil {
+		t.Fatal(err)
+	}
+	b.settle()
+	b.has(words.For("en").OpenApp)
+	if f := b.foreign("en"); len(f) > 0 {
+		t.Errorf("in Chinese: %q", f)
+	}
+}
+
+func TestTongues(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.m.Language.Set("ja")
+	all := b.m.Tongues()
+	if len(all) != len(words.Tags)+1 || all[0].Tag != "" {
+		t.Fatal(all)
+	}
+	for _, x := range all {
+		if x.On != (x.Tag == "ja") || x.Name == "" {
+			t.Errorf("%+v", x)
+		}
 	}
 }

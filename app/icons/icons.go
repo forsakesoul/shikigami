@@ -25,6 +25,7 @@ func lucide(name string) *ui.SVG {
 }
 
 var (
+	Globe             = lucide("globe")
 	House             = lucide("house")
 	CalendarDays      = lucide("calendar-days")
 	Smartphone        = lucide("smartphone")
