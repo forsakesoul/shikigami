@@ -342,6 +342,12 @@ type Learning struct {
 	Last        time.Time
 	// Trouble is why the reading rests: quota, model, signin, key, net, start, old or failed.
 	Trouble string
+	// Why it stands still otherwise: paused or busy. Nothing: the last look found
+	// hardly anything new.
+	Why     string
+	Nothing bool
+	// Waits are the apps beside Lark that are not read now: paused or unread.
+	Waits map[App]string
 }
 
 // Fault is what keeps the service from working.

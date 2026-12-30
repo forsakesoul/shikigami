@@ -4,7 +4,11 @@ import { version } from "../../package.json";
 import { AI_NAME, choiceOf, findAis, firstOf, SERVED, type AiId, type FoundAi } from "../ai.ts";
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import { troubleIn, troubleText } from "../run-trouble.ts";
+import { friends } from "./lark/friends.ts";
+import { learning, paused } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
+import { appOf } from "./lark/people.ts";
+import { progress } from "./lark/sweep.ts";
 import type { Paused } from "./lark/oncall-controls.ts";
 import type { Standing } from "./oncall-apps.ts";
 import { connectHelp } from "./oncall-any.ts";
@@ -17,24 +21,24 @@ const OWN_CODEX = 'CODEX_HOME="${SHIKIGAMI_HOME:-$HOME/.shikigami}/oncall/codex"
 const DAY = 864e5;
 
 const words: Record<Locale, {
-  run: string; ago: (s: number) => string; never: string; up: (when: string) => string; down: string; still: (when: string) => string; itself: string;
+  run: string; ago: (s: number) => string; never: string; up: (when: string) => string; down: string; still: (when: string) => string; itself: string; starting: string; learning: (apps: string) => string;
   ready: string; signin: string; wechat: string; unclear: string; later: string; approval: string; unused: string; paused: string; nobody: string; trial: string;
   ai: (name: string) => string; noAi: string; getAi: string; gone: string; aiSignin: string; key: string; asleep: string; last: (why: string) => string; fine: string;
 }> = {
   en: { run: "Run: ", ago: (s) => (s < 120 ? s + " s ago" : s < 7200 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"), never: "never",
-    up: (w) => "On-call is running, last look for messages " + w, down: "On-call is not running, so nobody is answered", still: (w) => "On-call is running but gets nowhere, last look for messages " + w, itself: "It starts itself again after ten minutes without progress",
+    up: (w) => "On-call is running, last look for messages " + w, down: "On-call is not running, so nobody is answered", still: (w) => "On-call is running but gets nowhere, last look for messages " + w, itself: "It starts itself again after ten minutes without progress", starting: "On-call has just started and is looking for messages for the first time", learning: (a) => "Learning is paused as well: " + a,
     ready: "signed in", signin: "not signed in, or not any more", wechat: "Open the WeChat that on-call works with and sign in", unclear: "gives no answer just now", later: "Try again in a few minutes", approval: "waits for an admin to approve it", unused: "signed in, on-call does not use it", paused: "paused", nobody: "covers no chat", trial: "drafts only, nothing is sent",
     ai: (n) => "AI: " + n, noAi: "No AI that can write replies", getAi: "Install Claude Code or Codex and sign in to it", gone: "not found on this computer", aiSignin: "not signed in", key: "has no key: the variable that its settings name is not set", asleep: "is not running, or has no model", last: (w) => "The latest reply: " + w, fine: "Nothing found that keeps on-call from answering." },
   zh: { run: "运行：", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分钟前" : Math.round(s / 3600) + " 小时前"), never: "从来没有",
-    up: (w) => "值班在运行，上次查消息：" + w, down: "值班没有在运行，现在不会替你回", still: (w) => "值班开着，但读消息卡住了，上次查消息：" + w, itself: "十分钟没有进展，它会自己重启",
+    up: (w) => "值班在运行，上次查消息：" + w, down: "值班没有在运行，现在不会替你回", still: (w) => "值班开着，但读消息卡住了，上次查消息：" + w, itself: "十分钟没有进展，它会自己重启", starting: "值班刚启动，正在第一次查消息", learning: (a) => "学习也跟着暂停了：" + a,
     ready: "已登录", signin: "没有登录，或者登录过期了", wechat: "打开值班用的那个微信并登录", unclear: "现在问不到状态", later: "过几分钟再试", approval: "在等管理员批准", unused: "已登录，值班没有用它", paused: "已暂停", nobody: "没有接管任何聊天", trial: "只试写，不发出去",
     ai: (n) => "AI：" + n, noAi: "没有能写回复的 AI", getAi: "装好 Claude Code 或 Codex 并登录", gone: "这台电脑上没找到", aiSignin: "没有登录", key: "缺 key，它的设置里写的那个变量没有值", asleep: "没有在运行，或者没有模型", last: (w) => "最近一次写回复：" + w, fine: "没有发现会让值班不回的问题。" },
   ja: { run: "実行: ", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分前" : Math.round(s / 3600) + " 時間前"), never: "なし",
-    up: (w) => "当番は動いています。最後の確認: " + w, down: "当番が動いていないため、返信は行われません", still: (w) => "当番は動いていますが、読み取りが止まっています。最後の確認: " + w, itself: "10 分間進まなければ自動で再起動します",
+    up: (w) => "当番は動いています。最後の確認: " + w, down: "当番が動いていないため、返信は行われません", still: (w) => "当番は動いていますが、読み取りが止まっています。最後の確認: " + w, itself: "10 分間進まなければ自動で再起動します", starting: "当番は起動したばかりで、最初の確認をしています", learning: (a) => "学習も一時停止中です: " + a,
     ready: "ログイン済み", signin: "ログインしていないか、期限が切れています", wechat: "当番が使う WeChat を開いてログインしてください", unclear: "今は状態を確認できません", later: "数分後にもう一度試してください", approval: "管理者の承認待ちです", unused: "ログイン済みですが、当番では使っていません", paused: "一時停止中", nobody: "担当しているチャットがありません", trial: "下書きだけで、送信しません",
     ai: (n) => "AI: " + n, noAi: "返信を書ける AI がありません", getAi: "Claude Code か Codex を入れてログインしてください", gone: "このパソコンに見つかりません", aiSignin: "ログインしていません", key: "キーがありません。設定で指定された変数が空です", asleep: "動いていないか、モデルがありません", last: (w) => "最近の返信: " + w, fine: "当番の返信を妨げる問題は見つかりませんでした。" },
   es: { run: "Ejecuta: ", ago: (s) => "hace " + (s < 120 ? s + " s" : s < 7200 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"), never: "nunca",
-    up: (w) => "La guardia está en marcha, última consulta de mensajes: " + w, down: "La guardia no está en marcha, así que no se responde a nadie", still: (w) => "La guardia está en marcha pero no avanza, última consulta de mensajes: " + w, itself: "Se reinicia sola tras diez minutos sin avanzar",
+    up: (w) => "La guardia está en marcha, última consulta de mensajes: " + w, down: "La guardia no está en marcha, así que no se responde a nadie", still: (w) => "La guardia está en marcha pero no avanza, última consulta de mensajes: " + w, itself: "Se reinicia sola tras diez minutos sin avanzar", starting: "La guardia acaba de arrancar y hace su primera consulta", learning: (a) => "El aprendizaje también está en pausa: " + a,
     ready: "sesión iniciada", signin: "sin sesión, o ya caducó", wechat: "Abre el WeChat que usa la guardia e inicia sesión", unclear: "no responde ahora mismo", later: "Prueba otra vez en unos minutos", approval: "espera la aprobación de un administrador", unused: "sesión iniciada, la guardia no la usa", paused: "en pausa", nobody: "no cubre ningún chat", trial: "solo borradores, no se envía nada",
     ai: (n) => "IA: " + n, noAi: "No hay ninguna IA que pueda escribir respuestas", getAi: "Instala Claude Code o Codex e inicia sesión", gone: "no está en este ordenador", aiSignin: "sin sesión iniciada", key: "no tiene clave: la variable que indican sus ajustes está vacía", asleep: "no está en marcha o no tiene modelo", last: (w) => "La última respuesta: " + w, fine: "No se ha encontrado nada que impida responder a la guardia." },
 };
@@ -56,7 +60,7 @@ function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv, wind
 export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEnv = process.env): { text: string; ok: boolean } {
   const w = words[l], now = seen.now ?? Date.now(), sep = l === "zh" ? "，" : ", ", out: Line[] = [];
   const last = main.get<number>("lastPoll"), when = last ? w.ago(Math.max(0, Math.round((now - last) / 1000))) : w.never;
-  out.push(!seen.running ? { mark: "✗", text: w.down, run: "shikigami oncall prepare" } : main.isOnline() ? { mark: "✓", text: w.up(when) } : { mark: "✗", text: w.still(when), how: w.itself });
+  out.push(!seen.running ? { mark: "✗", text: w.down, run: "shikigami oncall prepare" } : main.isOnline() ? { mark: "✓", text: w.up(when) } : justStarted(main, now) ? { mark: "·", text: w.starting } : { mark: "✗", text: w.still(when), how: w.itself });
   const desks = [main, ...main.others].filter((d) => d.plan());
   for (const a of seen.apps) {
     const app = a.app as ChatApp, mine = desks.filter((d) => d.app === app), used = a.connected || mine.length > 0, name = APPS[app][l] + (l === "zh" ? "：" : ": ");
@@ -73,6 +77,8 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
       : all((d) => d.trial()) ? { is: w.trial, run: on + "trial off" } : undefined;
     out.push(state ? { mark: "·", text: name + w.ready + sep + state.is, run: state.run } : { mark: "✓", text: name + w.ready });
   }
+  const studied = desks.filter((d) => paused(main, d) && (learning(main).on || friends(main).some((f) => appOf(f.key) === d.app && !f.auto) || (d.app === "wechat" && progress(main, now)?.on))).map((d) => APPS[d.app][l]);
+  if (studied.length > 0) out.push({ mark: "·", text: w.learning([...new Set(studied)].join(l === "zh" || l === "ja" ? "、" : ", ")), run: "shikigami oncall resume" });
   const none = desks.length === 0 && !seen.apps.some((a) => a.connected || a.state === "ready");
   out.push(aiLine(seen.ais, l, env, (seen.os ?? process.platform).startsWith("win32")));
   // Only while the chat still waits for the user: what went well since then is no trouble any more.
@@ -85,9 +91,17 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
     ...(none ? [connectHelp(l)] : ok && out.every((x) => x.mark === "✓") ? [w.fine] : [])].join("\n") };
 }
 
+const START_MS = 90_000;
+/** It runs, and has not looked for messages since: that takes a moment. */
+const justStarted = (main: Desk, now: number): boolean => { const at = main.get<number>("started") ?? 0; return now - at < START_MS && (main.get<number>("lastPoll") ?? 0) < at; };
+/** Whether it runs. After an update it is gone for some seconds: one that was there a moment ago is waited for. */
+export async function runs(main: Desk, running: () => boolean, sleep: (ms: number) => Promise<void> = Bun.sleep): Promise<boolean> {
+  for (let i = 0; i < 30 && !running() && Date.now() - (main.get<number>("heartbeat") ?? 0) < START_MS; i++) await sleep(500);
+  return running();
+}
 export async function doctor(l: Locale): Promise<boolean> {
   const [{ Desk, receiverRunning }, { standings, withApps }] = await Promise.all([import("./lark/oncall.ts"), import("./oncall-apps.ts")]);
-  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: receiverRunning(), apps: await standings(main), ais: findAis(process.env) }, l);
+  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: await runs(main, receiverRunning), apps: await standings(main), ais: findAis(process.env) }, l);
   console.log(text);
   return ok;
 }

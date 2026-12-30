@@ -14,20 +14,19 @@ import (
 func (w *webbing) reading() {
 	t := w.T.Net
 	type stand struct {
-		on, busy, soon bool
-		trouble        string
+		on, busy, soon, held bool
+		trouble              string
 	}
 	now := func() stand {
 		x := w.snap.Get()
 		l := x.Learning
-		st := stand{on: l.On, trouble: l.Trouble}
-		switch {
-		case !l.On: // somebody named in another app may wait for it
-		case x.Fault == desk.LarkOffline || x.Fault == desk.Stopped:
-			st.trouble = string(x.Fault)
+		// Somebody named in another app may wait for it too.
+		st := stand{on: l.On, trouble: w.learnTrouble()}
+		if l.On && w.held(desk.Lark) {
+			st.held, st.trouble = true, ""
 		}
-		st.busy = l.On && st.trouble == "" && l.Total > 0
-		st.soon = l.On && st.trouble == "" && !st.busy && l.Last.IsZero()
+		st.busy = l.On && !st.held && st.trouble == "" && l.Total > 0
+		st.soon = l.On && !st.held && st.trouble == "" && !st.busy && l.Last.IsZero()
 		return st
 	}
 	do := func(v desk.Verb) func() { return func() { w.Do(desk.Action{Do: v, App: desk.Lark}) } }
@@ -37,9 +36,12 @@ func (w *webbing) reading() {
 			e.Style(s.TextColor(s.Palette.Danger))
 		}
 	}
-	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Wrap(true), s.MaxWidth(s.Fill)).Children(func() {
 		ui.DynamicOn(now, func(x stand) {
 			switch {
+			case x.held:
+				say(w.heldText, false)
+				w.goOnButton()
 			case !x.on && x.trouble == "": // meet() offers it
 			case x.trouble != "":
 				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
@@ -61,14 +63,21 @@ func (w *webbing) reading() {
 					if x.soon {
 						return t.SoonRead
 					}
-					return t.Progress(w.progress())
+					return dotted(t.Progress(w.progress()), w.T.Learn.Waits[w.snap.Get().Learning.Why])
 				}, false)
 				button(t.Halt, nil, plain, do(desk.StopRead)).Disabled(w.locked)
 			default:
-				say(func() string { return t.LastRead(w.ago(w.snap.Get().Learning.Last)()) }, false)
+				say(func() string {
+					l := w.snap.Get().Learning
+					if l.Nothing {
+						return w.T.Learn.Nothing(w.ago(l.Last)())
+					}
+					return t.LastRead(w.ago(l.Last)())
+				}, false)
 				button(t.ReadOn, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 			}
 		})
+		w.guessButton(func() { w.circle.Set(0); w.query.Set(""); w.edit.Set(""); w.chosen.Set("") })
 		if !onPhone {
 			button(t.ReadWhat, icons.ChevronDown, plain, nil).Disabled(w.locked).Menu(func(menu *ui.Menu) { ui.Untrack(func() bool { w.readWhat(menu); return true }) })
 		}

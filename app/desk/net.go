@@ -5,6 +5,7 @@ import "time"
 // Net is the people the user knows, with what is noted about them.
 type Net struct {
 	Me     []Part
+	Mine   []Duty // what the user does, and how they write
 	People []Known
 	Hidden int // more than are sent
 	// Counted tells how far the counting is: done, counting, or off while the
@@ -166,6 +167,7 @@ type Sweep struct {
 	// Of the People something was Learned about these, and about None nothing.
 	People, Learned, None int
 	Since                 string // the day of the oldest message, like 2026-12-28
+	Why                   string // it stands still: paused, busy, records, unread, account or today
 }
 
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,

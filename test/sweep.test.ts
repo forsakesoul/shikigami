@@ -187,3 +187,31 @@ test("a chat in which sessions wrote is not looked up again", async () => {
   await befriended(main, from, NOW + 2 * DAY);
   expect([asked, prompts.length]).toEqual([1, 1]);
 });
+test("says why it stands still, also before the first chat was counted", async () => {
+  const wechat = new Desk(undefined, tempDir("sweep-wechat-")), why = (now = NOW) => { const p = progress(main, now)!; return [p.counted, p.why]; };
+  Object.assign(wechat, { app: "wechat" }); main.others.push(wechat);
+  wechat.set("plan", { owner: "wx_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
+  try {
+    person("wx_lin", 5); person("wx_he", 5);
+    sweep(main, true, NOW);
+    expect(why()).toEqual([[0, 0], undefined]);
+    await sweepStep(main, reader, async () => { throw Error("closed"); }, NOW, () => false);
+    expect(why()).toEqual([[0, 0], "unread"]);
+    sweep(main, true, NOW);
+    await sweepStep(main, reader, async () => rooms, NOW, () => false);
+    expect(why()).toEqual([[0, 2], undefined]);
+    await sweepStep(main, { ...reader, ready: async () => false }, async () => rooms, NOW, () => false);
+    expect(why()).toEqual([[0, 2], "records"]);
+    await sweepStep(main, reader, async () => rooms, NOW, () => true);
+    expect(why()).toEqual([[0, 2], "busy"]);
+    main.set("paused", { groups: [] });
+    expect(why()).toEqual([[0, 2], "paused"]);
+    main.set("paused", null); wechat.set("error", "closed");
+    expect(why()).toEqual([[0, 2], "unread"]);
+    wechat.set("error", null); wechat.set("plan", { ...wechat.plan()!, owner: "wx_other" });
+    expect(why()).toEqual([[0, 2], "account"]);
+    wechat.set("plan", { ...wechat.plan()!, owner: "wx_me" });
+    await sweepStep(main, reader, async () => rooms, NOW + 6 * 60_000, () => false);
+    expect(why(NOW + 6 * 60_000)).toEqual([[1, 2], undefined]);
+  } finally { wechat.db.close(); }
+});

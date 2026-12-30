@@ -12,6 +12,7 @@ const stillAsksEs = " Producción, borrar datos, dinero y accesos o secretos sig
 var es = Text{
 	AI:       aiEs,
 	Backup:   backupEs,
+	Learn:    learnEs,
 	Voice:    voiceEs,
 	Stats:    statsEs,
 	Problems: problemsEs,
@@ -225,7 +226,7 @@ var es = Text{
 		return "En todas partes"
 	},
 	SuggestedBy: named("Propuesta de «%s», espera tu respuesta"), WaitsFor: named("Espera a %s"),
-	LearnSection: "Quién hace qué", KeepLearning: "Aprender de los chats", LearnOff: "No está aprendiendo. Lo anotado se conserva", LearnSoon: "Empieza enseguida",
+	LearnSection: "Quién hace qué", KeepLearning: "Aprender de los chats", LearnOff: "No está aprendiendo. Lo anotado se conserva", LearnSoon: "Contando tus chats",
 	ForgetAll: "Olvidar todo", ForgetSub: "Borra lo anotado sobre quién hace qué y deja de aprender", Forget: "Olvidar…",
 	Learned: named("Última lectura %s. Sigue con los mensajes nuevos"),
 	Reading: func(done, total int) string { return fmt.Sprintf("Leyendo chats %d/%d", done, total) },

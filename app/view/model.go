@@ -76,6 +76,8 @@ type Model struct {
 	// toolOn is the ID of the tool whose page is open, empty for all.
 	toolOn    *ui.Signal[string]
 	peopleTab *ui.Signal[int]
+	// onlyGuesses: the list of people has only those with something to confirm.
+	onlyGuesses *ui.Signal[bool]
 	// told is the last change on the page of people.
 	told *ui.Signal[told]
 	// bitmaps are the pictures of people that were read, nil for bad ones.
@@ -239,7 +241,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		packing: ui.NewSignal[*packing](nil),
 		snap:    ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
@@ -483,6 +485,10 @@ func (m *Model) fail(err error) {
 }
 
 func (m *Model) done(a desk.Action) {
+	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(desk.WeChat) {
+		m.say(ui.Toast{Title: m.heldText(), Action: m.T.ResumeAll, OnAction: m.goOn})
+		return
+	}
 	fn := m.T.Done[a.Do]
 	switch a.Do {
 	case desk.SetAway:
@@ -552,6 +558,7 @@ func (m *Model) Go(page string) {
 	m.showing.Set("")
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
+	m.onlyGuesses.Set(false)
 	if m.day.Peek().Of.Key != "" {
 		m.dayOf(subject{}, "")
 	}
