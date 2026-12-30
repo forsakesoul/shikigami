@@ -42,11 +42,12 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
-	s.Marks = &desk.Marks{}
+	s.Marks, s.Waiting = &desk.Marks{}, []desk.Wait{}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
 		return s
 	}
+	s.Waiting = waitings(scene, now, lang)
 	s.Asks = []desk.Ask{
 		{ID: "a1", From: n["s2"], At: ago(6), CanOpen: true, CanLater: true,
 			Text: n["a1"]},

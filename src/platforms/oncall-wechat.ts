@@ -25,6 +25,7 @@ import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
@@ -159,8 +160,14 @@ export class WechatApi implements DeskApi {
   /** Recent chats with a person or a group, newest first. */
   private async sessions(scope: Target["scope"]): Promise<Session[]> {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
-    return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type })));
+    const all = rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type, unread: Number(x.unread_count) || 0, text: typeof x.summary === "string" ? x.summary : "" })));
+    // This list does not say who wrote last. What is unread is from the other one. Links are all that an official account sends.
+    if (scope === "person") this.heard(all.filter((s) => s.at > 0 && (s.type !== LINK || this.known.get(s.chat) === true)).map((s): Heard => ({ chat: s.chat, scope, name: s.name, mine: false, who: "", text: s.text, type: "text", at: s.at * (s.at < 1e11 ? 1000 : 1), ...(s.unread > 0 ? {} : { unsure: true }) })));
+    return all.map(({ unread: _u, text: _t, ...s }) => s);
   }
+  heard: (rows: Heard[]) => void = () => {};
+  /** Reads who wrote, for the list of those who wait: the list of chats alone, and no chat. */
+  async glance(): Promise<void> { await this.sessions("person"); }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */

@@ -24,7 +24,9 @@ func asked() []desk.Dilemma {
 // What others ask stands by person. One click or a sentence answers, and what
 // was answered is gone.
 func TestDecideFor(t *testing.T) {
-	b := open(t, demo.Normal, pageHome)
+	b := open(t, demo.Normal, pageChats)
+	b.m.chatTab.Set(0)
+	b.settle()
 	w := b.m.T.Decide
 	if b.tt.HasText(w.Sub) {
 		t.Fatal("shown without a question")
@@ -59,7 +61,8 @@ func TestDecideForShots(t *testing.T) {
 		t.Skip()
 	}
 	for _, dark := range []bool{false, true} {
-		b := open(t, demo.Normal, pageHome)
+		b := open(t, demo.Normal, pageChats)
+		b.m.chatTab.Set(0)
 		b.tt = ui.NewTester(b.m.Main, 1080, 900)
 		b.tt.SetDark(dark)
 		b.d.Ask(asked()...)

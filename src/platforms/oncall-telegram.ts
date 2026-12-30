@@ -19,6 +19,7 @@ import { TELEGRAM_CHAT, TELEGRAM_CHAT_RE, rowsOf, splitTelegramId, telegramId, t
 import { listenTelegram } from "./telegram/events.ts";
 import { learnTelegramAccount, telegramAccount, telegramRunner, telegramSessionPath, telegramUpdates, type TelegramAccount, type TelegramPeer } from "./telegram/gramjs.ts";
 import type { ChatError, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const PAGE = 100;
@@ -132,8 +133,9 @@ export class TelegramApi extends TalkApi {
 
   // People and chats
   private async dialogs(from = 0, most = CHATS): Promise<TelegramPeer[]> {
-    const r = await this.call("dialogs", String(most), String(Math.floor(from / 1000)));
-    return this.peers(r);
+    const all = this.peers(await this.call("dialogs", String(most), String(Math.floor(from / 1000))));
+    this.heard(all.flatMap((x) => (x.kind === "user" && x.last ? heardIn({ chat: x.id, scope: "person", name: x.name }, this.turned([x.last], x.id, x.id), this.owner) : [])));
+    return all;
   }
   private peers(r: Json): TelegramPeer[] {
     const all = (Array.isArray(r.chats) ? r.chats as TelegramPeer[] : []).filter((x) => typeof x?.id === "string" && TELEGRAM_CHAT_RE.test(x.id) && (x.kind === "user") === PERSON.test(x.id) && typeof x.name === "string" && x.name !== "" && x.id !== this.owner);

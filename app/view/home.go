@@ -30,7 +30,7 @@ func (m *Model) home() {
 		m.counting()
 		m.offerRex()
 		m.meet()
-		m.decideFor()
+		m.waitLine()
 		m.forYou()
 		m.away()
 		m.handing()
@@ -115,7 +115,7 @@ func (m *Model) switches() {
 			line()
 		})
 		setting(t.SomeChats, func() string { return t.LookingAfter(m.covered()) }, func() {
-			button(t.CoverChat, nil, plain, func() { m.Go(pageChats) })
+			button(t.CoverChat, nil, plain, m.toAll)
 		})
 	})
 }

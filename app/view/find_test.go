@@ -42,6 +42,7 @@ func search(t *testing.T, page string) (*bench, byName) {
 	svc := byName{b.d, make(chan string, 64)}
 	b.m = NewModel(svc, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
 	b.m.page.Set(page)
+	b.m.chatTab.Set(1) // all chats
 	b.tt = ui.NewTester(b.m.Main, 1080, 1600)
 	b.m.Start()
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })

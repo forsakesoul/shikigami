@@ -51,6 +51,7 @@ type Text struct {
 	Calendars Calendars
 	Handover  Handover
 	Decide    Decide
+	Waits     Waits
 	Prons     Pron
 	Island    Island
 	Daily     Daily

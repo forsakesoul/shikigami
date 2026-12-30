@@ -16,6 +16,7 @@ import { listenDingtalk } from "../src/platforms/dingtalk/events.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import type { Watch } from "../src/wake.ts";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -538,4 +539,19 @@ test("somebody on leave is noted by name, also under a linked account, and a que
   await later(5);
   expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
   expect(sends()).toEqual([]);
+});
+
+const waiting = () => waitingView([desk], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+const glance = async () => { main.api.glance = async () => {}; setSystemTime(Date.now() + 6 * 60_000); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+
+test("who waits comes with one request for all chats", async () => {
+  desk.ready();
+  add("Is login back?");
+  await glance();
+  expect(waiting()).toEqual([["Lin", "Is login back?"]]);
+  expect(calls.filter((c) => c.includes("list-all"))).toHaveLength(1);
+  expect(of("+chat-messages")).toEqual([]);
+  add("yes", OPEN);
+  await glance();
+  expect(waiting()).toEqual([]);
 });

@@ -55,7 +55,7 @@ func (m *Model) onLeaves() {
 		line()
 		ui.Row().Style(row).Children(func() {
 			ui.Text(m.meanwhile).Style(small, s.Grow(1), s.MinWidth(0))
-			ui.Show(func() bool { return !m.covers() }, func() { button(t.Choose, nil, plain, func() { m.Go(pageChats) }) })
+			ui.Show(func() bool { return !m.covers() }, func() { button(t.Choose, nil, plain, m.toAll) })
 		})
 	})
 	section(t.Others, func() {
@@ -439,7 +439,7 @@ func (m *Model) leaveDialog() {
 				ui.Text(m.meanwhile).Style(small)
 				ui.Show(func() bool { return !m.covers() }, func() {
 					ui.Row().Children(func() {
-						button(t.Choose, nil, plain, func() { m.leaving.Set(nil); m.Go(pageChats) })
+						button(t.Choose, nil, plain, func() { m.leaving.Set(nil); m.toAll() })
 					})
 				})
 			})

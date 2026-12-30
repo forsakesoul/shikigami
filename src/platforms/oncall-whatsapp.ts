@@ -21,6 +21,7 @@ import type { Turn } from "./whatsapp/pace.ts";
 import { put, take } from "./whatsapp/send.ts";
 import { account, childEnv, isObject, linkedOnce, parseWacli, storeDir, wacliPath, wacliRunner } from "./whatsapp/wacli.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 const PAGE = 50;
 /** Chats to look through for a name or for something new, the latest first. */
@@ -84,6 +85,10 @@ export class WhatsappApi extends TalkApi {
   private async of(scope: Target["scope"], query = ""): Promise<Target[]> { return (await this.chats(query)).map((c) => this.target(c)).filter((t) => t.scope === scope); }
   protected async wroteIn(from: number, _until: number, since: number): Promise<Target[]> {
     return (await this.chats()).filter((c) => c.at >= Math.floor(from / 1000) * 1000).map((c) => this.target(c, since)).filter((t) => t.scope === "person");
+  }
+  /** Everything is on this computer already. The list does not say who wrote last, so each chat with something new is read. */
+  override async glance(from: number): Promise<void> {
+    for (const t of await this.wroteIn(from, this.now(), from)) this.heard(heardIn(t, await this.rows(t.chat, { newest: true, limit: 20 }), this.owner));
   }
   async recent(scope: Target["scope"]): Promise<Target[]> { return (await this.of(scope)).slice(0, 50); }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
