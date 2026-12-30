@@ -188,6 +188,9 @@ function lastPermission(path: string): unknown {
   } finally { closeSync(fd); }
 }
 
+/** A transcript of which something was not read yet. */
+export type Stale = { id: string; agent: Agent; path: string; size: number; mtime: number; row?: Row };
+
 /** What stands at the start and right before `at`: another print there, and the file was written anew. */
 const EDGE = 4096;
 function print(fd: number, at: number): string {
@@ -253,8 +256,8 @@ export class History {
     } catch { return new Map(); }
   }
 
-  /** What still has to be read, newest first. */
-  private stale(): { id: string; agent: Agent; path: string; size: number; mtime: number; row?: Row }[] {
+  /** What still has to be read, newest first. Looks at every transcript there is: whoever needs it twice passes it on. */
+  stale(): Stale[] {
     const rows = this.rows(), { files, unread } = this.files();
     this.unreadable = unread.length > 0;
     const gone = [...rows.values()].filter((r) => !files.has(r.id) && !unread.some((x) => r.path === x || r.path.startsWith(x + sep))).map((r) => r.id);
@@ -263,14 +266,14 @@ export class History {
       .sort((a, b) => b.mtime - a.mtime);
   }
   /** Transcripts never looked at. */
-  unseen(): number { return this.stale().filter((f) => f.row === undefined).length; }
+  unseen(of = this.stale()): number { return of.filter((f) => f.row === undefined).length; }
   /** Bytes not read yet. */
-  pending(): number { return this.stale().reduce((n, f) => n + Math.max(0, f.size - (f.row === undefined || rewritten(f, f.row) ? 0 : f.row.at)), 0); }
+  pending(of = this.stale()): number { return of.reduce((n, f) => n + Math.max(0, f.size - (f.row === undefined || rewritten(f, f.row) ? 0 : f.row.at)), 0); }
 
   /** The title and directory of transcripts never seen, from their first and last part: enough for the list. `only`: the
    * start of an ID. */
-  glance(only = ""): void {
-    const unread = this.stale().filter((f) => f.row === undefined && f.id.startsWith(only));
+  glance(only = "", of = this.stale()): void {
+    const unread = of.filter((f) => f.row === undefined && f.id.startsWith(only));
     // Codex's own list is long, and an ID that nobody knows is asked for again and again.
     if (unread.length === 0) return;
     const codex = this.codex();
@@ -290,9 +293,10 @@ export class History {
   }
 
   /** Reads what is new. Reading the first time takes a while: about a minute for 15 GB. */
-  read(progress: () => void = () => {}): void {
+  read(progress: () => void = () => {}, of = this.stale()): void {
+    if (of.length === 0) return;
     const codex = this.codex();
-    for (const f of this.stale()) {
+    for (const f of of) {
       try {
         const fd = openSync(f.path, "r"), folder = basename(dirname(f.path));
         try {
@@ -347,8 +351,12 @@ export class History {
     const marks = this.marks();
     // A subagent's transcript belongs to the session that started it.
     let rows = [...this.rows().values()].filter((r) => r.entry !== "subagent");
-    for (const w of query.toLowerCase().split(/\s+/).filter(Boolean)) {
-      const said = new Set((this.db.query("select distinct id from said where body like ? escape '\\'").all("%" + w.replace(/[\\%_]/g, "\\$&") + "%") as { id: string }[]).map((x) => x.id));
+    const all = rows.length;
+    // The longest first, as the fewest have it: then the others are only looked for in those.
+    for (const w of [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length)) {
+      if (rows.length === 0) break;
+      const few = rows.length * 4 < all, like = "%" + w.replace(/[\\%_]/g, "\\$&") + "%";
+      const said = new Set((this.db.query("select distinct id from said where " + (few ? "id in (select value from json_each(?)) and " : "") + "body like ? escape '\\'").all(...(few ? [JSON.stringify(rows.map((r) => r.id)), like] : [like])) as { id: string }[]).map((x) => x.id));
       rows = rows.filter((r) => said.has(r.id) || r.id.startsWith(w) || (r.title + "\n" + (marks.tabs.get(r.id) ?? "") + "\n" + r.first + "\n" + r.dir).toLowerCase().includes(w));
     }
     return rows.map((r) => this.past(r, marks)).sort((a, b) => b.last - a.last);

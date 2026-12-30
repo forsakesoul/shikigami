@@ -16,6 +16,7 @@ var ja = Text{
 	Locale: "ja", AppName: "式神",
 	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",
+	SessionsFailedOld: "読み込めませんでした。下は前回の結果です", SessionsFailed: "セッションを読み込めませんでした", SessionsOld: "今は読めない会話の記録があります。その分は最新でない可能性があります",
 	SessionsSub: "閉じたセッションは、いつでもここから同じ会話の続きとして開けます。記録は消えません。", ReadingSessions: "この Mac のセッションを読み込んでいます。読めたものから表示します", DirGone: "フォルダが削除済みで開けません",
 	GoTo: "移動", CloseSession: "閉じる", Pin: "ピン留め", Unpin: "ピン留めを外す", Pinned: "ピン留め",
 	ShowAll: "すべて表示", ShowFewer: "表示を減らす", ShownAll: "スクリプトが動かしたものや、ほぼ空のものも含めて、すべて表示しています",

@@ -126,6 +126,8 @@ export interface Shown extends Past { state: "working" | "idle" | "closed"; /** 
 export class Sessions {
   readonly history: History;
   private seen = new Map<string, number>();
+  private looked = -Infinity;
+  private began = -Infinity;
   private named = { at: 0, done: Promise.resolve() };
   constructor(private deps: Deps = systemDeps()) { this.history = new History(deps.roots); }
 
@@ -136,16 +138,25 @@ export class Sessions {
   }
   /** Brings the list up to date. A lot of reading is left to a process of its own. */
   refresh(): void {
-    if (this.reading()) return;
-    if (this.history.unseen() <= 50 && this.history.pending() < 64 << 20) { this.history.glance(); return this.history.read(); }
+    // While somebody types, every letter asks: a look at all transcripts is good for a moment.
+    const now = this.deps.now(), since = now - this.looked;
+    if ((since >= 0 && since < 1_000) || this.reading()) return;
+    const stale = this.history.stale();
+    this.looked = this.deps.now();
+    if (this.history.unseen(stale) <= 50 && this.history.pending(stale) < 64 << 20) return this.history.read(undefined, stale);
+    // It takes a moment until that process says that it reads.
+    if (now - this.began >= 0 && now - this.began < 10_000) return;
+    this.began = now;
     const [command, ...args] = selfCommand();
     spawnDetached(command!, [...args, "sessions", "--index"], { stdio: "ignore", env: this.deps.env }).unref();
   }
   /** Reads everything there is, one process at a time. */
   readAll(): void {
     if (this.reading()) return;
-    writeFileSync(this.lock, String(process.pid), { mode: 0o600 });
-    try { this.history.glance(); this.history.read(); } finally { rmSync(this.lock, { force: true }); }
+    // Of two that start together one goes on.
+    rmSync(this.lock, { force: true });
+    try { writeFileSync(this.lock, String(process.pid), { mode: 0o600, flag: "wx" }); } catch (error) { if ((error as { code?: string }).code === "EEXIST") return; throw error; }
+    try { const stale = this.history.stale(); this.history.glance("", stale); this.history.read(undefined, stale); } finally { rmSync(this.lock, { force: true }); }
   }
 
   /** What Rex calls the tabs of the sessions that run. The name of a tab with several of them says nothing about one. */
@@ -171,20 +182,22 @@ export class Sessions {
   /** Looks at what Rex calls the tabs now, so that sessions go by the names the user sees. */
   async tabs(): Promise<void> { let live: Running[]; try { live = running(this.deps); } catch { return; } await this.names(live); }
 
-  async list(query = "", all = false): Promise<{ items: Shown[]; hidden: number; reading: boolean; /** Some transcripts could not be looked at: what is shown of them may be old. */ old: boolean }> {
+  /** `most`: only so many come with all that is known of them; `more` counts the others. */
+  async list(query = "", all = false, most = Infinity): Promise<{ items: Shown[]; hidden: number; more: number; reading: boolean; /** Some transcripts could not be looked at: what is shown of them may be old. */ old: boolean }> {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
     // How one was started can only be seen while it runs.
     for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
     const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
-    const items = this.history.list(query).map((p): Shown => {
+    const found = this.history.list(query);
+    // Asked for by name it is shown, whatever it is.
+    const wanted = all || query.trim() !== "" ? found : found.filter((p) => p.worth || p.pinned || by.has(p.id) || chats.has(addressOf(p)));
+    const items = wanted.slice(0, most).map((p): Shown => {
       const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
       return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !existsSync(p.dir) };
     });
-    // Asked for by name it is shown, whatever it is.
-    const shown = all || query.trim() !== "" ? items : items.filter((p) => p.worth || p.pinned || p.state !== "closed" || p.chat !== "");
-    return { items: shown, hidden: items.length - shown.length, reading: this.reading(), old: this.history.unreadable };
+    return { items, hidden: found.length - wanted.length, more: wanted.length - items.length, reading: this.reading(), old: this.history.unreadable };
   }
 
   private stopped(l: Running): { text: string; at: number } | undefined { return l.agent === "claude" && !l.busy && !l.put ? this.history.blocked(l.id, this.deps.now()) : undefined; }
