@@ -831,7 +831,7 @@ test("who waits comes from the list of chats; where the user has read the last m
     expect([seen.length, view()]).toEqual([6, [["小林", "带点什么？"]]]);
     // Under cover all, a chat that is shut is listed as well.
     d.set("plan", { ...d.plan(), allSince: start, excluded: [LIN] });
-    at += 600; said = [line(5, "几点到？", false), line(4, "水果", true, 30), ...said];
+    at += 600; said = [line(5, "几点到？", false), line(4, "水果", true), ...said];
     await look(24 * 60_000);
     expect(view()).toEqual([["小林", "几点到？"]]);
   } finally { setSystemTime(); d.db.close(); }
