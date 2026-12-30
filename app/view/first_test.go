@@ -30,7 +30,13 @@ func TestFirstUse(t *testing.T) {
 	next := func() { b.click(w.Next); b.settle() }
 	next()
 	b.has(w.Which) // nothing is connected yet
-	b.click(w.Install + " " + b.m.T.Net.Apps["lark"])
+	b.click(b.m.T.Apps.Connect + " " + b.m.T.Net.Apps["lark"])
+	b.settle()
+	if j := b.m.steps.Peek(); j == nil || j.app != desk.Lark {
+		t.Fatal("no window leads through it")
+	}
+	b.m.steps.Set(nil)
+	b.m.Do(desk.Action{Do: desk.Connect, App: desk.Lark})
 	b.settle()
 	next()
 	b.has(w.AI, w.AISafe)

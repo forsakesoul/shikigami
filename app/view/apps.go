@@ -36,7 +36,7 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 
 // windowed are the apps that a window of this app connects: no command is
 // needed for them.
-var windowed = []desk.App{desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
+var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
@@ -163,8 +163,10 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			}
 			return on
 		case slices.Contains(windowed, app) && (c.State == "missing" || c.State == "signin"): // the button leads through it
-			off, _, _ := m.direct(app)
-			return off
+			if off, _, ok := m.direct(app); ok {
+				return off
+			}
+			return t.LarkOff
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
 		case app == desk.WeChat && c.State == "unclear":
@@ -208,11 +210,13 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			c := now()
 			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !onPhone {
 				switch {
-				case app == desk.DingTalk && c.State == "ready":
-					return "" // its sign-in is that of dws, which is not ours to end
+				case app == desk.Lark && !c.Connected && c.State == "ready":
+					return "connect" // signed in already
+				case (app == desk.DingTalk || app == desk.Lark) && c.State == "ready":
+					return "" // its sign-in is that of dws or lark-cli, which is not ours to end
 				case c.Connected && c.State != "signin":
 					return "manage"
-				case app == desk.DingTalk:
+				case app == desk.DingTalk, app == desk.Lark && c.State == "signin":
 					return "scan"
 				}
 				return "join"
@@ -262,7 +266,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 					Disabled(func() bool { return m.locked.Get() || r.asked.Get() && !r.known.Get() })
 			case "setup":
 				button(t.SetUp, nil, primary, do(desk.Connect)).Label(t.SetUp + " " + label).Disabled(m.locked)
-			case "install":
+			case "install": // from a phone it opens on the Mac
 				button(m.T.First.Install, nil, primary, do(desk.Connect)).Label(m.T.First.Install + " " + label).Disabled(m.locked)
 			case "signin":
 				button(t.SignIn, nil, primary, do(desk.Connect)).Label(t.SignIn + " " + label).Disabled(m.locked)

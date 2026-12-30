@@ -104,6 +104,9 @@ func (d *Service) connect(app desk.App, on bool) {
 		}
 		return
 	}
+	if app == desk.Lark && on && d.s.Fault == desk.LarkOffline {
+		d.s.Fault = desk.NoFault
+	}
 	apps := append([]desk.Connection{}, d.s.Apps...)
 	for i := range apps {
 		if apps[i].App == app {
