@@ -7,28 +7,28 @@ import { larkStyle, readConversation, readsAsAi, styleCommand, type Author, type
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 autoCleanupTempDirs();
 
-const ME = "ou_me", KARL = "ou_karl";
+const ME = "ou_me", OWEN = "ou_owen";
 const T0 = Date.parse("2026-12-01T10:00:00Z");
 const say = (id: string, from: string, minute: number, content: string, extra = {}) =>
-  ({ message_id: "om_" + id, sender: { id: from, name: from === ME ? "Leo Me" : "Karl K" }, msg_type: "text", content, time: T0 + minute * 60_000, message_position: minute, ...extra });
+  ({ message_id: "om_" + id, sender: { id: from, name: from === ME ? "Leo Me" : "Owen K" }, msg_type: "text", content, time: T0 + minute * 60_000, message_position: minute, ...extra });
 const read = (messages: ReturnType<typeof say>[], authors: Record<string, Author> = {}) =>
   readConversation(messages, { self: ME, scene: "group", since: null, clean: (t) => t, author: (m) => authors[String(m.message_id).slice(3)] ?? "typed" });
 
 test("a typed turn is paired with what it answers; an agent's never is", () => {
-  const r = read([say("a", KARL, 0, "包发了么"), say("b", ME, 1, "发了"), say("c", ME, 2, "群文件里"), say("d", KARL, 5, "测试呢"), say("e", ME, 6, "已完成测试"), say("f", KARL, 200, "早"), say("g", ME, 201, "嗯")], { e: "agent" });
+  const r = read([say("a", OWEN, 0, "包发了么"), say("b", ME, 1, "发了"), say("c", ME, 2, "群文件里"), say("d", OWEN, 5, "测试呢"), say("e", ME, 6, "已完成测试"), say("f", OWEN, 200, "早"), say("g", ME, 201, "嗯")], { e: "agent" });
   expect(r.samples.map((s) => [s.context, s.reply])).toEqual([[["包发了么"], ["发了", "群文件里"]], [["早"], ["嗯"]]]);
   expect(r.skipped.agent).toBe(1);
   expect(r.corrections).toEqual([]);
 });
 
 test("a quoted message is the context, bots are not, and opening a topic is no sample", () => {
-  const r = read([say("a", KARL, 0, "第一个问题"), say("b", KARL, 1, "第二个问题"), say("x", "cli_bot", 2, "告警", { sender: { id: "cli_bot", sender_type: "app" } }), say("c", ME, 3, "可以", { reply_to: "om_a" }), say("d", ME, 300, "明天发版")]);
+  const r = read([say("a", OWEN, 0, "第一个问题"), say("b", OWEN, 1, "第二个问题"), say("x", "cli_bot", 2, "告警", { sender: { id: "cli_bot", sender_type: "app" } }), say("c", ME, 3, "可以", { reply_to: "om_a" }), say("d", ME, 300, "明天发版")]);
   expect(r.samples.map((s) => s.context)).toEqual([["第二个问题", "第一个问题"]]);
   expect(r.skipped.opened).toBe(1);
 });
 
 test("typing right after the agent is a correction; after someone else spoke it is an answer", () => {
-  const r = read([say("a", KARL, 0, "上线了么"), say("b", ME, 1, "已经上线"), say("c", ME, 3, "不对 还没"), say("d", KARL, 60, "好"), say("e", ME, 61, "收到"), say("f", KARL, 62, "几点"), say("g", ME, 63, "三点")], { b: "agent", e: "agent" });
+  const r = read([say("a", OWEN, 0, "上线了么"), say("b", ME, 1, "已经上线"), say("c", ME, 3, "不对 还没"), say("d", OWEN, 60, "好"), say("e", ME, 61, "收到"), say("f", OWEN, 62, "几点"), say("g", ME, 63, "三点")], { b: "agent", e: "agent" });
   expect(r.corrections.map((c) => [c.agent, c.typed])).toEqual([[["已经上线"], ["不对 还没"]]]);
   expect(r.samples.map((s) => s.reply)).toEqual([["三点"]]);
   expect(r.weeks.map((w) => w.corrected)).toEqual([1, 0]);
@@ -72,7 +72,7 @@ test("direct chats are searched page by page, and one that cannot be read is rep
       return reply({ ok: true, data: token ? { messages: [{ chat_id: "oc_two" }], has_more: false } : { messages: [{ chat_id: "oc_one" }], has_more: true, page_token: "p2" } });
     }
     if (args.includes("oc_two")) return reply({ ok: false, error: { type: "timeout" } });
-    return reply({ ok: true, data: { messages: [say("a", KARL, 0, "吃了么"), say("b", ME, 1, "没")], has_more: false } });
+    return reply({ ok: true, data: { messages: [say("a", OWEN, 0, "吃了么"), say("b", ME, 1, "没")], has_more: false } });
   };
   const out = await styleCommand(["samples"], new Map([["direct", true as const]]), "en", env, larkStyle(run, ME), new Set(), T0 + 86_400_000);
   expect(tokens).toEqual(["", "p2"]);
@@ -83,8 +83,8 @@ test("samples: only the named chats, names and ids removed, agent and template m
   const dir = tempDir("shikigami-style-");
   const env = { OCS_HOME: dir, OCS_STOP_SLOP: "off" };
   const calls: string[] = [];
-  const template = [10, 20, 30].flatMap((n) => [say("q" + n, KARL, n, "日报"), say("t" + n, ME, n + 1, "今天的日报已经发了")]);
-  const messages = [say("a", KARL, 0, "@Leo 看下 om_abc123def456"), say("b", ME, 1, "Karl K 说的那个 好了"), ...template];
+  const template = [10, 20, 30].flatMap((n) => [say("q" + n, OWEN, n, "日报"), say("t" + n, ME, n + 1, "今天的日报已经发了")]);
+  const messages = [say("a", OWEN, 0, "@Leo 看下 om_abc123def456"), say("b", ME, 1, "Owen K 说的那个 好了"), ...template];
   const run = async (args: readonly string[]) => {
     calls.push(args[1] + " " + (args[args.indexOf("--chat-id") + 1] ?? ""));
     const data = args[1] === "chats" ? { chat_mode: "group" } : { messages, has_more: false };
