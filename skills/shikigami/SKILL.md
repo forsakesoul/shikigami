@@ -14,7 +14,7 @@ run them yourself and tell them the result in their language.
 ```sh
 shikigami --version
 shikigami lark status --json          # groups and messages that wake a session, and sessions that are gone
-shikigami oncall status          # on-call: what is covered, what waits for the user (macOS, and Windows as a trial version)
+shikigami oncall status          # on-call: what is covered, what waits for the user (macOS; Linux and Windows as a trial version)
 ```
 
 If the command is missing, install it. With Homebrew on a Mac: `brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app`; on Linux `brew install leeguooooo/tap/shikigami`. Without Homebrew, or if that fails: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.
