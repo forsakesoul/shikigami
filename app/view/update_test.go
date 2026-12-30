@@ -135,6 +135,10 @@ func TestBrew(t *testing.T) {
 		b.m.Updates.Set(Updates{Auto: true, Brew: true, Brewing: true})
 		b.settle()
 		b.has(w.Brewing)
+		b.m.Updates.Set(Updates{Auto: true, Brew: true, Unbrewed: true})
+		b.settle()
+		b.has(w.BrewFailed)
+		b.has(w.Brew)
 	}
 }
 

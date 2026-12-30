@@ -26,7 +26,8 @@ type Updates struct {
 	Later   bool
 	Checked time.Time
 	// Brew: Homebrew is here and could look after this. Brewing: it is taking over.
-	Brew, Brewing bool
+	// Unbrewed: that did not work, and all is as before.
+	Brew, Brewing, Unbrewed bool
 	// Fresh is the version that the app has just become, until that is read.
 	Fresh string
 }
@@ -182,8 +183,11 @@ func (m *Model) updateSection() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				line()
 				setting("Homebrew", func() string {
-					if m.Updates.Get().Brewing {
+					switch u := m.Updates.Get(); {
+					case u.Brewing:
 						return t.Brewing
+					case u.Unbrewed:
+						return t.BrewFailed
 					}
 					return t.BrewSub
 				}, func() {
