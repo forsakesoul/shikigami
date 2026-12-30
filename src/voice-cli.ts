@@ -1,6 +1,7 @@
 // `shikigami voice`: which Skill of the user's says how their replies sound. `show` is for the sessions: what holds now.
 import type { Locale } from "./i18n.ts";
 import { OWN } from "./reply-style.ts";
+import { SESSION_KEYS, whoAmI } from "./wake-cli.ts";
 import { chooseVoice, dropVoice, resolveVoice, quoted, shown, VOICE_DRAFT_MAX, voiceCandidates, voiceOf, type Voice, type VoiceState } from "./voice.ts";
 
 type Env = Record<string, string | undefined>;
@@ -64,13 +65,21 @@ const words: Record<Locale, Words> = {
   },
 };
 
+/** What shows like something else in a terminal, the blanks that pass for a space among it. */
+const UNCLEAR = /(?! )[\s\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu;
+/** The path the user says yes to: no two different ones read the same. */
+const exact = (path: string): string => (path.search(UNCLEAR) < 0 ? shown(path) : quoted(path).replace(UNCLEAR, (c) => c.split("").map((u) => "\\u" + u.charCodeAt(0).toString(16).padStart(4, "0")).join("")));
+
 export interface VoiceDeps {
   env?: Env;
   log?: (s: string) => void;
   err?: (s: string) => void;
-  /** null when no person can be asked: no terminal, or an agent's shell. Tests pass their own. */
+  /** What the person typed; null when nothing was. Tests pass their own. */
   confirm?: (question: string) => string | null;
-  interactive?: () => boolean;
+  /** Are input and output both a terminal? */
+  tty?: () => boolean;
+  /** The addresses under which ocs knows the session that runs this; none outside one. */
+  addresses?: () => string[];
 }
 
 /** Returns the exit code; 4: refused. */
@@ -78,7 +87,8 @@ export function cmdVoice(args: string[], lang: Locale, deps: VoiceDeps = {}): nu
   const env = deps.env ?? process.env, log = deps.log ?? console.log, err = deps.err ?? console.error, w = words[lang];
   if (args.includes("--help") || args.includes("-h")) { log(w.usage); return 0; }
   const json = args.includes("--json"), [op = "status", ...rest] = args.filter((a) => a !== "--json");
-  const person = deps.interactive ?? (() => !!process.stdin.isTTY && !!process.stdout.isTTY && env.CLAUDECODE === undefined);
+  // A session may have a terminal too. ocs is asked last: it has to be started.
+  const person = () => !SESSION_KEYS.some((k) => env[k] !== undefined) && (deps.tty ?? (() => !!process.stdin.isTTY && !!process.stdout.isTTY))() && (deps.addresses ?? (() => whoAmI(env)))().length === 0;
   const view = (v: Voice) => ({ on: v.state !== "off", name: v.name, path: v.path, state: v.state, cut: v.cut });
   const show = (v: Voice) => {
     if (json) return log(JSON.stringify(view(v)));
@@ -112,7 +122,7 @@ export function cmdVoice(args: string[], lang: Locale, deps: VoiceDeps = {}): nu
     else err(shown(got.paths[0]!) + " " + w.why[got.problem]);
     return 1;
   }
-  err(w.sends(shown(got.path)));
+  err(w.sends(exact(got.path)));
   const typed = (deps.confirm ?? ((q) => prompt(q)))(w.ask);
   if (typed === null || typed.trim().toLowerCase() !== "yes") { err(w.no); return 4; }
   chooseVoice(env, got.path);

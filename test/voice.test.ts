@@ -22,7 +22,7 @@ import { pass, passMessages } from "../src/platforms/lark/pass.ts";
 import { larkWake, senderWaker } from "../src/platforms/lark/cli.ts";
 import { lateRound } from "../src/late.ts";
 import { ChatActivity } from "../src/platforms/lark/activity.ts";
-import { wakeCommand, type RoundContext } from "../src/wake-cli.ts";
+import { SESSION_KEYS, wakeCommand, type RoundContext } from "../src/wake-cli.ts";
 import { clip } from "../src/wake.ts";
 import { cutLine } from "../src/local-time.ts";
 import { claimOf, readState, updateState, pollOnce, reactionNote, registerWatch, WAKE_BYTES, wakeNote, type Watch } from "../src/wake.ts";
@@ -166,12 +166,13 @@ test("Skills are found once per file; one name with two texts is not guessed", (
 
 test("only a person at their terminal changes the voice; anybody may look", () => {
   const path = skill(".claude", "mine", "Short."), out: string[] = [], errors: string[] = [];
-  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: (s) => out.push(s), err: (s) => errors.push(s), ...more });
-  const person = { interactive: () => true, confirm: () => "yes" };
-  // As it is: no terminal in a test.
+  for (const k of SESSION_KEYS) delete env[k];
+  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: (s) => out.push(s), err: (s) => errors.push(s), tty: () => false, addresses: () => [], ...more });
+  const person = { tty: () => true, confirm: () => "yes" };
+  // No terminal.
   expect(run(["set", "mine"])).toBe(4);
-  expect(run(["off"], { env: { ...env, CLAUDECODE: "1" } })).toBe(4);
-  expect(run(["set", "mine"], { interactive: () => true, confirm: () => "no" })).toBe(4);
+  expect(run(["off"], { ...person, env: { ...env, CLAUDECODE: "1" } })).toBe(4);
+  expect(run(["set", "mine"], { ...person, confirm: () => "no" })).toBe(4);
   expect(voiceOf(env).state).toBe("off");
   expect(run(["set", "mine"], person)).toBe(0);
   expect(errors.join("\n")).toContain(path);
@@ -187,6 +188,37 @@ test("only a person at their terminal changes the voice; anybody may look", () =
   expect(voiceOf(env).state).toBe("off");
   expect(run(["nonsense"])).toBe(1);
   for (const lang of ["en", "zh", "ja", "es"] as const) expect(cmdVoice(["--help"], lang, { env, log: (s) => out.push(s) })).toBe(0);
+});
+
+test("a session with a terminal of its own is not the user", () => {
+  for (const k of SESSION_KEYS) delete env[k];
+  const path = skill(".claude", "mine", "Short.");
+  let asked = 0, looked = 0;
+  const run = (args: string[], more: Parameters<typeof cmdVoice>[2] = {}) => cmdVoice(args, "en", { env, log: () => {}, err: () => {}, tty: () => true, addresses: () => (looked++, []), confirm: () => (asked++, "yes"), ...more });
+  const session: Parameters<typeof cmdVoice>[2][] = [...SESSION_KEYS.map((k) => ({ env: { ...env, [k]: "x" } })), { addresses: () => ["codex-1"] }];
+  for (const more of session) expect(run(["set", "mine"], more)).toBe(4);
+  expect([asked, voiceOf(env).state]).toEqual([0, "off"]);
+  expect(run(["set", "mine"])).toBe(0);
+  for (const more of session) expect(run(["off"], more)).toBe(4);
+  expect(voiceOf(env).path).toBe(path);
+  looked = 0;
+  for (const op of [["status"], ["show"], ["list"]]) expect(run(op)).toBe(0);
+  // Nor without a terminal: nothing is started to say no.
+  expect(run(["off"], { tty: () => false })).toBe(4);
+  expect(looked).toBe(0);
+  expect(run(["off"])).toBe(0);
+  expect(voiceOf(env).state).toBe("off");
+});
+
+test("the path the user is asked about reads like no other", () => {
+  for (const k of SESSION_KEYS) delete env[k];
+  const asked = (folder: string) => {
+    const errors: string[] = [];
+    cmdVoice(["set", skill(".claude", folder, "Short.", "n")], "en", { env, log: () => {}, err: (s) => errors.push(s), tty: () => true, addresses: () => [], confirm: () => "no" });
+    return errors[0]!.split("\n")[0]!;
+  };
+  expect(asked("my tone")).toContain("my tone");
+  for (const [blank, written] of [["\u00a0", "\\u00a0"], ["\u3000", "\\u3000"], ["\u200b", "\\u200b"]]) expect(asked("my" + blank + "tone")).toContain("my" + written + "tone");
 });
 
 const S = "claude-aaaa0001", CHAT = "oc_watch1", START = new Date(2026, 11, 24, 12).getTime(), ASK = "run shikigami voice show";
