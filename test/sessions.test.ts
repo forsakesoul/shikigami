@@ -287,6 +287,34 @@ test("without Rex: tmux when someone looks at one, else the Mac's terminal", asy
   expect(started()).toEqual([["tmux", "new-window", "-c", app, "-n", "二", "--", "claude", "--resume", U(2)]]);
 });
 
+test("without Rex a session opens in the terminal it was in, else in the one used last", async () => {
+  for (const n of [1, 2, 3]) talk(U(n), said("user", "一" + n));
+  runs(1, U(1), { env: "TERM_PROGRAM=iTerm.app", tty: "ttys001" }); runs(2, U(2), { env: "TERM_PROGRAM=ghostty", tty: "ttys002" });
+  const run = deps.run, d: Deps = { ...deps, has: (p) => p === "tmux", run: async (...c) => { await run(...c); return c[1] === "list-clients" || c.includes("Gone") ? null : ""; } }, s = new Sessions(d);
+  await s.list();
+  ps = {}; calls = [];
+  const inside = () => calls.filter((c) => c[1] === "-a" && c.length > 3).map((c) => c[2]);
+  for (const n of [1, 2, 3]) await s.open(U(n));
+  expect(inside()).toEqual(["iTerm", "Ghostty", "Ghostty"]);
+  // Not on this Mac any more.
+  talk(U(4), said("user", "四")); calls = [];
+  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[2] === "Ghostty" || c[1] === "list-clients" ? null : ""; } }).open(U(4));
+  expect(inside()).toEqual(["Ghostty", "Terminal"]);
+});
+
+test("Terminal, iTerm and Ghostty show the tab with its tty; without an answer the program comes to the front", async () => {
+  for (const n of [1, 2, 3, 4]) talk(U(n), said("user", "一" + n));
+  ["Apple_Terminal", "iTerm.app", "ghostty", "WarpTerminal"].forEach((t, i) => runs(i + 1, U(i + 1), { env: "TERM_PROGRAM=" + t, tty: "ttys00" + (i + 1) }));
+  let said_: string | null = "shown\n";
+  const s = new Sessions({ ...deps, run: async (...c) => { calls.push(c); return c[0] === "/usr/bin/osascript" ? said_ : ""; } });
+  for (const n of [1, 2, 3]) expect(await s.open(U(n))).toEqual({ how: "shown" });
+  expect(await s.open(U(4))).toEqual({ how: "elsewhere", app: "Warp", tty: "ttys004" });
+  expect(calls.filter((c) => c[0] === "/usr/bin/osascript").map((c) => c.at(-1))).toEqual(["/dev/ttys001", "/dev/ttys002", "/dev/ttys003"]);
+  said_ = null; // not allowed
+  expect(await s.open(U(2))).toEqual({ how: "elsewhere", app: "iTerm", tty: "ttys002" });
+  expect(calls.at(-1)).toEqual(["/usr/bin/open", "-a", "iTerm"]);
+});
+
 test("closing: at once when idle, asked first when it works or follows a chat; the transcript stays", async () => {
   const file = talk(U(1), said("user", "一")); talk(U(2), said("user", "二")); talk(U(3), said("user", "三"));
   runs(1, U(1)); runs(2, U(2), { status: "busy" }); runs(3, U(3), { env: "TERM_PROGRAM=iTerm.app" });

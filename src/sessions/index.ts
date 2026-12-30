@@ -15,6 +15,7 @@ import { History, projectOf, roots, type Agent, type Past, type Roots } from "./
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
+import { showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 
 /** A session that runs, and what it runs in. */
@@ -135,6 +136,7 @@ export class Sessions {
   private seen = new Map<string, number>();
   private looked = -Infinity;
   private began = -Infinity;
+  private within = new Map<string, number>();
   private named = { at: 0, done: Promise.resolve() };
   constructor(private deps: Deps = systemDeps()) { this.history = new History(deps.roots); }
 
@@ -193,7 +195,8 @@ export class Sessions {
   async list(query = "", all = false, most = Infinity): Promise<{ items: Shown[]; hidden: number; more: number; reading: boolean; /** Some transcripts could not be looked at: what is shown of them may be old. */ old: boolean }> {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
-    // How one was started can only be seen while it runs.
+    // How one was started, and in which program, can only be seen while it runs.
+    for (const l of live) if (TERMINALS.includes(l.host) && !l.block && this.within.get(l.id) !== l.pid) { this.within.set(l.id, l.pid); this.history.ran(l.id, l.host); }
     for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
     const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
@@ -260,8 +263,10 @@ export class Sessions {
     }
     const cli = this.deps.mac && l.orca ? this.deps.orca?.() : undefined;
     if (cli && (await showInOrca(l.orca!, cli, this.deps.run))) { await this.deps.run("/usr/bin/open", "-a", "Orca"); return { how: "shown" }; }
+    const found = this.deps.mac && (await showByTty(l.host, l.tty, this.deps.run));
     const names: Record<string, string> = { "VS Code": "Visual Studio Code" };
     if (this.deps.mac && l.host !== "" && l.host !== "tmux") await this.deps.run("/usr/bin/open", "-a", names[l.host] ?? l.host);
+    if (found) return { how: "shown" };
     return { how: "elsewhere", app: l.host, tty: l.tty };
   }
 
@@ -312,8 +317,17 @@ export class Sessions {
     return where;
   }
 
-  /** Without Rex: a new window of a tmux someone looks at, else of the Mac's own terminal. */
+  /** Without Rex: the program it ran in before, else a new window of a tmux someone looks at, else the program used last, else the Mac's own terminal. */
   private async terminal(p: Pick<Past, "id" | "title">, command: string[], dir: string, made: (where: string) => void): Promise<void> {
+    const script = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".command");
+    const inside = async (app: string | undefined): Promise<boolean> => {
+      if (!this.deps.mac || app === undefined) return false;
+      writeFileSync(script, "#!/bin/zsh -il\nrm -f -- " + quote(script) + "\ncd " + quote(dir) + " && exec " + command.map(quote).join(" ") + "\n", { mode: 0o700 });
+      if ((await this.deps.run("/usr/bin/open", "-a", app, script)) === null) return false; // it is not here any more
+      made(app);
+      return true;
+    };
+    if (await inside(this.history.terminal(p.id))) return;
     if (this.deps.has("tmux") && (await this.deps.run("tmux", "list-clients", "-F", "#{client_pid}"))?.trim()) {
       if ((await this.deps.run("tmux", "new-window", "-c", dir, "-n", p.title, "--", ...command)) !== null) return made("tmux");
     }
@@ -323,10 +337,7 @@ export class Sessions {
       if (where !== null) made(where);
       return;
     }
-    if (!this.deps.mac) return;
-    const script = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".command");
-    writeFileSync(script, "#!/bin/zsh -il\nrm -f -- " + quote(script) + "\ncd " + quote(dir) + " && exec " + command.map(quote).join(" ") + "\n", { mode: 0o700 });
-    if ((await this.deps.run("/usr/bin/open", "-a", "Terminal", script)) !== null) made("Terminal");
+    if (!(await inside(this.history.terminal()))) await inside("Terminal");
   }
 
   /** Why closing needs the user's yes, or undefined. */
