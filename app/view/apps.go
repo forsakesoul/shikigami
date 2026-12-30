@@ -44,7 +44,8 @@ func (m *Model) appSection() {
 	t := m.T.Apps
 	ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
 		section(t.Title, func() {
-			m.appRows(nil)
+			r := newRisk()
+			m.appRows(r, true)
 		})
 	})
 }
@@ -69,11 +70,27 @@ func (m *Model) listed(wecom bool) []desk.Connection {
 // they ask for WeChat, since most of them will not.
 type risk struct{ asked, known *ui.Signal[bool] }
 
-// appRows are the chat apps. With a risk, the guide to WeChat opens only once
-// the user said that they know it.
-func (m *Model) appRows(r *risk) {
-	// WeCom has a page of its own, which the first use does not lead to.
-	of := func() []desk.Connection { return m.listed(r == nil) }
+func newRisk() *risk { return &risk{asked: ui.NewSignal(false), known: ui.NewSignal(false)} }
+
+// askRisk tells it under the row of WeChat, once somebody asked for that.
+func (m *Model) askRisk(r *risk) {
+	missing := func() bool {
+		c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.WeChat })
+		return c.State == "missing" && !c.Connected
+	}
+	ui.Show(func() bool { return r.asked.Get() && missing() }, func() {
+		ui.Column().Style(s.Padding(0, 16, 14, 16), s.Gap(10)).Children(func() {
+			hint(icons.CircleAlert, toneWait, m.T.First.Risk)
+			ui.Row().Style(s.Padding(0, 4)).Children(func() { ui.Checkbox(r.known, m.T.First.RiskYes) })
+		})
+	})
+}
+
+// appRows are the chat apps. WeChat is installed only once the user said that
+// they know the risk. WeCom has a page of its own, which the first use does not
+// lead to.
+func (m *Model) appRows(r *risk, wecom bool) {
+	of := func() []desk.Connection { return m.listed(wecom) }
 	ui.For(of, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
 		between(func() bool { l := of(); return len(l) == 0 || l[0].App == c.App })
 		if c.App == desk.WeCom {
@@ -81,6 +98,9 @@ func (m *Model) appRows(r *risk) {
 			return
 		}
 		m.appRow(c.App, r)
+		if c.App == desk.WeChat {
+			m.askRisk(r)
+		}
 	})
 }
 
@@ -100,8 +120,10 @@ func (m *Model) appRow(app desk.App, r *risk) {
 	about := func() string {
 		c, x := now(), m.snap.Get()
 		switch {
+		case app == desk.WeChat && c.State == "signin":
+			return t.WeChatShut
 		case c.Connected && c.State == "signin":
-			if app != desk.Lark && c.How != "" {
+			if app != desk.Lark && app != desk.Telegram && c.How != "" { // these two have a button for it, no command is needed
 				return c.How
 			}
 			return t.SignedOut
@@ -132,6 +154,10 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			return off
 		case c.How != "" && (app != desk.Lark || c.State != "signin"): // the button signs in, no command is needed
 			return c.How
+		case app == desk.WeChat && c.State == "unclear":
+			return t.WeChatUnset
+		case app == desk.WeChat && c.State == "ready":
+			return t.Almost
 		case c.State == "unclear":
 			return t.Unclear
 		case app == desk.WeChat:
@@ -145,7 +171,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, App: app}) } }
 	ui.Row().Style(row, s.Gap(12)).Children(func() {
 		ui.DynamicOn(func() string {
-			if c := now(); c.Connected && c.State == "trouble" {
+			if c := now(); c.Connected && (c.State == "trouble" || c.State == "signin") {
 				return "trouble"
 			} else if c.Connected {
 				return "on"
@@ -173,6 +199,16 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				}
 				return "join"
 			}
+			if app == desk.WeChat && !onPhone { // each of them leads on
+				switch {
+				case c.State == "signin":
+					return "open"
+				case c.State == "missing":
+					return "own"
+				case c.State == "trouble", c.State == "unclear" && !c.Connected:
+					return "setup"
+				}
+			}
 			switch {
 			case c.Connected && c.State != "signin" && c.State != "trouble":
 				return ""
@@ -194,14 +230,20 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			case "retry":
 				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "see":
-				button(t.See, icons.ExternalLink, plain, func() {
-					if r != nil && app == desk.WeChat && !r.known.Peek() {
+				button(t.See, icons.ExternalLink, plain, func() { openGuide(app) }).Label(t.See + " " + label)
+			case "open":
+				button(t.OpenWeChat, nil, primary, do(desk.Connect)).Disabled(m.locked)
+			case "own":
+				button(m.T.First.Install, nil, primary, func() {
+					if !r.known.Peek() {
 						r.asked.Set(true)
 						return
 					}
-					openGuide(app)
-				}).Label(t.See + " " + label).
-					Disabled(func() bool { return r != nil && app == desk.WeChat && r.asked.Get() && !r.known.Get() })
+					do(desk.Connect)()
+				}).Label(m.T.First.Install + " " + label).
+					Disabled(func() bool { return m.locked.Get() || r.asked.Get() && !r.known.Get() })
+			case "setup":
+				button(t.SetUp, nil, primary, do(desk.Connect)).Label(t.SetUp + " " + label).Disabled(m.locked)
 			case "install":
 				button(m.T.First.Install, nil, primary, do(desk.Connect)).Label(m.T.First.Install + " " + label).Disabled(m.locked)
 			case "signin":

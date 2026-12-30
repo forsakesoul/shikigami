@@ -8,6 +8,8 @@ export interface Step {
   wrong?: string;
   /** To be scanned. May be another one each time. */
   qr?: string;
-  ask?: { label: string; secret?: boolean }[];
+  /** like: what it looks like, as a pattern for the whole of it that JavaScript and Go both read. Once the user went to the page, the window fills it in as they copy it there. */
+  ask?: { label: string; secret?: boolean; like?: string }[];
+  /** A page to open. It is the button of the step until the user went there; then `next` follows. */
   link?: { url: string; label: string };
 }

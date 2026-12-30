@@ -140,3 +140,44 @@ func TestAppOrder(t *testing.T) {
 		}
 	}
 }
+
+// WeChat that is closed is not ticked off, and every state has a button that
+// leads on.
+func TestWeChatRow(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T.Apps
+	name := b.m.T.Net.Apps["wechat"]
+	for _, x := range []struct {
+		c            desk.Connection
+		text, button string
+	}{
+		{desk.Connection{State: "missing"}, w.WeChatOff, b.m.T.First.Install + " " + name},
+		{desk.Connection{State: "signin", How: "a command"}, w.WeChatShut, w.OpenWeChat},
+		{desk.Connection{Connected: true, State: "signin", How: "a command"}, w.WeChatShut, w.OpenWeChat},
+		{desk.Connection{State: "unclear"}, w.WeChatUnset, w.SetUp + " " + name},
+		{desk.Connection{Connected: true, State: "trouble", How: "It broke"}, "It broke", w.SetUp + " " + name},
+		{desk.Connection{State: "ready"}, w.Almost, ""},
+	} {
+		x.c.App = desk.WeChat
+		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{s.Apps[0], x.c} })
+		b.settle()
+		b.has(x.text)
+		if b.tt.HasText("a command") {
+			t.Errorf("%+v shows a command", x.c)
+		}
+		if x.button != "" {
+			if at, ok := b.tt.AccessNamed(x.button); !ok || at.Disabled {
+				t.Errorf("%+v has no %q", x.c, x.button)
+			}
+		}
+	}
+	b.alter(func(s *desk.Snapshot) {
+		s.Apps = []desk.Connection{s.Apps[0], {App: desk.WeChat, Connected: true, State: "signin"}}
+	})
+	b.settle()
+	b.click(w.OpenWeChat)
+	b.settle()
+	if b.tt.HasText(w.WeChatShut) {
+		t.Error("the button does nothing")
+	}
+}

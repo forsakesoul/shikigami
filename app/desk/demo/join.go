@@ -53,7 +53,7 @@ func (d *Service) step(app desk.App, field, key string) desk.Joined {
 	d.mu.Lock()
 	x := words.For(d.lang)
 	name := x.Net.Apps[string(app)]
-	ask := desk.Joined{Next: "key", Text: x.Apps.Join.Safe, Ask: []desk.Blank{{Label: "ID"}, {Label: "Key", Secret: true}}, Link: &desk.Link{URL: "https://example.com/", Label: "example.com"}}
+	ask := desk.Joined{Next: "key", Text: x.Apps.Join.Safe, Ask: []desk.Blank{{Label: "ID", Like: "[0-9]{2,9}"}, {Label: "Key", Secret: true, Like: "[a-f]{8}"}}, Link: &desk.Link{URL: "https://example.com/", Label: "example.com"}}
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, field)
 	switch field {
@@ -64,6 +64,8 @@ func (d *Service) step(app desk.App, field, key string) desk.Joined {
 		}
 		return desk.Joined{Next: "agree", Text: x.Apps.Steps.Title(name)}
 	case "agree":
+		return desk.Joined{Next: "form", Text: x.Apps.Join.Where, Link: ask.Link}
+	case "form":
 		return ask
 	case "key":
 		if strings.HasSuffix(key, "\nwrong") {
