@@ -99,7 +99,9 @@ type Model struct {
 	day     *ui.Signal[dayView]
 	dayOpen *ui.Signal[map[string]bool]
 	dayLook context.CancelFunc
-	Kept    Kept
+	// beside are the calendars of today on the page of dates.
+	beside *ui.Signal[[]desk.Calendar]
+	Kept   Kept
 	// yearOn is the review that is open, 0 for none.
 	yearOn *ui.Signal[int]
 	// Picture is the window as a PNG, for saving the review; nil where there
@@ -177,7 +179,8 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
-		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
+		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
+		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},

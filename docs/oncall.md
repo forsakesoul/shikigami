@@ -499,11 +499,13 @@ Ask any session "is Karl free now?", "can I catch Tess at three?" or "when do we
 - **When nobody answers**, the note to you says from when until when they are busy.
 - **Requests that others decide** go first to somebody who is not busy, if there are several.
 - **Leave**: a whole day called "Leave" or "OOO" in a calendar they share counts as leave. Where it differs from what you noted, their calendar counts, and it says where that is from.
+- **In the Mac app**, Dates shows today for you and up to five colleagues beside each other: those you talk to most whose calendar has something in it, or whom you choose. In People, the card of somebody has their day. Titles show only where they share them, only to you, and are never saved.
+- **On-call** looks too when somebody in a chat asks whether a colleague is there.
 - **Others hear only this much**: colleagues, that somebody is busy and until when; people outside, that they are not here right now. Never with what, where or whom.
 
 What was read stays on this Mac for 10 minutes, without titles. Nobody's calendar is changed and no invitation is sent.
 
-It works with Lark and DingTalk (DingTalk is a trial: not tried with a real account yet). WeChat, Slack, Telegram and WhatsApp cannot be asked yet; if you linked somebody's accounts in People, their Lark calendar counts there too. The command for sessions is `shikigami oncall free`.
+It works with Lark and DingTalk (DingTalk is a trial: not tried with a real account yet). Slack has no calendar, so there a status counts, such as "In a meeting" until three or "On vacation" (also a trial). WeChat, Telegram and WhatsApp cannot be asked, and calendars shared with you in macOS or Google are not read yet; if you linked somebody's accounts in People, their Lark calendar counts there too. The command for sessions is `shikigami oncall free`.
 
 ## When you are on leave yourself
 

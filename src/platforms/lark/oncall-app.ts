@@ -56,6 +56,7 @@ import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { BESIDE, today } from "./free.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { shownMarks } from "./mark.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
@@ -384,6 +385,7 @@ export class AppSession {
           if (!got) throw new Refused("unknown");
           return { id, ok: got };
         }
+        case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
         case "memory": {
           const memory = this.deps.memory;
           if (!memory || !this.withPeople) throw new Refused("unknown");
@@ -793,6 +795,21 @@ export class AppSession {
       face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpg)$/.test(f) ? f : undefined; },
       locale: () => this.locale ?? localeOf(this.desk.get("locale")),
     });
+  }
+  /** The day of these people beside each other. Without any: of those the user chose, or else of those they talk to most at work and whose calendar tells something. */
+  private async calendars(ids: unknown, keep: boolean) {
+    if (!this.withPeople) throw new Refused("unknown");
+    const l = this.lang(), now = this.deps.now(), all = peopleView(this.desk, this.known(), now, this.locale).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
+    const calendar = (k: string) => ["lark", "dingtalk", "slack"].includes(appOf(k)), of = (x: string) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x));
+    const asked = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, BESIDE) : [];
+    if (keep) { await this.allowed(); this.desk.set("freeWith", asked); }
+    const chosen = asked.length > 0 || keep ? asked : this.desk.get<string[] | null>("freeWith") ?? undefined;
+    const list = chosen ? chosen.flatMap((x) => of(x) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
+    const me = this.desk.plan()?.owner as string | undefined, beside = !Array.isArray(ids) || ids.length === 0 || keep;
+    const people = await Promise.all([...(beside && me ? [{ id: "me", name: "", key: me }] : []), ...list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key }))]
+      .map(async ({ key, ...p }) => ({ ...p, ...(await today(this.desk, key, p.name, l, now)) })));
+    // Many keep no calendar. Nobody asked for those, so they take no place.
+    return { people: chosen ? people : people.filter((p) => p.id === "me" || (p.state !== "blank" && p.state !== "unseen")).slice(0, BESIDE + 1) };
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
 

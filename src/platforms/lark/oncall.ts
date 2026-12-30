@@ -70,7 +70,7 @@ import { countTalk } from "./talk.ts";
 import { absent, checkLeft, strands, type Absent } from "./left.ts";
 import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
-import { forget } from "./free.ts";
+import { forget, hereNow, lookUp } from "./free.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
@@ -1206,6 +1206,7 @@ export class Desk {
       const style = draftVoice(text + earlier, voice), print = style && hash(style), told = resumed && (print === "" || r.styled === print);
       if (!told) r.styled = print || undefined;
       const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
+      await lookUp(this, t, text, new Set(fresh.map((x) => x.sender?.id ?? "")));
       if (!this.available(p, t)) return;
       const prompt = (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + leftOut(r) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, told ? "" : style);
       r.run = id;
@@ -1403,8 +1404,9 @@ export class Desk {
       if ((told.tries ?? 0) >= 3) return this.set(key, { ...told, end: "failed" } satisfies Told);
       await this.api.membership(t, this.get<Drill>("drill"));
       const earlier = await this.earlier(p, t, theirs), id = randomUUID();
-      if (!this.available(p, t)) return;
       const voice = voiceOf(), said = this.material(theirs.slice(0, 20));
+      await lookUp(this, t, said, new Set(theirs.map((x) => x.sender?.id ?? "")));
+      if (!this.available(p, t)) return;
       const prompt = "The owner has read this chat and said how to answer it: " + (told.words === null ? "yes, they agree" : JSON.stringify(told.words)) +
         ". Write that as the reply, the way the owner writes, in the language of the chat: all they said and nothing beyond it. It may agree to or promise what they said, and nothing else. Use null only if their words say not to answer.\n" +
         this.prompt(t, said, earlier, true, new Set(theirs.map((x) => x.sender?.id ?? "")), { text: "", mark: "" }, draftVoice(said + earlier, voice));
@@ -1490,7 +1492,7 @@ export class Desk {
     }
   }
   /** What a draft may know of the people it is for. */
-  knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about); }
+  knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about) + hereNow(this, _t, about, writers, at); }
   /** Who has left, as far as this chat may know it: a reply sends nobody to them. */
   left(_t: Pick<Target, "chat" | "peer">): Absent[] { return absent(this.db); }
   /** What must not be written to somebody: what the user calls them only when speaking to others. */
@@ -1640,6 +1642,7 @@ export class Desk {
     this.save(p, r, "drafting");
     try {
       const hint = await conversationBrief({chat:t.chat, me:p.owner, group:t.scope==="group", history:messages.slice().reverse(), current:m});
+      await lookUp(this, t, text, new Set(fresh.map((x) => x.sender?.id ?? "")));
       if (!this.available(p, t)) return;
       // Always a new conversation: an earlier one would take its unsent draft for something the user said.
       const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, draftVoice(text + earlier, voice)));

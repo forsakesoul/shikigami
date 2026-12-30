@@ -41,6 +41,7 @@ func (m *Model) planned() {
 	t := m.T.Dates
 	column(t.Title, nil)
 	sheet(func() {
+		m.besides()
 		ui.Show(func() bool { return m.snap.Get().Absent != nil }, m.onLeaves)
 		ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.found)
 	})

@@ -665,6 +665,17 @@ func (c *Client) Year(ctx context.Context, year int) (y desk.Year, err error) {
 	return y, err
 }
 
+func (c *Client) Calendars(ctx context.Context, ids []string, keep bool) (x desk.Calendars, err error) {
+	if ids == nil {
+		ids = []string{}
+	}
+	got, err := c.call(ctx, map[string]any{"do": "free", "ids": ids, "keep": keep})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
 func (c *Client) Note(ctx context.Context, a desk.Action) (n desk.Noted, err error) {
 	got, err := c.call(ctx, map[string]any{"do": "act", "act": a})
 	if err == nil {
