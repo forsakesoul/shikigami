@@ -1,7 +1,8 @@
 // The App for somebody who has never connected Lark: it shows and does what works, and says what needs Lark.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { wechatSetup } from "../src/platforms/wechat/wechat-setup.ts";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -10,6 +11,7 @@ import { ask, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { isFree } from "../src/platforms/lark/oncall-mandate.ts";
 import { noticeOf } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { LOCALES } from "../src/i18n.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -120,6 +122,54 @@ test("Lark is connected with a click: first the sign-in, then the set-up", async
   expect(await act("connect", { app: "lark" })).toEqual({ id: 1, ok: {} });
   expect(state().apps[0]).toEqual({ app: "lark", connected: true, state: "ready" });
   expect(Object.keys(wechat.plan().targets)).toEqual([ZHOU]);
+});
+
+test("WeChat that is closed is opened, and set up where it never was; then it is looked at until it is signed in", async () => {
+  desk.prepare(); beat(); cover();
+  const own = process.env.SHIKIGAMI_HOME, shown: string[] = [];
+  process.env.SHIKIGAMI_HOME = tempDir("no-lark-app-home-");
+  mkdirSync(join(process.env.SHIKIGAMI_HOME, "oncall"));
+  let there = true, now = 1_000_000;
+  const deps = (s as any).deps;
+  deps.now = () => now;
+  deps.help = { show: async (app: string, chat = "") => { shown.push(app + chat); return there; }, setup: (app: string) => (app === "wechat" ? "#!/bin/sh\n" : undefined) };
+  const scripts = () => ran.filter((c) => c.startsWith("open -a Terminal") && c.endsWith("wechat-setup.command")).length;
+  try {
+    standing = [{ app: "wechat", state: "ready" }];
+    await act("connect", { app: "wechat" });
+    expect([shown, scripts(), s.waits]).toEqual([[], 0, false]); // nothing to do
+    standing = [{ app: "wechat", state: "signin", how: "closed" }];
+    expect(await act("connect", { app: "wechat" })).toEqual({ id: 1, ok: {} });
+    expect([shown, scripts(), s.waits]).toEqual([["wechat"], 0, true]);
+    now += 11 * 60_000;
+    expect(s.waits).toBeFalse();
+    there = false; // no WeChat of its own yet
+    await act("connect", { app: "wechat" });
+    standing = [{ app: "wechat", state: "missing" }];
+    await act("connect", { app: "wechat" });
+    expect([shown, scripts(), s.waits]).toEqual([["wechat", "wechat"], 2, true]);
+    // Another app is only looked at.
+    ran = []; standing = [{ app: "dingtalk", state: "missing" }];
+    await act("connect", { app: "dingtalk" });
+    expect(ran).toEqual([]);
+    // Opening a chat goes to the same WeChat, never to the user's own.
+    there = true; shown.length = 0;
+    expect(await act("chat", { app: "wechat", id: ZHOU })).toEqual({ id: 1, ok: {} });
+    expect([shown, ran]).toEqual([["wechat" + ZHOU], []]);
+  } finally { process.env.SHIKIGAMI_HOME = own; }
+});
+
+test("what Terminal runs for WeChat reads as a script, and leaves alone what is there", () => {
+  for (const l of LOCALES) {
+    const script = wechatSetup(l, "/usr/bin:/a 'b'");
+    expect(spawnSync("sh", ["-n"], { input: script }).status).toBe(0);
+    const bin = tempDir("wechat-setup-");
+    writeFileSync(join(bin, "wechat-use"), "#!/bin/sh\necho ran $*\n", { mode: 0o755 });
+    writeFileSync(join(bin, "curl"), "#!/bin/sh\necho fetched\n", { mode: 0o755 });
+    const out = spawnSync("sh", [], { input: wechatSetup(l, bin + ":/usr/bin:/bin"), env: { HOME: bin }, encoding: "utf8" }).stdout;
+    expect(out).toContain("ran setup");
+    expect(out).not.toContain("fetched");
+  }
 });
 
 test("the first use starts in the app, and every app that is connected then writes drafts first", async () => {

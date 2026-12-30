@@ -60,7 +60,7 @@ import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -147,8 +147,18 @@ export interface Joining {
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
 const KNOWN: readonly string[] = ["lark", "wechat", "dingtalk"];
 
+/** What can be done for a chat app that a click does not connect yet: oncall-apps.ts. Handed in like the accounts. */
+export interface Helping {
+  /** Shows the app that on-call works with; false where there is none. */
+  show(app: string, chat?: string): Promise<boolean>;
+  /** What Terminal has to run, where something has to be installed or set up. */
+  setup(app: string, l: Locale): string | undefined;
+}
+
 export interface Deps {
   now: () => number;
+  /** Not where something is only tried out. */
+  help?: Helping;
   /** Not where something is only tried out. */
   join?: Record<string, Joining>;
   /** May the program that started this change something? Asked again before every change. */
@@ -264,9 +274,24 @@ export class AppSession {
       d.set("begun-trial", true);
     }
   }
+  /** The user went to sign in somewhere until then. Somebody looks at this window for it to show. */
+  private signing = 0;
+  get waits(): boolean { return this.deps.now() < this.signing; }
+  /** Opens what the user has to sign in to, or sets it up. Once that is done it shows as connected by itself. */
+  private async lead(app: Desk["app"]): Promise<void> {
+    const state = this.apps().find((a) => a.app === app)?.state, help = this.deps.help;
+    if (!help || state === "ready") return;
+    if (state !== "signin" || !(await help.show(app))) {
+      const script = help.setup(app, this.locale ?? detectLang());
+      if (script === undefined) return;
+      if ((await this.inTerminal(app + "-setup.command", script)) === null) throw new Refused("failed");
+    }
+    this.signing = this.deps.now() + SIGNING_MS;
+  }
   /** Lark is signed in to first, and set up with the next click. The service finds the others by itself. */
   private async connect(app: Desk["app"]): Promise<undefined> {
     await this.lookAtApps();
+    if (app !== "lark") await this.lead(app);
     const state = this.standing.find((s) => s.app === app)?.state;
     this.unlinked = "";
     if (app === "lark" && !this.desk.plan()) {
@@ -880,7 +905,7 @@ export class AppSession {
       return undefined;
     };
     if (w.do === "chat") {
-      if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
+      if (w.app === "wechat") { if (!(await this.deps.help?.show(w.app, w.id))) throw new Refused("gone"); return undefined; }
       if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "telegram") { if ((await this.deps.run("open", "-a", "Telegram")) === null && (await this.deps.run("open", "-a", "Telegram Desktop")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "slack" || w.app === "whatsapp") {
@@ -1168,7 +1193,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1179,7 +1204,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(join && !trying ? { join: join(desk) } : {}),
+    ...(box ? { tools: box } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, round, dates, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
@@ -1240,7 +1265,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   every(NAMES_MS, () => greeted && s.lookAtNames());
   every(NAMES_MS, () => greeted && s.lookAtApps());
   // Somebody waits in front of it for a sign-in to show.
-  every(FIRST_MS, () => greeted && s.first() === "app" && s.lookAtApps());
+  every(FIRST_MS, () => greeted && (s.first() === "app" || s.waits) && s.lookAtApps());
   if (!trying) every(FACES_MS, () => greeted && look());
   await new Promise(() => {});
 }

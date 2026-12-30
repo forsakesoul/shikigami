@@ -75,8 +75,8 @@ export class WechatApi implements DeskApi {
     /** Where a message would go, without sending one. */
     private rehearse = (chat: string, pin = ""): Record<string, unknown> => invoke(bin, [...(pin ? ["--account", pin] : []), "send", "--text=x", "--wxid", chat, "--dry-run", "--json"], undefined, ([out, err]) => { throw wechatTrouble(out!, err!); }),
     private pause = 2_000,
-    /** Opens an app behind the other windows. */
-    private launch: (app: string) => boolean = (app) => Bun.spawnSync(["/usr/bin/open", "-g", app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
+    /** Opens an app: behind the other windows, unless the user asked for it. */
+    private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
     /** Of two accounts the one that is not the first: it stands in front of its chats' ids (wechat/accounts.ts). */
     readonly account = "") { this.pin = account; }
   /** Which account wechat-use is told to work in. "" while there is only one. */
@@ -99,10 +99,10 @@ export class WechatApi implements DeskApi {
     return isObject(service) && typeof service.wechat_running === "boolean" ? service.wechat_running : undefined;
   }
   /** Opens that WeChat, never the user's main one. */
-  async open(): Promise<boolean> {
+  async open(front = false): Promise<boolean> {
     const r = json(await this.run(["clone", "status", "--json"])), managed = r.ok && isObject(r.value) ? r.value.managed : undefined;
     const app = isObject(managed) ? managed.app_path : undefined;
-    return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && this.launch(app);
+    return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && this.launch(app, front);
   }
 
   /** The account messages would go out from. `accounts` cannot tell: it also lists those signed in here before. */

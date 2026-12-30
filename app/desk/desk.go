@@ -647,6 +647,9 @@ type Joined struct {
 type Blank struct {
 	Label  string
 	Secret bool
+	// Like is a pattern for the whole of what belongs here. Once the user went
+	// to the page of the step, it is filled in as they copy it.
+	Like string
 }
 
 // Link is a page for the user to open.

@@ -39,7 +39,7 @@ import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touc
 import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
-import { followApps, standings, withApps } from "../oncall-apps.ts";
+import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
 import { askOcs, SESSION_KEYS } from "../../wake-cli.ts";
@@ -145,7 +145,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage());
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping);
   const desk = withApps(new Desk(undefined, undefined, party));
   const [said, ...rest] = args;
   // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.

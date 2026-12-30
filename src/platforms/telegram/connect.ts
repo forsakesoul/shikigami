@@ -1,14 +1,15 @@
-// Signing in to Telegram from the window of the Mac app, one step at a time: what it means, the api_id, a QR code that
-// the user scans with their phone, and their two-step password if they have one. No phone number and no login code is
-// typed. What comes in goes to Telegram and into the session file, and is in no answer, error or log.
+// Signing in to Telegram from the window of the Mac app, one step at a time: what it means, the api_id in three small
+// steps, a QR code that the user scans with their phone, and their two-step password if they have one. No phone number
+// and no login code is typed. What comes in goes to Telegram and into the session file, and is in no answer, error or log.
 import type { Locale } from "../../i18n.ts";
 import type { Step } from "../step.ts";
 import { newClient, readSession, telegramSessionPath, writeSession, type SessionFile } from "./gramjs.ts";
 import { words } from "./setup.ts";
 
-const texts: Record<Locale, { key: string; bad: string; refused: string; shared: string; scan: string; password: string; label: string; wrong: string; done: string; late: string; line: string; many: (m: number) => string; other: (code: string) => string; about: (name: string) => string }> = {
+const texts: Record<Locale, { open: string; form: string; key: string; site: string; page: string; copy: string; bad: string; refused: string; shared: string; scan: string; password: string; label: string; wrong: string; done: string; late: string; line: string; many: (m: number) => string; other: (code: string) => string; about: (name: string) => string }> = {
   en: {
-    key: "Telegram asks for an id of your own, once:\n1. Open my.telegram.org and sign in with your phone number. The code arrives in Telegram, not as a text message.\n2. Choose API development tools and fill in any title and short name, without the word Telegram.\n3. Copy api_id and api_hash into the fields.",
+    open: "Step 1 of 3. Sign in to Telegram's website with your phone number. The code arrives in Telegram, not as a text message.", form: "Step 2 of 3. Fill in App title and Short name with anything, but not the word Telegram. Then press Create application. If you have an api_id already, go on.\nIf it only says ERROR, try another network.",
+    key: "Step 3 of 3. Copy api_id and api_hash on that page, one after the other. They are filled in here by themselves.", site: "Open the website", page: "Open the form", copy: "Open the page",
     bad: "The api_id is a number, and the api_hash has 32 characters, only 0-9 and a-f.", refused: "Telegram does not know this api_id and api_hash. Copy both again.", shared: "Telegram does not accept this api_id because it is published. Use your own.",
     scan: "On your phone, open Telegram → Settings → Devices → Link Desktop Device and scan this code. Shikigami then has access to your whole account.",
     password: "Your account has two-step verification. Type its password. It goes to Telegram only and is not kept.", label: "Two-step password", wrong: "That is not the password.",
@@ -17,7 +18,8 @@ const texts: Record<Locale, { key: string; bad: string; refused: string; shared:
     about: (n) => "Connected" + (n && " as " + n) + ". This is a trial: replies are only drafted until you choose to answer for real. Disconnecting stops on-call in Telegram, deletes the sign-in on this Mac and ends it at Telegram.",
   },
   zh: {
-    key: "Telegram 要你申请一个自己的编号，只做一次：\n1. 打开 my.telegram.org，用手机号登录。验证码发在 Telegram 里，不是短信。\n2. 选 API development tools，标题和短名称随便填，别带 Telegram 这个词。\n3. 把 api_id 和 api_hash 复制到下面。",
+    open: "第 1 步，共 3 步。用手机号登录 Telegram 的网站。验证码发在 Telegram 里，不是短信。", form: "第 2 步，共 3 步。App title 和 Short name 随便填，别带 Telegram 这个词，再点 Create application。已经有 api_id 的直接下一步。\n只弹出 ERROR 的话，换个网络再试。",
+    key: "第 3 步，共 3 步。在那个页面上把 api_id 和 api_hash 各复制一次，这里会自动填好。", site: "打开网站", page: "打开表格", copy: "打开页面",
     bad: "api_id 是一串数字，api_hash 是 32 位，只有 0-9 和 a-f。", refused: "Telegram 不认这组 api_id 和 api_hash，请重新复制。", shared: "这个 api_id 是网上公开的，Telegram 不接受。请用你自己的。",
     scan: "在手机上打开 Telegram → 设置 → 设备 → 关联桌面设备，扫这个码。扫完后式神就能使用你的整个账号。",
     password: "你的账号开了两步验证，请输入密码。它只发给 Telegram，不保存。", label: "两步验证密码", wrong: "密码不对。",
@@ -26,7 +28,8 @@ const texts: Record<Locale, { key: string; bad: string; refused: string; shared:
     about: (n) => "已连接" + (n && "，账号是 " + n) + "。这是试用功能，你选「正式代答」之前只写草稿。断开会停止 Telegram 值班，删除这台 Mac 上的登录，并在 Telegram 那边退出。",
   },
   ja: {
-    key: "Telegram では自分用の ID が必要です。取得は一度だけです。\n1. my.telegram.org を開き、電話番号でログインします。コードは SMS ではなく Telegram に届きます。\n2. API development tools を選び、タイトルと短い名前を自由に入れます。Telegram という語は使わないでください。\n3. api_id と api_hash を下に貼り付けます。",
+    open: "ステップ 1/3。電話番号で Telegram のサイトにログインします。コードは SMS ではなく Telegram に届きます。", form: "ステップ 2/3。App title と Short name を自由に入れ（Telegram という語は使えません）、Create application を押します。api_id がすでにあれば次へ進みます。\nERROR とだけ出るときは、別のネットワークで試してください。",
+    key: "ステップ 3/3。そのページで api_id と api_hash を 1 つずつコピーすると、ここに自動で入ります。", site: "サイトを開く", page: "フォームを開く", copy: "ページを開く",
     bad: "api_id は数字、api_hash は 0-9 と a-f だけの 32 文字です。", refused: "Telegram がこの api_id と api_hash を認識しません。もう一度コピーしてください。", shared: "この api_id は公開されているため、Telegram が受け付けません。自分のものを使ってください。",
     scan: "スマホで Telegram →「設定」→「デバイス」→「デスクトップデバイスをリンク」を開き、このコードを読み取ってください。読み取ると、式神はアカウント全体を使えるようになります。",
     password: "このアカウントは 2 段階認証を使っています。パスワードを入力してください。Telegram にだけ送り、保存しません。", label: "2 段階認証のパスワード", wrong: "パスワードが違います。",
@@ -35,7 +38,8 @@ const texts: Record<Locale, { key: string; bad: string; refused: string; shared:
     about: (n) => "接続済み" + (n && "（" + n + "）") + "。試用版です。本番の返信を選ぶまでは下書きだけです。切断すると Telegram の当番を止め、この Mac のログイン情報を削除し、Telegram からもログアウトします。",
   },
   es: {
-    key: "Telegram pide un identificador tuyo, una sola vez:\n1. Abre my.telegram.org e inicia sesión con tu número. El código llega a Telegram, no por SMS.\n2. Elige API development tools y pon cualquier título y nombre corto, sin la palabra Telegram.\n3. Copia api_id y api_hash en los campos.",
+    open: "Paso 1 de 3. Entra en la web de Telegram con tu número. El código llega a Telegram, no por SMS.", form: "Paso 2 de 3. Pon lo que quieras en App title y Short name, sin la palabra Telegram, y pulsa Create application. Si ya tienes un api_id, sigue.\nSi solo dice ERROR, prueba con otra red.",
+    key: "Paso 3 de 3. Copia en esa página api_id y api_hash, uno tras otro. Aquí se rellenan solos.", site: "Abrir la web", page: "Abrir el formulario", copy: "Abrir la página",
     bad: "El api_id es un número y el api_hash tiene 32 caracteres, solo 0-9 y a-f.", refused: "Telegram no reconoce este api_id y api_hash. Cópialos otra vez.", shared: "Telegram no acepta este api_id porque está publicado. Usa el tuyo.",
     scan: "En el móvil, abre Telegram → Ajustes → Dispositivos → Vincular dispositivo de escritorio y escanea este código. Shikigami tendrá entonces acceso a toda tu cuenta.",
     password: "Tu cuenta tiene verificación en dos pasos. Escribe la contraseña. Solo va a Telegram y no se guarda.", label: "Contraseña de dos pasos", wrong: "Esa no es la contraseña.",
@@ -47,6 +51,8 @@ const texts: Record<Locale, { key: string; bad: string; refused: string; shared:
 export const telegramAbout = (l: Locale, name = ""): string => texts[l].about(name);
 
 type Client = Awaited<ReturnType<typeof newClient>>;
+/** The form, and later what came of it. Whoever is not signed in there is asked to first. */
+const PAGE = "https://my.telegram.org/apps";
 /** Nobody waits longer than this for a scan or a password. */
 const LIMIT = 10 * 60_000;
 const CALL = 25_000;
@@ -69,7 +75,9 @@ export class TelegramSignIn {
       switch (field) {
         case "start": return { done: false, text: words[l].risk, next: "agree" };
         // Whoever signs in again has an id already.
-        case "again": case "agree": { const s = this.saved(); return s ? await this.begin(s.apiId, s.apiHash, turn, l) : this.form(l); }
+        case "again": case "agree": { const s = this.saved(); return s ? await this.begin(s.apiId, s.apiHash, turn, l) : field === "again" ? this.form(l) : { done: false, text: t.open, next: "form", link: { url: PAGE, label: t.site } }; }
+        case "form": return { done: false, text: t.form, next: "copy", link: { url: PAGE, label: t.page } };
+        case "copy": return this.form(l);
         case "key": {
           const [id = "", hash = ""] = key.split("\n").map((x) => x.trim());
           return /^[1-9]\d{0,9}$/.test(id) && /^[0-9a-f]{32}$/i.test(hash) ? await this.begin(Number(id), hash, turn, l) : this.form(l, t.bad);
@@ -101,7 +109,7 @@ export class TelegramSignIn {
 
   private saved(): SessionFile | null { const path = telegramSessionPath(this.env); return path === null ? null : readSession(path); }
   private form(l: Locale, wrong?: string): Step {
-    return { done: false, text: texts[l].key, next: "key", ask: [{ label: "api_id" }, { label: "api_hash", secret: true }], link: { url: "https://my.telegram.org/apps", label: "my.telegram.org" }, ...(wrong ? { wrong } : {}) };
+    return { done: false, text: texts[l].key, next: "key", ask: [{ label: "api_id", like: "[1-9][0-9]{4,9}" }, { label: "api_hash", secret: true, like: "[0-9a-fA-F]{32}" }], link: { url: PAGE, label: texts[l].copy }, ...(wrong ? { wrong } : {}) };
   }
   private why(error: unknown, l: Locale): string {
     const code = codeOf(error), wait = (error as { seconds?: unknown }).seconds;

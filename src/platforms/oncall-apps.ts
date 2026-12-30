@@ -1,5 +1,5 @@
 // The chat apps besides Lark that on-call answers in. The service, the App and the tab take them from here.
-import { detectLang, type ChatApp } from "../i18n.ts";
+import { detectLang, type ChatApp, type Locale } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
 import { setup } from "./lark/oncall-setup.ts";
@@ -9,9 +9,10 @@ import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
 import { telegramAccount } from "./telegram/gramjs.ts";
 import { slackTokenPath } from "./slack/chat.ts";
+import { WechatDesk, WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
+import { wechatSetup } from "./wechat/wechat-setup.ts";
 import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
 import { linkedOnce } from "./whatsapp/wacli.ts";
-import { WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
 export type SideDesk = Desk & WithOwn & {
@@ -25,13 +26,13 @@ export type Standing = { state: "ready" | "missing" | "signin" | "approval" | "u
 export type SideApp = {
   /** Its desk, one for each account, or null where its program is not installed. */
   make(): SideDesk | SideDesk[] | null;
-  /** Desks of accounts that were added since. */
+  /** Desks of accounts that were added since, or of a program that was installed since. */
   more?(main: Desk): Promise<SideDesk[]>;
   /** Asks the program; may take seconds. A failure counts as unclear. */
   standing(desk: Desk | undefined): Promise<Standing>;
 };
 const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
-  wechat: { make: wechatDesks, more: moreWechats, async standing(desk) {
+  wechat: { make: wechatDesks, more: async (main) => (main.others.some((d) => d.app === "wechat") ? moreWechats(main) : wechatDesks()), async standing(desk) {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
   } },
@@ -53,6 +54,16 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     return (await desk.api.alive()) ? { state: "ready" } : { state: "signin", how: desk.signin(detectLang()) };
   } },
 };
+/** What the Mac app can do for a chat app that a click does not connect yet. */
+export const helping = (main: Desk) => ({
+  /** Brings the app that on-call works with to the front. For WeChat never the user's everyday one. */
+  async show(app: string, chat = ""): Promise<boolean> {
+    const all = main.others.filter((d): d is WechatDesk => d instanceof WechatDesk && d.app === app);
+    return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? all[0])?.api.open(true)) ?? false;
+  },
+  /** What Terminal has to run to install it and set it up. */
+  setup: (app: string, l: Locale): string | undefined => (app === "wechat" ? wechatSetup(l, process.env.PATH ?? "/usr/bin:/bin") : undefined),
+});
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
 async function larkStanding(main: Desk): Promise<Standing> {
   if (!larkCliPath()) return { state: "missing" };
