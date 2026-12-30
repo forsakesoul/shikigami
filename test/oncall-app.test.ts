@@ -219,6 +219,33 @@ test("each chat app has its own switches; pausing takes both", async () => {
   expect(s.state()).toMatchObject({ paused: true, weChatAll: true });
 });
 
+test("two accounts in WeChat: each chat says whose it is, and each account is covered by itself", async () => {
+  const B = "wxid_second", mine = "wxid_a", other = B + "~wxid_a", two = deskOf(B);
+  two.app = "wechat"; two.acct = B; two.label = "客服"; two.wake = wechat.wake;
+  two.holds = (c) => c.startsWith(B + "~"); wechat.holds = (c) => !c.includes("~");
+  const person = (chat: string): Target => ({ chat, scope: "person", peer: chat, name: "阿木", since: 1 });
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: { [mine]: person(mine) }, excluded: [] });
+  two.set("plan", { owner: B, epoch: "x", allSince: 0, targets: { [other]: person(other) }, excluded: [] });
+  try {
+    desk.others = [wechat];
+    expect([Object.hasOwn(s.state(), "accounts"), Object.hasOwn(chat(mine)!, "account")]).toEqual([false, false]);
+    wechat.label = "工作"; desk.others = [wechat, two];
+    expect([chat(mine), chat(other)]).toMatchObject([{ account: "工作" }, { account: "客服" }]);
+    expect(s.state()).toMatchObject({ accounts: [{ app: "wechat", id: "", name: "工作", all: false }, { app: "wechat", id: B, name: "客服", all: false }] });
+    await act("hold", { id: other, app: "wechat" });
+    expect([chat(mine)?.state, chat(other)?.state]).toEqual(["covered", "held"]);
+    await confirm((await act("all", { app: "wechat", id: B })).ask!.question);
+    expect([wechat.plan().allSince, two.plan().allSince > 0]).toEqual([0, true]);
+    // One that cannot be read does not hide the other.
+    wechat.candidates = async () => { throw Error("signed out"); };
+    two.candidates = async () => ({ items: [{ ...person(B + "~wxid_b"), name: "阿树" }] });
+    expect((await send({ id: 4, do: "find", app: "wechat", scope: "person", query: "" })).ok.items).toMatchObject([{ id: B + "~wxid_b", account: "客服", app: "wechat" }]);
+    two.candidates = wechat.candidates;
+    now += 10 * 60_000;
+    expect(await send({ id: 5, do: "find", app: "wechat", scope: "person", query: "" })).toMatchObject({ error: "failed" });
+  } finally { two.db.close(); }
+});
+
 test("an app on its first trial goes live only when it is the only one on trial", async () => {
   wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 5, targets: {}, excluded: [] });
   wechat.set("trial", true);
@@ -543,7 +570,7 @@ test("a person's WeChat is read only where the user switches it on, and never wi
   expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
   const found: string[] = [];
   let hit = true;
-  const other = { app: "wechat", plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
+  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
   desk.others.push(other as never);
   try {
     expect(mum().learn).toEqual({ on: false });
@@ -562,7 +589,7 @@ test("a person's WeChat is read only where the user switches it on, and never wi
 
 test("somebody found in WeChat by name can be named to be read, and then shows among the people", async () => {
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
-  const other = { app: "wechat", plan: () => undefined, api: {} };
+  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, api: {} };
   desk.others.push(other as never);
   try {
     expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ error: "gone" });

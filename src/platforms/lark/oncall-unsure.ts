@@ -35,7 +35,7 @@ export async function wonder(main: Desk, desk: Desk, chat: string, a: { name: st
 export async function answers(main: Desk, at = Date.now()): Promise<void> {
   const desks = [main, ...main.others], state = (desk: Desk, chat: string) => desk.get<{ status: string } | null>("room:" + chat)?.status;
   for (const a of all(main)) {
-    const desk = a.reply && desks.find((d) => d.app === a.reply!.app), chat = a.reply?.chat;
+    const desk = a.reply && desks.find((d) => d.app === a.reply!.app && d.holds(a.reply!.chat)), chat = a.reply?.chat;
     if (!desk || !chat || a.told) continue;
     // They went there themselves.
     if (a.state === "open") { if (state(desk, chat) === "handoff") save(main, { ...a, state: "expired", decided: at, told: true }); continue; }

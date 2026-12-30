@@ -8,7 +8,8 @@ import { cliRunner } from "../run.ts";
 import type { Goes } from "../oncall-gate.ts";
 import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, history, isObject, json, wechatCliPath } from "./chat.ts";
+import { accountWords, as, joinChat, splitChat, told } from "./accounts.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, history, isObject, json, wechatCliPath } from "./chat.ts";
 
 /** `send` arguments as wechat-use takes them: --text/--recipient or positional TEXT RECIPIENT. */
 function target(args: string[]): { text: string; recipient: string; at: number } | null {
@@ -25,8 +26,48 @@ function target(args: string[]): { text: string; recipient: string; at: number }
   return text !== undefined && recipient !== undefined ? { text, recipient, at } : null;
 }
 
+/** Which account a send is for. account: in front of the chat's id here, "" for the first or only one. */
+type Route = { run: CliRun; args: string[]; account: string };
+/** With two accounts one must be named, by --account or in the chat's id. It is never guessed: then this is the reason. */
+export async function route(run: CliRun, given: readonly string[], lang: Locale = detectLang()): Promise<Route | string> {
+  const w = accountWords[lang], { list, first } = await accountsOf(run);
+  const chats = new Set<string>(), whole = /^[A-Za-z][A-Za-z0-9_-]{4,40}~[^\s~]+$/;
+  const t = target([...given]);
+  let from = "", args: string[] = [];
+  for (let i = 0; i < given.length; i++) {
+    const a = given[i]!;
+    if (list.length > 0 && a === "--account") { from = given[++i] ?? ""; continue; }
+    if (list.length > 0 && a.startsWith("--account=")) { from = a.slice(10); continue; }
+    args.push(a);
+  }
+  if (t !== null && whole.test(t.recipient) && WECHAT_CHAT_RE.test(t.recipient)) {
+    const { account, chat } = splitChat(t.recipient);
+    chats.add(account);
+    const place = args.lastIndexOf(t.recipient);
+    args = args.map((a, i) => (i === place ? chat : a));
+  }
+  const inChat = [...chats][0] ?? "";
+  if (list.length === 0) return { run: as(run, inChat), args, account: inChat };
+  if (from === "" && inChat === "") {
+    // wechat-use knows which of them is signed in.
+    const look = ["send", ...args, "--dry-run", "--json"], seen = told(await run(look))?.instances ?? []; // nothing goes out
+    return w.which(list.map((a) => { const x = seen.find((i) => i.account === a.id); return { id: a.id, alias: a.alias || (x?.alias ?? ""), ...(x ? { online: x.online } : {}) }; }));
+  }
+  const hits = list.filter((a) => a.id === (from || inChat)), named = hits.length > 0 ? hits : list.filter((a) => a.alias !== "" && a.alias === from);
+  if (named.length !== 1) return named.length === 0 ? w.unknown(from || inChat) : w.which(list);
+  const account = named[0]!.id;
+  if (inChat !== "" && inChat !== account) return w.both;
+  return { run: as(run, account), args, account: account === first?.id ? "" : account };
+}
+
 /** Where a send goes, asked of wechat-use itself: a nickname can look like an id. */
-export async function goes(run: CliRun, _kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+export async function goes(base: CliRun, _kind: "send" | "reply", given: readonly string[]): Promise<Goes> {
+  const to = await route(base, given);
+  if (typeof to === "string") return { text: "" };
+  const { run, args, account } = to, got = await resolved(run, args);
+  return got.chat === undefined ? got : { ...got, chat: joinChat(account, got.chat) };
+}
+async function resolved(run: CliRun, args: readonly string[]): Promise<Goes> {
   const t = target([...args]), files = args.flatMap((a, i) => (a === "--image" || a === "--file" ? ["[" + String(args[i + 1]).split("/").pop() + "]"] : /^--(?:image|file)=/.test(a) ? ["[" + a.split("/").pop() + "]"] : []));
   const look = ["send", ...args, "--dry-run", "--json"]; // nothing goes out
   const r = json(await run(look)), to = r.ok && isObject(r.value) ? r.value.resolved_wxid : undefined;
@@ -37,16 +78,21 @@ export async function goes(run: CliRun, _kind: "send" | "reply", args: readonly 
  * wechat-use sends in the background and reports no message id, so find it: `sent --in` gives the chat id,
  * then that chat's history gives our row with the same text.
  */
-export async function send(run: CliRun, kind: "send" | "reply", args: string[], lang: Locale = detectLang()): Promise<Sent | null> {
+export async function send(base: CliRun, kind: "send" | "reply", said: string[], lang: Locale = detectLang()): Promise<Sent | null> {
   const T = sendMessages(lang);
   if (kind === "reply") { console.error(T.wechatReply); return null; }
+  const to = await route(base, said, lang);
+  if (typeof to === "string") { console.error("shikigami wechat: " + to); process.exitCode = 4; return null; }
+  const { run, account } = to;
+  let args = to.args;
   const given = target(args);
   let t = given;
   if (given !== null) {
     // A name is looked up only when there is an exception that it could be.
     const m = marksOf(), special = Object.keys(m.chats).some((k) => WECHAT_CHAT_RE.test(k)) || Object.keys(m.people).some((k) => k.startsWith("wechat:"));
     const id = args.includes("--wxid") ? args[args.indexOf("--wxid") + 1] : special ? await chatOf(run, given.recipient, "") ?? undefined : undefined;
-    t = { ...given, text: outgoing(given.text, { chat: id, person: id === undefined || id.endsWith("@chatroom") ? undefined : "wechat:" + id }) };
+    const here = id === undefined ? undefined : joinChat(account, id);
+    t = { ...given, text: outgoing(given.text, { chat: here, person: here === undefined || here.endsWith("@chatroom") ? undefined : "wechat:" + here }) };
     args = args.map((a, i) => (i !== given.at ? a : a.startsWith("--text=") ? "--text=" + t!.text : t!.text));
   } else if (marksOf().on) console.error("shikigami wechat: " + noMark[lang]);
   const started = Math.floor(Date.now() / 1000) - 5;
@@ -78,7 +124,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
     const mine = h.value.messages.filter((m) => m.sender?.id === WECHAT_SELF && String(m.content).trim() === t.text.trim()).pop();
     if (mine !== undefined) {
       if (result.code !== 0) { console.error(T.wechatFound); process.exitCode = 0; }
-      return { id: String(mine.message_id), chat, as: "user", position: Number(mine.message_position), thread: null };
+      return { id: String(mine.message_id), chat: joinChat(account, chat), as: "user", position: Number(mine.message_position), thread: null };
     }
   }
   if (result.code !== 0) process.exitCode = result.code ?? 1;
@@ -93,7 +139,7 @@ async function chatOf(run: CliRun, recipient: string, text: string): Promise<str
   return row !== undefined && typeof row.chat_id === "string" && WECHAT_CHAT_RE.test(row.chat_id) ? row.chat_id : null;
 }
 
-export const WECHAT_SPEC = WAKE_SPEC;
+export const WECHAT_SPEC = { ...WAKE_SPEC, value: [...WAKE_SPEC.value, "account"] } as const;
 
 export function wechatWake(lang: Locale): WakeCli {
   return {
@@ -108,13 +154,20 @@ export function wechatWake(lang: Locale): WakeCli {
     binary: wechatCliPath,
     runner: (bin, env) => cliRunner(bin, env, 120_000),
     selfIds: async () => ({ user: WECHAT_SELF }),
-    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env),
+    may: async ({ env, ...c }) => {
+      if (c.kind === "reply") return undefined; // refused by send
+      const to = await route(c.run, c.args, lang);
+      return typeof to === "string" ? to : (await import("../oncall-gate.ts")).gate({ ...c, account: to.account, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env);
+    },
     ...closedSessions("wechat", lang),
     send: (run, kind, args) => send(run, kind, args, lang),
   };
 }
 
-export async function cmdWechat(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+export async function cmdWechat(given: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  // Of two accounts: `send` and `oncall` take it among their own arguments.
+  const { account, ...flags } = Object.fromEntries(given.flags), [sub, ...rest] = given.positional;
+  const parsed = typeof account !== "string" || (sub !== "send" && sub !== "oncall") ? given : { positional: [sub, "--account", account, ...rest], flags: new Map(Object.entries(flags)) };
   if (parsed.positional[0] === "oncall" && parsed.flags.size === 0) return (await import("../oncall-wechat.ts")).wechatOncall(parsed.positional.slice(1), (explicit) => { const cli = wechatWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
   return wakeCommand(wechatWake(lang), parsed, env);
 }
