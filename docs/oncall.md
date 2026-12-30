@@ -51,6 +51,17 @@ It runs as a task of yours in the Task Scheduler while you are signed in, withou
 
 Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
+## Linux
+
+A trial version. Installation, a restart after a crash, an update and the removal were tested with the real systemd on GitHub's Linux computers, and not yet for days on somebody's own computer.
+
+Run `shikigami oncall install`. Lark is not needed. Afterwards connect any one: `shikigami slack connect`, `shikigami telegram connect`, or DingTalk with dws. WeChat works on a Mac only. Administrator rights are not needed.
+
+It runs as a systemd service of your own: `systemctl --user status shikigami-oncall`. If it ends, it is started again within seconds, and after an update the new version takes over. `shikigami oncall uninstall` removes it. What went wrong is in `~/.shikigami/oncall/error.log`.
+- **To go on after you sign out**, on a server for example: run `loginctl enable-linger` once. The installation tells you if it is off.
+- **Without systemd** (most containers, and WSL where it is not switched on) the installation says so. Then keep `shikigami oncall serve` open in a terminal, for example in tmux.
+- **There is no app.** Pause, resume and answer with the commands above. Away from the computer, requests go to [your own chat](#without-lark-your-own-chat).
+
 ## Tap to choose
 
 Send yourself `Shikigami` or `式神` once. Use the reactions immediately **below the newest menu message**. The symbols in its text are a legend. Tap an existing reaction once to remove it. The receiver reads the change and posts the next step. Wait for the reactions to load before choosing.

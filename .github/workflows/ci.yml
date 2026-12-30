@@ -38,6 +38,7 @@ jobs:
           bun build --compile --minify --trim src/cli.ts --outfile new
           git checkout package.json
       - run: sudo loginctl enable-linger "$USER"
+      - run: sh test/linux/oncall.sh "$PWD/old" "$PWD/new" 99.0.0
       - run: sh test/linux/update.sh "$PWD/old" "$PWD/new" 99.0.0
   windows:
     runs-on: windows-latest

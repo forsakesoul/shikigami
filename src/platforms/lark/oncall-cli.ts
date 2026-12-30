@@ -37,6 +37,7 @@ import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
+import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
@@ -55,7 +56,7 @@ import { asking } from "../../confined.ts";
 
 /** The service runs. What to do next, where no chat app is connected yet. */
 const prepared = (desk: Desk): string => setup[detectLang()].prepared + (desk.plan() || connected(desk).length > 0 ? "" : "\n" + connectHelp(detectLang()));
-/** Ends the receiver on Windows and waits until it is gone. The task that would start it again was ended before. */
+/** Ends the receiver and waits until it is gone. What would start it again was ended before. */
 async function ended(desk: Desk): Promise<boolean> {
   desk.set("generation", Date.now());
   for (let i = 0; i < 100 && receiverRunning(); i++) await Bun.sleep(100);
@@ -82,6 +83,29 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   if (op !== "prepare") await desk.configure(drill);
   installTask(home(), dir);
   console.log(op === "prepare" ? prepared(desk) : t.installed);
+}
+/** The same on Linux. */
+async function onLinux(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+  const w = systemdWords[detectLang()], had = unitState();
+  if (had === "foreign") throw Error(t.foreign);
+  const end = async () => { stopUnit(); if (!(await ended(desk))) throw Error(t.stuck); };
+  if (op === "uninstall") {
+    if (had === "none") return;
+    await desk.standDown();
+    await end();
+    return removeUnit();
+  }
+  if (!hasSystemd()) throw Error(w.none);
+  if (op === "prepare") desk.prepare();
+  // One that is installed keeps its folder and its PATH.
+  if (op === "prepare" && had === "ours") { if (!receiverRunning()) startUnit(); }
+  else {
+    if (had === "ours") await end();
+    if (op !== "prepare") await desk.configure(drill);
+    if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") cmdSkill(["install"], detectLang()); // install.sh does it elsewhere
+    installUnit(unitText([...selfCommand(), "lark", "oncall", "serve"], { cwd: preparedIn(process.cwd()), path: process.env.PATH || "/usr/bin:/bin", dir: home() }));
+  }
+  console.log((op === "prepare" ? prepared(desk) : t.installed) + (lingers() === false ? "\n" + w.linger : ""));
 }
 const label = serviceLabel;
 const xml = (x: string) =>
@@ -186,7 +210,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (!op || op === "status")
     return console.log(JSON.stringify({ ...(await desk.details()), others: othersStatus(desk) }));
   if (op === "install" || op === "uninstall" || op === "prepare") {
-    if (!["darwin", "win32"].includes(process.platform)) throw Error(t.mac);
+    if (!["darwin", "win32", "linux"].includes(process.platform)) throw Error(t.mac);
     if (op === "prepare" && rest.length > 0) throw Error("prepare");
     if (rest.length !== 0 && (rest[0] !== "drill" || rest.length !== 4))
       throw Error("install [drill ou_peer oc_direct oc_group]");
@@ -194,6 +218,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       ? { peer: rest[1]!, direct: rest[2]!, group: rest[3]! }
       : undefined;
     if (process.platform === "win32") return onWindows(desk, op, drill, t);
+    if (process.platform === "linux") return onLinux(desk, op, drill, t);
     if (
       op === "install" &&
       execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
