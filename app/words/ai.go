@@ -55,7 +55,7 @@ var aiZh = AI{
 	Others:  "已经在用 Claude Code、OpenCode、Pi、Ollama、LM Studio 或 magpie 的，打开或登录以后点「重新找」。",
 	Missing: "还没有能用的 AI", NoReplies: "现在写不了回复。", MissingSub: "装好并登录一个就行，设置里写着怎么装。",
 	QuotaSub: func(n int) string {
-		return fmt.Sprintf("有 %d 个聊天因此停下来等你。额度恢复以后，在「对话」里点「恢复」。也可以现在到设置里换一个 AI，再点恢复。", n)
+		return fmt.Sprintf("有 %d 个聊天因此没有回。额度恢复后会自动接着回。超过半小时的消息不补，要你自己回。也可以现在到设置里换一个 AI。", n)
 	},
 	Which: "用哪个 AI 来学习？", Sub: "聊天内容会交给它，用的是你在那里的额度。它只能读和回答，动不了你的电脑。",
 	Ready: "已登录", SignedOut: "装了，还没登录", Here: "正在这台 Mac 上运行", Relay: "内容会转给下面选的模型",
@@ -79,7 +79,7 @@ var aiEn = AI{
 	Others:  "If you already use Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, open it or sign in, then look again.",
 	Missing: "No AI to use yet", NoReplies: "Replies cannot be written for now.", MissingSub: "Install one and sign in. The settings say how.",
 	QuotaSub: func(n int) string {
-		return fmt.Sprintf("Chats that wait for you because of it: %d. Once the allowance resets, press Resume under Chats. Or choose another AI in the settings first.", n)
+		return fmt.Sprintf("Chats without a reply because of it: %d. Replies go on by themselves once the allowance resets. Messages older than half an hour are left to you. Or choose another AI in the settings now.", n)
 	},
 	Which: "Which AI should learn?", Sub: "It gets the text of the chats, and your allowance there is used. It can only read and answer, and cannot touch your computer.",
 	Ready: "Signed in", SignedOut: "Installed, not signed in", Here: "Running on this Mac", Relay: "Passes the text on to the model chosen below",
@@ -103,7 +103,7 @@ var aiJa = AI{
 	Others:  "Claude Code、OpenCode、Pi、Ollama、LM Studio、magpie をお使いなら、開くかログインしてから、もう一度探してください。",
 	Missing: "AI がまだありません", NoReplies: "今は返信を作成できません。", MissingSub: "どれか 1 つを入れてログインしてください。入れ方は設定にあります。",
 	QuotaSub: func(n int) string {
-		return fmt.Sprintf("そのため %d 件のチャットが止まっています。利用枠が回復したら「チャット」で「再開」を押してください。先に設定で別の AI に替えることもできます。", n)
+		return fmt.Sprintf("そのため %d 件のチャットに返信していません。利用枠が回復すると、自動で返信を続けます。30 分を過ぎたメッセージには返信しないので、ご自分で返信してください。設定で別の AI に替えることもできます。", n)
 	},
 	Which: "どの AI で学びますか？", Sub: "チャットの内容はその AI に渡り、そちらの利用枠を使います。読んで答えるだけで、パソコンの操作はできません。",
 	Ready: "ログイン済み", SignedOut: "インストール済み、未ログイン", Here: "この Mac で動作中", Relay: "内容を下で選んだモデルに渡します",
@@ -127,7 +127,7 @@ var aiEs = AI{
 	Others:  "Si ya usas Claude Code, OpenCode, Pi, Ollama, LM Studio o magpie, ábrelo o inicia sesión y busca otra vez.",
 	Missing: "Falta una IA", NoReplies: "Por ahora no se pueden redactar respuestas.", MissingSub: "Instala una e inicia sesión. En Ajustes se explica cómo.",
 	QuotaSub: func(n int) string {
-		return fmt.Sprintf("Chats que te esperan por eso: %d. Cuando se renueve la cuota, pulsa «Reanudar» en Chats. O elige antes otra IA en Ajustes.", n)
+		return fmt.Sprintf("Chats sin respuesta por eso: %d. Cuando se renueve la cuota, se sigue respondiendo solo. Los mensajes de hace más de media hora quedan para ti. O elige ya otra IA en Ajustes.", n)
 	},
 	Which: "¿Con qué IA aprender?", Sub: "Recibe el texto de los chats y gasta tu cuota allí. Solo puede leer y responder; no puede tocar tu ordenador.",
 	Ready: "Sesión iniciada", SignedOut: "Instalada, sin sesión", Here: "En marcha en este Mac", Relay: "Pasa el texto al modelo elegido abajo",
