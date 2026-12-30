@@ -48,7 +48,7 @@ that is not shown here.
 | Somebody is on leave ("Karl is off until January 5") | `shikigami oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
 | Their own leave ("I'm off until January 5, ask Tess about Atlas") | `shikigami oncall leave suggest <first day> <last day> …`, see [below](#the-users-own-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
-| What a closed session was waiting for ("take over what claude-… watched") | `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
+| What a closed session was waiting for ("take over the unseen messages from Alex", "接手 某某 没人看的消息", "take over what claude-… watched") | find its address in `shikigami lark status --json` (`unseen`: name and owner), then `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
 | A whole WeChat, DingTalk, Slack, Telegram or WhatsApp chat taken over by a session ("take over the chat with Kim") | `shikigami wechat take <chat or name>`; see [below](#handing-a-direct-chat-over) |
 | One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`; the chat stays with you |

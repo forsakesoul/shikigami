@@ -11,7 +11,7 @@ import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
 import { appropriateLanguage } from "./oncall-policy.ts";
 import { candidates, menu, pollMenu, searched, type Hit } from "./oncall-menu.ts";
-import { liveSessions, remind, type PartyActions } from "./oncall-absent.ts";
+import { liveSessions, remind, workOf, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
 import { atMac } from "../../presence.ts";
@@ -255,6 +255,8 @@ export class Desk {
   /** Held for the life of the receiver: a local variable is garbage collected, which closes it and frees the lock. */
   private lock?: Database;
   sessions = liveSessions;
+  /** What a session is at, by its address. */
+  workOf = workOf;
   /** Runs the drafts, with nothing but their prompt (src/confined.ts). What of the user's notes may be told is in there (memory.ts). */
   agent = confined;
   /** Where the user's notes are, null without memory-use. */
@@ -835,7 +837,7 @@ export class Desk {
     const { desk, id } = this.whose(chat);
     // Another request after one that the user was told of is told as well; a reminder of the same one is not.
     if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request?.at ?? 0)) clear(this, "chat:" + chat);
-    await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : "") + (typeof a.draft === "string" ? "\n\n" + a.draft : ""), {
+    await tell(this, typeof a.text === "string" ? a.text : look ? a.name + (lang === "zh" ? "：" : ": ") + why : a.name + (lang === "zh" ? "：" : ": ") + copy[lang].alert + (why ? "\n" + why : "") + (typeof a.draft === "string" ? "\n\n" + a.draft : ""), {
       ...(a.why === "paused" ? { tier: "fyi" } : { id: "chat:" + chat, tier: "fault" }), title: a.name, body: typeof a.text === "string" ? a.text : why || copy[lang].alert,
       group: "chat:" + chat, open: desk !== this && id === "login" ? { page: "home" } : { chat: id, app: desk.app },
     });

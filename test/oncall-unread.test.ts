@@ -42,7 +42,7 @@ test("a chat goes on after a picture; the user hears of it once, and only in a d
     await s.desk.alerts();
     await s.scan(msg("1", "image"));
     await s.desk.alerts();
-    expect(s.sent).toEqual(t === person ? ["图片或文件，等你看 · 小林"] : []);
+    expect(s.sent).toEqual(t === person ? ["小林：图片或文件，等你看"] : []);
     expect(s.desk.status().held).toEqual([]);
     expect(s.desk.status().events).toHaveLength(1);
     // The next message is looked at: here one that needs no answer.
@@ -55,7 +55,7 @@ test("a chat that waits for the user says why", async () => {
   const s = setup(person);
   await s.scan(msg("1", "text", "x".repeat(4100)));
   await s.desk.alerts();
-  expect(s.sent[0]).toBe("自动回复已暂停，请核对最后一条消息 · 小林\n消息太长");
+  expect(s.sent[0]).toBe("小林：自动回复先停了，请看一下最后一条消息\n消息太长");
   expect(screen(s.desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map() }).text).toContain("待确认\n  小林 · 消息太长  [会话]");
   s.desk.db.close();
 });

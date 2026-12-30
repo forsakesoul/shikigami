@@ -646,20 +646,17 @@ When a Claude Code session in Rex follows a [Party group](party.md), Shikigami k
 | --- | --- |
 | `/clear`, or Claude Code started again in the same tab and directory | The group moves to the new session with its settings, except `party trust`. |
 | Rex or the Mac restarted | If the session is not back after about three minutes, it opens again with the same options and the same conversation. Paused groups stay closed. |
-| You closed the session | Nothing opens by itself. The group gets a **Reopen** button on the on-call tab, which continues the same conversation. |
+| You closed the session | Nothing opens by itself as long as nobody waits for an answer. The group gets a **Reopen** button on the on-call tab, which continues the same conversation. |
 
 Switching to an older conversation with `/resume` does not move the group. A session started with an option Shikigami does not know is not reopened, and has no button.
 
-After about half an hour the receiver asks you in your self-chat what to do. Tap one of the reactions:
+When somebody then writes something that waits for an answer (in a group: an @-mention, a reply to you, or a question where the session follows every message; in a direct chat: anything but "got it"), on-call deals with it a few minutes after the session was closed:
 
-| Tap | Action |
-| --- | --- |
-| 🔥 | Reopen the session and keep following. Only offered when that is possible. |
-| 👋 | Stop following. You stay in the Lark group and nothing is posted there. |
-| 🎉 | Choose an online session to take over. Sessions in the same project come first. The group's settings are kept, except `party trust`. |
-| ☕ | Leave it as it is, with no more reminders for that session. |
+1. The same session is opened again and told what came.
+2. If that is not possible, a session of the same project that is running takes over, with the settings of the group, except `party trust`.
+3. If there is none either, you get one message in your self-chat, not at night: who waits, in which chat, what they wrote and when, and what the session was working on. 🔥 hands the chat to the session it names, or looks again once you have opened one. 👋 leaves the chat to you, and you are not reminded of it again.
 
-Nothing changes until you tap. An unanswered reminder comes back after a day. The check needs the on-call service installed. It also runs on standby and does not turn on automatic replies. Sessions on other computers are not checked.
+Chats that you paused and those that on-call answers itself are left alone. The check needs the on-call service installed. It also runs on standby and does not turn on automatic replies. Sessions on other computers are not checked.
 
 ## Send a private message to yourself
 

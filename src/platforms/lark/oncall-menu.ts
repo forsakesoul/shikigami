@@ -336,7 +336,7 @@ export async function pollMenu(desk: Desk) {
   const choice = await read();
   const action = options.find((x) => x[0] === choice)?.[2];
   if (!action) return;
-  if (["confirm", "leave", "transfer"].includes(action.kind) && (await read()) !== choice) return;
+  if (["confirm", "transfer"].includes(action.kind) && (await read()) !== choice) return;
   if (desk.get<Menu>("menu")?.id !== m.id || desk.api.identity() !== m.owner)
     return;
   desk.set("menu", null);
@@ -347,13 +347,7 @@ export async function pollMenu(desk: Desk) {
       [note, render(await desk.details(), lang)].filter(Boolean).join("\n"),
     );
   // Who follows a group does not depend on the coverage plan.
-  if (
-    action.kind === "leave" ||
-    action.kind === "quiet" ||
-    action.kind === "reopen" ||
-    action.kind === "sessions" ||
-    action.kind === "transfer"
-  ) {
+  if ("group" in action) {
     const note = await absentTap(desk, lang, action);
     return note === undefined ? undefined : home(note);
   }

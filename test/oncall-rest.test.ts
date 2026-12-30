@@ -168,7 +168,7 @@ test("without a session the user hears once about a paused chat, and another onl
   write("ou_lin", "Hello?"); await wait();
   desk.db.close(); desk = start(); await wait();
   const heard = () => notices(desk).map((n) => n.text);
-  expect(heard()).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 小林"]);
+  expect(heard()).toEqual(["小林：你暂停了这个聊天，对方又发了消息，还没人回"]);
   write("ou_me", "Yes"); await wait();
   write("ou_lin", "Where?"); await wait();
   expect(heard()).toHaveLength(2);
