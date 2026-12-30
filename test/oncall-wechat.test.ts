@@ -176,8 +176,8 @@ test("the tab shows each app by itself and a WeChat button works on WeChat", asy
   const view = show(), at = lines(view).indexOf("━━ 微信 ━━");
   expect(lines(view).indexOf("━━ 飞书 ━━")).toBeLessThan(at);
   expect(lines(view)[at + 2]).toBe("[开全局接管]  [全部暂停]  [试写]  [接管私聊]  [接管群]");
-  expect(view.text).toContain("🟢 小张  [会话]  [飞书]  [暂停]  [关闭]");
-  expect(view.text).toContain("🟢 小林  [会话]  [暂停]  [关闭]");
+  expect(view.text).toContain("🟢 小张  [会话]  [飞书]  [关掉]");
+  expect(view.text).toContain("🟢 小林  [会话]  [关掉]");
   for (const b of view.buttons) expect(b.target.app).toBe(b.line > at ? "wechat" : undefined);
   const pause = view.buttons.filter((b) => b.line === at + 2)[1]!.target;
   if (pause.kind !== "act") throw Error("no pause");
@@ -405,9 +405,9 @@ test("the user's wish and earlier messages reach the draft; a silent end says wh
   expect(view()).toContain("小林 · 只是闲聊");
   expect(view()).toContain("小林 · 📝 just banter");
   await perform(wechat, { do: "hold", target: target() }, undefined);
-  expect(wechat.status().notes[LIN]).toBe("just banter, joke back"); // a pause keeps it
+  expect(wechat.status().notes[LIN]).toBe("just banter, joke back"); // kept for when it is on again
   await wechat.command("cover 小林");
-  await wechat.command("take back 小林");
+  await wechat.command("take back 小林", "session");
   expect(wechat.status().notes).toEqual({});
 });
 
@@ -618,21 +618,6 @@ test("in WeChat too: five minutes after the user's own message it goes on, and a
     setSystemTime(at + 6 * 60_000);
     await scan(); await scan(); await scan();
     expect(calls.filter((c) => c[0] === "send").map((c) => c[1])).toEqual(["--text=Yes, it works again"]);
-
-    const target = wechat.plan().targets[LIN]!, alert = () => desk.get<{ why: string; name: string } | null>("alert:wechat:" + LIN);
-    await perform(wechat, { do: "hold", target }, undefined);
-    const paused = Date.now();
-    history = [row(303, "Not for me"), row(304, "Yes, it works again", true)];
-    for (let i = 1; i < 6; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); }
-    expect(alert()).toMatchObject({ why: "paused", name: "微信 小林" });
-    const told: string[] = [];
-    desk.api.get = async (...args: string[]) => { told.push(args[args.indexOf("--text") + 1]!); return {} as never; };
-    await desk.alerts();
-    history = [row(305, "Hello?"), ...history];
-    for (let i = 6; i < 12; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); await desk.alerts(); }
-    expect(told).toEqual([]); // nothing broke: only on the Mac
-    expect(notices(desk).map((n) => n.text)).toEqual(["微信 小林：你暂停了这个聊天，对方又发了消息，还没人回"]);
-    expect(calls.filter((c) => c[0] === "send")).toHaveLength(1);
   } finally { setSystemTime(); }
 });
 
@@ -705,11 +690,10 @@ test("what the group's session writes is held to the rules of a draft", async ()
   // The user is there themselves.
   history = [row(243, "我在看", true), ...history];
   await expect(send("应该是缓存")).rejects.toThrow("themselves");
-  wechat.applySelection(wechat.plan(), "stop", wechat.plan().targets[GROUP]!);
-  await expect(send("应该是缓存")).rejects.toThrow("not covered");
+  wechat.shut(wechat.plan().targets[GROUP]!);
+  await expect(send("应该是缓存")).rejects.toThrow("用户关了「登录联调」");
+  await expect(send("应该是缓存", true)).rejects.toThrow("用户关了「登录联调」"); // whatever the session says the user agreed to
   expect(out()).toBe(3);
-  await send("应该是缓存", true); // the user said so
-  expect(out()).toBe(4);
 });
 
 test("the session of a group is told to answer by itself", () => {

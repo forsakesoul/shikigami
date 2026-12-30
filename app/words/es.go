@@ -157,9 +157,8 @@ var es = Text{
 
 	CoverChat: "Elegir chats", SearchChats: "Buscar personas y grupos", Searching: "Buscando otros chats", NoMatch: "Sin resultados",
 
-	Yours: "a tu cargo", OnHold: "en pausa", PauseIt: "Pausar",
-	YoursUntil:    func(t time.Time) string { return "escribiste allí, sigue a las " + clock(t) },
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("en pausa, %d sin responder", n) },
+	Yours: "a tu cargo", OnHold: "lo apagaste tú, ninguna IA entra", KeepOut: "No dejar entrar a la IA",
+	YoursUntil: func(t time.Time) string { return "escribiste allí, sigue a las " + clock(t) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "Se agotó tu cuota de {AI}, no se escribió nada", desk.ReasonModel: "{AI} no puede usar su modelo actual, no se escribió nada", desk.ReasonKey: "A {AI} le falta la clave, no se escribió nada. Los ajustes dicen cuál", desk.ReasonNet: "{AI} no llega a su servidor, no se escribió nada. Revisa la red y el proxy", desk.ReasonSignIn: "{AI} no tiene la sesión iniciada, no se escribió nada", desk.ReasonStart: "{AI} no arranca, no se escribió nada", desk.ReasonOld: "{AI} es demasiado antiguo para ejecutarse restringido, actualízalo primero",
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
@@ -176,7 +175,7 @@ var es = Text{
 	},
 	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
 	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack", desk.Telegram: "Abrir Telegram", desk.WhatsApp: "Abrir WhatsApp"},
-	Resume:   "Reanudar", TurnOff: "Desactivar", Leave: "Dejar de seguir…", Cover: "Cubrir",
+	Resume:   "Reanudar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 
 	Review:      "Enséñamelo antes",
 	TrustPerson: "Confiar en esta persona",
@@ -299,7 +298,7 @@ var es = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("«%s» se pasó a otra sesión"),
 		desk.Open: named("«%s» está abierta"), desk.Close: named("«%s» está cerrada. Puedes reabrirla cuando quieras"),
 		desk.Agree: fixed("Aceptado. La sesión sigue adelante"), desk.Refuse: fixed("Se avisó a la sesión de que no lo haga"), desk.NoticeTest: fixed(notifyEs.Tried), desk.MarkDone: fixed(dailyEs.Finished), desk.MarkOpen: fixed(dailyEs.NotFinished), desk.Reply: fixed(calmEs.Told), desk.Later: fixed("Se te vuelve a preguntar a las 9:00"),
-		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» en pausa"), desk.TurnOff: named("«%s» desactivado"), desk.Leave: named("Ya no se sigue «%s»"),
+		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» apagado, ninguna IA entra"), desk.Admit: named("La IA puede entrar otra vez en «%s»"), desk.Leave: named("Ya no se sigue «%s»"),
 		desk.PickFor: fixed("Enviado"), desk.SayFor: fixed("Enviado"), desk.DropFor: fixed("Guardado, no se envió nada"),
 		desk.HandSend: fixed("La nota de traspaso se ha enviado"), desk.HandMake: fixed("Se está escribiendo otra vez"),
 		desk.SetAway: fixed("Vacaciones puestas"), desk.EndAbsence: fixed("Anotado, ya ha vuelto"), desk.EndAway: fixed("Tus vacaciones han terminado"), desk.Unsettle: fixed("Cambiado a no. Se avisa a la sesión"), desk.SeenAway: fixed("Guardado"),

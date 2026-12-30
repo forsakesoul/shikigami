@@ -225,7 +225,7 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
   if (!me) return;
   const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined && a.to.ref === undefined);
   for (const a of open()) if (still(desk, a.to).length === 0) toUser(desk, a.id);
-  const quiet = (chat?: string) => asleep(at) || desk.trial() || (chat !== undefined && held(desk.wake(), chat, me));
+  const quiet = (chat?: string) => asleep(at) || desk.trial() || (chat !== undefined && (desk.isShut(chat) || held(desk.wake(), chat, me)));
   for (const { id } of open()) {
     const to = desk.get<Out>("ask:" + id)!.to; // one before it may have taken it along
     if (!to) continue;

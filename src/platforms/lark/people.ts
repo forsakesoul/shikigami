@@ -112,7 +112,9 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 }
 
 /** Who was in the chats that were read: directly, or only among others. */
-export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number }
+export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** The user does not want them noted. */ no?: true }
+/** When the user had everything forgotten: nothing from before is read out of a group again. */
+export const FORGOT = "forgot";
 export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
   const others = people.filter((p) => p.who !== "me" && p.who.startsWith("ou_"));
   for (const p of others) {
@@ -120,7 +122,21 @@ export function meeting(desk: Store, people: { who: string; name: string }[], ch
     desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at) } satisfies Met);
   }
 }
-export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
+/** Those who talk with the user in a group beside Lark (groups.ts). */
+export function metBeside(desk: Store, chat: string, name: string, people: { who: string; name: string; last: number }[]): void {
+  for (const p of people) {
+    const old = desk.get<Met | null>("met:" + p.who);
+    if (old?.no) continue;
+    const chats = [...new Set([...(old?.chats ?? []), chat])].slice(-20);
+    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: false, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])) } satisfies Met);
+  }
+}
+/** Somebody out of a group is not to be noted, also not when that group is read again. */
+export function unmeet(desk: Store, who: string): void {
+  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or k=?2", ["apart:" + who + "|", "pron:" + who]);
+  desk.set("met:" + who, { who, name: "", chats: [], direct: false, last: 0, no: true } satisfies Met);
+}
+export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no);
 /** A name good enough to ask about: a full name, not "Li" or "admin". */
 const telling = (n: string) => { const k = key(n); return (k.match(/\p{Script=Han}/gu) ?? []).length >= 2 || (/\s/.test(n.trim()) && k.length >= 6); };
 /** Accounts of the same name on two apps, each the only one of that name there. Asked about, never linked by themselves. */

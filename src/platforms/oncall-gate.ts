@@ -6,6 +6,7 @@ import type { ChatApp, Locale } from "../i18n.ts";
 import { deniesAi, unmark } from "../mark.ts";
 import { handedTo, platformDir, readState } from "../wake.ts";
 import { whoAmI } from "../wake-cli.ts";
+import { shutWhy } from "./shut.ts";
 import { takenBy } from "./take.ts";
 import { commitmentHits } from "./lark/commitment.ts";
 import { hold } from "./lark/oncall-ask.ts";
@@ -34,7 +35,7 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; promise: (what: string) => string; request: (what: string) => string; denies: string; away: (name: string, until: string, keep: string) => string }> = {
   en: {
     request: (h) => "Not sent: this asks somebody for something or gives them work, in the user's name (" + h + "). First: can you find it yourself, decide it, or go on without it? Most of the time leaving the sentence out is enough. If only they can answer, run the same command with --need '<what you looked up, and why them>' before the --, and write it as a question. If the user told you in this session to send exactly this, use --now instead.",
-    paused: "Not sent: the user paused this chat. They start it again in the Shikigami app. If they told you in this session to send exactly this now, run the same command with --now before the --.",
+    paused: "Not sent: the user paused everything. They start it again in the Shikigami app. If they told you in this session to send exactly this now, run the same command with --now before the --.",
     rests: (t) => "Not sent: the user wrote in this chat just now, so it is theirs until " + t + ". Look at what they said before you write. If they told you in this session to send exactly this now, run the same command with --now before the --.",
     held: (id) => "Not sent yet: the user wants to see messages to this chat first. It is with them now (" + id + "). The answer wakes you. After a yes, run exactly this command again. Go on with other work, and do not send it in another way.",
     off: "Not sent: the user wants to see messages to this chat first, and on-call is not running. Show it to them in this session.",
@@ -45,7 +46,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
   },
   zh: {
     request: (h) => "没发出去：这条在用户名下向别人要东西或派活（" + h + "）。先想能不能自己查到、自己定，或者先放着接着做，多数情况删掉这句就行。确实只有对方能答，就在同一条命令的 -- 前面加 --need '<自己查过什么，为什么问这个人>'，写成问句。用户在这个会话里让你原样发这一条，改用 --now。",
-    paused: "没发出去：用户暂停了这个聊天，在式神 App 里可以恢复。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
+    paused: "没发出去：用户暂停了全部代答，在式神 App 里可以恢复。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
     rests: (t) => "没发出去：用户刚在这个聊天里说了话，" + t + " 前由用户自己来。发之前先看用户说了什么。用户在这个会话里让你现在就发这一条，就在同一条命令的 -- 前面加 --now。",
     held: (id) => "还没发：发到这个聊天的消息，用户要先看。已经交给用户（" + id + "），答复会叫醒你。同意后原样再运行一次这条命令。先做别的，别换别的方式发。",
     off: "没发出去：发到这个聊天的消息，用户要先看，但值班没在运行。请在这个会话里给用户看。",
@@ -56,7 +57,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
   },
   ja: {
     request: (h) => "送信していません。ユーザーの名前で相手に何かを頼む内容です（" + h + "）。まず自分で調べるか決められないか、なくても進められないかを考えてください。たいていはその一文を外せば足ります。相手にしか答えられない場合は、同じコマンドの -- の前に --need '<調べたことと、この人に聞く理由>' を付け、質問の形で書いてください。このセッションでユーザーがこの文面のまま送るよう言った場合は、代わりに --now を付けてください。",
-    paused: "送信していません。ユーザーがこのチャットを一時停止しています。式神アプリで再開できます。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
+    paused: "送信していません。ユーザーがすべて一時停止しています。式神アプリで再開できます。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
     rests: (t) => "送信していません。ユーザーが今このチャットで発言したため、" + t + " までは本人が対応します。書く前に内容を確認してください。このセッションで今すぐ送るよう言われた場合は、同じコマンドの -- の前に --now を付けてください。",
     held: (id) => "まだ送信していません。このチャットへのメッセージは先にユーザーが確認します（" + id + "）。返事があると起こされます。承認されたら同じコマンドをもう一度実行してください。別の方法では送らないでください。",
     off: "送信していません。このチャットへのメッセージは先にユーザーの確認が必要ですが、当番が動いていません。このセッションで見せてください。",
@@ -67,7 +68,7 @@ const words: Record<Locale, { paused: string; rests: (until: string) => string; 
   },
   es: {
     request: (h) => "No enviado: pide algo a alguien o le da trabajo en nombre del usuario (" + h + "). Primero: ¿puedes averiguarlo, decidirlo o seguir sin ello? Casi siempre basta con quitar esa frase. Si solo esa persona puede responder, repite el comando con --need '<qué miraste y por qué a ella>' antes de --, y escríbelo como pregunta. Si en esta sesión el usuario te dijo que envíes justo esto, usa --now.",
-    paused: "No enviado: el usuario ha pausado este chat. Puede reanudarlo en la app Shikigami. Si en esta sesión te dijo que lo envíes ya, repite el comando con --now antes de --.",
+    paused: "No enviado: el usuario lo ha pausado todo. Puede reanudarlo en la app Shikigami. Si en esta sesión te dijo que lo envíes ya, repite el comando con --now antes de --.",
     rests: (t) => "No enviado: el usuario acaba de escribir en este chat y lo lleva él hasta las " + t + ". Mira qué dijo antes de escribir. Si en esta sesión te dijo que lo envíes ya, repite el comando con --now antes de --.",
     held: (id) => "Aún no enviado: el usuario quiere ver antes los mensajes a este chat. Ya lo tiene (" + id + "). Su respuesta te despierta. Tras un sí, repite exactamente este comando. No lo envíes de otra forma.",
     off: "No enviado: el usuario quiere ver antes los mensajes a este chat y la guardia no está en marcha. Enséñaselo en esta sesión.",
@@ -117,8 +118,11 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
   if (!Object.hasOwn(GOES, app) || g.args.includes("--dry-run")) return undefined;
   // Another session has the whole chat. That holds without on-call too, and also for one sent with --now.
   let where: Goes | undefined;
+  // Switched off by the user: nothing gets by that, not --now and not a session that had the chat.
+  const shut = await shutWhy(env, app, async () => (where = await (await GOES[app]())(g.run, g.kind, g.args)), g.lang);
+  if (shut !== undefined) return shut;
   if (readState(env, g.P).watches.some((x) => x.sole !== undefined)) {
-    where = await (await GOES[app]())(g.run, g.kind, g.args);
+    where ??= await (await GOES[app]())(g.run, g.kind, g.args);
     const taken = takenBy(env, g.P, where, () => (g.self ?? whoAmI)(env), g.lang, at);
     if (taken !== undefined) return taken;
     // Having the whole chat gives no more rights: what on-call may not say there, its session may not either.
@@ -137,7 +141,7 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
   try {
     const p = desk.plan();
     if (!p) return undefined;
-    const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null, holds = (chat: string) => (desk.get("hold:" + chat) ?? null) !== null;
+    const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null;
     const to = where ?? await (await GOES[app]())(g.run, g.kind, g.args), late = asks(to.text);
     if (late !== undefined) return late;
     const known = [...Object.values(p.targets), ...desk.rooms().map((r) => r.target)], chat = to.chat ?? known.find((t) => to.person !== undefined && t.peer === to.person)?.chat;
@@ -148,9 +152,9 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
       return w.away(l.name, untilText(l, g.lang), "shikigami " + app + " oncall away '" + l.name.replace(/'/g, "") + "' later '…'");
     }
     if (chat === undefined) {
-      if (first.length > 0 || (!g.now && (stopped || p.excluded.some(holds)))) return w.which;
+      if (first.length > 0 || (!g.now && stopped)) return w.which;
     } else {
-      if (!g.now && (stopped || holds(chat))) return w.paused;
+      if (!g.now && stopped) return w.paused;
       const texts = new Set(desk.get<string[] | null>("ours") ?? []), ids = new Set((desk.get<{ id: string }[] | null>("sent") ?? []).map((x) => x.id));
       const last = g.now ? undefined : await spoke(g.P, g.run, await g.me(), chat, (id, text) => ids.has(id) || texts.has(String(Bun.hash(text.replace(/\s+/g, "")))), env, at);
       if (last !== undefined) return w.rests(new Date(last + REST_MS).toTimeString().slice(0, 5));
