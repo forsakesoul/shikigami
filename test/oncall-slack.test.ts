@@ -14,6 +14,8 @@ import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { joining } from "../src/platforms/oncall-join.ts";
+import { slackAwaits } from "../src/platforms/oncall-apps.ts";
+import { notices } from "../src/platforms/lark/notify.ts";
 import { escaped, readable, slackDesk, type SlackDesk } from "../src/platforms/oncall-slack.ts";
 import { appTokenFile, connectSlack, disconnectSlack, manifestLink, slackAccount, userTokenFile } from "../src/platforms/slack/connect.ts";
 import { slackSetup } from "../src/platforms/slack/setup.ts";
@@ -350,6 +352,20 @@ test("an app whose events do not come: found by looking anyway, said, and read b
   expect(desk.checked()).not.toHaveProperty("note");
 });
 
+test("while an admin has to approve the app nothing is wrong, and what came of it is told once", async () => {
+  main.others.push(desk); desk.main = main;
+  expect(await slackAwaits(desk, async () => null, env)).toBeFalse();
+  expect(await slackAwaits(desk, async () => ({ at: "waiting" }), env)).toBeTrue();
+  expect(notices(main)).toEqual([]);
+  expect(await slackAwaits(desk, async () => ({ at: "failed", why: "denied" }), env)).toBeFalse();
+  expect(notices(main).map((n) => n.body)).toEqual([expect.stringContaining("declined")]);
+  const got = await connect();
+  if (!got.ok) throw Error("not connected");
+  expect(await slackAwaits(desk, async () => ({ at: "waiting" }), env)).toBeFalse(); // it works meanwhile
+  expect(await slackAwaits(desk, async () => ({ at: "connected", got }), env)).toBeFalse();
+  expect([notices(main).length, desk.plan() !== undefined && desk.trial()]).toEqual([2, true]);
+});
+
 test("the page of the app connects with a key, and gives none back", async () => {
   main.others.push(desk);
   const s = new AppSession(main, { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); }, join: joining(main, env, slack.fetch) });
@@ -358,20 +374,27 @@ test("the page of the app connects with a key, and gives none back", async () =>
   await send(hello); // as from a phone
   expect(await send({ ...step, step: "connect", key: USER_TOKEN })).toMatchObject({ error: "unknown" });
   await send({ ...hello, people: true, apps: ["lark", "slack"] });
-  const answers = [await send({ ...step, step: "where" }), await send({ ...step, step: "connect", field: "user", key: BOT_TOKEN }), await send({ ...step, step: "connect", field: "user", key: APP_TOKEN })];
-  expect(answers.map((a) => a.ok)).toMatchObject([{ link: manifestLink(), live: false }, { done: false, text: expect.stringContaining("User OAuth Token") }, { done: false, text: expect.stringContaining("xoxp-") }]);
-  answers.push(await send({ ...step, step: "connect", key: USER_TOKEN }), await s.handle('{"id":1,"do":"join","key":' + USER_TOKEN + "}") as { error: string });
-  expect(answers.at(-2)!.ok).toMatchObject({ done: true, live: false });
+  const more = async () => (await send({ ...step, step: "where" })).ok;
+  const answers = [await send({ ...step, step: "connect", field: "user", key: BOT_TOKEN }), await send({ ...step, step: "connect", field: "user", key: APP_TOKEN })];
+  expect(answers.map((a) => a.ok)).toMatchObject([{ done: false, wrong: expect.stringContaining("User OAuth Token") }, { done: false, wrong: expect.stringContaining("xoxp-") }]);
+  answers.push(await send({ ...step, step: "connect", field: "user", key: USER_TOKEN }), await s.handle('{"id":1,"do":"join","key":' + USER_TOKEN + "}") as { error: string });
+  expect(answers.at(-2)!.ok).toMatchObject({ done: false, next: "app" }); // connected, and may get faster
   expect(answers.at(-1)).toMatchObject({ error: "unknown" });
+  answers.push(await send({ ...step, step: "connect", field: "skip" }));
   const apps = () => (s.state() as unknown as { apps: object[] }).apps;
   expect(apps()).toEqual([expect.objectContaining({ app: "lark" }), expect.objectContaining({ app: "slack", connected: true })]);
   expect(desk.trial()).toBeTrue();
+  expect(await more()).toMatchObject({ live: false, more: { next: "wide" } });
   // Whoever asks for channels hears it if the key is not for them.
-  answers.push(await send({ ...step, step: "connect", field: "wide", key: USER_TOKEN }));
-  expect(answers.at(-1)!.ok).toMatchObject({ done: false, text: expect.stringContaining("channels:history") });
+  await send({ ...step, step: "connect", field: "wide" });
+  answers.push(await send({ ...step, step: "connect", field: "user", key: USER_TOKEN }));
+  expect(answers.at(-1)!.ok).toMatchObject({ done: false, wrong: expect.stringContaining("channels:history") });
   slack.scopes = WIDE;
-  answers.push(await send({ ...step, step: "connect", field: "wide", key: USER_TOKEN }), await send({ ...step, step: "where" }));
-  expect(answers.slice(-2).map((a) => a.ok)).toMatchObject([{ done: true }, { wide: manifestLink(true), channels: true }]);
+  answers.push(await send({ ...step, step: "connect", field: "user", key: USER_TOKEN }));
+  expect(await more()).toMatchObject({ live: false, about: expect.stringContaining("Channels"), more: { next: "start" } });
+  answers.push(await send({ ...step, step: "connect", field: "app", key: APP_TOKEN }));
+  expect(answers.at(-1)!.ok).toMatchObject({ done: true, live: true });
+  expect(await more()).not.toHaveProperty("more");
   answers.push(await send({ ...step, step: "disconnect" }));
   expect(answers.at(-1)!.ok).toMatchObject({ done: true, text: expect.stringContaining("ended the user token") });
   expect(apps().at(-1)).toMatchObject({ app: "slack", connected: false });

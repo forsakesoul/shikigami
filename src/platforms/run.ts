@@ -3,14 +3,14 @@ import { spawn } from "node:child_process";
 import type { CliRun } from "./types.ts";
 
 /** Runs `bin`; refuse(args) returning a reason stops the call before it starts. code null = timed out. */
-export function cliRunner(bin: string, env: NodeJS.ProcessEnv, timeoutMs = 60_000, refuse?: (args: readonly string[]) => string | null): CliRun {
+export function cliRunner(bin: string, env: NodeJS.ProcessEnv, timeoutMs = 60_000, refuse?: (args: readonly string[]) => string | null, cwd?: string): CliRun {
   return (args) => new Promise((resolve) => {
     const reason = refuse?.(args) ?? null;
     if (reason !== null) { resolve({ code: 3, stdout: "", stderr: reason }); return; }
     let stdout = "";
     let stderr = "";
     let settled = false;
-    const child = spawn(bin, [...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, [...args], { env, stdio: ["ignore", "pipe", "pipe"], ...(cwd ? { cwd } : {}) });
     const timer = setTimeout(() => { child.kill("SIGTERM"); finish(null); }, timeoutMs);
     const finish = (code: number | null) => {
       if (settled) return;

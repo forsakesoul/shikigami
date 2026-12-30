@@ -13,15 +13,14 @@ export const DIRECT_SCOPES = ["im:history", "im:read", "im:write", "users:read",
 export const CHANNEL_SCOPES = ["channels:history", "channels:read", "groups:history", "groups:read"] as const;
 export const APPS_PAGE = "https://api.slack.com/apps";
 
+/** What the app is and may do. */
+export const manifest = (channels = false) => ({
+  display_information: { name: "Shikigami", description: "Answers for me, from my own computer" },
+  oauth_config: { scopes: { user: [...DIRECT_SCOPES, ...(channels ? CHANNEL_SCOPES : [])] } },
+  settings: { event_subscriptions: { user_events: ["message.im", ...(channels ? ["message.channels", "message.groups"] : [])] }, org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false },
+});
 /** Opens Slack's page for a new app with all of it filled in. */
-export function manifestLink(channels = false): string {
-  const manifest = {
-    display_information: { name: "Shikigami", description: "Answers for me, from my own computer" },
-    oauth_config: { scopes: { user: [...DIRECT_SCOPES, ...(channels ? CHANNEL_SCOPES : [])] } },
-    settings: { event_subscriptions: { user_events: ["message.im", ...(channels ? ["message.channels", "message.groups"] : [])] }, org_deploy_enabled: false, socket_mode_enabled: true, token_rotation_enabled: false },
-  };
-  return APPS_PAGE + "?new_app=1&manifest_json=" + encodeURIComponent(JSON.stringify(manifest));
-}
+export const manifestLink = (channels = false): string => APPS_PAGE + "?new_app=1&manifest_json=" + encodeURIComponent(JSON.stringify(manifest(channels)));
 
 export interface SlackAccount { team: string; user: string; teamName: string; name: string; /** It may read channels. */ channels?: true; /** Of the token it was read with. */ print: string }
 const printOf = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 16);
@@ -49,6 +48,13 @@ function keep(path: string, text: string): void {
   chmodSync(tmp, 0o600);
   renameSync(tmp, path);
 }
+
+/** The app that was made last. It holds no secret and outlives a disconnection, so that connecting again does not make another: a free workspace has room for ten. */
+const madeFile = (env: NodeJS.ProcessEnv): string => join(dirname(userTokenFile(env)), "slack-app.json");
+export function madeApp(env: NodeJS.ProcessEnv, team: string): string | null {
+  try { const a = JSON.parse(readFileSync(madeFile(env), "utf8")) as { team?: unknown; app?: unknown }; return a.team === team && typeof a.app === "string" && /^A[A-Z0-9]+$/.test(a.app) ? a.app : null; } catch { return null; }
+}
+export const keepApp = (env: NodeJS.ProcessEnv, team: string, app: string): void => keep(madeFile(env), JSON.stringify({ team, app }) + "\n");
 
 type Kind = "user" | "app" | "bot" | "none";
 /** Goes by the start, which Slack gives each kind. */
