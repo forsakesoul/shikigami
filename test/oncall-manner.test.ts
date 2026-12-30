@@ -72,7 +72,7 @@ test("careful: somebody writes again before the user looked, and the new draft i
   await rounds();
   write("ou_wu", "And when?");
   await rounds();
-  expect(JSON.parse(newest())).toEqual(["Where do we meet?", "And when?"]);
+  expect(JSON.parse(newest())).toMatchObject([{ n: 1, text: "Where do we meet?" }, { n: 2, text: "And when?" }]);
   expect(view()?.text).toBe("Answer 2");
   await send("Answer 2");
   expect(sent).toEqual(["Answer 2"]);
