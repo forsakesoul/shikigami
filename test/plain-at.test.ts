@@ -46,7 +46,7 @@ for (const app of Object.keys(TO) as (keyof typeof TO)[]) test(app + ": in a gro
 
 test("on-call's say: the same in a group, not with a real mention, after the user's yes or in a direct chat", async () => {
   const sent: string[] = [], group = "123456@chatroom", person = "wxid_zhou1", store = new Map<string, unknown>([["locale", "en"], ["session:" + group, {}], ["session:" + person, {}]]);
-  const desk = { app: "wechat", db: { transaction: (f: () => void) => ({ immediate: f }) }, get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); }, plan: () => ({ owner: "me", targets: { [person]: { scope: "person" }, [group]: { scope: "group" } } }), rooms: () => [], whyShut: () => undefined, vet: async () => undefined,
+  const desk = { app: "wechat", db: { query: () => ({ all: () => [] }), transaction: (f: () => void) => ({ immediate: f }) }, get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); }, plan: () => ({ owner: "me", targets: { [person]: { scope: "person" }, [group]: { scope: "group" } } }), rooms: () => [], whyShut: () => undefined, vet: async () => undefined,
     api: { identity: () => "me", say: async (_c: string, t: string) => { sent.push(t); }, mention: async (_c: string, t: string) => { sent.push("real " + t); } } } as never;
   await expect(say(desk, group, "@Kim done")).rejects.toThrow("only text here");
   expect(sent).toEqual([]);
