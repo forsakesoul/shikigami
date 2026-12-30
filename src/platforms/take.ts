@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import { selfCommand } from "../idle.ts";
-import { inChinese, voiceLine } from "../reply-style.ts";
+import { beside, inChinese } from "../reply-style.ts";
 import { handedTo, holder, meantForMe, messageTime, platformDir, readState, updateState, type Delivered, type Tell, type WakeState } from "../wake.ts";
 import type { RoundContext } from "../wake-cli.ts";
 import { endWhole, handed, lookAtHolders, passOn, type Side } from "./lark/absent-holder.ts";
@@ -180,9 +180,10 @@ async function chatOf(d: TakeDeps, what: string, T: Texts): Promise<Found> {
   if (!mode.ok) throw Error(T.noChat(mode.error.message || mode.error.type));
   return { chat: what, name: old?.name ?? "", ...(old?.peer !== undefined ? { peer: old.peer } : {}), ...(mode.value === "group" ? { group: true as const } : {}) };
 }
-function briefing(d: TakeDeps, chat: string, brief: string | undefined, T: Texts): string[] {
+function briefing(d: TakeDeps, chat: string, brief: string | undefined, T: Texts, how: string): string[] {
   if (!brief?.trim()) return [];
-  if (Buffer.byteLength(brief) <= BRIEF_BYTES) return [T.brief, brief.trim()];
+  // What stands beside it takes of its room, so that the whole note is not over the limit.
+  if (Buffer.byteLength(brief) + Buffer.byteLength(how) <= BRIEF_BYTES) return [T.brief, brief.trim()];
   const dir = join(platformDir(d.env, d.P.id), "handoff"), path = join(dir, chat.replace(/[^\w.@-]/g, "_") + ".md");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(path, brief, { mode: 0o600 });
@@ -230,9 +231,9 @@ export async function take(d: TakeDeps, what: string, o: { all?: boolean; to?: s
     sole.sent = waiting.filter((m) => open.includes(m.message_id!)).slice(-50).map((m) => ({ id: m.message_id!, at: now, ...(Number.isFinite(Number(m.message_position)) ? { position: Number(m.message_position) } : {}) }));
     if (at !== null) state.chats["user:" + chat] = Math.max(state.chats["user:" + chat] ?? -Infinity, at);
   });
-  const first = app === "wechat" ? await d.first?.() ?? "" : "", how = voiceLine(env, inChinese(T.data));
+  const first = app === "wechat" ? await d.first?.() ?? "" : "", how = beside(env, { chat, person: peer === undefined ? undefined : app + ":" + peer }, inChinese(T.data));
   const note = [T.yours(title, name, chat, group, all), ...(group && !all && app === "whatsapp" ? [T.repliesOnly] : []), ...(open.length > 0 ? [T.open(open)] : []), ...(busy.length > 0 ? [T.busy(busy)] : []), ...(open.length + busy.length === 0 ? [T.none] : []),
-    T.read(readCommand(app, chat, first)), T.write(sendCommand(app, chat, first)), ...(how ? [how] : []), T.rules, T.data, ...(by !== undefined ? [T.report(by)] : []), T.finish(app, chat), ...briefing(d, chat, o.brief, T)].join("\n");
+    T.read(readCommand(app, chat, first)), T.write(sendCommand(app, chat, first)), ...(how ? [how] : []), T.rules, T.data, ...(by !== undefined ? [T.report(by)] : []), T.finish(app, chat), ...briefing(d, chat, o.brief, T, how)].join("\n");
   if (mine) d.say(note);
   else {
     const code = await d.deliver(owner, note);
