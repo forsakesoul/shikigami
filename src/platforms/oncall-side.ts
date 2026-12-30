@@ -260,6 +260,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   }
   override fromHere(chat: string, m: LarkMessage): boolean { return super.fromHere(chat, m) || this.api.sent().some((x) => x.id === m.message_id); }
   override wake() { return withoutClosed(readState(process.env, this.platform)); }
+  protected override wakes() { return this.platform; }
   abstract readonly hears: boolean;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
