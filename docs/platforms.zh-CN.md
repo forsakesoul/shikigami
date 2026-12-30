@@ -122,11 +122,15 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 - **登录文件等于你的整个账号。** 存在 `~/.config/shikigami/telegram.json`，权限 600，不打印，不进日志。谁拿到它，就能读写你账号里的一切。在 Telegram → 设置 → 设备 里可以结束它。
 - **还没有人用真实账号试过。**
 
-连接：
+在 Mac App 的「设置 > 聊天软件」里点 Telegram 的「连接」。不用敲命令，也不用输手机号和登录验证码：
 
-1. 在 <https://my.telegram.org> → API development tools 拿到 `api_id` 和 `api_hash`。
-2. 在你自己的终端里运行 `shikigami telegram connect`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，密钥、验证码和密码都不显示。想把文件放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
-3. `shikigami telegram disconnect` 会停掉 Telegram 值班、删除登录文件，并在 Telegram 那边退出登录。连不上 Telegram 时文件照样删，再提醒你去「设备」里结束。
+1. 看完说明，点同意。
+2. 在 <https://my.telegram.org> → API development tools 拿到 `api_id` 和 `api_hash`，贴进来。只做一次。
+3. 用手机扫码：Telegram → 设置 → 设备 → 关联桌面设备。开了两步验证的，再输一次密码。密码只发给 Telegram，不保存。
+
+也可以在你自己的终端里运行 `shikigami telegram connect`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，密钥、验证码和密码都不显示。想把文件放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
+
+在 App 里点「管理」断开，或者运行 `shikigami telegram disconnect`，会停掉 Telegram 值班、删除登录文件，并在 Telegram 那边退出登录。连不上 Telegram 时文件照样删，再提醒你去「设备」里结束。
 
 **为什么要自己申请 api_id。** Telegram 允许整个项目共用一个 api_id，那样你可以省掉第一步。但一个手机号只能申请一个，违规通知只发给那个账号，十天没改好就停用，所有用户一起断。AI 这一条还说不清，一次投诉就可能让大家都用不了。网上能找到的官方客户端 api_id 不允许拿来用，用了账号会被限制。所以现在每个人用自己的。
 

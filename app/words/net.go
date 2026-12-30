@@ -201,7 +201,7 @@ var netZh = Net{
 	Tones: map[string]string{"brief": "先说结论，简短稳重", "direct": "直接，不客套", "polite": "礼貌，把话说完整", "casual": "随口说，不客气"},
 	Cares: map[string]string{"ask": "要东西时先给我看", "show": "每条都先给我看"},
 	Near:  map[string]string{"yes": "是", "no": "不是"},
-	Apps:  map[string]string{"lark": "飞书", "wechat": "微信", "dingtalk": "钉钉", "slack": "Slack", "douyin": "抖音", "xiaohongshu": "小红书", "weibo": "微博", "discord": "Discord", "github": "GitHub", "mail": "邮箱"},
+	Apps:  map[string]string{"lark": "飞书", "wechat": "微信", "dingtalk": "钉钉", "slack": "Slack", "telegram": "Telegram", "douyin": "抖音", "xiaohongshu": "小红书", "weibo": "微博", "discord": "Discord", "github": "GitHub", "mail": "邮箱"},
 }
 
 var netEn = Net{
@@ -345,7 +345,7 @@ var netEn = Net{
 	Tones: map[string]string{"brief": "Conclusion first, short and measured", "direct": "Straight, no pleasantries", "polite": "Polite and in full", "casual": "Casual, as to a friend"},
 	Cares: map[string]string{"ask": "Show me requests first", "show": "Show me everything first"},
 	Near:  map[string]string{"yes": "Yes", "no": "No"},
-	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "Mail"},
+	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "telegram": "Telegram", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "Mail"},
 }
 
 var netJa = Net{
@@ -487,7 +487,7 @@ var netJa = Net{
 	Tones: map[string]string{"brief": "結論から、短く落ち着いて", "direct": "率直に、前置きなし", "polite": "丁寧に、省略せず", "casual": "気軽に"},
 	Cares: map[string]string{"ask": "頼みごとは先に見せる", "show": "すべて先に見せる"},
 	Near:  map[string]string{"yes": "はい", "no": "いいえ"},
-	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "メール"},
+	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "telegram": "Telegram", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "メール"},
 }
 
 var netEs = Net{
@@ -633,5 +633,5 @@ var netEs = Net{
 	Tones: map[string]string{"brief": "Primero la conclusión, breve y con mesura", "direct": "Directo, sin cortesías", "polite": "Cortés y completo", "casual": "Informal, como a un amigo"},
 	Cares: map[string]string{"ask": "Enseñarme antes las peticiones", "show": "Enseñármelo todo antes"},
 	Near:  map[string]string{"yes": "Sí", "no": "No"},
-	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "Correo"},
+	Apps:  map[string]string{"lark": "Lark", "wechat": "WeChat", "dingtalk": "DingTalk", "slack": "Slack", "telegram": "Telegram", "douyin": "Douyin", "xiaohongshu": "RedNote", "weibo": "Weibo", "discord": "Discord", "github": "GitHub", "mail": "Correo"},
 }

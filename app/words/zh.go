@@ -158,10 +158,10 @@ var zh = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "没有开会话", desk.Idle: "空闲", desk.Waiting: "等你回答", desk.Working: "正在忙", desk.Closed: "已关闭"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
+		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）", desk.Telegram: "Telegram（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
 	},
 	OpenSession: "打开会话", Reopen: "重新打开会话",
-	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack"},
+	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram"},
 	Resume:   "恢复", TurnOff: "关闭接管", Leave: "不再跟进…", Cover: "接管",
 
 	Review:      "先给我看",
