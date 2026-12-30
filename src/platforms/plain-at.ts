@@ -2,10 +2,10 @@
 import type { ChatApp, Locale } from "../i18n.ts";
 
 // Not in an address, a path or a package (kim@example.com, @types/node), and not <@U123>, which is how Slack and DingTalk write a real one.
-const TYPED = /(?<![A-Za-z0-9._%+\-/<@＠])[@＠]([\p{L}\p{N}_][^\s@＠<>，。！？、；：（）()'"“”「」,:;!?/]*)(?!\/)(?=[^\p{L}\p{N}]|$)/gu;
+const TYPED = /(?<![A-Za-z0-9._%+\-/<@＠])[@＠](?![a-zA-Z0-9._-]+\/)([\p{L}\p{N}_][^\s@＠<>，。！？、；：（）()'"“”「」,:;!?/]*)(?!\/)(?=[^\p{L}\p{N}]|$)/gu;
 /** The first name with a typed @ that mentions nobody. In Telegram @username is a real mention. */
 export function plainAt(app: ChatApp, text: string): string | undefined {
-  for (const [, name] of text.matchAll(TYPED)) if (app !== "telegram" || !/^[A-Za-z]\w{4,31}(?!\w)/.test(name!)) return "@" + name;
+  for (const [token, name] of text.matchAll(TYPED)) if (app !== "telegram" || token.startsWith("＠") || !/^[A-Za-z]\w{4,31}(?!\w)/.test(name!)) return "@" + name;
   return undefined;
 }
 

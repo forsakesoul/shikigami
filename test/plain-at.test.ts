@@ -14,7 +14,8 @@ afterEach(() => { for (const [k, v] of Object.entries(kept)) if (v === undefined
 
 test("which @ is only text", () => {
   for (const [text, at] of [["@小周 收到", "@小周"], ["麻烦@小周，看下", "@小周"], ["＠Kim: done", "@Kim"], ["@所有人 开会", "@所有人"]] as const) expect(plainAt("wechat", text)).toBe(at);
-  for (const text of ["kim@example.com", "npm i @types/node", "https://example.com/@kim", "<@U0FAKEKIM1> done", "at 5 @ the office", "logo@2x.png", "123456@chatroom"]) expect(plainAt("slack", text)).toBeUndefined();
+  for (const text of ["kim@example.com", "npm i @types/node", "npm i @my-tools/pkg", "npm i @foo.bar/pkg", "https://example.com/@kim", "<@U0FAKEKIM1> done", "at 5 @ the office", "logo@2x.png", "123456@chatroom"]) expect(plainAt("slack", text)).toBeUndefined();
+  expect(plainAt("telegram", "＠kim_made_up done")).toBe("@kim_made_up");
   expect([plainAt("telegram", "@kim_made_up done"), plainAt("telegram", "@小周 done")]).toEqual([undefined, "@小周"]);
 });
 
@@ -45,7 +46,7 @@ for (const app of Object.keys(TO) as (keyof typeof TO)[]) test(app + ": in a gro
 
 test("on-call's say: the same in a group, not with a real mention, after the user's yes or in a direct chat", async () => {
   const sent: string[] = [], group = "123456@chatroom", person = "wxid_zhou1", store = new Map<string, unknown>([["locale", "en"], ["session:" + group, {}], ["session:" + person, {}]]);
-  const desk = { app: "wechat", db: { transaction: (f: () => void) => ({ immediate: f }) }, get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); }, plan: () => ({ owner: "me", targets: { [person]: { scope: "person" }, [group]: { scope: "group" } } }), rooms: () => [], whyShut: () => undefined, vet: async () => undefined,
+  const desk = { app: "wechat", db: { query: () => ({ all: () => [] }), transaction: (f: () => void) => ({ immediate: f }) }, get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); }, plan: () => ({ owner: "me", targets: { [person]: { scope: "person" }, [group]: { scope: "group" } } }), rooms: () => [], whyShut: () => undefined, vet: async () => undefined,
     api: { identity: () => "me", say: async (_c: string, t: string) => { sent.push(t); }, mention: async (_c: string, t: string) => { sent.push("real " + t); } } } as never;
   await expect(say(desk, group, "@Kim done")).rejects.toThrow("only text here");
   expect(sent).toEqual([]);
