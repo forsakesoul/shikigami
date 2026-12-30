@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
 import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
 
@@ -24,14 +25,7 @@ export const isObject = (v: unknown): v is Json => typeof v === "object" && v !=
 const LIMIT = 200;
 const MAX_PAGES = 10;
 
-export function wechatCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.OCS_WECHAT_CLI;
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "wechat-use"))) return join(dir, "wechat-use");
-  }
-  return null;
-}
+export const wechatCliPath = (env: NodeJS.ProcessEnv = process.env): string | null => programPath(env, "wechat-use", "OCS_WECHAT_CLI");
 
 function error(result: CliResult): ChatError {
   const named = told(result), text = (named ? named.code + ": " + named.message : result.stderr.trim() || result.stdout.trim()).slice(0, 300);

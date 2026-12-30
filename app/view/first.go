@@ -225,7 +225,7 @@ func (m *Model) stepChats() {
 		})
 		ui.Text(t.DraftSub).Style(small)
 	})
-	m.finder(ui.NewSignal(0))
+	m.finder(func() int { return 0 })
 }
 
 func (m *Model) stepDone() {

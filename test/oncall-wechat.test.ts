@@ -15,6 +15,7 @@ import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -797,6 +798,40 @@ test("for dates covered chats and groups are read, but only those used lately", 
   expect(got.filter((m) => m.chat === GROUP).map((m) => [m.where, m.direct, m.known])[0]).toEqual(["登录联调", false, false]);
   wechat.api.lately = async () => new Set([GROUP]);
   expect((await read())!.some((m) => m.chat === LIN)).toBeFalse();
+});
+
+test("who waits comes from the list of chats; where the user has read the last message, that chat is read once for it", async () => {
+  let unread = 1, at = Math.floor(Date.now() / 1000), said: object[] = [];
+  const line = (n: number, message_content: string, own: boolean, before = 0) => ({ ...row(n, message_content, own), create_time: at - before });
+  const seen: string[][] = [];
+  const api = new WechatApi("wechat-use", async (args) => { seen.push([...args]); return { code: 0, stderr: "", stdout: JSON.stringify({ rows: args[0] === "sessions" ? [{ username: LIN, display_name: "小林", last_timestamp: at, last_msg_type: 1, unread_count: unread, summary: "周六来吃饭吗" }, { username: "wxid_ads01", display_name: "资讯", last_timestamp: at, last_msg_type: 49, unread_count: 3, summary: "头条" }] : said }) }; },
+    (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1), d = new WechatDesk(api, tempDir("oncall-wechat-"));
+  desk.others.splice(0, Infinity, d);
+  desk.api.glance = async () => {};
+  const start = Date.now(), view = () => waitingView([d], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+  const look = async (after: number) => { setSystemTime(start + after); wantWaiting(desk, Date.now()); await lookForWaiting(desk); };
+  try {
+    d.ready();
+    await look(0);
+    expect(view()).toEqual([["小林", "周六来吃饭吗"]]);
+    await look(4 * 60_000);
+    expect(seen).toHaveLength(1);
+    // They went on in WeChat itself, so it is no longer unread.
+    unread = 0; at += 120; said = [line(2, "来", true)];
+    await look(6 * 60_000);
+    expect([seen.map((c) => c[0]), view()]).toEqual([["sessions", "sessions", "history"], []]);
+    await look(12 * 60_000);
+    expect(seen).toHaveLength(4); // nothing new there
+    // Read, and not answered.
+    at += 600; said = [line(3, "带点什么？", false), ...said];
+    await look(18 * 60_000);
+    expect([seen.length, view()]).toEqual([6, [["小林", "带点什么？"]]]);
+    // Under cover all, a chat that is shut is listed as well.
+    d.set("plan", { ...d.plan(), allSince: start, excluded: [LIN] });
+    at += 600; said = [line(5, "几点到？", false), line(4, "水果", true), ...said];
+    await look(24 * 60_000);
+    expect(view()).toEqual([["小林", "几点到？"]]);
+  } finally { setSystemTime(); d.db.close(); }
 });
 
 test("WeChat hourly limits are per group, including agreed sends, and failed sends release their slot", async () => {

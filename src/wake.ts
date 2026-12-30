@@ -714,8 +714,7 @@ export async function each<T>(items: Iterable<T>, work: (item: T) => Promise<voi
   }));
 }
 
-/** `unclear`: ocs did not answer in time, so nobody knows yet. */
-export interface PollReport { delivered: number; failed: number; unclear?: number; errors: string[]; watches: number }
+export interface PollReport { delivered: number; failed: number; errors: string[]; watches: number }
 
 /** Did the message reach the watch only because its session follows the chat? */
 const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
@@ -724,7 +723,7 @@ const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
 };
 
 /** Wake one session for one message, at most once. `gone`: the closed session it would have been for. */
-export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed" | "unclear">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
+export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
   const { env, now } = deps, platform = deps.platform ?? defaultChatPlatform(), source = deps.source ?? platform.source(deps.run);
   const id = String(message.message_id);
   let watch = routed, aside: string | undefined;
@@ -809,7 +808,6 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     return retry;
   });
   if (open) {
-    report.unclear = (report.unclear ?? 0) + 1;
     deps.log("no answer in time from ocs for " + id + " → " + watch.owner + ": not known whether it arrived, not resent");
     return "done";
   }
@@ -1236,8 +1234,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       }
     });
     if (retry) report.failed++;
-    else if (code === "timeout") report.unclear = (report.unclear ?? 0) + 1;
-    else report.delivered++;
+    else if (code !== "timeout") report.delivered++;
     deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;

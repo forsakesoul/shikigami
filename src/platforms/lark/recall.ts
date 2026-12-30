@@ -10,7 +10,6 @@ import { WORD_MS } from "./unpause.ts";
 const LOGIN = "lark-cli auth login --scope im:message:recall";
 const P = "shikigami lark: ";
 const en = {
-  usage: "usage: shikigami lark recall <om_id>\n  Takes back a message that a session sent from this computer, and stops watching it. Only when the user asked for it.",
   notOurs: (id: string) => id + " is not on record as sent by a session on this computer, so it stays. If the user typed it, they can recall it in Lark",
   noWord: "nothing shows that the user asked for this: they typed nothing in this session after that message, or it was over 30 minutes ago. Do not recall on your own. Ask them here, or let them run the command in a terminal",
   noMessage: (id: string, why: string) => "could not read " + id + ": " + why + ". Nothing was recalled",
@@ -24,7 +23,6 @@ const en = {
   unsure: (id: string, why: string) => "it is not certain whether " + id + " was recalled: " + why + ". Look in Lark before you try again",
 };
 const zh: typeof en = {
-  usage: "用法: shikigami lark recall <om_id>\n  撤回会话从这台电脑代发的一条消息，并停止等它的回复。用户说了要撤回才能用。",
   notOurs: (id) => "没有 " + id + " 由这台电脑上的会话代发的记录，没有撤。用户自己打的，请用户在飞书里撤回",
   noWord: "看不出是用户要撤回：那条发出之后用户没在这个会话里说过话，或者已经过了 30 分钟。不要自己决定撤回。在这里问用户，或者请用户在终端里运行这条命令",
   noMessage: (id, why) => "读不到 " + id + "：" + why + "。没有撤回",
@@ -38,7 +36,6 @@ const zh: typeof en = {
   unsure: (id, why) => "不确定 " + id + " 撤回了没有：" + why + "。先到飞书里看一眼，再决定要不要重试",
 };
 const ja: typeof en = {
-  usage: "使い方: shikigami lark recall <om_id>\n  このコンピューターからセッションが代わりに送ったメッセージを取り消し、返信待ちもやめます。ユーザーが頼んだときだけ使えます。",
   notOurs: (id) => id + " には、このコンピューターのセッションが送った記録がないため、取り消していません。ユーザー本人が書いたものは Lark で取り消せます",
   noWord: "ユーザーが頼んだことを確認できません。そのメッセージのあと、このセッションに何も入力していないか、30 分以上たっています。自分の判断で取り消さないでください。ここで確認するか、ユーザーにターミナルで実行してもらってください",
   noMessage: (id, why) => id + " を読めませんでした: " + why + "。取り消していません",
@@ -52,7 +49,6 @@ const ja: typeof en = {
   unsure: (id, why) => id + " を取り消せたかどうか分かりません: " + why + "。もう一度試す前に Lark で確認してください",
 };
 const es: typeof en = {
-  usage: "uso: shikigami lark recall <om_id>\n  Retira un mensaje que una sesión envió desde este equipo y deja de esperar respuesta. Solo si el usuario lo pidió.",
   notOurs: (id) => "no consta que una sesión de este equipo enviara " + id + ", así que se queda. Si lo escribió el usuario, puede retirarlo en Lark",
   noWord: "nada indica que el usuario lo pidiera: no escribió nada en esta sesión después de ese mensaje, o hace más de 30 minutos. No lo retires por tu cuenta. Pregúntale aquí o que ejecute la orden en un terminal",
   noMessage: (id, why) => "no se pudo leer " + id + ": " + why + ". No se retiró nada",

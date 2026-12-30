@@ -50,6 +50,7 @@ import {
 import { commitmentHits } from "./commitment.ts";
 import { leaveView, welcome } from "./leave-back.ts";
 import { askingView, noteAsking } from "./asked-of-me.ts";
+import { hear, heardIn } from "../waiting.ts";
 import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { stalls } from "./holding.ts";
 import { unmark } from "./mark.ts";
@@ -315,6 +316,7 @@ export class Desk {
       "pragma busy_timeout=4000;create table if not exists local(k text primary key,v text);create table if not exists events(at integer,chat text,state text,run text);create table if not exists health(minute integer primary key,good integer)",
     );
     this.trials = new Trials(this.db);
+    api.heard = (rows) => hear(this, rows);
     if (!this.get("shut-known")) this.db.transaction(() => {
       const p = this.plan() as Plan | undefined;
       // "Pause everything" noted its groups like a button did, and ends by itself.
@@ -477,6 +479,7 @@ export class Desk {
       quiet: Object.fromEntries(rooms.filter((r) => r.status === "silent" && r.quiet).map((r) => [r.target.chat, r.quiet!])),
       notes: Object.fromEntries((this.db.query("select k,v from local where k glob 'note:*' order by rowid").all() as { k: string; v: string }[]).map((x) => [x.k.slice(5), JSON.parse(x.v) as string])),
       held: held.map((r) => ({ name: r.target.name, chat: r.target.chat, state: r.status, why: r.why, until: this.restsUntil(r.target.chat) })),
+      drafts: this.get("answer-count"), // of those asked for in the app: sent as they were, changed, written without one, not used
       heartbeat: beat,
       started: this.get("started"),
       lastPoll: this.get("lastPoll"),
@@ -1021,6 +1024,61 @@ export class Desk {
     if (t.in !== undefined ? t.scope === "group" : this.byThread(t)) return !wake.watches.some((w) => w.expires > now() && w.chat === chat && (w.chatWide || w.thread === t.chat));
     return !routes(wake).some((r) => r.chat === chat);
   }
+  /** The user presses Send themselves: also where on-call stays out, but not while everything is paused or a session has the chat. */
+  private mayPress(p: Plan, t: Target): boolean {
+    return !this.stopping && this.plan().epoch === p.epoch && t.chat !== this.get("self") && !this.isShut(t.in ?? t.chat) && !this.get("paused") && !routes(this.wake()).some((r) => r.chat === (t.in ?? t.chat));
+  }
+  /** What waits in a chat, read anew: the messages of others up to what this account wrote before them. */
+  private async waitsIn(p: Plan, t: Target): Promise<{ messages: LarkMessage[]; theirs: LarkMessage[] }> {
+    if (this.api.owner !== p.owner) throw Error("Account changed");
+    await this.api.membership(t, this.get<Drill>("drill"));
+    const { messages } = await this.api.read(t), own = messages.findIndex((x) => x.sender?.id === p.owner);
+    hear(this, heardIn(t, messages, p.owner));
+    return { messages, theirs: own < 0 ? messages : messages.slice(0, own) };
+  }
+  /** Begins a draft that the user asked for and reads before it goes out. Undefined: they have answered meanwhile. Without a run no AI began, and they can still write themselves. */
+  async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {
+    const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
+    if (theirs.length === 0) return undefined;
+    const upTo = messages[0]!.message_id!;
+    const said = this.material(theirs.slice(0, 20)), writers = new Set(theirs.map((x) => x.sender?.id ?? "")), earlier = await this.earlier(p, t, theirs);
+    await lookUp(this, t, said, writers);
+    const prompt = "The owner asked for this draft. They read it, change it and decide themselves whether it goes out. Write the answer they would most likely give. Where it takes a decision, a time or a fact that is not known here, use null and say in \"why\" what they have to add.\n" +
+      this.prompt(t, said, earlier, false, writers, { text: "", mark: "" }, draftVoice(said + earlier, voiceOf()));
+    try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
+  }
+  /** The draft, once it is written. A null text says why there is none. */
+  async takeDraft(t: Target, run: string): Promise<{ text: string | null; why: string } | undefined> {
+    const result = this.agent("result", run), outcome = draftState(result, run);
+    if (outcome === "wait") return undefined;
+    if (outcome === "review") throw Error("No draft");
+    const { reply, why } = JSON.parse(result.reply) as { reply?: unknown; why?: unknown }, p = this.plan(), none = { text: null, why: typeof why === "string" ? why.slice(0, 200) : "" };
+    if (typeof reply !== "string" || reply.trim() === "" || deniesAi(reply)) return none;
+    const { messages } = await this.api.read(t, true), text = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
+    return (await this.astray(p, t, text, messages)) ? none : { text, why: "" };
+  }
+  /** Sends what the user wrote or agreed to, after the same checks as every answer. `upTo`: the last message they had read. */
+  async press(t: Target, upTo: string, text: string, id: string, sending: () => void): Promise<{ trouble?: "answered" | "changed" | "paused" | "session" | "pace" | "failed" | "unsure"; upTo?: string }> {
+    let out = false, top: LarkMessage | undefined;
+    const claim = { took: false };
+    try {
+      const p = this.plan();
+      if (this.get("paused")) return { trouble: "paused" };
+      if (!this.mayPress(p, t)) return { trouble: "session" };
+      const { messages, theirs } = await this.waitsIn(p, t);
+      top = messages[0];
+      if (theirs.length === 0 || !top) return { trouble: "answered" };
+      if (top.message_id !== upTo) return { trouble: "changed", upTo: top.message_id };
+      await this.out(p, t, top, text, id, { count: 1, print: hash(JSON.stringify([[top.message_id, top.content, top.deleted, top.sender?.id]])), messages }, claim, () => { out = true; sending(); }, true);
+      return {};
+    } catch (e) {
+      if (claim.took && e instanceof NotSent) this.unclaim(top!.message_id!);
+      if (e instanceof Kept) return { trouble: "pace" };
+      if (e instanceof NotSent) return { trouble: "failed" };
+      const why = e instanceof Error ? e.message : "";
+      return { trouble: out ? "unsure" : why === "Conversation changed" ? "changed" : why === "Already assigned" ? "session" : "failed" };
+    }
+  }
   async scan(p: Plan, t: Target) {
     // A session took the chat while an answer was going out: what became of it is still found out, and nothing else done.
     const settles = this.settles(p, t);
@@ -1043,6 +1101,7 @@ export class Desk {
     // written meanwhile is in there, so that reading is also the last check before sending.
     if (this.api.slow && r.run && r.status === "drafting" && now() <= (r.until || 0) && this.pending(r.run)) return;
     const { messages, has_more } = await this.api.read(r.target);
+    hear(this, heardIn(t, messages, p.owner));
     if (t.scope === "person" && this.app === "lark" && !this.trial()) await noteAsking(this, { chat: t.chat, name: t.name }, messages, now()).catch(() => {});
     const assignment = t.assignment;
     if (
@@ -1658,73 +1717,14 @@ export class Desk {
   private async reply(p: Plan, r: State, t: Target, m: LarkMessage, reply: string, runId: string, count: number, seen: LarkMessage[]) {
     if (this.trial()) throw Error("Trial: nothing is sent");
     if (await this.astray(p, t, reply, seen)) { r.ready = r.previous = undefined; return this.save(p, r, "review", "notes"); }
-    const d = this.get<Drill>("drill"), assignment = t.assignment, fingerprint = r.fingerprint;
-    const guard = async () => {
-      await this.api.membership(t, d);
-      const latest = this.api.slow ? { messages: seen } : await this.api.read(t);
-      if (
-        !this.available(p, t) ||
-        this.api.identity() !== p.owner ||
-        latest.messages[0]?.message_id !== m.message_id ||
-        hash(
-          JSON.stringify(
-            (assignment
-              ? latest.messages.filter((x) =>
-                  assignment.ids.includes(x.message_id!),
-                )
-              : latest.messages.slice(0, count)
-            ).map((x) => [x.message_id, x.content, x.deleted, x.sender?.id]),
-          ),
-        ) !== fingerprint
-      )
-        throw Error("Conversation changed");
-    };
     r.sent = hash(reply);
-    let claimed = false;
+    const claim = { took: false };
     try {
-      await this.api.send(t, m, reply, runId, guard, () => {
-        const wakes = this.wakes();
-        if (wakes !== undefined) {
-          // In the lock that sessions take a chat in: whoever comes first has the message. "sending" is written before the lock
-          // is left, so that a crash from here on counts as "it may be out".
-          updateState(process.env, wakes, (state) => {
-            const id = m.message_id!;
-            if (!this.available(p, t) || state.inflight.includes(id)) throw Error("Already assigned");
-            // Given to a session that got it. If nobody has seen it there, or the user has said what to answer, on-call answers.
-            if (state.handled.includes(id)) { if (!this.told(t.chat) && !unseen(state, t.in ?? t.chat, id)) throw new Given(); } else { state.handled.push(id); claimed = true; }
-            this.save(p, r, "sending");
-          });
-          return;
-        }
-        if (this.activeService)
-          updateState(process.env, (state) => {
-            const c = control(state);
-            if (held(state, t.chat, p.owner)) throw Error("Owner intervened");
-            if (assignment) {
-              if (
-                !c ||
-                c.jobs[t.chat]?.key !== assignment.key ||
-                c.epoch !== p.epoch ||
-                binding(state, t.chat)?.owner !== assignment.owner
-              )
-                throw Error("Assignment changed");
-              c.out[t.chat] = { hash: hash(reply), at: now() };
-            } else {
-              if (
-                binding(state, t.chat) ||
-                (state.handled.includes(m.message_id!) && !unseen(state, t.chat, m.message_id!)) ||
-                state.inflight.includes(m.message_id!)
-              )
-                throw Error("Already assigned");
-              if (!state.handled.includes(m.message_id!)) { state.handled.push(m.message_id!); claimed = true; }
-            }
-          });
-        this.save(p, r, "sending");
-      });
+      await this.out(p, t, m, reply, runId, { count, print: r.fingerprint, messages: seen }, claim, () => this.save(p, r, "sending"));
     } catch (e) {
       if (this.plan().epoch !== p.epoch) return;
       // The session that has taken the chat meanwhile answers it then.
-      if (claimed && e instanceof NotSent && !this.tellHolder(t, m.message_id, "unsent")) this.unclaim(m.message_id!);
+      if (claim.took && e instanceof NotSent && !this.tellHolder(t, m.message_id, "unsent")) this.unclaim(m.message_id!);
       if (e instanceof Given) {
         r.ready = r.previous = r.look = undefined;
         r.cursor = m.message_id;
@@ -1746,6 +1746,70 @@ export class Desk {
         this.save(p, r, "changed");
       } else this.event(t.chat, report(e));
     }
+  }
+  /** The way out of every answer, on-call's and the user's own from the app (`pressed`): nothing goes out if the account or the
+   * conversation is another one by then, or if somebody else is at it. What the user sends themselves needs no cover and no end of a trial. */
+  private async out(p: Plan, t: Target, m: LarkMessage, reply: string, runId: string, seen: { count: number; print: string | undefined; messages: LarkMessage[] }, claim: { took: boolean }, sending: () => void, pressed = false): Promise<void> {
+    const d = this.get<Drill>("drill"), assignment = t.assignment, may = () => (pressed ? this.mayPress(p, t) : this.available(p, t));
+    const guard = async () => {
+      await this.api.membership(t, d);
+      const latest = this.api.slow ? { messages: seen.messages } : await this.api.read(t);
+      if (
+        !may() ||
+        this.api.identity() !== p.owner ||
+        latest.messages[0]?.message_id !== m.message_id ||
+        hash(
+          JSON.stringify(
+            (assignment
+              ? latest.messages.filter((x) =>
+                  assignment.ids.includes(x.message_id!),
+                )
+              : latest.messages.slice(0, seen.count)
+            ).map((x) => [x.message_id, x.content, x.deleted, x.sender?.id]),
+          ),
+        ) !== seen.print
+      )
+        throw Error("Conversation changed");
+    };
+    await this.api.send(t, m, reply, runId, guard, () => {
+      const wakes = this.wakes();
+      if (wakes !== undefined) {
+        // In the lock that sessions take a chat in: whoever comes first has the message. "sending" is written before the lock
+        // is left, so that a crash from here on counts as "it may be out".
+        updateState(process.env, wakes, (state) => {
+          const id = m.message_id!;
+          if (!may() || state.inflight.includes(id)) throw Error("Already assigned");
+          // Given to a session that got it. If nobody has seen it there, or the user has said what to answer, on-call answers.
+          if (state.handled.includes(id)) { if (!pressed && !this.told(t.chat) && !unseen(state, t.in ?? t.chat, id)) throw new Given(); } else { state.handled.push(id); claim.took = true; }
+          sending();
+        });
+        return;
+      }
+      if (this.activeService)
+        updateState(process.env, (state) => {
+          const c = control(state);
+          if (!pressed && held(state, t.chat, p.owner)) throw Error("Owner intervened");
+          if (assignment) {
+            if (
+              !c ||
+              c.jobs[t.chat]?.key !== assignment.key ||
+              c.epoch !== p.epoch ||
+              binding(state, t.chat)?.owner !== assignment.owner
+            )
+              throw Error("Assignment changed");
+            c.out[t.chat] = { hash: hash(reply), at: now() };
+          } else {
+            if (
+              binding(state, t.chat) ||
+              (!pressed && state.handled.includes(m.message_id!) && !unseen(state, t.chat, m.message_id!)) ||
+              state.inflight.includes(m.message_id!)
+            )
+              throw Error("Already assigned");
+            if (!state.handled.includes(m.message_id!)) { state.handled.push(m.message_id!); claim.took = true; }
+          }
+        });
+      sending();
+    }, pressed);
   }
   /** Did it come for a session that was closed by then? */
   private missed(t: Target, id: string): boolean {

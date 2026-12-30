@@ -104,6 +104,10 @@ type Model struct {
 	// beside are the calendars of today on the page of dates.
 	beside *ui.Signal[[]desk.Calendar]
 	Kept   Kept
+	// chatTab is the list that shows on the page of chats: who waits, all,
+	// people, groups. KeptWaits is set on a phone only.
+	chatTab   *ui.Signal[int]
+	KeptWaits KeptWaits
 	// yearOn is the review that is open, 0 for none.
 	yearOn *ui.Signal[int]
 	// Picture is the window as a PNG, for saving the review; nil where there
@@ -185,7 +189,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 	return &Model{
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
 		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
@@ -299,6 +303,7 @@ func (m *Model) load() {
 			m.locked.Set(got.ReadOnly)
 			m.now.Set(time.Now())
 			m.snap.Set(got)
+			m.keep(got.Waiting)
 			m.phase.Set(ready)
 		})
 	}()

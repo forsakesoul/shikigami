@@ -26,6 +26,7 @@ import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
@@ -65,6 +66,9 @@ export abstract class TalkApi implements DeskApi {
   /** Since when everybody is covered, 0 when not. Nothing older is answered. */
   began: () => number = () => 0;
   wrote: (m: Sent, chat: string, peer?: string) => void = () => {};
+  heard: (rows: Heard[]) => void = () => {};
+  /** Reads who wrote since then, for the list of those who wait: the same look at all chats that "cover all" takes. */
+  async glance(from: number): Promise<void> { await this.sureOfSelf(); await this.wroteIn(from, this.now(), from); }
   /** The app's name in errors. */
   protected abstract title: string;
   constructor(protected now: () => number = Date.now) {}

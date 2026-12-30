@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -152,14 +151,7 @@ func TestStepShots(t *testing.T) {
 			b.m.connect(desk.Slack)
 			b.settle()
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			_ = f.Close()
+			shoot(t, filepath.Join(dir, name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

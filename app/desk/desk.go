@@ -422,7 +422,10 @@ type Snapshot struct {
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
-	Decide   []Dilemma
+	Decide []Dilemma
+	// Waiting is who waits for an answer, the longest first. It is nil when
+	// shikigami is too old to say.
+	Waiting  []Wait
 	TrustAll bool
 	Trusts   []Trusted
 	Learning Learning
@@ -540,6 +543,13 @@ const (
 	PickFor Verb = "de-pick"
 	SayFor  Verb = "de-say"
 	DropFor Verb = "de-drop"
+	// NoAnswer takes a chat out of those that wait, until they write again.
+	NoAnswer Verb = "wt-drop"
+	// WriteFor has the AI draft an answer there, SendIt sends what the user made
+	// of it after ten seconds, and UndoIt takes it back until then.
+	WriteFor Verb = "wt-write"
+	SendIt   Verb = "wt-send"
+	UndoIt   Verb = "wt-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"
