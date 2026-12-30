@@ -6,6 +6,7 @@ import { toSelf } from "./notify.ts";
 import type { Desk } from "./oncall.ts";
 import { all, overrule, type Ask } from "./oncall-ask.ts";
 import { didBetween } from "./oncall-mandate.ts";
+import { ruled } from "./leave-app.ts";
 import { backOf, ownLeave, ruleLine, words, type Back } from "./own-leave.ts";
 
 const MOST = 60;
@@ -16,7 +17,7 @@ const decided = (desk: Desk, b: Back): Ask[] => all(desk).filter((a) => a.by?.wh
 /** For the app and the tab: the leave that is set, or the one that is over until the user has seen it. */
 export function leaveView(desk: Desk, l: Locale, at = Date.now()) {
   const now = ownLeave(desk, at);
-  if (now) return { on: true, days: spanText(now, l), rules: now.rules.map((r) => ruleLine(r, l)), decided: [], did: [] };
+  if (now) return { on: true, days: spanText(now, l), ...ruled(now), rules: now.rules.map((r) => ruleLine(r, l)), decided: [], did: [] };
   const b = backOf(desk, at);
   if (!b || b.seen) return undefined;
   const d = decided(desk, b).map((a) => ({ id: a.id, text: a.text, who: a.by!.name ?? "", at: a.decided!, answer: a.state, said: a.words ?? "", begun: a.begun !== undefined, change: canChange(a) }));

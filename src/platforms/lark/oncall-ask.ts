@@ -263,10 +263,18 @@ const SELF = "shikigami";
 /** Puts a leave to the user, all of it on one card. A newer one replaces the one before. */
 export async function proposeLeave(desk: Desk, p: Plan, owner = SELF, at = Date.now()): Promise<Ask> {
   check(p, at);
-  desk.db.transaction(() => { for (const a of openAsks(desk)) if (a.leave) save(desk, { ...a, state: "expired", decided: at, told: true, back: true }); }).immediate();
-  const named = new Set(p.rules.map((r) => keyOf(r.scope)));
-  return ask(desk, owner, card(desk, p, { free: isFree(desk, at), kept: settings(desk).filter((s) => !named.has(s.key)).length }), at, undefined, { leave: p });
+  replaced(desk, at);
+  return ask(desk, owner, cardFor(desk, p, at), at, undefined, { leave: p });
 }
+const replaced = (desk: Desk, at: number): void => desk.db.transaction(() => { for (const a of openAsks(desk)) if (a.leave) save(desk, { ...a, state: "expired", decided: at, told: true, back: true }); }).immediate();
+/** What the user set otherwise, in every app. */
+export const inUse = (desk: Desk) => [desk, ...desk.others.filter((d) => d.plan())].flatMap(settings);
+export function cardFor(desk: Desk, p: Plan, at = Date.now(), l?: Locale): string {
+  const named = new Set(p.rules.map((r) => keyOf(r.scope)));
+  return card(desk, p, { free: isFree(desk, at), kept: inUse(desk).filter((s) => !named.has(s.key)).length }, l);
+}
+/** The user read the whole card in the app and pressed yes. One that still waits for an answer is replaced by it. */
+export function agreedInApp(desk: Desk, p: Plan, at = Date.now()): void { check(p, at); replaced(desk, at); setOwn(desk, p, at); }
 /** The session takes back a question of its own: it is settled, or no longer matters. Nobody is told. */
 export function drop(desk: Desk, id: string, owner: string, at = Date.now()): boolean {
   return desk.db.transaction(() => {

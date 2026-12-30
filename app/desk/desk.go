@@ -403,6 +403,11 @@ type Snapshot struct {
 	// Away is nil when the user is not on leave and there is nothing to look
 	// at from the last one.
 	Away *Away `json:"leave"`
+	// AwayWith is nil where nobody can be named to decide during a leave.
+	AwayWith *AwayWith `json:"leaveWith"`
+	// Absent are the colleagues on leave, now or later. It is nil when shikigami
+	// is too old to say, and on a phone.
+	Absent []Absence
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.

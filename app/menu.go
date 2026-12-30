@@ -82,7 +82,11 @@ func (a *app) duty() []*mygo.MenuItem {
 		all = item(a.t.ResumeAll, icons.Play, a.m.Toggle)
 	}
 	all.Disabled = !g.Ready
-	return append(out, mygo.Separator(), keyed(all, pauseKey))
+	out = append(out, mygo.Separator(), keyed(all, pauseKey))
+	if label, do := a.m.LeaveItem(); label != "" {
+		out = append(out, item(label, icons.Sun, func() { a.open(); do() }))
+	}
+	return out
 }
 
 // short is as much as a menu has room for.

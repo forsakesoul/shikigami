@@ -39,9 +39,18 @@ func (m *Model) when(w desk.When) string {
 // user but an overlap.
 func (m *Model) planned() {
 	t := m.T.Dates
-	at := m.dates
 	column(t.Title, nil)
 	sheet(func() {
+		ui.Show(func() bool { return m.snap.Get().Absent != nil }, m.onLeaves)
+		ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.found)
+	})
+}
+
+// found is what was found in messages.
+func (m *Model) found() {
+	t := m.T.Dates
+	at := m.dates
+	{
 		ui.Column().Style(card).Children(func() {
 			setting(t.Switch, m.datesSub, m.datesSwitch)
 			ui.Show(func() bool { return at().Reach && (at().On || at().Place == "far") }, func() {
@@ -91,7 +100,7 @@ func (m *Model) planned() {
 				}, func(x row) { m.kept(x.Plan, x.gone) })
 			})
 		})
-	})
+	}
 }
 
 // rows is a list with a hairline between two.

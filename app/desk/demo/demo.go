@@ -253,6 +253,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return mailbox, d.s.Mail.Round.Last.IsZero()
 	case desk.HandSend:
 		return d.noteOf(a.ID), true
+	case desk.SetAway:
+		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
 	case desk.DatesOn:
@@ -511,6 +513,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
 	case desk.HandMake, desk.HandTo, desk.HandEdit, desk.HandSend:
 		return d.hand(a)
+	case desk.SetAway, desk.NoteAbsence, desk.EndAbsence:
+		return d.leave(a)
 	case desk.EndAway, desk.SeenAway:
 		if s.Away == nil {
 			return errGone
