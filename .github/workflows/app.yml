@@ -15,11 +15,20 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  check:
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [vet, test, mac, simulator]
+  vet:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./... && go vet -tags e2e ./...
+        env: { GOOS: darwin, GOARCH: amd64 }
+  native:
     # Apple silicon runners queue for minutes.
     runs-on: macos-15-intel
     defaults:
@@ -32,23 +41,25 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: app/go.mod
-          # Restoring the full Go cache takes about 100s on Intel.
-          cache: false
-      - if: matrix.task == 'vet'
-        run: test -z "$(gofmt -l .)"
-      - if: matrix.task == 'vet'
-        run: go vet ./... && go vet -tags e2e ./...
-      - if: matrix.task == 'test'
-        run: go test -json ./...
-      - if: matrix.task == 'mac'
-        run: go tool mygo build
-      - if: matrix.task == 'simulator'
-        run: sh island/build.sh simulator && go tool mygo build -platform ios/simulator
-        working-directory: app/phone
-  # Both autorelease scripts wait for this check on the exact commit.
+          cache-dependency-path: app/go.sum
+      - name: Test and build on one Mac
+        shell: bash
+        run: |
+          # MyGo generates sources. Keep the tests on the original checkout.
+          git worktree add --detach "$RUNNER_TEMP/build" HEAD
+          go test ./... &
+          tests=$!
+          cd "$RUNNER_TEMP/build/app"
+          go tool mygo build &
+          desktop=$!
+          cd phone
+          sh island/build.sh simulator
+          go tool mygo build -platform ios/simulator
+          wait "$desktop"
+          wait "$tests"
   app:
-    needs: check
-    if: always()
+    needs: [vet, native]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.check.result }}" = success
+      - run: test "${{ needs.vet.result }}" = success && test "${{ needs.native.result }}" = success
