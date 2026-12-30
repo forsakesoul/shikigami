@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.33.2
+
+- **Install no longer waits for a Homebrew that stands still.** After a few minutes the installer takes over, and Homebrew can have the command later.
+- Needs shikigami 0.89.2.
+
 ## 0.33.1
 
 - **Learning says what it does:** counting chats, nothing new just now, or what it waits for, such as a pause. Resume is beside it.

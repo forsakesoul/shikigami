@@ -4,6 +4,7 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Updates through Homebrew no longer stand still": { zh: "通过 Homebrew 更新不再卡住", ja: "Homebrew 経由の更新が止まらなくなりました", es: "Las actualizaciones por Homebrew ya no se quedan paradas", ko: "Homebrew를 통한 업데이트가 더는 멈추지 않습니다" },
   "Learning says what it is doing": { zh: "点了学习，看得出它在做什么", ja: "学習が今何をしているか分かるように", es: "El aprendizaje dice qué está haciendo", ko: "학습이 지금 무엇을 하는지 보여 줍니다" },
   "Memory keeps one matter together": { zh: "记忆：同一件事接成一件", ja: "記憶：同じ件を 1 つにまとめます", es: "Memoria: un asunto, una sola entrada", ko: "기억: 같은 일을 하나로" },
   "Lark colleagues come along to a new computer": { zh: "换电脑，飞书同事的资料也能带走", ja: "Lark の同僚の情報も新しいパソコンへ", es: "Los colegas de Lark también pasan al ordenador nuevo", ko: "Lark 동료 정보도 새 컴퓨터로" },
@@ -51,6 +52,9 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Updates through Homebrew no longer stand still": {
+    ko: "`shikigami upgrade`와 자동 업데이트가 Homebrew가 새 버전을 배치하는 단계에서 멈출 수 있었습니다. macOS가 Homebrew 샌드박스 안의 프로그램에 응답하지 않을 때가 있기 때문입니다(Homebrew/brew#24235). 다운로드와 확인은 그대로 Homebrew가 하고, 배치는 이제 시키가미가 합니다. 문제가 있으면 이전 버전으로 돌아갑니다.\n\n- 앱의 설치도 몇 분 안에 끝나지 않으면 설치 스크립트로 바꿉니다.\n- 다음 업데이트부터 적용됩니다.\n- 직접 `brew install`이나 `brew upgrade`를 실행하면 아직 멈출 수 있습니다. Ctrl-C를 누르고 `shikigami upgrade`를 실행하세요.",
+  },
   "Learning says what it is doing": {
     ko: "학습을 누르면 이제 결과를 알려 줍니다. 대화를 세는 중인지, 방금 보았지만 새로운 것이 없는지, 무엇을 기다리는지 나옵니다. WeChat의 전체 학습이 0에 머물러 있으면 그 이유도 나옵니다.\n\n- 모두 일시 정지하면 다른 앱처럼 Lark 학습도 멈추고, 옆 버튼으로 다시 시작하면 이어서 배웁니다.\n- 확인을 기다리는 추측이 몇 개인지 보이고, 눌러서 바로 볼 수 있습니다.\n- 다시 시작한 직후 `shikigami doctor`가 실행 중이 아니라고 말하지 않습니다.",
   },

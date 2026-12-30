@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.89.2": {
+    en: "Updates through Homebrew no longer stand still from now on. If the user's own `brew upgrade` does: Ctrl-C, then `shikigami upgrade`",
+    zh: "以后通过 Homebrew 更新不再卡住。用户自己跑 `brew upgrade` 卡住时：Ctrl-C，再运行 `shikigami upgrade`",
+    ja: "Homebrew 経由の更新は今後止まりません。ユーザーの `brew upgrade` が止まったら Ctrl-C のあと `shikigami upgrade`",
+    es: "Las actualizaciones por Homebrew ya no se paran. Si se para un `brew upgrade` del usuario: Ctrl-C y luego `shikigami upgrade`",
+  },
   "0.89.1": {
     en: "While everything is paused, learning stops in Lark too, as in the other apps. `shikigami doctor` says so; resuming is for the user",
     zh: "全部暂停时，飞书的学习也会停，和别的软件一样。`shikigami doctor` 会写明，恢复由用户本人来做",
