@@ -1189,6 +1189,14 @@ export function sendCount(p: PartyState, member: PartyMember, now = Date.now()):
   return hourlyGuard(member) ? (p.times[member.chat] ?? []).filter((t) => now - t < ALL_WINDOW_MS).length : p.sends[member.chat] ?? 0;
 }
 
+/** The hourly limit of a group for showing, and when the next message can go out if it is reached. Undefined where nothing is counted by the hour. */
+export function hourlyOf(state: LarkState, chat: string, now = Date.now()): { limit: number | null; until?: number } | undefined {
+  const p = party(state), m = p.members.find((x) => x.chat === chat);
+  if (m === undefined || m.trusted !== undefined || !hourlyGuard(m)) return undefined;
+  const recent = (p.times[chat] ?? []).filter((t) => now - t < ALL_WINDOW_MS).sort((a, b) => a - b);
+  return { limit: m.limit ?? null, ...(m.limit !== undefined && recent.length >= m.limit ? { until: recent[recent.length - m.limit]! + ALL_WINDOW_MS } : {}) };
+}
+
 export type SendBudget = { ok: true } | { ok: false; count: number; hourly: boolean; resumes: number | null; /** Only agents were answering each other. */ loop?: true };
 
 /** Only agents have been talking for LOOP_LIMIT turns. */

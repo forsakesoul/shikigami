@@ -14,9 +14,9 @@ import { conversationBrief } from "./conversation-brief.ts";
 // noted as unclear until its channel or a late answer tells. What a poller that was ended left in
 // flight is looked up in the channels of ocs and goes out again unless it arrived (unsettled.ts).
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { acquireLock, ocsHome } from "./store.ts";
+import { acquireLock, ocsHome, replaceFile } from "./store.ts";
 import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
@@ -475,7 +475,7 @@ export function updateState<T>(env: NodeJS.ProcessEnv, a: ChatPlatform | ((state
     state.handled = state.handled.slice(-HANDLED_KEEP);
     const tmp = statePath(env, platform.id) + "." + process.pid + ".tmp";
     writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 });
-    renameSync(tmp, statePath(env, platform.id));
+    replaceFile(tmp, statePath(env, platform.id));
     return result;
   } finally {
     unlock();

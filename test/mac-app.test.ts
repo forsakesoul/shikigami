@@ -79,7 +79,11 @@ for (const [name, cask, fails] of [["new", false, false], ["known to Homebrew, b
     writeFileSync(join(prefix, "bin", "brew"), '#!/bin/sh\necho "$*" >> "' + log + '"\ncase "$1" in *install) exit ' + (fails ? 1 : 0) + " ;; esac\n");
     chmodSync(join(prefix, "bin", "brew"), 0o755);
     let opened = 0;
-    expect(installApp({ PATH: "/usr/bin:/bin", HOME: prefix }, join(bin, "shikigami"), () => { opened++; })).toBe(fails ? 1 : 0);
+    expect(installApp({ PATH: "/usr/bin:/bin", HOME: prefix }, join(bin, "shikigami"), () => { opened++; }, false)).toBe(fails ? 1 : 0);
     expect(readFileSync(log, "utf8").trim().split("\n").at(-1)).toBe((cask ? "reinstall" : "install") + " --cask --adopt leeguooooo/tap/shikigami-app");
     expect(opened).toBe(fails ? 0 : 1);
+    // One that is there updates itself: Homebrew writing into it would have macOS ask.
+    const before = readFileSync(log, "utf8");
+    expect(installApp({ PATH: "/usr/bin:/bin", HOME: prefix }, join(bin, "shikigami"), () => { opened++; }, true)).toBe(0);
+    expect([readFileSync(log, "utf8"), opened]).toEqual([before, fails ? 1 : 2]);
   });

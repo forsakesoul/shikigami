@@ -25,11 +25,3 @@ export function sameWords(body: string, own: readonly string[]): boolean {
   const said = bare(body);
   return said.length > 1 && [...said].length <= 16 && ON_IT.test(body) && own.slice(-5).some((x) => bare(x) === said);
 }
-
-const size = (text: string) => [...text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim()].length;
-/** Several times longer than what people write in this group (#47)? Needs a few messages to compare with. */
-export function outOfScale(body: string, others: readonly string[]): { chars: number; usual: number } | null {
-  if (others.length < 5) return null;
-  const sizes = others.map(size).sort((a, b) => a - b), usual = sizes[Math.floor(sizes.length / 2)]!, chars = size(body);
-  return chars > Math.max(/\p{Script=Han}/u.test(body) ? 60 : 160, 4 * usual) ? { chars, usual } : null;
-}

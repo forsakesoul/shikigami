@@ -698,14 +698,35 @@ test("what the group's session writes is held to the rules of a draft", async ()
   expect(out()).toBe(3);
 });
 
-test("only WeChat group drafts choose one message when topics differ", async () => {
-  const { come, prompts } = await group();
-  await come(row(610, "有人知道导出在哪吗"));
-  const rule = "answer only the most important message";
-  expect(prompts[0]).toContain(rule);
-  const other = { ...wechat.plan().targets[GROUP]!, chat: "oc_group" };
-  expect(desk["prompt"](other, "hello", "", false, new Set())).not.toContain(rule);
-  expect(wechat["prompt"]({ ...other, scope: "person" }, "hello", "", false, new Set())).not.toContain(rule);
+test("a WeChat group where the user looks first: on-call drafts, and the session may not send by itself", async () => {
+  const { setManner } = await import("../src/platforms/lark/manner.ts"), { answerView } = await import("../src/platforms/answer.ts");
+  const { come, woken } = await group(() => ({ reply: "看下网关日志", why: "" })), out = () => calls.filter((c) => c[0] === "send" && !c.includes("--dry-run")).length;
+  setManner(wechat, GROUP, "careful");
+  await come({ ...row(251, "@我 登录 500 怎么查"), is_mentioned: true });
+  expect([woken.length, out()]).toEqual([0, 0]);
+  expect(answerView(wechat, GROUP, Date.now())).toMatchObject({ state: "draft", text: "看下网关日志" });
+  await expect(say(wechat, GROUP, "看下网关日志")).rejects.toThrow("before it goes out");
+  expect(out()).toBe(0);
+  // Small talk: the session hears that it may join in.
+  setManner(wechat, GROUP, "casual");
+  await come({ ...row(252, "@我 周末去哪"), is_mentioned: true });
+  expect(woken.at(-1)).toContain("偶尔也接一句闲话");
+});
+
+test("in a WeChat group each gets a reply of their own; a draft for the user stays one", async () => {
+  let answer: object = { reply: null, why: "", waiting: false };
+  const { come, prompts, at } = await group(() => answer);
+  at.wake = "parked"; // no session there: on-call answers itself
+  answer = { replies: [{ n: 1, reply: "知夏 导出在文件菜单里" }, { n: 2, reply: "南风 测试服是 41 版" }] };
+  await come({ ...row(612, "测试服现在是哪一版"), sender_wxid: "wxid_ji001", sender_display_name: "南风" }, { ...row(611, "有人知道导出在哪吗"), sender_display_name: "知夏" });
+  const out = () => calls.filter((c) => c[0] === "send").map((c) => c.find((x) => x.startsWith("--text="))!.slice(7));
+  expect(out()).toEqual(["知夏 导出在文件菜单里"]);
+  await come(row(613, "知夏 导出在文件菜单里", true));
+  expect(out()).toEqual(["知夏 导出在文件菜单里", "南风 测试服是 41 版"]);
+  expect(prompts).toHaveLength(1);
+  const t = wechat.plan().targets[GROUP]!, rule = "answer only the most important message";
+  expect(prompts[0]).not.toContain(rule);
+  expect(wechat["prompt"](t, "hello", "", false, new Set())).toContain(rule);
 });
 
 test("WeChat group mentions are explicit, never downgraded or retried", async () => {

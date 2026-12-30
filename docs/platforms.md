@@ -35,6 +35,8 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 "@name" typed into the text of a group message is only text: they are not notified, and others can see that it is not real. Shikigami stops it before it goes out and has the session write the name without the @. Telegram's @username and `<@id>` in Slack and DingTalk are real mentions and go out; direct chats are left alone. When you want exactly this text, the session adds `--now` (`--agreed` for `oncall say`).
 
+Where no AI mark is put on, length gives an AI away too. Before a session sends in any chat app, also with `oncall say`, the text is compared with what you usually type in that chat, or with what the others write if you typed fewer than five messages in the last three days. A text that is more than four times as long, and longer than 60 Chinese characters or 160 letters, comes back once to be written shorter, together with the main points of how you write. If you agreed to exactly this text, or it has to be this long, the session runs the same command again and it goes out. Groups that sessions joined in Lark have this check already, with `--long`. In a chat with too few messages to compare nothing is checked.
+
 When nothing can be read for three minutes, the sessions that sent something there within the last hour are told once, and once more when it works again: first read what came meanwhile, then decide whether to send. Nothing is sent again by itself. Sessions that only wait for an answer are not woken for this; what they missed reaches them as usual afterwards. A Shikigami command that fails to read or send meanwhile says since when and why.
 
 ## DingTalk

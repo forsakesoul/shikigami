@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { opencodeSettings, placeOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { plus, used } from "./ai-use.ts";
 import type { Told } from "./confined.ts";
 
 type Env = NodeJS.ProcessEnv;
@@ -53,6 +54,9 @@ const claude: Other = {
       if (e.type === "system" && e.subtype === "init") { told = true; if (!Array.isArray(e.tools) || e.tools.length > 0 || (e.mcp_servers?.length ?? 0) > 0) t.acted = true; }
       if (e.type === "assistant" && Array.isArray(e.message?.content) && e.message.content.some((c: any) => /tool_use/.test(String(c?.type)))) t.acted = true;
       if (e.type === "result") {
+        const u = e.usage; // what was read from the cache is told apart
+        t.used = used(typeof u?.input_tokens === "number" ? u.input_tokens + (u.cache_creation_input_tokens ?? 0) : undefined, 0, u?.output_tokens);
+        if (t.used) t.used.read = u.cache_read_input_tokens ?? 0;
         if (e.is_error === false && e.subtype === "success" && typeof e.result === "string") { t.reply = plainReply(e.result); t.done = told; }
         else t.errors += words(e.result ?? e.errors ?? e.subtype) + "\n";
       }
@@ -76,6 +80,8 @@ const pi: Other = {
       if (e.type !== "message_end" || e.message?.role !== "assistant") continue;
       const parts = (Array.isArray(e.message.content) ? e.message.content : []) as any[];
       if (parts.some((c) => /tool/i.test(String(c?.type)))) t.acted = true;
+      const u = e.message.usage, now = used(typeof u?.input === "number" ? u.input + (u.cacheWrite ?? 0) : undefined, 0, u?.output);
+      t.used = plus(t.used, now && { ...now, read: u.cacheRead ?? 0 });
       if (e.message.stopReason === "stop") { t.reply = plainReply(parts.filter((c) => c?.type === "text").map((c) => c.text).join("")); t.done = true; }
       else t.errors += words(e.message.errorMessage ?? e.message.stopReason) + "\n";
     }
@@ -111,6 +117,10 @@ const opencode: Other = {
     for (const e of lines(out)) {
       if (/tool/.test(String(e.type)) || /tool/.test(String(e.part?.type)) || e.part?.reason === "tool-calls") t.acted = true;
       if (e.type === "text" && typeof e.part?.text === "string") t.reply += e.part.text;
+      if (e.type === "step_finish") {
+        const u = e.part?.tokens, now = used(typeof u?.input === "number" ? u.input + (u.cache?.write ?? 0) : undefined, 0, typeof u?.output === "number" ? u.output + (u.reasoning ?? 0) : undefined);
+        t.used = plus(t.used, now && { ...now, read: u.cache?.read ?? 0 });
+      }
       if (e.type === "step_finish" && e.part?.reason === "stop") t.done = true;
       if (e.type === "error") t.errors += words(e.error) + "\n";
     }
@@ -131,6 +141,7 @@ const server = (id: AiId): Other => ({
     const m = x?.message ?? x?.choices?.[0]?.message;
     if (m?.tool_calls?.length > 0) t.acted = true;
     if (typeof m?.content === "string") { t.reply = plainReply(m.content); t.done = x.done === true || x.choices?.[0]?.finish_reason === "stop"; }
+    t.used = used(x?.prompt_eval_count, 0, x?.eval_count) ?? used(x?.usage?.prompt_tokens, x?.usage?.prompt_tokens_details?.cached_tokens, x?.usage?.completion_tokens);
     if (x?.error) t.errors = words(x.error);
     return t;
   },

@@ -180,7 +180,7 @@ bun src/cli.ts help
 
 | Command | Purpose |
 | --- | --- |
-| `shikigami doctor` | Check account, task access and worker readiness |
+| `shikigami doctor` | Say why on-call does not answer and what helps. With a task worker set up: check account, task access and worker readiness |
 | `shikigami status` | Inspect service health, queue, active runs and circuit breakers |
 | `shikigami pause` / `resume` | Suspend or resume new dispatches |
 | `shikigami cancel <run-id>` | Cancel one run |

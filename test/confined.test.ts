@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { findAis } from "../src/ai.ts";
-import { chosen, confined, confinedArgs, readRun, signInScript, whyNot } from "../src/confined.ts";
+import { spent } from "../src/ai-use.ts";
+import { findAis, linking } from "../src/ai.ts";
+import { signInLine } from "../src/codex-signin.ts";
+import { chosen, confined, confinedArgs, ownHome, readRun, signInScript, whyNot } from "../src/confined.ts";
 import { kindOf } from "../src/run-trouble.ts";
 import { forgetShell, withShell } from "../src/shell-env.ts";
 import { styleFor } from "../src/reply-style.ts";
@@ -126,6 +128,22 @@ test("why there is no answer, by its kind only", async () => {
   const r = await over(run);
   expect(r.trouble).toBe("old");
   expect(JSON.stringify(r)).not.toContain("web_search");
+});
+
+test("Codex counts a conversation from its beginning: only what an answer added is noted", async () => {
+  const turn = (all: number, read: number, out: number) => says("", ['{"type":"thread.started","thread_id":"thread-0001"}', '{"type":"item.completed","item":{"type":"agent_message","text":"ok"}}', JSON.stringify({ type: "turn.completed", usage: { input_tokens: all, cached_input_tokens: read, output_tokens: out } })].join("\n"));
+  const runs = [id(), id(), id()];
+  turn(1000, 0, 10);
+  confined("spawn", "/", "--for", "reply", "--run-id", runs[0]!, "--keep", "--", "one"); await over(runs[0]!);
+  turn(2100, 900, 25);
+  confined("resume", runs[0]!, "--for", "reply", "--run-id", runs[1]!, "--", "two"); await over(runs[1]!);
+  expect(spent(process.env).today).toEqual({ n: 2, tokens: 1010 + 215, unknown: 0, top: "reply" });
+  says("ok"); // it does not say this time, so of the next one nobody knows what it added
+  confined("resume", runs[1]!, "--for", "reply", "--run-id", runs[2]!, "--", "three"); await over(runs[2]!);
+  turn(5000, 0, 50);
+  const last = id();
+  confined("resume", runs[2]!, "--for", "reply", "--run-id", last, "--", "four"); await over(last);
+  expect(spent(process.env).today).toEqual({ n: 4, tokens: 1225, unknown: 2, top: "reply" });
 });
 
 test("a run is found again after a restart, can be stopped, and can be gone on with", async () => {
@@ -330,6 +348,21 @@ test.skipIf(process.platform === "win32")("a login in the keychain is told from 
   await over(run);
   expect(readFileSync(join(own, "auth.json"), "utf8")).toBe('{"made":"here"}');
 }));
+
+test("where files cannot be linked, Codex is signed in once more, and that login is never replaced", async () => {
+  linking.able = false;
+  try {
+    const own = join(root, "shiki/oncall/codex/auth.json"), is = () => findAis(process.env).find((x) => x.id === "codex");
+    expect(is()).toMatchObject({ ready: false, why: "keychain" });
+    ownHome(process.env);
+    expect(existsSync(own)).toBeFalse();
+    writeFileSync(own, '{"made":"here"}');
+    expect(is()).toMatchObject({ ready: true });
+    ownHome(process.env);
+    expect(readFileSync(own, "utf8")).toBe('{"made":"here"}');
+  } finally { delete linking.able; }
+  expect(signInLine("C:\\it's\\codex.exe", "C:\\a b")).toBe("$env:CODEX_HOME='C:\\a b'; & 'C:\\it''s\\codex.exe' login; Remove-Item Env:CODEX_HOME");
+});
 
 test("a key, a server out of reach and a sign-in are told apart", () => {
   for (const [said, is] of [["Missing environment variable: `MADE_UP_KEY`.", "key"], ["stream disconnected before completion: error sending request for url (https://x/responses)", "net"], ["tcp connect error: Connection refused (os error 61)", "net"],

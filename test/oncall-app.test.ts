@@ -13,6 +13,9 @@ import { facts, setTag } from "../src/platforms/lark/know.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { held } from "../src/platforms/lark/routing.ts";
+import { hourlyOf, setLimit } from "../src/platforms/lark/party/party.ts";
+import { groupLimit } from "../src/platforms/lark/wechat-limit.ts";
+import { marksOf, setMark } from "../src/mark.ts";
 import { chooseVoice, dropVoice, voiceCandidates, voiceOf } from "../src/voice.ts";
 import { Trouble, type Sessions } from "../src/sessions/index.ts";
 import { meets, OUR_APP } from "../src/signed-parent.ts";
@@ -72,7 +75,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["limit", "oc_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"], ["fu-move", "lark:1"], ["fu-cancel", "lark:1"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -265,6 +268,38 @@ test("a chat is switched on again without a question, a followed group keeps its
   await act("review", { id: "oc_g" });
   expect(chat("oc_g")).toMatchObject({ review: true });
   expect(await act("hold", { id: "oc_unknown" })).toMatchObject({ error: "gone" });
+});
+
+test("what is to be asked at a time is there for every chat app, and can be moved, left out once and dropped", async () => {
+  const noon = new Date(now).setHours(12, 0, 0, 0), amu: Target = { chat: "wxid_a", scope: "person", peer: "wxid_a", name: "阿木", since: 1 };
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: { wxid_a: amu }, excluded: [] });
+  desk.others = [wechat];
+  now = noon;
+  const one = note(desk, { target: lin, time: "tomorrow 10am", wish: "接口好了没", owner: "claude-a" }, noon), two = note(wechat, { target: amu, time: "every day at 9:30", wish: "到了没" }, noon);
+  expect([one.id, two.id]).toEqual(["1", "1"]); // each app counts for itself
+  const list = () => (s.state() as unknown as { follow: Record<string, unknown>[] }).follow, of = (id: string) => list().find((f) => f.id === id)!;
+  expect(of("lark:1")).toMatchObject({ app: "lark", chat: "oc_lin", name: "小林", scope: "person", what: "接口好了没", state: "set", halted: false, due: new Date(one.due).toISOString(), every: "", result: "" });
+  expect(of("wechat:1")).toMatchObject({ app: "wechat", name: "阿木", canSkip: true });
+  expect(of("wechat:1").every).toContain("09:30");
+  // A phone sees it too, and no key of a person.
+  expect(of("lark:1")).not.toHaveProperty("who");
+  await send({ id: 9, do: "hello", protocol: PROTOCOL, people: true, locale: "zh", apps: ["lark", "wechat"] });
+  expect(of("lark:1")).toHaveProperty("who");
+
+  const [time] = of("lark:1").times as string[];
+  expect(await act("fu-move", { id: "lark:1", text: time })).toMatchObject({ ok: {} });
+  expect(of("lark:1").due).toBe(new Date(time!.replace(" ", "T")).toISOString());
+  const kept = of("lark:1").due;
+  expect(await act("fu-move", { id: "lark:1", text: "whenever" })).toMatchObject({ error: "unclear", message: expect.stringMatching(/\p{sc=Han}/u) });
+  expect(of("lark:1").due).toBe(kept);
+
+  expect(await act("fu-skip", { id: "wechat:1" })).toMatchObject({ ok: {} });
+  expect(new Date(of("wechat:1").due as string).getTime()).toBe(new Date(two.due).setDate(new Date(two.due).getDate() + 1));
+  expect(await act("fu-cancel", { id: "wechat:1" })).toMatchObject({ ok: {} });
+  expect(list().map((f) => f.id)).toEqual(["lark:1"]); // the one of the other app with the same number stays
+  for (const id of ["wechat:1", "lark:9", "nowhere:1", ""]) expect(await act("fu-cancel", { id })).toMatchObject({ error: "gone" });
+  await act("pause");
+  expect(of("lark:1")).toMatchObject({ halted: true });
 });
 
 test("each chat app has its own switches; pausing takes both", async () => {
@@ -781,6 +816,67 @@ test("the mark on what an AI sends: for all, a person and a group, each taken ba
   await act("pp-undo", { id: all.ok.undo });
   expect(state().marks).toEqual({ on: false });
   for (const bad of [{ tag: "x", text: "on" }, { tag: "all", text: "" }, { tag: "all", text: "maybe" }, { tag: "chats", id: "oc_unknown", text: "on" }]) expect(await act("pp-mark", bad)).toHaveProperty("error");
+});
+
+test("the mark of a direct chat is that of the person, the same as on their card", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect((s.state() as any).marks).toEqual({ on: false }); // a phone shows it too
+  const lin = () => (chat("oc_lin") as any).mark;
+  const one = await act("pp-mark", { tag: "chats", id: "oc_lin", text: "on" });
+  expect(lin()).toBe("on");
+  expect(marksOf()).toMatchObject({ people: { ou_lin: true }, chats: {} });
+  await act("pp-undo", { id: one.ok.undo });
+  expect(lin()).toBeUndefined();
+  // What was set for this very chat counts first, so that is what changes.
+  setMark("chats", ["oc_lin"], true);
+  await act("pp-mark", { tag: "chats", id: "oc_lin", text: "off" });
+  expect(lin()).toBe("off");
+  expect(marksOf()).toMatchObject({ people: {}, chats: { oc_lin: false } });
+});
+
+test("how many messages an hour: on-call's own number, or that of the group a session follows", async () => {
+  const limit = (id: string) => (chat(id) as any).limit;
+  expect(limit("oc_lin")).toEqual({ most: 10 });
+  await act("limit", { id: "oc_lin", app: "lark", text: "30" });
+  expect([limit("oc_lin"), groupLimit(desk, "oc_lin")]).toEqual([{ most: 30 }, 30]);
+  await act("limit", { id: "oc_lin", app: "lark", text: "" });
+  expect(limit("oc_lin")).toEqual({ most: 10 });
+  for (const text of ["0", "61", "1.5", "off", "-1"]) expect(await act("limit", { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "unknown" });
+  expect(await act("limit", { id: "oc_nobody", app: "lark", text: "20" })).toMatchObject({ error: "gone" });
+
+  // Nothing counts by the hour in a group that a session only joined for a while.
+  desk.party = { members: () => [], leave: () => true, transfer: () => true, hourly: (c) => hourlyOf(readState(), c), allow: (c, n) => { setLimit(c, n, process.env); } };
+  expect(limit("oc_g")).toBeUndefined();
+  expect(await act("limit", { id: "oc_g", app: "lark", text: "20" })).toMatchObject({ error: "gone" });
+  const group = (fn: (m: any, p: any) => void) => updateState(process.env, (x) => { const p = (x as any).party; fn(p.members[0], p); });
+  group((m) => { m.active = 1; m.keep = true; });
+  expect(limit("oc_g")).toEqual({ most: 0, free: true });
+  await act("limit", { id: "oc_g", app: "lark", text: "20" });
+  expect(limit("oc_g")).toEqual({ most: 20, free: true });
+  expect((readState() as any).party.members[0].limit).toBe(20);
+  const first = Date.now() - 20 * 60_000;
+  group((_, p) => { p.times = { oc_g: Array.from({ length: 20 }, (_, i) => first + i) }; });
+  expect(limit("oc_g").until).toBe(new Date(Math.ceil((first + 3_600_000) / 60_000) * 60_000).toISOString());
+  await act("limit", { id: "oc_g", app: "lark", text: "" });
+  expect(limit("oc_g")).toEqual({ most: 0, free: true });
+});
+
+test("how freely a chat is answered: a level the user picks, with its own number", async () => {
+  expect(chat("oc_lin")).toMatchObject({ level: "normal", levels: ["careful", "normal"], review: false });
+  await act("limit", { id: "oc_lin", app: "lark", text: "30" });
+  await act("level", { id: "oc_lin", app: "lark", text: "careful" });
+  expect(chat("oc_lin")).toMatchObject({ level: "careful", review: true, limit: { most: 10 } });
+  // Small talk is for groups, and a session that follows one goes by its own settings.
+  for (const id of ["oc_lin", "oc_g"]) expect(await act("level", { id, app: "lark", text: "casual" })).toMatchObject({ error: "unknown" });
+  expect(await act("level", { id: "oc_nobody", app: "lark", text: "careful" })).toMatchObject({ error: "gone" });
+  await act("review", { id: "oc_g" });
+  expect(chat("oc_g")).toMatchObject({ level: "careful", levels: ["careful", "normal"] });
+  await act("level", { id: "oc_g", app: "lark", text: "normal" });
+  expect(chat("oc_g")).toMatchObject({ level: "normal", review: false });
+  const p = desk.plan();
+  desk.set("plan", { ...p, targets: { ...p.targets, oc_ride: { chat: "oc_ride", scope: "group", name: "周末骑行", since: 1 } } });
+  await act("level", { id: "oc_ride", app: "lark", text: "casual" });
+  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
 });
 
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {

@@ -1,9 +1,10 @@
 import { beforeEach, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, mkdirSync, utimesSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { asksFirst, History, projectOf, type Roots } from "../src/sessions/history.ts";
 import { knowers, lastTyped, terms } from "../src/sessions/near.ts";
 import { running, Sessions, Trouble, type Deps } from "../src/sessions/index.ts";
+import { taskSession } from "../src/sessions/task.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -316,6 +317,32 @@ test("without Rex a session opens in the terminal it was in, else in the one use
   talk(U(4), said("user", "四")); calls = [];
   await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[0] === "/usr/bin/osascript" || c[2] === "Ghostty" || c[1] === "list-clients" ? null : ""; } }).open(U(4));
   expect(inside()).toEqual(["Ghostty", "file in Ghostty", "file in Terminal"]);
+});
+
+test.skipIf(process.platform === "win32")("a task gets a new session in the terminal the user's sessions run in; with Rex, or Codex, ocs opens it", async () => {
+  const bin = tempDir("sessions-ocs-"), env = { PATH: bin + ":/usr/bin:/bin" };
+  writeFileSync(join(bin, "ocs"), '#!/bin/sh\necho "$@" > "' + bin + '/said"\necho \'{"address":"x-1"}\'\n', { mode: 0o755 });
+  const run = deps.run, d: Deps = { ...deps, has: () => false }, asked = () => { const f = join(bin, "said"), x = existsSync(f) ? readFileSync(f, "utf8").trim() : ""; rmSync(f, { force: true }); return x; };
+  const open = (more: Partial<Deps> = {}, ai?: "claude" | "codex") => { calls = []; return taskSession("修登录", "先看 README", app, env, ai, new Sessions({ ...d, ...more })) as Promise<{ address: string }>; };
+  // Nothing was seen yet: the Mac's own.
+  expect((await open()).address).toMatch(/^claude-[0-9a-f]{8}$/);
+  expect(calls.at(-1)!.slice(0, 3)).toEqual(["/usr/bin/open", "-a", "Terminal"]);
+  // Nobody has opened the list: what runs is looked at now, and the session used last counts.
+  talk(U(2), said("user", "二")); talk(U(1), said("user", "一"));
+  runs(1, U(1), { env: "TERM_PROGRAM=ghostty", tty: "ttys001" }); runs(2, U(2), { env: "TERM_PROGRAM=iTerm.app", tty: "ttys002" });
+  const { address } = await open({}, "claude"), script = calls.at(-1)!.at(-1)!.slice(1, -1);
+  expect(calls.at(-1)![2]).toContain('application "Ghostty"');
+  expect(readFileSync(script, "utf8")).toContain("exec claude --session-id " + address.slice(7));
+  expect(readFileSync(script, "utf8")).toContain("cd " + app + " && ");
+  expect(readFileSync(script, "utf8")).toContain("'先看 README'");
+  expect(asked()).toBe("");
+  for (const [more, ai] of [[{}, "codex"], [{ has: (p: string) => p === "rex" }, undefined], [{ mac: false }, "claude"]] as const) {
+    expect(await open(more, ai)).toEqual({ address: "x-1" });
+    expect(asked()).toBe("spawn " + app + (ai ? " --host " + ai : "") + " --no-report --json --title 修登录 -- 先看 README");
+  }
+  // Rex is here and does not run.
+  await open({ has: (p) => p === "rex", run: async (...c) => { await run(...c); return c[0] === "rex" ? null : ""; } });
+  expect(asked()).toBe("");
 });
 
 test("Terminal, iTerm and Ghostty show the tab with its tty; without an answer the program comes to the front", async () => {

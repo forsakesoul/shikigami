@@ -1,7 +1,7 @@
 name: The app on Windows
 on:
   pull_request:
-    paths: ["app/**", "windows/app/**", "test/windows/app.ps1", ".github/workflows/windows-app.yml"]
+    paths: ["app/**", "windows/app/**", "test/windows/app.ps1", "test/windows/sessions.ts", "src/sessions/**", "src/run-windows.ts", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
   # Tried here first: without a pull request no Mac is needed.
   push:

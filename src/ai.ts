@@ -2,7 +2,7 @@
 // Only those that can be held to answering are offered (confined.ts). Once one was used it stays, also when another is
 // installed or signed in later: what others wrote goes to the maker of that AI, and only the user sends it elsewhere.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { RunTrouble } from "./run-trouble.ts";
@@ -26,6 +26,9 @@ export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a 
 export type Lack = Extract<RunTrouble, "key" | "signin"> | "keychain";
 type Env = NodeJS.ProcessEnv;
 
+/** Codex in the folder where npm installs for all projects. */
+const CODEX_IN_NPM = [["x64", "x86_64"], ["arm64", "aarch64"]].flatMap(([arch, cpu]) => [join("@openai", "codex", "node_modules"), ""].map((within) => join("node_modules", within, "@openai", "codex-win32-" + arch, "vendor", cpu + "-pc-windows-msvc", "bin", "codex.exe")));
+
 const homeOf = (env: Env) => env.HOME || homedir();
 export const placeOf = (env: Env) => join(env.SHIKIGAMI_HOME || join(homeOf(env), ".shikigami"), "oncall");
 /** The service is not started from a shell, so also where installers put programs. */
@@ -33,9 +36,9 @@ export function programOf(id: AiId, env: Env): string | null {
   if (SERVED[id]) return null;
   const home = homeOf(env);
   if (process.platform === "win32") {
-    // Only a program: what npm puts on the PATH is a script for cmd.exe, which cuts arguments at line breaks. Claude Code's package has the program inside.
+    // Only a program: what npm puts on the PATH is a script for cmd.exe, which cuts arguments at line breaks. The packages have the program inside.
     for (const dir of [...(env.PATH ?? "").split(delimiter), join(home, ".local", "bin"), join(home, ".opencode", "bin"), join(home, ".bun", "bin")])
-      for (const at of [id + ".exe", ...(id === "claude" ? [join("node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")] : [])])
+      for (const at of [id + ".exe", ...(id === "claude" ? [join("node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")] : id === "codex" ? CODEX_IN_NPM : [])])
         if (dir !== "" && existsSync(join(dir, at))) return join(dir, at);
     return null;
   }
@@ -51,6 +54,15 @@ export const opencodeSettings = (env: Env): string[] => ["config.json", "opencod
 export const codexHome = (env: Env): string => env.CODEX_HOME || join(homeOf(env), ".codex");
 /** Codex signed in for Shikigami alone, where its usual login is out of reach (confined.ts). */
 export const ownCodexLogin = (env: Env): string => join(placeOf(env), "codex", "auth.json");
+/** Whether files can be linked here, asked once. Windows allows that only to administrators and in developer mode. */
+export const linking: { able?: boolean } = {};
+export function canLink(env: Env): boolean {
+  if (process.platform !== "win32" && linking.able === undefined) return true;
+  return linking.able ??= (() => {
+    const dir = join(placeOf(env), "codex"), at = join(dir, "link." + process.pid);
+    try { mkdirSync(dir, { recursive: true, mode: 0o700 }); symlinkSync(join(dir, "nothing"), at, "file"); return true; } catch { return false; } finally { rmSync(at, { force: true }); }
+  })();
+}
 /** The settings that hold, with those of the profile in use. */
 export function codexSettings(text: string): Record<string, any> {
   const all = Bun.TOML.parse(text) as Record<string, any>;
@@ -85,14 +97,15 @@ function lackOf(id: AiId, bin: string, env: Env): { why: Lack; lacks?: string } 
   if (id !== "codex") return signedIn(id, bin, env) ? undefined : { why: "signin" };
   const way = codexWay(env), key = lacksKey(id, env);
   if (key !== undefined) return { why: "key", lacks: key };
-  if ((way.own && !way.login) || env.CODEX_API_KEY || env.CODEX_ACCESS_TOKEN || filled(join(codexHome(env), "auth.json")) || filled(ownCodexLogin(env))) return undefined;
-  // Signed in, and no file of it: it is in the keychain.
-  return { why: spawnSync(bin, ["login", "status"], { env, timeout: 10_000, stdio: "ignore" }).status === 0 ? "keychain" : "signin" };
+  const theirs = filled(join(codexHome(env), "auth.json"));
+  if ((way.own && !way.login) || env.CODEX_API_KEY || env.CODEX_ACCESS_TOKEN || (theirs && canLink(env)) || filled(ownCodexLogin(env))) return undefined;
+  // Signed in, and out of reach: the file cannot be shared (ownHome in confined.ts), or there is none and it is in the keychain.
+  return { why: theirs || spawnSync(bin, ["login", "status"], { env, timeout: 10_000, stdio: "ignore", windowsHide: true }).status === 0 ? "keychain" : "signin" };
 }
 function signedIn(id: Exclude<AiId, "codex">, bin: string, env: Env): boolean {
   const home = homeOf(env);
   if (id === "claude") {
-    const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] });
+    const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     try { return JSON.parse(r.stdout).loggedIn === true; } catch { return false; }
   }
   // OpenCode answers without an account too, from free models that may keep what they are sent. Those are not taken by themselves.
@@ -113,8 +126,6 @@ function served(id: AiId): string[] | undefined {
 export type Look = (env: Env) => FoundAi[];
 /** What is on this computer, in the order of AIS. Takes a moment. */
 export const findAis: Look = (env) => { forgetShell(); return AIS.flatMap((id): FoundAi[] => {
-  // It shares its login by a symbolic link (confined.ts), which Windows allows only in developer mode. Not tried there yet.
-  if (id === "codex" && process.platform === "win32") return [];
   if (SERVED[id]) { const models = served(id); return models ? [{ id, name: AI_NAME[id], ready: models.length > 0, models }] : []; }
   const bin = programOf(id, env);
   if (bin === null) return [];

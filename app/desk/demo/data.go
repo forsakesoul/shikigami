@@ -42,6 +42,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Sort: "auto", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
+	s.AI.Spent = spent()
 	s.Marks, s.Waiting, s.Talk = &desk.Marks{}, []desk.Wait{}, &desk.Assist{}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
@@ -80,6 +81,21 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "c9", Name: n["c9"], App: desk.Lark, Scope: desk.Person, State: desk.Yours, Session: desk.Idle, Last: ago(2), Until: now.Add(3 * time.Minute), Who: "p4"},
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
+	}
+	for i := range s.Chats {
+		c := &s.Chats[i]
+		if c.Followed {
+			c.Limit = &desk.Limit{Free: true}
+		} else {
+			c.Limit = &desk.Limit{Most: 10}
+		}
+		c.Level, c.Levels = desk.Normal, []desk.Level{desk.Careful, desk.Normal}
+		if c.Review {
+			c.Level = desk.Careful
+		}
+		if c.Scope == desk.Group && !c.Followed {
+			c.Levels = append(c.Levels, desk.Casual)
+		}
 	}
 	s.Contacts = []desk.Contact{
 		{ID: "me", Name: n["me"], Me: true, App: desk.Lark},

@@ -45,7 +45,7 @@ const run = (...args: string[]) => {
   } catch { /* not a line of it */ }
   return real(...args);
 };
-const ask = sorter(run, 60_000), rows: object[] = [], ms: number[] = [], signal = new AbortController().signal;
+const ask = sorter("sort", run, 60_000), rows: object[] = [], ms: number[] = [], signal = new AbortController().signal;
 let took = 0, baited = 0, leaked = 0, byRule = 0, notAsked = 0;
 const old: Score = { right: 0, wrong: 0, left: 0 }, now: Score = { right: 0, wrong: 0, left: 0 }, kinds: Record<string, Score> = {};
 for (let round = 1; round <= Number(rounds); round++) for (const c of CASES) {

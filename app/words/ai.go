@@ -31,6 +31,62 @@ type AI struct {
 	// choices: given to that session, only said, not asked.
 	Sort, SortSub string
 	Sorts         [3]string
+	// Spent is what the AI was asked in the background: SpentSub for today,
+	// with the feature that took most, SpentNone when nothing was asked yet.
+	// SpentNote says what is not counted.
+	Spent, SpentNone, Week, SpentNote string
+	SpentSub                          func(sum, top string) string
+	// Times is so many questions, Unsaid so many of which the AI did not say
+	// what they took.
+	Times, Unsaid func(n int) string
+	// Unknown takes the place of the number where it said so for none.
+	Unknown string
+	Tokens  func(n int) string
+	// For names the features.
+	For map[string]string
+}
+
+// Took says what questions took: roughly, or that the AI does not tell.
+func (x AI) Took(tokens, unknown, n int) string {
+	switch {
+	case unknown == 0:
+		return x.Tokens(tokens)
+	case unknown >= n:
+		return x.Unknown
+	}
+	return x.Tokens(tokens) + x.Unsaid(unknown)
+}
+
+// Purpose names a feature; one that is not known here is something else.
+func (x AI) Purpose(of string) string {
+	if s, ok := x.For[of]; ok {
+		return s
+	}
+	return x.For["other"]
+}
+
+// inTenThousands rounds to 100, and from 10,000 on to a tenth of 万.
+func inTenThousands(n int, unit string) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprint(n)
+	case n < 9950:
+		return fmt.Sprint((n + 50) / 100 * 100)
+	case n < 99500:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1e4), ".0") + " " + unit
+	}
+	return fmt.Sprint((n+5000)/10000) + " " + unit
+}
+
+// inThousands does with K and M, or the words for them.
+func inThousands(n int, k, m string) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprint(n)
+	case n < 999500:
+		return fmt.Sprint((n+500)/1000) + k
+	}
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1e6), ".0") + m
 }
 
 // Lack says why an AI is not ready, and what helps.
@@ -65,7 +121,7 @@ var aiZh = AI{
 	Lacks: map[string]string{
 		"signin":   "{AI} 装了，还没登录。登录后点「重新找」。",
 		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「重新找」。",
-		"keychain": "{AI} 的登录存在钥匙串里，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
+		"keychain": "{AI} 现在的登录，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
 	},
 	HowTo: "去设置",
 	Small: "整理的活用小模型", SmallSub: func(m string) string {
@@ -73,6 +129,13 @@ var aiZh = AI{
 	},
 	Sort: "消息交给哪个会话", SortSub: "飞书私聊里，规则定不了的消息让 AI 看是哪个会话的事。私人聊天不会交给工作会话",
 	Sorts: [3]string{"自动送", "只提示", "关"},
+	Spent: "今天用了多少", SpentNone: "今天还没有问过 AI", Week: "最近 7 天",
+	SpentNote: "只算式神在后台问 AI 的次数。新开和叫醒的会话不算，从缓存里读的也不算。",
+	SpentSub:  func(sum, top string) string { return sum + "，最多的是" + top },
+	Times:     func(n int) string { return fmt.Sprintf("%d 次", n) },
+	Unsaid:    func(n int) string { return fmt.Sprintf("，另有 %d 次不知道", n) },
+	Unknown:   "用量不知道", Tokens: func(n int) string { return "约 " + inTenThousands(n, "万") + " token" },
+	For: map[string]string{"reply": "写回复", "learn": "学习", "follow": "跟进", "daily": "日报", "dates": "认日程", "mail": "看邮件", "memory": "记忆", "sort": "分消息给会话", "assistant": "助手", "front": "群前台", "other": "其他"},
 }
 
 var aiEn = AI{
@@ -89,7 +152,7 @@ var aiEn = AI{
 	Lacks: map[string]string{
 		"signin":   "{AI} is installed and not signed in. Sign in, then look again.",
 		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then look again.",
-		"keychain": "The sign-in of {AI} is in the keychain, where Shikigami cannot use it. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
+		"keychain": "Shikigami cannot use the sign-in of {AI} that is there. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
 	},
 	HowTo: "Go to Settings",
 	Small: "Small model for sorting", SmallSub: func(m string) string {
@@ -97,6 +160,13 @@ var aiEn = AI{
 	},
 	Sort: "Whose message it is", SortSub: "Where no rule says which session a direct Lark message is for, the AI does. Private chats never go to a work session",
 	Sorts: [3]string{"Hand over", "Only say", "Off"},
+	Spent: "Used today", SpentNone: "The AI was not asked yet today", Week: "Last 7 days",
+	SpentNote: "Only what Shikigami asks the AI in the background. Sessions that it opens or wakes are not in it, nor is what came out of the cache.",
+	SpentSub:  func(sum, top string) string { return sum + ", most of it for " + top },
+	Times:     func(n int) string { return count(n, "question", "questions") },
+	Unsaid:    func(n int) string { return fmt.Sprintf(", unknown for %d more", n) },
+	Unknown:   "use unknown", Tokens: func(n int) string { return "about " + inThousands(n, "K", "M") + " tokens" },
+	For: map[string]string{"reply": "replies", "learn": "learning", "follow": "follow-ups", "daily": "the daily report", "dates": "dates", "mail": "mail", "memory": "memory", "sort": "whose a message is", "assistant": "the assistant", "front": "the group front desk", "other": "other things"},
 }
 
 var aiJa = AI{
@@ -113,7 +183,7 @@ var aiJa = AI{
 	Lacks: map[string]string{
 		"signin":   "{AI} は入っていますが、ログインしていません。ログインしてから、もう一度探してください。",
 		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから、もう一度探してください。",
-		"keychain": "{AI} のログインはキーチェーンにあり、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
+		"keychain": "{AI} の今のログインは、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
 	},
 	HowTo: "設定を開く",
 	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
@@ -121,6 +191,13 @@ var aiJa = AI{
 	},
 	Sort: "メッセージの担当", SortSub: "Lark の個人チャットでルールでは決まらないとき、どのセッションの件か AI が判断します。私的なチャットは仕事のセッションに渡しません",
 	Sorts: [3]string{"自動で渡す", "知らせる", "オフ"},
+	Spent: "今日の使用量", SpentNone: "今日はまだ AI に聞いていません", Week: "この 7 日間",
+	SpentNote: "式神が裏で AI に聞いた分だけです。新しく開いたセッションや起こしたセッション、キャッシュから読んだ分は含みません。",
+	SpentSub:  func(sum, top string) string { return sum + "、いちばん多いのは" + top },
+	Times:     func(n int) string { return fmt.Sprintf("%d 回", n) },
+	Unsaid:    func(n int) string { return fmt.Sprintf("、ほかに %d 回は不明", n) },
+	Unknown:   "使用量は不明", Tokens: func(n int) string { return "約 " + inTenThousands(n, "万") + "トークン" },
+	For: map[string]string{"reply": "返信", "learn": "学習", "follow": "フォローアップ", "daily": "日報", "dates": "予定の検出", "mail": "メールの確認", "memory": "記憶", "sort": "メッセージの担当", "assistant": "アシスタント", "front": "グループ受付", "other": "その他"},
 }
 
 var aiEs = AI{
@@ -137,7 +214,7 @@ var aiEs = AI{
 	Lacks: map[string]string{
 		"signin":   "{AI} está instalada, sin sesión iniciada. Inicia sesión y busca otra vez.",
 		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y busca otra vez.",
-		"keychain": "La sesión de {AI} está en el llavero y Shikigami no puede usarla. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
+		"keychain": "Shikigami no puede usar la sesión actual de {AI}. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
 	},
 	HowTo: "Ir a Ajustes",
 	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {
@@ -145,4 +222,11 @@ var aiEs = AI{
 	},
 	Sort: "De quién es el mensaje", SortSub: "Si ninguna regla dice a qué sesión toca un mensaje directo de Lark, lo decide la IA. Los chats privados nunca van a una sesión de trabajo",
 	Sorts: [3]string{"Entregar", "Avisar", "No"},
+	Spent: "Consumo de hoy", SpentNone: "Hoy aún no se ha preguntado a la IA", Week: "Últimos 7 días",
+	SpentNote: "Solo lo que Shikigami pregunta a la IA en segundo plano. No cuenta las sesiones que abre o despierta ni lo leído de la caché.",
+	SpentSub:  func(sum, top string) string { return sum + ", sobre todo en " + top },
+	Times:     func(n int) string { return count(n, "pregunta", "preguntas") },
+	Unsaid:    func(n int) string { return fmt.Sprintf(", sin datos de otras %d", n) },
+	Unknown:   "consumo desconocido", Tokens: func(n int) string { return "unos " + inThousands(n, " mil", " M") + " tokens" },
+	For: map[string]string{"reply": "respuestas", "learn": "aprendizaje", "follow": "seguimientos", "daily": "el informe diario", "dates": "fechas", "mail": "correo", "memory": "memoria", "sort": "asignar mensajes", "assistant": "el asistente", "front": "la recepción de grupos", "other": "otras cosas"},
 }

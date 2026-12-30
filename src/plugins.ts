@@ -240,7 +240,7 @@ function launch(plugin: Plugin, env: Env, input: object, timeout: number): Promi
         done({ state: reply.accepted ? "accepted" : "failed", ...(reply.ref ? { ref: clean(reply.ref, 200) } : {}), ...(reply.message ? { message: clean(reply.message, 500) } : {}) });
       } catch { done({ state: "unknown" }); }
     };
-    const child = spawn(command, plugin.manifest.command.slice(1), { cwd: plugin.dir, env: passed, stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(command, plugin.manifest.command.slice(1), { cwd: plugin.dir, env: passed, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
     const timer = setTimeout(() => { child.kill("SIGKILL"); finish(null); }, timeout);
     child.on("error", () => finish(null));
     child.stdout!.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_STDOUT) chunks.push(c); });
@@ -268,7 +268,7 @@ async function notify(env: Env, id: string, lang: Locale): Promise<Notice> {
   if (!claim) return readRun(env, id)?.notify ?? "none";
   const w = pluginWords[promptLocale(lang)];
   const text = w.notice(claim.id, claim.title, claim.result!.failed, selfTyped() + " plugin runs " + claim.id);
-  const r = spawnSync("ocs", ["dm", "--json", "--as", "shikigami", "--", claim.owner, text], { env: clear, encoding: "utf8", timeout: DM_MS });
+  const r = spawnSync("ocs", ["dm", "--json", "--as", "shikigami", "--", claim.owner, text], { env: clear, encoding: "utf8", timeout: DM_MS, windowsHide: true });
   // The values of `ocs dm --json`: accepted, deferred, parked, skipped, failed, unknown.
   const wake = r.status === 0 ? dmWake(r.stdout ?? "") : null;
   const got: Notice = wake === "accepted" || wake === "deferred" ? "told" : wake === "parked" ? (willHear(env, claim.owner) ? "told" : "pending") : "unknown";

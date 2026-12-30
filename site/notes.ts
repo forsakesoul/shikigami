@@ -4,6 +4,11 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Each chat answered in its own way": { zh: "每个对话按自己的方式回", ja: "チャットごとに返し方を変える", es: "Cada chat, a su manera", ko: "대화마다 답하는 방식을 다르게" },
+  "See what Shikigami will ask for you": { zh: "到点要帮你问的，都列出来了", ja: "時間になったら聞くことの一覧", es: "Lo que Shikigami preguntará por ti", ko: "대신 물어볼 일을 한눈에" },
+  "What your AI allowance goes into": { zh: "看得到 AI 额度用在哪", ja: "AI の利用枠が何に使われたか", es: "En qué se va la cuota de tu IA", ko: "AI 사용량이 어디에 쓰였는지" },
+  "More works on Windows": { zh: "Windows 上能做的更多了", ja: "Windows でできることが増えました", es: "Más cosas funcionan en Windows", ko: "Windows에서 더 많은 일이 됩니다" },
+  "When something is stuck": { zh: "卡住的时候", ja: "止まってしまったとき", es: "Cuando algo se atasca", ko: "무언가 멈췄을 때" },
   "Say it to the assistant": { zh: "说一句话，让助手去做", ja: "アシスタントにひとこと", es: "Díselo al asistente", ko: "비서에게 한마디로" },
   "Your other Macs": { zh: "连接你的另一台 Mac", ja: "別の Mac をつなぐ", es: "Tus otros Mac", ko: "내 다른 Mac 연결하기" },
   "On-call goes on by itself": { zh: "停下来以后会自己接着回", ja: "止まっても自動で再開", es: "La guardia sigue sola", ko: "멈춰도 스스로 이어서 답합니다" },
@@ -41,6 +46,21 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Each chat answered in its own way": {
+    ko: "- 대화의 '…' 메뉴에 답하는 방식이 세 단계로 있습니다. 신중은 모든 메시지를 먼저 보여 주고, 보내기를 눌러야 보냅니다. 보통은 지금까지와 같습니다. 잡담은 그룹에서만 고를 수 있고, 가끔 한마디씩 끼어들며 한 시간에 최대 20개까지 보냅니다.\n- AI 표시와 한 시간 최대 개수도 대화마다 정할 수 있습니다. 휴대폰에서도 됩니다.\n- 그룹에서 여러 사람이 서로 다른 것을 물으면 물은 순서대로 한 사람씩 따로 답합니다.\n- AI 표시가 없는 대화에서는 평소보다 긴 답을 보내기 전에 한 번 다시 씁니다.\n- 기다리는 메시지 아래에 어느 세션이 언제 받았고 지금 일하는 중인지 나옵니다.\n\n지어낸 대화로만 시험했습니다.",
+  },
+  "See what Shikigami will ask for you": {
+    ko: "'내일 10시에 다 됐는지 물어봐 줘' 같은 부탁이 모두 날짜 페이지에 나옵니다. 누구에게, 무엇을, 언제 묻는지와 결과를 모든 채팅 앱에 대해 보여 줍니다. 시간을 바꾸거나, 이번만 건너뛰거나, 그만둘 수 있습니다. 휴대폰에서는 첫 화면에 있습니다.",
+  },
+  "What your AI allowance goes into": {
+    ko: "당번, 일일 보고, 일정, 메일은 뒤에서 내 AI에 묻습니다. 오늘 토큰을 대략 얼마나 썼고 어느 기능이 가장 많이 썼는지 설정에서 볼 수 있습니다. 누르면 최근 7일이 나옵니다. 숫자만 기록하며 대화 내용과 이름은 없고, 이 컴퓨터에만 남습니다.",
+  },
+  "More works on Windows": {
+    ko: "- 답장이 오면 메시지를 보낸 세션을 깨웁니다. [ocs](https://github.com/leeguooooo/open-cross-session)가 필요합니다.\n- Codex로 초안을 쓸 수 있습니다. 로그인이 한 번 더 필요하면 창이 열립니다.\n- `shikigami open` 뒤에 맡은 대화 이름을 적으면 Rex 없이 세션을 엽니다.\n\n가짜 Lark로 Windows 컴퓨터에서 시험했습니다. 실제 계정과 DingTalk, Slack, Telegram은 아직입니다.",
+  },
+  "When something is stuck": {
+    ko: "- `shikigami doctor`가 당번이 답하지 않는 이유와 고치는 명령을 알려 줍니다. 이름과 대화 이름이 없어 issue에 그대로 붙여 넣을 수 있습니다.\n- Homebrew 업데이트가 멈춰 새 버전이 설치되지 않는 일이 있었습니다. 이제 먼저 내려받고, 진행되지 않는 설치는 끊고 다시 합니다.\n- Rex가 없으면 Tools에서 여는 새 세션이 평소 쓰는 터미널에서 열립니다.",
+  },
   "Say it to the assistant": {
     ko: "앱에 비서가 생겼습니다. Mac과 휴대폰에서 모두 쓸 수 있습니다. 누가 답을 기다리는지, 어떤 대화를 맡고 있는지 묻거나, 누구를 그만 맡으라고, 모두 멈추라고, 방금 한 일을 되돌리라고 말하면 됩니다. 되돌릴 수 있는 일은 바로 하고 옆에 되돌리기 버튼이 나옵니다. 새 사람을 맡기 전에는 지금처럼 먼저 묻습니다. 아직 '내일 아침까지'처럼 시간이나 조건이 붙은 말은 하지 못하고, 그럴 때는 그렇다고 말하고 아무것도 바꾸지 않습니다. 지어낸 대화로만 시험했습니다.",
   },
