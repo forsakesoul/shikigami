@@ -92,8 +92,10 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
   const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
   if (serviceRecord(home())) await end();
-  if (op !== "prepare") await desk.configure(drill);
-  installTask(home(), dir);
+  try {
+    if (op !== "prepare") await desk.configure(drill);
+    installTask(home(), dir);
+  } catch (e) { taskOn(true); throw e; } // the one that was there goes on
   console.log(op === "prepare" ? prepared(desk) : t.installed);
 }
 /** The same on Linux. */
