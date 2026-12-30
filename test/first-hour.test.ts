@@ -16,11 +16,18 @@ const run = (lang: Locale, ...args: string[]) => {
 };
 
 test("without a configuration it says so, and a typo is a typo", () => {
-  const none = run("en", "doctor"), typo = run("en", "statsu");
+  const none = run("en", "runs"), typo = run("en", "statsu");
   expect([none.code, typo.code]).toEqual([1, 1]);
   expect(none.text).toContain("shikigami oncall status");
   expect(typo.text).toContain("Unknown command: statsu");
   expect(none.text + typo.text).not.toContain("ENOENT");
+}, 30_000);
+
+test("without a configuration doctor looks at on-call", () => {
+  const r = run("en", "doctor");
+  expect(r.code).toBe(2);
+  expect(r.text).toContain("Run: shikigami oncall prepare");
+  expect(r.text).toContain("shikigami telegram connect");
 }, 30_000);
 
 test("the help of on-call is about on-call", () => {

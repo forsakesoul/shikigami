@@ -34,7 +34,7 @@ func (m *Model) places() []Place {
 	always := func() bool { return true }
 	has := func(is func(desk.Snapshot) bool) func() bool { return func() bool { return is(m.snap.Get()) } }
 	mail := has(func(x desk.Snapshot) bool { return x.Mail != nil })
-	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil })
+	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil || x.Follow != nil })
 	talks := has(func(x desk.Snapshot) bool { return x.Talk != nil })
 	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })

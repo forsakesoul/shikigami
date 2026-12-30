@@ -9,7 +9,7 @@ import { existsSync, linkSync, lstatSync, mkdirSync, realpathSync, renameSync, r
 import { basename, dirname, join } from "node:path";
 import { skillPlaces } from "./skill.ts";
 import { detectLang, type Locale } from "./i18n.ts";
-import { brewed, CASK, findBrew, FORMULA, hasCask, hasFormula, MOVED_FROM, offered, refreshTap, runBrew, upgradeFormula, type Brewed } from "./brew.ts";
+import { brewed, CASK, findBrew, FORMULA, hasCask, hasFormula, installWith, MOVED_FROM, offered, refreshTap, runBrew, upgradeFormula, type Brewed } from "./brew.ts";
 import { appPath } from "./mac-app.ts";
 import { makeCopy } from "./backup.ts";
 import { alone, autoUpdates, chooseAuto, noteFound, shikigamiHome, type Env } from "./update-state.ts";
@@ -245,7 +245,7 @@ export async function cmdToBrew(current: string, deps: UpgradeDeps & { app?: () 
     if (hasFormula(b)) { if (!refreshTap(b, env)) return fail(w.tap); await upgradeFormula(b, env, deps.execPath, deps.patience); }
     else {
       refreshTap(b, env); // one that was added long ago may not have Shikigami yet; without any, the installation adds it
-      if (runBrew(b, ["install", "--formula", FORMULA], env).status !== 0) return fail("brew install");
+      if (!(await installWith(b, ["--formula", FORMULA], env))) return fail("brew install");
     }
     const got = versionOf(b.bin, env), v = parseVersion(got), have = parseVersion(versionOf(bin, env)) ?? parseVersion(current);
     if (!v) return fail("shikigami --version");
@@ -265,7 +265,7 @@ export async function cmdToBrew(current: string, deps: UpgradeDeps & { app?: () 
     }
     try { rmSync(old, { force: true }); } catch { /* it does no harm */ }
     log(NAME + ": " + w.moved(got));
-    if ((deps.app ?? (() => appPath() !== undefined))() && !hasCask(b) && runBrew(b, ["install", "--cask", "--adopt", CASK], env).status !== 0) log(NAME + ": " + w.app);
+    if ((deps.app ?? (() => appPath() !== undefined))() && !hasCask(b) && !(await installWith(b, ["--cask", "--adopt", CASK], env))) log(NAME + ": " + w.app);
     return 0;
   });
   if (code === null) { err(NAME + ": " + w.still); return OTHER_RUNS; }

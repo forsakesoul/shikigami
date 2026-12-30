@@ -48,6 +48,12 @@ export function askAnswer(desk: Desk, chat: string, now: number): boolean {
   desk.set(KEY + chat, { id: randomUUID(), state: "asked", at: now, target: { ...(known ?? { chat, scope: w.scope, name: w.name, ...(w.peer ? { peer: w.peer } : {}) }), since: now - 3 * DAY } } satisfies Answer);
   return true;
 }
+/** On-call wrote it by itself in a chat where the user sees everything first. What they are sending, or changed and took back, is left alone. */
+export function showAnswer(desk: Desk, t: Target, upTo: string, draft: string, now: number): void {
+  const old = get(desk, t.chat, now);
+  if (old && (old.state !== "draft" || (old.text !== undefined && old.at >= (waitOf(desk, t.chat)?.mine ?? 0)))) return;
+  desk.set(KEY + t.chat, { id: randomUUID(), state: "draft", at: now, target: { ...t, since: now - 3 * DAY }, upTo, draft } satisfies Answer);
+}
 /** The user pressed Send. The id of what goes out in ten seconds. */
 export function pressAnswer(desk: Desk, chat: string, text: string, now: number): string | undefined {
   const a = get(desk, chat, now);

@@ -21,7 +21,7 @@ const was = ps("[Environment]::GetEnvironmentVariable('Path','User')").stdout.tr
 const setPath = (v: string) => ps("[Environment]::SetEnvironmentVariable('Path',$env:V,'User')", { V: v });
 setPath(root + ";" + was);
 process.env.PATH = root + ";" + process.env.PATH;
-const env = { ...process.env, OCS_HOME: join(root, "ocs") }, deps = { ...systemDeps(env), start: (pid: number) => startOf(pid, undefined, root), roots: { claude, codex: join(root, "none"), db: join(root, "home", "sessions.sqlite") } };
+const env = { ...process.env, OCS_HOME: join(root, "ocs") }, sys = systemDeps(env), deps = { ...sys, windows: { ...sys.windows!, self: [process.execPath, resolve("src/cli.ts")] }, start: (pid: number) => startOf(pid, undefined, root), roots: { claude, codex: join(root, "none"), db: join(root, "home", "sessions.sqlite") } };
 const check = (what: string, ok: boolean, more?: unknown) => { if (!ok) { console.log(more); throw Error("Wrong: " + what); } console.log("ok", what); };
 const note = join(root, "started.json"), started = async () => {
   for (let i = 0; i < 120; i++) { if (existsSync(note)) { await Bun.sleep(300); const x = JSON.parse(readFileSync(note, "utf8")); rmSync(note); return x as { args: string[]; cwd: string; tty: boolean }; } await Bun.sleep(500); }
@@ -45,6 +45,11 @@ try {
   const back = await s.open(id), second = await started();
   check("it opens again after it was closed", back.how === "resumed" && second.args.at(-1) === id && back.plain === undefined, { back, second });
   await s.close(id);
+  // A new one begins with a message of several lines, with quotes and Chinese in it.
+  const said = '微信群「一起」 is yours: say "it\'s \\"done\\"" & $(calc) %PATH% ;\n\nRead first.\\', fresh = "22222222-2222-4222-8222-222222222222";
+  const where = await s.start(fresh, "Owen; 群", ["claude", "--resume", fresh, said], dir), third = await started();
+  check("a new one opens with its first message, to the letter", where !== null && third.args.at(-1) === said && third.args.length === 3 && third.cwd === dir && third.tty, { where, third });
+  check("nothing of the message stays behind", !readdirSync(join(root, "home")).some((f) => /\.(ps1|json)$/.test(f)));
   console.log("Sessions work on Windows");
 } finally {
   setPath(was);

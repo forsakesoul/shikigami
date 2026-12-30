@@ -179,7 +179,7 @@ bun src/cli.ts help
 
 | 命令 | 用途 |
 | --- | --- |
-| `shikigami doctor` | 检查账号、任务读取权限和执行环境 |
+| `shikigami doctor` | 值班不回时，查出原因和修复命令。配置了任务执行的，查账号、任务读取权限和执行环境 |
 | `shikigami status` | 查看服务、队列、运行中的任务与熔断状态 |
 | `shikigami pause` / `resume` | 暂停或恢复新任务派发 |
 | `shikigami cancel <run-id>` | 取消指定轮次 |

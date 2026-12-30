@@ -1,0 +1,92 @@
+// `shikigami doctor` for on-call: each cause gets one line and one thing to do, and nothing private is in it.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { LOCALES } from "../src/i18n.ts";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { checkup, type Seen } from "../src/platforms/oncall-doctor.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+let main: Desk, side: Desk, env: NodeJS.ProcessEnv;
+const NOW = Date.now(), codex = { id: "codex" as const, name: "Codex", ready: true };
+const plan = (chat?: string) => ({ owner: "U_ACCOUNT", epoch: 1, allSince: 0, excluded: [], targets: chat ? { [chat]: { chat, name: "Alex Example", scope: "person", since: NOW } } : {} });
+const seen = (x: Partial<Seen> = {}): Seen => ({ running: true, apps: [{ app: "slack", connected: true, state: "ready" }], ais: [codex], now: NOW, os: "linux x64", ...x });
+const look = (x?: Partial<Seen>) => checkup(main, seen(x), "en", env);
+beforeEach(() => {
+  const home = tempDir("doctor-"), dir = join(home, "oncall");
+  env = { HOME: home, SHIKIGAMI_HOME: home };
+  mkdirSync(join(dir, "slack"), { recursive: true });
+  main = new Desk(new OncallApi(), dir);
+  side = new Desk(new OncallApi(), join(dir, "slack"));
+  (side as { app: string }).app = "slack";
+  main.others.push(side);
+  main.set("heartbeat", Date.now()); main.set("lastPoll", Date.now());
+  side.set("plan", plan("D_CHAT"));
+});
+afterEach(() => { main.db.close(); side.db.close(); });
+
+test("all is well, in every language", () => {
+  for (const l of LOCALES) {
+    const r = checkup(main, seen(), l, env);
+    expect(r.ok).toBe(true);
+    expect(r.text.split("\n").filter((x) => x.startsWith("✓"))).toHaveLength(3);
+    expect(r.text).not.toMatch(/[✗·] (?!.* x64)/);
+  }
+});
+
+test("the service: not running, and running without getting anywhere", () => {
+  expect(look({ running: false })).toMatchObject({ ok: false, text: expect.stringContaining("Run: shikigami oncall prepare") });
+  main.set("lastPoll", Date.now() - 10 * 60_000);
+  expect(look()).toMatchObject({ ok: false, text: expect.stringContaining("gets nowhere, last look for messages 10 min ago") });
+});
+
+test("a chat app that was signed out is a fault only where on-call uses it", () => {
+  const r = look({ apps: [{ app: "slack", connected: true, state: "signin" }, { app: "dingtalk", connected: false, state: "signin" }, { app: "wechat", connected: false, state: "unfit" }, { app: "telegram", connected: false, state: "missing" }] });
+  expect(r.ok).toBe(false);
+  expect(r.text).toContain("✗ Slack: not signed in, or not any more\n  Run: shikigami slack connect");
+  expect(r.text).toContain("· DingTalk: not signed in");
+  expect(r.text).not.toMatch(/WeChat|Telegram/);
+  expect(look({ apps: [{ app: "slack", connected: true, state: "ready", unclear: true }] }).text).toContain("✗ Slack: gives no answer just now");
+});
+
+test("what the user chose themselves is said and is no fault", () => {
+  side.set("trial", true);
+  expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("drafts only, nothing is sent\n  Run: shikigami slack oncall trial off") });
+  side.set("plan", plan());
+  expect(look().text).toContain("covers no chat\n  Run: shikigami slack oncall cover <name>");
+  side.set("paused", { groups: [] });
+  expect(look().text).toContain("paused\n  Run: shikigami oncall resume");
+});
+
+test("the AI: none, not signed in, out of reach in the keychain", () => {
+  expect(look({ ais: [] }).text).toContain("Install Claude Code or Codex");
+  expect(look({ ais: [{ id: "claude", name: "Claude Code", ready: false, why: "signin" }] })).toMatchObject({ ok: false, text: expect.stringContaining("Run: claude auth login") });
+  expect(look({ ais: [{ ...codex, ready: false, why: "keychain" }] }).text).toContain("/oncall/codex\" codex login");
+  expect(look({ ais: [{ ...codex, ready: false, why: "keychain" }], os: "win32 x64" }).text).toContain("shikigami oncall prepare");
+});
+
+test("the allowance ran out: said while the chat waits, and not for a day-old one", () => {
+  const room = (at: number, status = "review") => side.set("room:D_CHAT", { own: [], status, since: at, at, turns: 0, why: "quota", target: { chat: "D_CHAT", name: "Alex Example", scope: "person", since: at } });
+  room(NOW - 60_000);
+  expect(look()).toMatchObject({ ok: false, text: expect.stringContaining("your AI allowance is used up") });
+  room(NOW - 60_000, "delivered");
+  expect(look().ok).toBe(true);
+  room(NOW - 2 * 864e5);
+  expect(look().ok).toBe(true);
+});
+
+test("nothing connected yet lists the ways, and one that is signed in is not asked to connect again", () => {
+  side.set("plan", null);
+  expect(look({ apps: [{ app: "slack", connected: false, state: "missing" }] })).toMatchObject({ ok: false, text: expect.stringContaining("shikigami telegram connect") });
+  expect(look({ apps: [{ app: "slack", connected: false, state: "ready" }] }).text).not.toContain("shikigami telegram connect");
+});
+
+test("no name, chat, account or error text is in it", () => {
+  side.set("error", "Slack answered: secret-error for U_ACCOUNT");
+  main.set("error", "secret-error");
+  side.set("room:D_CHAT", { own: [], status: "review", since: NOW, at: NOW, turns: 0, why: "net", target: { chat: "D_CHAT", name: "Alex Example", scope: "person", since: NOW } });
+  const r = look({ apps: [{ app: "slack", connected: true, state: "signin", how: "secret-error" }], ais: [{ ...codex, ready: false, why: "key", lacks: "SECRET_NAME" } as never] });
+  expect(r.text).not.toMatch(/secret|Alex|U_ACCOUNT|D_CHAT/i);
+});

@@ -243,3 +243,11 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
   };
   return { ...texts[lang], late: (times, now) => lateLine(times, now, lang), again: repeatLine[lang], cut: cutLine[lang] };
 }
+
+/** Without ocs nothing can wake a session. */
+export const noOcs: Record<Locale, string> = {
+  en: "ocs is not installed, and it wakes the session when somebody replies. Get it from https://github.com/leeguooooo/open-cross-session, open a new terminal and try again",
+  zh: "没装 ocs。有人回复时要靠它叫醒会话。从 https://github.com/leeguooooo/open-cross-session 装好，新开一个终端再试",
+  ja: "ocs がインストールされていません。返信があったときにセッションを起こすために必要です。https://github.com/leeguooooo/open-cross-session から入れ、新しいターミナルでもう一度お試しください",
+  es: "falta ocs, que despierta la sesión cuando alguien responde. Instálalo desde https://github.com/leeguooooo/open-cross-session, abre otra terminal e inténtalo de nuevo",
+};

@@ -172,7 +172,7 @@ export function dailyDeps(main: Desk, ledger: Ledger, history: History): Deps {
   };
   const named = (words: Word[]): Word[] => { const at = atChat(main); return words.map((w) => (w.agent && !w.by && at.has(w.chat) ? { ...w, by: at.get(w.chat)! } : w)); };
   return {
-    now: Date.now, ledger, ask: sorter(), lang: () => localeOf(main.get("locale")), nameOf,
+    now: Date.now, ledger, ask: sorter("daily"), lang: () => localeOf(main.get("locale")), nameOf,
     stands: (session) => { try { return history.doing(session)?.stood; } catch { return undefined; } },
     over: (x) => overOf(main, x), ticked: () => Math.max(0, ...finished(main).map((x) => x.over)),
     proofs: (open, since, chats, signal) => proofsOf(main, ledger, history, open, since, chats, signal, undefined, async (chats) => (await Promise.all(others().map((d) => d.said(main, since, Date.now(), chats).catch(() => [])))).flat()),

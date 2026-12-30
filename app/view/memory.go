@@ -238,13 +238,21 @@ func (m *Model) allThings() {
 	})
 }
 
+// waitsFor says whose turn it is; the service calls the user "me".
+func (m *Model) waitsFor(who string) string {
+	if who == "me" {
+		return m.T.Daily.WaitsYou
+	}
+	return m.T.Memory.Waits(who)
+}
+
 func (m *Model) thingRow(x desk.Thing) {
 	pressable(x.Title, func() { m.openThing(x.ID) }, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(x.Title).Style(strong, oneLine, s.MinWidth(0))
 				if x.Waits != "" && x.State != "done" {
-					pill(m.T.Memory.Waits(x.Waits), toneWait)
+					pill(m.waitsFor(x.Waits), toneWait)
 				}
 			})
 			ui.Text(x.Outcome).Style(small, oneLine)
@@ -375,7 +383,7 @@ func (m *Model) thing(id string) {
 						case x.State == "done":
 							return t.Done
 						case x.Waits != "":
-							return t.Waits(x.Waits)
+							return m.waitsFor(x.Waits)
 						}
 						return t.Going
 					}).Style(small)

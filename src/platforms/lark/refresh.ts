@@ -98,8 +98,9 @@ async function refreshPoller(read: Read, ensure: Ensure, t: Words, w: Waiting): 
  * The poller and the receiver do not depend on each other: one that fails must not leave the other on the old version.
  */
 export async function refresh(read: Read, ensure: Ensure, receiver: typeof refreshReceiver = refreshReceiver, w: Waiting = patient,
-  /** The poller moves on by itself. The installer on Linux may run inside the poller's own service, which systemd ends as a whole. */
-  itself = process.platform === "linux" && !brewed()): Promise<void> {
+  /** The poller moves on by itself. The installer on Linux may run inside the poller's own service, which systemd ends as a whole.
+   * On Windows it cannot be told from here whose process it is. */
+  itself = process.platform === "win32" || (process.platform === "linux" && !brewed())): Promise<void> {
   const t = words[detectLang()], failed: string[] = [];
   // install.sh does this itself; Homebrew has no such step.
   if (brewed() && process.env.SHIKIGAMI_INSTALL_SKILL !== "0") try { cmdSkill(["install"], detectLang()); } catch (e) { console.error(String(e)); }

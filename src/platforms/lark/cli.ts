@@ -19,7 +19,6 @@ import { shutIn, shutWhy } from "../shut.ts";
 import { pass, passMessages } from "./pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
-import { spawnSync } from "node:child_process";
 import { ChatActivity, FEW } from "./activity.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -45,7 +44,7 @@ import {
   askOcs, spawnerOf, liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { memberLine, partyCommand, partyNoteText } from "./party/cli.ts";
 import { asks, TROUBLE } from "../urgent.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -66,9 +65,12 @@ import { History } from "../../sessions/history.ts";
 import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic.ts";
 import { readSent } from "./sent-log.ts";
 import { noMark, wentBare } from "../../mark.ts";
-import { larkArgs, recipientOf, unmark } from "./mark.ts";
+import { chatMark, larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
+import { taskSession } from "../../sessions/task.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
+import { mayBeLong, tooLong, usualTexts } from "../length.ts";
+import { recentTexts } from "./party/check.ts";
 import { briefing, flagOf, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
@@ -288,6 +290,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     transfer: (chat, owner, to) => transferParty(chat, owner, to, env),
     cursor: (chat) => party(readState(env)).cursors[chat],
     wants: (chat, m, me, direct) => wantsAnswer(readState(env), chat, m, me, direct),
+    hourly: (chat) => hourlyOf(readState(env), chat),
+    allow: (chat, limit) => { setLimit(chat, limit, env); },
   }, (explicit) => W.resolveOwner(explicit, L, env));
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, readonly string[]> = LARK_FLAGS;
@@ -498,7 +502,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const outside = larkEnvironment(env);
     await handoff(what, to, brief, {
       env, run, T: H, handParty, shut: (chat, person) => shutIn(env, "lark", { chat, person }, lang), self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
-      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: async (title, task) => openSession(title, task, env), say: (line) => console.log(line),
+      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: (title, task) => taskSession(title, task, process.cwd(), toolPath(env)), say: (line) => console.log(line),
     });
     await W.reportPoller(L, env);
     return;
@@ -587,6 +591,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // Asking others for something, or giving them work, needs a reason first, as in a group (party/cli.ts).
     const requests = as === "user" && !parsed.flags.has("anyway") && (flag("need")?.trim().length ?? 0) < 8 ? requestHits(draft ?? "") : [];
     if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
+    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "") ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
+    if (long !== undefined) { console.error("shikigami lark: " + long); process.exitCode = 4; return; }
   }
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
@@ -619,6 +625,17 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
   if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
+}
+
+/** Far longer than what is usual in the chat it goes to, where nothing says that an AI writes. */
+export async function overLong(text: string, args: readonly string[], known: string | undefined, run: LarkRun, env: NodeJS.ProcessEnv, lang: Locale): Promise<string | undefined> {
+  const user = flagOf(args, "--user-id"), chat = known ?? (await targetOf(readState(env), args, run, Date.now(), true)).chat;
+  if (chat === undefined) return undefined; // never wrote with them
+  const me = (await selfIds(run)).user, person = user ?? (await recipientOf(run, { chat }, env)).person;
+  // Groups marked earlier with `party label` are not in the marks that all apps share.
+  if (me === undefined || chatMark(chat, env) === true) return undefined;
+  const { own, others } = await recentTexts(run, chat, me);
+  return tooLong({ env, app: "lark", chat, person, text, lang, own: usualTexts(own, [me], env).own, others });
 }
 
 /** Does a direct message propose a way to meet that does not fit where the other side works, call them what the user only calls them to others, send them to somebody who left, or disturb somebody on leave? Looks something up only when it might. */
@@ -658,16 +675,6 @@ export function takeWatches(env: NodeJS.ProcessEnv, from: string, to: string): {
     for (const o of Object.keys(s.parked)) if (o.toLowerCase() === k) delete s.parked[o];
   });
   return { watches: own.length, chats: [...new Set(own.map((w) => w.chat))], groups: party(before).members.filter((m) => m.owner.toLowerCase() === k).map((m) => m.chat) };
-}
-
-/** A new session beside this one: in Rex a tab of the same Rex session. Its rounds are not reported, it reports what matters itself. */
-function openSession(title: string, task: string, env: NodeJS.ProcessEnv): { address: string } | { error: string } {
-  const r = spawnSync("ocs", ["spawn", process.cwd(), "--no-report", "--json", "--title", title, "--", task], { env: toolPath(env), encoding: "utf8", timeout: 60_000 });
-  try {
-    const out = JSON.parse((r.stdout ?? "").trim().split("\n").at(-1) ?? "") as { address?: unknown; started?: unknown };
-    if (typeof out.address === "string" && out.started !== false) return { address: out.address };
-  } catch { /* said below */ }
-  return { error: ((r.stderr ?? "").trim() || String(r.error?.message ?? "")).split("\n")[0]!.slice(0, 200) };
 }
 
 /** In Rex, the calling session takes the name of the chat it now follows. With --to another session follows it, so nothing changes here. */

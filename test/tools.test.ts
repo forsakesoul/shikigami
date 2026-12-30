@@ -264,6 +264,7 @@ test("the list that comes along is whole: four languages, and only names and sou
 test.skipIf(process.platform === "win32")("a new session is opened with the AI that the user picked, else as before", async () => {
   const home = tempDir("tools-ai-"), env = { HOME: home, SHIKIGAMI_HOME: home, PATH: home + ":/usr/bin:/bin" }, was = process.env.SHIKIGAMI_HOME;
   writeFileSync(join(home, "ocs"), '#!/bin/sh\necho "$@" > "' + home + '/said"\necho \'{"address":"x-1"}\'\n', { mode: 0o755 });
+  writeFileSync(join(home, "rex"), "#!/bin/sh\n", { mode: 0o755 }); // it runs, so ocs opens the tab there
   const host = async () => { expect(await toolDeps(env, () => home).start("T", "task")).toBe("x-1"); return /--host (\w+)/.exec(readFileSync(join(home, "said"), "utf8"))?.[1]; };
   process.env.SHIKIGAMI_HOME = home;
   try {

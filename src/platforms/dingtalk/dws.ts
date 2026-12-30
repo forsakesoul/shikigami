@@ -44,7 +44,7 @@ export function dwsSync(bin: string, env: NodeJS.ProcessEnv = process.env, timeo
   const e = childEnv(bin, env);
   return (args) => {
     if (asSomeoneElse(args)) return { code: 3, stdout: "", stderr: "Shikigami requires the signed-in user" };
-    const r = spawnSync(bin, [...args], { env: e, encoding: "utf8", timeout, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const r = spawnSync(bin, [...args], { env: e, encoding: "utf8", timeout, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     return { code: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
 }

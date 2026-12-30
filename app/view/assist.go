@@ -185,12 +185,12 @@ func (m *Model) sayField(far func() bool) {
 		m.tell(text)
 	}
 	inPage().Children(func() {
-		ui.DynamicOn(func() bool { return m.snap.Get().Paused }, func(paused bool) {
+		ui.DynamicOn(func() string { return strings.Join(m.ideas(m.snap.Get()), "\n") }, func(list string) {
+			if list == "" {
+				return
+			}
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
-				for i, x := range t.Ask {
-					if i == 2 && paused || i == 3 && !paused {
-						continue
-					}
+				for _, x := range strings.Split(list, "\n") {
 					button(x, nil, plain, func() { m.tell(x) }).Style(s.Radius(999)).Disabled(shut)
 				}
 			})

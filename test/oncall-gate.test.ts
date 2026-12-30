@@ -1,6 +1,6 @@
 // What the user set for a chat holds for sessions that write there with `shikigami wechat|dingtalk send`, with Lark never connected.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { decide, openAsks } from "../src/platforms/lark/oncall-ask.ts";
 import { setReview } from "../src/platforms/lark/know.ts";
@@ -11,6 +11,7 @@ import { gate } from "../src/platforms/oncall-gate.ts";
 import { SLACK_CHAT } from "../src/platforms/slack/chat.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { TELEGRAM_CHAT } from "../src/platforms/telegram/chat.ts";
+import { setMark } from "../src/mark.ts";
 import { ME, WHATSAPP_CHAT } from "../src/platforms/whatsapp/chat.ts";
 import { WECHAT_CHAT, WECHAT_SELF } from "../src/platforms/wechat/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -83,6 +84,29 @@ for (const x of APPS) {
   test(x.app + ": whoever never set on-call up sends as before, and nothing is asked", async () => {
     expect(await go()).toBeUndefined();
     expect(calls).toEqual([]);
+  });
+  test(x.app + ": without the AI mark a text far longer than usual comes back once, also without on-call", async () => {
+    const report = "Build 41 is on the test server. ".repeat(8).trim(), day = 86_400_000;
+    for (const setup of [() => {}, setUp]) {
+      setup();
+      sender = "other"; calls = [];
+      own = ["ok", "on it", "which one?", "looks good", "thanks"].map((text, i) => ({ text, at: NOW - day + i * 60_000 }));
+      setMark("all", [], true);
+      expect(await go(report)).toBeUndefined();
+      setMark("all", [], false);
+      const no = await go(report);
+      expect(no).toContain("Not sent: " + report.length + " characters");
+      expect(no).not.toContain("--now");
+      expect(await go("Build 41 is on the test server")).toBeUndefined();
+      expect(await go(report)).toBeUndefined(); // the user agreed to it, or it has to be this long
+      expect(await go(report)).toBeUndefined(); // and it stays so while they are asked
+      expect(await go(report + " Bye")).toContain("Not sent");
+      expect(await go(report + " Hello", { now: true })).toBeUndefined();
+      rmSync(join(process.env.OCS_HOME!, x.app, "long.json"));
+      own = own.slice(1); // too few to compare with
+      expect(await go(report)).toBeUndefined();
+    }
+    side.db.close();
   });
   test(x.app + ": asking somebody for something needs a reason, also without on-call", async () => {
     const text = "Could you send me the report?";

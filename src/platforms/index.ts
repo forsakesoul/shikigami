@@ -32,6 +32,9 @@ export async function backup(args: string[], lang: Locale): Promise<number> {
   return backupCommand(() => withApps(deskAnyway(() => new Desk())), args, lang, { person: ownTerminal(), ask: (q) => prompt(q), say: (s) => console.log(s) });
 }
 
+/** `shikigami doctor` where the task worker is not set up: why on-call does not answer. True when nothing keeps it from that. */
+export const onCallDoctor = async (lang: Locale): Promise<boolean> => (await import("./oncall-doctor.ts")).doctor(lang);
+
 export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";
 
 /** `platform` in config.json; Lark when absent (configurations written before there was a choice). */
@@ -98,6 +101,9 @@ const DIRECT_ONCALL: Record<Locale, string> = {
 };
 /** How `shikigami plugin run` asks the user for their yes (src/plugins.ts): over Lark on-call. */
 export const pluginConsent = async () => (await import("./lark/plugin-consent.ts")).pluginConsent();
+
+/** How `shikigami open` gets to the session of a covered chat by the chat's name (src/cli.ts). */
+export const openChat = async (...a: Parameters<typeof import("./oncall-open.ts").openChat>) => (await import("./oncall-open.ts")).openChat(...a);
 
 const commands: Record<string, () => Promise<PlatformCommand>> = {
   lark: async () => {

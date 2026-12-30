@@ -96,18 +96,43 @@ type Chat struct {
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool
-	Last    time.Time
+	// Level is how freely the chat is answered, and Levels what the user can
+	// choose for it, empty where shikigami is too old to know them.
+	Level  Level
+	Levels []Level
+	Last   time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
 	// Who is the key of the other person, as in Net.
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
+	// Limit is how many messages an hour go out there, nil where nobody counts
+	// them or shikigami is too old to say.
+	Limit *Limit
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
 	// Account is whose chat this is, where the user has two accounts in its app.
 	Account string
+}
+
+// Level is how freely a chat is answered.
+type Level string
+
+const (
+	Careful Level = "careful" // the user sees every message before it goes out
+	Normal  Level = "normal"
+	Casual  Level = "casual" // small talk in a group too, and more of it
+)
+
+// Limit is the most messages an hour in a chat.
+type Limit struct {
+	// Most is 0 without a limit, which only a chat that is Free can have.
+	Most int
+	Free bool
+	// Until is when the next message can go out, if they are used up.
+	Until time.Time
 }
 
 // Seat is one of two accounts that the user has in the same app.
@@ -459,6 +484,9 @@ type Snapshot struct {
 	Front *Front
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
+	// Follow is what is to be asked at a time. It is nil when shikigami is too
+	// old to say.
+	Follow []Follow
 	// Todos is nil when shikigami is too old to say, and on a phone.
 	Todos *Todos
 	// Memory is nil when shikigami is too old to have one, and on a phone.
@@ -488,7 +516,12 @@ type Snapshot struct {
 }
 
 // Assist is the conversation with the assistant, the same on the Mac and a phone.
-type Assist struct{ Entries []Spoken }
+type Assist struct {
+	Entries []Spoken
+	// Used is what the user had it do in sentences that are gone by now: waiting,
+	// covered or an act of an Outcome.
+	Used []string
+}
 
 // Spoken is a sentence of the user and what came of it. State is asked, working,
 // done or lost: nobody was there to do it, or not to its end.
@@ -612,7 +645,11 @@ const (
 	Leave    Verb = "leave"
 	ReviewOn Verb = "review"
 	Direct   Verb = "direct"
-	Reopen   Verb = "reopen"
+	// ChatLimit sets a chat's Limit to the number in Text; empty: the default.
+	ChatLimit Verb = "limit"
+	// ChatLevel gives a chat the Level in Text, with the Limit that belongs to it.
+	ChatLevel Verb = "level"
+	Reopen    Verb = "reopen"
 
 	Agree Verb = "agree"
 	// AgreeOnce agrees without a second question to an Ask with Once.

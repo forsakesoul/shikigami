@@ -2,7 +2,9 @@ package view
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -370,6 +372,7 @@ func (m *Model) aiSetting() {
 		})
 		line()
 	})
+	m.aiSpent()
 	// So far only for the sessions in direct chats of Lark.
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.On != "" && x.Sort != "" && !m.noLark() }, func() {
 		setting(t.Sort, func() string { return t.SortSub }, func() {
@@ -379,6 +382,44 @@ func (m *Model) aiSetting() {
 				}
 				return 0
 			}, func(i int) { m.Do(desk.Action{Do: desk.SortBy, Text: sortLevels[i]}) }, t.Sorts[:]...)
+		})
+		line()
+	})
+}
+
+// aiSpent says what the background took today, and unfolds to the last seven
+// days, one line for each feature.
+func (m *Model) aiSpent() {
+	t := m.T.AI
+	ui.DynamicOn(func() string {
+		x := m.snap.Get().AI
+		if x == nil || x.Spent == nil || len(x.Spent.Week) == 0 {
+			return ""
+		}
+		return fmt.Sprint(*x.Spent)
+	}, func(key string) {
+		if key == "" {
+			return
+		}
+		x := *ui.Untrack(m.snap.Get).AI.Spent
+		sub := t.SpentNone
+		if n := x.Today; n.N > 0 {
+			sub = t.SpentSub(t.Took(n.Tokens, n.Unknown, n.N), t.Purpose(n.Top))
+		}
+		m.fold("ai spent", t.Spent, func() {}, sub, nil, "", func() {
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(t.Week).Style(strong)
+				for _, f := range x.Week {
+					ui.Row().Style(s.Gap(12)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+							ui.Text(t.Purpose(f.For)).Style(normal)
+							ui.Text(strings.Join(f.With, " · ")).Style(small)
+						})
+						ui.Text(t.Times(f.N)+" · "+t.Took(f.Tokens, f.Unknown, f.N)).Style(small, s.NoShrink(true), digits)
+					})
+				}
+				ui.Text(t.SpentNote).Style(small)
+			})
 		})
 		line()
 	})

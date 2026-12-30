@@ -156,6 +156,7 @@ func (m *Model) Phone(r Remote) {
 			})
 		})
 		m.asking()
+		m.tuneDialog()
 	})
 }
 

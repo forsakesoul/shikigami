@@ -441,7 +441,7 @@ test("a wake parked for lack of a live session is recorded for status; a real wa
   expect(readState(env).parked).toEqual({});
 });
 
-test("lark poller login item: its own label and unit running `shikigami lark serve`; none on Windows; the LAN one is unchanged", async () => {
+test("lark poller login item: its own label and unit running `shikigami lark serve`; on Windows one that starts it; the LAN one is unchanged", async () => {
   const { larkAutostartPlan } = await import("../../src/platforms/lark/cli.ts");
   const { autostartPlan } = await import("../../src/lan-autostart.ts");
   const mac = larkAutostartPlan({ OCS_HOME: "/tmp/h" }, "darwin", "/Users/x")!;
@@ -455,7 +455,7 @@ test("lark poller login item: its own label and unit running `shikigami lark ser
   const linux = larkAutostartPlan({}, "linux", "/home/x")!;
   expect(linux).toMatchObject({ path: join("/home/x", ".config", "systemd", "user", "shikigami-lark.service"), activate: ["systemctl", "--user", "enable", "shikigami-lark.service"] });
   expect((linux as { content: string }).content).toMatch(/ExecStart=.* lark serve\n/);
-  expect(larkAutostartPlan({}, "win32", "C:\\Users\\x")).toBeNull();
+  expect(larkAutostartPlan({}, "win32", "C:\\Users\\x")).toMatchObject({ kind: "registry", value: "shikigami-lark", data: expect.stringMatching(/ lark start$/) }); // starts it without a window and ends
   expect(autostartPlan("linux", ["/o"], {}, "/home/x")).toMatchObject({ path: join("/home/x", ".config", "systemd", "user", "ocs-lan.service") });
   expect(autostartPlan("win32", ["C:\\o.exe"], {}, "C:\\x")).toMatchObject({ kind: "registry", value: "ocs-lan" });
 });

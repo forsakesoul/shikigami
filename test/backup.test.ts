@@ -211,6 +211,6 @@ test("every name is known either to go back or to stay", () => {
   }
   const known = new Set<string>([...GOES_BACK, ...OWN_RULE, ...STAYS]);
   expect(found.size).toBeGreaterThan(80);
-  expect([...found].filter((k) => !known.has(k)).sort()).toEqual([]);
+  expect([...found].filter((k) => !known.has(k) && !GOES_BACK.some((g) => /[:-]$/.test(g) && k.startsWith(g))).sort()).toEqual([]);
   for (const k of [...GOES_BACK, ...OWN_RULE]) expect([k, STAYS.has(k)]).toEqual([k, false]);
 });
