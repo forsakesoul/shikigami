@@ -23,7 +23,7 @@ type Room = Chat & { since: number; said: string[] };
 /** What was looked after, and from when each chat is to be read. */
 export type Cover = { all: boolean; from: number; targets: Chat[]; rooms: Room[]; off: (Chat & { never?: true })[]; /** What that Mac had begun with before. */ took: string[] };
 export type Mac = { id: string; name: string };
-type Handed = { id: string; to: Mac; at: number; groups: Paused["groups"]; cover: Cover; /** For this Mac alone. */ peers: Record<string, string> };
+type Handed = { id: string; to: Mac; at: number; groups: Paused["groups"]; cover: Cover; /** For this Mac alone. */ peers: Record<string, string>; /** The other one has begun. */ done?: true };
 export class NoShift extends Error {}
 
 const answers = (p: Plan | undefined): boolean => !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0);
@@ -106,7 +106,7 @@ export async function take(desk: Desk, id: string, given: Cover, now: number): P
   if (took(desk).includes(id)) return [];
   const may = () => { if (ids(desk, "void").includes(id)) throw new NoShift("void"); if (desk.trial()) throw new NoShift("trial");
     const own = handed(desk);
-    if (own && !given.took.includes(own.id) && now - own.at < UNDER_WAY_MS) throw new NoShift("busy");
+    if (own && !own.done && !given.took.includes(own.id) && now - own.at < UNDER_WAY_MS) throw new NoShift("busy");
   };
   may();
   const { known, missing } = await look(desk, given, now), lost = new Set(missing.map((t) => t.chat));
@@ -150,6 +150,12 @@ function begin(desk: Desk, given: Cover, now: number, known: Map<string, string>
 /** This Mac will not begin under that ID any more. True: it has begun already. */
 export function callOff(desk: Desk, id: string): boolean {
   return desk.db.transaction(() => { if (took(desk).includes(id)) return true; if (!ids(desk, "void").includes(id)) note(desk, "void", id); return false; }).immediate();
+}
+
+/** The other one said that it has begun. */
+export function done(desk: Desk, id: string): void {
+  const h = handed(desk);
+  if (h?.id === id) desk.set("handed", { ...h, done: true } satisfies Handed);
 }
 
 /** The other one did not begin, or cannot be reached and the user wants this one: it goes on where it stopped. */

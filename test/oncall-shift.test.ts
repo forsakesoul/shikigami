@@ -145,6 +145,10 @@ test("the answer to the last step got lost: it turns out that the second has beg
   expect(laptop.desk.plan().epoch).toBe(epoch);
   expect((await laptop.step("void", "s1")).ok).toEqual({ took: true });
   expect([study.duty().on, laptop.duty().on]).toEqual([false, true]);
+  // Told so, the first does not wait for anything any more.
+  expect(study.duty().moving).toBeDefined();
+  await study.step("done", "s1");
+  expect(study.duty().moving).toBeUndefined();
 });
 
 test("two changes at once, one each way, never leave both on duty because of it", async () => {

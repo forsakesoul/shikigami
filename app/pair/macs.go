@@ -25,9 +25,12 @@ type Other struct {
 	Key     string `json:"key,omitempty"`
 	Node    string `json:"node"`
 	Address string `json:"address"`
-	// Seen is when it was last heard of, and Duty whether it was on call then.
+	// Seen is when it was last heard of, and On the accounts it was on call for
+	// then. Stop are those it has to stop for once it is there again: the user
+	// chose another Mac meanwhile.
 	Seen time.Time `json:"seen,omitzero"`
-	Duty bool      `json:"duty,omitempty"`
+	On   []string  `json:"on,omitempty"`
+	Stop []string  `json:"stop,omitempty"`
 }
 
 // Called is its name for the user.
@@ -295,11 +298,18 @@ func (m *Macs) Rename(id, name string) error {
 
 // Saw notes that one was there. It is written down when something else is so
 // than before, or after a while.
-func (m *Macs) Saw(id string, duty bool) {
+func (m *Macs) Saw(id string, on []string) {
 	o, ok := m.find(func(o Other) bool { return o.ID == id })
-	if ok && (o.Duty != duty || time.Since(o.Seen) > 10*time.Minute) {
-		_ = m.edit(id, func(o *Other) { o.Seen, o.Duty = time.Now(), duty })
+	if ok && (!slices.Equal(o.On, on) || time.Since(o.Seen) > 10*time.Minute) {
+		_ = m.edit(id, func(o *Other) { o.Seen, o.On = time.Now(), on })
+		m.Changed()
 	}
+}
+
+// Owe notes for which accounts one has to stop when it is there again.
+func (m *Macs) Owe(id string, stop []string) error {
+	defer m.Changed()
+	return m.edit(id, func(o *Other) { o.Stop = stop })
 }
 
 // Part unpairs both ways. The other Mac is told if it can be reached. If not,

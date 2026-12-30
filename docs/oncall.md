@@ -264,9 +264,19 @@ After that a menu at the top left of the window switches between the Macs. It sa
 
 Another Mac shows and does what a phone may (above): the Overview, Chats and the Daily report. Sessions, People, To-dos, Dates, Memory, Tools and Mail, whom to trust and which chat apps are connected have to be seen and changed on that Mac itself.
 
-**One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen. Pause one of them. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
+**One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen, with a button to keep either one. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
 
-Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. It is for Macs only so far.
+**Changing the Mac on call.** On the Overview of a Mac on standby, choose **Put this Mac on call…**. For each chat app that both are signed in to with the same account:
+
+1. The other Mac stops and finishes what it is sending. That can take a minute or two, and up to two minutes more if its service ended while it sent something.
+2. This one takes over the chats it looked after, and those you switched off stay off. It goes on from the messages without an answer, at most 10 minutes back. Chats that it cannot open are named and not covered.
+3. Only if this one says for certain that it did not begin does the other go on. If the connection drops in between, neither answers. Both say so, and the change is brought to an end by itself once an app that is in use sees both.
+
+Groups that sessions follow on the other Mac pause with it and go on when it is on call again. Follow-ups, sessions, settings and notes stay on the Mac they are on. A chat app that this Mac is not signed in to, or only drafts for, stays on call where it is. Both Macs need a version with this feature.
+
+If the other Mac cannot be reached, **Put this Mac on call anyway…** starts here from now on. The other may still answer, so people may get two answers. Once this app sees it again, it stops it.
+
+Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after, or until a change of the Mac on call is done. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. It is for Macs only so far.
 
 ### What this does not stop
 

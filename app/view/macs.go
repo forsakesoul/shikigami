@@ -21,7 +21,8 @@ type Macs interface {
 	List() ([]pair.Other, error)
 	Pair(ctx context.Context, link string, code func(string), sure <-chan struct{}) error
 	Rename(id, name string) error
-	Saw(id string, duty bool)
+	Saw(id string, on []string)
+	Owe(id string, stop []string) error
 	Part(id string) error
 }
 
@@ -86,6 +87,7 @@ func (m *Model) MacsChanged() {
 }
 
 func (m *Model) gather(list []pair.Other) {
+	m.heard = func(desk.Snapshot) { m.endShift() }
 	has := func(id string) bool { return slices.ContainsFunc(list, func(o pair.Other) bool { return o.ID == id }) }
 	if id := m.showing.Peek(); id != "" && !has(id) {
 		m.showing.Set("")
@@ -104,7 +106,14 @@ func (m *Model) gather(list []pair.Other) {
 		f := &far{Other: o, m: NewModel(nil, m.T, m.post)}
 		f.m.host = m
 		f.m.say = func(t ui.Toast) { m.say(t) }
-		f.m.heard = func(x desk.Snapshot) { go m.Macs.Saw(o.ID, f.m.onDuty()) }
+		f.m.heard = func(desk.Snapshot) {
+			var on []string
+			for _, d := range ui.Untrack(f.m.dutyOf) {
+				on = append(on, shiftKey(d))
+			}
+			go m.Macs.Saw(o.ID, on)
+			m.endShift()
+		}
 		m.fars[o.ID] = f
 		if m.near {
 			f.start()
@@ -142,10 +151,17 @@ func (m *Model) Front(on bool) {
 		}
 		return
 	}
-	now := m.fronts
+	m.restLater(m.fronts)
+}
+
+func (m *Model) restLater(now int) {
 	time.AfterFunc(restAfter, func() {
 		m.post(func() {
-			if m.fronts == now {
+			switch {
+			case m.fronts != now:
+			case m.unsettled():
+				m.restLater(now)
+			default:
 				m.letGo()
 			}
 		})
@@ -157,12 +173,6 @@ func (m *Model) letGo() {
 	for _, f := range m.fars {
 		f.rest()
 	}
-}
-
-// onDuty: this one answers somebody now.
-func (m *Model) onDuty() bool {
-	x := m.snap.Peek()
-	return !x.Paused && !x.Trial && slices.ContainsFunc(x.Duty, func(d desk.Shift) bool { return d.On })
 }
 
 // dutyOf is the accounts that are answered for on a Mac that can be seen.
@@ -206,31 +216,70 @@ func (m *Model) elseOnDuty() string {
 	return slices.Min(names)
 }
 
-// twice is the app in which this Mac and another one both answer for the same
-// account, or "".
-func (m *Model) twice() desk.App {
-	mine := m.dutyOf()
-	for _, d := range mine {
-		for _, p := range m.peers() {
-			if slices.ContainsFunc(p.dutyOf(), func(x desk.Shift) bool { return x.App == d.App && x.Who == d.Who }) {
-				return d.App
+// twice is another Mac that answers for the same account as this one, and in
+// which app.
+func (m *Model) twice() (*Model, desk.App) {
+	for _, p := range m.models() {
+		for _, d := range m.dutyOf() {
+			if x, ok := same(p.dutyOf(), d); p != m && ok {
+				return p, x.App
 			}
 		}
 	}
-	return ""
+	return nil, ""
 }
 
 // twiceNote says so, where the switches are.
 func (m *Model) twiceNote() {
-	ui.DynamicOn(m.twice, func(app desk.App) {
-		if app == "" {
+	m.changeNote()
+	t, r := m.T.Macs, m.root()
+	type pairOf struct {
+		app desk.App
+		old bool
+	}
+	ui.DynamicOn(func() pairOf {
+		p, app := m.twice()
+		if p == nil || r.changing.Get() != "" {
+			return pairOf{}
+		}
+		c, _ := m.toHere(p)
+		return pairOf{app, len(c.move) == 0}
+	}, func(x pairOf) {
+		if x.app == "" {
 			return
 		}
-		ui.Row().Style(s.Padding(12, 16), s.Gap(12), s.Radius(10), s.Background(amberTint), s.NoShrink(true), s.Align(s.Center)).Children(func() {
-			glyph(icons.CircleAlert, toneWait, 32)
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-				ui.Text(m.T.Macs.Twice(m.T.Net.Apps[string(app)])).Style(strong)
-				ui.Text(m.T.Macs.TwiceSub).Style(small)
+		title := t.Twice(m.T.Net.Apps[string(x.app)])
+		if x.old {
+			amberNote(title, t.TwiceOld, nil)
+			return
+		}
+		// One stops first, and the other goes on with what both looked after.
+		keep := func(other bool) func() {
+			return func() {
+				p, _ := m.twice()
+				if p == nil {
+					return
+				}
+				from, to := p, m
+				if other {
+					from, to = m, p
+				}
+				c, _ := to.toHere(from)
+				c.move = slices.DeleteFunc(c.move, func(d desk.Shift) bool { k, _ := same(to.dutyOf(), d); return !k.On })
+				c.stay = nil
+				r.propose(c)
+			}
+		}
+		amberNote(title, t.TwiceSub, func() {
+			ui.Column().Style(s.Gap(6), s.NoShrink(true)).Children(func() {
+				button(func() string {
+					p, _ := m.twice()
+					if p == nil {
+						return ""
+					}
+					return t.Only(p.name())
+				}, nil, plain, keep(true)).Disabled(m.locked)
+				button(func() string { return t.Only(m.name()) }, nil, plain, keep(false)).Disabled(m.locked)
 			})
 		})
 	})
@@ -263,7 +312,7 @@ func (m *Model) stand(o pair.Other) string {
 	if o.Seen.IsZero() {
 		return t.Off
 	}
-	if o.Duty {
+	if len(o.On) > 0 {
 		return dotted(t.Off, t.OnThen(m.ago(o.Seen)()))
 	}
 	return dotted(t.Off, t.Last(m.ago(o.Seen)()))
@@ -502,6 +551,7 @@ func (m *Model) pairWith(link string) {
 
 // macDialogs are the windows for connecting a Mac and for its name.
 func (m *Model) macDialogs() {
+	m.reliefDialog()
 	if m.Macs == nil {
 		return
 	}

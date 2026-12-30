@@ -486,6 +486,31 @@ type Shift struct {
 	App App
 	Who string
 	On  bool
+	// Mac is the one it is on. Empty: shikigami there is too old to hand over.
+	Mac string
+	// Can: nothing keeps this Mac from answering for it.
+	Can bool
+	// Groups are those that sessions here follow. They wait when it moves.
+	Groups []string
+	// Took are the changes by which it came here, the last first, and Moving
+	// is the one by which it left, as long as nobody said that it arrived.
+	Took   []string
+	Moving *Moving
+}
+
+// Same tells whether it is the same account.
+func (s Shift) Same(x Shift) bool { return s.App == x.App && s.Who == x.Who }
+
+// Moving is on-call on its way to another Mac.
+type Moving struct {
+	ID string
+	To Mac
+	At time.Time
+}
+
+type Mac struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // NoLark tells that Lark was never connected here: what needs it says so then,
@@ -701,6 +726,8 @@ type Service interface {
 	// user gives up. What they typed must not be kept, shown or logged.
 	Join(ctx context.Context, app App, field, key string) (Joined, error)
 	Part(ctx context.Context, app App) (Joined, error)
+	// Shift is one step of moving on-call to another Mac; see MoveShift.
+	Shift(ctx context.Context, s ShiftStep) (ShiftDone, error)
 }
 
 // Place is a chat app that is connected.
