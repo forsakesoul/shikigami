@@ -3,7 +3,8 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { background, forget } from "../src/platforms/lark/know.ts";
 import { befriend, befriended, friend, friendPrompt, friendsAgain, friendTrouble, friends, privately } from "../src/platforms/lark/friends.ts";
-import { apart, setApart } from "../src/platforms/lark/people.ts";
+import { apart, move, setApart } from "../src/platforms/lark/people.ts";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -91,6 +92,22 @@ test("a chat that cannot be read waits an hour", async () => {
   befriend(desk, he, true, now);
   await befriended(desk, { ...reader, past: async () => { throw Error("closed"); } }, now);
   expect(friend(desk, HE)!.wait).toBe(now + 3_600_000);
+});
+
+test("WeChat knows who is on leave there, and hears of colleagues only in chats of work", () => {
+  const wechat = new WechatDesk(new WechatApi("/bin/false", async () => ({ code: 1, stdout: "", stderr: "" })), tempDir("friends-away-"));
+  wechat.main = desk;
+  const at = new Date(2026, 11, 28, 12).getTime(), group = { scope: "group" as const, chat: "1@chatroom", name: "群", since: 0 }, says = () => wechat.knows(group, new Set(), "何田和林知夏在吗", at);
+  setLeave(desk, HE, "何田", { from: "2026-12-28", to: "2027-01-05" }, "", at);
+  setLeave(desk, "ou_lin", "林知夏", { from: "2026-12-28", to: "2027-01-02" }, "", at);
+  desk.set("left", { owner: "ou_me", asked: {}, chatted: 0, people: { ou_gu: { name: "顾言", at } } });
+  expect(says()).toContain("何田, until 2027-01-05");
+  expect(says()).not.toContain("林知夏");
+  expect(wechat.left(group)).toEqual([]);
+  move(desk, "wechat:1@chatroom", "work");
+  expect(says()).toContain("林知夏, until 2027-01-02");
+  expect(wechat.left(group).map((a) => a.name)).toEqual(["顾言"]);
+  wechat.db.close();
 });
 
 test("a private note reaches the direct WeChat chat with that person, and no group, nobody else and no work", async () => {

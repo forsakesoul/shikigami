@@ -128,7 +128,7 @@ export class Reminders {
   private async pull(cli: CliRun): Promise<boolean> {
     const { env, now } = this.d, s = look(env, now());
     const r = await this.ask(cli, ["changes", "--since", String(s.app?.cursor ?? 0), "--key-prefix", OURS, "--json"]);
-    if (!r.ok) { this.trouble(r.error?.code === "not_authorized" ? "access" : "failed"); return false; }
+    if (!r.ok) { this.trouble(r.error?.code === "not_authorized" ? (s.app?.trouble === "denied" ? "denied" : "access") : "failed"); return false; }
     const changes = r.changes ?? [], cursor = r.cursor ?? 0;
     let listGone = false;
     if (changes.some((c) => c.change === "deleted")) {

@@ -19,7 +19,7 @@ import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
-import { dutiesBeside } from "./lark/know.ts";
+import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
@@ -357,7 +357,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
   /** What the user noted about somebody, in the direct chat with them. */
-  override knows(t: Target, _writers?: ReadonlySet<string>, about = ""): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + dutiesBeside(this.main, this.app, about) : ""; }
+  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) : ""; }
+  override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, this.app, t) : []; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** What the user typed themselves in the chats they named, for `style`. */
   style(main: Desk): StyleSource {

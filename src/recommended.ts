@@ -13,7 +13,7 @@ import { installWacli, noWacli, usableWacli } from "./platforms/index.ts";
 
 type Env = NodeJS.ProcessEnv;
 type Text = Record<Locale, string>;
-export type ExtraId = "rex" | "codex" | "claude" | "lark-cli" | "dws" | "wacli" | "wechat-use" | "stop-slop" | "chrome-use" | "ocs";
+export type ExtraId = "rex" | "codex" | "claude" | "lark-cli" | "dws" | "wacli" | "wechat-use" | "stop-slop" | "chrome-use" | "ocs" | "reminders-use";
 /** Why one was not installed. */
 export type Fault = "download" | "check" | "failed";
 type Percent = (done: number, all: number) => void;
@@ -92,6 +92,11 @@ export const EXTRAS: readonly Extra[] = [
   { id: "ocs", title: "ocs", mb: 68,
     line: { zh: "让几个 AI 会话互相传话，有人回了能叫醒会话", en: "Lets AI sessions talk to each other, and wakes one when somebody replies", ja: "AI のセッション同士で連絡でき、返信が来るとセッションを起こします", es: "Permite que las sesiones de IA se hablen y despierta a una cuando alguien responde" },
     fits: (d) => mac(d) && d.arch === "arm64", here: (d) => d.has("ocs"), wanted: () => true },
+  { id: "reminders-use", title: "reminders-use", mb: 1,
+    line: { zh: "把邮件里要你办的事同步到「提醒事项」，手机上也能看、能勾", en: "Puts what your mail wants you to do into Reminders, so it is on your phone too", ja: "メールで頼まれたことを「リマインダー」に入れ、スマホでも確認できます", es: "Lleva a Recordatorios lo que te piden por correo, y así también al móvil" },
+    note: { zh: "装好后要你在 macOS 里允许一次。先在「待办」页打开才会用到", en: "Afterwards you allow it once in macOS. It is used once you turn on To-dos", ja: "入れたあと、macOS で一度許可します。「やること」をオンにすると使われます", es: "Después lo permites una vez en macOS. Se usa cuando actives Pendientes" },
+    // Made for macOS 14. Only of use to who reads mail here.
+    fits: (d) => mac(d) && Number(d.kernel.split(".")[0]) >= 23, here: (d) => d.has("reminders-use"), wanted: (d) => d.has("mail-use") },
 ];
 
 // ---- fetching ---------------------------------------------------------------------------------------------------
@@ -224,7 +229,7 @@ export function extraDeps(env: Env = process.env): ExtraDeps {
       codex: () => byScript("https://chatgpt.com/codex/install", d), claude: () => byScript("https://claude.ai/install", d),
       "lark-cli": (p) => fromGitHub(RELEASES["lark-cli"], d, p), dws: (p) => fromGitHub(RELEASES.dws, d, p), "stop-slop": (p) => fromGitHub(RELEASES["stop-slop"], d, p),
       wacli: async () => { const r = await installWacli(env); return "bin" in r ? undefined : r.lacks === "download" ? "download" : r.lacks === "checksum" || r.lacks === "broken" ? "check" : "failed"; },
-      "wechat-use": () => byUse("wechat-use", env), "chrome-use": () => byUse("chrome-use", env), ocs: () => byUse("ocs", env),
+      "wechat-use": () => byUse("wechat-use", env), "chrome-use": () => byUse("chrome-use", env), "reminders-use": () => byUse("reminders-use", env), ocs: () => byUse("ocs", env),
     },
   };
 }

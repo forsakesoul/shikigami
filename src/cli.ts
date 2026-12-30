@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { detectLang, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { platformCommand } from "./platforms/index.ts";
+import { platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -15,6 +15,7 @@ import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } f
 import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
+import { cmdPlugin } from "./plugins.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
@@ -77,6 +78,8 @@ async function main() {
     return;
   }
   offerApp([cmd ?? "", ...args]);
+  // Before the config: plugins work without a task service.
+  const plugin = () => cmdPlugin(args, { env: process.env, lang: detectLang(), log: console.log, err: console.error, consent: pluginConsent });
   explain([cmd ?? "", ...args]);
   if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
@@ -86,7 +89,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs | attend <id> | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -96,6 +99,7 @@ async function main() {
     return;
   }
   if (cmd === "put-away") { process.exitCode = await cmdPutAway(args, detectLang()); return; }
+  if (cmd === "plugin") { process.exitCode = await plugin(); return; }
   const command = platformCommand(cmd);
   if (command) {
     const { spec, run, help } = await command();

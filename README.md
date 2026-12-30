@@ -160,6 +160,7 @@ Already using `ocs lark`? [Move the poller](docs/lark.md#migrate-from-ocs-lark) 
 | Poll one task without sending replies | [Shadow mode](docs/configuration.md#shadow-mode) |
 | Have Lark answered while you are away | [On call](docs/oncall.md) |
 | Let a colleague decide for a group or a project | [Let somebody else decide](docs/delegates.md) |
+| Hand a complex job to a program you installed | [Plugins](docs/plugins.md) |
 | Have somebody asked later, and hear the answer | [Follow-ups](docs/oncall.md#follow-ups-ask-somebody-later) |
 | Wake a session when a colleague replies | [Lark messages](docs/lark.md) · [DingTalk, WeChat, Slack, Telegram, WhatsApp, mail and X](docs/platforms.md#message-wake) |
 | Look at Xiaohongshu or Douyin comments once, by hand | [Xiaohongshu and Douyin](docs/platforms.md#xiaohongshu-and-douyin) |

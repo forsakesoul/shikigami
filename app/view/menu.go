@@ -35,6 +35,7 @@ func (m *Model) places() []Place {
 	has := func(is func(desk.Snapshot) bool) func() bool { return func() bool { return is(m.snap.Get()) } }
 	mail := has(func(x desk.Snapshot) bool { return x.Mail != nil })
 	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil })
+	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
 	return []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
@@ -42,10 +43,11 @@ func (m *Model) places() []Place {
 		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
 		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},
 		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
-		{pageDates, t.Dates.Title, icons.CalendarDays, ui.Key6, 1, dates, dates},
-		{pageTools, t.Tools.Title, icons.Blocks, ui.Key7, 1, tools, tools},
-		{pageMail, t.Mail, icons.Mail, ui.Key8, 2, mail, mail},
-		{pageDouyin, t.Douyin.Name, icons.MessageCircle, ui.Key9, 2, has(func(x desk.Snapshot) bool { return x.Douyin != nil }), m.showsSite},
+		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},
+		{pageDates, t.Dates.Title, icons.CalendarDays, ui.Key7, 1, dates, dates},
+		{pageTools, t.Tools.Title, icons.Blocks, ui.Key8, 1, tools, tools},
+		{pageMail, t.Mail, icons.Mail, ui.Key9, 2, mail, mail},
+		{pageDouyin, t.Douyin.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.Douyin != nil }), m.showsSite},
 		{pageWeCom, t.WeCom.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.WeCom != nil }), m.showsRelay},
 		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
 		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},

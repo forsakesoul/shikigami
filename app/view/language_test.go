@@ -51,7 +51,7 @@ func TestNoChinese(t *testing.T) {
 			continue
 		}
 		for _, scene := range demo.Scenes {
-			for _, page := range []string{pageHome, pageChats, pageSessions, pageMail, pageDouyin, pagePeople, pageDates, pageSettings} {
+			for _, page := range []string{pageHome, pageChats, pageSessions, pageMail, pageDouyin, pagePeople, pageTodos, pageDates, pageSettings} {
 				t.Run(tag+"/"+string(scene)+"/"+page, func(t *testing.T) {
 					b := open(t, scene, page)
 					b.speak(tag)

@@ -51,6 +51,7 @@ var (
 	CalendarDays      = lucide("calendar-days")
 	Smartphone        = lucide("smartphone")
 	Pin               = lucide("pin")
+	ClipboardList     = lucide("clipboard-list")
 	Copy              = lucide("copy")
 	MessagesSquare    = lucide("messages-square")
 	Users             = lucide("users")
