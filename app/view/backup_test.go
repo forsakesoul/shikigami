@@ -95,7 +95,7 @@ func TestBackupFile(t *testing.T) {
 		t.Fatalf("no question, or the password is kept, or it is done already: %+v", q)
 	}
 	b.click(b.m.T.Ask[desk.OpenCopy].Yes)
-	b.has(w.Moved)
+	b.has(w.Moved, w.People(21, 24, false))
 	for err, say := range map[error]string{desk.ErrFile: w.NoFile, desk.ErrNewer: w.Newer, desk.ErrGone: b.m.T.Gone} {
 		if got := b.m.copyTrouble(err); got != say {
 			t.Errorf("%v: %q", err, got)

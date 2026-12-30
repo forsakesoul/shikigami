@@ -288,7 +288,7 @@ On the new computer choose **Open a file**. It is also offered when you open Shi
 
 Sign in to the chat apps again afterwards. **Stop on-call on the old computer first**: with both running, people get two answers. Shikigami cannot see how it stands there, so it asks you once before it goes on. If you sign in with another account than the one in the file, that app starts over, and nobody is answered from the wrong account.
 
-One thing does not come along whole. Connecting Lark on a new computer mostly makes a new Lark app, and Lark numbers people differently for every app. Shikigami knows you again by the chat you have with yourself, so the covered chats go back as they were. What it learned about colleagues in Lark no longer matches them and has to be learned anew.
+One thing does not come along whole. Connecting Lark on a new computer mostly makes a new Lark app, and Lark numbers people differently for every app. Shikigami knows you again by the chat you have with yourself, so the covered chats go back as they were. Colleagues are found by name, but only somebody whose direct chat with you is the very same one gets what was learned about them, in People, the daily report and memory. The settings say how many were found. Nothing is guessed from a name, so somebody you have no direct chat with, or who left, is learned anew. A file from an older version does not have these chats; save a new one before you change computers.
 
 With a file made on this same computer, the daily report, memory, dates and to-dos stay as they are, as with a copy.
 

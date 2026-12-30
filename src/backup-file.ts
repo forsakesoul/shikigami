@@ -5,8 +5,10 @@ import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writ
 import { gunzipSync, gzipSync } from "node:zlib";
 
 /** rows: of a desk, only what is on the list. data: base64. from: which computer it is of, by a number that says nothing else. */
-/** self: the chat that the user has with themselves in Lark, by which they are known again. */
-export interface Content { self?: string; at: number; version: string; from: string; desks: { file: string; rows: [string, string][] }[]; files: { file: string; data: string }[]; missed: string[] }
+/** Somebody in Lark: their ID in the app of that computer, and the direct chat with them, by which they are known again. */
+export interface Colleague { id: string; chat: string; name: string }
+/** self: the chat that the user has with themselves in Lark, by which they are known again. all: how many there are that something is noted about. */
+export interface Content { self?: string; people?: Colleague[]; all?: number; at: number; version: string; from: string; desks: { file: string; rows: [string, string][] }[]; files: { file: string; data: string }[]; missed: string[] }
 /** format: no such file. password: that is wrong, or the file was damaged; nobody can tell which. newer: a format that is not known here. */
 export type BadFile = "format" | "password" | "newer";
 export class FileTrouble extends Error { constructor(public why: BadFile) { super("backup file: " + why); } }

@@ -133,7 +133,7 @@ export interface Toolbox {
 /** The copies on this Mac: oncall-backup.ts. Handed in like the accounts. */
 export interface Backups { view(l: Locale): { list: { id: string; at: string }[] }; back(id: string): void; forget(): void;
   /** One file to take along, with a password. False: part of it could not be read. */
-  save(path: string, password: string): boolean;
+  save(path: string, password: string): Promise<boolean>;
   open(path: string, password: string, l: Locale): { at: number; detail: string; go(): void };
   /** It came from another computer, and the user was not yet asked whether that one stopped. */
   moved(): boolean }
@@ -714,7 +714,7 @@ export class AppSession {
         const b = this.withPeople ? this.deps.backup : undefined, path = text(a.id, 2_000), password = text(a.text, 1_000);
         if (!b || !path) throw new Refused("unknown");
         const why = (e: unknown) => { const w = /^backup file: (\w+)/.exec(e instanceof Error ? e.message : "")?.[1]; return new Refused(w === "password" ? "password" : w === "format" ? "file" : w === "newer" ? "newer" : "failed"); };
-        if (verb === "bk-save") { try { b.save(path, password); } catch (e) { throw why(e); } return undefined; }
+        if (verb === "bk-save") { try { await b.save(path, password); } catch (e) { throw why(e); } return undefined; }
         let got: ReturnType<Backups["open"]>;
         try { got = b.open(path, password, this.lang()); } catch (e) { throw why(e); }
         return this.wonder(new Date(got.at).toLocaleString("sv").slice(5, 16), "", async () => { await this.allowed(); try { got.go(); } finally { this.deps.daily?.renew?.(); this.deps.memory?.renew?.(); this.done(); } }, got.detail);

@@ -19,7 +19,7 @@ import { Desk } from "./lark/oncall.ts";
 import { followed } from "./lark/shift.ts";
 import { dayKey } from "./lark/away.ts";
 import { REVIEW, reviewed } from "./lark/know.ts";
-import { brought } from "./lark/moved.ts";
+import { asColleagues, brought, colleagues, forgetMoved, idsIn, meetAgain, movedView } from "./lark/moved.ts";
 import { leaveEnded, type OwnLeave } from "./lark/own-leave.ts";
 
 /** What goes back with a copy: the user's choices, and what is known of people and projects with how far the learning got. A name with a colon stands for all that begin with it. */
@@ -137,7 +137,7 @@ export function goBack(main: Desk, id: string, env: NodeJS.ProcessEnv = process.
   if (!c || c.files.some((f) => !existsSync(copyOf(env, id, f)))) throw new NotBack("gone");
   if (newer(c.version)) throw new NotBack("newer");
   const r = apply(main, { at: c.at, files: c.files, all: c.all === true, rows: (f) => rowsOf(copyOf(env, id, f)), put: (f, to) => copyFile(copyOf(env, id, f), to) }, env, now);
-  if (c.all) main.set("moved", null);
+  if (c.all) { main.set("moved", null); forgetMoved(main); } else meetAgain(main, env);
   return r;
 }
 
@@ -159,6 +159,14 @@ export function pack(env: NodeJS.ProcessEnv = process.env, now = Date.now()): Co
   return self ? { ...c, self: JSON.parse(self.v) as string } : c;
 }
 const carried = (k: string): boolean => goes(k) || OWN_RULE.some((o) => o !== "mandate:" && (o.endsWith(":") ? k.startsWith(o) : k === o));
+/** With whom each ID in Lark is, so that they are known again under another. Not signed in or not reached: the file is made without. */
+export async function packAll(main: () => Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Content> {
+  const c = pack(env, now), owner = c.desks.flatMap((d) => (d.file === "home/oncall/desk.sqlite" ? d.rows : [])).find((r) => r[0] === "plan")?.[1];
+  if (c.self === undefined || owner === undefined) return c;
+  const me = (JSON.parse(owner) as Plan).owner, ids = [...new Set(c.desks.flatMap((d) => d.rows.flatMap((r) => idsIn(r[0] + " " + r[1]))))].filter((x) => x !== me);
+  if (ids.length === 0) return { ...c, people: [], all: 0 };
+  try { return { ...c, people: await Promise.race([colleagues(main(), ids), Bun.sleep(45_000).then((): never => { throw Error("too slow"); })]), all: ids.length }; } catch (e) { console.error("backup: colleagues: " + String(e).slice(0, 120)); return { ...c, all: ids.length }; }
+}
 /** Of another computer? Then its records are taken as well. */
 export const foreign = (c: Content, env: NodeJS.ProcessEnv = process.env): boolean => c.from !== originOf(env);
 
@@ -177,7 +185,7 @@ export function unpack(main: Desk, c: Content, env: NodeJS.ProcessEnv = process.
     main.set("moved", { at: now, by } satisfies Moved);
     // Not where this computer had an account of its own already: then that one stayed.
     const owner = (main.plan() as Plan | undefined)?.owner;
-    if (typeof c.self === "string" && owner && !r.other.includes(main)) brought(main, owner, c.self);
+    if (typeof c.self === "string" && owner && !r.other.includes(main)) brought(main, owner, c.self, asColleagues(c.people), Number.isSafeInteger(c.all) ? c.all! : 0);
   }
   return r;
 }
@@ -207,11 +215,11 @@ export const backupPage = (main: () => Desk, env: NodeJS.ProcessEnv = process.en
     return {
       ...(typeof desk.get("backup-failed") === "number" ? { failed: true } : {}),
       list: copies(env).map((c) => { const its = parseVersion(c.version); return { id: c.id, at: iso(c.at), why: c.why, version: c.version, ...(c.missed.length > 0 ? { gaps: true } : {}), ...(mine && its && compareVersions(mine, its) < 0 ? { newer: true } : {}) }; }),
-      ...(last && Date.now() - last.at < 864e5 ? { last: { at: iso(last.at), to: iso(last.to), other: last.other.flatMap((r) => all.find((d) => d.ref === r)?.called(l) ?? []), ...(last.moved ? { moved: true } : {}), ...(last.failed?.length ? { failed: true } : {}) } } : {}),
+      ...(last && Date.now() - last.at < 864e5 ? { last: { at: iso(last.at), to: iso(last.to), other: last.other.flatMap((r) => all.find((d) => d.ref === r)?.called(l) ?? []), ...(last.moved ? { moved: true, ...(movedView(desk) ? { people: movedView(desk) } : {}) } : {}), ...(last.failed?.length ? { failed: true } : {}) } } : {}),
     };
   },
   back(id) { goBack(main(), id, env); },
-  save(path, password) { if (!isAbsolute(path) || password.length < LEAST) throw new FileTrouble("format"); const c = pack(env); writeSealed(path, c, password); return c.missed.length === 0; },
+  async save(path, password) { if (!isAbsolute(path) || password.length < LEAST) throw new FileTrouble("format"); const c = await packAll(main, env); writeSealed(path, c, password); return c.missed.length === 0; },
   open(path, password, l) { const c = readSealed(path, password); if (newer(c.version)) throw new FileTrouble("newer"); return { at: c.at, detail: inside(c, foreign(c, env), l), go() { unpack(main(), c, env, Date.now(), "app"); } }; },
   moved: () => movedHere(main())?.by === "app",
   forget() { forgetCopies(env); },
@@ -227,18 +235,18 @@ const words: Record<Locale, { none: string; why: Record<Copy["why"], string>; ga
   es: { none: "Aún no hay copias. La primera se hace cuando la guardia esté en marcha.", why: { day: "diaria", update: "antes de actualizar", back: "antes de restaurar" }, gaps: "una parte no se pudo leer", how: "Volver a una: shikigami backup back <id>", usage: "Uso: shikigami backup | shikigami backup back <id>", typed: "Restaurar le toca al usuario: en la app Shikigami o en su propia terminal",
     ask: (w) => "¿Volver a " + w + "? Los chats cubiertos, los ajustes, las personas y los seguimientos quedarán como entonces, y todo en pausa. [y/N] ", done: "Hecho. Todo está en pausa; para seguir: shikigami oncall resume", undo: (id) => "Para deshacerlo: shikigami backup back " + id, other: (a) => a + " queda como está: ahora hay otra cuenta. También está en pausa", no: { gone: "Esa copia no está o no se puede leer. No se cambió nada", newer: "Esa copia es de un Shikigami más nuevo. Actualiza primero. No se cambió nada", copy: "No se pudo guardar antes lo que hay ahora, así que no se cambió nada" }, same: "No se cambió nada" },
 };
-const fileWords: Record<Locale, { made: (when: string, version: string) => string; missed: string; foreign: string; no: Record<BadFile, string>; password: string; again: string; short: string; differ: string; saved: (path: string) => string; there: string; ask: string; usage: string; signin: string; part: string; stopped: string }> = {
-  en: { made: (w, v) => "Made " + w + " with Shikigami " + v + ".", missed: "Part of it could not be read when it was made.", foreign: "It is from another computer. Stop on-call there first: with both running, people get two answers. The daily report, memory, dates and to-dos here are replaced too.", no: { format: "This is no backup of Shikigami, or it is damaged", password: "The password is wrong, or the file is damaged", newer: "This file is from a newer Shikigami. Update first" },
+const fileWords: Record<Locale, { made: (when: string, version: string) => string; missed: string; foreign: string; nobody: string; no: Record<BadFile, string>; password: string; again: string; short: string; differ: string; saved: (path: string) => string; there: string; ask: string; usage: string; signin: string; part: string; stopped: string }> = {
+  en: { made: (w, v) => "Made " + w + " with Shikigami " + v + ".", missed: "Part of it could not be read when it was made.", foreign: "It is from another computer. Stop on-call there first: with both running, people get two answers. The daily report, memory, dates and to-dos here are replaced too.", nobody: "Your colleagues could not be looked up in Lark when it was made. If this computer uses another Lark app, what was learned about them is learned anew.", no: { format: "This is no backup of Shikigami, or it is damaged", password: "The password is wrong, or the file is damaged", newer: "This file is from a newer Shikigami. Update first" },
     password: "Password: ", again: "The same again: ", short: "At least " + LEAST + " characters", differ: "The two are not the same", saved: (p) => "Saved to " + p + ". Without the password nobody can open it, and it cannot be recovered. Keep it.", there: "There is a file of that name already", ask: "Go back to it? Everything is paused afterwards. [y/N] ", usage: "Usage: shikigami backup save <file> | shikigami backup open <file>", signin: "Sign in to the chat apps on this computer, then run shikigami oncall prepare", part: "Some of it could not be put in place. Stop on-call and try once more", stopped: "What is here came from another computer. Is on-call stopped there? With both running, people get two answers. [y/N] " },
-  zh: { made: (w, v) => w + " 存的，式神 " + v + "。", missed: "存的时候有一部分没读到。", foreign: "这份来自另一台电脑。先停掉那台的值班，两台都开着会重复回复。这台上的日报、记忆、日程和待办也会换掉。", no: { format: "这不是式神的备份文件，或者文件坏了", password: "密码不对，或者文件坏了", newer: "这份文件来自更新的式神，先更新" },
+  zh: { made: (w, v) => w + " 存的，式神 " + v + "。", missed: "存的时候有一部分没读到。", foreign: "这份来自另一台电脑。先停掉那台的值班，两台都开着会重复回复。这台上的日报、记忆、日程和待办也会换掉。", nobody: "存的时候没能在飞书里查到同事。这台电脑用的飞书应用不同的话，同事的资料要重新学。", no: { format: "这不是式神的备份文件，或者文件坏了", password: "密码不对，或者文件坏了", newer: "这份文件来自更新的式神，先更新" },
     password: "密码：", again: "再输一遍：", short: "至少 " + LEAST + " 个字符", differ: "两次输的不一样", saved: (p) => "已存到 " + p + "。没有密码谁也打不开，忘了也找不回来，请记好。", there: "已经有同名的文件", ask: "用它恢复？恢复后全部暂停。[y/N] ", usage: "用法: shikigami backup save <文件> | shikigami backup open <文件>", signin: "接着在这台电脑上登录各聊天软件，再运行 shikigami oncall prepare", part: "有一部分没换成。先停掉值班，再试一次", stopped: "这里的数据来自另一台电脑。那台的值班停了吗？两台都开着会重复回复。[y/N] " },
-  ja: { made: (w, v) => w + " に式神 " + v + " で保存。", missed: "保存時に一部を読み取れませんでした。", foreign: "別のコンピューターのものです。先にそちらの当番を止めてください。両方動いていると返信が重複します。このコンピューターの日報、記憶、予定、ToDo も置き換わります。", no: { format: "式神のバックアップではないか、ファイルが壊れています", password: "パスワードが違うか、ファイルが壊れています", newer: "新しい版の式神で作ったファイルです。先に更新してください" },
+  ja: { made: (w, v) => w + " に式神 " + v + " で保存。", missed: "保存時に一部を読み取れませんでした。", foreign: "別のコンピューターのものです。先にそちらの当番を止めてください。両方動いていると返信が重複します。このコンピューターの日報、記憶、予定、ToDo も置き換わります。", nobody: "保存時に Lark で同僚を確認できませんでした。このコンピューターの Lark アプリが違う場合、同僚の情報は学び直しになります。", no: { format: "式神のバックアップではないか、ファイルが壊れています", password: "パスワードが違うか、ファイルが壊れています", newer: "新しい版の式神で作ったファイルです。先に更新してください" },
     password: "パスワード: ", again: "もう一度: ", short: LEAST + " 文字以上にしてください", differ: "2 回の入力が一致しません", saved: (p) => p + " に保存しました。パスワードがないと誰も開けず、復旧もできません。控えておいてください。", there: "同じ名前のファイルがあります", ask: "これで復元しますか？復元後はすべて一時停止になります。[y/N] ", usage: "使い方: shikigami backup save <ファイル> | shikigami backup open <ファイル>", signin: "次にこのコンピューターで各チャットアプリにログインし、shikigami oncall prepare を実行してください", part: "一部を置き換えられませんでした。当番を止めてからもう一度お試しください", stopped: "ここのデータは別のコンピューターのものです。そちらの当番は止めましたか？両方動いていると返信が重複します。[y/N] " },
-  es: { made: (w, v) => "Hecha el " + w + " con Shikigami " + v + ".", missed: "Una parte no se pudo leer al hacerla.", foreign: "Es de otro equipo. Detén antes la guardia allí: con las dos en marcha se responde dos veces. También se sustituyen el informe diario, la memoria, las fechas y las tareas de este equipo.", no: { format: "No es una copia de Shikigami o está dañada", password: "La contraseña no es correcta o el archivo está dañado", newer: "El archivo es de un Shikigami más nuevo. Actualiza primero" },
+  es: { made: (w, v) => "Hecha el " + w + " con Shikigami " + v + ".", missed: "Una parte no se pudo leer al hacerla.", foreign: "Es de otro equipo. Detén antes la guardia allí: con las dos en marcha se responde dos veces. También se sustituyen el informe diario, la memoria, las fechas y las tareas de este equipo.", nobody: "Al hacerla no se pudo consultar a tus colegas en Lark. Si este equipo usa otra app de Lark, lo aprendido sobre ellos se aprende de nuevo.", no: { format: "No es una copia de Shikigami o está dañada", password: "La contraseña no es correcta o el archivo está dañado", newer: "El archivo es de un Shikigami más nuevo. Actualiza primero" },
     password: "Contraseña: ", again: "Otra vez: ", short: "Al menos " + LEAST + " caracteres", differ: "No coinciden", saved: (p) => "Guardada en " + p + ". Sin la contraseña nadie puede abrirla ni recuperarla. Guárdala bien.", there: "Ya hay un archivo con ese nombre", ask: "¿Restaurar con ella? Después todo queda en pausa. [y/N] ", usage: "Uso: shikigami backup save <archivo> | shikigami backup open <archivo>", signin: "Ahora inicia sesión en los chats en este equipo y ejecuta shikigami oncall prepare", part: "Una parte no se pudo sustituir. Detén la guardia e inténtalo otra vez", stopped: "Estos datos vienen de otro equipo. ¿Está detenida allí la guardia? Con las dos en marcha se responde dos veces. [y/N] " },
 };
 /** What the user should know of a file before they say yes. */
-const inside = (c: Content, other: boolean, l: Locale): string => { const w = fileWords[l]; return [w.made(when(c.at), c.version), ...(c.missed.length > 0 ? [w.missed] : []), ...(other ? [w.foreign] : [])].join("\n"); };
+const inside = (c: Content, other: boolean, l: Locale): string => { const w = fileWords[l]; return [w.made(when(c.at), c.version), ...(c.missed.length > 0 ? [w.missed] : []), ...(other ? [w.foreign] : []), ...(other && c.all && !c.people ? [w.nobody] : [])].join("\n"); };
 const yes = (said: string | null): boolean => /^(?:y|yes|是|好|はい|s|sí|si)$/i.test(said?.trim() ?? "");
 /** Before on-call goes on with what came from another computer: undefined where there is nothing to ask. */
 export function stoppedThere(main: Desk, l: Locale, ask: (q: string) => string | null): boolean { return !movedHere(main) || yes(ask(fileWords[l].stopped)); }
@@ -255,7 +263,7 @@ export async function fileCommand(open: () => Desk, args: string[], l: Locale, i
       const password = await io.hidden(w.password);
       if (password.length < LEAST) return no(w.short);
       if ((await io.hidden(w.again)) !== password) return no(w.differ);
-      const c = pack(env);
+      const c = await packAll(open, env);
       writeSealed(path, c, password);
       io.say([w.saved(path), ...(c.missed.length > 0 ? [w.missed] : [])].join("\n"));
       return 0;

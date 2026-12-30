@@ -698,6 +698,7 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.OpenCopy:
 		next := *s.Backup
 		next.Last = &desk.WentBack{At: d.Now(), To: d.Now(), Moved: true}
+		next.Last.People.Met, next.Last.People.All = 21, 24
 		s.Backup = &next
 	case desk.GoBack:
 		return d.goBack(a.ID)
