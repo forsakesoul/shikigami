@@ -48,6 +48,7 @@ type Text struct {
 	WxNews    WeChatNews
 	Away      Away
 	Leaves    Leave
+	Seek      Seek
 	Calendars Calendars
 	Handover  Handover
 	Decide    Decide

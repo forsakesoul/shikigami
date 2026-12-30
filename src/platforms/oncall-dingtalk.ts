@@ -14,7 +14,7 @@ import { toMessage } from "./dingtalk/normalize.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
@@ -194,8 +194,8 @@ export class DingtalkApi extends TalkApi {
     if (odd || (out.length === 0 && /\d{4}-\d\d-\d\dT|\d{13}/.test(JSON.stringify(got)) && !/"free"/i.test(JSON.stringify(got)))) throw new Unseen("failed");
     return out;
   }
-  /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
-  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+  /** People in the directory whose name fits, by their id. */
+  private async listed(query: string, fits: (name: string) => boolean): Promise<Map<string, string>> {
     const found = new Map<string, string>();
     const walk = (v: unknown): void => {
       if (Array.isArray(v)) return v.forEach(walk);
@@ -205,7 +205,18 @@ export class DingtalkApi extends TalkApi {
       Object.values(x).forEach(walk);
     };
     walk(await this.call("contact", "user", "search", "--query", query));
-    return Promise.all([...found].slice(0, 5).map(async ([peer, name]) => {
+    return found;
+  }
+  override book: Book = "directory";
+  override async whois(query: string): Promise<Folk[]> {
+    const q = query.trim();
+    if (q === "") return [];
+    await this.who(); // the user is not offered to themselves
+    return [...await this.listed(q, (n) => n.toLowerCase().includes(q.toLowerCase()))].slice(0, 20).map(([peer, name]) => ({ peer, name }));
+  }
+  /** The same, with the chat the user has with them. chat is empty where there is none. */
+  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+    return Promise.all([...await this.listed(query, fits)].slice(0, 5).map(async ([peer, name]) => {
       const chat = deepFind(await this.call("chat", "conversation-info", "--open-dingtalk-id", peer), ["openConversationId", "conversationId"]);
       return { scope: "person" as const, chat: typeof chat === "string" && DINGTALK_CHAT_RE.test(chat) ? chat : "", name, peer, since: 0 };
     }));

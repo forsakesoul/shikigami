@@ -382,6 +382,8 @@ func (m *Model) done(a desk.Action) {
 		if a.Name != "" {
 			fn = m.T.Leaves.Cancelled
 		}
+	case desk.StartAway:
+		fn = func(string) string { return m.T.Leaves.Started }
 	case desk.NoteAbsence:
 		fn = m.T.Leaves.Changed
 	}

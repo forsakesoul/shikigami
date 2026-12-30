@@ -248,18 +248,28 @@ export async function candidates(
 }
 /** A chat that was looked for: `match` is the other name it was found by, such as the English name of a colleague. */
 export type Hit = Target & { match?: string };
+/** Somebody an app finds by a name. `chat`: the direct chat there is with them, "" where there is none; left out where the app
+ * does not say. `team`: their department, to tell two of one name apart. */
+export type Folk = { peer: string; name: string; chat?: string; team?: string; match?: string };
+/** Where an app looks for people: in the directory of the company, among the user's contacts, or only in their chats. */
+export type Book = "directory" | "contacts" | "chats";
+/** Everybody in Lark's directory by a name, also who the user never wrote with. */
+export async function directory(desk: Desk, query: string): Promise<Folk[]> {
+  const owner = desk.plan()?.owner, q = query.trim().toLowerCase();
+  const r = await desk.api.get("contact", "+search-user", "--query", query, "--page-size", "20");
+  if (!Array.isArray(r?.users)) throw Error("Invalid search page");
+  return (r.users as { open_id?: string; localized_name?: string; p2p_chat_id?: string; department?: string; match_segments?: unknown[] }[]).flatMap((u) => {
+    if (!u.localized_name || !/^ou_\w+$/.test(u.open_id ?? "") || u.open_id === owner) return [];
+    const by = u.match_segments?.find((x): x is string => typeof x === "string" && x.trim() !== ""), team = typeof u.department === "string" ? u.department.trim().slice(0, 60) : "";
+    return [{ peer: u.open_id!, name: u.localized_name, chat: /^oc_\w+$/.test(u.p2p_chat_id ?? "") ? u.p2p_chat_id! : "", ...(team ? { team } : {}), ...(u.localized_name.toLowerCase().includes(q) ? {} : { match: (by ?? query).slice(0, 40) }) }];
+  });
+}
 /** Everybody and every group that Lark finds by a name, however long ago the last message was. */
 export async function searched(desk: Desk, scope: Target["scope"], query: string): Promise<Hit[]> {
   const p = desk.plan(), drill = desk.get<{ group: string; direct: string }>("drill"), out: Hit[] = [], q = query.trim().toLowerCase();
   if (scope === "person") {
-    const r = await desk.api.get("contact", "+search-user", "--query", query, "--page-size", "20");
-    if (!Array.isArray(r?.users)) throw Error("Invalid search page");
-    for (const u of r.users as { open_id?: string; localized_name?: string; p2p_chat_id?: string; match_segments?: unknown[] }[]) {
-      // Without a chat there is nothing to cover yet.
-      if (!u.localized_name || !/^ou_\w+$/.test(u.open_id ?? "") || !/^oc_\w+$/.test(u.p2p_chat_id ?? "") || u.open_id === p.owner) continue;
-      const by = u.match_segments?.find((x): x is string => typeof x === "string" && x.trim() !== "");
-      out.push({ name: u.localized_name, chat: u.p2p_chat_id!, scope, peer: u.open_id!, since: 0, ...(u.localized_name.toLowerCase().includes(q) ? {} : { match: (by ?? query).slice(0, 40) }) });
-    }
+    // Without a chat there is nothing to cover yet.
+    for (const f of await directory(desk, query)) if (f.chat) out.push({ name: f.name, chat: f.chat, scope, peer: f.peer, since: 0, ...(f.match ? { match: f.match } : {}) });
   } else {
     const r = await desk.api.get("im", "+chat-search", "--query", query);
     if (!Array.isArray(r?.chats)) throw Error("Invalid search page");
