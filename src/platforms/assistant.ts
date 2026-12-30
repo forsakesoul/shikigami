@@ -96,7 +96,7 @@ export function readWants(reply: string, words: readonly string[]): Understood |
     else if (act === "waiting" || act === "covered" || act === "pause" || act === "resume" || act === "undo") out.push({ act });
     else return undefined;
   }
-  const acts = (w: Want) => ["hold", "cover", "pause", "resume", "skip"].includes(w.act);
+  const acts = (w: Want) => ["hold", "cover", "pause", "resume", "skip", "undo"].includes(w.act);
   if (out.some(acts) && later(words.at(-1) ?? "", out.map((w) => ("who" in w ? w.who : "")))) return { do: [...out.filter((w) => !acts(w) && w.act !== "later"), { act: "later" }] };
   return { do: out, unclear: x.unclear === true };
 }
@@ -206,7 +206,11 @@ export class Assistant {
     return put({ state: "yes" }, did);
   }
   private async undo(p: Part): Promise<boolean> {
-    const t = p.things?.[0], ok = async (does: string) => (await this.call(does, t)).error === undefined, desk = t && this.desks.find((d) => d.app === t.app && d.holds(t.id)), paused = this.desks.some((d) => d.get<Paused | null>("paused"));
+    const t = p.things?.[0], ok = async (does: string) => {
+      const result = await this.call(does, t);
+      return result.error === undefined && !result.ask;
+    };
+    const desk = t && this.desks.find((d) => d.app === t.app && d.holds(t.id)), paused = this.desks.some((d) => d.get<Paused | null>("paused"));
     switch (p.act) {
       case "pause": return paused && ok("resume");
       case "resume": return !paused && ok("pause");

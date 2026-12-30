@@ -107,6 +107,8 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
   test("everything paused, twice, and taken back", async () => {
     expect(await said("全部暂停")).toEqual([{ kind: "did", act: "pause", undo: "can" }]);
     expect(await said("pause all")).toEqual([{ kind: "already", act: "pause" }]);
+    reply = { ok: true, text: JSON.stringify({ do: [{ act: "undo", who: "", nth: 0 }], unclear: false }) };
+    expect(await said("undo tomorrow")).toEqual([{ kind: "later" }]);
     expect(await said("undo")).toMatchObject([{ act: "pause", undo: "done" }]);
     expect(state(LIN)).toBe("covered");
     expect(await said("继续值班")).toEqual([{ kind: "already", act: "resume" }]);
