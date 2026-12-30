@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.89.1": {
+    en: "While everything is paused, learning stops in Lark too, as in the other apps. `shikigami doctor` says so; resuming is for the user",
+    zh: "全部暂停时，飞书的学习也会停，和别的软件一样。`shikigami doctor` 会写明，恢复由用户本人来做",
+    ja: "すべて一時停止の間は、Lark の学習もほかのアプリと同じく止まります。`shikigami doctor` に表示され、再開はユーザー本人が行います",
+    es: "Con todo en pausa, el aprendizaje para también en Lark, como en las demás apps. `shikigami doctor` lo dice; reanudar le toca al usuario",
+  },
   "0.89.0": {
     en: "`shikigami recall` joins a matter that was called something else on another day, and marks what is quiet. Quiet is not done",
     zh: "`shikigami recall` 会把换了说法的同一件事接成一件，并标出有一阵没动静的。没动静不等于办完",
