@@ -16,8 +16,9 @@ import { heardPronouns } from "./pronoun.ts";
 import { readsAsAi } from "./style.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
-/** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read. */
-export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number }
+/** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read.
+ *  auto: found by the reading of all of WeChat (sweep.ts), days: when the user wrote to them. cut: from then on sessions wrote there. kin: family, so nothing else is read. */
+export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number; auto?: true; days?: string[]; cut?: number; kin?: true }
 interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[] }
 interface Friends { list: Friend[]; run?: Run; /** Why the reading rests, since when: the AI is out of order. */ trouble?: { why: RunTrouble; at: number } }
 export interface FriendReader {
@@ -28,10 +29,24 @@ export interface FriendReader {
   holds?(chat: string): boolean;
   /** Did on-call write this? */
   ours(text: string): boolean;
+  /** From when on sessions wrote in this chat, where the app does not tell their messages from the user's. */
+  cut?(chat: string, rows: readonly LarkMessage[], /** Other chats follow, back to then. */ since?: number): Promise<number | undefined>;
 }
+/** Did the user type this themselves? */
+export const typedBy = (reader: Pick<FriendReader, "owner" | "ours">, m: LarkMessage, cut?: number): boolean =>
+  m.sender?.id === reader.owner && (cut === undefined || (messageTime(m) ?? 0) < cut) && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env);
 const DAY = 86_400_000, REST_MS = 3_600_000, RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, OWN = 3, FIRST = 90 * DAY;
+/** So many times a day the AI is asked about those that the reading of all of WeChat found, for people and groups together. */
+export const ASKS_A_DAY = 20;
+const asks = (desk: Desk, now: number): number => { const a = desk.get<{ day: number; n: number } | null>("asks"); return a && now - a.day < DAY && now >= a.day ? a.n : 0; };
+export const mayAsk = (desk: Desk, now: number): boolean => asks(desk, now) < ASKS_A_DAY;
+export function asked(desk: Desk, now: number): void { const n = asks(desk, now); desk.set("asks", { day: n > 0 ? desk.get<{ day: number }>("asks")!.day : now, n: n + 1 }); }
+const KIN = /(?<![学师])[哥姐弟妹]|妈|爸|父|母|爷|奶奶|外公|外婆|姥|老公|老婆|妻|丈夫|爱人|儿子|女儿|舅|姨|叔|伯|姑|家人|亲戚|表[兄亲]|堂[兄亲]|家族|兄|姉|息子|娘|夫|祖[父母]|\b(?:mother|mom|mum|father|dad|parent|sister|brother|wife|husband|son|daughter|uncle|aunt|cousin|grand\w+|family|madre|mamá|padre|papá|herman[oa]|espos[oa]|marido|hij[oa]|tí[oa]|prim[oa]|abuel[oa]|familia)\b/iu, OTHERS = /同学|朋友|同事|老师|客户|哥们|兄弟|大夫|医生|老板|房东|friend|classmate|colleague|amig[oa]/iu;
+const family = (relation: string): boolean => KIN.test(relation) && !OTHERS.test(relation);
+const isKin = (desk: Desk, key: string): boolean => apart(desk.db).some((n) => n.key === key && n.what === "relation" && family(n.text));
 const READ = ["relation", "city", "met", "about", "tone", "call"] as const satisfies readonly ApartWhat[];
 
+const dayText = (ms: number): string => { const d = new Date(ms); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
 const of = (desk: Desk): Friends => desk.get<Friends | null>("friends") ?? { list: [] };
 export const friends = (desk: Desk): Friend[] => of(desk).list;
 export const friend = (desk: Desk, key: string): Friend | undefined => friends(desk).find((f) => f.key === key);
@@ -40,12 +55,12 @@ export const friendTrouble = (desk: Desk): RunTrouble | undefined => { const s =
 /** The AI was seen to: go on at once. */
 export function friendsAgain(desk: Desk): void { const s = of(desk); if (s.trouble) desk.set("friends", { ...s, trouble: undefined } satisfies Friends); }
 /** The user's word, for one person. Off keeps what was noted: they can clear it line by line. */
-export function befriend(desk: Desk, f: { key: string; chat: string; peer?: string; name: string }, on: boolean, now = Date.now()): void {
+export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "name" | "auto" | "days" | "cut">, on: boolean, now = Date.now()): void {
   const s = of(desk);
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
     desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}), ...(s.trouble ? { trouble: s.trouble } : {}) } satisfies Friends);
-  } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now }] } satisfies Friends);
+  } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [] } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
 }
 
 export function friendPrompt(lang: Locale, lines: object[]): string {
@@ -60,6 +75,7 @@ export function friendPrompt(lang: Locale, lines: object[]): string {
 
 function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): void {
   const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown }, seen = new Set<string>();
+  const kin = (Array.isArray(got.about) ? got.about : []).some((x) => x?.what === "relation" && typeof x.value === "string" && family(x.value));
   for (const x of (Array.isArray(got.about) ? got.about : []) as { what?: unknown; value?: unknown; proof?: unknown }[]) {
     const what = READ.find((w) => w === x?.what), value = typeof x?.value === "string" ? x.value : "", proof = Array.isArray(x?.proof) ? x.proof : [];
     if (what === undefined || seen.has(what) || value.trim() === "" || proof.length === 0 || !proof.every((n) => Number.isInteger(n) && n >= 1 && n <= run.lines)) continue;
@@ -67,6 +83,7 @@ function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): voi
     const nick = what === "call" ? nickname(value) : value;
     if (nick === undefined || (what === "call" && (key(nick) === key(f.name) || new Set(proof.flatMap((n) => (run.mine.includes(n) ? [run.days?.[(n as number) - 1]] : []))).size < 2))) continue;
     seen.add(what);
+    if (f.auto && what !== "relation" && kin) continue;
     try { setApart(desk, f.key, f.name, what, nick, now, "read"); } catch { /* too long, or nothing to note */ }
   }
 }
@@ -84,19 +101,28 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     if (why !== undefined && why !== "failed") return desk.set("friends", { list: s.list, trouble: { why, at: now } } satisfies Friends);
     let ok = false;
     if (f && (state === "ready" || state === "drained")) try { apply(desk, f, run, reply, now); ok = true; } catch { /* nothing usable */ }
-    desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, at: now, wait: now + DAY, ...(ok ? { read: run.upTo } : {}) } : x)) } satisfies Friends);
+    desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, ...(ok || !x.auto ? { at: now } : {}), wait: now + DAY, ...(ok ? { read: run.upTo } : {}), ...(x.auto && isKin(desk, x.key) ? { kin: true as const } : {}) } : x)) } satisfies Friends);
     return;
   }
   if (s.trouble && now - s.trouble.at < REST_MS) return;
-  const f = s.list.find((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0));
+  // Whoever the user named comes first, then who was not read yet.
+  const sweeping = desk.get<{ on?: boolean } | null>("sweep")?.on === true && mayAsk(desk, now), turn = (x: Friend) => (!x.auto ? 0 : x.at === undefined ? 1 : 2);
+  const f = s.list.filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0) && (!x.auto || (sweeping && !x.kin))).sort((a, b) => turn(a) - turn(b))[0];
   if (!f || reader.owner === "") return;
-  const later = (ms: number) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, wait: now + ms } : x)) } satisfies Friends); };
-  let messages: LarkMessage[];
-  try { messages = await reader.past(f.chat, LINES); } catch { return later(3_600_000); }
+  const change = (c: Partial<Friend>) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, ...c } : x)) } satisfies Friends); };
+  const later = (ms: number, c: Partial<Friend> = {}) => change({ wait: now + ms, ...c });
+  if (f.auto && isKin(desk, f.key)) return change({ at: now, kin: true });
+  const first = f.auto && f.read === undefined;
+  let messages: LarkMessage[], cut: number | undefined;
+  // The first time as far back as there is: what the user typed may lie before what sessions wrote.
+  try { messages = await reader.past(f.chat, first ? 1000 : LINES); cut = await reader.cut?.(f.chat, messages.filter((m) => (messageTime(m) ?? 0) > (f.read ?? 0))); } catch { return later(3_600_000); }
+  cut = cut === undefined || f.cut === undefined ? cut ?? f.cut : Math.min(cut, f.cut);
   // Switched off while the chat was being read, or another app was faster.
   if (!friend(desk, f.key) || of(desk).run) return;
-  const from = f.read ?? now - FIRST, rows = messages.filter((m) => !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
-  if (rows.length < ENOUGH) return later(DAY);
+  const from = f.read ?? now - (first ? 2 : 1) * FIRST, rows = messages.filter((m) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
+  if (f.auto) change({ days: [...new Set([...(f.days ?? []), ...messages.flatMap((m) => (typedBy(reader, m, cut) ? [dayText(messageTime(m)!)] : []))])].sort().slice(-90) });
+  if (cut !== undefined) change({ cut });
+  if (rows.length < ENOUGH) return later(DAY, f.auto ? { at: now } : {});
   const lines: object[] = [], mine: number[] = [], picked: { m: LarkMessage; text: string }[] = [];
   let used = 0;
   for (const m of rows) {
@@ -105,13 +131,14 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     picked.unshift({ m, text });
   }
   for (const { m, text } of picked) {
-    const own = m.sender!.id === reader.owner, agent = own && (m.marked === true || reader.ours(m.content!) || readsAsAi(m.content!, process.env));
+    const own = m.sender!.id === reader.owner, agent = own && !typedBy(reader, m, cut);
     lines.push({ n: lines.length + 1, at: new Date(messageTime(m)!).toISOString().slice(0, 10), who: own ? "me" : "them", ...(agent ? { agent: true } : {}), text });
     if (own && !agent) mine.push(lines.length);
   }
   heardPronouns(desk, app, mine.map((n) => ({ id: String(picked[n - 1]!.m.message_id), text: picked[n - 1]!.text })), f.key);
   const run: Run = { id: randomUUID(), key: f.key, until: now + RUN_MS, upTo: messageTime(rows[0]!)!, mine, lines: lines.length, days: picked.map(({ m }) => new Date(messageTime(m)!).toISOString().slice(0, 10)) };
   desk.set("friends", { list: of(desk).list, run } satisfies Friends);
+  if (f.auto) asked(desk, now);
   try {
     if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines)).id !== run.id) throw Error("Run mismatch");
   } catch (e) { desk.set("friends", { list: of(desk).list, trouble: { why: troubleIn(e) ?? "start", at: now } } satisfies Friends); }

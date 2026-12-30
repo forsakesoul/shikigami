@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Desk } from "./oncall.ts";
+import { stopGroupStudy } from "./group-study.ts";
 import { Several } from "./oncall-api.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { LarkMessage } from "./chat.ts";
@@ -193,13 +194,14 @@ function begin(desk: Desk, now: number): Past {
 export function stop(desk: Desk): void {
   const l = learning(desk);
   const t = desk.get<Tidy | null>("tidy");
-  for (const run of [l.run, l.probe, t?.run, desk.get<{ run?: { id: string } } | null>("groupstudy")?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
+  for (const run of [l.run, l.probe, t?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
   if (t?.run) desk.set("tidy", { done: t.done, later: t.later } satisfies Tidy);
   put(desk, { ...l, on: false, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','groupstudy') or k glob 'groups-*'");
+  stopGroupStudy(desk);
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }

@@ -281,6 +281,8 @@ var zh = Text{
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
 		desk.Learn:         {Title: fixed("从飞书聊天里学习？"), Body: body("会读你最近 30 天说过话的聊天，最多 40 个。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
 		desk.ForgetThing:   {Title: fixed("忘掉这件事？"), Body: body("它的来龙去脉和关联会删掉，以后也不会再整理出来。日报、聊天和会话记录都还在。这一步不能撤销。"), Yes: "忘掉", Danger: true},
+		desk.LearnAll:      {Title: fixed("从全部微信聊天里学一次？"), Body: body("先在这台 Mac 上数你和谁聊得多，私聊和群都算，最多看近 180 天，这一步不用 AI。再把聊得最多的 40 人最近的聊天交给你选的 AI，每天最多问 20 次，可能要两三天。其余的人只记名字和在哪聊的。结果只存在这台 Mac，不会用到飞书里。以后有新内容会接着学，随时能停。"), Yes: "开始学习"},
+		desk.ForgetAll:     {Title: fixed("忘掉从微信学到的？"), Body: body("从微信聊天里读到的会删掉，你自己写的留着。这一步不能撤销。"), Yes: "忘掉", Danger: true},
 		desk.Forget:        {Title: fixed("忘掉所有分工？"), Body: body("记住的内容会删掉，学习也会停。这一步不能撤销。"), Yes: "全部忘掉", Danger: true},
 		desk.AccountOn:     {Title: named("接管「%s」的抖音评论？"), Body: body("抖音可能限制自动操作的账号，风险不能排除。打开后式神会不定时看新评论，拟好回复给你看，不会自己发送。"), Yes: "接管"},
 		desk.ToolAdd:       {Title: named("装上「%s」？"), Body: body("东西从下面写的地方来，装好后会自己查一遍能不能用。"), Yes: "装上"},
@@ -299,7 +301,7 @@ var zh = Text{
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始从微信里学习"), desk.StopAll: fixed("已停止"), desk.ForgetAll: fixed("已忘掉"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

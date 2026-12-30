@@ -1,7 +1,7 @@
 // What is learned from a group that was handed over, and what is not.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
-import { ASKS_A_DAY, groupStudied, studyGroup, studying } from "../src/platforms/lark/group-study.ts";
+import { groupStudied, studyGroup, studying } from "../src/platforms/lark/group-study.ts";
 import { forget } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { apart, metBeside, setApart, unmeet } from "../src/platforms/lark/people.ts";
@@ -14,7 +14,7 @@ const said = (who: string, ago: number, content: string, more: object = {}) => (
 // Oldest first, as the lines are numbered: 1-4 two days ago, 5-9 today.
 const talk = () => [said("wx_me", 2 * DAY, "秋秋 周末去吗"), said("wx_lin", 2 * DAY - 1, "去"), said("wx_he", 2 * DAY - 2, "老规矩 我接你"), said("wx_me", 2 * DAY - 3, "秋秋 带水"), said("wx_me", 9, "秋秋 到了吗"), said("wx_lin", 8, "到了"), said("wx_he", 7, "我在老地方"), said("wx_me", 6, "已为您整理好行程", { marked: true }), said("wx_x", 5, "他住院了")];
 const reader = { owner: "wx_me", ours: () => false };
-const ask = (rows = talk(), now = NOW, chat = CHAT) => studyGroup(main, reader, chat, rows, [LIN, HE], now);
+const ask = (rows = talk(), cut?: number) => studyGroup(main, reader, CHAT, rows, [LIN, HE], cut, NOW);
 const learn = (about: object[], now = NOW) => { reply = about; ask(); groupStudied(main, now); return apart(main.db).map((x) => [x.name, x.what, x.text, x.by]); };
 beforeEach(() => {
   prompts = []; over = []; reply = [];
@@ -43,8 +43,8 @@ test("too little proof, an AI's lines and anything else are left out", () => {
     { who: "p2", what: "about", value: "住院了", proof: [3, 7] }, { who: "p9", what: "call", value: "小九", proof: [1, 5] }, { who: "constructor", what: "call", value: "小九", proof: [1, 5] },
   ])).toEqual([]);
 });
-test("in a group that a session has, no line counts as the user's own", () => {
-  studyGroup(main, reader, CHAT, talk(), [LIN, HE], NOW, true);
+test("from when on sessions wrote there, no line counts as the user's own", () => {
+  ask(talk(), NOW - DAY);
   reply = [{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "tone", value: "casual", proof: [1, 4, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }];
   groupStudied(main, NOW);
   expect(apart(main.db).map((x) => x.what)).toEqual(["about", "about"]);
@@ -55,15 +55,10 @@ test("the user's word and what a direct chat taught stay, and nobody comes back 
   unmeet(main, HE.who);
   expect(learn([{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }]).map((x) => x[2])).toEqual(["阿秋", "一起钓鱼"]);
 });
-test("asks only when there is something new, and so many times a day at most", () => {
-  const rows = talk();
-  ask(rows); groupStudied(main, NOW);
-  ask(rows);
-  expect([prompts.length, studying(main)]).toEqual([1, false]);
-  for (let i = 0; i < 10; i++) { ask(talk(), NOW, "wechat:" + i + "@chatroom"); groupStudied(main, NOW); }
-  expect(prompts).toHaveLength(ASKS_A_DAY);
-  ask(talk(), NOW + DAY, "wechat:9@chatroom");
-  expect(prompts).toHaveLength(ASKS_A_DAY + 1);
+test("says whether there was enough to ask about, and what became of it", () => {
+  expect([ask(talk().slice(0, 5)), studying(main)]).toEqual([false, false]);
+  expect([ask(), studying(main)]).toEqual([true, true]);
+  expect([groupStudied(main, NOW), studying(main)]).toEqual([{ chat: CHAT, ok: true }, false]);
 });
 test("forgetting everything ends a question that is under way", () => {
   ask();

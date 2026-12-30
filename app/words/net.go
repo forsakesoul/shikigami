@@ -35,6 +35,11 @@ type Net struct {
 	SettleN                           func(n int) string
 	Whys                              map[string]func(n int) string
 	AllRight, NotAll, Others, FindOne string
+	// All is the learning from all of WeChat. AllDone: about so many of so many people,
+	// about none others nothing was found, and the oldest message there is.
+	AllSub, AllOnce, AllOff, AllWho string
+	AllCount                        func(n, of int) string
+	AllDone                         func(n, of, none int, since time.Time) string
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, LearnThem string
 	// These name the chat app.
@@ -132,15 +137,27 @@ var netZh = Net{
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
 	BookSub:    "每周核对一次部门，跟着上面的学习开关",
-	WeChatSub:  "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
-	FansFrom:   "抖音评论",
-	FansSub:    "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
-	Never:      "还没有读过",
-	Sessions:   "会话图",
-	NoWeb:      "没有会话在跟进对话",
-	NoWebSub:   "会话开始跟进一个群，或者在等谁回复时，会出现在这里。",
-	Someone:    "私聊",
-	SomeGroup:  "群",
+	AllSub:     "读一遍这台 Mac 上的微信记录，学和你聊得多的人。也可以在下面搜名字，只学一个人", AllOnce: "全部学一次", AllOff: "已停，学到的还在", AllWho: "看学到了谁",
+	AllCount: func(n, of int) string { return fmt.Sprintf("正在数和谁聊得多，%d / %d 个聊天", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("学了 %d / %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf("，另有 %d 人看过，没有可记的", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf("。这台 Mac 上最早的微信记录是 %d 年 %d 月 %d 日", since.Year(), int(since.Month()), since.Day())
+		}
+		return out
+	},
+	WeChatSub: "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
+	FansFrom:  "抖音评论",
+	FansSub:   "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
+	Never:     "还没有读过",
+	Sessions:  "会话图",
+	NoWeb:     "没有会话在跟进对话",
+	NoWebSub:  "会话开始跟进一个群，或者在等谁回复时，会出现在这里。",
+	Someone:   "私聊",
+	SomeGroup: "群",
 
 	Closed: "已关闭",
 	HandTo: named("交给「%s」"),
@@ -278,15 +295,27 @@ var netEn = Net{
 	YouSaidSub: "Goes first. No guess changes it",
 	Book:       "Lark contacts",
 	BookSub:    "Departments, once a week, while the switch above is on",
-	WeChatSub:  "Only people you name, and groups you hand over. Find them below, one click starts it",
-	FansFrom:   "Douyin comments",
-	FansSub:    "Counts who comments and how often. With many comments, a model sums up once a day what people say",
-	Never:      "Not read yet",
-	Sessions:   "Sessions",
-	NoWeb:      "No session follows a chat",
-	NoWebSub:   "A session shows up here when it follows a group or waits for an answer.",
-	Someone:    "Direct chat",
-	SomeGroup:  "Group",
+	AllSub:     "Goes through the WeChat history on this Mac once and learns about the people you talk with most. Or find a single person below", AllOnce: "Learn from all", AllOff: "Stopped. What was learned is still here", AllWho: "See who",
+	AllCount: func(n, of int) string { return fmt.Sprintf("Counting whom you talk with most: %d of %d chats", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("Learned about %d of %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf(". Read %d more with nothing to note", none)
+		}
+		if !since.IsZero() {
+			out += ". The oldest message on this Mac is from " + since.Format("January 2, 2006")
+		}
+		return out
+	},
+	WeChatSub: "Only people you name, and groups you hand over. Find them below, one click starts it",
+	FansFrom:  "Douyin comments",
+	FansSub:   "Counts who comments and how often. With many comments, a model sums up once a day what people say",
+	Never:     "Not read yet",
+	Sessions:  "Sessions",
+	NoWeb:     "No session follows a chat",
+	NoWebSub:  "A session shows up here when it follows a group or waits for an answer.",
+	Someone:   "Direct chat",
+	SomeGroup: "Group",
 
 	Closed: "Closed",
 	HandTo: named("Hand to “%s”"),
@@ -422,15 +451,29 @@ var netJa = Net{
 	YouSaidSub: "最優先です。推測で変わることはありません",
 	Book:       "Lark の連絡先",
 	BookSub:    "上の設定がオンの間、週に 1 回部署を確認します",
-	WeChatSub:  "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
-	FansFrom:   "Douyin のコメント",
-	FansSub:    "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
-	Never:      "まだ読んでいません",
-	Sessions:   "セッション図",
-	NoWeb:      "チャットを担当しているセッションはありません",
-	NoWebSub:   "グループを担当したり返信を待ったりすると、ここに表示されます。",
-	Someone:    "個人チャット",
-	SomeGroup:  "グループ",
+	AllSub:     "この Mac にある WeChat の履歴を一度読み、よく話す人を学びます。下で名前を検索して、1 人だけ学ぶこともできます", AllOnce: "全体から一度学ぶ", AllOff: "停止中です。学んだ内容は残っています", AllWho: "学んだ人を見る",
+	AllCount: func(n, of int) string {
+		return fmt.Sprintf("よく話す人を数えています：%d / %d 件のチャット", n, of)
+	},
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("%d / %d 人を学習しました", n, of)
+		if none > 0 {
+			out += fmt.Sprintf("。ほかに %d 人は、読みましたが記録することがありませんでした", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf("。この Mac にある最も古いメッセージは %d 年 %d 月 %d 日です", since.Year(), int(since.Month()), since.Day())
+		}
+		return out
+	},
+	WeChatSub: "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
+	FansFrom:  "Douyin のコメント",
+	FansSub:   "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
+	Never:     "まだ読んでいません",
+	Sessions:  "セッション図",
+	NoWeb:     "チャットを担当しているセッションはありません",
+	NoWebSub:  "グループを担当したり返信を待ったりすると、ここに表示されます。",
+	Someone:   "個人チャット",
+	SomeGroup: "グループ",
 
 	Closed: "終了済み",
 	HandTo: named("「%s」に渡す"),
@@ -570,15 +613,27 @@ var netEs = Net{
 	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
 	Book:       "Contactos de Lark",
 	BookSub:    "Los departamentos, una vez por semana, con el ajuste de arriba activado",
-	WeChatSub:  "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
-	FansFrom:   "Comentarios de Douyin",
-	FansSub:    "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
-	Never:      "Aún sin leer",
-	Sessions:   "Sesiones",
-	NoWeb:      "Ninguna sesión sigue un chat",
-	NoWebSub:   "Una sesión aparece aquí cuando sigue un grupo o espera una respuesta.",
-	Someone:    "Chat directo",
-	SomeGroup:  "Grupo",
+	AllSub:     "Recorre una vez el historial de WeChat de este Mac y aprende de las personas con las que más hablas. O busca abajo a una sola", AllOnce: "Aprender de todo", AllOff: "Detenido. Lo aprendido sigue aquí", AllWho: "Ver a quién",
+	AllCount: func(n, of int) string { return fmt.Sprintf("Contando con quién hablas más: %d de %d chats", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("Aprendido de %d de %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf(". Otras %d leídas, sin nada que anotar", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf(". El mensaje más antiguo de este Mac es del %d/%d/%d", since.Day(), int(since.Month()), since.Year())
+		}
+		return out
+	},
+	WeChatSub: "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
+	FansFrom:  "Comentarios de Douyin",
+	FansSub:   "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
+	Never:     "Aún sin leer",
+	Sessions:  "Sesiones",
+	NoWeb:     "Ninguna sesión sigue un chat",
+	NoWebSub:  "Una sesión aparece aquí cuando sigue un grupo o espera una respuesta.",
+	Someone:   "Chat directo",
+	SomeGroup: "Grupo",
 
 	Closed: "Cerrada",
 	HandTo: named("Pasar a «%s»"),

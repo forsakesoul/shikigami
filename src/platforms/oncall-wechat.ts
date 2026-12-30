@@ -22,6 +22,8 @@ import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
+import { commands, sessionsSince, type Commands } from "./lark/session-lines.ts";
+import type { Room } from "./lark/sweep.ts";
 import { absentBeside, restingBeside } from "./lark/know.ts";
 import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
@@ -189,6 +191,13 @@ export class WechatApi implements DeskApi {
   }
   /** How many are in a group. */
   async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
+  /** All chats with a person and all groups, as far back as WeChat lists them. */
+  async rooms(): Promise<Room[]> {
+    const out: Room[] = [];
+    for (const scope of ["person", "group"] as const) for (const x of await this.rows("sessions", "-n", "2000", "--filter", scope === "group" ? "group" : "private"))
+      for (const t of this.target(scope, x.username, x.display_name)) { const at = Number(x.last_timestamp) || 0; out.push({ chat: t.chat, name: t.name, group: scope === "group", at: at * (at < 1e11 ? 1000 : 1) }); }
+    return out;
+  }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */
@@ -391,14 +400,29 @@ export class WechatDesk extends Desk {
       if (!this.api.owner) this.ready();
       const api = this.api;
       return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
-        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
-    }, () => this.api.times());
+        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
+        cut: async (c, rows, since = Infinity) => sessionsSince(await this.sent(Math.min(since, ...rows.map((m) => messageTime(m) ?? Infinity))), splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
+    }, () => this.api.times(), () => this.api.rooms());
+  }
+  private lines?: { from: number; at: number; got: Commands; gone: Timer };
+  /** What sessions sent since then, kept for as long as it is asked for. All of the transcripts can take minutes, so it is read once
+   *  for the whole history, and later only what is new. */
+  private async sent(since: number): Promise<Commands> {
+    const now = Date.now(), old = this.lines && this.lines.from <= since ? this.lines : undefined, from = old?.from ?? Math.min(now, since) - 86_400_000;
+    let got = old?.got;
+    if (!old || !got) got = await commands(from);
+    else if (now - old.at > 30 * 60_000) { const more = await commands(old.at); got = { begin: Math.min(got.begin, more.begin), list: [...got.list, ...more.list] }; }
+    clearTimeout(this.lines?.gone);
+    const gone = setTimeout(() => { this.lines = undefined; }, 60 * 60_000);
+    gone.unref();
+    this.lines = { from, at: old && got === old.got ? old.at : now, got, gone };
+    return got;
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
     if ((this.get("paused") ?? null) !== null) return [];
     if (!this.api.owner) this.ready();
-    const chats = new Map<string, string>(friends(main).filter((f) => this.holds(f.chat)).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
+    const chats = new Map<string, string>(friends(main).filter((f) => !f.auto && this.holds(f.chat)).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
     for (const t of Object.values((this.plan()?.targets ?? {}) as Record<string, Target>)) chats.set(t.chat, t.name);
     for (const [chat, name] of chats) {
       const direct = !chat.endsWith("@chatroom"), rows = await this.api.past(chat, 300);

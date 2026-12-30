@@ -98,6 +98,8 @@ export async function countPrivate(main: Desk, reader: FriendReader, chats: () =
   const people: Private["people"] = {};
   if (all) for (const c of await chats()) if (c.at > 0) people[app + ":" + c.chat] = { p: [], last: dayOf(c.at) };
   for (const f of friends(main).filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false)) {
+    // Forty chats at once would keep the answers waiting: these are counted when they are read.
+    if (f.auto) { people[f.key] = { ...people[f.key], p: recent(f.days ?? [], now) }; continue; }
     const rows = await reader.past(f.chat, 1000);
     const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
     for (const k of new Set([f.key, ...(app === "wechat" ? ["wechat:" + f.chat] : [])])) people[k] = { ...people[k], p };
