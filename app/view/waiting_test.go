@@ -3,6 +3,7 @@ package view
 import (
 	"image/png"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,43 @@ func TestWaiting(t *testing.T) {
 	if b.tt.HasText(w.See) {
 		t.Error("a line about nobody")
 	}
+}
+
+// The AI writes, the user changes it and sends it, and can take it back.
+func TestAnswerAWait(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	b.m.chatTab.Set(0)
+	b.settle()
+	w := b.m.T.Waits
+	of := func(id string) desk.Wait {
+		l := b.m.snap.Peek().Waiting
+		return l[slices.IndexFunc(l, func(x desk.Wait) bool { return x.ID == id })]
+	}
+	who := of("o2")
+	b.click(w.Write + " " + who.Name)
+	draft := of("o2").Answer
+	if draft == nil || draft.Text == "" {
+		t.Fatalf("%+v", draft)
+	}
+	b.m.answer(draft.ID).Set("changed by hand")
+	b.settle()
+	b.click(w.Send + " " + who.Name)
+	b.has("changed by hand", w.Soon)
+	b.click(w.Undo + " " + who.Name)
+	if a := of("o2").Answer; a.State != "draft" || b.m.answer(a.ID).Peek() != "changed by hand" {
+		t.Errorf("%+v", a)
+	}
+	// Nothing is made up where the AI cannot know.
+	b.click(w.Write + " " + of("o8").Name)
+	b.has(w.NoDraft(of("o8").Answer.Why))
+	if b.tt.Click(w.Send+" "+of("o8").Name) == nil && of("o8").Answer.State != "draft" {
+		t.Error("sent nothing at all")
+	}
+	b.alter(func(s *desk.Snapshot) {
+		s.Waiting = slices.Clone(s.Waiting)
+		s.Waiting[0].Answer = &desk.Answer{ID: "x", State: "draft", Text: "a", Trouble: "changed"}
+	})
+	b.has(w.Trouble["changed"])
 }
 
 // An older service does not know who waits.
@@ -107,6 +145,28 @@ func TestWaitingShots(t *testing.T) {
 			b.tt.SetDark(dark)
 			save(b, "waiting-"+page+map[bool]string{true: "-dark"}[dark])
 		}
+	}
+	for name, wide := range map[string]bool{"answer": true, "answer-phone": false} {
+		var b *bench
+		if wide {
+			b = open(t, demo.Normal, pageChats)
+			b.m.chatTab.Set(0)
+			b.tt = ui.NewTester(b.m.Main, 1080, 760)
+		} else {
+			b = phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
+			b.click(b.m.T.Chats)
+		}
+		b.settle()
+		w := b.m.T.Waits
+		for _, x := range b.m.snap.Peek().Waiting {
+			if x.ID == "o2" || x.ID == "c3" || x.ID == "o8" {
+				b.click(w.Write + " " + x.Name)
+				if x.ID == "c3" {
+					b.click(w.Send + " " + x.Name)
+				}
+			}
+		}
+		save(b, "waiting-"+name)
 	}
 	for _, tag := range []string{"zh-Hans", "en", "es", "ja"} {
 		t.Run(tag, func(t *testing.T) {

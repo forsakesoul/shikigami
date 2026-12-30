@@ -530,6 +530,22 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
+	case desk.WriteFor, desk.SendIt, desk.UndoIt:
+		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
+		if i < 0 {
+			return errGone
+		}
+		s.Waiting = slices.Clone(s.Waiting)
+		x := waitDraft[d.lang][a.ID]
+		x.ID, x.State = "answer-"+a.ID, "draft"
+		if old := s.Waiting[i].Answer; old != nil && a.Do == desk.UndoIt {
+			x.Text = old.Text
+		}
+		if a.Do == desk.SendIt {
+			x.State, x.Text = "sending", a.Text
+			time.AfterFunc(10*time.Second, func() { d.sent(a.ID) })
+		}
+		s.Waiting[i].Answer = &x
 	case desk.NoAnswer:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {

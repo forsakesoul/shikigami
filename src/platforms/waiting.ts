@@ -54,6 +54,9 @@ export function hear(desk: Desk, rows: readonly Heard[]): void {
   }
 }
 
+/** What waits in a chat, for an answer to it. */
+export const waitOf = (desk: Desk, chat: string): Readonly<Wait> | undefined => desk.get<Wait | null>(KEY + chat) ?? undefined;
+
 /** Is it for the user? In a group only what names them or answers them. */
 function meant(m: LarkMessage, owner: string, own: ReadonlySet<string>): boolean {
   const x = m as LarkMessage & { to_me?: boolean; mentions?: unknown };
