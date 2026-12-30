@@ -149,7 +149,7 @@ async function refreshReceiver(t: Words, w: Waiting): Promise<void> {
     // In-flight sends are reconciled from the durable outbox, never replayed.
     desk.set("generation", randomUUID());
     // It still runs the old code itself. The receiver lives in Rex and is not stopped by this.
-    if (role === "supervise") {
+    if (role === "supervise" || desk.get("supervisor")) {
       const restarted = spawnSync(
         "/bin/launchctl",
         ["kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.oncall"],
