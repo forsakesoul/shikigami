@@ -171,14 +171,14 @@ test("a stranger who claims a thread does not change what somebody else asked fo
   expect(states()).toEqual([["do thing 1", "open"]]);
 });
 
-test("what the user removed does not come back", async () => {
+test("what the user removed does not come back; what is asked there later is only shown", async () => {
   const a = mail("ann@friends.example", "Deposit");
   await round();
   await page().act("td-drop", all()[0]!.id, "", "en");
-  mail("ann@friends.example", "Re: Deposit", { references: a });
   await round();
-  expect(all().map((t) => t.state)).toEqual(["dropped"]);
   expect((page().view() as any).items).toEqual([]);
+  for (let i = 0; i < 2; i++) { mail("ann@friends.example", "Re: Deposit", { references: a }); await round(); }
+  expect(all().map((t) => t.held ?? t.state)).toEqual(["dropped", "listed"]);
 });
 
 test("so many a day: five the first time, then ten, two from one sender and three from half-known ones", async () => {
