@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -105,12 +106,25 @@ func (m *Model) offer() (c change, why string) {
 		}
 	}
 	for _, d := range mine {
-		was := d.Moving != nil || slices.ContainsFunc(c.lost, func(o pair.Other) bool { return slices.Contains(o.On, shiftKey(d)) })
-		if was && d.Can && d.Mac != "" && len(c.lost) > 0 {
+		// Without Moving it has nothing of its own. What was seen last counts.
+		var seen time.Time
+		for _, o := range c.lost {
+			if x, on := o.On[shiftKey(d)]; on && !o.Seen.Before(seen) {
+				d.Scope, seen = x, o.Seen
+			}
+		}
+		if _, known := d.Reach(); known && d.Can && d.Mac != "" && len(c.lost) > 0 {
 			c.move = append(c.move, d)
 		}
 	}
 	return c, ""
+}
+
+// unknown: one that cannot be reached may be on call, and nobody noted for which
+// chats. The user chooses them then: this Mac does not take more than it was
+// told to.
+func (c change) unknown() bool {
+	return len(c.move) == 0 && slices.ContainsFunc(c.lost, func(o pair.Other) bool { return o.Seen.IsZero() || len(o.On) > 0 })
 }
 
 // takeOver is the button for it, beside how things are.
@@ -121,6 +135,8 @@ func (m *Model) takeOver() {
 		switch {
 		case why != "":
 			return why
+		case c.unknown():
+			return "choose"
 		case len(c.move) == 0:
 			return ""
 		case c.from == nil:
@@ -135,6 +151,8 @@ func (m *Model) takeOver() {
 			button(t.Here, nil, primary, ask).Disabled(m.locked)
 		case "alone":
 			button(t.Alone, nil, plain, ask).Disabled(m.locked)
+		case "choose":
+			button(m.T.CoverChat, nil, plain, m.toAll)
 		default:
 			ui.Text(k).Style(small, s.MaxWidth(220))
 		}
@@ -298,8 +316,10 @@ func (m *Model) shiftOver(c change) {
 		for _, d := range c.move {
 			step := desk.ShiftStep{App: d.App, Who: d.Who}
 			if first == nil {
-				step.Do = "alone"
-				if _, err := svc.Shift(context.Background(), step); err != nil {
+				step.Do, step.Cover = "alone", d.Scope
+				got, err := svc.Shift(context.Background(), step)
+				missing = append(missing, got.Missing...)
+				if err != nil {
 					bad = err
 				}
 				continue
@@ -333,6 +353,26 @@ func (m *Model) shiftOver(c change) {
 	}()
 }
 
+// reach is which chats would be looked after, in words.
+func (m *Model) reach(d desk.Shift) string {
+	r, _ := d.Reach()
+	names := func(list []struct{ Chat, Name string }) string {
+		var out []string
+		for _, x := range list {
+			out = append(out, cmp.Or(x.Name, x.Chat))
+		}
+		return strings.Join(out, m.T.Todos.Joined)
+	}
+	switch t := m.T.Macs; {
+	case !r.All:
+		return t.Covers(names(r.Targets))
+	case len(r.Off) > 0:
+		return t.CoversBut(names(r.Off))
+	default:
+		return t.CoversAll
+	}
+}
+
 // reliefDialog is the question before it.
 func (m *Model) reliefDialog() {
 	ui.DialogFor(m.relief, func(c *change, panel ui.Element) {
@@ -348,6 +388,13 @@ func (m *Model) reliefDialog() {
 			}
 			title, yes = t.AloneTo(to), t.AloneYes
 			body = []string{t.AloneSub(join(names)), t.AloneWhat}
+			for _, d := range c.move {
+				app := ""
+				if len(c.move) > 1 {
+					app = m.T.Net.Apps[string(d.App)]
+				}
+				body = append(body, dotted(app, m.reach(d)))
+			}
 		} else {
 			body = []string{t.ChangeSub(ui.Untrack(c.from.name))}
 			var groups, stay []string
@@ -368,9 +415,13 @@ func (m *Model) reliefDialog() {
 		shut := func() { m.relief.Set(nil) }
 		ui.Column().Style(s.Gap(10)).Children(func() {
 			ui.Text(title).Style(heading)
-			for _, x := range body {
-				ui.Text(x).Style(normal, s.TextColor(s.Palette.TextMuted))
-			}
+			ui.ScrollView().Style(s.MaxHeight(320)).Children(func() { // it can be many chats
+				ui.Column().Style(s.Gap(10)).Children(func() {
+					for _, x := range body {
+						ui.Text(x).Style(normal, s.TextColor(s.Palette.TextMuted))
+					}
+				})
+			})
 			ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(8, 0, 0, 0)).Children(func() {
 				button(m.T.Cancel, nil, plain, shut).Focus()
 				button(yes, nil, primary, func() {

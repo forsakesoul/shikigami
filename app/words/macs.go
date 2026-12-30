@@ -21,7 +21,8 @@ type Macs struct {
 	ChangeYes                           string
 	Groups, Stays, NotThere             func(names string) string
 	AloneTo, AloneSub                   func(name string) string
-	AloneWhat, AloneYes                 string
+	AloneWhat, AloneYes, CoversAll      string
+	Covers, CoversBut                   func(names string) string
 	Moving, HalfLost                    func(name string) string
 	MovingSub, Half, HalfSub            string
 	Elsewhere, ElsewhereSub             string
@@ -52,7 +53,7 @@ var macsZh = Macs{
 	Changed: named("现在是「%s」在值班"), Kept: named("没换成，「%s」继续值班"), ChangeYes: "换过来",
 	Groups: named("会话自己跟的群会跟着停：%s。那台重新值班后恢复。"), Stays: named("接手的那台没登录同一个账号，或者还在试写，这些留在原来那台：%s。"), NotThere: named("这些对话在那台上打不开，没有接管：%s"),
 	AloneTo: named("仍让「%s」值班？"), AloneSub: named("连不上「%s」，不知道它是不是还在回复，对方可能收到两条。等它连上，会自动让它停下。"),
-	AloneWhat: "从现在开始接，之前的消息不补。接管的是这台上次停下时的那些对话，以前没接管过就是全部对话。", AloneYes: "让这台值班",
+	AloneWhat: "从现在开始接，之前的消息不补。范围和最后一次看到的一样，不会多接。", CoversAll: "会接管全部对话。", Covers: named("会接管：%s。"), CoversBut: named("会接管全部对话，这些除外：%s。"), AloneYes: "让这台值班",
 	Moving: named("正在换到「%s」"), MovingSub: "等正在发的发完就换，这期间两台都不回新消息。", Half: "换值班没做完，两台现在都没有回复",
 	HalfSub: "两台都连得上，会自动接着换。", HalfLost: named("连不上「%s」。连上以后会自动接着换。"),
 	Elsewhere: "这几页要到那台上看", ElsewhereSub: "会话、人脉、待办、日程、记忆、工具、邮件。信任谁、连接聊天软件也要在那台上改。",
@@ -84,7 +85,7 @@ var macsEn = Macs{
 	Changed: named("“%s” is on call now"), Kept: named("Not changed. “%s” stays on call"), ChangeYes: "Change over",
 	Groups: named("Groups that sessions follow pause too: %s. They go on when that Mac is on call again."), Stays: named("These stay where they are, because the other Mac is not signed in to the same account or only drafts: %s."), NotThere: named("These chats cannot be opened there and are not covered: %s"),
 	AloneTo: named("Put “%s” on call anyway?"), AloneSub: named("“%s” cannot be reached and may still be answering, so people may get two answers. It is stopped by itself once it can be reached."),
-	AloneWhat: "It starts from now, without earlier messages. It covers what this Mac covered when it last stopped, or every chat if it never covered any.", AloneYes: "Put on call",
+	AloneWhat: "It starts from now, without earlier messages, and covers what was covered when last seen, no more.", CoversAll: "It covers every chat.", Covers: named("It covers: %s."), CoversBut: named("It covers every chat except: %s."), AloneYes: "Put on call",
 	Moving: named("Moving on-call to “%s”"), MovingSub: "It moves once everything on its way is sent. Until then neither Mac answers new messages.", Half: "The change was cut off, and neither Mac answers now",
 	HalfSub: "Both can be reached, so it goes on by itself.", HalfLost: named("“%s” cannot be reached. The change goes on by itself once it can."),
 	Elsewhere: "Only on that Mac", ElsewhereSub: "Sessions, People, To-dos, Dates, Memory, Tools and Mail. Whom to trust and which chat apps are connected is changed there too.",
@@ -116,7 +117,7 @@ var macsJa = Macs{
 	Changed: named("「%s」が当番になりました"), Kept: named("切り替えられませんでした。「%s」が当番を続けます"), ChangeYes: "切り替える",
 	Groups: named("セッションが見ているグループも止まります: %s。その Mac が当番に戻ると再開します。"), Stays: named("もう 1 台が同じアカウントにログインしていないか、下書きだけの状態のため、次のアプリは元の Mac に残ります: %s。"), NotThere: named("次のチャットはその Mac で開けないため、対応していません: %s"),
 	AloneTo: named("それでも「%s」を当番にしますか？"), AloneSub: named("「%s」につながらず、返信を続けているかどうか分かりません。相手に 2 通届くことがあります。つながったら自動で止めます。"),
-	AloneWhat: "今からのメッセージだけに対応します。対象は、この Mac が前回止まったときに対応していたチャットです。なければすべてのチャットです。", AloneYes: "当番にする",
+	AloneWhat: "今からのメッセージだけに対応します。対象は最後に確認できたときと同じで、広がることはありません。", CoversAll: "すべてのチャットに対応します。", Covers: named("対応するチャット: %s。"), CoversBut: named("すべてのチャットに対応します。ただし次を除きます: %s。"), AloneYes: "当番にする",
 	Moving: named("「%s」に当番を移しています"), MovingSub: "送信中の返信を送り終えたら切り替わります。それまで、どちらの Mac も新しいメッセージに返信しません。", Half: "当番の切り替えが途中で止まり、今はどちらも返信していません",
 	HalfSub: "2 台ともつながっているので、自動で続けます。", HalfLost: named("「%s」につながりません。つながると自動で続けます。"),
 	Elsewhere: "その Mac でだけ見られるもの", ElsewhereSub: "セッション、人脈、ToDo、予定、記憶、ツール、メール。信頼する人やチャットアプリの接続も、その Mac で変更します。",
@@ -148,7 +149,7 @@ var macsEs = Macs{
 	Changed: named("«%s» está ahora de guardia"), Kept: named("Sin cambios. «%s» sigue de guardia"), ChangeYes: "Pasar la guardia",
 	Groups: named("También se pausan los grupos que siguen las sesiones: %s. Continúan cuando ese Mac vuelva a estar de guardia."), Stays: named("Estas apps se quedan donde están, porque el otro Mac no tiene abierta la misma cuenta o solo hace borradores: %s."), NotThere: named("Estos chats no se pueden abrir allí y no se cubren: %s"),
 	AloneTo: named("¿Poner «%s» de guardia igualmente?"), AloneSub: named("No hay conexión con «%s» y puede que siga respondiendo, así que podrían llegar dos respuestas. Se detendrá solo cuando vuelva a haber conexión."),
-	AloneWhat: "Empieza desde ahora, sin los mensajes anteriores. Cubre lo que este Mac cubría cuando se detuvo, o todos los chats si nunca cubrió ninguno.", AloneYes: "Poner de guardia",
+	AloneWhat: "Empieza desde ahora, sin los mensajes anteriores, y cubre lo mismo que la última vez que se vio, nada más.", CoversAll: "Cubre todos los chats.", Covers: named("Cubre: %s."), CoversBut: named("Cubre todos los chats excepto: %s."), AloneYes: "Poner de guardia",
 	Moving: named("Pasando la guardia a «%s»"), MovingSub: "Cambia cuando termine lo que se está enviando. Hasta entonces ninguno responde a mensajes nuevos.", Half: "El cambio quedó a medias y ahora no responde ningún Mac",
 	HalfSub: "Hay conexión con los dos, así que sigue solo.", HalfLost: named("No hay conexión con «%s». El cambio seguirá solo cuando la haya."),
 	Elsewhere: "Solo en ese Mac", ElsewhereSub: "Sesiones, Personas, Tareas, Fechas, Memoria, Herramientas y Correo. En quién confiar y qué apps de chat están conectadas también se cambia allí.",

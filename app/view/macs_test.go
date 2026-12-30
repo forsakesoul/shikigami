@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"slices"
 	"sync"
@@ -65,7 +66,7 @@ func (x *macs) Rename(id, name string) error {
 	})
 }
 
-func (x *macs) Saw(id string, on []string) {
+func (x *macs) Saw(id string, on map[string]json.RawMessage) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	for i := range x.list {
@@ -98,7 +99,7 @@ func several(t *testing.T, here demo.Scene, tag string, others ...demo.Scene) (*
 	p := &phones{m: b.m, now: pair.Status{Name: "Laptop", Phones: []pair.Phone{{Key: "p", Name: "Phone"}}}}
 	for i, scene := range others {
 		id := []string{"a", "b"}[i]
-		x.list = append(x.list, pair.Other{ID: id, Name: []string{"Studio", "Office"}[i], Key: "k" + id, Seen: b.m.now.Peek(), On: []string{"lark me"}})
+		x.list = append(x.list, pair.Other{ID: id, Name: []string{"Studio", "Office"}[i], Key: "k" + id, Seen: b.m.now.Peek(), On: map[string]json.RawMessage{"lark me": json.RawMessage(`{"All":false,"Targets":[{"Chat":"lin","Name":"Lin"},{"Chat":"ops","Name":"Release"}]}`)}})
 		x.there[id] = demo.New(scene, tag)
 		x.there[id].Delay, x.there[id].Mac = 0, "mac-"+id
 		p.now.Phones = append(p.now.Phones, pair.Phone{Key: "k" + id, Name: "again " + id, Mac: true})

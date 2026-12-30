@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"slices"
@@ -21,7 +22,7 @@ type Macs interface {
 	List() ([]pair.Other, error)
 	Pair(ctx context.Context, link string, code func(string), sure <-chan struct{}) error
 	Rename(id, name string) error
-	Saw(id string, on []string)
+	Saw(id string, on map[string]json.RawMessage)
 	Owe(id string, stop []string) error
 	Part(id string) error
 }
@@ -107,9 +108,9 @@ func (m *Model) gather(list []pair.Other) {
 		f.m.host = m
 		f.m.say = func(t ui.Toast) { m.say(t) }
 		f.m.heard = func(desk.Snapshot) {
-			var on []string
+			on := map[string]json.RawMessage{}
 			for _, d := range ui.Untrack(f.m.dutyOf) {
-				on = append(on, shiftKey(d))
+				on[shiftKey(d)] = d.Scope
 			}
 			go m.Macs.Saw(o.ID, on)
 			m.endShift()

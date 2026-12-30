@@ -1,9 +1,11 @@
 package view
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,9 +112,13 @@ func TestAlone(t *testing.T) {
 	b, x := several(t, demo.Empty, "zh-Hans", demo.Failed)
 	b.click("仍让这台值班…")
 	b.has("连不上「Studio」，不知道它是不是还在回复，对方可能收到两条。等它连上，会自动让它停下。")
+	b.has("会接管：Lin、Release。")
 	b.click("让这台值班")
 	b.settle()
 	b.onCall(true, false)
+	if b.m.snap.Peek().All || len(b.m.snap.Peek().Chats) != 2 {
+		t.Errorf("more than the other one had: %+v", b.m.snap.Peek().Chats)
+	}
 	if !slices.Equal(x.list[0].Stop, []string{"lark me"}) {
 		t.Fatalf("%+v", x.list[0])
 	}
@@ -126,6 +132,40 @@ func TestAlone(t *testing.T) {
 	b.settle()
 	if len(x.list[0].Stop) != 0 {
 		t.Errorf("%+v", x.list[0])
+	}
+}
+
+// What the other one looked after is not known: this one does not guess, the
+// user chooses.
+func TestAloneUnknown(t *testing.T) {
+	for name, on := range map[string]string{"an old shikigami there": "null", "nothing": `{"All":false}`, "all": `{"All":true}`, "all but one": `{"All":true,"Off":[{"Chat":"x","Name":"Ann"}]}`} {
+		b, x := several(t, demo.Empty, "zh-Hans", demo.Failed)
+		x.list[0].On = map[string]json.RawMessage{"lark me": json.RawMessage(on)}
+		b.m.MacsChanged()
+		b.settle()
+		if !strings.Contains(on, "true") {
+			if err := b.tt.Click("仍让这台值班…"); err == nil {
+				t.Errorf("%s: offered", name)
+			}
+			b.click("去选对话")
+			if b.m.page.Peek() != pageChats {
+				t.Errorf("%s: at %v", name, b.m.page.Peek())
+			}
+			b.onCall(false, false)
+			continue
+		}
+		b.click("仍让这台值班…")
+		b.has(map[string]string{"all": "会接管全部对话。", "all but one": "会接管全部对话，这些除外：Ann。"}[name])
+	}
+}
+
+// What is noted of another Mac comes from what it said last.
+func TestScopeNoted(t *testing.T) {
+	_, x := several(t, demo.Empty, "zh-Hans", demo.Normal)
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if r, ok := (desk.Shift{Scope: x.list[0].On["lark me"]}).Reach(); !ok || !r.All && len(r.Targets) == 2 && r.Targets[0].Name == "Lin" {
+		t.Errorf("%+v", r)
 	}
 }
 

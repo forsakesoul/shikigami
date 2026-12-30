@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"strings"
@@ -26,11 +27,12 @@ type Other struct {
 	Node    string `json:"node"`
 	Address string `json:"address"`
 	// Seen is when it was last heard of, and On the accounts it was on call for
-	// then. Stop are those it has to stop for once it is there again: the user
-	// chose another Mac meanwhile.
-	Seen time.Time `json:"seen,omitzero"`
-	On   []string  `json:"on,omitempty"`
-	Stop []string  `json:"stop,omitempty"`
+	// then, each with the chats it looked after, as desk.Shift has them. Stop are
+	// those it has to stop for once it is there again: the user chose another Mac
+	// meanwhile.
+	Seen time.Time                  `json:"seen,omitzero"`
+	On   map[string]json.RawMessage `json:"on,omitempty"`
+	Stop []string                   `json:"stop,omitempty"`
 }
 
 // Called is its name for the user.
@@ -298,9 +300,9 @@ func (m *Macs) Rename(id, name string) error {
 
 // Saw notes that one was there. It is written down when something else is so
 // than before, or after a while.
-func (m *Macs) Saw(id string, on []string) {
+func (m *Macs) Saw(id string, on map[string]json.RawMessage) {
 	o, ok := m.find(func(o Other) bool { return o.ID == id })
-	if ok && (!slices.Equal(o.On, on) || time.Since(o.Seen) > 10*time.Minute) {
+	if ok && (!maps.EqualFunc(o.On, on, slices.Equal[json.RawMessage]) || time.Since(o.Seen) > 10*time.Minute) {
 		_ = m.edit(id, func(o *Other) { o.Seen, o.On = time.Now(), on })
 		m.Changed()
 	}

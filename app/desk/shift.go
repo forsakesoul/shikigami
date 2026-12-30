@@ -12,7 +12,8 @@ import (
 type ShiftStep struct {
 	// Do is give (stop, and say what was looked after), take (begin with that),
 	// void (never begin under this ID), back (go on after give), done (the other
-	// one has begun) or alone (begin here, whatever the other one does).
+	// one has begun) or alone (begin here with Shift.Scope, whatever the other
+	// one does).
 	Do    string          `json:"step"`
 	App   App             `json:"app"`
 	Who   string          `json:"who"`
@@ -25,7 +26,7 @@ type ShiftStep struct {
 type ShiftDone struct {
 	Busy    bool            // give: an answer is still on its way out
 	Cover   json.RawMessage // give: what take needs
-	Missing []string        // take: chats that are not on that Mac
+	Missing []string        // take, alone: chats that are not on that Mac
 	Took    bool            // void: it has begun already
 }
 

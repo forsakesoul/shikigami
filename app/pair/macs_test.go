@@ -2,6 +2,7 @@ package pair
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -275,6 +276,21 @@ func TestAnOldMac(t *testing.T) {
 		studio.Host.Close()
 		synctest.Wait()
 	})
+}
+
+// What another Mac looked after is there after a restart.
+func TestSaw(t *testing.T) {
+	kept := &memory{}
+	h := NewHost("Laptop", &memory{}, echo)
+	m := NewMacs(kept, h)
+	if err := m.change(func(list []Other) []Other { return append(list, Other{ID: "a", Name: "Studio"}) }); err != nil {
+		t.Fatal(err)
+	}
+	scope := `{"all":false,"targets":[{"chat":"c"}]}`
+	m.Saw("a", map[string]json.RawMessage{"lark me": json.RawMessage(scope)})
+	if o := NewMacs(kept, h).all(t)[0]; string(o.On["lark me"]) != scope || o.Seen.IsZero() {
+		t.Errorf("%+v", o)
+	}
 }
 
 // Paired again after one side forgot, there is one entry and one key.

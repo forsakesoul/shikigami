@@ -24,7 +24,29 @@ type covered struct {
 
 func (d *Service) shifts(c desk.Snapshot) []desk.Shift {
 	on := !c.Paused && !c.Trial && (c.All || slices.ContainsFunc(c.Chats, func(x desk.Chat) bool { return x.App == desk.Lark && x.State == desk.Covered }))
-	return []desk.Shift{{App: desk.Lark, Who: "me", On: on, Mac: d.Mac, Can: !c.Trial, Groups: d.Groups, Took: slices.Clone(d.shift.took), Moving: d.shift.moving}}
+	x := desk.Shift{App: desk.Lark, Who: "me", On: on, Mac: d.Mac, Can: !c.Trial, Groups: d.Groups, Took: slices.Clone(d.shift.took), Moving: d.shift.moving}
+	if on {
+		x.Scope = scope(c.All, c.Chats)
+	} else if x.Moving != nil {
+		x.Scope = scope(d.shift.given.All, d.shift.given.Chats)
+	}
+	return []desk.Shift{x}
+}
+
+func scope(all bool, chats []desk.Chat) json.RawMessage {
+	r := desk.Reach{All: all}
+	for _, c := range chats {
+		x := struct{ Chat, Name string }{c.ID, c.Name}
+		switch {
+		case c.App != desk.Lark:
+		case c.State == desk.Covered:
+			r.Targets = append(r.Targets, x)
+		case c.State == desk.Off:
+			r.Off = append(r.Off, x)
+		}
+	}
+	b, _ := json.Marshal(r)
+	return b
 }
 
 // Shift is one step. OnStep can refuse it before it is done, and OnStepped
@@ -81,7 +103,20 @@ func (d *Service) Shift(ctx context.Context, s desk.ShiftStep) (r desk.ShiftDone
 	case "done":
 		x.moving = nil
 	case "alone":
-		begin(covered{All: true})
+		r2, ok := desk.Shift{Scope: s.Cover}.Reach()
+		if !ok || d.s.Trial {
+			err = errors.New("failed")
+			break
+		}
+		c := covered{All: r2.All}
+		for _, k := range r2.Targets {
+			c.Chats = append(c.Chats, desk.Chat{ID: k.Chat, Name: k.Name, App: desk.Lark, State: desk.Covered})
+		}
+		for _, k := range r2.Off {
+			c.Chats = append(c.Chats, desk.Chat{ID: k.Chat, Name: k.Name, App: desk.Lark, State: desk.Off})
+		}
+		begin(c)
+		r.Missing = d.Missing
 	}
 	d.mu.Unlock()
 	d.changed()

@@ -6,6 +6,7 @@ package desk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -490,6 +491,8 @@ type Shift struct {
 	Mac string
 	// Can: nothing keeps this Mac from answering for it.
 	Can bool
+	// Scope is what is looked after, or was until it moved. See Reach.
+	Scope json.RawMessage
 	// Groups are those that sessions here follow. They wait when it moves.
 	Groups []string
 	// Took are the changes by which it came here, the last first, and Moving
@@ -500,6 +503,21 @@ type Shift struct {
 
 // Same tells whether it is the same account.
 func (s Shift) Same(x Shift) bool { return s.App == x.App && s.Who == x.Who }
+
+// Reach is the part of Shift.Scope that a person wants to know. The service on
+// the other Mac gets the whole of it.
+type Reach struct {
+	All          bool
+	Targets, Off []struct{ Chat, Name string }
+}
+
+// Reach is empty if nobody knows what is looked after.
+func (s Shift) Reach() (r Reach, ok bool) {
+	if json.Unmarshal(s.Scope, &r) != nil {
+		return Reach{}, false
+	}
+	return r, r.All || len(r.Targets) > 0
+}
 
 // Moving is on-call on its way to another Mac.
 type Moving struct {

@@ -20,8 +20,10 @@ const OPEN = ["discovered", "queued", "drafting", "waiting", "changed", "sending
 
 type Chat = Pick<Target, "chat" | "name" | "scope" | "in" | "peer">;
 type Room = Chat & { since: number; said: string[] };
-/** What was looked after, and from when each chat is to be read. */
-export type Cover = { all: boolean; from: number; targets: Chat[]; rooms: Room[]; off: (Chat & { never?: true })[]; /** What that Mac had begun with before. */ took: string[] };
+/** Which chats are looked after, and which are switched off. */
+export type Reach = { all: boolean; targets: Chat[]; off: (Chat & { never?: true })[] };
+/** And from when each of them is to be read. */
+export type Cover = Reach & { from: number; rooms: Room[]; /** What that Mac had begun with before. */ took: string[] };
 export type Mac = { id: string; name: string };
 type Handed = { id: string; to: Mac; at: number; groups: Paused["groups"]; cover: Cover; /** For this Mac alone. */ peers: Record<string, string>; /** The other one has begun. */ done?: true };
 export class NoShift extends Error {}
@@ -55,15 +57,25 @@ const busy = (desk: Desk): boolean =>
 
 /** What this account wrote there that was not the user. */
 const said = (desk: Desk, chat: string): string[] => ["mine:", "said:"].flatMap((k) => (desk.get<string[] | null>(k + chat) ?? []).slice(0, 10));
+// In Lark everybody has another ID for every app of the user.
+const plain = (desk: Desk) => (t: Chat): Chat => ({ chat: t.chat, name: t.name, scope: t.scope, ...(t.in !== undefined ? { in: t.in } : {}), ...(t.peer !== undefined && desk.app !== "lark" ? { peer: t.peer } : {}) });
+function reach(desk: Desk): Reach {
+  const p = desk.plan(), chat = plain(desk);
+  const off = p.excluded.map((c) => { const x = p.exceptions?.[c]; return { ...chat(x ?? { chat: c, name: c, scope: "person" }), ...(x?.never ? { never: true as const } : {}) }; });
+  return { all: p.allSince > 0, targets: Object.values(p.targets).map(chat), off };
+}
+/** What this Mac looks after, or did until it gave that away and nobody said that it arrived. */
+export function reachNow(desk: Desk): Reach | undefined {
+  if (covers(desk)) return reach(desk);
+  const h = handed(desk);
+  return h && !h.done ? { all: h.cover.all, targets: h.cover.targets, off: h.cover.off } : undefined;
+}
 function cover(desk: Desk, now: number): Cover {
-  // In Lark everybody has another ID for every app of the user.
-  const chat = (t: Chat): Chat => ({ chat: t.chat, name: t.name, scope: t.scope, ...(t.in !== undefined ? { in: t.in } : {}), ...(t.peer !== undefined && desk.app !== "lark" ? { peer: t.peer } : {}) });
-  const p = desk.plan(), floor = now - BACK_MS;
+  const chat = plain(desk), floor = now - BACK_MS;
   // One that is not open was seen to at that time: nothing older in it is answered again.
   const rooms = desk.rooms().filter((r) => !r.target.assignment && (OPEN.includes(r.status) || r.at > floor)).sort((a, b) => b.at - a.at).slice(0, ROOMS)
     .map((r) => ({ ...chat(r.target), since: OPEN.includes(r.status) ? floor : r.at, said: said(desk, r.target.chat) }));
-  const off = p.excluded.map((c) => { const x = p.exceptions?.[c]; return { ...chat(x ?? { chat: c, name: c, scope: "person" }), ...(x?.never ? { never: true as const } : {}) }; });
-  return { all: p.allSince > 0, from: floor, targets: Object.values(p.targets).map(chat), rooms, off, took: took(desk) };
+  return { ...reach(desk), from: floor, rooms, took: took(desk) };
 }
 
 /** Stops here. `busy`: something is still going out, ask again. */
@@ -86,7 +98,7 @@ export function give(desk: Desk, id: string, to: Mac, now: number): { busy: bool
 }
 
 /** Whose direct chat it is for this Mac, and which chats it cannot read. */
-async function look(desk: Desk, c: Cover, now: number): Promise<{ known: Map<string, string>; missing: Chat[] }> {
+async function look(desk: Desk, c: Pick<Cover, "targets" | "rooms">, now: number): Promise<{ known: Map<string, string>; missing: Chat[] }> {
   const known = new Map(Object.entries(handed(desk)?.peers ?? {})), missing: Chat[] = [], owner = desk.plan().owner;
   if (desk.api.slow) return { known, missing };
   const named = new Set(c.targets.map((t) => t.chat)), queue = [...new Map([...c.rooms, ...c.targets].map((t) => [t.chat, t])).values()].filter((t) => named.has(t.chat) || (t.scope === "person" && t.peer === undefined));
@@ -166,12 +178,16 @@ export function back(desk: Desk, id: string, now: number): boolean {
   return true;
 }
 
-/** The other one cannot be reached and may still answer; the user wants this one. From now on: what came before may be answered. */
-export function alone(desk: Desk, now: number): void {
-  if (covers(desk) || desk.trial()) return;
-  const h = handed(desk), old = desk.get<Paused | null>("paused");
-  const was: Cover = h?.cover ?? (old ? { all: old.all, from: now, targets: Object.values(old.targets), rooms: [], off: [], took: [] } : { all: true, from: now, targets: [], rooms: [], off: [], took: [] });
-  begin(desk, { ...was, from: now, rooms: [] }, now, new Map(Object.entries(h?.peers ?? {})), () => {}, () => {});
+/** The other one cannot be reached and may still answer; the user wants this one, for the chats that they were shown and no others.
+ * From now on: what came before may be answered. Returns the names of the chats that are not here. */
+export async function alone(desk: Desk, given: Reach, now: number): Promise<string[]> {
+  if (covers(desk)) return [];
+  if (desk.trial()) throw new NoShift("trial");
+  if (!given.all && given.targets.length === 0) throw new NoShift("nothing");
+  const { known, missing } = await look(desk, { targets: given.targets, rooms: [] }, now), lost = new Set(missing.map((t) => t.chat));
+  const targets = given.targets.filter((t) => !lost.has(t.chat));
+  if (given.all || targets.length > 0) begin(desk, { all: given.all, off: given.off, targets, from: now, rooms: [], took: [] }, now, known, () => {}, () => {});
+  return missing.map((t) => t.name || t.chat);
 }
 /** This Mac, for the others: names can be the same. */
 export function macId(desk: Desk): string {

@@ -45,7 +45,7 @@ import { schtasks, taskName } from "./oncall-task.ts";
 import type { Folk, Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
-import { alone, back, callOff, done, followed, give, handed, macId, NoShift, take, took, type Cover } from "./shift.ts";
+import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
@@ -861,7 +861,7 @@ export class AppSession {
         case "void": return { took: callOff(desk, id) };
         case "back": return { back: back(desk, id, now) };
         case "done": done(desk, id); return {};
-        case "alone": ready(); alone(desk, now); return {};
+        case "alone": ready(); return { missing: await alone(desk, m.cover as Reach, now) };
         default: throw new Refused("unknown");
       }
     } catch (error) { throw error instanceof NoShift ? new Refused("failed", error.message) : error; } finally { this.done(); }
@@ -875,7 +875,7 @@ export class AppSession {
     return this.desks.filter(this.shows).flatMap((d) => {
       const who = whose(d), h = handed(d), on = this.statusOf(d).coverage.mode !== "standby" && !d.get<Paused | null>("paused") && !d.trial();
       return who ? [{ app: d.app, who, on, mac: macId(this.desk), can: this.fit(d), took: took(d).slice(0, 5),
-        ...(on ? { groups: followed(d).map((g) => g.name) } : {}), ...(h && !h.done ? { moving: { id: h.id, to: h.to, at: iso(h.at) } } : {}) }] : [];
+        ...(on || (h && !h.done) ? { scope: reachNow(d) } : {}), ...(on ? { groups: followed(d).map((g) => g.name) } : {}), ...(h && !h.done ? { moving: { id: h.id, to: h.to, at: iso(h.at) } } : {}) }] : [];
     });
   }
 

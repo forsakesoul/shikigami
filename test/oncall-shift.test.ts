@@ -243,14 +243,28 @@ test("one of two stays on duty, with what both looked after", async () => {
   expect(sent).toHaveLength(1);
 });
 
-test("the other Mac cannot be reached and the user wants this one: from now on, with what it looked after before", async () => {
+test("the other Mac cannot be reached and the user wants the first after all: from now on, with what it looked after", async () => {
   await study.step("give", "s1", to(laptop));
   write("lin", "Is the build out?");
   pass(MIN);
-  expect((await study.step("alone", "")).ok).toEqual({});
+  expect((await study.step("alone", "", { cover: study.duty().scope })).ok).toEqual({ missing: [] });
   await study.rounds();
   expect(sent).toEqual([]);
   expect(Object.keys(study.desk.plan().targets)).toEqual(["oc_lin"]);
-  expect((await laptop.step("alone", "")).ok).toEqual({});
-  expect(laptop.desk.plan().allSince).toBe(clock);
+});
+
+test("without the other Mac nothing is covered but what that one was seen to look after", async () => {
+  study.desk.shut(study.target("oc_ann", "ann"));
+  const seen = study.duty().scope;
+  expect(seen).toMatchObject({ all: false, targets: [{ chat: "oc_lin" }], off: [{ chat: "oc_ann" }] });
+  // Without that, or with nothing in it, it does not begin at all.
+  for (const cover of [undefined, null, {}, { all: false, targets: [], off: [] }]) expect(await laptop.step("alone", "", { cover })).toMatchObject({ error: "failed" });
+  expect(laptop.duty()).toMatchObject({ on: false });
+  expect(laptop.duty().scope).toBeUndefined();
+  expect((await laptop.step("alone", "", { cover: seen })).ok).toEqual({ missing: [] });
+  expect(laptop.desk.plan()).toMatchObject({ allSince: 0, excluded: ["oc_ann"] });
+  expect(Object.keys(laptop.desk.plan().targets)).toEqual(["oc_lin"]);
+  write("ben", "Hello?", "oc_ben");
+  await laptop.rounds();
+  expect(sent).toEqual([]);
 });
