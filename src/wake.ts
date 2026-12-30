@@ -23,7 +23,7 @@ export { localTime };
 import type { LateRead } from "./late.ts";
 import { answered, arrived, DM_MS, handing, landed, markOut, settleUnclear, stored, told as repeated, unclear, type Unclear } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
-import { inChinese, voiced } from "./reply-style.ts";
+import { habits, inChinese, voiced } from "./reply-style.ts";
 import { isMarked, wayToWrite } from "./mark.ts";
 import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
@@ -80,6 +80,11 @@ export function within(build: (room: number) => string, room: number, floor: num
     else high = half - 1;
   }
   return best;
+}
+/** A note with how the owner writes, and without it where everything else leaves no room: cut to a preview, it would tell nothing. */
+export function withHabits(habits: string, note: (habits: string) => string): string {
+  const all = note(habits);
+  return habits === "" || Buffer.byteLength(all) <= WAKE_BYTES ? all : note("");
 }
 const MAX_LIFETIME_MS = 7 * 86_400_000;
 /** A chat that was handed over stays with its session until nothing happened there for this long. */
@@ -455,13 +460,14 @@ export function updateState<T>(env: NodeJS.ProcessEnv, a: ChatPlatform | ((state
 }
 
 /** How to write in the chat of a watch, by whether messages there carry the AI mark, unless the session was told and it has not changed. */
-function wayThere(watch: Watch, message: Message, platform: ChatPlatform, style: string | undefined, told: readonly string[], env: NodeJS.ProcessEnv): { line?: string; tells: string[] } {
+function wayThere(watch: Watch, message: Message, platform: ChatPlatform, style: string | undefined, told: readonly string[], env: NodeJS.ProcessEnv): { line?: string; tells: string[]; habits?: string } {
   if (style === undefined || style === "" || !Object.hasOwn(APPS, platform.id)) return { tells: [] };
   const app = platform.id as ChatApp, peer = app === "wechat" || app === "whatsapp" || app === "telegram" ? watch.chat : watch.p2p === true ? message.sender?.id : undefined;
+  const to = { chat: watch.chat, person: peer === undefined ? undefined : app === "lark" ? peer : app + ":" + peer };
   let marked: boolean;
-  try { marked = isMarked({ chat: watch.chat, person: peer === undefined ? undefined : app === "lark" ? peer : app + ":" + peer }, env); } catch { return { tells: [] }; }
-  const key = "way:" + watch.chat + ":" + marked;
-  return told.includes(key) ? { tells: [] } : { line: wayToWrite(marked, inChinese(style)), tells: [key] };
+  try { marked = isMarked(to, env); } catch { return { tells: [] }; }
+  const key = "way:" + watch.chat + ":" + marked, own = habits(env, to, inChinese(style)) || undefined;
+  return told.includes(key) ? { tells: [], habits: own } : { line: wayToWrite(marked, inChinese(style)), tells: [key], habits: own };
 }
 /** What `ocs dm --json` said about the wake: "parked" = stored, but the owner has no live session. */
 export function dmWake(output: string): string | null {
@@ -581,6 +587,8 @@ export interface NoteText {
   cutWithVoice?: (command: string) => string;
   /** One more line for this wake only. */
   aside?: string;
+  /** How the owner writes. Where the note gets too long for it, the quoted text gives way. */
+  habits?: string;
   /** The message answers nothing the session wrote, and these others wrote there too. */
   mayBe?: (others: readonly AlsoHere[], id: string) => string;
   /** The session that sent the quoted message is closed, so this one was woken instead. */
@@ -619,6 +627,7 @@ export function wakeNote(message: Message, watch: Watch, inThread: boolean, T: N
     ...(T.aside !== undefined ? [T.aside] : []),
     T.onlyLark,
     ...(T.replyStyle ? [T.replyStyle] : []),
+    ...(T.habits ? [T.habits] : []),
     ...(content !== whole && T.cut !== undefined && platform.readCommand !== undefined ? [T.cut(platform.readCommand(message))] : []),
     "",
     T.quoted,
@@ -771,7 +780,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   }, env) : "";
   const extra = [hint || undefined, readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), way.line, aside].filter((x) => x !== undefined).join("\n");
   const style = told && deps.text.styleAgain !== undefined ? deps.text.styleAgain : deps.text.replyStyle, voice = voiceOf(env);
-  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES, ...(deps.text.cutWithVoice !== undefined ? { cut: deps.text.cutWithVoice } : {}) } : {}), ...(style !== undefined ? { replyStyle: voiced(style, voice) } : {}), ...(extra !== "" ? { aside: extra } : {}),
+  const text = { ...deps.text, ...(voice.asks || way.habits !== undefined ? { most: WAKE_BYTES, ...(deps.text.cutWithVoice !== undefined ? { cut: deps.text.cutWithVoice } : {}) } : {}), ...(style !== undefined ? { replyStyle: voiced(style, voice) } : {}), ...(extra !== "" ? { aside: extra } : {}),
     ...(deps.text.wrote !== undefined && watch.p2p === true && !inThread && !message.reply_to ? { replied: (name: string, _origin: string, chat: string) => deps.text.wrote!(name, chat) } : {}) };
   // The id a reply quotes says nothing to a session with several matters in one chat.
   let shown = message;
@@ -779,7 +788,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     const found = await source.lookup(watch.as, [message.reply_to]), from = found.ok ? found.value.find((m) => m.message_id === message.reply_to) : undefined;
     if (from !== undefined) shown = { ...message, origin: originOf(from) };
   } catch { /* the wake matters more */ }
-  const note = wakeNote(shown, watch, inThread, text, platform);
+  const note = withHabits(way.habits ?? "", (habits) => wakeNote(shown, watch, inThread, { ...text, habits }, platform));
   markOut(env, platform, [id], watch.owner, note, id, now());
   const code = await deps.deliver(watch.owner, note, deps.patient?.(message, watch) === true, (code) => {
     if (code !== null && code !== 1) {

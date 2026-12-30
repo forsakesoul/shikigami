@@ -11,7 +11,7 @@ import { defaultChatPlatform, handedTo, holder, passedTo, reactionsSince, readSt
 import type { ChatPlatform } from "../types.ts";
 import { CHAT_ID_RE, larkDir, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
-import { inChinese, voiceLine } from "../../reply-style.ts";
+import { beside, inChinese } from "../../reply-style.ts";
 
 export const USER_ID_RE = /^ou_[A-Za-z0-9_-]{1,128}$/;
 /** With more than this the wake could be cut: the text goes into a file. */
@@ -208,9 +208,10 @@ export async function findDirect(what: string, self: string | undefined, run: La
 }
 
 /** The words for the new session; a long text goes into a file, or the wake could be cut. */
-export function briefing(env: NodeJS.ProcessEnv, chat: string, brief: string | undefined, T: Pick<typeof en, "brief" | "briefFile">): string[] {
+export function briefing(env: NodeJS.ProcessEnv, chat: string, brief: string | undefined, T: Pick<typeof en, "brief" | "briefFile">, how = ""): string[] {
   if (!brief?.trim()) return [];
-  if (Buffer.byteLength(brief) <= BRIEF_BYTES) return [T.brief, brief.trim()];
+  // What stands beside it takes of its room, so that the whole note is not over the limit.
+  if (Buffer.byteLength(brief) + Buffer.byteLength(how) <= BRIEF_BYTES) return [T.brief, brief.trim()];
   const dir = join(larkDir(env), "handoff"), path = join(dir, chat + ".md");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(path, brief, { mode: 0o600 });
@@ -262,8 +263,7 @@ export async function handoff(what: string, to: string | undefined, brief: strin
     deps.say(T.spawned(owner));
   }
   const mine = deps.me.includes(owner.toLowerCase()), reportTo = mine ? undefined : deps.me[0];
-  const known = briefing(env, chat, brief, T);
-  const how = voiceLine(env, inChinese(T.data));
+  const how = beside(env, { chat, person: direct.peer }, inChinese(T.data)), known = briefing(env, chat, brief, T, how);
   const note = [T.yours(name, chat), T.start(chat), T.write(chat), ...(how ? [how] : []), T.data, ...(reportTo !== undefined ? [T.report(reportTo)] : []), T.finish(chat, reportTo), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
   const { from, moved, undo } = moveChat(env, direct, owner, deps.handParty, reportTo);
   if (mine) deps.say(note);

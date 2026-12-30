@@ -9,6 +9,7 @@ import type { Desk } from "./oncall.ts";
 import type { Exec } from "./oncall-jump.ts";
 import { APPS, localeOf, promptLocale, type ChatApp, type Locale } from "../../i18n.ts";
 import { sure } from "./know.ts";
+import { keyOf } from "./people.ts";
 import { awayLines } from "./away.ts";
 import { argsFor, atDoor, readFirst, roomFor } from "./room.ts";
 import { pronounLine } from "./pronoun.ts";
@@ -21,8 +22,8 @@ import { textHash } from "./sent-log.ts";
 import { addressOf, sessionOf, transcript } from "./reopen.ts";
 import { rexBlockOf } from "./tabs.ts";
 import { lastTyped, type Knower } from "../../sessions/near.ts";
-import { clip, MARK_BYTES, WAKE_BYTES, within } from "../../wake.ts";
-import { askedRule, below, promptTail, voiceLine } from "../../reply-style.ts";
+import { clip, MARK_BYTES, WAKE_BYTES, withHabits, within } from "../../wake.ts";
+import { askedRule, below, habits, promptTail, voiceLine } from "../../reply-style.ts";
 import { dwsCommand } from "../oncall-dws.ts";
 import { sessionAi } from "../../ai.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
@@ -144,6 +145,8 @@ export function setProject(desk: Desk, dir: string): string {
   return path;
 }
 
+/** How the user writes, for where no mark is put on. */
+const habitsIn = (desk: Desk, chat: string): string => { const peer = desk.plan()?.targets[chat]?.peer; return habits(process.env, { chat, person: peer === undefined ? undefined : keyOf(desk.app, peer) }, promptLocale(localeOf(desk.get("locale"))) === "zh"); };
 /** How to write in this chat, by the setting for the AI mark there. */
 const wayIn = (desk: Desk, chat: string): string => desk.way(desk.plan()?.targets[chat] ?? { chat }, promptLocale(localeOf(desk.get("locale"))) === "zh");
 
@@ -189,7 +192,7 @@ async function start(desk: Desk, chat: string, name: string, old: Session | null
   const brought = old?.project === undefined ? [] : argsFor(old.project);
   const again = host === "claude" && brought !== undefined && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
   const id = again ? old.id! : randomUUID(), room = again ? { cwd: old.cwd!, args: brought, project: old.project } : roomFor(project(desk), host), { cwd } = room;
-  const command = [host, ...room.args, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt + readFirst(room, localeOf(desk.get("locale")))])];
+  const command = [host, ...room.args, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [below(prompt, habitsIn(desk, chat)) + readFirst(room, localeOf(desk.get("locale")))])];
   return { id, title, cwd, command, kept: host === "claude" ? { id, cwd, ...(room.project === undefined ? {} : { project: room.project }) } : {} };
 }
 const besideOf = (desk: Pick<Desk, "beside">): string | undefined => { try { return desk.beside(); } catch { return undefined; } };
@@ -249,7 +252,6 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   const zh = promptLocale(localeOf(desk.get("locale"))) === "zh";
   const wish = desk.get<string | null>("note:" + chat), self = selfTyped();
   const askFirst = zh ? `\n用户不在旁边时，要用户定的事用 ${self} oncall ask '<对方要什么、你准备怎么回>' 问，用户答复了就会叫醒你，照着回。` : `\nIf the user is not here, put what they have to decide to them with ${self} oncall ask '<what they want, the reply you suggest>'. Their answer wakes you; reply as it says.`;
-  const how = voiceLine(process.env, zh, self);
   /** What gives way in the note for a group: `room` for its messages, then `asked` for what the user wants there. */
   const text = (room: number, asked: number) => why === "group"
     ? (zh ? `式神值班：微信群「${who}」（${chat}）有新消息，由你接。先读前后文：${READ.wechat(chat, self, desk.readsAs)}\n` : `Shikigami on-call: new messages in the WeChat group "${who}" (${chat}) for you. Read what came before: ${READ.wechat(chat, self, desk.readsAs)}\n`) +
@@ -265,13 +267,17 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   const duties = desk.app === "lark" && sure(desk).some((f) => f.kind === "role") ? "\n" + (zh ? "该谁负责，先查 " : "Whose it is: ") + selfTyped() + " oncall know " + (zh ? "<人、项目、方向或模块>。" : "<person, project, area or module>.") : "";
   const names = [about, ...lines.map((l) => l.text)].join("\n"), called = [awayLines, pronounLine].flatMap((f) => f(process.env, desk.app, names, [], [], zh ? "zh" : "en").lines).map((l) => "\n" + l).join("");
   const more = "\n" + wayIn(desk, chat) + called + (why === "open" || why === "look" ? askFirst : "") + (await whoKnows(desk, about, id, zh)) + duties + (why === "open" || why === "look" ? pluginHint(localeOf(desk.get("locale")), self) : "") + (trustsChat(desk, chat) ? "\n" + trustNote(chat, zh, selfTyped(), desk.app, desk.readsAs) : "");
-  const note = (room: number, asked: number) => below(text(room, asked) + more, how), most = how && why === "group" ? WAKE_BYTES : undefined;
-  let fitted = within((asked) => within((room) => note(room, asked), 900, 200, how ? WAKE_BYTES : undefined, true), 500, 100, most, true);
-  // Below their least only after both gave way, and the messages first.
-  if (most !== undefined && Buffer.byteLength(fitted) > most && Buffer.byteLength(note(MARK_BYTES, MARK_BYTES)) <= most) {
-    fitted = within((room) => note(room, 100), 200, MARK_BYTES, most);
-    if (Buffer.byteLength(fitted) > most) fitted = within((asked) => note(MARK_BYTES, asked), 100, MARK_BYTES, most);
-  }
+  const fitted = withHabits(habitsIn(desk, chat), (own) => {
+    const how = [voiceLine(process.env, zh, self), own].filter(Boolean).join("\n");
+    const note = (room: number, asked: number) => below(text(room, asked) + more, how), most = how && why === "group" ? WAKE_BYTES : undefined;
+    let fitted = within((asked) => within((room) => note(room, asked), 900, 200, how ? WAKE_BYTES : undefined, true), 500, 100, most, true);
+    // Below their least only after both gave way, and the messages first.
+    if (most !== undefined && Buffer.byteLength(fitted) > most && Buffer.byteLength(note(MARK_BYTES, MARK_BYTES)) <= most) {
+      fitted = within((room) => note(room, 100), 200, MARK_BYTES, most);
+      if (Buffer.byteLength(fitted) > most) fitted = within((asked) => note(MARK_BYTES, asked), 100, MARK_BYTES, most);
+    }
+    return fitted;
+  });
   const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", addressOf(id), fitted);
   return reaches(out, addressOf(id));
 }
