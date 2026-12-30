@@ -50,7 +50,8 @@ import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
-import { askOcs, SESSION_KEYS } from "../../wake-cli.ts";
+import { ownTerminal } from "./own-terminal.ts";
+import { askOcs } from "../../wake-cli.ts";
 import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
@@ -136,11 +137,6 @@ export const loginItem = (argv: readonly string[], at: { cwd: string; path: stri
 export function preparedIn(cwd: string, home = homedir()): string {
   const { dir } = projectOf(cwd);
   return existsSync(join(dir, ".git")) ? dir : home;
-}
-/** Is this the user's own terminal? An agent runs commands without one, or says in its environment that it is there. */
-function ownTerminal(session?: (explicit?: string) => string): boolean {
-  if (!process.stdin.isTTY || !process.stdout.isTTY || SESSION_KEYS.some((k) => process.env[k] !== undefined)) return false;
-  try { session?.(); return session === undefined; } catch { return true; }
 }
 /** What acts in one chat app. Without Lark it goes to the app that is connected. */
 const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);

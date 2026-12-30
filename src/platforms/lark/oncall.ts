@@ -1362,8 +1362,6 @@ export class Desk {
     const p = this.plan(), room = this.get<State | null>("room:" + chat), t = p?.targets[chat] ?? room?.target;
     if (this.app !== "wechat" || !chat.endsWith("@chatroom")) return undefined;
     if (!t || !this.available(p, t)) return agreed ? undefined : "This group is not covered now: the user paused it or took it back. Send nothing";
-    const sent = (this.get<number[] | null>("sends:" + chat) ?? []).filter((x) => now() - x < 3_600_000);
-    if (sent.length >= 10) return "10 messages went out here within an hour. Send nothing more for now";
     const { messages } = await this.api.read({ ...t, since: now() - 3_600_000 });
     const said = this.get<string[]>("said:" + chat) ?? [], own = messages.filter((x) => x.sender?.id === p.owner);
     const spoke = own.find((x) => !room?.own.includes(x.message_id!) && !said.includes(textHash(x.content || "")));
@@ -1383,7 +1381,6 @@ export class Desk {
     const slop = slopHits(text, process.env, history, undefined, this.around(p, messages));
     if (slop && slop.length > 0) return "Rewrite it, it does not read like a person:\n" + slop.join("\n");
     if (await this.astray(p, t, text, messages)) return "It tells something from the user's private notes. Leave that out";
-    this.set("sends:" + chat, [...sent, now()]);
     return undefined;
   }
   /** The user said how to answer: write that, and send it after the usual checks. */

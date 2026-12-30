@@ -1,3 +1,4 @@
+import { withGroupLimit } from "./wechat-limit.ts";
 // The agent session for a covered chat: opened in Rex when one person or group is handed over, so it can deal with
 // what was already waiting. The receiver itself only answers messages that arrive after the hand-over.
 import { randomUUID } from "node:crypto";
@@ -289,9 +290,11 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
   }
   const no = await desk.vet(chat, text, agreed);
   if (no !== undefined) throw Error("Not sent. " + no);
-  desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
-  const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
-  await desk.api.say(chat, text, peer);
+  await withGroupLimit(desk, chat, async () => {
+    desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
+    const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
+    await desk.api.say(chat, text, peer);
+  });
 }
 
 /** `oncall trusted`: whom the user trusts. Changed on the tab, not here. */
