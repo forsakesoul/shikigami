@@ -52,7 +52,7 @@ import type { Message } from "../types.ts";
 import { absentAll, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
-import { leaveText, wroteLately } from "./away.ts";
+import { awayLines, leaveText, wroteLately } from "./away.ts";
 import { slips, slipText } from "./names.ts";
 import { orphaned, tellOrphans } from "./orphans.ts";
 import { recall, recallMessages } from "./recall.ts";
@@ -97,8 +97,8 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 
 /** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
 function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
-  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
-  return { lines: [...who.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...called.tells, ...here.tells] };
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
+  return { lines: [...who.lines, ...away.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...away.tells, ...called.tells, ...here.tells] };
 }
 
 /** Wakes the session that sent what a message in a group answers, though another session follows the group. */

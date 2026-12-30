@@ -487,6 +487,7 @@ Tell any session "Karl is on leave until January 5", or write it to yourself in 
 Until they are back:
 
 - **No session writes to them or mentions them with @.** The command refuses and says until when they are away. It goes out if you say so all the same, if you approved exactly that text, or if they wrote there themselves in the last 24 hours. In WeChat, DingTalk, Slack, Telegram and WhatsApp an approved text is stopped too: the session sends it again once you told it to send now. Requests that you let them decide go to the next person, or to you.
+- **A woken session is told.** When a message names somebody on leave, the wake has one more line, "Karl · on leave until Jan 5", once for each session. Nothing is added while nobody is away.
 - **Follow-ups wait** until the day they are back, at the same time of day, and you are told. If you move one into the leave yourself, that counts.
 - **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
 - **What they write still reaches you** as usual.

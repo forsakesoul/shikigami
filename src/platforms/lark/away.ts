@@ -9,7 +9,7 @@ import { ME } from "./card.ts";
 import { larkTime, type LarkMessage } from "./chat.ts";
 import { clean } from "./duty.ts";
 import { absent, comesUp, type Absent } from "./left.ts";
-import { person } from "./know.ts";
+import { outside, person } from "./know.ts";
 import { appOf, keyOf, personOf, persons, type AppName } from "./people.ts";
 import { tell } from "./notify.ts";
 import type { Target } from "./oncall-policy.ts";
@@ -131,6 +131,12 @@ const words: Record<Locale, { back: (n: string) => string; ask: string; until: (
 export const wroteLately = (messages: readonly LarkMessage[], l: Leave, now = Date.now()): boolean =>
   messages.some((m) => m.sender?.id === l.who && m.deleted !== true && (larkTime(m.create_time) ?? 0) >= Math.max(atClock(l.from), now - LATELY));
 export const untilText = (l: Pick<Leave, "to">, lang: Locale): string => words[lang].until(dayText(l.to, lang));
+
+/** For a wake: those whom the text names and who are on leave, unless the session was told. Nothing for anybody who is there. */
+export const awayLines = (env: NodeJS.ProcessEnv, app: AppName, text: string, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now()): { lines: string[]; tells: string[] } => {
+  const list = (outside(env, (_facts, _traits, db) => namedAway(db, text, now, app)) ?? []).map((l) => ({ l, tell: "away:" + l.who + ":" + l.to })).filter((x) => !writers.includes(x.l.who) && !told.includes(x.tell)).slice(0, 3);
+  return { lines: list.map(({ l }) => l.name.slice(0, 30) + " · " + untilText(l, lang)), tells: list.map((x) => x.tell) };
+};
 
 /** Instead of a message to somebody on leave. */
 export function leaveText(lang: Locale, list: readonly Leave[]): string {
