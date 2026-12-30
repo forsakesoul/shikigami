@@ -182,7 +182,7 @@ shikigami oncall know back                # only when the user asks to learn fro
 "Learn how I write", "that doesn't sound like me". For Chinese the skill stop-slop-zh does this. For any other language:
 
 1. Get samples that they typed themselves. Lark: `shikigami lark style samples --direct --days 30`, which prints private chats, so only once
-   they agreed. WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall style samples --direct`, which reads only people they named
+   they agreed. WeChat, DingTalk, Slack, Telegram: `shikigami wechat|dingtalk|slack|telegram oncall style samples --direct`, which reads only people they named
    for learning or handed over. Nothing found, or another app: ask them to paste five to ten of their own replies, each with the message it answers. Text that an agent wrote is no sample.
 2. Write down at most eight habits that show up in several samples: how they open and end, how long, capitals and full stops, words they
    use and never use, how they say no or that they need time. Write them in the language of the samples. No names, no quotes of others, no facts.
@@ -222,7 +222,8 @@ shikigami oncall followup chase <id>          # only if the user wants it asked 
 - Unclear time, unknown or ambiguous name: the command refuses. Ask the user, never guess. Then tell them the person and time it printed.
 - Only for asking people. Not for running jobs, and never for a production release, deleting data, money, or access and secrets.
 - It needs on-call on this Mac. If the command says that it is not set up or not running, nothing was noted: tell the user.
-- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall followup …`. In Slack people only, no channels.
+- WeChat, DingTalk, Slack, Telegram: `shikigami wechat|dingtalk|slack|telegram oncall followup …`. In Slack people only, no channels.
+- Telegram is a trial. Only the user connects it (`shikigami telegram connect`, in a terminal of their own): never ask for the login code, password or `telegram.json`, and never open that file.
 
 ## Colleagues on leave
 
@@ -236,7 +237,7 @@ shikigami oncall away 'Karl' off                               # back early, or 
 - Note it when the user says so. A chat only says it: ask the user first. Then tell them the days it printed.
 - A send refused because somebody is on leave: keep the matter with `later` and go on, or find somebody else who can answer.
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
-- WeChat, DingTalk, Slack: `shikigami wechat|dingtalk|slack oncall away …`, by their name there. Instead of `--anyway` it is `--now` before the `--`.
+- WeChat, DingTalk, Slack, Telegram: `shikigami wechat|dingtalk|slack|telegram oncall away …`, by their name there. Instead of `--anyway` it is `--now` before the `--`.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
 
 ## The user's own leave

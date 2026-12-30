@@ -6,6 +6,8 @@ import { setup } from "./lark/oncall-setup.ts";
 import { ownRound, type WithOwn } from "./own-chat.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
+import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
+import { telegramAccount } from "./telegram/gramjs.ts";
 import { slackTokenPath } from "./slack/chat.ts";
 import { WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
 
@@ -39,6 +41,10 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     if (slackTokenPath() === null || !(desk instanceof SlackDesk)) return { state: "missing" };
     const l = detectLang(), how = desk.note(l);
     return (await desk.api.alive()) ? { state: "ready", ...(how ? { how } : {}) } : { state: "signin", how: desk.signin(l) };
+  } },
+  telegram: { make: telegramDesk, async standing(desk) {
+    if (telegramAccount() === null || !(desk instanceof TelegramDesk)) return { state: "missing" };
+    return (await desk.api.alive()) ? { state: "ready" } : { state: "signin", how: desk.signin(detectLang()) };
   } },
 };
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));

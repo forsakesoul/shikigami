@@ -12,12 +12,13 @@ import { tellOrphans } from "./lark/orphans.ts";
 import { Desk, home } from "./lark/oncall.ts";
 import type { ChatPlatform } from "./types.ts";
 import { SLACK_CHAT } from "./slack/chat.ts";
+import { TELEGRAM_CHAT } from "./telegram/chat.ts";
 import { splitChat } from "./wechat/accounts.ts";
 import { WECHAT_CHAT } from "./wechat/chat.ts";
 
 type Side = Exclude<ChatApp, "lark">;
 /** Where each app keeps who waits for an answer. */
-export const CHATS: Record<Side, ChatPlatform> = { wechat: WECHAT_CHAT, dingtalk: DINGTALK_CHAT, slack: SLACK_CHAT };
+export const CHATS: Record<Side, ChatPlatform> = { wechat: WECHAT_CHAT, dingtalk: DINGTALK_CHAT, slack: SLACK_CHAT, telegram: TELEGRAM_CHAT };
 
 /** An app that could not be read for this long is said, once until it works again. */
 export const TROUBLE_MS = 10 * 60_000;
