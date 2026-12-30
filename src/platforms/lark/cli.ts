@@ -19,7 +19,6 @@ import { shutIn, shutWhy } from "../shut.ts";
 import { pass, passMessages } from "./pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
-import { spawnSync } from "node:child_process";
 import { ChatActivity, FEW } from "./activity.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -68,6 +67,7 @@ import { readSent } from "./sent-log.ts";
 import { noMark, wentBare } from "../../mark.ts";
 import { larkArgs, recipientOf, unmark } from "./mark.ts";
 import { larkTime } from "./chat.ts";
+import { taskSession } from "../../sessions/task.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { briefing, flagOf, handoff, handoffMessages, refused, release, targetOf, USER_ID_RE } from "./handoff.ts";
 import { commandHelp, noFlag } from "./help.ts";
@@ -498,7 +498,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const outside = larkEnvironment(env);
     await handoff(what, to, brief, {
       env, run, T: H, handParty, shut: (chat, person) => shutIn(env, "lark", { chat, person }, lang), self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
-      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: async (title, task) => openSession(title, task, env), say: (line) => console.log(line),
+      deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: (title, task) => taskSession(title, task, process.cwd(), toolPath(env)), say: (line) => console.log(line),
     });
     await W.reportPoller(L, env);
     return;
@@ -658,16 +658,6 @@ export function takeWatches(env: NodeJS.ProcessEnv, from: string, to: string): {
     for (const o of Object.keys(s.parked)) if (o.toLowerCase() === k) delete s.parked[o];
   });
   return { watches: own.length, chats: [...new Set(own.map((w) => w.chat))], groups: party(before).members.filter((m) => m.owner.toLowerCase() === k).map((m) => m.chat) };
-}
-
-/** A new session beside this one: in Rex a tab of the same Rex session. Its rounds are not reported, it reports what matters itself. */
-function openSession(title: string, task: string, env: NodeJS.ProcessEnv): { address: string } | { error: string } {
-  const r = spawnSync("ocs", ["spawn", process.cwd(), "--no-report", "--json", "--title", title, "--", task], { env: toolPath(env), encoding: "utf8", timeout: 60_000 });
-  try {
-    const out = JSON.parse((r.stdout ?? "").trim().split("\n").at(-1) ?? "") as { address?: unknown; started?: unknown };
-    if (typeof out.address === "string" && out.started !== false) return { address: out.address };
-  } catch { /* said below */ }
-  return { error: ((r.stderr ?? "").trim() || String(r.error?.message ?? "")).split("\n")[0]!.slice(0, 200) };
 }
 
 /** In Rex, the calling session takes the name of the chat it now follows. With --to another session follows it, so nothing changes here. */

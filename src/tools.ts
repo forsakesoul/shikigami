@@ -1,12 +1,12 @@
 // The page of tools in the Mac app: what else the user's AI could do, with the programs of the "use" family. Everything is
 // done by their own manager, use (github.com/leeguooooo/plugins). Which tools there are, and every word about one, comes from
 // there; here is only what is asked before something changes, and how it stands.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { sessionAi } from "./ai.ts";
 import { ownRunner } from "./own-process.ts";
+import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { working } from "./auto-update.ts";
 import { autoUpdates, cacheDir, type Env } from "./update-state.ts";
@@ -100,9 +100,8 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
     },
     extension: async () => { const bin = Bun.which("chrome-use", { PATH: full.PATH }); return bin !== null && (await runner(bin, 90_000)(["extension", "install"])).code === 0; },
     start: async (title, task) => {
-      const ai = sessionAi(env), r = spawnSync("ocs", ["spawn", cwd(), ...(ai ? ["--host", ai] : []), "--no-report", "--json", "--title", title, "--", task], { env: full, encoding: "utf8", timeout: 60_000 });
-      const out = json((r.stdout ?? "").trim().split("\n").at(-1) ?? "");
-      return typeof out?.address === "string" && out.started !== false ? out.address : null;
+      const made = await taskSession(title, task, cwd(), full, sessionAi(env));
+      return "address" in made ? made.address : null;
     },
     look, now: Date.now, wait: (ms) => Bun.sleep(ms),
     shipped: () => ({ groups: SHIPPED.groups, tools: SHIPPED.tools.map(({ platforms, ...t }) => ({ ...t, supported: platforms.includes(process.platform + "-" + process.arch) })) }),
