@@ -80,6 +80,28 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((s.state() as any).chats).toHaveLength(2);
 });
 
+test("a session in another terminal is shown there: from a request, a group, a covered chat and a mail, with Rex or without", async () => {
+  const opened: string[] = [];
+  past = { list: () => [], open: async (id: string) => { opened.push(id); return id === "claude-c" ? { how: "elsewhere", app: "Orca", tty: "" } : { how: "shown" }; } };
+  ask("a1", "发布");
+  desk.set("session:oc_lin", { block: "", id: "0123abcd-0000-4000-8000-000000000000" });
+  for (const rex of [false, true]) {
+    s = new AppSession(desk, { ...deps, hasRex: () => rex });
+    await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+    expect((s.state() as any).asks[0].canOpen).toBe(false);
+    expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
+    (s as any).live = ["claude-a", "claude-c", "claude-0123abcd"].map((id) => ({ id, name: id, project: "", busy: false, keys: [id], pid: undefined }));
+    expect((s.state() as any).asks[0].canOpen).toBe(true);
+    for (const id of ["a1", "oc_g", "oc_lin"]) expect(await act("session", { id })).toEqual({ id: 1, ok: {} });
+    expect(await act("session", { id: "claude-c" })).toEqual({ id: 1, ok: { app: "Orca", tty: "" } });
+    expect(opened.splice(0)).toEqual(["claude-a", "claude-a", "claude-0123abcd", "claude-c"]);
+  }
+  s = new AppSession(desk, { ...deps, hasRex: () => false }); // a phone
+  (s as any).live = [{ id: "claude-a", name: "", project: "", busy: false, keys: ["claude-a"], pid: undefined }];
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
+  expect(opened).toEqual([]);
+});
+
 test("whatever perform() wants confirmed comes back as a question, and only its ID does it, once", async () => {
   const { ask: q } = await act("all");
   expect(q!.question).toBeTruthy();
