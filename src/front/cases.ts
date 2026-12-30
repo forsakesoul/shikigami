@@ -45,7 +45,7 @@ export function quoted(text: string, theirs: readonly string[]): boolean {
 /** Whether it may be public. */
 export function clean(p: Problem, i: Item, group: string): boolean {
   const all = Object.entries(p).filter(([k]) => k !== "search").map(([, v]) => v).join("\n"), has = (x: string) => [...x.trim()].length > 1 && new RegExp("(?<![A-Za-z0-9])" + x.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z0-9])", "iu").test(all);
-  return !INSIDE.test(all) && !/https?:|www\.|t\.me\/|\S+@\S+\.\S|\d{7,}/i.test(all) && ![i.name, ...i.name.split(/\s+/), i.who, group].some(has) && !quoted(all, i.lines.map((l) => l.text));
+  return !INSIDE.test(all) && !/https?:|www\.|t\.me\/|\S+@\S+\.\S|\d{7,}/i.test(all) && ![i.name, ...i.name.split(/\s+/), i.who, group].some(has) && !quoted(all, [...i.before.filter((l) => !l.mine), ...i.lines].map((l) => l.text));
 }
 /** Nobody is called by it. */
 const calm = (x: string) => x.replace(/@(?=\w)/g, "@ ");

@@ -45,7 +45,7 @@ const EMPTY = new Set(("the a an is was were are did do does of to for on in at 
   "です ます した って どう うな なっ った の件 あの その この だっ").split(" "));
 /** Pairs with such a character in them only join two words. */
 const JOINS = /^(?:.*[的了吗呢吧啊谁哪么是在和跟就都也还把被让给我你他她它这那]|.*[はがをにのもへ])/u;
-const asked = (q: string) => [...new Set(pieces(q))].filter((p) => !EMPTY.has(p) && !(PAIR.test(p) && JOINS.test(p)) && (p.length > 1 || CJK_ONE.test(p) || /\d/.test(p)));
+export const asked = (q: string) => [...new Set(pieces(q))].filter((p) => !EMPTY.has(p) && !(PAIR.test(p) && JOINS.test(p)) && (p.length > 1 || CJK_ONE.test(p) || /\d/.test(p)));
 const PAIR = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{2}$/u;
 const CJK_ONE = /^\p{Script=Han}$/u;
 const MOST = 24;
