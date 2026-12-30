@@ -4,17 +4,17 @@
 
 Shikigami reaches a chat or task service through an adapter in `src/platforms/<id>/`. Most adapters drive the service's own CLI, signed in as you. Slack and Telegram have no such CLI: Slack is reached through its Web API with your user token, and Telegram through [GramJS](https://github.com/gram-js/gramjs) as your account. On X, public replies use your Chrome and private messages use OAuth. Core code (engine, service, policy, wake) only sees the interfaces in [`src/platforms/types.ts`](../src/platforms/types.ts) and the registry in [`src/platforms/index.ts`](../src/platforms/index.ts).
 
-| | Lark | DingTalk | WeChat | Slack | Telegram | Mail | X |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| CLI | [lark-cli](https://github.com/larksuite/cli) | [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) | wechat-use (macOS) | Web API, your user token | MTProto (GramJS), your account | [mail-use](https://github.com/leeguooooo/mail-use) | [chrome-use](https://github.com/leeguooooo/chrome-use), your Chrome  / OAuth for DMs |
-| Tasks (`serve`, `once`) | yes | yes, from todos | no | no | no | no | no |
-| Group questions (`groups`) | yes | yes | no | no | no | no | no |
-| Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
-| Thread replies | yes | yes | no | yes | no | yes | no |
-| Agent party | yes | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | no | no |
-| Images to task attachments | yes | no | no | no | no | no | no |
-| Checked on a real account | yes | no | send, and a chat-wide wake | no | no | reading only  | public reads only |
+| | Lark | DingTalk | WeChat | Slack | Telegram | WhatsApp | Mail | X |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CLI | [lark-cli](https://github.com/larksuite/cli) | [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) | wechat-use (macOS) | Web API, your user token | MTProto (GramJS), your account | [wacli](https://github.com/openclaw/wacli), a linked device | [mail-use](https://github.com/leeguooooo/mail-use) | [chrome-use](https://github.com/leeguooooo/chrome-use), your Chrome  / OAuth for DMs |
+| Tasks (`serve`, `once`) | yes | yes, from todos | no | no | no | no | no | no |
+| Group questions (`groups`) | yes | yes | no | no | no | no | no | no |
+| Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
+| Thread replies | yes | yes | no | yes | no | no | yes | no |
+| Agent party | yes | no | no | no | no | no | no | no |
+| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | no | no | no |
+| Images to task attachments | yes | no | no | no | no | no | no | no |
+| Checked on a real account | yes | no | send, and a chat-wide wake | no | no | no | reading only  | public reads only |
 
 ## Message wake
 
@@ -25,6 +25,7 @@ shikigami dingtalk send -- --group cidXXXX --text "Can you check the build?" --y
 shikigami wechat send -- --recipient "Alice" --text "Can you check the build?"
 shikigami slack send -- --channel C0123ABCD --text "Can you check the build?"
 shikigami telegram send -- --chat @alice --text "Can you check the build?"
+shikigami whatsapp send -- --chat 15550100001@s.whatsapp.net --text "Can you check the build?"
 shikigami mail send -- --to alice@example.com --subject "Build" --body "Can you check the build?" --confirm
 shikigami dingtalk list
 shikigami dingtalk status
@@ -98,6 +99,26 @@ Telegram is wake only, and it runs as your own account over MTProto (the protoco
 - A send that gets no answer from Telegram may still have gone out: it is reported as unknown and never sent again.
 
 This adapter follows the GramJS and Telegram API documentation. The maintainers have not run it against a real account; verifying and improving it is left to Telegram users. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
+
+## WhatsApp
+
+**Trial: this has not run with a real account yet.** Shikigami becomes one of your linked devices through [wacli](https://github.com/openclaw/wacli) (MIT), as WhatsApp Web does. The official Business API is for business numbers and cannot act as you.
+
+**WhatsApp does not allow unofficial programs, and your account may be restricted or banned** ([what WhatsApp says](https://faq.whatsapp.com/1217634902127718)). You are told so before connecting, and nothing connects until you agree.
+
+1. In a terminal of your own, run `shikigami whatsapp connect`, read the risk and agree.
+2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, or Linux on x64 or arm64. Windows is not supported yet.
+3. On your phone, open Settings > Linked devices > Link a device, and scan the code.
+
+- A person's chat is `15550100001@s.whatsapp.net`, a group's is `…@g.us`; `shikigami whatsapp chats [name]` lists them. A message id is `<chat>/<id>`.
+- `send -- --chat <chat> --text …`; `reply -- --reply-to <chat>/<id> --text …` quotes that message. A reply counts when it quotes your message. In a one-to-one chat every later message from the other side counts.
+- **Only to people you have talked with.** A chat without an earlier conversation is not written to.
+- **A pace.** 3 to 8 seconds between messages, 20 an hour and 100 a day at most, and the same text to at most 3 chats a day. A message that is held back does not go out: the command says why and when it may, asks the session to keep the text and tell you, and exits with 4.
+- A send without a clear answer is reported as unknown and never sent again.
+- Messages and the login are kept in `~/.shikigami/oncall/whatsapp/store`, readable only by you. An account that you use with wacli yourself (`~/.wacli`) is never read.
+- `shikigami whatsapp disconnect` unlinks the device and deletes the messages kept on this computer. You can also remove it on your phone under Linked devices.
+
+This adapter follows wacli's source and documentation. Reports are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
 
 ## Mail
 

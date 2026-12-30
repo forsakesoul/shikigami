@@ -9,11 +9,12 @@ import { DingTalkTasks } from "./dingtalk/tasks.ts";
 import { WECHAT_CHAT } from "./wechat/chat.ts";
 import { SLACK_CHAT } from "./slack/chat.ts";
 import { TELEGRAM_CHAT } from "./telegram/chat.ts";
+import { WHATSAPP_CHAT } from "./whatsapp/chat.ts";
 import { MAIL_CHAT } from "./mail/chat.ts";
 import { XDM } from "./xdm/chat.ts";
 import { X_CHAT } from "./x/chat.ts";
 
-export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "mail" | "x" | "xdm";
+export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";
 
 /** `platform` in config.json; Lark when absent (configurations written before there was a choice). */
 export function platformId(cfg: Pick<Config, "platform">): string {
@@ -38,7 +39,7 @@ export function isChatIdOf(platform: string, id: string): boolean {
 }
 
 const chatPlatforms: Record<string, ChatPlatform> = {};
-const builtIn = (): Record<string, ChatPlatform> => ({ lark: LARK_CHAT, dingtalk: DINGTALK_CHAT, wechat: WECHAT_CHAT, slack: SLACK_CHAT, telegram: TELEGRAM_CHAT, mail: MAIL_CHAT, x: X_CHAT, xdm: XDM });
+const builtIn = (): Record<string, ChatPlatform> => ({ lark: LARK_CHAT, dingtalk: DINGTALK_CHAT, wechat: WECHAT_CHAT, slack: SLACK_CHAT, telegram: TELEGRAM_CHAT, whatsapp: WHATSAPP_CHAT, mail: MAIL_CHAT, x: X_CHAT, xdm: XDM });
 
 export function registerChatPlatform(platform: ChatPlatform) {
   chatPlatforms[platform.id] = platform;
@@ -96,6 +97,10 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   telegram: async () => {
     const m = await import("./telegram/cli.ts");
     return { spec: m.TELEGRAM_SPEC, run: m.cmdTelegram, help: (_, lang) => m.telegramWake(lang).L.usage };
+  },
+  whatsapp: async () => {
+    const m = await import("./whatsapp/cli.ts");
+    return { spec: m.WHATSAPP_SPEC, run: m.cmdWhatsapp, help: (_, lang) => m.whatsappWake(lang).L.usage + "\n       shikigami whatsapp connect | disconnect | chats [<name>] | read <chat>" };
   },
   mail: async () => {
     const m = await import("./mail/cli.ts");
