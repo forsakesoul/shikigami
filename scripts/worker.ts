@@ -200,9 +200,15 @@ if (cmd === "check-model") {
     ),
   );
 } else if (
-  ["cancel", "result", "status", "attend", "background"].includes(cmd!) &&
+  ["cancel", "result", "status", "attend", "background", "watch-run"].includes(cmd!) &&
   args.length === 1 &&
   /^[a-f0-9-]{36}$/.test(args[0]!)
 ) {
-  console.log(run(cfg.ocs, [cmd!, args[0]!]));
+  if (cmd === "watch-run") {
+    // Only the run ID crosses this boundary. OCS also accepts a viewer token and
+    // a home override, neither of which belongs to the caller.
+    const child = spawnSync(cfg.ocs, [cmd, args[0]!], { cwd: base, env, stdio: "inherit" });
+    if (child.error) throw child.error;
+    process.exitCode = child.status ?? 1;
+  } else console.log(run(cfg.ocs, [cmd!, args[0]!]));
 } else throw Error("invalid operation");

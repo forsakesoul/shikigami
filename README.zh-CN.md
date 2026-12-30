@@ -79,7 +79,7 @@ shikigami lark party new "Login API returns 500" --with client@example.com,backe
 | 时机 | 你可以做什么 | 式神保留什么 |
 | --- | --- | --- |
 | 离开前 | 在任务评论中确认本次查询 | 任务内容、项目和授权范围 |
-| 任务运行中 | 在终端查看 `runs`，用 `attend` 接入 Rex | 同一个运行 ID、进程和工作目录 |
+| 任务运行中 | 用 `runs --active` 查看任务，用 `attend` 接入 Rex 或加 `--here` 在当前终端接管 | 同一个运行 ID、进程和工作目录 |
 | 暂时离开 | 用 `background` 关掉值守窗口 | 原进程继续执行 |
 | 回来后 | 查看任务评论、证据和待确认项 | 已有结果和后续问题，供下一轮继续 |
 
@@ -90,6 +90,8 @@ shikigami background "$RUN_ID"
 ```
 
 把 `RUN_ID` 设为 `runs` 输出中的活动轮次 ID。在 Rex 里可以看进度，随时暂停或恢复，也可以取消这次运行。涉及宿主权限的提示仍需本人处理。
+
+不装 Rex 也能用 [Orca 侧栏](integrations/orca/) 或在当前终端执行 `shikigami attend "$RUN_ID" --here`。需要同步更新任务 worker。输入 `pause` 暂停，`continue` 继续，`detach` 退出接管。接管会替换之前的控制台，退出会解除暂停，任务继续运行。在式神配置里设 `"attendVia": "here"` 后，命令行默认在当前终端接管，临时用 Rex 可以加 `--rex`。如果启动任务时也不想打开 Rex，在 worker 配置里设 `"via": "headless"`。
 
 ## 系统架构
 
