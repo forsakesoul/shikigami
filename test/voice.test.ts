@@ -1,6 +1,6 @@
 // A Skill of the user's gives replies their voice. All names and texts here are made up.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { below, OWN, styleFor, draftVoice, replyStyle, showVoice, voiced, voiceLine } from "../src/reply-style.ts";
 import { wakeMessages } from "../src/i18n-wake.ts";
@@ -691,6 +691,17 @@ test("what cannot be seen in a path is written out, and the path can still be to
       expect((text.match(/"(?:[^"\\\n]|\\.)*"/g) ?? []).map((x) => JSON.parse(x))).toContain(path);
     }
   }
+});
+
+test.skipIf(process.platform === "win32")("a Skill whose folder has a backslash in its name is found, also through a link, and one that is gone is not", () => {
+  const path = skill(".claude", "e\\f", "E.", "back"), skills = join(root, "home", ".claude", "skills"), others = join(root, "home", ".agents", "skills");
+  expect(path).toBe(join(realpathSync(skills), "e\\f", "SKILL.md"));
+  mkdirSync(others, { recursive: true });
+  symlinkSync(join(skills, "e\\f"), join(others, "linked"));
+  symlinkSync(join(skills, "nowhere"), join(others, "broken"));
+  symlinkSync("round", join(others, "round"));
+  expect(voiceCandidates(env).map((c) => c.path)).toEqual([path]);
+  expect(resolveVoice(join(others, "linked"), env)).toEqual({ path });
 });
 
 // The finished note is measured: quote marks, the line on the cut and the added sentence all count.
