@@ -456,6 +456,10 @@ export const agreedRun = (desk: Desk, hash: string, at = Date.now()): string | u
 export function useRun(desk: Desk, id: string): void {
   amendAsk(desk, id, (a) => (a.run_for ? { ...a, run_for: { ...a.run_for, used: true } } : a));
 }
+/** The plugin runs that a yes of the last day started, the newest first. A run has the id of its yes. */
+export const agreedRuns = (desk: Desk, at = Date.now()): string[] =>
+  (desk.db.query("select v from local where k glob 'ask:*' and v glob '*\"run_for\":*'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask)
+    .filter((a) => a.state === "yes" && a.run_for?.used && at - (a.decided ?? 0) < HOLD_MS).sort((a, b) => (b.decided ?? 0) - (a.decided ?? 0)).slice(0, 3).map((a) => a.id);
 /** Put a plugin run to the user. It is on record when this returns; `sent` is the message on its way. */
 export function askRun(desk: Desk, owner: string, hash: string, text: string, at = Date.now()): { id: string; sent: Promise<Ask> } {
   const sent = ask(desk, owner, text, at, undefined, { run: { hash } });

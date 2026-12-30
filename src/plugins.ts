@@ -206,9 +206,11 @@ function runIds(env: Env): string[] {
 }
 const allRuns = (env: Env): Run[] => runIds(env).map((id) => readRun(env, id)).filter((r): r is Run => r !== undefined).sort((a, b) => a.created - b.created);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
-/** A start that nothing waits for any more has no known outcome. Call inside the lock. */
+/** A start that nothing waits for any more: its outcome is not known. */
+const lost = (run: Run, timeout: number) => run.state === "starting" && !(alive(run.pid) && Date.now() - run.created < timeout + 30_000);
+/** Writes that down. Call inside the lock. */
 function settle(env: Env, run: Run, timeout: number): Run {
-  if (run.state !== "starting" || (alive(run.pid) && Date.now() - run.created < timeout + 30_000)) return run;
+  if (!lost(run, timeout)) return run;
   const next: Run = { ...run, state: "unknown" };
   saveRun(env, next);
   return next;
@@ -482,3 +484,12 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
   });
   return report(run);
 }
+
+export interface Outcome { id: string; plugin: string; title: string; state: RunState; at: string }
+/** A record may hold any number, and the app throws away all it is told with a time past the year 9999. */
+const stamp = (ms: number) => new Date(ms >= 0 && ms < Date.UTC(10_000, 0) ? ms : 0).toISOString();
+/** What became of these runs, for the app. It only reads: no state is written, no session is told. */
+export const outcomes = (ids: string[], env: Env = process.env): Outcome[] => ids.flatMap((id) => {
+  const r = readRun(env, id);
+  return r ? [{ id, plugin: r.plugin, title: clean(r.title, MAX_TITLE), state: lost(r, ACCEPT_MS) ? "unknown" : r.state, at: stamp(r.result?.at ?? r.created) }] : [];
+});

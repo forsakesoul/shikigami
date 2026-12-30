@@ -58,6 +58,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "a4", From: n["s1"], At: ago(140), CanOpen: true, Calm: true, Text: n["a4"]},
 		{ID: "a5", From: n["s3"], At: ago(260), CanOpen: true, Calm: true, Text: n["a5"]},
 	}
+	s.Runs = []desk.PluginRun{
+		{ID: "7c1d20aa", Plugin: "crew", Title: n["run1"], State: "accepted", At: ago(12)},
+		{ID: "5e0b93f1", Plugin: "crew", Title: n["run2"], State: "completed", At: ago(95)},
+	}
 	s.Blocked = []desk.Halted{{ID: "s3", Name: n["s3"], Text: n["bdt"], At: ago(12)}}
 	s.Board = []desk.Pending{
 		{ID: "0b1e", What: n["bd1"], Session: "s1", From: n["s1"], Waits: n["c1"], Since: ago(26 * 60), Next: n["bdn"]},
@@ -125,7 +129,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		withoutLark(&s)
 		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
 		s.Apps[0].State = "missing"
-		s.Chats, s.Contacts, s.Asks, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, true, false
+		s.Chats, s.Contacts, s.Asks, s.Runs, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
 }

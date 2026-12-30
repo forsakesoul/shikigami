@@ -204,6 +204,31 @@ func (m *Model) forYou() {
 				})
 			})
 		})
+		ui.For(func() []desk.PluginRun { return m.snap.Get().Runs }, func(r desk.PluginRun) desk.PluginRun { return r }, func(r desk.PluginRun) {
+			line()
+			m.outcome(r)
+		})
+	})
+}
+
+// outcome is what became of a plugin run, where the user agreed to it.
+func (m *Model) outcome(r desk.PluginRun) {
+	icon, look := icons.SquareTerminal, toneAccent
+	switch r.State {
+	case "completed":
+		icon, look = icons.Check, toneGood
+	case "failed":
+		icon, look = icons.CircleAlert, toneBad
+	case "unknown":
+		icon, look = icons.CircleAlert, toneWait
+	}
+	ui.Row().Style(row).Children(func() {
+		glyph(icon, look, 32)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(r.Plugin+" · "+r.Title).Style(strong, oneLine)
+			ago := m.ago(r.At)
+			ui.Text(func() string { return dotted(m.T.Runs[r.State], ago()) }).Style(small)
+		})
 	})
 }
 

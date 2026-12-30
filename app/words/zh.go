@@ -139,6 +139,7 @@ var zh = Text{
 	DemoOpen: "演示数据，没有内容可以打开", CopyCommand: "复制恢复命令",
 
 	ForYou: "等你决定", NothingWaits: "没有事等你决定", NothingWaitsSub: "会话要发版、删数据这类事，会先来这里问你",
+	Runs:        map[string]string{"starting": "正在启动", "accepted": "已启动，等它交回结果", "completed": "做完了", "failed": "没做成", "unknown": "不确定有没有启动"},
 	WantsTo:     named("%s 想做一件事"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s 想在「%s」发消息", who, chat) },
 	Refuse:      "不同意", AgreeDots: "同意…", AskTomorrow: "明早再问我", WaitForYou: "等你回答的会话", InBackground: "后台还有命令在跑",

@@ -990,3 +990,12 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
 });
+
+test("what became of a plugin run is for the Mac, not for a phone", async () => {
+  desk.set("ask:0a1b2c3d", { id: "0a1b2c3d", owner: "claude-aaaa0001", text: "Start", at: 1, state: "yes", via: "tab", decided: deps.now(), run_for: { hash: "h", used: true } });
+  s = new AppSession(desk, { ...deps, outcomes: (ids) => ids.map((id) => ({ id, plugin: "crew", title: "Fix it", state: "accepted", at: "2026-01-01T00:00:00.000Z" })) });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect((s.state() as any).runs).toBeUndefined();
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect((s.state() as any).runs).toMatchObject([{ id: "0a1b2c3d", state: "accepted" }]);
+});
