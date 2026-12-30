@@ -29,7 +29,8 @@ SH
 chmod +x "$work/bin/gh"
 python3 -m http.server 18481 --bind 127.0.0.1 --directory "$work/release" >/dev/null 2>&1 &
 server=$!
-trap 'kill $server; systemctl --user disable --now "$unit" >/dev/null 2>&1 || true; rm -f "$file"; rm -rf "$work"' EXIT
+# The next test here starts with the environment as it was.
+trap 'kill $server; systemctl --user unset-environment SHIKIGAMI_LANG SHIKIGAMI_INSTALL_DIR SHIKIGAMI_INSTALL_SKILL SHIKIGAMI_UPGRADE_LATEST_URL SHIKIGAMI_UPGRADE_INSTALLER; systemctl --user disable --now "$unit" >/dev/null 2>&1 || true; rm -f "$file"; rm -rf "$work"' EXIT
 export PATH="$bin:$work/bin:$PATH" SHIKIGAMI_UPGRADE_LATEST_URL=http://127.0.0.1:18481/latest SHIKIGAMI_UPGRADE_INSTALLER="$root/install.sh"
 systemctl --user set-environment "SHIKIGAMI_LANG=en" "SHIKIGAMI_INSTALL_DIR=$bin" "SHIKIGAMI_INSTALL_SKILL=0" \
   "SHIKIGAMI_UPGRADE_LATEST_URL=$SHIKIGAMI_UPGRADE_LATEST_URL" "SHIKIGAMI_UPGRADE_INSTALLER=$SHIKIGAMI_UPGRADE_INSTALLER"
