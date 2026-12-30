@@ -138,6 +138,12 @@ export function platformCommand(id: string): (() => Promise<PlatformCommand>) | 
   return Object.hasOwn(commands, id) ? commands[id] : undefined;
 }
 
+/** How to speak of those who come up in a message, the same in every chat app. Undefined for a platform without people of its own. */
+export async function speaksOf(id: string): Promise<((env: NodeJS.ProcessEnv, text: string, told: readonly string[], lang: Locale) => { lines: string[]; tells: string[] }) | undefined> {
+  const [{ pronounLine }, { appNamed }] = await Promise.all([import("./lark/pronoun.ts"), import("./lark/people.ts")]), app = appNamed(id);
+  return app && ((env, text, told, lang) => pronounLine(env, app, text, [], told, lang));
+}
+
 export function createTaskPlatform(cfg: Config): TaskPlatform {
   const create = taskPlatforms[platformId(cfg)];
   if (!create) throw Error("Unknown platform: " + platformId(cfg) + " (known: " + Object.keys(taskPlatforms).join(", ") + ")");
