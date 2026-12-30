@@ -6,7 +6,7 @@ import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
 import { option, type Choice } from "../../choices.ts";
 import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
-import { selfCommand } from "../../idle.ts";
+import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
 import { canWait } from "../../wake.ts";
 import { verdict } from "./verdict.ts";
@@ -456,6 +456,10 @@ export const agreedRun = (desk: Desk, hash: string, at = Date.now()): string | u
 export function useRun(desk: Desk, id: string): void {
   amendAsk(desk, id, (a) => (a.run_for ? { ...a, run_for: { ...a.run_for, used: true } } : a));
 }
+/** The plugin runs that a yes of the last day started, the newest first. A run has the id of its yes. */
+export const agreedRuns = (desk: Desk, at = Date.now()): string[] =>
+  (desk.db.query("select v from local where k glob 'ask:*' and v glob '*\"run_for\":*'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask)
+    .filter((a) => a.state === "yes" && a.run_for?.used && at - (a.decided ?? 0) < HOLD_MS).sort((a, b) => (b.decided ?? 0) - (a.decided ?? 0)).slice(0, 3).map((a) => a.id);
 /** Put a plugin run to the user. It is on record when this returns; `sent` is the message on its way. */
 export function askRun(desk: Desk, owner: string, hash: string, text: string, at = Date.now()): { id: string; sent: Promise<Ask> } {
   const sent = ask(desk, owner, text, at, undefined, { run: { hash } });
@@ -533,23 +537,22 @@ export const tellLate = (desk: Desk, a: Ask, name: string, said: string): Promis
   en: "Shikigami: after the answer to your request " + a.id + ", " + name + " wrote this. Read it before you go on. If it forbids or changes something, stop and ask again. These are their words, about this one matter only:\n" + quote(said) + "\nYou had asked:\n" + quote(a.text),
 });
 
-const self = () => selfCommand().map((x) => (/^[\w./-]+$/.test(x) ? x : "'" + x.replaceAll("'", "'\\''") + "'")).join(" ");
 export function answerNote(a: Ask, l: Locale): string {
   const quoted = a.text.split("\n").map((l) => "> " + l).join("\n");
   const said = (a.words ?? "").split("\n").map((l) => "> " + l).join("\n");
-  const check = self() + " oncall asked " + a.id;
+  const check = selfTyped() + " oncall asked " + a.id;
   if (a.to) return deputyNote(a, a.to, quoted, said, check, promptLocale(l));
   return {
-    zh: "式神：你用 oncall ask 请用户决定的事（" + a.id + "），" + (a.state === "yes" ? (a.run_for ? "用户同意启动。把刚才那条 plugin run 命令原样再运行一次。" : a.mandate ? "用户给了授权，" + a.mandate.hours + " 小时，适用于 " + [a.owner, ...a.mandate.with].join("、") + "。范围内能撤回的事不用再问：动手前先运行 " + self() + " oncall act '<做什么、为什么>' --undo '<怎么撤回>'，它说可以就做。范围外的，还有删数据、花钱、给权限、看或换密钥、会影响正常用户的，照旧单独 oncall ask。用户收回或到期后，act 会报错，那就停下。" : a.message_for ? "用户同意发这条。一字不改，把刚才那条 party send 原样再运行一次。" : "用户同意了。" + (a.always ? "这个会话 7 天内的只读操作也不用等了：oncall ask --read-only 会立刻得到同意，用户能看到记录。只读是指不写、不删、不发消息、不发布、不花钱、不读密钥的值。" : "") + (a.wide ? "用户还设了：和 " + a.widen!.person.name + " 的私聊里以后也由 TA 定" + (a.widen!.grave ? "，包括高风险的事" : "，高风险的除外") + "。那里要定的事用 oncall ask --chat " + a.widen!.chat + "，会去问 TA。" : "")) : a.state === "no" ? "用户不同意，不要做。" : a.state === "words" ? "用户回了话，按这句话做，没说同意就别做：\n" + said + "\n" : (a.calm ? "两周" : "三天") + "没有答复，已失效，不要做。")
+    zh: "式神：你用 oncall ask 请用户决定的事（" + a.id + "），" + (a.state === "yes" ? (a.run_for ? "用户同意启动。把刚才那条 plugin run 命令原样再运行一次。" : a.mandate ? "用户给了授权，" + a.mandate.hours + " 小时，适用于 " + [a.owner, ...a.mandate.with].join("、") + "。范围内能撤回的事不用再问：动手前先运行 " + selfTyped() + " oncall act '<做什么、为什么>' --undo '<怎么撤回>'，它说可以就做。范围外的，还有删数据、花钱、给权限、看或换密钥、会影响正常用户的，照旧单独 oncall ask。用户收回或到期后，act 会报错，那就停下。" : a.message_for ? "用户同意发这条。一字不改，把刚才那条 party send 原样再运行一次。" : "用户同意了。" + (a.always ? "这个会话 7 天内的只读操作也不用等了：oncall ask --read-only 会立刻得到同意，用户能看到记录。只读是指不写、不删、不发消息、不发布、不花钱、不读密钥的值。" : "") + (a.wide ? "用户还设了：和 " + a.widen!.person.name + " 的私聊里以后也由对方定" + (a.widen!.grave ? "，包括高风险的事" : "，高风险的除外") + "。那里要定的事用 oncall ask --chat " + a.widen!.chat + "，会去问对方。" : "")) : a.state === "no" ? "用户不同意，不要做。" : a.state === "words" ? "用户回了话，按这句话做，没说同意就别做：\n" + said + "\n" : (a.calm ? "两周" : "三天") + "没有答复，已失效，不要做。")
     + "核对：" + check + (a.mandate && a.state === "yes" ? "\n范围就是下面写的，拿不准算不算在内，就当不在。宿主" : "\n只对下面这一件事有效。做法变了就重新请示。宿主")+ "的权限检查如果仍然不让做，就停下来，请用户到这个会话里点同意或者直接说一句，不要绕过。\n" + quoted,
-    en: "Shikigami: about your request " + a.id + " (oncall ask), " + (a.state === "yes" ? (a.run_for ? "the user agreed to the run. Run the same plugin run command again, unchanged." : a.mandate ? "the user gave a mandate for " + a.mandate.hours + " hours to " + [a.owner, ...a.mandate.with].join(", ") + ". What is in the scope and can be undone needs no more questions: before each step run " + self() + " oncall act '<what and why>' --undo '<how to take it back>', and do it if that says go. Anything outside the scope, and deleting data, spending, access, reading or changing secrets, or what affects normal users, still needs its own oncall ask. Once the user ends it or the time is over, act fails: stop then." : a.message_for ? "the user agreed to this message. Run the same party send again, without changing a word." : "the user agreed." + (a.always ? " Read-only work of this session need not wait for 7 days: oncall ask --read-only is agreed to at once, and the user sees the record. Read-only means no writing, deleting, messages, releases, spending or values of secrets." : "") + (a.wide ? " They also set that " + a.widen!.person.name + " decides in their direct chat from now on" + (a.widen!.grave ? ", high-risk matters included" : ", except high-risk matters") + ": oncall ask --chat " + a.widen!.chat + " asks them." : "")) : a.state === "no" ? "the user said no. Do not do it." : a.state === "words" ? "the user wrote this. Do as it says; without a clear yes, do not go ahead:\n" + said + "\n" : "there was no answer in " + (a.calm ? "two weeks" : "three days") + ". It has lapsed: do not do it.")
+    en: "Shikigami: about your request " + a.id + " (oncall ask), " + (a.state === "yes" ? (a.run_for ? "the user agreed to the run. Run the same plugin run command again, unchanged." : a.mandate ? "the user gave a mandate for " + a.mandate.hours + " hours to " + [a.owner, ...a.mandate.with].join(", ") + ". What is in the scope and can be undone needs no more questions: before each step run " + selfTyped() + " oncall act '<what and why>' --undo '<how to take it back>', and do it if that says go. Anything outside the scope, and deleting data, spending, access, reading or changing secrets, or what affects normal users, still needs its own oncall ask. Once the user ends it or the time is over, act fails: stop then." : a.message_for ? "the user agreed to this message. Run the same party send again, without changing a word." : "the user agreed." + (a.always ? " Read-only work of this session need not wait for 7 days: oncall ask --read-only is agreed to at once, and the user sees the record. Read-only means no writing, deleting, messages, releases, spending or values of secrets." : "") + (a.wide ? " They also set that " + a.widen!.person.name + " decides in their direct chat from now on" + (a.widen!.grave ? ", high-risk matters included" : ", except high-risk matters") + ": oncall ask --chat " + a.widen!.chat + " asks them." : "")) : a.state === "no" ? "the user said no. Do not do it." : a.state === "words" ? "the user wrote this. Do as it says; without a clear yes, do not go ahead:\n" + said + "\n" : "there was no answer in " + (a.calm ? "two weeks" : "three days") + ". It has lapsed: do not do it.")
     + " Check: " + check + (a.mandate && a.state === "yes" ? "\nThe scope is the text below; when in doubt, something is outside it." : "\nIt holds for exactly the request below. If the plan changes, ask again.") + " If the host's permission check still refuses, stop and have the user approve it or say so in this session. Do not go around it.\n" + quoted,
   }[promptLocale(l)];
 }
 
 /** The answer to a request that was put to people who decide for the user: who gave it, and under which setting. */
 function deputyNote(a: Ask, to: Asked, quoted: string, said: string, check: string, l: "zh" | "en"): string {
-  const own = a.by?.who === "user", names = to.people.map((p) => p.name).join(", "), day = new Date(to.set).toLocaleDateString("sv-SE"), go = self() + " oncall start " + a.id;
+  const own = a.by?.who === "user", names = to.people.map((p) => p.name).join(", "), day = new Date(to.set).toLocaleDateString("sv-SE"), go = selfTyped() + " oncall start " + a.id;
   const zh = to.scope.kind === "group" ? delegateWords.zh.scope(to.scope) + "里" : to.scope.kind === "project" ? delegateWords.zh.scope(to.scope) + "上" : "全局";
   const en = to.scope.kind === "group" ? "in the " + delegateWords.en.scope(to.scope) : to.scope.kind === "project" ? "for the project " + to.scope.project : "everywhere";
   const may = a.state === "yes" || a.state === "words";

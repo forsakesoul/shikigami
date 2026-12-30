@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -126,14 +125,7 @@ func TestRexShots(t *testing.T) {
 			b.settle()
 			b.tt.Frame()
 			b.tt.Advance(time.Second)
-			f, err := os.Create(filepath.Join(dir, "rex-"+tag+"-"+name+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
+			shoot(t, filepath.Join(dir, "rex-"+tag+"-"+name+".png"), b.tt.Image())
 		}
 		b.d.WithoutRex(true)
 		draw("1-home")

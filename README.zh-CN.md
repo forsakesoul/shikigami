@@ -24,7 +24,7 @@
 
 半夜，同事在飞书里说「登录又报 500 了」。如果还缺请求 ID，式神就问一句「把报错那次的 request ID 发我下」。同事接着说「找到了，刚才连错环境了」，那就不用回了。
 
-**第一次先试一个会话。** [配置完成](#快速开始)后，在 App 里选一个测试聊天。用飞书的，也可以给自己发 `Shikigami`，从菜单里选。请对方发个问题，等式神答完，你在原来的聊天里回一句就能接手。扩大到群聊或全部聊天前，先看[控制与安全](#控制与安全)。
+**第一次先试一个会话。** [配置完成](#快速开始)后，在 App 里选一个测试聊天。用飞书的，也可以给自己发 `Shikigami`，从菜单里选。在 App 里配置的，每个聊天软件刚连上时只写草稿，不发出去，你点了「直接替我回」才真的发。请对方发个问题，先看草稿写得怎么样。开始真发以后，你在原来的聊天里回一句就能接手：从你最后一句算起，式神让开五分钟，然后自己继续。想一直自己聊，就点「暂停」。已经在发送途中的那条仍可能送达。扩大到群聊或全部聊天前，先看[控制与安全](#控制与安全)。
 
 ## 和你无缝切换
 
@@ -64,7 +64,7 @@
 
 **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用，见[值班说明](docs/oncall.zh-CN.md#微信)。
 
-值班装在 macOS 上，也可以装在 [Linux](docs/oncall.zh-CN.md#linux) 上（试用版）。只用飞书的话，还可以装在 [Windows](docs/oncall.zh-CN.md#windows) 上（试用版）。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](docs/oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](docs/oncall.zh-CN.md#微信)，[钉钉](docs/oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](docs/oncall.zh-CN.md#slack) 能代答私聊，[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 能代答私聊和你选的群，都还在试用。这几个不装飞书也能用。
+值班装在 macOS 上，也可以装在 [Linux](docs/oncall.zh-CN.md#linux) 和 [Windows](docs/oncall.zh-CN.md#windows) 上（试用版）。在 Windows 上，Slack、Telegram 和钉钉还没有人试过，微信和 WhatsApp 还接不了。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](docs/oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](docs/oncall.zh-CN.md#微信)，[钉钉](docs/oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](docs/oncall.zh-CN.md#slack) 能代答私聊，[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 能代答私聊和你选的群，都还在试用。这几个不装飞书也能用。
 
 如果需要客户端和服务端一起查，可以[加入现有联调群](docs/party.md)，也可以用下面的命令新建飞书私有群。执行后会直接邀请指定成员。
 
@@ -151,7 +151,7 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 
 想找某件事当时怎么定的、跟谁、在哪个会话，看[式神记得什么](docs/memory.zh-CN.md)。
 
-Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami oncall install`。给自己发「式神」打开菜单，选定范围后才开始代答。
+Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami oncall install`，在 Windows 上不必在项目目录里。不用飞书的，改为运行 `shikigami oncall prepare`。给自己发「式神」打开菜单，选定范围后才开始代答。
 
 式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。各台电脑在发版后三小时内错开安装，万一版本有问题还来得及撤回。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
 

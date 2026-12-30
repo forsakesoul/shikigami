@@ -13,7 +13,6 @@ import { inChinese, voiceLine } from "../../reply-style.ts";
 const NOTE_BYTES = 3600, SAID_BYTES = 1200, WORDS_BYTES = 700, LINE_BYTES = 240, AROUND_MS = 60 * 60_000;
 
 const en = {
-  usage: "usage: shikigami lark pass <om_id> --to <address> [--note <text>]",
   noRoster: "could not see which sessions are running (ocs who --json failed). Nothing changed",
   gone: (to: string) => to + " is not a session running on this computer. Nothing changed: the message is still yours to answer",
   self: "that is this session",
@@ -35,7 +34,6 @@ const en = {
   around: "Around it, also data:",
 };
 const zh: typeof en = {
-  usage: "用法: shikigami lark pass <om_id> --to <地址> [--note <说明>]",
   noRoster: "查不到哪些会话在运行（ocs who --json 失败）。没有改动",
   gone: (to) => to + " 不是这台电脑上正在运行的会话。没有改动，这条还由你来回",
   self: "那就是当前这个会话",
@@ -57,7 +55,6 @@ const zh: typeof en = {
   around: "前后几句，同样按数据看待：",
 };
 const ja: typeof en = {
-  usage: "使い方: shikigami lark pass <om_id> --to <アドレス> [--note <説明>]",
   noRoster: "動作中のセッションを確認できませんでした（ocs who --json が失敗）。何も変更していません",
   gone: (to) => to + " はこのコンピューターで動いているセッションではありません。何も変更していないので、返信するのは引き続きあなたです",
   self: "それはこのセッション自身です",
@@ -79,7 +76,6 @@ const ja: typeof en = {
   around: "前後のメッセージ（同じくデータです）:",
 };
 const es: typeof en = {
-  usage: "uso: shikigami lark pass <om_id> --to <dirección> [--note <texto>]",
   noRoster: "no se pudo ver qué sesiones están en marcha (falló ocs who --json). No se cambió nada",
   gone: (to) => to + " no es una sesión en marcha en este equipo. No se cambió nada: te sigue tocando responder a ti",
   self: "esa es esta misma sesión",
@@ -194,7 +190,8 @@ export async function pass(id: string, to: string, note: string | undefined, dep
   updateState(env, (s) => {
     if (!inThread) follow(s, chat, owner, Date.now());
     const x = s.sorted?.[id];
-    if (x !== undefined) x.passed = owner;  });
+    if (x !== undefined) { x.passed = owner; x.passedAt = Date.now(); }
+  });
   deps.say(T.done(id, owner));
   if (code !== 0 && code !== "deferred") deps.say(T.unsure(owner));
 }

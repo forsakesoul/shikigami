@@ -14,6 +14,11 @@ type Away struct {
 	From, To string
 	Mark     bool
 	Plan     []AwayRule
+	// Opens is how a message that is sent now begins, "-" when it has no mark,
+	// and Plain for how many people and chats the user wants none. Opens is
+	// empty when shikigami is too old to say, and on a phone.
+	Opens string
+	Plain int
 	// Decided is what others decided for the user, Did what the sessions did by
 	// themselves. Both only once it is over.
 	Decided []Settled
@@ -63,6 +68,10 @@ const (
 	// SetAway sets or changes the user's own leave. Text is an AwayPlan. It asks
 	// first, with all of it in Detail.
 	SetAway Verb = "leave-set"
+	// MarkAway switches the words about it in front of messages, Text is on or
+	// off. StartAway makes today the first day of one that has not begun.
+	MarkAway  Verb = "lv-mark"
+	StartAway Verb = "lv-now"
 	// NoteAbsence has the person as ID and the first and the last day in Text,
 	// EndAbsence says that they are back.
 	NoteAbsence Verb = "lv-note"

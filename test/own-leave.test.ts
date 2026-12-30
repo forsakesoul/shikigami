@@ -1,7 +1,7 @@
 // The user's own leave: one sentence fills in a card, only their yes makes it hold, and it is over by the date. All names are invented.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
-import { isApproved, mark, marksOf, outgoing, setMark, unmark } from "../src/mark.ts";
+import { isApproved, mark, marksOf, opening, outgoing, setMark, unmark, without } from "../src/mark.ts";
 import { larkOut } from "../src/platforms/lark/mark.ts";
 import { setTrait } from "../src/platforms/lark/card.ts";
 import { sameProject } from "../src/platforms/lark/know.ts";
@@ -13,7 +13,7 @@ import { goesTo } from "../src/platforms/lark/oncall-deputy.ts";
 import { byAi } from "../src/platforms/lark/oncall-policy.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { agrees, card, endOwn, leaveNow, ownLeave, ownRound, ownSaid, plan, type Plan } from "../src/platforms/lark/own-leave.ts";
+import { agrees, beginOwn, card, endOwn, markOwn, leaveNow, ownLeave, ownRound, ownSaid, plan, type Plan } from "../src/platforms/lark/own-leave.ts";
 import { leave } from "../src/platforms/lark/own-leave-cli.ts";
 import { changeMind, leaveView, welcome } from "../src/platforms/lark/leave-back.ts";
 import { note as noteStep, setFree } from "../src/platforms/lark/oncall-mandate.ts";
@@ -73,7 +73,7 @@ test("the sentence is read in four languages, and what is unclear sets nothing",
   expect(read("我要休假")).toEqual({ span: "open", parts: [], mark: true });
   expect(read("我休假到1月5日，星图那边看着办")).toEqual({ unclear: "星图那边看着办" });
   for (const s of ["我回来了", "式神 我回来了", "I'm back", "戻りました", "ya volví"]) expect(read(s)).toEqual({ back: true });
-  for (const s of ["林知夏休假到1月5日", "我休假到1月5日可以吗？", "我明天上线", "明天提醒我开会", "Karl is on leave until Jan 5"]) expect([s, read(s)]).toEqual([s, undefined]);
+  for (const s of ["林知夏休假到1月5日", "我休假到1月5日可以吗？", "我明天上线", "明天提醒我开会", "Owen is on leave until Jan 5"]) expect([s, read(s)]).toEqual([s, undefined]);
 });
 test("somebody or something not known is asked about, never guessed", () => {
   const know = { person: (n: string) => (n === "顾言" ? { key: GU, name: n } : n === "小林" ? "several" as const : n === "Ann" ? { key: "wechat:ann", name: n } : undefined), groups: [{ chat: G, name: "周会" }, { chat: "oc_a", name: "两个" }, { chat: "oc_b", name: "两个" }], project: (n: string) => ({ name: n, also: [], known: n === "星图" }) };
@@ -378,4 +378,24 @@ test("a leave that never began leaves no page", async () => {
   endOwn(desk);
   expect(leaveView(desk, "zh")).toBeUndefined();
   expect(desk.get("leave-back")).toBeUndefined();
+});
+
+test("the mark is switched at once, and off leaves the user's own setting; a later leave can begin today", async () => {
+  await start({ ...PLAN, from: "2026-12-31" });
+  expect([opening("zh"), outgoing("好的", {})]).toEqual(["", "好的"]);
+  expect(beginOwn(desk)).toBeTrue();
+  expect(ownLeave(desk)).toMatchObject({ ...PLAN, from: "2026-12-29", to: "2027-01-05" });
+  expect([opening("zh"), outgoing("好的", {})]).toEqual(["[休假中 · AI 代答]", "[休假中 · AI 代答] 好的"]);
+  expect(beginOwn(desk)).toBeFalse();
+  expect(markOwn(desk, false)).toBeTrue();
+  expect([ownLeave(desk)!.mark, ownLeave(desk)!.rules.length, opening("zh"), outgoing("好的", {})]).toEqual([false, 2, "", "好的"]);
+  setMark("all", [], true);
+  expect([opening("zh"), opening("en")]).toEqual(["[AI 代发]", "[sent by AI]"]);
+  markOwn(desk, true);
+  expect(opening("en")).toBe("[on leave · AI reply]");
+  setMark("people", [LIN], false);
+  expect(without()).toBe(1);
+  endOwn(desk);
+  expect(opening("zh")).toBe("[AI 代发]");
+  expect([markOwn(desk, true), beginOwn(desk)]).toEqual([false, false]);
 });

@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -121,14 +120,7 @@ func TestToolShots(t *testing.T) {
 				b.settle()
 				b.tt.Advance(2 * time.Second)
 				look := map[bool]string{false: "light", true: "dark"}[dark]
-				f, err := os.Create(filepath.Join(dir, x.name+"-"+lang+"-"+look+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := png.Encode(f, b.tt.Image()); err != nil {
-					t.Fatal(err)
-				}
-				_ = f.Close()
+				shoot(t, filepath.Join(dir, x.name+"-"+lang+"-"+look+".png"), b.tt.Image())
 			}
 		}
 	}

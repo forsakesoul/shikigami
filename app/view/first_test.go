@@ -3,7 +3,6 @@ package view
 import (
 	"context"
 	"errors"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +29,13 @@ func TestFirstUse(t *testing.T) {
 	next := func() { b.click(w.Next); b.settle() }
 	next()
 	b.has(w.Which) // nothing is connected yet
-	b.click(w.Install + " " + b.m.T.Net.Apps["lark"])
+	b.click(b.m.T.Apps.Connect + " " + b.m.T.Net.Apps["lark"])
+	b.settle()
+	if j := b.m.steps.Peek(); j == nil || j.app != desk.Lark {
+		t.Fatal("no window leads through it")
+	}
+	b.m.steps.Set(nil)
+	b.m.Do(desk.Action{Do: desk.Connect, App: desk.Lark})
 	b.settle()
 	next()
 	b.has(w.AI, w.AISafe)
@@ -143,14 +148,7 @@ func TestFirstShots(t *testing.T) {
 				if dark {
 					name += "-dark"
 				}
-				f, err := os.Create(filepath.Join(dir, "first-"+tag+"-"+name+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer f.Close()
-				if err := png.Encode(f, b.tt.Image()); err != nil {
-					t.Fatal(err)
-				}
+				shoot(t, filepath.Join(dir, "first-"+tag+"-"+name+".png"), b.tt.Image())
 			}
 			b.m.fault.Set(desk.Missing)
 			draw("0-missing")

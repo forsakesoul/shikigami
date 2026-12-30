@@ -3,27 +3,31 @@
 import { randomUUID } from "node:crypto";
 import type { Word } from "../daily.ts";
 import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
+import { ownTerminal } from "./lark/own-terminal.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { messageTime, readState, type Watch } from "../wake.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { away } from "./lark/away.ts";
-import { free } from "./lark/free.ts";
+import { free, hereNow } from "./lark/free.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { followup, pressing } from "./lark/followup.ts";
 import { memory } from "./lark/memory.ts";
 import type { DeskApi } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
+import { shutOf } from "./shut.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
+import { heardHere } from "./heard.ts";
 import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
@@ -63,6 +67,9 @@ export abstract class TalkApi implements DeskApi {
   /** Since when everybody is covered, 0 when not. Nothing older is answered. */
   began: () => number = () => 0;
   wrote: (m: Sent, chat: string, peer?: string) => void = () => {};
+  heard: (rows: Heard[]) => void = () => {};
+  /** Reads who wrote since then, for the list of those who wait: the same look at all chats that "cover all" takes. */
+  async glance(from: number): Promise<void> { await this.sureOfSelf(); await this.wroteIn(from, this.now(), from); }
   /** The app's name in errors. */
   protected abstract title: string;
   constructor(protected now: () => number = Date.now) {}
@@ -72,10 +79,16 @@ export abstract class TalkApi implements DeskApi {
   abstract resolve(scope: Target["scope"], name: string): Promise<Target>;
   abstract recent(scope: Target["scope"]): Promise<Target[]>;
   abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;
+  /** Where whois() looks. */
+  book: Book = "contacts";
+  /** People by name. An app with a directory also has those without a chat. */
+  async whois(query: string): Promise<Folk[]> { return (await this.search("person", query)).flatMap((t) => (t.peer ? [{ peer: t.peer, name: t.name, chat: t.chat, ...(t.match ? { match: t.match } : {}) }] : [])); }
   /** The newest messages of a chat, newest first, with the user's own under the owner. */
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
   /** The same for what is learned about somebody. */
   theirs(chat: string, peer: string): Promise<LarkMessage[]> { return this.load(chat, peer); }
+  /** A group since then, for who talks with the user there. */
+  async inGroup(chat: string, from: number): Promise<LarkMessage[]> { return (await this.since(chat, from)).messages; }
   /** What was written in a chat in that time, for the daily report. What on-call read last stays as it is. */
   abstract during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
   /** From then on, and whether that is all of it. */
@@ -265,11 +278,14 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   abstract readonly hears: boolean;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
+  protected override endWatches(chat: string): void { this.leaveChat(chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
   }
   override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
+  override whois(query: string) { return this.api.whois(query); }
+  override book() { return this.api.book; }
   /** Is this the trial that every account starts with? It ends only where the user names this app. */
   override untried(): boolean { return this.trial() && this.get("untried") === true; }
   override setTrial(on: boolean): void { super.setTrial(on); this.set("untried", null); }
@@ -279,11 +295,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.api.begin(owner);
     if (p?.owner === owner) return;
     this.account = undefined;
+    // What the user switched off stays off, also when they sign in to this account again.
+    const shut = shutOf(p);
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected','search','sent','went','looked')");
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k in ('paused','selected','search','sent','went','looked')");
     this.set("trial", true);
     this.set("untried", true);
-    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
+    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: shut.map((t) => t.chat), exceptions: Object.fromEntries(shut.map((t) => [t.chat, t])) });
   }
   /** The status, also while the app is signed out: error then says why. */
   checked() {
@@ -291,13 +309,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return this.status();
   }
   private reason(e: unknown, l: Locale): string { return e instanceof AppTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 160) : this.words.check; }
-  override async command(line: string) {
+  override async command(line: string, by: "user" | "session" = "user") {
     this.ready();
-    return super.command(line.replace(this.words.named, "$1IM"));
+    return super.command(line.replace(this.words.named, "$1IM"), by);
   }
-  /** The chats to listen to: covered, paused with somebody waiting, or where a follow-up is under way. */
+  /** The chats to listen to: covered, or where a follow-up is under way. */
   private watched(): Watch[] {
-    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
+    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
     const groups = new Set([...Object.values(p.targets), ...this.rooms().map((r) => r.target)].filter((t) => t.scope === "group").map((t) => t.chat));
     return [...chats].map((chat) => ({ chat, p2p: !groups.has(chat), as: "user", created: 0 }) as Watch);
   }
@@ -321,7 +339,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.set("heartbeat", Date.now());
     this.set("locale", localeOf(main.get("locale")));
     const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
-    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
+    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
       this.db.query("select 1 from local where k glob 'cancel:*' or (k glob 'open:*' and v!='null') limit 1").get() !== null);
     if (!busy) {
       // Nobody covered: the app is left alone, and being signed out is no trouble.
@@ -335,7 +353,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       if (this.api.switched) this.account = undefined;
       if (this.signedIn()) this.api.begin(this.plan().owner);
       else this.ready();
-      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || pressing(this).length > 0);
+      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || pressing(this).length > 0);
       await this.tick();
       for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
     } catch (e) {
@@ -352,13 +370,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (!settled) { main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner });
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
   /** What the user noted about somebody, in the direct chat with them. */
-  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) : ""; }
+  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) + hereNow(this, t, about, writers, at) + heardHere(this.main, this.app, t, about, at) : ""; }
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, this.app, t) : []; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** What the user typed themselves in the chats they named, for `style`. */
@@ -371,7 +389,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text) };
+      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
+        group: (c, since) => api.inGroup(c, since), size: async () => undefined, title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
     });
   }
   async follow(main: Desk): Promise<void> {
@@ -407,5 +426,5 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
     return say(desk, rest[0]!, rest[1]!, agreed);
   }
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
-  console.log(JSON.stringify(await desk.command(args.join(" "))));
+  console.log(JSON.stringify(await desk.command(args.join(" "), ownTerminal(session) ? "user" : "session")));
 }

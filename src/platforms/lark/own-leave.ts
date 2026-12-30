@@ -58,6 +58,23 @@ export function setOwn(desk: Desk, p: Plan, at = Date.now()): void {
   setLeaveMark(p.mark ? { from: p.from, to: p.to } : undefined);
   desk.event("", "leave");
 }
+/** The user's switch for the words in front, which counts at once. The rest of the leave stays, and so does whether their
+ * messages are marked otherwise. False: there is no leave. */
+export function markOwn(desk: Desk, on: boolean, at = Date.now()): boolean {
+  const l = ownLeave(desk, at);
+  if (!l) return false;
+  desk.set(KEY, { ...l, mark: on } satisfies OwnLeave);
+  setLeaveMark(on ? { from: l.from, to: l.to } : undefined);
+  desk.event("", "leave");
+  return true;
+}
+/** One that would begin later begins today. False: there is none, or it has begun. */
+export function beginOwn(desk: Desk, at = Date.now()): boolean {
+  const l = ownLeave(desk, at);
+  if (!l || l.from <= dayKey(at)) return false;
+  setOwn(desk, { from: dayKey(at), to: l.to, rules: l.rules, mark: l.mark }, at);
+  return true;
+}
 /** Back, or the days are over. False: there was none. `told`: the user ends it, so they know. */
 export function endOwn(desk: Desk, at = Date.now(), told = true): boolean {
   if (!desk.get(KEY)) return false;
@@ -102,7 +119,7 @@ type Words = {
 export const words: Record<Locale, Words> = {
   zh: {
     title: "🌴 你的休假", ask: (s, p) => s + "：问 " + p, wait: (s) => s + "：等你回来", scope: (s) => (s.kind === "group" ? "群「" + s.title + "」" : s.kind === "project" ? "项目「" + s.project + "」" : "所有的事"),
-    rest: "别的事每天 10 点一起发给你，你没答就一直等", all: "TA 答不了的，每天 10 点一起发给你", grave: "撤不回的、发生产、花钱、删数据、给权限或密钥：上面的人不能定，只等你", kept: (n) => "平时设好由别人决定的 " + n + " 处，上面没提到的照旧",
+    rest: "别的事每天 10 点一起发给你，你没答就一直等", all: "对方答不了的，每天 10 点一起发给你", grave: "撤不回的、发生产、花钱、删数据、给权限或密钥：上面的人不能定，只等你", kept: (n) => "平时设好由别人决定的 " + n + " 处，上面没提到的照旧",
     mark: (m) => "替你发的消息前面写「" + m + "」，确定是公司内部的聊天才写到哪天", noMark: "替你发的消息按平时的设置，不写休假", but: (n) => "单独设过「不带标记」的 " + n + " 处照旧不带", free: "「放手做」开着，休假时照样有效", status: "飞书个人状态要你自己改", note: "交接单写好先给你看，你点发送才发出去",
     off: (n, d) => "⚠️ " + n + " " + d + " 也休假，那几天会发给你", how: "👍 就这样，👎 不设。要改就重新说一句完整的。", on: (d) => "已设好：" + d + " 休假。到期自动恢复，提前回来就回「我回来了」。", onApp: (d) => "已设好：" + d + " 休假。到期自动恢复，提前回来就在 App 的总览里点「结束休假」。", alone: "没连飞书时，休假单上还不能写由谁替你定，什么都没设。只说「我休假到 1月5日」就行。你平时设了谁替你定，照旧，其余的都等你。", end: "结束休假", over: "休假结束了，代为决定和标记已经恢复成平时的设置。",
     back: "休假结束了，代为决定和标记已经恢复成平时的设置。", still: "值班代答没有动，要停就回「式神 我回来了」。", until: "休到哪天？重新说一句，比如「我休假到 1月5日，星图项目的事问顾言」。", unclear: (p) => "没看懂「" + p + "」，什么都没设。可以这样说：「我休假到 1月5日，星图项目的事问顾言，对账的事等我」。",

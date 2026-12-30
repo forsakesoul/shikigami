@@ -29,9 +29,9 @@ test("a group gives its name, a direct chat the other person's", async () => {
   const answer = (chat: object, messages: object[] = []) => async (args: readonly string[]) =>
     ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: args[1] === "chats" ? chat : { messages } }) });
   const me = async () => "ou_me";
-  const mine = { sender: { id: "ou_me", name: "Me" } }, theirs = { sender: { id: "ou_karl", name: "Karl" } };
+  const mine = { sender: { id: "ou_me", name: "Me" } }, theirs = { sender: { id: "ou_owen", name: "Owen" } };
   expect(await chatName(answer({ chat_mode: "group", name: " 联调群 " }), "user", "oc_x", me)).toBe("联调群");
-  expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [mine, theirs]), "user", "oc_x", me)).toBe("Karl");
+  expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [mine, theirs]), "user", "oc_x", me)).toBe("Owen");
   expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [mine]), "user", "oc_x", me)).toBeNull();
   expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [theirs]), "user", "oc_x", async () => undefined)).toBeNull();
 });

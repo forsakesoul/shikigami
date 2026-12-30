@@ -1,12 +1,13 @@
 // Where the daily report (daily.ts) gets a day from, beside on-call: Lark chats in which an AI sent something for the user,
 // the WeChat chats they named or handed over, the chats of the other apps (oncall-side.ts), what they decided, and the sessions that worked. Read only.
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { basename } from "node:path";
 import { sorter } from "../confined.ts";
-import { after, clean, dailyPath, dayAt, due, empty, flat, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Open, type Report, type Word, type Work } from "../daily.ts";
+import { after, clean, dailyPath, dayAt, due, empty, flat, hash, isDay, Ledger, make, peopleOf, stale, startOf, type Day, type Decision, type Deps, type Matter, type Open, type Report, type Word, type Work } from "../daily.ts";
 import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings, worth, type Loose, type Proof, type Standing } from "../daily-ends.ts";
 import { sessionAddress } from "../sessions/address.ts";
-import { History, projectOf } from "../sessions/history.ts";
+import { asksFirst, History, projectOf } from "../sessions/history.ts";
 import { messageTime } from "../wake.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
@@ -15,7 +16,7 @@ import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, titles, type Ask } from "./lark/oncall-ask.ts";
 import { didBetween, type Names } from "./lark/oncall-mandate.ts";
-import type { DailyPage } from "./lark/oncall-app.ts";
+import type { DailyPage, Split } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { circleOf, HOME, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
 import { readSent, sentBy } from "./lark/sent-log.ts";
@@ -94,6 +95,8 @@ export function opens(list: readonly Line[], asks: readonly Ask[], nameOf: (owne
     return [{ text, waits: waits === "me" ? waits : clean(waits, 60), session: x.owner, name: x.owner ? nameOf(x.owner) : "", since: x.since, ...(x.chat ? { chat: x.chat } : {}), ...(x.own && x.id ? { id: x.id, last: x.at } : {}) }];
   }).slice(0, 12);
 }
+/** Whether it can still be told what a directory belongs to. A worktree that was removed may say nothing: then what was noted stays. */
+const known = (dir: string) => asksFirst(dir) || existsSync(dir) || projectOf(dir).dir !== dir;
 /** Sessions that somebody works in, and what they did last. */
 export function worked(history: History, from: number, to: number): Work[] {
   history.glance();
@@ -104,7 +107,7 @@ export function worked(history: History, from: number, to: number): Work[] {
     const d = history.doing(p.id);
     // How it says it stands tells more than what was asked of it.
     const text = d?.stood?.text || d?.text;
-    return d === undefined || !text || d.last < from || d.last >= to ? [] : [{ id: sessionAddress(p.agent, p.id), name: flat(d.title, 60), project: projectOf(d.dir).name, text, at: d.last, ...(d.stood ? { status: d.stood.state } : {}) }];
+    return d === undefined || !text || d.last < from || d.last >= to ? [] : [{ id: sessionAddress(p.agent, p.id), name: flat(d.title, 60), project: known(d.dir) ? projectName(d.dir) : "", text, at: d.last, ...(d.stood ? { status: d.stood.state } : {}) }];
   });
 }
 /** Who is at a chat now, for what was sent before sends said by whom. */
@@ -244,10 +247,10 @@ export async function followDaily(main: Desk): Promise<void> {
     if (Date.now() < next || !main.isSetUp() || (main.get("paused") ?? null) !== null) continue;
     try {
       ledger ??= new Ledger(dailyPath(process.env));
-      deps ??= dailyDeps(main, ledger, new History());
+      if (!deps) { const history = new History(); ledger.moved(history.list().map((p) => ({ id: sessionAddress(p.agent, p.id), project: projectName(p.dir) }))); deps = dailyDeps(main, ledger, history); }
       const lang = deps.lang();
       next = Date.now() + await dailyRound(deps, firstDay(ledger, readSent(process.env).since, Date.now()), state, over.signal,
-        (day) => tell(main, said[lang].text, { tier: "fyi", id: "daily:" + day, title: said[lang].title, body: "", open: { page: "daily" } }));
+        (day) => tell(main, said[lang].text, { tier: "fyi", id: "daily:" + day, title: said[lang].title, body: "", open: { page: "daily", day } }));
     } catch (e) { console.error("daily report: " + (e instanceof Error ? e.message : String(e)).slice(0, 200)); next = Date.now() + AGAIN; }
   }
   over.abort();
@@ -261,35 +264,46 @@ const shown = (r: Report, at: ReturnType<typeof standings>) => ({
   matters: r.matters.map((m) => ({ ...m, ...stand(rootOf(m), at.of(m)), from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
   decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, ...stand(itemOf(x), at.item(x)), id: undefined, since: time(x.since) })),
 });
-/** Sessions that somebody worked in. The home directory and temporary ones are no project. */
-export function usedOf(history: Pick<History, "list">): Used[] {
-  const no = [homedir(), tmpdir(), "/tmp", "/private", "/var"];
-  return history.list().flatMap((p) => {
-    if (!p.worth) return [];
-    const at = projectOf(p.dir);
-    return [{ at: p.last, project: p.dir === "" || at.dir === no[0] || at.dir === "/" || no.slice(1).some((d) => at.dir === d || at.dir.startsWith(d + "/")) ? "" : flat(at.name, 40) }];
-  });
+const isSplit = (x: unknown): x is Split => x === "project" || x === "person" || x === "group";
+/** What the project of a directory is called. The home directory and temporary ones are none. */
+function projectName(dir: string): string {
+  const at = projectOf(dir);
+  return dir === "" || at.dir === homedir() || at.dir === "/" || [tmpdir(), "/tmp", "/private", "/var"].some((d) => at.dir === d || at.dir.startsWith(d + "/")) ? "" : flat(at.name, 40);
 }
+/** Sessions that somebody worked in. */
+export const usedOf = (history: Pick<History, "list">): Used[] => history.list().flatMap((p) => (p.worth ? [{ at: p.last, project: projectName(p.dir) }] : []));
 /** The app's part of it, on the Mac and on a paired phone. */
 export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }, named: <T>(use: (names: Names) => T) => T = titles): DailyPage {
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   return {
     latest() { try { const r = at().db.query("select max(day) day, count(*) n from reports").get() as { day: string | null; n: number }; return { latest: r.day ?? "", count: r.n, rev: revision(at()) }; } catch { return undefined; } },
-    view(asked, far) {
-      const l = at(), today = dayAt(now()), days = l.days(), known = Object.keys(days).filter((d) => d < today).sort();
-      const day = isDay(asked) && asked <= today ? asked : known.at(-1) ?? today, r = l.report(day), c = l.counts(day), people = persons(desk().db);
-      const same = (who: string) => personOf(people, who)?.id ?? who;
-      const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
-      const did = didBetween(desk(), startOf(day), startOf(after(day)) - 1), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
+    view(asked, far, o = {}) {
+      const l = at(), today = dayAt(now()), people = persons(desk().db), projects = l.projects();
+      if (isSplit(o.by)) l.setMark("split", o.by);
+      const same = (who: string) => personOf(people, who)?.id ?? who, project = (session: string) => { const p = projects.get(session) ?? ""; return p === basename(homedir()) ? "" : p; };
+      // Private life belongs to no project. A phone tells people and chats apart, and does not learn which they are.
+      const whose = { project: (m: Matter) => (m.life ? "" : project(m.session)), person: (m: Matter) => (m.group ? "" : same(m.who)), group: (m: Matter) => (m.group || m.where !== "" ? m.chat : "") };
+      const told = (k: string) => (far && k !== "" ? hash(k) : k), of = (m: Matter) => ({ project: whose.project(m), person: told(whose.person(m)), room: told(whose.group(m)) });
+      const kind = isSplit(o.kind) && o.key ? o.kind : undefined, want = kind === "person" ? same(o.key!) : o.key;
+      const its = (k: string) => k !== "" && (k === want || hash(k) === want), mine = (m: Matter) => kind === undefined || its(whose[kind](m)), by = (session: string) => kind === undefined || (kind === "project" && its(project(session)));
+      const days = kind === undefined ? l.days() : Object.fromEntries(l.reports().flatMap((x) => { const n = x.matters.filter(mine).length; return n > 0 ? [[x.day, n]] : []; })), known = Object.keys(days).filter((d) => d <= today).sort();
+      const last = known.at(-1) === today && (l.report(today)?.matters.length ?? 0) === 0 ? known.at(-2) : known.at(-1);
+      const day = isDay(asked) && asked <= today ? asked : last ?? today, whole = l.report(day), c = l.counts(day);
+      const near = (chat?: string) => { const m = chat ? whole?.matters.find((x) => x.chat === chat) : undefined; return m ? of(m) : { person: "", room: "" }; };
+      const r = whole && kind !== undefined ? { ...whole, matters: whole.matters.filter(mine), decided: whole.decided.filter((x) => by(x.session)), open: whole.open.filter((x) => by(x.session) || (kind === "group" && x.chat !== undefined && its(x.chat))) } : whole;
+      const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").filter((x) => by(x.session)).map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
+      const did = didBetween(desk(), startOf(day), startOf(after(day)) - 1).filter((d) => by(d.by)), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
       const steps = did.length === 0 ? [] : named((names) => { const who = new Map([...new Set(did.map((d) => d.by))].map((by) => [by, worked.get(by) || names(by) || ""])); return did.map((d) => ({ text: d.what, undo: d.undo, at: time(d.at), session: d.by, name: who.get(d.by)! })); });
       const got = {
         steps, day, today, first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
-        people: peopleOf(r, c, same).length, sent: c.sent, hours: c.hours, ready: r !== undefined, partial: r?.partial === true,
+        people: peopleOf(r, c, same).length, sent: kind === undefined ? c.sent : [...new Map((r?.matters ?? []).map((m) => [m.chat, m.sent])).values()].reduce((a, b) => a + b, 0), hours: kind === undefined ? c.hours : [],
+        kind: kind ?? "", split: l.mark("split") ?? "project", ready: r !== undefined, partial: r?.partial === true,
         ...(r ? shown(r, standings(l, now())) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
       };
+      const matters = got.matters.map((m, i) => ({ ...m, ...of(r!.matters[i]!) })), open = got.open.map((x) => ({ ...x, ...near(x.chat), project: project(x.session) }));
       // Nothing can be opened from a phone, so it is not told where things are.
-      return far ? { ...got, steps: got.steps.map((x) => ({ ...x, session: "" })), matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
+      return far ? { ...got, steps: got.steps.map((x) => ({ ...x, session: "" })), matters: matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: open.map((x) => ({ ...x, session: "", chat: "" })) } : { ...got, matters, open };
     },
     mark(id, over) {
       // It is the same item as on the board, where the sessions see it. One that cannot be put back there stays over.

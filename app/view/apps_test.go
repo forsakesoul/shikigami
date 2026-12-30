@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,10 +19,10 @@ func TestNoLark(t *testing.T) {
 	b := open(t, demo.NoLark, pageHome)
 	w := b.m.T
 	for page, no := range map[string][]string{
-		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
+		pageHome:     {w.AllLark, w.FaultTitle},
 		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
-		pagePeople:   {w.Net.Meet},
+		pagePeople:   {w.Apps.Who},
 	} {
 		b.m.Go(page)
 		b.settle()
@@ -38,6 +37,18 @@ func TestNoLark(t *testing.T) {
 	b.settle()
 	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
+	b.settle()
+	// Who does what is learned from any app. Only without one it says so.
+	b.click(w.Net.ReadAll)
+	if b.m.question.Peek() == nil {
+		t.Error("cannot learn without Lark")
+	}
+	b.click(w.Cancel)
+	b.alter(func(s *desk.Snapshot) {
+		s.WeChatReady, s.Apps = false, []desk.Connection{{App: desk.Lark, State: "ready"}}
+		n := *s.Net
+		n.People, s.Net = nil, &n
+	})
 	b.settle()
 	b.has(w.Apps.Who)
 	b.click(w.Apps.GoConnect)
@@ -122,14 +133,7 @@ func TestAppShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, b.tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }
 
@@ -189,5 +193,49 @@ func TestWeChatRow(t *testing.T) {
 	b.settle()
 	if b.tt.HasText(w.WeChatShut) {
 		t.Error("the button does nothing")
+	}
+}
+
+// Lark is connected in a window too, and signed in to again. The page to agree
+// on is there as a link and as a code at once.
+func TestLarkRow(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	w := b.m.T
+	name := w.Net.Apps["lark"]
+	opened := ""
+	old := openPage
+	openPage = func(url string) { opened = url }
+	t.Cleanup(func() { openPage = old })
+	b.m.svc = oneStep{b.m.svc, desk.Joined{Next: "scan", Text: "agree there", QR: "https://example.com/a", Link: &desk.Link{URL: "https://example.com/a", Label: "to the page"}}}
+	for _, x := range []struct {
+		c     desk.Connection
+		press string
+	}{
+		{desk.Connection{App: desk.Lark, State: "missing"}, w.Apps.Connect},
+		{desk.Connection{App: desk.Lark, State: "signin", How: "run this"}, w.Apps.SignIn},
+		{desk.Connection{App: desk.Lark, Connected: true, State: "signin", How: "run this"}, w.Apps.SignIn},
+	} {
+		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{x.c} })
+		b.settle()
+		if b.tt.HasText("run this") {
+			t.Error("shows a command")
+		}
+		b.click(x.press + " " + name)
+		b.settle()
+		b.has("agree there", "to the page")
+		opened = ""
+		b.click("to the page")
+		if opened != "https://example.com/a" {
+			t.Errorf("opened %q", opened)
+		}
+		b.m.steps.Set(nil)
+		b.settle()
+	}
+	b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}} })
+	b.settle()
+	for _, x := range []string{w.Apps.Connect, w.Apps.SignIn, w.Apps.Manage} {
+		if b.tt.Click(x+" "+name) == nil {
+			t.Errorf("connected, and offers %q", x)
+		}
 	}
 }

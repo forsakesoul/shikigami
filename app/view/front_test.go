@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,20 +39,19 @@ func TestFront(t *testing.T) {
 	if of("fi1").State != "open" {
 		t.Fatal("it was sent")
 	}
-	b.click(w.Send + " Karl")
+	b.click(w.Send + " Owen")
 	if x := of("fi1"); x.State != "sent" || x.Said != "🤖 Which version do you have?" {
 		t.Errorf("sent %+v", x)
 	}
-	b.click(w.Back + " Karl")
+	b.click(w.Back + " Owen")
 	b.has(w.TakenBack)
 	b.click(w.Done + " Mara")
 	if of("fi2").ID != "" {
 		t.Error("still there")
 	}
 	b.click("Otter testers")
-	b.click(w.Pause)
-	if x := b.m.snap.Peek().Front; !x.Groups[1].On || !x.Paused {
-		t.Errorf("group %v, paused %v", x.Groups[1].On, x.Paused)
+	if x := b.m.snap.Peek().Front; !x.Groups[1].On {
+		t.Errorf("group %v", x.Groups[1].On)
 	}
 	b.has(w.LevelSub, w.Levels["me"], "answers.md", w.FilesSub, w.RepoSub)
 	old := pickFile
@@ -107,14 +105,7 @@ func TestFrontShots(t *testing.T) {
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, "front-"+name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shoot(t, filepath.Join(dir, "front-"+name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

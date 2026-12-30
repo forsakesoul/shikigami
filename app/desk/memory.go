@@ -12,7 +12,7 @@ type Rememberer interface {
 	// those with them.
 	Things(ctx context.Context, who string) (Things, error)
 	Thing(ctx context.Context, id string) (Thing, error)
-	// Look finds matters, people, sessions and notes, and asks no AI.
+	// Look finds matters, people, sessions, notes and dates, and asks no AI.
 	Look(ctx context.Context, query string) (Hits, error)
 	// Answer has an AI say it in one sentence from what was found, with an
 	// empty text where that does not answer the question.
@@ -52,11 +52,11 @@ type Turn struct {
 
 // Tie is something that belongs to a matter, and why.
 type Tie struct {
-	Kind string // person, session, chat or note
+	Kind string // person, session, chat, note or date
 	// Ref is what Untie takes, ID what opens it, empty for what is gone.
 	Ref, ID, App, Name string
 	At                 time.Time
-	Why                string // with, named, asked, worked or cited
+	Why                string // with, named, asked, worked, cited or agreed
 }
 
 // Hit is something that was found.

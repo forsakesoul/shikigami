@@ -87,7 +87,7 @@ export async function elsewhere(main: Desk, args: string[], l: Locale, session?:
 /** What the other apps do, beside the status of the main desk. */
 export const othersStatus = (main: Desk): object[] => main.others.filter((d) => d.plan()).map((d) => {
   const s = d.status(), error = d.get<string | null>("error");
-  return { app: d.app, ...(d.label ? { account: d.label } : {}), coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(error ? { error } : {}) };
+  return { app: d.app, ...(d.label ? { account: d.label } : {}), coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(s.drafts ? { drafts: s.drafts } : {}), ...(error ? { error } : {}) };
 });
 
 const SWITCH: Record<"pause" | "resume", RegExp> = {

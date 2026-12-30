@@ -1,5 +1,8 @@
 import {existsSync} from "node:fs";
 import { program } from "./brew.ts";
+/** The same as one would type it in a shell. */
+export const shellWord = (x: string): string => (/^[\w./-]+$/.test(x) ? x : "'" + x.replaceAll("'", "'\\''") + "'");
+export const selfTyped = (): string => selfCommand().map(shellWord).join(" ");
 export function selfCommand(): string[] {
   // 编译后的单文件二进制：execPath 就是 ocs 本身，argv[1] 是内嵌文件系统路径（macOS/Linux
   // `/$bunfs/…`，Windows `B:\~BUN\root\…`，后者 existsSync 还会返回 true）。只有解释器是

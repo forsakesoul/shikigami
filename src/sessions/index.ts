@@ -11,13 +11,15 @@ import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
 import { MARK, readTabs, rexApp, UNNAMED } from "../platforms/lark/tabs.ts";
 import { sessionAddress } from "./address.ts";
-import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
+import { asksFirst, History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
+import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
+import { runIn, showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 
 /** A session that runs, and what it runs in. */
-export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
+export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; /** The pane of Orca. */ orca?: string; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
 export type Where = { how: "shown" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
 /** `gone`: no such session. `moved`: its directory is gone. `args`: started with an option not known here.
  * `unsure`: cannot tell whether it runs. `blocked`: Rex does not let itself be controlled. */
@@ -30,6 +32,8 @@ export interface Deps {
   start: (pid: number) => Promise<Start | null>;
   kill: (pid: number) => void; sleep: (ms: number) => Promise<void>;
   has: (program: "rex" | "tmux") => boolean; mac: boolean;
+  /** Orca's command line, where it is installed. */
+  orca?: () => string | undefined;
   /** On Windows, which has neither ps nor lsof. */
   windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null };
 }
@@ -38,6 +42,7 @@ const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ??
 export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   env, roots: roots(env), now: Date.now, start: (pid) => startOf(pid), kill: (pid) => process.kill(pid, "SIGTERM"), sleep: Bun.sleep, mac: process.platform === "darwin",
   run: (command, ...args) => exec(command === "rex" ? rexPath(env) ?? "rex" : command!, ...args),
+  orca: orcaCli,
   look: (...command) => { try { const p = Bun.spawnSync(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, maxBuffer: 64 << 20 }); return p.signalCode ? null : p.stdout.toString(); } catch { return null; } },
   has: (program) => (program === "rex" ? rexPath(env) : Bun.which(program, { PATH: env.PATH ?? "" })) !== null,
   ...(process.platform === "win32" ? { windows: { processes, tab: openTab, alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } } } } : {}),
@@ -95,7 +100,7 @@ export function running(deps: Deps): Running[] {
   const ps = deps.look("/bin/ps", "eww", "-o", "pid=,ppid=,tty=,command=", "-p", [...new Set(found.map((f) => f.pid))].join(","));
   if (ps === null) throw new Trouble("unsure");
   const by = new Map(ps.split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter((m) => m !== null).map((m) => [Number(m[1]), m]));
-  return found.flatMap((f) => {
+  return found.flatMap((f): Running[] => {
     const m = by.get(f.pid);
     const put = puts.get(f.pid);
     // The note of one that crashed; its number may belong to another program by now.
@@ -103,10 +108,13 @@ export function running(deps: Deps): Running[] {
     if (put?.id === f.id) return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: false, waits: false, background: false, ppid: Number(m[2]), tty: m[3]!, block: put.block, host: "", put }];
     // The environment comes after the arguments, and those can hold anything.
     const env = (name: string) => [...m[4]!.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
-    const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("TERM_PROGRAM");
+    const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("__CFBundleIdentifier") === "com.cmuxterm.app" ? "cmux" : env("TERM_PROGRAM"); // cmux says it is Ghostty
+    // What Orca passes on also reaches a terminal of another app that was opened from there.
+    const orca = term === "Orca" && !tmux && block === undefined && f.app === undefined && !m[3]!.startsWith("?") ? orcaPane(env("ORCA_PANE_KEY")) : undefined;
     return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, ppid: Number(m[2]), tty: m[3]!.startsWith("?") ? "" : m[3]!,
       // Rex's mark is passed on to a tmux server started in it.
       ...(tmux && pane ? { tmux: { socket: tmux.split(",")[0]!, pane } } : block !== undefined && /^block:[0-9a-f-]{36}$/.test(block) && f.app === undefined && !m[3]!.startsWith("?") ? { block } : {}),
+      ...(orca ? { orca } : {}),
       host: f.app ?? (tmux && pane ? "tmux" : m[3]!.startsWith("?") ? (f.agent === "codex" ? "Codex" : "") : (term && (APPS[term] ?? term)) || "") }];
   });
 }
@@ -126,6 +134,9 @@ export interface Shown extends Past { state: "working" | "idle" | "closed"; /** 
 export class Sessions {
   readonly history: History;
   private seen = new Map<string, number>();
+  private looked = -Infinity;
+  private began = -Infinity;
+  private within = new Map<string, number>();
   private named = { at: 0, done: Promise.resolve() };
   constructor(private deps: Deps = systemDeps()) { this.history = new History(deps.roots); }
 
@@ -136,16 +147,25 @@ export class Sessions {
   }
   /** Brings the list up to date. A lot of reading is left to a process of its own. */
   refresh(): void {
-    if (this.reading()) return;
-    if (this.history.unseen() <= 50 && this.history.pending() < 64 << 20) { this.history.glance(); return this.history.read(); }
+    // While somebody types, every letter asks: a look at all transcripts is good for a moment.
+    const now = this.deps.now(), since = now - this.looked;
+    if ((since >= 0 && since < 1_000) || this.reading()) return;
+    const stale = this.history.stale();
+    this.looked = this.deps.now();
+    if (this.history.unseen(stale) <= 50 && this.history.pending(stale) < 64 << 20) return this.history.read(undefined, stale);
+    // It takes a moment until that process says that it reads.
+    if (now - this.began >= 0 && now - this.began < 10_000) return;
+    this.began = now;
     const [command, ...args] = selfCommand();
     spawnDetached(command!, [...args, "sessions", "--index"], { stdio: "ignore", env: this.deps.env }).unref();
   }
   /** Reads everything there is, one process at a time. */
   readAll(): void {
     if (this.reading()) return;
-    writeFileSync(this.lock, String(process.pid), { mode: 0o600 });
-    try { this.history.glance(); this.history.read(); } finally { rmSync(this.lock, { force: true }); }
+    // Of two that start together one goes on.
+    rmSync(this.lock, { force: true });
+    try { writeFileSync(this.lock, String(process.pid), { mode: 0o600, flag: "wx" }); } catch (error) { if ((error as { code?: string }).code === "EEXIST") return; throw error; }
+    try { const stale = this.history.stale(); this.history.glance("", stale); this.history.read(undefined, stale); } finally { rmSync(this.lock, { force: true }); }
   }
 
   /** What Rex calls the tabs of the sessions that run. The name of a tab with several of them says nothing about one. */
@@ -171,20 +191,23 @@ export class Sessions {
   /** Looks at what Rex calls the tabs now, so that sessions go by the names the user sees. */
   async tabs(): Promise<void> { let live: Running[]; try { live = running(this.deps); } catch { return; } await this.names(live); }
 
-  async list(query = "", all = false): Promise<{ items: Shown[]; hidden: number; reading: boolean }> {
+  /** `most`: only so many come with all that is known of them; `more` counts the others. */
+  async list(query = "", all = false, most = Infinity): Promise<{ items: Shown[]; hidden: number; more: number; reading: boolean; /** Some transcripts could not be looked at: what is shown of them may be old. */ old: boolean }> {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
-    // How one was started can only be seen while it runs.
+    // How one was started, and in which program, can only be seen while it runs.
+    for (const l of live) if (TERMINALS.includes(l.host) && !l.block && this.within.get(l.id) !== l.pid) { this.within.set(l.id, l.pid); this.history.ran(l.id, l.host); }
     for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
     const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
-    const items = this.history.list(query).map((p): Shown => {
-      const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
-      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !existsSync(p.dir) };
-    });
+    const found = this.history.list(query);
     // Asked for by name it is shown, whatever it is.
-    const shown = all || query.trim() !== "" ? items : items.filter((p) => p.worth || p.pinned || p.state !== "closed" || p.chat !== "");
-    return { items: shown, hidden: items.length - shown.length, reading: this.reading() };
+    const wanted = all || query.trim() !== "" ? found : found.filter((p) => p.worth || p.pinned || by.has(p.id) || chats.has(addressOf(p)));
+    const items = wanted.slice(0, most).map((p): Shown => {
+      const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
+      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !asksFirst(p.dir) && !existsSync(p.dir) };
+    });
+    return { items, hidden: found.length - wanted.length, more: wanted.length - items.length, reading: this.reading(), old: this.history.unreadable };
   }
 
   private stopped(l: Running): { text: string; at: number } | undefined { return l.agent === "claude" && !l.busy && !l.put ? this.history.blocked(l.id, this.deps.now()) : undefined; }
@@ -238,8 +261,12 @@ export class Sessions {
       const env = client ? this.deps.look("/bin/ps", "eww", "-o", "command=", "-p", client) ?? "" : "", block = /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(env)?.[1];
       if (block) return this.show(block);
     }
+    const cli = this.deps.mac && l.orca ? this.deps.orca?.() : undefined;
+    if (cli && (await showInOrca(l.orca!, cli, this.deps.run))) { await this.deps.run("/usr/bin/open", "-a", "Orca"); return { how: "shown" }; }
+    const found = this.deps.mac && (await showByTty(l.host, l.tty, this.deps.run));
     const names: Record<string, string> = { "VS Code": "Visual Studio Code" };
     if (this.deps.mac && l.host !== "" && l.host !== "tmux") await this.deps.run("/usr/bin/open", "-a", names[l.host] ?? l.host);
+    if (found) return { how: "shown" };
     return { how: "elsewhere", app: l.host, tty: l.tty };
   }
 
@@ -290,8 +317,17 @@ export class Sessions {
     return where;
   }
 
-  /** Without Rex: a new window of a tmux someone looks at, else of the Mac's own terminal. */
+  /** Without Rex: the program it ran in before, else a new window of a tmux someone looks at, else the program used last, else the Mac's own terminal. */
   private async terminal(p: Pick<Past, "id" | "title">, command: string[], dir: string, made: (where: string) => void): Promise<void> {
+    const script = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".command");
+    const inside = async (app: string | undefined): Promise<boolean> => {
+      if (!this.deps.mac || app === undefined) return false;
+      writeFileSync(script, "#!/bin/zsh -il\nrm -f -- " + quote(script) + "\ncd " + quote(dir) + " && exec " + command.map(quote).join(" ") + "\n", { mode: 0o700 });
+      if (!(await runIn(app, script, this.deps.run))) return false; // it is not here any more
+      made(app);
+      return true;
+    };
+    if (await inside(this.history.terminal(p.id))) return;
     if (this.deps.has("tmux") && (await this.deps.run("tmux", "list-clients", "-F", "#{client_pid}"))?.trim()) {
       if ((await this.deps.run("tmux", "new-window", "-c", dir, "-n", p.title, "--", ...command)) !== null) return made("tmux");
     }
@@ -301,10 +337,7 @@ export class Sessions {
       if (where !== null) made(where);
       return;
     }
-    if (!this.deps.mac) return;
-    const script = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".command");
-    writeFileSync(script, "#!/bin/zsh -il\nrm -f -- " + quote(script) + "\ncd " + quote(dir) + " && exec " + command.map(quote).join(" ") + "\n", { mode: 0o700 });
-    if ((await this.deps.run("/usr/bin/open", "-a", "Terminal", script)) !== null) made("Terminal");
+    if (!(await inside(this.history.terminal()))) await inside("Terminal");
   }
 
   /** Why closing needs the user's yes, or undefined. */
@@ -331,22 +364,22 @@ export class Sessions {
 }
 
 const en = {
-  none: "Nothing found.", hidden: (n: number) => n + " more are hidden: run by scripts, or hardly used. Search for them, or add --all.", older: (n: number) => "  … " + n + " older ones: add --all", state: { working: "working", idle: "open", closed: "", listening: "listening" }, waits: "waits for you", denied: (x: string) => "Claude Code did not let it: " + x, background: "a command of it still runs", reading: "Reading the sessions on this Mac for the first time. This takes about a minute.",
+  none: "Nothing found.", old: "Some transcripts cannot be read right now. What is listed of them may be out of date.", hidden: (n: number) => n + " more are hidden: run by scripts, or hardly used. Search for them, or add --all.", older: (n: number) => "  … " + n + " older ones: add --all", state: { working: "working", idle: "open", closed: "", listening: "listening" }, waits: "waits for you", denied: (x: string) => "Claude Code did not let it: " + x, background: "a command of it still runs", reading: "Reading the sessions on this Mac for the first time. This takes about a minute.",
     shown: "Switched to its tab.", resumed: "Opened again, as the same conversation.", plain: " Its options were not known, so it has the usual ones.", elsewhere: (app: string, tty: string) => "It is already open in " + (app || "another program") + (tty ? " (" + tty + ")" : "") + ". It was not opened a second time.",
     gone: "No such session. Find it with: shikigami sessions <words>", moved: (d: string) => "Its directory is gone: " + (d || "unknown") + ". A session can only be opened where it was started.", args: "It was started with an option this version does not know. To open it with the usual options add --plain.",
     unsure: "Cannot tell whether it is open already, so it was not opened.", blocked: "It is open, but Rex does not let itself be switched. Turn on Remote Control in Rex: Settings > General > Client Info.", failed: "That did not work", pinned: "pinned", follows: (c: string) => (/^oc_/.test(c) ? "follows a chat" : "follows " + c), tabGone: "the tab is gone",
 };
 const TEXT: Record<Locale, typeof en> = {
   en,
-  zh: { none: "没有找到。", hidden: (n: number) => "还有 " + n + " 个没列出：脚本跑的，或者几乎没内容。搜得到，加 --all 也能看。", older: (n: number) => "  … 更早的 " + n + " 个，加 --all 看", state: { working: "正在干活", idle: "开着", closed: "", listening: "监听中" }, waits: "在等你", denied: (x: string) => "被 Claude Code 拦下：" + x, background: "还有命令在后台跑", reading: "第一次读这台 Mac 上的会话记录，大约一分钟。",
+  zh: { none: "没有找到。", old: "有些会话记录现在读不了，列出来的可能不是最新的。", hidden: (n: number) => "还有 " + n + " 个没列出：脚本跑的，或者几乎没内容。搜得到，加 --all 也能看。", older: (n: number) => "  … 更早的 " + n + " 个，加 --all 看", state: { working: "正在干活", idle: "开着", closed: "", listening: "监听中" }, waits: "在等你", denied: (x: string) => "被 Claude Code 拦下：" + x, background: "还有命令在后台跑", reading: "第一次读这台 Mac 上的会话记录，大约一分钟。",
     shown: "已经跳到它的标签。", resumed: "已经打开，接着原来的对话。", plain: "启动参数没有记录，用的是默认参数。", elsewhere: (app: string, tty: string) => "它已经开在" + (app ? " " + app + " 里" : "别的程序里") + (tty ? "（" + tty + "）" : "") + "，没有再开第二个。",
     gone: "没有这个会话。先查：shikigami sessions <词>", moved: (d: string) => "它的目录已经不在了：" + (d || "未知") + "。会话只能在原来的目录里打开。", args: "它启动时带了这个版本不认识的参数。要用默认参数打开，加 --plain。",
     unsure: "判断不了它是不是已经开着，所以没有打开。", blocked: "它开着，但 Rex 不让切换。请在 Rex 的 Settings > General > Client Info 打开 Remote Control。", failed: "没有成功", pinned: "置顶", follows: (c: string) => (/^oc_/.test(c) ? "跟进一个聊天" : "跟进「" + c + "」"), tabGone: "标签已经不在了" },
-  ja: { none: "見つかりません。", hidden: (n: number) => "ほかに " + n + " 件を表示していません（スクリプトが実行したもの、ほとんど使っていないもの）。検索するか --all を付けてください。", older: (n: number) => "  … 以前のもの " + n + " 件: --all を付けてください", state: { working: "作業中", idle: "開いています", closed: "", listening: "メッセージ待ち" }, waits: "あなたの返答待ち", denied: (x: string) => "Claude Code に止められました: " + x, background: "コマンドが実行中", reading: "この Mac のセッションを初めて読み込んでいます。1 分ほどかかります。",
+  ja: { none: "見つかりません。", old: "今は読めない会話の記録があります。その分は最新でない可能性があります。", hidden: (n: number) => "ほかに " + n + " 件を表示していません（スクリプトが実行したもの、ほとんど使っていないもの）。検索するか --all を付けてください。", older: (n: number) => "  … 以前のもの " + n + " 件: --all を付けてください", state: { working: "作業中", idle: "開いています", closed: "", listening: "メッセージ待ち" }, waits: "あなたの返答待ち", denied: (x: string) => "Claude Code に止められました: " + x, background: "コマンドが実行中", reading: "この Mac のセッションを初めて読み込んでいます。1 分ほどかかります。",
     shown: "そのタブに切り替えました。", resumed: "同じ会話の続きとして開きました。", plain: " 起動オプションの記録がないため、標準のオプションを使いました。", elsewhere: (app: string, tty: string) => "すでに" + (app ? " " + app : "別のプログラム") + (tty ? "（" + tty + "）" : "") + " で開いています。二重には開いていません。",
     gone: "そのセッションはありません。検索: shikigami sessions <語句>", moved: (d: string) => "ディレクトリがなくなっています: " + (d || "不明") + "。セッションは開始した場所でしか開けません。", args: "このバージョンが知らないオプションで起動されていました。標準のオプションで開くには --plain を付けてください。",
     unsure: "すでに開いているか確認できないため、開いていません。", blocked: "開いていますが、Rex が外部からの切り替えを許可していません。Rex の Settings > General > Client Info で Remote Control をオンにしてください。", failed: "うまくいきませんでした", pinned: "固定", follows: (c: string) => (/^oc_/.test(c) ? "チャットを担当中" : "「" + c + "」を担当中"), tabGone: "タブがなくなっています" },
-  es: { none: "No se encontró nada.", hidden: (n: number) => "Hay " + n + " más sin mostrar: las ejecutó un script o apenas se usaron. Búscalas o añade --all.", older: (n: number) => "  … " + n + " más antiguas: añade --all", state: { working: "trabajando", idle: "abierta", closed: "", listening: "a la escucha" }, waits: "te espera", denied: (x: string) => "Claude Code no se lo permitió: " + x, background: "un comando sigue en marcha", reading: "Leyendo por primera vez las sesiones de este Mac. Tarda alrededor de un minuto.",
+  es: { none: "No se encontró nada.", old: "Ahora mismo no se pueden leer algunos registros. Lo que se muestra de ellos puede no estar al día.", hidden: (n: number) => "Hay " + n + " más sin mostrar: las ejecutó un script o apenas se usaron. Búscalas o añade --all.", older: (n: number) => "  … " + n + " más antiguas: añade --all", state: { working: "trabajando", idle: "abierta", closed: "", listening: "a la escucha" }, waits: "te espera", denied: (x: string) => "Claude Code no se lo permitió: " + x, background: "un comando sigue en marcha", reading: "Leyendo por primera vez las sesiones de este Mac. Tarda alrededor de un minuto.",
     shown: "Se cambió a su pestaña.", resumed: "Abierta de nuevo, con la misma conversación.", plain: " No se conocían sus opciones, así que lleva las habituales.", elsewhere: (app: string, tty: string) => "Ya está abierta en " + (app || "otro programa") + (tty ? " (" + tty + ")" : "") + ". No se abrió otra vez.",
     gone: "No existe esa sesión. Búscala con: shikigami sessions <palabras>", moved: (d: string) => "Su carpeta ya no está: " + (d || "desconocida") + ". Una sesión solo se puede abrir donde empezó.", args: "Se inició con una opción que esta versión no conoce. Para abrirla con las opciones habituales añade --plain.",
     unsure: "No se sabe si ya está abierta, así que no se abrió.", blocked: "Está abierta, pero Rex no deja que lo controlen. Activa Remote Control en Rex: Settings > General > Client Info.", failed: "No funcionó", pinned: "fijada", follows: (c: string) => (/^oc_/.test(c) ? "sigue un chat" : "sigue a " + c), tabGone: "la pestaña ya no está" },
@@ -375,8 +408,9 @@ export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang
   if (!s.reading()) s.history.glance();
   // The words may be anywhere, so a search waits until everything was read.
   if (rest.length > 0) { while (s.reading()) await Bun.sleep(500); s.readAll(); } else s.refresh();
-  const { items, hidden } = await s.list(rest.join(" "), all);
-  if (json) { console.log(JSON.stringify({ items: items.slice(0, all ? undefined : 200).map((p) => ({ ...p, last: new Date(p.last).toISOString() })), hidden })); return 0; }
+  const { items, hidden, old } = await s.list(rest.join(" "), all);
+  if (old) console.error(t.old);
+  if (json) { console.log(JSON.stringify({ items: items.slice(0, all ? undefined : 200).map((p) => ({ ...p, last: new Date(p.last).toISOString() })), hidden, ...(old ? { old } : {}) })); return 0; }
   if (items.length === 0) console.log(t.none);
   const by = new Map<string, Shown[]>(), waits = items.filter((p) => p.waits);
   if (waits.length > 0) by.set(t.waits, waits); // first, whatever the project

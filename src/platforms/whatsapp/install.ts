@@ -1,9 +1,7 @@
 // wacli for people without Homebrew: the package of its own GitHub release, of one version whose checksums are written down here.
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
-import { join } from "node:path";
+import { fetchTool } from "../fetch-tool.ts";
 import { newEnough, ownDir, programName, versionOf, wacliPath } from "./wacli.ts";
 
 export const VERSION = "0.31.0";
@@ -38,25 +36,6 @@ const system = (env: NodeJS.ProcessEnv): InstallDeps => ({
 export async function install(env: NodeJS.ProcessEnv = process.env, deps: InstallDeps = system(env)): Promise<{ bin: string } | { lacks: Lacks }> {
   const no = cannot(deps.platform, deps.arch, deps.darwin);
   if (no) return { lacks: no };
-  const p = PACKAGES[deps.platform + "-" + deps.arch]!, dir = ownDir(env);
-  let body: Uint8Array;
-  try {
-    const r = await deps.fetch("https://github.com/openclaw/wacli/releases/download/v" + VERSION + "/" + p.file, { signal: AbortSignal.timeout(180_000) });
-    if (!r.ok || Number(r.headers.get("content-length") ?? 0) > MOST_BYTES) return { lacks: "download" };
-    body = new Uint8Array(await r.arrayBuffer());
-  } catch { return { lacks: "download" }; }
-  if (createHash("sha256").update(body).digest("hex") !== p.sha256) return { lacks: "checksum" };
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = mkdtempSync(join(dir, "new-"));
-  try {
-    const archive = join(tmp, "package.tar.gz"), out = join(tmp, "out"), bin = join(out, programName(deps.platform));
-    mkdirSync(out);
-    writeFileSync(archive, body, { mode: 0o600 });
-    if (!deps.unpack(archive, out) || !existsSync(bin)) return { lacks: "broken" };
-    chmodSync(bin, 0o755);
-    if (!newEnough(deps.version(bin))) return { lacks: "broken" };
-    const to = join(dir, programName(deps.platform));
-    renameSync(bin, to);
-    return { bin: to };
-  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  const p = PACKAGES[deps.platform + "-" + deps.arch]!;
+  return fetchTool({ url: "https://github.com/openclaw/wacli/releases/download/v" + VERSION + "/" + p.file, sha256: p.sha256, inside: programName(deps.platform), mostBytes: MOST_BYTES, gone: [] }, ownDir(env), deps, (bin) => newEnough(deps.version(bin))) as Promise<{ bin: string } | { lacks: Lacks }>;
 }

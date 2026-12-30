@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +22,7 @@ func TestChooseAI(t *testing.T) {
 	b.alter(func(x *desk.Snapshot) { x.Learning = desk.Learning{} })
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
 	b.settle()
-	b.has("从飞书聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
+	b.has("从聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
 	b.click("Ollama")
 	b.has("qwen3:14b")
 	b.click("开始学习")
@@ -218,11 +217,6 @@ func TestAIShots(t *testing.T) {
 			b.tt = ui.NewTester(b.m.Main, 1080, 2900)
 		}
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }

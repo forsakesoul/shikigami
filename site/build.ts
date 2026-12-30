@@ -12,7 +12,7 @@ const read = (name: string) => Bun.file(`${here}/${name}`).text();
 const [page, css] = await Promise.all(["page.html", "style.css"].map(read));
 
 // The display font holds only the glyphs in use. A new character in a heading needs `sh site/font.sh`.
-const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.dailyH, w.peopleH, w.leaveH, w.sessionH, w.coverH, w.nightH, w.holdH, w.dawnH, w.getH, w.first, w.rexH, w.connectH, w.appH, w.whereH, w.askH, ...[...w.hold, ...w.rex, ...w.connect, ...w.more].map((x) => x[0]), ...w.where.map((x) => x[0]), ...w.device.map((x) => x[0]), ...w.people.map((x) => x[0])].join("");
+const heads = (w: typeof zh) => [w.brand, w.h1, w.askH2, w.dailyH, w.peopleH, w.leaveH, w.sessionH, w.coverH, w.nightH, w.memH, w.frontH, w.mailH, w.lessH, w.getH, w.first, w.rexH, w.connectH, w.appH, w.whereH, w.askH, ...[...w.mem, ...w.less, ...w.rex, ...w.connect, ...w.more].map((x) => x[0]), ...w.where.map((x) => x[0]), ...w.device.map((x) => x[0]), ...w.people.map((x) => x[0])].join("");
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
 // Japanese has its own cut of the font: the same characters look different there.
 const all = [zh, en, ja, es, ko], glyphs = (of: (typeof zh)[]) => [...new Set(ascii + of.map(heads).join(""))].sort().join("");
@@ -47,7 +47,8 @@ await put("style.css", link(css));
 /** The link to the other language is remembered: worker.ts and the page for wrong addresses look at it. */
 const pick = (lang: string) => `document.cookie='lang=${lang};path=/;max-age=31536000;samesite=lax'`;
 const tabs = (names: string[]) => names.map((n, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === 0}">${n}</button>`).join("");
-const rows = (list: string[][]) => list.map(([a, b, c], i) => `<li><b>${a}</b><span>${b}</span><em${i === list.length - 1 ? ' class="you"' : ""}>${c}</em></li>`).join("");
+/** The last one waits for the reader, or as many as said. */
+const rows = (list: string[][], yours = 1) => list.map(([a, b, c], i) => `<li><b>${a}</b><span>${b}</span><em${i >= list.length - yours ? ' class="you"' : ""}>${c}</em></li>`).join("");
 const table = (head: string[], list: string[][]) => `<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${list.map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody>`;
 const pairs = (list: string[][]) => list.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
 const code = (w: typeof zh) => w.lang.slice(0, 2);
@@ -56,7 +57,8 @@ const alternates = (tag: string, page = "") => [...all.map((w) => [w.lang, w.pat
 for (const w of all) {
   const lists: Record<string, string> = {
     whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
-    hold: pairs(w.hold), people: pairs(w.people), rex: pairs(w.rex), connect: pairs(w.connect), more: pairs(w.more), appTabs: tabs(w.appTabs), alternates: alternates("link"),
+    memTabs: tabs(w.memTabs), mem: pairs(w.mem), frontTabs: tabs(w.frontTabs), front: rows(w.front, 3), mailTabs: tabs(w.mailTabs), mail: rows(w.mail, 0), lessRows: rows(w.lessRows), less: pairs(w.less),
+    people: pairs(w.people), rex: pairs(w.rex), connect: pairs(w.connect), more: pairs(w.more), appTabs: tabs(w.appTabs), alternates: alternates("link"),
     langs: all.map((x) => `<a href="${w.root}${x.path}" hreflang="${x.lang}" lang="${x.lang}"${x === w ? ' aria-current="page"' : ""} onclick="${pick(code(x))}" data-count="language">${x.name}</a>`).join(""),
     faq: w.faq.map(([q, a]) => `<details><summary data-count="faq">${q}</summary><p>${a}</p></details>`).join(""),
     latest: latest(w, versions),

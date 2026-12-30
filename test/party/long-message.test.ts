@@ -12,7 +12,7 @@ autoCleanupTempDirs();
 
 const CHAT = "oc_group00001", ME = "ou_leo000001";
 const member = { chat: CHAT, owner: "claude-aaaa0001", joined: 0 } as unknown as PartyMember;
-const msg = (id: string, content: string, over: object = {}) => ({ message_id: id, chat_id: CHAT, content, msg_type: "text", create_time: "2026-12-29 10:00", sender: { id: "ou_karl00001", name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+const msg = (id: string, content: string, over: object = {}) => ({ message_id: id, chat_id: CHAT, content, msg_type: "text", create_time: "2026-12-29 10:00", sender: { id: "ou_owen00001", name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const LONG = "前面是背景。".repeat(400) + "最后这句要照做", command = (id: string) => "shikigami lark party read " + CHAT + " " + id;
 const bytes = (s: string) => Buffer.byteLength(s);
 

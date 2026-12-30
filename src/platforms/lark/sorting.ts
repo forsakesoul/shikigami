@@ -25,7 +25,11 @@ export const mayHave = (rooms: readonly Room[], work: boolean, follower: string,
 export async function sortLark(env: NodeJS.ProcessEnv, x: Unsettled, d: SortDeps): Promise<Judged | undefined> {
   const level = levelOf(env);
   if (level === "off") return undefined;
-  const rooms = await d.rooms();
+  const began = performance.now(), spent = () => performance.now() - began;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const rooms = await Promise.race([d.rooms(), new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), d.waitMs ?? WAIT_MS);
+  })]).finally(() => clearTimeout(timer));
   if (rooms === null) return undefined;
   const me = x.follower.toLowerCase(), all = rooms.some((r) => r.owner.toLowerCase() === me) ? rooms : [...rooms, { owner: x.follower, cwd: "" }], not = new Set(x.not.map((o) => o.toLowerCase()));
   const clean = (t: string) => unmark(t), message = { ...x.message, text: clean(x.message.text) }, before = x.before.map((l) => ({ ...l, text: clean(l.text) }));
@@ -38,7 +42,6 @@ export async function sortLark(env: NodeJS.ProcessEnv, x: Unsettled, d: SortDeps
   if (few.length < 2) return undefined;
   // What they work on decides most of it, so it is read now and only of these, the likeliest first. The message waits for this
   // too, and a transcript that was never looked at can take a second: whoever is left then is known by the folder.
-  const began = performance.now(), spent = () => performance.now() - began;
   const some = few.map((s) => { if (spent() > READ_MS) return s; try { return { ...s, ...worksOn(d.history(), s.owner, d.now) }; } catch { return s; } });
   const got = await sortOut({ message, before, work: d.work, locale: d.locale }, some, new AbortController().signal, { now: d.now, ...(d.ask ? { ask: d.ask } : {}), waitMs: Math.max(0, (d.waitMs ?? WAIT_MS) - spent()) });
   return got && { ...got, auto: (v) => gives(level, v) };

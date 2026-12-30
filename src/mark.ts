@@ -61,11 +61,28 @@ const DENIALS = [
 /** Does it say that no AI is writing? No text that an AI wrote may. */
 export const deniesAi = (text: string): boolean => DENIALS.some((r) => r.test(unmark(text).trim()));
 
+/** How to write, by the setting: as the user themselves, or told apart from them. For drafts and for sessions. */
+const WAYS = {
+  en: ["No AI mark here: what you write is the owner speaking. First person, their voice, going on from what they said last; never \"I will ask them\" or \"once they confirm\". Do not say that you did, saw or promised something unless it is known that the owner did.",
+    "Marked here as sent by an AI, by the program, never by you, so that you and the owner are told apart. Do not claim that the owner did, saw, promised or thinks something unless it is known. In a reply you may say that something is for the owner to decide."],
+  zh: ["这里不带 AI 标记，你写的就是本人说的：用第一人称和本人的口气，接着本人刚说过的往下说，不写「我帮你问下本人」「等本人确认」。没查实本人做过、看过、答应过的，就别说做过、看过、答应过。",
+    "这里带 AI 标记（程序自动加，你别写），对方分得清你和本人：没查实就别说本人做过、看过、答应过、觉得什么。要回的话里，可以说「这个要等本人定」。"],
+} as const;
+export const wayToWrite = (marked: boolean, zh: boolean): string => WAYS[zh ? "zh" : "en"][marked ? 1 : 0];
+
 export const noMark: Record<Locale, string> = {
-  en: "the user wants AI messages marked, and there is no text in this one to put the mark in",
-  zh: "用户要求 AI 发的消息带标记，这条里没有文字可以加标记",
-  ja: "ユーザーは AI の送信に印を付ける設定にしていますが、このメッセージには印を入れる文字がありません",
-  es: "el usuario quiere marcar los mensajes de la IA, y este no tiene texto donde poner la marca",
+  en: "not sent: the user wants AI messages marked here, and there is no text in this one to put the mark in. Put a line of text into the same message, or ask the user to send it",
+  zh: "没有发送：用户要求这里的 AI 消息带标记，这条里没有文字可以加。在同一条里加一句话，或者请用户自己发",
+  ja: "送信していません。ここでは AI の送信に印を付ける設定ですが、このメッセージには印を入れる文字がありません。同じメッセージに一文を入れるか、ユーザーに送ってもらってください",
+  es: "no enviado: aquí el usuario quiere marcar los mensajes de la IA, y este no tiene texto donde poner la marca. Añade una línea de texto al mismo mensaje o pide al usuario que lo envíe",
+};
+
+/** What has no room for words in its message, such as a file in WeChat, goes out all the same. */
+export const wentBare: Record<Locale, string> = {
+  en: "the user wants AI messages marked here, and this kind of message has no room for the mark. It goes out without one. If the chat does not know what it is, add a line of text: that one is marked",
+  zh: "用户要求这里的 AI 消息带标记，这种消息加不了字，照发，不带标记。对方还不知道这是什么的话，另发一句说明，那句会带标记",
+  ja: "ここでは AI の送信に印を付ける設定ですが、この種類のメッセージには文字を入れられないため、印なしで送ります。相手が内容を知らなければ、説明を一文送ってください。そちらには印が付きます",
+  es: "aquí el usuario quiere marcar los mensajes de la IA, pero este tipo de mensaje no admite texto y sale sin marca. Si en el chat no saben qué es, envía una línea que lo explique: esa sí la lleva",
 };
 
 /** The user's setting. People are named by their key on the People page, chats by their id; both only where they differ. */
@@ -137,8 +154,26 @@ export function isMarked(to: Recipient, env: NodeJS.ProcessEnv = process.env): b
   const m = marksOf(env);
   return (to.chat === undefined ? undefined : m.chats[to.chat]) ?? to.label ?? (to.person === undefined ? undefined : m.people[to.person]) ?? (onLeave(m) !== undefined || m.on);
 }
+/** Does somebody, or a chat, of this app have a setting that differs from the general one? Then whom a message goes to has to be known. */
+export function apartIn(app: string, ours: (chat: string) => boolean, env: NodeJS.ProcessEnv = process.env): { people: string[]; any: boolean } {
+  const m = marksOf(env), all = isMarked({}, env), people = Object.entries(m.people).filter(([k, on]) => k.startsWith(app + ":") && on !== all).map(([k]) => k.slice(app.length + 1));
+  return { people, any: people.length > 0 || Object.entries(m.chats).some(([k, on]) => ours(k) && on !== all) };
+}
+/** Said instead of sending when it is not known. */
+export const unsureWho: Record<Locale, (how: string) => string> = {
+  en: (how) => "not sent: some people or chats have their own setting for the AI mark, and it is not clear whom this goes to. Name the chat or the person by id: " + how,
+  zh: (how) => "没有发送：有的人或群单独设了 AI 标记，这次没认出是发给谁。请改用 id：" + how,
+  ja: (how) => "送信していません。AI の印を個別に設定した相手やグループがあり、宛先を確認できませんでした。ID で指定してください: " + how,
+  es: (how) => "no enviado: algunas personas o chats tienen su propio ajuste de la marca de IA y no se sabe a quién va este. Indica el chat o la persona por su id: " + how,
+};
 /** The text as it goes out. A mark that the model wrote itself never does. */
 export const outgoing = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => (isMarked(to, env) ? mark(text, to.approved, leaveFor(to, env)) : unmark(text));
+/** How a message that goes out now begins, where nothing else is set for the chat or the person: "" without a mark. */
+export function opening(l: Locale, env: NodeJS.ProcessEnv = process.env): string {
+  return isMarked({}, env) ? (markedLeave(env) ? leaveText(l) : MARKS[l][0]).trim() : "";
+}
+/** How many people and chats are set to have no mark, whatever holds for the others. */
+export const without = (env: NodeJS.ProcessEnv = process.env): number => { const m = marksOf(env); return [...Object.values(m.people), ...Object.values(m.chats)].filter((x) => !x).length; };
 const leaveFor = (to: Recipient, env: NodeJS.ProcessEnv): { to?: string } | undefined => { const l = onLeave(marksOf(env)); return l && (to.inside === true ? { to: l.to } : {}); };
 
 type Json = Record<string, unknown>;

@@ -125,6 +125,6 @@ export function worksOn(h: { doing(owner: string, now: number, fresh: boolean): 
   const own = !d.stale && (d.from === "summary" || d.from === "status") && d.text !== "";
   const said = own ? undefined : h.statuses(owner).filter((s) => s.text !== "").at(-1), parts = [{ text: d.stale ? "" : d.text, at: d.at }, ...(said ? [said] : [])].filter((x) => x.text !== "").sort((a, b) => b.at - a.at);
   // The status may be in both. "Go on" says nothing where there is something else.
-  const some = parts.filter((x, i) => parts.findIndex((y) => y.text === x.text) === i).filter((x, _, all) => all.length === 1 || [...x.text].length >= 6);
+  const some = parts.filter((x, i) => parts.findIndex((y) => y.text === x.text) === i).filter((x, _, all) => all.length === 1 || !/^(?:go on|continue|继续|接着做)[.!。！]?$/i.test(x.text.trim()));
   return { ...(d.title ? { title: d.title } : {}), ...(some.length ? { doing: some.map((x) => line(x.text, some.length > 1 ? DOING / 2 : DOING)).join("; ") } : {}) };
 }

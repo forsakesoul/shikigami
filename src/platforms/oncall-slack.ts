@@ -12,8 +12,9 @@ import { join } from "node:path";
 import { detectLang, localeOf, type Locale } from "../i18n.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
+import { saysLeave, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Plan, Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
@@ -23,6 +24,7 @@ import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJs
 import { appTokenFile, slackAccount, userTokenFile, type SlackAccount } from "./slack/connect.ts";
 import { listenSlack, type SlackEars } from "./slack/events.ts";
 import type { ChatError, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -290,6 +292,7 @@ export class SlackApi extends TalkApi {
   note(e: Json): void {
     const chat = e.channel as string, log = this.logs.get(chat), kind = text(e.subtype);
     this.notice(chat, e);
+    if (e.channel_type === "im") void this.dms().then((all) => { const im = all.find((x) => x.chat === chat); return im && this.tell(im, e); }).catch(() => {});
     if (e.channel_type === "im" && kind !== "message_deleted" && kind !== "message_changed" && e.user !== this.me) { this.arrived.delete(chat); this.arrived.set(chat, this.now()); if (this.arrived.size > 500) this.arrived.delete(this.arrived.keys().next().value!); }
     if (typeof e.ts === "string" && SLACK_TS_RE.test(e.ts)) { this.told.set(chat, Math.max(this.told.get(chat) ?? 0, tsPosition(e.ts))); if (this.told.size > 2_000) this.told.delete(this.told.keys().next().value!); }
     if (!log) return;
@@ -328,6 +331,14 @@ export class SlackApi extends TalkApi {
       try { const u = (await this.call("users.info", "user=" + id)).user; if (isObject(u)) this.names.set(id, this.person(u)); } catch (e) { if (e instanceof SlackTrouble && e.login) throw e; /* the id will do */ }
     }
   }
+  /** Slack has no calendar to ask, but people set a status, which calendars do for them too. Without one that says so nothing is known. */
+  async taken(user: string, name: string, from: number, to: number): Promise<Block[]> {
+    if (!SLACK_USER_RE.test(user)) throw new Unseen("none");
+    const u = (await this.call("users.info", "user=" + user)).user, p = isObject(u) && isObject(u.profile) ? u.profile : {}, said = text(p.status_text).trim(), now = this.now(), ends = (Number(p.status_expiration) || 0) * 1000;
+    if (saysLeave(said, name)) return [{ at: from, end: Math.min(to, Math.max(ends, from + 86_400_000)), whole: true, leave: true, status: true }];
+    if (ends > now && /meeting|on a call|huddle|\bbusy\b|focus|会议|开会|在忙|勿扰|会議|打ち合わせ|取り込み中|reuni[oó]n|ocupad[oa]/i.test(said)) return [{ at: now, end: ends, status: true }];
+    throw new Unseen("none");
+  }
   private ims?: { at: number; list: Im[] };
   /** The direct chats the user has, the last used first as far as Slack says. */
   private async dms(): Promise<Im[]> {
@@ -336,6 +347,10 @@ export class SlackApi extends TalkApi {
     const ims = rows.flatMap((c) => (typeof c.id === "string" && c.id.startsWith("D") && typeof c.user === "string" && c.user !== this.me && c.user !== "USLACKBOT" && c.is_user_deleted !== true ? [{ chat: c.id, user: c.user, updated: Number(c.updated) || 0 }] : []));
     this.ims = { at: this.now(), list: ims.sort((a, b) => b.updated - a.updated) };
     return this.ims.list;
+  }
+  private async tell(im: Im, m: Json): Promise<void> {
+    if (!["", "file_share", "thread_broadcast"].includes(text(m.subtype))) return;
+    for (const t of await this.target(im)) this.heard(heardIn(t, this.turned([m], t.chat, t.peer), this.owner));
   }
   private async target(im: Im, since = 0): Promise<Target[]> {
     await this.named([im.user]);
@@ -381,6 +396,7 @@ export class SlackApi extends TalkApi {
       this.queue.shift();
       const last = isObject(c) && isObject(c.latest) ? c.latest : {};
       this.compare(im.chat, last);
+      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor) await this.tell(im, last);
       if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, this.floor, im.user);
       if (this.queue.length === 0) this.swept = this.queued;
     }
@@ -391,11 +407,17 @@ export class SlackApi extends TalkApi {
     if (scope === "group") return (await this.channels()).slice(0, 50);
     return (await Promise.all((await this.dms()).slice(0, 30).map((im) => this.target(im)))).flat();
   }
+  private async byName(q: string): Promise<Person[]> { return (await this.people()).filter((p) => p.names.some((n) => n.toLowerCase().includes(q))).slice(0, 8); }
+  override book: Book = "directory";
+  override async whois(query: string): Promise<Folk[]> {
+    const q = query.trim().toLowerCase();
+    return q === "" ? [] : (await this.byName(q)).map((p) => { const by = p.name.toLowerCase().includes(q) ? undefined : p.names.find((n) => n.toLowerCase().includes(q)); return { peer: p.id, name: p.name, ...(by ? { match: by.slice(0, 40) } : {}) }; });
+  }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
     const q = query.trim().toLowerCase();
     if (q === "") return [];
     if (scope === "group") return (await this.channels()).filter((t) => t.name.toLowerCase().includes(q.replace(/^#/, ""))).slice(0, 8);
-    const hits = (await this.people()).filter((p) => p.names.some((n) => n.toLowerCase().includes(q))).slice(0, 8);
+    const hits = await this.byName(q);
     return (await Promise.all(hits.map(async (p) => ({ scope: "person" as const, chat: await this.chatWith(p.id), name: p.name, peer: p.id, since: 0 })))).filter((t) => t.chat !== "");
   }
   async resolve(scope: Target["scope"], name: string): Promise<Target> {

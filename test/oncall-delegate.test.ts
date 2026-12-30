@@ -489,6 +489,7 @@ test("their answer is the asking session's: on-call and the group's session leav
 
   const t: Target = { chat: G, scope: "group", name: "Team", since: 1 }, api = new OncallApi(ME), d = new Desk(api, tempDir("answer-desk-"));
   api.get = async () => ({}); // never the lark-cli of this computer
+  d.agent = (...a: string[]) => ({ id: a[a.indexOf("--run-id") + 1] }); // nor its codex
   const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: { [G]: t }, excluded: [] };
   d.set("plan", plan);
   asking(process.env, G, [KIT], "om_q");

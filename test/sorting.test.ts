@@ -205,6 +205,7 @@ test("what a session works on is the newest it said, not an old line that was ty
   const h = (doing: object, said: { text: string; at: number }[] = []) => ({ doing: () => d(doing), statuses: () => said.map((s) => ({ state: "done", ...s })) });
   expect(worksOn(h({}), "a", at)).toEqual({ title: "Statements", doing: "add the export" });
   expect(worksOn(h({}, [{ text: "fixing the currency column", at: at + 5 }]), "a", at)).toEqual({ title: "Statements", doing: "fixing the currency column; add the export" });
+  expect(worksOn(h({ text: "修账单" }, [{ text: "导出", at: at - 5 }]), "a", at).doing).toContain("导出");
   expect(worksOn(h({ text: "go on" }, [{ text: "fixing the currency column", at: at - 5 }]), "a", at).doing).toBe("fixing the currency column");
   expect(worksOn(h({ text: "fixing it", from: "status", stale: true }, []), "a", at)).toEqual({ title: "Statements" });
   expect(worksOn(h({ text: "fixing it", from: "status" }, [{ text: "not looked for", at }]), "a", at).doing).toBe("fixing it");

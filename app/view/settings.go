@@ -37,6 +37,7 @@ func (m *Model) settings() {
 		m.appSection()
 		m.phoneSection()
 		m.noticeSection()
+		m.permitSection()
 		section(t.TrustSection, func() {
 			ui.Show(func() bool { return at().Free != nil }, func() {
 				setting(t.FreeHand, func() string {
@@ -61,11 +62,12 @@ func (m *Model) settings() {
 		m.delegateSection()
 		section(t.LearnSection, func() {
 			m.aiSetting()
+			m.folderSetting()
 			m.voiceSetting()
 			setting(t.KeepLearning, func() string {
 				l := at().Learning
 				switch {
-				case m.noLark():
+				case m.appless():
 					return t.Apps.LearnOnly
 				case !l.On:
 					return t.LearnOff
@@ -76,7 +78,7 @@ func (m *Model) settings() {
 				}
 				return t.Learned(m.ago(l.Last)())
 			}, func() {
-				ui.Show(func() bool { return !m.noLark() }, func() {
+				ui.Show(func() bool { return !m.appless() }, func() {
 					m.toggle(t.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
 				})
 			})
@@ -90,6 +92,7 @@ func (m *Model) settings() {
 		if m.Updater != nil {
 			m.updateSection()
 		}
+		m.problemSection()
 		m.aboutSection()
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))
@@ -97,32 +100,34 @@ func (m *Model) settings() {
 	})
 }
 
-// markSection is whether what an AI sends says so, with what others see then.
+// markSection is how an AI writes for the user: told apart by a mark, or as the
+// user themselves, each with what others see then.
 func (m *Model) markSection() {
 	t := m.T.Net
-	on := func() bool { x := m.snap.Get().Marks; return x != nil && x.On }
 	section(t.MarkTitle, func() {
-		setting(t.Mark, t.MarkSub, func() {
-			m.options(t.MarkTitle, func() int { return map[bool]int{true: 1}[on()] }, func(i int) {
-				m.note(desk.Action{Do: desk.NoteMark, Tag: "all", Text: []string{"off", "on"}[i]})
-			}, t.MarkOff, t.MarkOn)
-		})
+		type seen struct {
+			on     bool
+			undone int
+		}
+		now := func() seen { x := m.snap.Get().Marks; return seen{x != nil && x.On, m.undone.Get()} }
+		v := ui.NewSignal(ui.Untrack(now).on)
+		ui.Watch(now, func(x, _ seen) { v.Set(x.on) })
+		ui.RadioGroup(func() {
+			for _, way := range []struct {
+				on              bool
+				name, what, egs string
+			}{{true, t.MarkOn, t.MarkOnSub, t.MarkWord + t.MarkOnEg}, {false, t.MarkOff, t.MarkOffSub, t.MarkOffEg}} {
+				ui.Column().Style(s.Padding(12, 16), s.Gap(8)).Children(func() {
+					ui.Radio(v, way.on, way.name).Disabled(m.locked).OnChange(func() {
+						m.note(desk.Action{Do: desk.NoteMark, Tag: "all", Text: map[bool]string{true: "on", false: "off"}[way.on]})
+					})
+					ui.Text(way.what).Style(small)
+					ui.Text(way.egs).Style(normal, s.Padding(8, 12), s.Background(quiet), s.Radius(12), s.AlignSelf(s.Start))
+				})
+			}
+		}).Label(t.MarkTitle)
 		line()
-		ui.Column().Style(s.Padding(12, 16), s.Gap(8)).Children(func() {
-			ui.Text(t.MarkSeen).Style(small)
-			ui.Text(func() string {
-				if on() {
-					return t.MarkWord + t.MarkEg
-				}
-				return t.MarkEg
-			}).Style(normal, s.Padding(8, 12), s.Background(quiet), s.Radius(12), s.AlignSelf(s.Start))
-			ui.Text(func() string {
-				if on() {
-					return t.MarkYes
-				}
-				return t.MarkNone
-			}).Style(small)
-		})
+		ui.Text(t.MarkSub).Style(small, s.Padding(12, 16))
 	})
 }
 

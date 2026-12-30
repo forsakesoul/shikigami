@@ -81,10 +81,10 @@ test("anything but a plain yes releases nothing", async () => {
 
 test("a released note reaches only the chat it was released for; colleagues are those Lark counts as inside", async () => {
   await allow("work/test.md#测试环境", "person", "Lin");
-  expect((await recalled(desk, "oc_karl", "Karl", ASK)).text).toBe("");
+  expect((await recalled(desk, "oc_owen", "Owen", ASK)).text).toBe("");
   await allow("work/test.md#测试环境", "colleagues");
-  external = { oc_karl: false, oc_client: true };
-  expect((await recalled(desk, "oc_karl", "Karl", ASK)).text).toContain("shop-test");
+  external = { oc_owen: false, oc_client: true };
+  expect((await recalled(desk, "oc_owen", "Owen", ASK)).text).toContain("shop-test");
   expect((await recalled(desk, "oc_client", "Client", ASK)).text).toBe("");
   expect((await recalled(desk, "oc_nobody", "?", ASK)).text).toBe(""); // Lark did not answer
 });

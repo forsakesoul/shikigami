@@ -1,6 +1,6 @@
 // Whoever a reply speaks of and nobody said how: a name, never "TA". All names are invented.
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { passesChatCheck, slopHits } from "../src/chat-check.ts";
 import { wakeMessages } from "../src/i18n-wake.ts";
@@ -30,4 +30,12 @@ test.skipIf(process.platform === "win32")("a Chinese reply with TA or both words
   const notes: string[] = [];
   slopHits("等 TA 回来", env, [], { notes, adviceOnly: true });
   expect(notes.join()).toContain("TA");
+});
+
+test("nothing that the user reads in Chinese says TA for somebody", () => {
+  const root = join(import.meta.dir, ".."), may = ["src/chat-check.ts", "src/reply-style.ts", "src/platforms/lark/own-leave.ts"]; // the check itself, what a model is told, and one that another change has in hand
+  const files = ["src/**/*.ts", "app/words/*.go", "docs/*.zh-CN.md", "README.zh-CN.md", "site/words.ts"].flatMap((g) => [...new Bun.Glob(g).scanSync(root)]).map((f) => f.replaceAll("\\", "/")).filter((f) => !may.includes(f));
+  expect(files.length).toBeGreaterThan(100);
+  const near = /(?:\p{Script=Han}|[，。：、（「])\s?T[Aa](?![A-Za-z])|(?<![A-Za-z])T[Aa]\s?(?:\p{Script=Han}|[，。：、（「])/u;
+  expect(files.flatMap((f) => readFileSync(join(root, f), "utf8").split("\n").flatMap((l, i) => (near.test(l) ? [f + ":" + (i + 1)] : [])))).toEqual([]);
 });

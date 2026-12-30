@@ -9,7 +9,7 @@ import { detectLang, type Locale } from "../i18n.ts";
 import { unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { Kept, NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
@@ -21,6 +21,7 @@ import type { Turn } from "./whatsapp/pace.ts";
 import { put, take } from "./whatsapp/send.ts";
 import { account, childEnv, isObject, linkedOnce, parseWacli, storeDir, wacliPath, wacliRunner } from "./whatsapp/wacli.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 const PAGE = 50;
 /** Chats to look through for a name or for something new, the latest first. */
@@ -40,6 +41,7 @@ interface Chat { chat: string; name: string; at: number }
 export class WhatsappApi extends TalkApi {
   protected title = "WhatsApp";
   protected override groups = true;
+  override book: Book = "chats";
   /** The owner is the linked account. */
   constructor(private run: CliRun, /** Who is linked, read on this computer. */ private who: () => CliResult, now?: () => number, private sleep: (ms: number) => Promise<void> = Bun.sleep) { super(now); }
 
@@ -84,6 +86,10 @@ export class WhatsappApi extends TalkApi {
   private async of(scope: Target["scope"], query = ""): Promise<Target[]> { return (await this.chats(query)).map((c) => this.target(c)).filter((t) => t.scope === scope); }
   protected async wroteIn(from: number, _until: number, since: number): Promise<Target[]> {
     return (await this.chats()).filter((c) => c.at >= Math.floor(from / 1000) * 1000).map((c) => this.target(c, since)).filter((t) => t.scope === "person");
+  }
+  /** Everything is on this computer already. The list does not say who wrote last, so each chat with something new is read. */
+  override async glance(from: number): Promise<void> {
+    for (const t of await this.wroteIn(from, this.now(), from)) this.heard(heardIn(t, await this.rows(t.chat, { newest: true, limit: 20 }), this.owner));
   }
   async recent(scope: Target["scope"]): Promise<Target[]> { return (await this.of(scope)).slice(0, 50); }
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {

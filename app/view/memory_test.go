@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -39,6 +38,34 @@ func TestMemory(t *testing.T) {
 	b.settle()
 	if b.m.memo.Peek().Open != "" || b.tt.HasText("八月流水少的 3 笔查清了") {
 		t.Errorf("still there: %q", b.tt.Texts())
+	}
+}
+
+// A date that was agreed there is one of its links and opens the page of dates.
+func TestMemoryDate(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	b.click("八月流水少的 3 笔查清了")
+	b.has(b.m.T.Memory.Dates, b.m.T.Memory.Why["agreed"])
+	b.click(b.m.T.Open + " 交季度总结")
+	if b.m.Page() != pageDates {
+		t.Fatalf("on %s", b.m.Page())
+	}
+}
+
+// Where no daily report is made, the page says so and has the way out.
+func TestMemoryWithoutReports(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	if b.tt.HasText(w.OffAI) || b.tt.HasText(w.OffPaused) {
+		t.Error("a hint for nothing")
+	}
+	b.alter(func(x *desk.Snapshot) { x.Paused = true })
+	b.has(w.OffPaused, b.m.T.ResumeAll)
+	b.alter(func(x *desk.Snapshot) { x.Paused, x.AI = false, &desk.AI{} })
+	b.has(w.OffAI)
+	b.click(w.ChooseAI)
+	if b.m.Page() != pageSettings {
+		t.Fatalf("on %s", b.m.Page())
 	}
 }
 
@@ -102,14 +129,7 @@ func TestMemoryShots(t *testing.T) {
 		b := open(t, demo.Normal, pageMemory)
 		b.speak(tag)
 		shot := func(name string) {
-			f, err := os.Create(filepath.Join(dir, name+"-"+tag+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
+			shoot(t, filepath.Join(dir, name+"-"+tag+".png"), b.tt.Image())
 		}
 		shot("list")
 		b.m.openThing("t1")

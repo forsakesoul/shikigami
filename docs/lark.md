@@ -113,7 +113,7 @@ In a direct chat a small model is asked before the fourth step when more than on
 something you typed and the third step found nobody, or it quotes nothing and another session wrote there within a day.
 
 - It sees the message, up to five lines before it, and of up to eight sessions their name, folder and what they work on now, never
-  a transcript. A message that holds a password or code, or a word for one, is not sent to it.
+  a transcript. A filter skips messages with recognizable signs of secrets. It can miss unlabeled codes and passwords.
 - The session it names is woken, with the reason and the `lark pass` command to give the message back; what comes next goes there too. If it names
   none or cannot tell, the fourth step applies. So it does after 8 seconds; a later answer is one more line to the session that got the message.
 - A private chat, one with somebody you moved out of work, is only for sessions that follow it or wrote there. That holds for the third step as well.
@@ -302,7 +302,7 @@ The tab of a session that follows a [Party group](party.md), or has a [direct ch
 | Mark | Meaning |
 | --- | --- |
 | 🟢 | Follows a group. |
-| 🟡 | Paused. |
+| 🟡 | Stopped: you switched it off, or paused everything. |
 | 🔴 | Cut off: for about three minutes the session has not been running, or Lark has refused to let us read the group. |
 | ⚪ | No longer follows a group, because it was handed over or left. |
 

@@ -13,7 +13,7 @@ import { verdict } from "./verdict.ts";
 type Item = Question & { done?: number; /** So that a second try does not send it twice. */ key?: string };
 export type Asking = { message: string; chat: string; who: string; name: string; at: number; items: Item[]; looked?: number };
 export const askingWords: Record<Locale, { title: (who: string) => string; pick: string; drop: string; best: string; otherwise: string }> = {
-  zh: { title: (w) => "替 " + w + " 决定（选了会从你的飞书回给 TA）", pick: "选这个", drop: "不用管", best: "（对方建议）", otherwise: "不答的话：" },
+  zh: { title: (w) => "替 " + w + " 决定（选了会从你的飞书回给对方）", pick: "选这个", drop: "不用管", best: "（对方建议）", otherwise: "不答的话：" },
   en: { title: (w) => "Decide for " + w + " (your choice goes out from your Lark)", pick: "Pick", drop: "Skip", best: " (advised)", otherwise: "Without an answer: " },
   ja: { title: (w) => w + " さんの代わりに決める（選ぶと、あなたの Lark から返信します）", pick: "これにする", drop: "対応しない", best: "（おすすめ）", otherwise: "返事がない場合: " },
   es: { title: (w) => "Decide por " + w + " (tu elección sale desde tu Lark)", pick: "Elegir", drop: "Omitir", best: " (recomendado)", otherwise: "Sin respuesta: " },
@@ -58,6 +58,8 @@ export async function noteAsking(desk: Desk, chat: { chat: string; name: string 
 
 /** For the app and the tab, the oldest first. The ID names the message and the number in it. */
 export const askingView = (desk: Desk) => list(desk).flatMap((a) => a.items.filter((x) => !x.done).map((x) => ({ id: a.message + "#" + x.n, who: a.who, name: a.name, at: a.at, question: x.question, background: x.background, options: x.options, best: x.best, otherwise: x.otherwise })));
+/** The chats with a question that is still open. */
+export const askingChats = (desk: Desk): Set<string> => new Set(list(desk).filter((a) => a.items.some((x) => !x.done)).map((a) => a.chat));
 /** The user's own answer: an option, or their words. It goes out as a reply to the question. False: it is answered or gone. */
 export async function answerAsking(desk: Desk, id: string, answer: { pick: number } | { said: string }, at = Date.now()): Promise<boolean> {
   const [message = "", n = ""] = id.split("#"), get = () => desk.get<Asking | null>(KEY + message), change = (more: Partial<Item>) => { const a = get(); if (a) save(desk, { ...a, items: a.items.map((x) => (x.n === Number(n) ? { ...x, ...more } : x)) }); };

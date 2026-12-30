@@ -1,6 +1,7 @@
 import { detectLang } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { randomUUID } from "node:crypto";
+import { isAbsolute } from "node:path";
 import { invoke } from "../../invoke.ts";
 import {
   larkCliDirect,
@@ -14,12 +15,15 @@ import {
 import type { Target, Drill } from "./oncall-policy.ts";
 import { larkOut, unmarked } from "./mark.ts";
 import type { Block } from "./free.ts";
+import { heardIn, type Heard } from "../waiting.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
 export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
-  /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]> };
+  /** Reads who wrote since then, for the list of those who wait (../waiting.ts). */ glance?(from: number): Promise<void>;
+  /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]>;
+  /** What was written in a direct chat, or in a group, since then. */ since?(chat: string, from: number, peer?: string): Promise<{ messages: LarkMessage[] }>; inGroup?(chat: string, from: number): Promise<LarkMessage[]> };
 
 /** The app refused the message before it went anywhere: trying again is safe. */
 export class NotSent extends Error {}
@@ -29,9 +33,38 @@ export class Kept extends NotSent {}
 export class Several extends Error {}
 
 export class OncallApi {
+  /** Told of what was read on the way, for the list of those who wait. */
+  heard: (rows: Heard[]) => void = () => {};
+  private hear(messages: LarkMessage[]): void {
+    this.heard(messages.flatMap((m) => {
+      const x = m as LarkMessage & { chat_type?: string; chat_name?: string }, group = x.chat_type === "group";
+      if (!/^oc_\w+$/.test(m.chat_id ?? "") || (!group && x.chat_type !== "p2p")) return [];
+      return heardIn({ chat: m.chat_id!, scope: group ? "group" : "person", name: x.chat_name || (m.sender?.id === this.owner ? "" : m.sender?.name) || "" }, [m], this.owner);
+    }));
+  }
+  /** Three short searches: direct chats, what mentions the user in groups, and what they wrote themselves in groups. */
+  async glance(from: number): Promise<void> {
+    const all: LarkMessage[] = [], end = new Date().toISOString().slice(0, 19) + "Z";
+    // What they wrote in direct chats comes with the first search.
+    await Promise.all([["--chat-type", "p2p"], ["--chat-type", "group", "--is-at-me"], ["--chat-type", "group", "--sender", this.owner]].map(async (which) => { for (let i = 0, token = ""; i < 20; i++) {
+      const r = await this.get("im", "+messages-search", "--start", new Date(from).toISOString().slice(0, 19) + "Z", "--end", end, "--no-reactions", ...which, ...(which.includes("--sender") ? [] : ["--sender-type", "user"]), "--page-size", "50", ...(token ? ["--page-token", token] : []));
+      if (!Array.isArray(r.messages)) throw Error("Invalid search page");
+      all.push(...r.messages);
+      if (!r.has_more || !r.page_token) break;
+      token = r.page_token;
+    } }));
+    this.hear(all);
+  }
   bin = larkCliPath() || (process.platform === "win32" ? "lark-cli.exe" : "lark-cli");
   run = larkCliRunner(this.bin, process.env, 18000);
+  /** Installed since this began: found without a restart. */
+  private look(): void {
+    if (isAbsolute(this.bin)) return;
+    const path = larkCliPath();
+    if (path !== null) { this.bin = path; this.run = larkCliRunner(path, process.env, 18000); }
+  }
   identity(): string {
+    this.look();
     const args = ["auth", "status", "--json"];
     const user = invoke(larkCliDirect(this.bin, args), args).identities
       ?.user;
@@ -135,6 +168,7 @@ export class OncallApi {
         ...(token ? ["--page-token", token] : []),
       );
       if (!Array.isArray(r.messages)) throw Error("Invalid search page");
+      if (!d) this.hear(r.messages);
       for (const m of r.messages) {
         if (
           !/^oc_\w+$/.test(m.chat_id) ||

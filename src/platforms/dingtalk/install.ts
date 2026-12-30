@@ -1,9 +1,8 @@
 // dws for people who do not have it: the package of its own GitHub release, of one version whose checksums are written down
 // here. It is kept in our folder of tools, and the PATH stays as it is.
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
+import { fetchTool } from "../fetch-tool.ts";
 import { childEnv, dwsPath, ownDir } from "./dws.ts";
 
 export const VERSION = "1.0.74";
@@ -32,26 +31,7 @@ export async function program(env: NodeJS.ProcessEnv = process.env, deps: Instal
   return "lacks" in got && has !== null ? { bin: has } : got;
 }
 async function install(dir: string, deps: InstallDeps): Promise<{ bin: string } | { lacks: Lacks }> {
-  const p = PACKAGES[deps.platform + "-" + deps.arch], to = join(dir, "dws");
+  const p = PACKAGES[deps.platform + "-" + deps.arch];
   if (!p) return { lacks: "system" };
-  let body: Uint8Array;
-  try {
-    const r = await deps.fetch("https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli/releases/download/v" + VERSION + "/" + p.file, { signal: AbortSignal.timeout(400_000) });
-    if (r.status === 404 || r.status === 410) return { lacks: "gone" };
-    if (!r.ok || Number(r.headers.get("content-length") ?? 0) > MOST_BYTES) return { lacks: "download" };
-    body = new Uint8Array(await r.arrayBuffer());
-  } catch { return { lacks: "download" }; }
-  if (createHash("sha256").update(body).digest("hex") !== p.sha256) return { lacks: "checksum" };
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = mkdtempSync(join(dir, "new-"));
-  try {
-    const archive = join(tmp, "package.tar.gz"), out = join(tmp, "out"), bin = join(out, "dws");
-    mkdirSync(out);
-    writeFileSync(archive, body, { mode: 0o600 });
-    if (!deps.unpack(archive, out) || !existsSync(bin)) return { lacks: "broken" };
-    chmodSync(bin, 0o755);
-    if (!current(deps.version(bin))) return { lacks: "broken" };
-    renameSync(bin, to);
-    return { bin: to };
-  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  return fetchTool({ url: "https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli/releases/download/v" + VERSION + "/" + p.file, sha256: p.sha256, inside: "dws", mostBytes: MOST_BYTES, gone: [404, 410] }, dir, deps, (bin) => current(deps.version(bin)));
 }

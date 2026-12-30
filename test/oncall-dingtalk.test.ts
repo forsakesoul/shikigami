@@ -16,6 +16,7 @@ import { listenDingtalk } from "../src/platforms/dingtalk/events.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import type { Watch } from "../src/wake.ts";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -278,6 +279,15 @@ test("a group is not covered while the user's own messages cannot be told", asyn
   expect(desk.plan().targets).toEqual({});
 });
 
+test("the directory finds people without looking for a chat with them", async () => {
+  await desk.command("cover Lin");
+  contacts = [...contacts, { userId: "79", openDingTalkId: "openWen001", name: "温以宁" }];
+  calls.length = 0;
+  expect(await desk.whois("温")).toEqual([{ peer: "openWen001", name: "温以宁" }]);
+  expect(calls.some((c) => c.includes("conversation-info"))).toBeFalse();
+  expect(desk.book()).toBe("directory");
+});
+
 test("a name that two people have is not guessed", async () => {
   contacts = [...contacts, { userId: "78", openDingTalkId: "openLin002", name: "Lin" }];
   await expect(desk.command("cover Lin")).rejects.toThrow("exact");
@@ -408,10 +418,10 @@ test("on the trial that an account starts with, the text is shown first; on one 
   expect(followList(desk).halted).toBeTrue();
 });
 
-for (const [what, set] of [["set to show me first", () => setReview(desk, CHAT, true)], ["that the user paused", () => desk.set("hold:" + CHAT, { at: 1 })]] as const) test("in a chat " + what + ", a follow-up is shown before it goes out", async () => {
+test("in a chat set to show me first, a follow-up is shown before it goes out", async () => {
   byDay();
   desk.ready(); desk.setTrial(false);
-  set();
+  setReview(desk, CHAT, true);
   wish();
   await later(601); await later(); await later();
   expect(sends()).toEqual([]);
@@ -538,4 +548,19 @@ test("somebody on leave is noted by name, also under a linked account, and a que
   await later(5);
   expect(noted().due).toBe(new Date(2027, 0, 6, 10, 10).getTime());
   expect(sends()).toEqual([]);
+});
+
+const waiting = () => waitingView([desk], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+const glance = async () => { main.api.glance = async () => {}; setSystemTime(Date.now() + 6 * 60_000); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+
+test("who waits comes with one request for all chats", async () => {
+  desk.ready();
+  add("Is login back?");
+  await glance();
+  expect(waiting()).toEqual([["Lin", "Is login back?"]]);
+  expect(calls.filter((c) => c.includes("list-all"))).toHaveLength(1);
+  expect(of("+chat-messages")).toEqual([]);
+  add("yes", OPEN);
+  await glance();
+  expect(waiting()).toEqual([]);
 });

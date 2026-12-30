@@ -68,7 +68,7 @@ test("sessions leave them alone, the user is told once, and undone stays undone"
   await hear(say("我明天到1月5日休假"), ["明天到1月5日"]);
   await follow(); await follow();
   expect(noted()).toEqual([[LIN, "2026-12-30", "2027-01-05"]]);
-  expect(notices(desk).map((x) => x.text)).toEqual(["林知夏 12月30日 – 1月5日休假，TA 自己在「账务组」里说的。这段时间会话不找 TA。不对就到「日程」页撤销。"]);
+  expect(notices(desk).map((x) => x.text)).toEqual(["林知夏 12月30日 – 1月5日休假，本人在「账务组」里说的。这段时间会话不去打扰。不对就到「日程」页撤销。"]);
   undo(env, plans()[0]!.id, now); await follow();
   expect(noted()).toEqual([]);
   await hear(say("提醒一下，我明天到1月5日休假"), ["明天到1月5日"]); await follow();

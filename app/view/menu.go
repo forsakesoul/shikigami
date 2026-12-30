@@ -149,7 +149,11 @@ func (m *Model) trouble() *trouble {
 	switch x.Fault {
 	case desk.NoFault:
 	case desk.LarkOffline:
-		return &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
+		out := &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
+		if !onPhone {
+			out.lead = desk.Lark
+		}
+		return out
 	default:
 		return &trouble{title: t.FaultTitle, sub: t.FaultBody[x.Fault], fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
 	}

@@ -1,7 +1,7 @@
 // Nothing that is written for the user shows the ids that programs use for chats, people, messages and sessions. Every way
 // out to them comes by here: their chat with themselves, notifications, and what the app shows. A name where one is known.
 import type { Desk } from "./oncall.ts";
-import { localeOf, type Locale } from "../../i18n.ts";
+import { APPS, localeOf, type ChatApp, type Locale } from "../../i18n.ts";
 import { History } from "../../sessions/history.ts";
 import { traitsIn } from "./card.ts";
 import { MARK, readTabs, UNNAMED } from "./tabs.ts";
@@ -18,6 +18,12 @@ const words: Record<Locale, { direct: string; group: string; chat: string; sessi
   es: { direct: "un chat directo", group: "un grupo", chat: "un chat", session: "una sesión", person: "alguien", message: "un mensaje" },
 };
 const real = (name: unknown): string | undefined => { const s = typeof name === "string" ? name.replace(MARK, "").trim() : ""; return s === "" || hasId(s) || UNNAMED.test(s) ? undefined : s; };
+
+/** What stands for the name of a chat that has none here. */
+export function unnamed(app: ChatApp, group: boolean, l: Locale): string {
+  const a = APPS[app][l];
+  return { zh: a + (group ? "群" : "私聊"), en: a + (group ? " group" : " chat"), ja: a + (group ? " のグループ" : " の個人チャット"), es: (group ? "Grupo de " : "Chat de ") + a }[l];
+}
 
 /** What a chat is, and its name where that is known on this Mac. Asks nobody. */
 export function chatOf(desk: Desk, chat: string): { name?: string; direct?: boolean } {

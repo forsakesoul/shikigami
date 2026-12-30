@@ -37,7 +37,7 @@ type State string
 
 const (
 	Covered State = "covered" // new messages are answered
-	Held    State = "held"    // paused; offered for resuming
+	Held    State = "held"    // switched off by the user: no AI gets in
 	Yours   State = "yours"   // the user wrote there; it goes on by itself at Until
 	Stuck   State = "stuck"   // stopped by itself; Reason says why
 	Off     State = "off"     // not covered, also under "everything"
@@ -90,14 +90,14 @@ type Chat struct {
 	// Followed: a session of its own takes part, rather than the service.
 	Followed bool
 	Session  Session
+	// SessionName is the title of that session, else its project.
+	SessionName string
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool
 	Last    time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
-	// Waiting counts the messages in a Held chat that nobody answered.
-	Waiting int
 	// Who is the key of the other person, as in Net.
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
@@ -151,6 +151,14 @@ type Ask struct {
 	Once bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
+}
+
+// PluginRun is what became of a plugin run that the user agreed to. State is
+// starting, accepted (no result yet), completed, failed or unknown.
+type PluginRun struct {
+	ID, Plugin, Title, State string
+	// At is when the result came, or before that when it started.
+	At time.Time
 }
 
 // Rule is what a tag does to messages for the people who have it.
@@ -210,6 +218,9 @@ type History struct {
 	Hidden, More int
 	// Reading: the transcripts are still being read, and there will be more.
 	Reading bool
+	// Old: some transcripts cannot be read right now, and what is shown of them
+	// may be out of date.
+	Old bool
 	// PutAway is nil where the service cannot do it.
 	PutAway *PutAway
 }
@@ -383,6 +394,9 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Folder is set while the folder for sessions of chats is not confirmed yet:
+	// "needed" when the next one would wait for that, else "open".
+	Folder string
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -395,6 +409,7 @@ type Snapshot struct {
 	First string
 
 	Asks     []Ask
+	Runs     []PluginRun // agreed to in the last day; none on a phone
 	Blocked  []Halted
 	Board    []Pending
 	Chats    []Chat
@@ -419,7 +434,10 @@ type Snapshot struct {
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
-	Decide   []Dilemma
+	Decide []Dilemma
+	// Waiting is who waits for an answer, the longest first. It is nil when
+	// shikigami is too old to say.
+	Waiting  []Wait
 	TrustAll bool
 	Trusts   []Trusted
 	Learning Learning
@@ -495,9 +513,10 @@ const (
 	StartTry   Verb = "trial"
 	GoLive     Verb = "live"
 
-	Cover    Verb = "cover"
-	Hold     Verb = "hold"
-	TurnOff  Verb = "off"
+	Cover Verb = "cover"
+	Hold  Verb = "hold"
+	// Admit lets sessions into a Held chat again, without covering it.
+	Admit    Verb = "admit"
 	Leave    Verb = "leave"
 	ReviewOn Verb = "review"
 	Direct   Verb = "direct"
@@ -536,6 +555,13 @@ const (
 	PickFor Verb = "de-pick"
 	SayFor  Verb = "de-say"
 	DropFor Verb = "de-drop"
+	// NoAnswer takes a chat out of those that wait, until they write again.
+	NoAnswer Verb = "wt-drop"
+	// WriteFor has the AI draft an answer there, SendIt sends what the user made
+	// of it after ten seconds, and UndoIt takes it back until then.
+	WriteFor Verb = "wt-write"
+	SendIt   Verb = "wt-send"
+	UndoIt   Verb = "wt-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"
@@ -546,6 +572,10 @@ const (
 	// ReadNow reads what is new at once, or tries again after trouble.
 	ReadNow Verb = "readnow"
 	Forget  Verb = "forget"
+	// LearnAll learns from all of WeChat, ForgetAll takes back what that found.
+	LearnAll  Verb = "all-learn"
+	StopAll   Verb = "all-stop"
+	ForgetAll Verb = "all-forget"
 
 	Open  Verb = "open"  // goes back to a session: its tab, or a new one
 	Close Verb = "close" // ends a session; it can be opened again
@@ -556,6 +586,8 @@ const (
 	PutAwayOff Verb = "pa-off"
 	// WeChatSeen says that the user read what WeChat announced.
 	WeChatSeen Verb = "wx-seen"
+	// ConfirmFolder opens the tab in which Claude Code asks for it.
+	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
@@ -605,6 +637,23 @@ type Page struct {
 	Next  string
 }
 
+// Folk are people an app finds by a name.
+type Folk struct {
+	Items []Found
+	// In is where it looked: "directory" of the company, the user's "contacts" or
+	// only "chats"; "failed" when it gave no answer now, and empty when the app
+	// is not connected.
+	In string
+}
+
+// Found is one of them. Key is as in Net, Team the department and Match the
+// other name they were found by.
+type Found struct {
+	Key, Name, Team, Match string
+	App                    App
+	Never                  bool // there is no chat with them yet
+}
+
 // Service is the on-call service. Its methods may take long and are called off
 // the main thread.
 type Service interface {
@@ -622,10 +671,16 @@ type Service interface {
 	Sessions(ctx context.Context, query string, all bool) (History, error)
 	// Find lists chats that are not covered yet.
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
-	// Daily is the report of a day, empty for the last one.
-	Daily(ctx context.Context, day string) (Daily, error)
+	// Folk finds people by name in one app, also those the user never wrote with.
+	Folk(ctx context.Context, app App, query string) (Folk, error)
+	// Daily is the report of a day.
+	Daily(ctx context.Context, ask DailyAsk) (Daily, error)
 	// Year is the review of a year that a daily report named.
 	Year(ctx context.Context, year int) (Year, error)
+	// Calendars are the days of these people, by their IDs. Without any: of those
+	// the user keeps beside each other, and of the user. keep has it be these from
+	// now on.
+	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)
