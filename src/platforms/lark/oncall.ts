@@ -1891,6 +1891,7 @@ export class Desk {
     if (process.env.OCS_HOME || process.platform === "win32") return null; // a home of its own has no service, and Windows has no poller yet
     this.set("poller-kick", now());
     this.event("", "poller-restarted");
+    if (process.platform === "linux") return this.exec("systemctl", "--user", "restart", "shikigami-lark.service");
     return this.exec("/bin/launchctl", "kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.lark");
   }
   /** Its heart beats, but no round ended for a while, and nothing says why. */

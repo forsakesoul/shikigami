@@ -54,6 +54,17 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 还不支持用 Codex 写稿、有人回复时叫醒会话、会话跟进群、Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示会发到你的飞书。
 
+## Linux
+
+目前是试用版。在 GitHub 的 Linux 机器上用真的 systemd 测过安装、崩溃后重启、更新和卸载，还没在真人的电脑上连续跑过几天。
+
+运行 `shikigami oncall install`。没有飞书也行，之后任意连一个：`shikigami slack connect`、`shikigami telegram connect`，或者装好 dws 用钉钉。微信只能在 Mac 上用。不需要管理员权限。
+
+值班是你自己的一个 systemd 服务，`systemctl --user status shikigami-oncall` 能看到它。退出后几秒内会重新启动，更新后自动换新版本。`shikigami oncall uninstall` 会删掉它。出错记录在 `~/.shikigami/oncall/error.log`。
+- **退出登录后还要它跑**（比如服务器）：运行一次 `loginctl enable-linger`。没开的话，安装时会提醒你。
+- **没有 systemd**（多数容器，还有没打开它的 WSL）：安装会直说。这时在终端里一直开着 `shikigami oncall serve`，比如放在 tmux 里。
+- **没有 App**：开关和答复都用命令，见[只用命令行](#安装)；人不在电脑前，请示发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)。
+
 ## 点表情选范围
 
 在飞书里给自己发 `式神`，等**最新一条菜单消息下方**的表情出齐，再点：

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { LARK_DEFAULT_INTERVAL_S, LARK_OLD_INTERVAL_S } from "./chat.ts";
 import { Desk, home, receiverRunning } from "./oncall.ts";
+import { unitProgram } from "./oncall-systemd.ts";
 import { runsThis, serviceRecord } from "./oncall-task.ts";
 import { brewed, program, sameProgram } from "../../brew.ts";
 import { cmdSkill } from "../../skill.ts";
@@ -108,6 +109,7 @@ export async function refresh(read: Read, ensure: Ensure, receiver: typeof refre
 /** How the service of this program runs the receiver; null when it is not set up, or for another program. */
 function serviceRole(): string | null {
   if (process.platform === "win32") { const r = serviceRecord(home()); return r && runsThis(r) ? "serve" : null; }
+  if (process.platform === "linux") { const bin = unitProgram(); return bin !== null && sameProgram(bin, program()) ? "serve" : null; }
   if (process.platform !== "darwin") return null;
   const plist = join(
     homedir(),
