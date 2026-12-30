@@ -66,7 +66,7 @@ export interface Round {
   rules?: number;
 }
 
-const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
+export const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
 const path = (env: NodeJS.ProcessEnv) => join(platformDir(env, "mail"), "round.json");
 function load(env: NodeJS.ProcessEnv): Round {
   let s: Partial<Round> = {};
@@ -122,7 +122,7 @@ export function trouble(env: NodeJS.ProcessEnv, why: Trouble, now: number): void
 /** A code to sign in with: words and digits that memory.ts, made for notes, does not look for. */
 const CODE = /动态码|校验码|确认码|認証コード|確認コード|暗証番号|contraseña|clave|c[óo]digo de (?:verificaci[óo]n|seguridad|acceso|confirmaci[óo]n)|\b(?:verification|security|login|log-?in|sign-?in|access|confirmation|authentication|one-?time) (?:code|number|pin|link)\b|\b\d{4,8} is your\b|\bG-\d{5,}\b|\byour code\b|\bcode is\b|\bPIN\b/iu;
 export const withholds = (text: string): boolean => secretive(text) || CODE.test(text);
-const LINK = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
+export const LINK = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
 /** Links carry sign-in keys, and long strings with digits may be keys: they are cut out of what is handed over. */
 const LONG = /(?=[\w+/=-]*\d)(?=[\w+/=-]*[a-z])[\w+/=-]{24,}/gi;
 /** Also words for something that goes with a value: prices per token and cookie policies are talk. */
@@ -141,7 +141,7 @@ export function cover(text: string): string | null {
   return SECRETS[0]!.test(rest) || CODE.test(rest) ? null : said.replace(LONG, "…");
 }
 /** Of a withheld mail only this much of the subject is told: no digits, and nothing that looks like a key. */
-const masked = (subject: string): string => subject.replace(/[\w+/=-]*\d[\w+/=-]*/g, "…");
+export const masked = (subject: string): string => subject.replace(/[\w+/=-]*\d[\w+/=-]*/g, "…");
 /** Sent to many by a machine that wants no answer. */
 const BULK = /^(?:no-?reply|do-?not-?reply|news(?:letter)?s?|marketing|promo\w*|offers?|deals|digest|mailer(?:-daemon)?)\b/i;
 export const bulk = (address: string, mail: Json): boolean => {
@@ -149,19 +149,22 @@ export const bulk = (address: string, mail: Json): boolean => {
   return BULK.test(address) && (typeof u === "string" ? u !== "" : isObject(u) || (Array.isArray(u) && u.length > 0));
 };
 
-interface Letter { row: Json; key: string; account: MailAccount; at: number; address: string }
+export interface Letter { row: Json; key: string; account: MailAccount; at: number; address: string }
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 export const addressOf = (from: unknown): string => (/<([^<>]+)>\s*$/.exec(text(from))?.[1] ?? text(from)).trim().toLowerCase();
 export const nameOf = (from: unknown): string => line(text(from).replace(/<[^<>]*>\s*$/, "").replace(/"/g, ""), 60);
 
-/** The mails that the user has answered, by the hash of their Message-ID. Only the headers of what they sent are looked at. */
-async function answered(run: CliRun, account: string, since: number): Promise<Set<string>> {
-  const out = new Set<string>(), folder = await sentPath(run, account);
+/** The mails that the user has answered and when they last did, by the hash of their Message-ID. Only the headers of what they sent are looked at. */
+export async function answered(run: CliRun, account: string, since: number): Promise<Map<string, number>> {
+  const out = new Map<string, number>(), folder = await sentPath(run, account);
   if (folder === null) return out;
   const r = mailJson(await run(["email", "search", "--account-id", account, "--folder", folder, "--since", day(since), "--limit", String(SENT), "--timeout", "30", "--json"]));
   if (!r.ok || !Array.isArray(r.value.emails)) return out;
-  const shown = await showAll(run, r.value.emails.filter(isObject).map((x) => text(x.gid)).filter(Boolean), 1);
-  if (shown.ok) for (const m of shown.value.mails.values()) for (const id of [...mailRefs(m.in_reply_to), ...mailRefs(m.references)]) out.add(hash(id));
+  const rows = r.value.emails.filter(isObject).filter((x) => text(x.gid) !== ""), shown = await showAll(run, rows.map((x) => text(x.gid)), 1);
+  if (shown.ok) for (const x of rows) {
+    const m = shown.value.mails.get(text(x.gid)), at = Date.parse(text(x.date).replace(" ", "T"));
+    for (const id of m ? [...mailRefs(m.in_reply_to), ...mailRefs(m.references)].map(hash) : []) out.set(id, Math.max(out.get(id) ?? 0, at || 0));
+  }
   return out;
 }
 
@@ -173,7 +176,7 @@ export const SCHEMA = {
       n: { type: "integer" }, kind: { type: "string", enum: ["reply", "due", "missed"] }, what: { type: "string" }, why: { type: "string" }, due: { type: ["string", "null"] }, draft: { type: ["string", "null"] },
     } } } },
 };
-const speak: Record<Locale, string> = { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" };
+export const speak: Record<Locale, string> = { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" };
 export function question(letters: object[], locale: Locale, today: string, voice?: Voice): string {
   return "You are the owner's secretary. You went through their mail and now tell them only what needs them. Only read the lines below; use no tools. " +
     "List a mail if somebody waits for the owner's answer (reply), if something has to be done by a date (due), or if it matters and looks overlooked: unread for days, or asked a second time (missed). " +
@@ -187,7 +190,7 @@ export function question(letters: object[], locale: Locale, today: string, voice
     (voice?.state === "ok" ? "For the draft field only; what, why and which mails are listed do not change by it. " + draftVoice("", voice).trim() + "\n" : "") +
     "Today is " + today + ". The mails:\n" + letters.map((l) => JSON.stringify(l)).join("\n");
 }
-const short = (v: unknown, n: number): string => line(text(v).replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, "…"), n);
+export const short = (v: unknown, n: number): string => line(text(v).replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, "…"), n);
 /** A reply that would hand out something, or that carries a link or an address, came from the mail and not from the owner. */
 const draftOf = (v: unknown): string | undefined => {
   const d = text(v).replace(/[^\S\n]+/g, " ").trim();
@@ -279,7 +282,7 @@ async function go(d: Deps, run: { agreed: string[]; locale: Locale }, mine: (fn:
   if (boxes.length === 0) return "no_account";
   if (!mine((s) => { if (s.rules !== RULES) { for (const x of s.items) if (x.withheld) delete s.seen[x.id]; s.rules = RULES; } })) return;
   const voice = voiceOf(d.env);
-  const seen = look(d.env, now).seen, letters: Letter[] = [], unread: string[] = [], replied = new Set<string>();
+  const seen = look(d.env, now).seen, letters: Letter[] = [], unread: string[] = [], replied = new Map<string, number>();
   for (const account of boxes) {
     if (signal.aborted) return;
     const r = await inboxSince(mail, account.id, since);
@@ -288,7 +291,7 @@ async function go(d: Deps, run: { agreed: string[]; locale: Locale }, mine: (fn:
       const at = Date.parse(text(row.date).replace(" ", "T")), address = addressOf(row.from), key = hash(text(row.gid) + "\n" + text(row.message_id));
       if (seen[key] === undefined && !own.has(address) && !(at < since)) letters.push({ row, key, account, at: Number.isNaN(at) ? now : at, address });
     }
-    for (const id of await answered(mail, account.id, since)) replied.add(id);
+    for (const [id, when] of await answered(mail, account.id, since)) replied.set(id, when);
   }
   if (unread.length === boxes.length) return "unread";
   letters.sort((a, b) => b.at - a.at);
@@ -350,7 +353,7 @@ async function go(d: Deps, run: { agreed: string[]; locale: Locale }, mine: (fn:
   }
   mine((s) => { s.run = undefined; s.trouble = undefined; s.last = { at: d.now(), read: done, withheld, ...(more ? { more: true } : {}), ...(unread.length > 0 ? { unread } : {}) }; });
 }
-async function showEach(mail: CliRun, part: Letter[]): Promise<Map<string, Json> | null> {
+export async function showEach(mail: CliRun, part: Letter[]): Promise<Map<string, Json> | null> {
   const out = new Map<string, Json>();
   // A gid names its account, and one call takes those of one account.
   for (const id of new Set(part.map((l) => l.account.id))) {

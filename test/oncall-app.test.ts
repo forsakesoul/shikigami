@@ -648,6 +648,28 @@ test("dates: only for the app on this Mac, only from the signed one, and turning
   expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
 });
 
+test("to-dos: only for the app on this Mac, only from the signed one, and reading mail by itself asks first", async () => {
+  const did: string[] = [];
+  s = new AppSession(desk, { ...deps, todos: { view: () => ({ level: "off" }), act: async (verb, id, words, locale) => {
+    if (verb === "td-level") return { name: "", detail: "me@example.com", do: async () => { did.push(words + " " + locale); return undefined; } };
+    did.push(verb + " " + id);
+    return undefined;
+  } } });
+  expect((s.state() as any).todos).toBeUndefined();
+  expect(await act("td-level", { text: "auto" })).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "ja", people: true });
+  expect((s.state() as any).todos).toEqual({ level: "off" });
+  may = false;
+  expect(await act("td-done", { id: "a" })).toMatchObject({ error: "readonly" });
+  expect(await act("td-open", { id: "a" })).toMatchObject({ error: "readonly" });
+  may = true;
+  const q = (await act("td-level", { text: "auto" })).ask!;
+  expect(did).toEqual([]);
+  await confirm(q.question);
+  await act("td-done", { id: "a" }); await act("td-open", { id: "a" });
+  expect(did).toEqual(["auto ja", "td-done a", "td-open a"]);
+});
+
 test("every step that the app can ask for is known here", async () => {
   const dir = join(import.meta.dir, "../app/desk"), files = readdirSync(dir).filter((f) => f.endsWith(".go"));
   const verbs = files.flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/\bVerb\s*=\s*"([^"]+)"/g)].map((m) => m[1]!)), { can } = (await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true })).ok;

@@ -1,0 +1,71 @@
+// To-dos beside on-call (todos.ts): the service looks for them in new mails, and the app shows them and passes on what the user says.
+import { cpus, loadavg } from "node:os";
+import { asking } from "../confined.ts";
+import { active, change, decide, look, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
+import { persons } from "./lark/people.ts";
+import type { Desk } from "./lark/oncall.ts";
+import type { TodosPage } from "./lark/oncall-app.ts";
+import { accounts, mailCliPath, refuseMail } from "./mail/chat.ts";
+import { reopen } from "./mail/round.ts";
+import { todoRound, type Deps } from "./mail/todos.ts";
+import { cliRunner } from "./run.ts";
+
+const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
+
+/** Runs beside the Lark receiver, which holds the service lock. */
+export async function followTodos(main: Desk, d: Deps = {
+  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: asking(), written: new Map(), busy: () => loadavg()[1]! > cpus().length,
+  people: () => new Set(persons(main.db).flatMap((p) => p.accounts.flatMap((a) => (a.key.startsWith("mail:") ? [a.key.slice(5)] : [])))),
+}): Promise<void> {
+  const over = new AbortController();
+  // A question may take minutes: turned off meanwhile, it ends.
+  void (async () => { while (!main.stopping) await Bun.sleep(1_000); over.abort(); })();
+  while (!main.stopping) {
+    try { await todoRound(d, over.signal); } catch { /* the next look */ }
+    await Bun.sleep(20_000);
+  }
+}
+
+const LEVELS: readonly Level[] = ["auto", "list", "off"], VERBS: Record<string, Verb> = { "td-keep": "keep", "td-done": "done", "td-undone": "undone", "td-drop": "drop" };
+const iso = (at: number) => new Date(at).toISOString();
+/** The app's part of it. Whether the app may press the buttons was checked before. */
+export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now: () => number = Date.now): TodosPage {
+  /** The message the user looks at. It is in this program's memory only. */
+  let open: { id: string; text: string } | undefined;
+  return {
+    view() {
+      try {
+        const s = look(env, now());
+        return {
+          level: active(s) ? s.on!.level : "off", asked: s.on !== undefined, stuck: s.failed !== undefined && s.failed.n > 1, ...(s.looked ? { looked: iso(s.looked) } : {}),
+          items: shown(s, now()).map((t) => ({
+            id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined,
+            ...(t.ended ? { ended: { by: t.ended.by, at: iso(t.ended.at), why: t.ended.why ?? "" } } : {}),
+          })),
+          ...(open ? { open } : {}),
+        };
+      } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
+    },
+    async act(verb, id, words, locale) {
+      if (verb === "td-shut") { open = undefined; return undefined; }
+      const said = VERBS[verb];
+      if (said) return change(env, now(), (s) => decide(s, id, said, now())) ? undefined : "gone";
+      if (verb === "td-open") {
+        const t = look(env, now()).todos.find((x) => x.id === id), cli = mail();
+        if (!t?.place) return "gone";
+        const got = cli === null ? "failed" : await reopen(cli, { ...t.place, at: t.at });
+        if (typeof got === "string") return got;
+        open = { id, text: got.text };
+        return undefined;
+      }
+      const level = LEVELS.find((l) => l === words);
+      if (verb !== "td-level" || !level) return "gone";
+      const run = level === "off" ? null : mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [], on = look(env, now()).on;
+      if (level === "off") { setLevel(env, level, now()); return undefined; }
+      if (boxes.length === 0) return all?.ok ? "gone" : "failed";
+      // Going through the mail once was another yes. Asked the first time, and again once there is a mailbox that the yes was not about.
+      if (on && boxes.every((b) => on.boxes.includes(b.id))) { setLevel(env, level, now()); return undefined; }
+      return { name: "", detail: boxes.map((b) => b.email || b.id).join("\n"), do: async () => { turnOn(env, level, boxes.map((b) => b.id), locale, now()); return undefined; } };
+    },
+  };
+}

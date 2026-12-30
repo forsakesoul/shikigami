@@ -384,7 +384,7 @@ export function findings(reply: string): Found[] | null {
 const titleOf = (s: string): string => { const t = line(s.replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, "…"), 60); return secretive(t) || /\d{6,}/.test(t) ? "" : t; };
 
 /** Takes a finding in, as far as it holds: `said` is the line it names and `known` what the model was told of. */
-export function take(s: Dates, f: Found, said: Said, known: string[], now: number, days?: Days): void {
+export function take(s: Dates, f: Found, said: Said, known: string[], now: number, days?: Days, mailDays = false): void {
   if (f.leave === true) { if (days) onLeave(s, f, said, now, days); return; }
   const quote = f.quote.trim(), title = titleOf(f.title), words = f.when.map((w) => w.trim()).filter(Boolean);
   // Copied, not made up.
@@ -422,6 +422,8 @@ export function take(s: Dates, f: Found, said: Said, known: string[], now: numbe
     return;
   }
   if (title === "" || f.change === "cancelled" || f.change === "settled" || found === undefined || found === "past" || (time && over(time, now))) return;
+  // What has only a day is something to do, and todos.ts has it from the same mail.
+  if (mailDays && said.source === "mail" && time && "day" in time) return;
   // The model did not see that it is there already.
   if (time && s.plans.some((p) => p.title === title && (same(p.time, time) || same(p.ask?.time, time)))) return;
   const why = doubt("open");
@@ -481,7 +483,7 @@ export interface Source {
   /** Everything since then, also what has no date in it: it tells what the rest is about. Null: it could not be read. */
   read(since: number, signal: AbortSignal, boxes: string[]): Promise<Said[] | null>;
 }
-export interface Deps { env: NodeJS.ProcessEnv; now: () => number; ask: Asker; sources: Source[]; /** Without it nobody's leave is noted. */ days?: Days }
+export interface Deps { env: NodeJS.ProcessEnv; now: () => number; ask: Asker; sources: Source[]; /** Without it nobody's leave is noted. */ days?: Days; /** Are to-dos made of mails? */ mailDays?: () => boolean }
 
 /** One look at each channel whose turn it is. */
 export async function lookRound(d: Deps, signal: AbortSignal): Promise<void> {
@@ -528,9 +530,9 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
       mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why: said, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (well?.ok) x.read[source.name]!.failed = failed + 1; });
       return;
     }
-    const ids = known.map((p) => p.id);
+    const ids = known.map((p) => p.id), mailDays = d.mailDays?.() ?? false;
     if (!mine((x) => {
-      for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said) take(x, f, said, ids, d.now(), d.days); }
+      for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said) take(x, f, said, ids, d.now(), d.days, mailDays); }
       for (const m of part) x.seen[key(m)] = start;
       x.trouble = undefined;
     })) return;
