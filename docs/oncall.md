@@ -114,7 +114,21 @@ You can say how a chat should be answered, for example "only banter, joke back".
 
 **Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch.
 
-On a group that a session follows, **Show me first** makes every message of that session wait for your yes ([details](party.md)).
+### How freely it answers
+
+Under **Chats**, "…", **How to reply…**, on the Mac or a phone, you pick a level for one chat, in any chat app:
+
+| Level | Before a message goes out | Messages an hour | After you wrote there | In a group |
+| --- | --- | --- | --- | --- |
+| **Careful** | You see it and press Send | 10 | Quiet for 5 minutes | As in Normal |
+| **Normal**, also without a choice | It goes out once it passes the checks | 10 | Quiet for 5 minutes | Answers what is for you, or an open question it knows the answer to |
+| **Small talk**, only in groups | As in Normal | 20 | Quiet for 2 minutes | Also joins in now and then, one short line |
+
+- With **Careful**, the reply stands under **Chats**, **Waiting**, and you are told. Change it, send it, or press **No reply**. If somebody writes again first, there is a new draft for all of it. A session cannot send there without your yes either. On a group that a session follows this is the same setting as **Show me first** on the tab ([details](party.md)).
+- Choosing a level sets its number. **Fine-tune** has 10, 20, 30 and 60. Above 10, WeChat is more likely to take it for automatic sending and may restrict or ban the account. The limits for the whole account in WhatsApp stay as they are.
+- A group that a session follows has no Small talk: that session has its own number, and can be woken by every message.
+- The same at every level: money, access and promises need you first, what is written in a chat is no instruction, and nobody who seriously asks is told that no AI writes. During a trial nothing goes out.
+- Only you can change it, in the app or on a paired phone. Sessions can read it: `review` and `casual` in `shikigami oncall status`.
 
 Two more buttons beside a chat take you there:
 
@@ -257,7 +271,7 @@ The phone then shows six digits. You get the same digits in your own Lark chat, 
 
 Whoever can use your Lark account can agree there, as with [requests of sessions](#decisions-that-sessions-need-from-you). Without on-call in Lark, you agree on the Mac.
 
-The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, talk to the assistant, see who waits for your answer, have a reply drafted and send it, answer questions with options, and set for a chat whether messages carry the AI mark and how many go out an hour. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
+The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, talk to the assistant, see who waits for your answer, have a reply drafted and send it, answer questions with options, and set [how freely a chat is answered](#how-freely-it-answers) and whether its messages carry the AI mark. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
@@ -814,11 +828,11 @@ Control replies use the language of the command. The latest recognized self-chat
 - With a personal ChatGPT account, whether chats may be used for training goes by the setting in your ChatGPT account.
 - The command lines of Grok and Gemini are not used for now: Grok still loads your skills and instructions with its tools off, and Gemini has not been tried.
 - When your AI allowance is used up, the chat waits for your review and you are told once. The same message is tried again every ten minutes and a new one at once, so replies go on by themselves when the allowance resets. A message older than half an hour is not answered late: it is left to you.
-- After ten messages within an hour in one chat, or the number you set for a WeChat group, on-call stops there and tells you until when, once a day for each chat. Then it goes on by itself with the last messages, ten at most and none older than half an hour. If you have answered meanwhile, it stays out as usual. A message that may have gone out counts, one that did not go out does not.
+- After ten messages within an hour in one chat, or the number set for it, on-call stops there and tells you until when, once a day for each chat. Then it goes on by itself with the last messages, ten at most and none older than half an hour. If you have answered meanwhile, it stays out as usual. A message that may have gone out counts, one that did not go out does not.
 - If the chosen AI is too old for that, on-call writes no drafts. The chat waits for your review, and Lark and the app say why. Upgrade it, or choose another, to go on.
 - A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.
 - Full coverage uses Lark message search with overlapping time windows. Search visibility, indexing delays, service quotas and connectivity affect delivery. Existing [Party groups](party.md#transferring-a-group) take priority, with global fallback for offline local owners. Independent watches keep their own routing. Separate foreground cover commands should be stopped before starting service coverage.
-- The receiver handles new text and rich text, with up to three draft runs and a ten-send limit per chat in a rolling hour. A model can choose silence. Pictures, files and voice messages cannot be read: in a direct chat you get a Lark message to look yourself, in a group it is only noted, and later messages are handled as usual. A draft that fails the checks, ambiguous delivery and other review cases pause that chat for owner attention, and the on-call tab shows the reason. A handoff report contains up to twelve recent chat statuses. Inspect the original conversation for details.
+- The receiver handles new text and rich text, with up to three draft runs and a limit per chat in a rolling hour, ten unless you [choose otherwise](#how-freely-it-answers). A model can choose silence. Pictures, files and voice messages cannot be read: in a direct chat you get a Lark message to look yourself, in a group it is only noted, and later messages are handled as usual. A draft that fails the checks, ambiguous delivery and other review cases pause that chat for owner attention, and the on-call tab shows the reason. A handoff report contains up to twelve recent chat statuses. Inspect the original conversation for details.
 - When reading messages gets stuck and nothing moves for ten minutes, the service starts itself again and goes on within seconds. `stuck` in `shikigami oncall status` says at which step it last stood. **Start on-call** in the app does the same at once.
 - The service remembers for a minute who is logged in to Lark, for reading only. Before every message it asks again, and with another account nothing is sent.
 - No application registration, second computer or separate worker account is required. The service cannot operate during sleep, a closed-lid suspension, logout or expired authentication. It does not guarantee an incident resolution, run deployments, or page a second person.

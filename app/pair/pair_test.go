@@ -362,6 +362,7 @@ func TestSift(t *testing.T) {
 		`{"id":1,"do":"act","act":{"do":"wt-drop","id":"c"}}`:           "on",
 		`{"id":1,"do":"act","act":{"do":"de-pick","id":"q"}}`:           "on",
 		`{"id":1,"do":"act","act":{"do":"limit","id":"c"}}`:             "on",
+		`{"id":1,"do":"act","act":{"do":"level","id":"c"}}`:             "on",
 		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"chats"}}`:      "on",
 		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"all"}}`:        "readonly",
 		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"people"}}`:     "readonly",
@@ -408,7 +409,7 @@ func TestShiftLine(t *testing.T) {
 
 // The words of an answer go along, and with nothing else.
 func TestSiftReply(t *testing.T) {
-	for _, do := range []string{"reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick"} {
+	for _, do := range []string{"level", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick"} {
 		on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `","id":"a4","text":"the blue one"}}`))
 		if !strings.Contains(string(on), "the blue one") {
 			t.Errorf("%s: %s", do, on)

@@ -303,7 +303,8 @@ func (m *Model) chatRow(c desk.Chat) {
 					ui.Text(c.Match).Style(small, oneLine)
 				}
 				m.goneMark(c.Who)
-				ui.Show(func() bool { return now().Review }, func() { pill(t.Review, toneAccent) })
+				ui.Show(func() bool { return now().Review }, func() { pill(t.Tune.Careful, toneAccent) })
+				ui.Show(func() bool { return now().Level == desk.Casual }, func() { pill(t.Tune.Casual, toneAccent) })
 				ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
 				ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
 				ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
@@ -389,7 +390,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	if m.tunes(c) {
 		menu.Item(t.Tune.Item).OnClick(func() { m.tuning.Set(&c) })
 	}
-	if c.Followed {
+	if c.Followed && len(c.Levels) == 0 { // else it is one of them
 		menu.Item(t.Review).Checked(c.Review).OnClick(flip(c.Review, desk.ReviewOn, desk.Direct))
 	}
 	menu.Item(t.KeepOut).Checked(c.State == desk.Held).OnClick(flip(c.State == desk.Held, desk.Hold, desk.Admit))

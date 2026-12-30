@@ -96,7 +96,11 @@ type Chat struct {
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool
-	Last    time.Time
+	// Level is how freely the chat is answered, and Levels what the user can
+	// choose for it, empty where shikigami is too old to know them.
+	Level  Level
+	Levels []Level
+	Last   time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
 	// Who is the key of the other person, as in Net.
@@ -112,6 +116,15 @@ type Chat struct {
 	// Account is whose chat this is, where the user has two accounts in its app.
 	Account string
 }
+
+// Level is how freely a chat is answered.
+type Level string
+
+const (
+	Careful Level = "careful" // the user sees every message before it goes out
+	Normal  Level = "normal"
+	Casual  Level = "casual" // small talk in a group too, and more of it
+)
 
 // Limit is the most messages an hour in a chat.
 type Limit struct {
@@ -624,6 +637,8 @@ const (
 	Direct   Verb = "direct"
 	// ChatLimit sets a chat's Limit to the number in Text; empty: the default.
 	ChatLimit Verb = "limit"
+	// ChatLevel gives a chat the Level in Text, with the Limit that belongs to it.
+	ChatLevel Verb = "level"
 	Reopen    Verb = "reopen"
 
 	Agree Verb = "agree"

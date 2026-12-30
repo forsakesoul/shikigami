@@ -416,7 +416,19 @@ func (d *Service) apply(a desk.Action) error {
 		if c == nil {
 			return errGone
 		}
-		c.Review = a.Do == desk.ReviewOn
+		c.Review, c.Level = a.Do == desk.ReviewOn, desk.Normal
+		if c.Review {
+			c.Level = desk.Careful
+		}
+	case desk.ChatLevel:
+		c, to := d.chat(a.ID), desk.Level(a.Text)
+		if c == nil || !slices.Contains(c.Levels, to) {
+			return errGone
+		}
+		c.Level, c.Review = to, to == desk.Careful
+		if !c.Followed {
+			c.Limit = &desk.Limit{Most: map[bool]int{true: 20, false: 10}[to == desk.Casual]}
+		}
 	case desk.ChatLimit:
 		c := d.chat(a.ID)
 		if c == nil || c.Limit == nil {
