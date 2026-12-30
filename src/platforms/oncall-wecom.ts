@@ -96,7 +96,8 @@ export async function wecomTells(main: Desk, d: Wecom): Promise<void> {
     await tell(main, title + "\n" + body, { id: key(i), tier: "fyi", title, body, open: { page: "wecom" } });
   }
   const t = s.on ? s.trouble : undefined;
-  if (!t || t.failures < TELL_AFTER) { clear(main, STOPPED); return; }
+  // A version that is not out yet is no fault: the page says so.
+  if (!t || t.reason === "old" || t.failures < TELL_AFTER) { clear(main, STOPPED); return; }
   await tell(main, w.stopped + "\n" + w.trouble[t.reason], { id: STOPPED, tier: "fault", title: w.stopped, body: w.trouble[t.reason], open: { page: "wecom" } });
 }
 

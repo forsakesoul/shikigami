@@ -64,7 +64,7 @@ WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat datab
 
 Beta, for the Mac, and off until you turn it on. WeCom can pass on your messages to WeChat with its own WeChat plugin. Shikigami reads them there, reminds you and drafts a reply. **You send it yourself in WeCom.** Shikigami has no way to send there and never operates the WeCom app, since WeCom restricts accounts that are automated. This is a reminder with a draft and not on-call.
 
-You need wechat-use, set up as for [WeChat](#wechat), in a version that reads messages from WeCom. Follow your company's WeChat plugin with that WeChat, then set two switches:
+You need wechat-use, set up as for [WeChat](#wechat), in a version that reads messages from WeCom. If yours cannot yet, the page says so, and there is nothing to do but wait for the next one. Follow your company's WeChat plugin with that WeChat, then set two switches:
 
 1. You: in WeCom's notification settings, turn off "Receive messages only in WeCom".
 2. Your company's admin: in the WeChat plugin settings of the admin console, allow members to receive chat messages in WeChat. With reminders only, there is no text to read.
