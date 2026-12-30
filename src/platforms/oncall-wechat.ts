@@ -25,7 +25,7 @@ import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
-import type { Heard } from "./waiting.ts";
+import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
@@ -40,6 +40,8 @@ import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, t
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
 const OWN = "filehelper";
 const PAGE = 50;
+/** So many chats are read in one look for those who wait. */
+const ASKED = 30;
 /** last_msg_type of links and cards: all that an official account sends. */
 const LINK = 49;
 const TRIES = 3;
@@ -158,16 +160,31 @@ export class WechatApi implements DeskApi {
   switched = false;
   private last = new Map<string, string>();
   /** Recent chats with a person or a group, newest first. */
-  private async sessions(scope: Target["scope"]): Promise<Session[]> {
+  private async sessions(scope: Target["scope"], ask?: (s: Session) => boolean): Promise<Session[]> {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
     const all = rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type, unread: Number(x.unread_count) || 0, text: typeof x.summary === "string" ? x.summary : "" })));
     // This list does not say who wrote last. What is unread is from the other one. Links are all that an official account sends.
-    if (scope === "person") this.heard(all.filter((s) => s.at > 0 && (s.type !== LINK || this.known.get(s.chat) === true)).map((s): Heard => ({ chat: s.chat, scope, name: s.name, mine: false, who: "", text: s.text, type: "text", at: s.at * (s.at < 1e11 ? 1000 : 1), ...(s.unread > 0 ? {} : { unsure: true }) })));
+    if (scope === "person") this.heard(all.filter((s) => s.at > 0 && (s.type !== LINK || this.known.get(s.chat) === true) && !(s.unread === 0 && ask?.(s))).map((s): Heard => ({ chat: s.chat, scope, name: s.name, mine: false, who: "", text: s.text, type: "text", at: s.at * (s.at < 1e11 ? 1000 : 1), ...(s.unread > 0 ? {} : { unsure: true }) })));
     return all.map(({ unread: _u, text: _t, ...s }) => s);
   }
   heard: (rows: Heard[]) => void = () => {};
-  /** Reads who wrote, for the list of those who wait: the list of chats alone, and no chat. */
-  async glance(): Promise<void> { await this.sessions("person"); }
+  /** Chats that were read for the list below, as of their last message. */
+  private asked = new Map<string, number>();
+  /** Reads who wrote, for the list of those who wait. The list of chats is enough for what is unread. Where the user has read
+   * the last message, only the chat itself says whose it is: it is read once for each new last message. */
+  async glance(from: number): Promise<void> {
+    const due: Session[] = [];
+    await this.sessions("person", (s) => {
+      const is = s.at * (s.at < 1e11 ? 1000 : 1) >= from && s.type !== LINK && this.asked.get(s.chat) !== s.at && due.length < ASKED;
+      if (is) due.push(s);
+      return is;
+    });
+    for (const s of due) {
+      const { messages } = await this.read({ ...s, since: 0 });
+      this.heard(heardIn(s, messages, this.owner).map((x) => (x.mine ? x : { ...x, seen: true })));
+      this.asked.set(s.chat, s.at);
+    }
+  }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */

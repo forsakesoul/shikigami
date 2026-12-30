@@ -154,8 +154,8 @@ test("an app that does not answer is left alone as long as one that does", async
   hear(desk, [said("在吗", NOW - MIN)]);
   api.get = async (...a) => { calls.push(a); throw Error("offline"); };
   for (const at of [NOW, NOW + MIN]) { wantWaiting(desk, at); await lookForWaiting(desk, at); }
-  expect([calls.length, open()]).toEqual([1, ["在吗"]]);
+  expect([calls.length, open()]).toEqual([3, ["在吗"]]); // its three searches go out at once
   wantWaiting(desk, NOW + everyMs("lark"));
   await lookForWaiting(desk, NOW + everyMs("lark"));
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(6);
 });
