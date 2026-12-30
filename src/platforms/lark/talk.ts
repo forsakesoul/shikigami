@@ -6,7 +6,7 @@ import { larkTime, type LarkMessage } from "./chat.ts";
 import { friends, type FriendReader } from "./friends.ts";
 import { learning } from "./know.ts";
 import type { Desk } from "./oncall.ts";
-import { APPS, appOf, HOME, type AppName } from "./people.ts";
+import { APPS, appOf, HOME, social, type AppName } from "./people.ts";
 import { readSent, type SentLog } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
 import { messageTime } from "../../wake.ts";
@@ -130,7 +130,7 @@ export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<
         const app = appOf(k), x = w.get(app)?.people[k];
         if (!k.includes(":")) { if (!lark) continue; tells = true; for (const d of t!.people[k]?.p ?? []) p.add(d); for (const d of t!.people[k]?.g ?? []) g.add(d); }
         else if (w.has(app) || app === "wechat") { if (x) { tells = true; for (const d of x.p) p.add(d); if (x.last && x.last >= first) listed.push(x.last); } else if (w.has(app) && !w.get(app)!.part && !k.startsWith(app + ":@")) tells = true; }
-        else if (HOME[app] === "fans" || app === "mail") beyond = tells = true; // they came to the user's own page there
+        else if (app === "mail" || (HOME[app] === "fans" && keys.every((x) => social(appOf(x))))) beyond = tells = true; // they came to the user's own page there
       }
       if (!tells) return undefined; // only known by name there
       const direct = [...p].filter((d) => d >= first).sort(), groups = [...g].filter((d) => d >= first).sort(), days = direct.filter((d) => d > month).length, last = [...direct, ...listed].sort().at(-1), group = groups.at(-1);

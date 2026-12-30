@@ -10,7 +10,7 @@ import { larkTime, type LarkMessage } from "./chat.ts";
 import { clean } from "./duty.ts";
 import { absent, comesUp, type Absent } from "./left.ts";
 import { outside, person } from "./know.ts";
-import { appOf, keyOf, personOf, persons, type AppName } from "./people.ts";
+import { appOf, keyOf, personOf, persons, social, type AppName } from "./people.ts";
 import { tell } from "./notify.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
@@ -38,7 +38,7 @@ export const leaves = (db: Database, now = Date.now()): Leave[] => all(db).filte
 /** By every account the user knows to be theirs: a leave holds for the person, whichever app it was noted in. */
 export function awayAt(db: Database, at = Date.now()): ReadonlyMap<string, Leave> {
   const now = leaves(db, at).filter((l) => l.from <= dayKey(at)), all = now.length > 0 ? persons(db) : [];
-  return new Map([...now.flatMap((l) => (personOf(all, l.who)?.accounts ?? []).map((a) => [a.key, { ...l, who: a.key }] as const)), ...now.map((l) => [l.who, l] as const)]);
+  return new Map([...now.flatMap((l) => (personOf(all, l.who)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => [a.key, { ...l, who: a.key }] as const)), ...now.map((l) => [l.who, l] as const)]);
 }
 /** Those of them whom the text names, by a name that can only mean them. */
 export function namedAway(db: Database, text: string, at = Date.now(), app: AppName = "lark"): Leave[] {
