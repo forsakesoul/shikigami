@@ -397,7 +397,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   // In a chat or to someone the user trusts: checked by the account that wrote the message, and only when it matters.
   const promised = commitmentHits(body).length > 0;
   const toTrusted = promised && !trusted && !approvedReply && (await agreed(run, chat, replyTo, readTrusted(env, me)));
-  const refusals = sendRefusals(body, { ask: parsed.flags.has("ask"), approved: approvedReply || trusted || toTrusted, slop, names: selfNames(me, users, await contactLookup) }, L);
+  const refusals = sendRefusals(body, { ask: parsed.flags.has("ask"), approved: approvedReply || trusted || toTrusted, slop, names: isMarked({ chat }, env) ? [] : selfNames(me, users, await contactLookup) }, L);
   if (!found.ok) refusals.push(L.partyAmbiguous(found.name, found.candidates.map((u) => u.name + " " + u.id).join(", ")));
   if (replyTo !== undefined) {
     const s = readState(env), taker = soon ? undefined : s.handled.find((k) => k.startsWith("answered:" + replyTo + "@"))?.split("@")[1];

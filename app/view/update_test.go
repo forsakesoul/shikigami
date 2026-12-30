@@ -2,7 +2,6 @@ package view
 
 import (
 	"encoding/json"
-	"image/png"
 	"os"
 	"slices"
 	"testing"
@@ -153,7 +152,7 @@ func TestBrew(t *testing.T) {
 		b, f := open(t, demo.Normal, pageHome), &fakeUpdater{}
 		b.speak(tag)
 		b.m.Updater = f
-		b.tt = ui.NewTester(b.m.Main, 1080, 3000)
+		b.tt = ui.NewTester(b.m.Main, 1080, 3400)
 		show := func(u Updates) {
 			b.m.page.Set(pageHome)
 			b.settle()
@@ -245,12 +244,7 @@ func TestUpdateShots(t *testing.T) {
 					b.tt.SetDark(dark)
 					b.settle()
 					b.tt.Advance(time.Second)
-					f, err := os.Create(dir + "/" + name + "-" + what + "-" + tag + map[bool]string{true: "-dark"}[dark] + ".png")
-					if err != nil {
-						t.Fatal(err)
-					}
-					_ = png.Encode(f, b.tt.Image())
-					_ = f.Close()
+					shoot(t, dir+"/"+name+"-"+what+"-"+tag+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 				}
 				draw("home", 1080, 720, b.m.Main)
 				draw("panel", 320, 520, b.m.Panel(func() {}, func() {}))

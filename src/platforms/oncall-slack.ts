@@ -24,6 +24,7 @@ import { SLACK_CHAT, SLACK_CHAT_RE, SLACK_TS_RE, SLACK_USER_RE, slackId, slackJs
 import { appTokenFile, slackAccount, userTokenFile, type SlackAccount } from "./slack/connect.ts";
 import { listenSlack, type SlackEars } from "./slack/events.ts";
 import type { ChatError, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -291,6 +292,7 @@ export class SlackApi extends TalkApi {
   note(e: Json): void {
     const chat = e.channel as string, log = this.logs.get(chat), kind = text(e.subtype);
     this.notice(chat, e);
+    if (e.channel_type === "im") void this.dms().then((all) => { const im = all.find((x) => x.chat === chat); return im && this.tell(im, e); }).catch(() => {});
     if (e.channel_type === "im" && kind !== "message_deleted" && kind !== "message_changed" && e.user !== this.me) { this.arrived.delete(chat); this.arrived.set(chat, this.now()); if (this.arrived.size > 500) this.arrived.delete(this.arrived.keys().next().value!); }
     if (typeof e.ts === "string" && SLACK_TS_RE.test(e.ts)) { this.told.set(chat, Math.max(this.told.get(chat) ?? 0, tsPosition(e.ts))); if (this.told.size > 2_000) this.told.delete(this.told.keys().next().value!); }
     if (!log) return;
@@ -346,6 +348,10 @@ export class SlackApi extends TalkApi {
     this.ims = { at: this.now(), list: ims.sort((a, b) => b.updated - a.updated) };
     return this.ims.list;
   }
+  private async tell(im: Im, m: Json): Promise<void> {
+    if (!["", "file_share", "thread_broadcast"].includes(text(m.subtype))) return;
+    for (const t of await this.target(im)) this.heard(heardIn(t, this.turned([m], t.chat, t.peer), this.owner));
+  }
   private async target(im: Im, since = 0): Promise<Target[]> {
     await this.named([im.user]);
     const p = this.names.get(im.user);
@@ -390,6 +396,7 @@ export class SlackApi extends TalkApi {
       this.queue.shift();
       const last = isObject(c) && isObject(c.latest) ? c.latest : {};
       this.compare(im.chat, last);
+      if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor) await this.tell(im, last);
       if (typeof last.ts === "string" && SLACK_TS_RE.test(last.ts) && Number(last.ts) * 1000 >= this.floor && last.user !== this.me) await add(im.chat, this.floor, im.user);
       if (this.queue.length === 0) this.swept = this.queued;
     }

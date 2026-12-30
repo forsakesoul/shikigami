@@ -28,7 +28,8 @@ test("no detector, old detector or invalid output leaves the wake alone",async()
 test("a work acknowledgment prepares the later draft without sending it", async () => {
   const {afterAcknowledgment} = await import("../src/conversation-brief.ts");
   const dir = tempDir("brief-next-"), bin=join(dir,"brief");
-  writeFileSync(bin, "#!/bin/sh\ncat > \"$0.input\"\n", {mode:0o700});
+  writeFileSync(bin, "#!/bin/sh\n[ $# -gt 0 ] || exit 1\ncat > \"$0.input\"\n", {mode:0o700});
+  Bun.spawnSync([bin]); // the first run of a new program is slow on macOS, and the brief waits only 800 ms
   for(const s of ["可以","这两个我只能查一个","我先查下么？"]) await afterAcknowledgment(s,{OCS_STOP_SLOP:bin});
   expect(await Bun.file(bin+".input").exists()).toBe(false);
   await afterAcknowledgment("行 我先看下有哪些目录",{OCS_STOP_SLOP:bin});

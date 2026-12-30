@@ -58,7 +58,7 @@ shikigami wechat give-back <chat|name>                             # settled: yo
 `dingtalk`, `slack`, `telegram` and `whatsapp` work alike. A session may do this only when you said so to it. Words passed on by another session do not count. Nothing changes until one of these commands runs. It has been tested with made-up data only, not with real accounts.
 
 - On-call stops in that chat. The session is told which messages still wait. A message that on-call has already begun to answer stays with on-call, and the session is told how that ended.
-- A pause, leave, a trial you chose and "show me first" hold for the session too. It cannot promise things you have not agreed to.
+- A chat you switched off, "pause everything", leave, a trial you chose and "show me first" hold for the session too. It cannot promise things you have not agreed to.
 - "Take back everything" also takes back the chats that sessions have, and tells them.
 - When the session is closed, the table above applies. If nobody is left to tell, you are notified.
 - After seven quiet days the chat goes back by itself. The session is told a day before.

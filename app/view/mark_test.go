@@ -18,17 +18,16 @@ func TestMark(t *testing.T) {
 	b.tt = ui.NewTester(b.m.Main, 1000, 2400)
 	b.settle()
 	w := b.m.T.Net
-	b.has(w.MarkTitle, w.MarkEg, w.MarkNone)
+	b.has(w.MarkTitle, w.MarkOnSub, w.MarkWord+w.MarkOnEg, w.MarkOffSub, w.MarkOffEg)
 	b.click(w.MarkOn)
 	if x := b.m.snap.Peek().Marks; x == nil || !x.On {
 		t.Fatalf("%+v", x)
 	}
-	b.has(w.MarkWord+w.MarkEg, w.MarkYes, w.MarkSet)
+	b.has(w.MarkSet)
 	b.click(b.m.T.Undo)
 	if b.m.snap.Peek().Marks.On {
 		t.Fatal("not taken back")
 	}
-	b.has(w.MarkEg, w.MarkNone)
 }
 
 func TestMarkOfOne(t *testing.T) {

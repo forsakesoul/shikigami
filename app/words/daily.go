@@ -2,7 +2,9 @@ package words
 
 import (
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/i18n"
 )
@@ -11,7 +13,7 @@ import (
 type Daily struct {
 	Title, Short                     string
 	Done, Open, Decided, Own, Life   string
-	Matters, People, Sent, Settled   string // under a number
+	NSent, NDone, NMine, NOpen       string // under a number
 	N, Did, SentN, Hour              func(n int) string
 	HourN                            func(h, n int) string
 	Waits, By, Said, SoFar, Since    func(string) string
@@ -23,12 +25,23 @@ type Daily struct {
 	Old, NotKept, NotKeptSub, Failed string
 	Earlier, Later                   string
 	// What sessions did without asking.
-	Steps, Unnamed string
-	StepsN         func(int) string
+	Steps, StepsSub, Unnamed string
+	// By project, person or group: what each is called, what belongs to none,
+	// and those that do not show yet.
+	Work         string
+	Splits, Rest [3]string
+	More         [3]func(int) string
+	Count        func(done, open int) string
+	Replied      func(int) string
+	ShowAll      func(int) string
+	ReportOf     func(name string) string
+	// The report of one of them, and the way to it from elsewhere.
+	OnlyDays, Recent, Before, Next string
+	Mine, Besides, LifeSub         string
 	// What became of it since: when it ended, and what shows it.
-	Finish, NotYet, NoNews, Finished, NotFinished, Closed string
-	EndedOn, Answered, Basis, LastHeard                   func(string) string
-	EndedBy                                               map[string]func(from string) string
+	Finish, NotYet, NoNews, Finished, NotFinished string
+	EndedOn, Answered, Basis, LastHeard           func(string) string
+	EndedBy                                       map[string]func(from string) string
 	// First is the day a week begins with.
 	First time.Weekday
 }
@@ -48,9 +61,14 @@ func WeekdayOf(tag string, t time.Time) string {
 }
 
 var dailyZh = Daily{
-	Steps: "会话自己做的", Unnamed: "没有名字的会话", StepsN: func(n int) string { return fmt.Sprintf("%d 件，点开看怎么撤回", n) },
+	Steps: "会话自己做的", Unnamed: "没有名字的会话", StepsSub: "点开看怎么撤回",
 	Title: "式神日报", Short: "日报", Done: "办完的", Open: "还没完", Decided: "你定的", Own: "你自己的项目", Life: "生活",
-	Matters: "件事", People: "个人", Sent: "条代发", Settled: "件你定的",
+	Work: "做了什么", Splits: [3]string{"项目", "人", "群"}, Rest: [3]string{"其他", "没跟人打交道的", "不在群里的"},
+	More:  [3]func(int) string{func(n int) string { return fmt.Sprintf("还有 %d 个项目", n) }, func(n int) string { return fmt.Sprintf("还有 %d 个人", n) }, func(n int) string { return fmt.Sprintf("还有 %d 个群", n) }},
+	Count: func(done, open int) string { return counted("办完 %d", done, "开着 %d", open) }, Replied: func(n int) string { return fmt.Sprintf("回了 %d 条", n) },
+	ShowAll: func(n int) string { return fmt.Sprintf("显示全部 %d 件", n) }, ReportOf: func(name string) string { return apart(name) + "的日报" },
+	OnlyDays: "日历上有颜色的日子有动静", Recent: "最近做了什么", Before: "前一次", Next: "后一次", Mine: "等你的", Besides: "另外", LifeSub: "只列在这里",
+	NSent: "条替你回的", NDone: "件办完的", NMine: "件等你的", NOpen: "件没完的",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
 	Did:   func(n int) string { return fmt.Sprintf("办了 %d 件事", n) },
 	Waits: func(who string) string { return "等 " + who }, WaitsYou: "等你", Going: "在做",
@@ -65,7 +83,7 @@ var dailyZh = Daily{
 	Since: func(day string) string { return "记录从 " + day + "开始" },
 	About: "数字是从代发、值班和会话记录里数的。内容由 AI 归纳，可能有错，点开能看到出处。", Copy: "复制成文字", Copied: "已复制",
 	Old: "连不上 Mac，这是手机里存着的", NotKept: "这天没存在手机里", NotKeptSub: "连上 Mac 以后就能看", Failed: "日报没读出来", Earlier: "上个月", Later: "下个月", First: time.Monday,
-	Finish: "标成做完", Closed: "后来了结的", NotYet: "其实没完", NoNews: "没有下文", Finished: "标成做完了", NotFinished: "放回没完的里面了",
+	Finish: "标成做完", NotYet: "其实没完", NoNews: "没有下文", Finished: "标成做完了", NotFinished: "放回没完的里面了",
 	EndedOn: func(day string) string { return day + "做完了" }, Answered: func(day string) string { return day + "答复了" },
 	Basis: func(x string) string { return "依据：" + x }, LastHeard: func(day string) string { return day + "以后没有动静" },
 	EndedBy: map[string]func(string) string{"user": fixed("你标的"), "session": func(x string) string { return "会话「" + x + "」说做完了" }, "board": fixed("「手上的事」里已划掉"),
@@ -73,9 +91,14 @@ var dailyZh = Daily{
 }
 
 var dailyEn = Daily{
-	Steps: "Done by sessions on their own", Unnamed: "Session without a name", StepsN: func(n int) string { return several(n, "thing") + ", open to see how to undo" },
+	Steps: "Done by sessions on their own", Unnamed: "Session without a name", StepsSub: "Open to see how to undo",
 	Title: "Daily report", Short: "Daily", Done: "Done", Open: "Still open", Decided: "What you decided", Own: "Your own projects", Life: "Private life",
-	Matters: "matters", People: "people", Sent: "sent for you", Settled: "decided by you",
+	Work: "What was done", Splits: [3]string{"Projects", "People", "Groups"}, Rest: [3]string{"Other", "With nobody in particular", "Not in a group"},
+	More:  [3]func(int) string{func(n int) string { return several(n, "more project") }, func(n int) string { return fmt.Sprintf("%d more", n) }, func(n int) string { return several(n, "more group") }},
+	Count: func(done, open int) string { return counted("%d done", done, "%d open", open) }, Replied: func(n int) string { return fmt.Sprintf("%d sent", n) },
+	ShowAll: func(n int) string { return fmt.Sprintf("Show all %d", n) }, ReportOf: func(name string) string { return "Report on " + name },
+	OnlyDays: "Coloured days in the calendar have something", Recent: "What was done lately", Before: "The time before", Next: "The time after", Mine: "Waiting for you", Besides: "Also", LifeSub: "Listed only here",
+	NSent: "sent for you", NDone: "done", NMine: "waiting for you", NOpen: "still open",
 	N:     func(n int) string { return several(n, "matter") },
 	Did:   func(n int) string { return several(n, "matter") + " seen to" },
 	Waits: func(who string) string { return "Waits for " + who }, WaitsYou: "Waits for you", Going: "Under way",
@@ -90,7 +113,7 @@ var dailyEn = Daily{
 	Since: func(day string) string { return "On record since " + day },
 	About: "The numbers are counted from what was sent, asked and worked on. The rest is an AI's summary and can be wrong; open a line to see where it is from.", Copy: "Copy as text", Copied: "Copied",
 	Old: "The Mac cannot be reached. This is kept on the phone", NotKept: "This day is not on the phone", NotKeptSub: "It shows once the Mac can be reached", Failed: "The report could not be read", Earlier: "Previous month", Later: "Next month", First: time.Sunday,
-	Finish: "Mark as done", Closed: "Settled since", NotYet: "Not done after all", NoNews: "No news since", Finished: "Marked as done", NotFinished: "Open again",
+	Finish: "Mark as done", NotYet: "Not done after all", NoNews: "No news since", Finished: "Marked as done", NotFinished: "Open again",
 	EndedOn: func(day string) string { return "Done " + day }, Answered: func(day string) string { return "Answered " + day },
 	Basis: func(x string) string { return "Shown by: " + x }, LastHeard: func(day string) string { return "Nothing heard since " + day },
 	EndedBy: map[string]func(string) string{"user": fixed("you marked it"), "session": func(x string) string { return "the session " + x + " says it is done" }, "board": fixed("ticked off under In hand"),
@@ -98,9 +121,14 @@ var dailyEn = Daily{
 }
 
 var dailyJa = Daily{
-	Steps: "セッションが自分で行ったこと", Unnamed: "名前のないセッション", StepsN: func(n int) string { return fmt.Sprintf("%d 件、開くと戻し方が見られます", n) },
+	Steps: "セッションが自分で行ったこと", Unnamed: "名前のないセッション", StepsSub: "開くと戻し方が見られます",
 	Title: "式神日報", Short: "日報", Done: "終わったこと", Open: "まだ途中", Decided: "あなたが決めたこと", Own: "自分のプロジェクト", Life: "プライベート",
-	Matters: "用件", People: "相手", Sent: "代わりに送信", Settled: "あなたの判断",
+	Work: "したこと", Splits: [3]string{"プロジェクト", "人", "グループ"}, Rest: [3]string{"その他", "特定の相手なし", "グループ以外"},
+	More:  [3]func(int) string{func(n int) string { return fmt.Sprintf("ほかに %d プロジェクト", n) }, func(n int) string { return fmt.Sprintf("ほかに %d 人", n) }, func(n int) string { return fmt.Sprintf("ほかに %d グループ", n) }},
+	Count: func(done, open int) string { return counted("完了 %d", done, "途中 %d", open) }, Replied: func(n int) string { return fmt.Sprintf("送信 %d", n) },
+	ShowAll: func(n int) string { return fmt.Sprintf("%d 件すべて表示", n) }, ReportOf: func(name string) string { return name + " の日報" },
+	OnlyDays: "カレンダーで色のある日に動きがあります", Recent: "最近の動き", Before: "前の回", Next: "次の回", Mine: "あなた待ち", Besides: "そのほか", LifeSub: "ここだけに表示します",
+	NSent: "代わりに送信", NDone: "完了", NMine: "あなた待ち", NOpen: "まだ途中",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
 	Did:   func(n int) string { return fmt.Sprintf("%d 件を片付けました", n) },
 	Waits: func(who string) string { return who + " の返事待ち" }, WaitsYou: "あなた待ち", Going: "進行中",
@@ -115,7 +143,7 @@ var dailyJa = Daily{
 	Since: func(day string) string { return "記録は " + day + " から" },
 	About: "数字は送信、当番、セッションの記録から数えています。内容は AI のまとめで、誤りがあるかもしれません。開くと出どころが分かります。", Copy: "テキストでコピー", Copied: "コピーしました",
 	Old: "Mac につながりません。スマホに残っている分です", NotKept: "この日はスマホに残っていません", NotKeptSub: "Mac につながると見られます", Failed: "日報を読めませんでした", Earlier: "前の月", Later: "次の月", First: time.Sunday,
-	Finish: "完了にする", Closed: "その後に片付いたこと", NotYet: "まだ終わっていない", NoNews: "その後の動きなし", Finished: "完了にしました", NotFinished: "未完了に戻しました",
+	Finish: "完了にする", NotYet: "まだ終わっていない", NoNews: "その後の動きなし", Finished: "完了にしました", NotFinished: "未完了に戻しました",
 	EndedOn: func(day string) string { return day + " に完了" }, Answered: func(day string) string { return day + " に回答" },
 	Basis: func(x string) string { return "根拠：" + x }, LastHeard: func(day string) string { return day + " 以降、動きがありません" },
 	EndedBy: map[string]func(string) string{"user": fixed("あなたが完了にしました"), "session": func(x string) string { return "セッション「" + x + "」が完了と報告" }, "board": fixed("「進行中の件」で完了済み"),
@@ -123,9 +151,14 @@ var dailyJa = Daily{
 }
 
 var dailyEs = Daily{
-	Steps: "Lo que hicieron las sesiones por su cuenta", Unnamed: "Sesión sin nombre", StepsN: func(n int) string { return several(n, "cosa") + ", ábrelo para ver cómo deshacer" },
+	Steps: "Lo que hicieron las sesiones por su cuenta", Unnamed: "Sesión sin nombre", StepsSub: "Ábrelo para ver cómo deshacer",
 	Title: "Informe diario", Short: "Informe", Done: "Hecho", Open: "Pendiente", Decided: "Lo que decidiste", Own: "Tus proyectos", Life: "Vida privada",
-	Matters: "asuntos", People: "personas", Sent: "enviados por ti", Settled: "decididos por ti",
+	Work: "Qué se hizo", Splits: [3]string{"Proyectos", "Personas", "Grupos"}, Rest: [3]string{"Otros", "Con nadie en particular", "Fuera de grupos"},
+	More:  [3]func(int) string{func(n int) string { return several(n, "proyecto") + " más" }, func(n int) string { return several(n, "persona") + " más" }, func(n int) string { return several(n, "grupo") + " más" }},
+	Count: func(done, open int) string { return counted("hechos: %d", done, "pendientes: %d", open) }, Replied: func(n int) string { return fmt.Sprintf("enviados: %d", n) },
+	ShowAll: func(n int) string { return fmt.Sprintf("Ver los %d", n) }, ReportOf: func(name string) string { return "Informe de " + name },
+	OnlyDays: "Los días con color del calendario tienen algo", Recent: "Qué se hizo últimamente", Before: "La vez anterior", Next: "La vez siguiente", Mine: "Te esperan", Besides: "Además", LifeSub: "Solo aparece aquí",
+	NSent: "enviados por ti", NDone: "hechos", NMine: "te esperan", NOpen: "pendientes",
 	N:     func(n int) string { return several(n, "asunto") },
 	Did:   func(n int) string { return several(n, "asunto") + " en el día" },
 	Waits: func(who string) string { return "Espera a " + who }, WaitsYou: "Te espera", Going: "En marcha",
@@ -140,7 +173,7 @@ var dailyEs = Daily{
 	Since: func(day string) string { return "Hay registro desde el " + day },
 	About: "Los números salen de lo enviado, lo consultado y lo trabajado. El resto lo resume una IA y puede fallar; abre una línea para ver de dónde sale.", Copy: "Copiar como texto", Copied: "Copiado",
 	Old: "No se llega al Mac. Esto es lo guardado en el teléfono", NotKept: "Este día no está en el teléfono", NotKeptSub: "Se verá cuando se llegue al Mac", Failed: "No se pudo leer el informe", Earlier: "Mes anterior", Later: "Mes siguiente", First: time.Monday,
-	Finish: "Marcar como hecho", Closed: "Resuelto después", NotYet: "Aún no está hecho", NoNews: "Sin novedades", Finished: "Marcado como hecho", NotFinished: "Vuelve a estar pendiente",
+	Finish: "Marcar como hecho", NotYet: "Aún no está hecho", NoNews: "Sin novedades", Finished: "Marcado como hecho", NotFinished: "Vuelve a estar pendiente",
 	EndedOn: func(day string) string { return "Hecho el " + day }, Answered: func(day string) string { return "Respondido el " + day },
 	Basis: func(x string) string { return "Según: " + x }, LastHeard: func(day string) string { return "Sin noticias desde el " + day },
 	EndedBy: map[string]func(string) string{"user": fixed("lo marcaste tú"), "session": func(x string) string { return "la sesión " + x + " dice que está hecho" }, "board": fixed("tachado en «Entre manos»"),
@@ -149,6 +182,26 @@ var dailyEs = Daily{
 
 // Clock is the time here in hours and minutes.
 func Clock(t time.Time) string { return clock(t) }
+
+// apart ends a name in Latin letters with a space, before Chinese.
+func apart(name string) string {
+	if r, _ := utf8.DecodeLastRuneInString(name); r < utf8.RuneSelf {
+		return name + " "
+	}
+	return name
+}
+
+// counted leaves out what there is none of.
+func counted(a string, n int, b string, m int) string {
+	var out []string
+	if n > 0 {
+		out = append(out, fmt.Sprintf(a, n))
+	}
+	if m > 0 {
+		out = append(out, fmt.Sprintf(b, m))
+	}
+	return strings.Join(out, " · ")
+}
 
 func several(n int, one string) string {
 	if n == 1 {

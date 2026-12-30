@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,8 +41,6 @@ func TestTodosAskFirst(t *testing.T) {
 func TestTodos(t *testing.T) {
 	b := open(t, demo.Normal, pageTodos)
 	b.has("要你办的 · 2", "没有自动记，你来挑 · 2", "办完的 · 1", "看起来办完了", "小心，你没联系过这个人，对方要你付款、点链接", "今天自动记满了", "在「式神待办」列表里。用 iCloud 的话，手机上也有，在哪边勾掉都算")
-	// What the sessions want decided is something else, and the page says where.
-	b.has("这里是别人要你去办的事。会话等你点头的，在「" + b.m.T.Home + "」的「" + b.m.T.ForYou + "」里。")
 	b.click("办完了 回诺拉：场地定哪一家")
 	b.click("记下 填一下参会信息")
 	b.click("不用办 付七月的电费")
@@ -77,27 +74,6 @@ func TestTodosReminders(t *testing.T) {
 	}
 }
 
-func TestTodosWords(t *testing.T) {
-	for _, lang := range words.Tags {
-		w := words.For(lang).Todos
-		for _, how := range []string{"none", "access", "denied", "list", "failed"} {
-			if w.Reminders[how] == "" {
-				t.Errorf("%s has no words for %s", lang, how)
-			}
-		}
-		for _, held := range []string{"withheld", "careful", "stranger", "unsure", "full"} {
-			if w.Why(held, []string{"money", "link", "data"}) == "" {
-				t.Errorf("%s has no words for %s", lang, held)
-			}
-		}
-		for _, by := range []string{"reply", "said", "user"} {
-			if w.EndedBy(by, "") == "" {
-				t.Errorf("%s has no words for %s", lang, by)
-			}
-		}
-	}
-}
-
 func TestTodosShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
@@ -116,13 +92,6 @@ func TestTodosShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, b.tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }

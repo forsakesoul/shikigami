@@ -54,6 +54,7 @@ type Service struct {
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
+	split     string            // how a report is put together
 	over      map[string]bool   // what the user said of a matter in a report
 	called    map[string]string // and what they call one
 	n         int
@@ -179,7 +180,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	}
 	c := d.s
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
-	c.Contacts = slices.Clone(c.Contacts)
+	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
 	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
 	c.Delegates, c.Suggested = slices.Clone(c.Delegates), slices.Clone(c.Suggested)
 	if c.Mail != nil {
@@ -243,7 +244,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return "", true
 	case desk.HandOver:
 		return find(d.s.Net.Web.Sessions, a.Person), true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.ForgetThing, desk.AccountOn, desk.AccountRemove:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -356,7 +357,7 @@ func (d *Service) apply(a desk.Action) error {
 		if c == nil {
 			return errGone
 		}
-		c.State, c.Reason, c.Until, c.Waiting = st, "", time.Time{}, 0
+		c.State, c.Reason, c.Until = st, "", time.Time{}
 		return nil
 	}
 	switch a.Do {
@@ -383,7 +384,7 @@ func (d *Service) apply(a desk.Action) error {
 		s.Trial = true
 	case desk.GoLive:
 		s.Trial = false
-	case desk.Cover:
+	case desk.Cover, desk.Hold:
 		if d.chat(a.ID) == nil {
 			for _, c := range others(cast[d.lang]) {
 				if c.ID == a.ID {
@@ -392,12 +393,11 @@ func (d *Service) apply(a desk.Action) error {
 				}
 			}
 		}
+		if a.Do == desk.Hold {
+			return state(desk.Held)
+		}
 		return state(desk.Covered)
-	case desk.Hold:
-		return state(desk.Held)
-	case desk.TurnOff:
-		return state(desk.Off)
-	case desk.Leave:
+	case desk.Leave, desk.Admit:
 		n := len(s.Chats)
 		s.Chats = slices.DeleteFunc(s.Chats, func(c desk.Chat) bool { return c.ID == a.ID })
 		if len(s.Chats) == n {
@@ -451,6 +451,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Mail.Items) == n {
 			return errGone
 		}
+	case desk.ConfirmFolder:
+		s.Folder = ""
 	case desk.WeChatSeen:
 		s.WeChatNews = false
 	case desk.Tick:
@@ -530,6 +532,29 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
+	case desk.WriteFor, desk.SendIt, desk.UndoIt:
+		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
+		if i < 0 {
+			return errGone
+		}
+		s.Waiting = slices.Clone(s.Waiting)
+		x := waitDraft[d.lang][a.ID]
+		x.ID, x.State = "answer-"+a.ID, "draft"
+		if old := s.Waiting[i].Answer; old != nil && a.Do == desk.UndoIt {
+			x.Text = old.Text
+		}
+		if a.Do == desk.SendIt {
+			x.State, x.Text = "sending", a.Text
+			time.AfterFunc(10*time.Second, func() { d.sent(a.ID) })
+		}
+		s.Waiting[i].Answer = &x
+	case desk.NoAnswer:
+		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
+		if i < 0 {
+			return errGone
+		}
+		s.Waiting = slices.Clone(s.Waiting)
+		s.Waiting[i].Idle = "dropped"
 	case desk.HandMake, desk.HandTo, desk.HandEdit, desk.HandSend:
 		return d.hand(a)
 	case desk.SetAway, desk.MarkAway, desk.StartAway, desk.NoteAbsence, desk.EndAbsence:
@@ -631,6 +656,16 @@ func (d *Service) apply(a desk.Action) error {
 		s.Learning.Last, s.Learning.Trouble = d.Now(), ""
 	case desk.StopRead:
 		s.Learning.On = false
+	case desk.LearnAll:
+		s.Net = swept(s.Net, &desk.Sweep{On: true, Counted: []int{35, 221}})
+	case desk.StopAll:
+		if x := s.Net.Sweep; x != nil {
+			y := *x
+			y.On = false
+			s.Net = swept(s.Net, &y)
+		}
+	case desk.ForgetAll:
+		s.Net = swept(s.Net, nil)
 	case desk.Forget:
 		s.Learning = desk.Learning{}
 	case desk.Begin:
@@ -681,7 +716,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.site(a)
 	case desk.RelayOn, desk.RelayOff, desk.RelayLook, desk.RelayCover, desk.RelayUncover, desk.RelayTake, desk.RelayAgain, desk.RelayDone:
 		return d.relay(a)
-	case desk.FrontPause, desk.FrontResume, desk.FrontCover, desk.FrontUncover, desk.FrontCap, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
+	case desk.FrontCover, desk.FrontUncover, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
 		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
@@ -795,7 +830,7 @@ func (d *Service) Folk(ctx context.Context, app desk.App, query string) (desk.Fo
 	if app == desk.Lark {
 		for _, c := range d.directory() {
 			if fits(c.name) {
-				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app})
+				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app, Never: true})
 			}
 		}
 	}

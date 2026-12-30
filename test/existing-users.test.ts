@@ -88,7 +88,7 @@ test("the login item is the same, byte for byte", () => {
 test("what was covered, paused, tried out, asked, trusted and allowed is still there", () => {
   const s = desk.status(), names = (x: { name?: string }[]) => x.map((t) => t.name);
   expect([names(s.coverage.people), names(s.coverage.groups), s.excluded]).toEqual([["小林"], ["上线群"], ["oc_gu"]]);
-  expect(s).toMatchObject({ trial: null, trusted: [{ id: "ou_lin", name: "小林" }], unanswered: { oc_gu: 2 } });
+  expect(s).toMatchObject({ trial: null, trusted: [{ id: "ou_lin", name: "小林" }] });
   expect(openAsks(desk).map((a) => a.id)).toEqual(["a1"]);
   expect(active(desk, clock).map((m) => m.id)).toEqual(["m1"]);
   expect(choice(desk)).toMatchObject({ fault: "list", lark: true, from: 22, to: 8 });

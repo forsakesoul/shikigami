@@ -109,7 +109,7 @@ function due(main: Desk, a: Out, at: number): boolean {
 }
 async function send(main: Desk, d: Desk, a: Out, p: Post, at: number): Promise<void> {
   if (at - a.at > DAY) return toUser(main, a.id);
-  if (asleep(at) || off(d) || (d.get<string[]>("held-chats") ?? []).includes(p.chat!) || at - p.tried < MIN) return;
+  if (asleep(at) || off(d) || d.isShut(p.chat!) || at - p.tried < MIN) return;
   // One question at a time: else nothing tells which one an answer is about.
   if (all(main).some((x) => x.id !== a.id && x.state === "open" && x.to?.ref === a.to.ref && x.to!.posts.at(-1)!.out !== undefined && x.to!.posts.at(-1)!.chat === p.chat)) return;
   if (p.tries >= TRIES) return onward(main, a, at);

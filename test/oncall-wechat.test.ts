@@ -15,13 +15,14 @@ import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const ME = "wxid_me0001", LIN = "wxid_lin001", GROUP = "123456@chatroom";
 const before = process.env.OCS_HOME, checker = process.env.OCS_STOP_SLOP;
 let busy = 0;
-let calls: string[][], history: object[], account: string, resolved: string | undefined, sendResult: { code: number; stdout: string };
+let calls: string[][], history: object[], account: string, resolved: string | undefined, sendResult: { code: number | null; stdout: string };
 let desk: Desk, wechat: WechatDesk;
 const row = (id: number, text: string, own = false, kind = "text") => ({ server_id: id, server_id_str: String(id), create_time: Math.ceil(Date.now() / 1000), display_text: text, message_kind: kind, sender_wxid: own ? ME : LIN, sender_is_self: own });
 const lines = (view: { text: string }) => view.text.split("\n");
@@ -177,8 +178,8 @@ test("the tab shows each app by itself and a WeChat button works on WeChat", asy
   const view = show(), at = lines(view).indexOf("━━ 微信 ━━");
   expect(lines(view).indexOf("━━ 飞书 ━━")).toBeLessThan(at);
   expect(lines(view)[at + 2]).toBe("[开全局接管]  [全部暂停]  [试写]  [接管私聊]  [接管群]");
-  expect(view.text).toContain("🟢 小张  [会话]  [飞书]  [暂停]  [关闭]");
-  expect(view.text).toContain("🟢 小林  [会话]  [暂停]  [关闭]");
+  expect(view.text).toContain("🟢 小张  [会话]  [飞书]  [关掉]");
+  expect(view.text).toContain("🟢 小林  [会话]  [关掉]");
   for (const b of view.buttons) expect(b.target.app).toBe(b.line > at ? "wechat" : undefined);
   const pause = view.buttons.filter((b) => b.line === at + 2)[1]!.target;
   if (pause.kind !== "act") throw Error("no pause");
@@ -340,7 +341,7 @@ test("a reply that waited is dropped when the chat goes on, and given up after h
   await wechat.command("cover 小林");
   history = [row(61, "Is login back?")];
   const prompts = drafts(() => ({ reply: "Yes, it works again" }));
-  sendResult = { code: 2, stdout: '{"error":{"code":"wechat_in_foreground"}}' };
+  sendResult = { code: 2, stdout: '{"ok":false,"status":"send_failed","reason":"wechat_in_foreground","sent":false,"retryable":false}' };
   await scan(); await scan();
   history = [row(62, "And the export?"), ...history];
   await scan();
@@ -406,9 +407,9 @@ test("the user's wish and earlier messages reach the draft; a silent end says wh
   expect(view()).toContain("小林 · 只是闲聊");
   expect(view()).toContain("小林 · 📝 just banter");
   await perform(wechat, { do: "hold", target: target() }, undefined);
-  expect(wechat.status().notes[LIN]).toBe("just banter, joke back"); // a pause keeps it
+  expect(wechat.status().notes[LIN]).toBe("just banter, joke back"); // kept for when it is on again
   await wechat.command("cover 小林");
-  await wechat.command("take back 小林");
+  await wechat.command("take back 小林", "session");
   expect(wechat.status().notes).toEqual({});
 });
 
@@ -619,21 +620,6 @@ test("in WeChat too: five minutes after the user's own message it goes on, and a
     setSystemTime(at + 6 * 60_000);
     await scan(); await scan(); await scan();
     expect(calls.filter((c) => c[0] === "send").map((c) => c[1])).toEqual(["--text=Yes, it works again"]);
-
-    const target = wechat.plan().targets[LIN]!, alert = () => desk.get<{ why: string; name: string } | null>("alert:wechat:" + LIN);
-    await perform(wechat, { do: "hold", target }, undefined);
-    const paused = Date.now();
-    history = [row(303, "Not for me"), row(304, "Yes, it works again", true)];
-    for (let i = 1; i < 6; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); }
-    expect(alert()).toMatchObject({ why: "paused", name: "微信 小林" });
-    const told: string[] = [];
-    desk.api.get = async (...args: string[]) => { told.push(args[args.indexOf("--text") + 1]!); return {} as never; };
-    await desk.alerts();
-    history = [row(305, "Hello?"), ...history];
-    for (let i = 6; i < 12; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); await desk.alerts(); }
-    expect(told).toEqual([]); // nothing broke: only on the Mac
-    expect(notices(desk).map((n) => n.text)).toEqual(["微信 小林：你暂停了这个聊天，对方又发了消息，还没人回"]);
-    expect(calls.filter((c) => c[0] === "send")).toHaveLength(1);
   } finally { setSystemTime(); }
 });
 
@@ -706,11 +692,20 @@ test("what the group's session writes is held to the rules of a draft", async ()
   // The user is there themselves.
   history = [row(243, "我在看", true), ...history];
   await expect(send("应该是缓存")).rejects.toThrow("themselves");
-  wechat.applySelection(wechat.plan(), "stop", wechat.plan().targets[GROUP]!);
-  await expect(send("应该是缓存")).rejects.toThrow("not covered");
+  wechat.shut(wechat.plan().targets[GROUP]!);
+  await expect(send("应该是缓存")).rejects.toThrow("用户关了「登录联调」");
+  await expect(send("应该是缓存", true)).rejects.toThrow("用户关了「登录联调」"); // whatever the session says the user agreed to
   expect(out()).toBe(3);
-  await send("应该是缓存", true); // the user said so
-  expect(out()).toBe(4);
+});
+
+test("only WeChat group drafts choose one message when topics differ", async () => {
+  const { come, prompts } = await group();
+  await come(row(610, "有人知道导出在哪吗"));
+  const rule = "answer only the most important message";
+  expect(prompts[0]).toContain(rule);
+  const other = { ...wechat.plan().targets[GROUP]!, chat: "oc_group" };
+  expect(desk["prompt"](other, "hello", "", false, new Set())).not.toContain(rule);
+  expect(wechat["prompt"]({ ...other, scope: "person" }, "hello", "", false, new Set())).not.toContain(rule);
 });
 
 test("WeChat group mentions are explicit, never downgraded or retried", async () => {
@@ -745,6 +740,9 @@ test("the session of a group is told to answer by itself", () => {
   for (const lang of LOCALES) {
     const text = handoverPrompt(GROUP, "登录联调", lang, "shikigami", "wechat");
     expect(text).toContain("wechat oncall say " + GROUP);
+    if (lang === "zh") expect(text).toContain("一条只回一个人的一件事");
+    if (lang === "en") expect(text).toContain("one person about one thing");
+    expect(handoverPrompt("oc_group", "Test", lang, "shikigami", "lark")).not.toMatch(/一条只回一个人|one person about one thing/);
     expect(text).toContain("--agreed");
     expect(text).toContain(" oncall ask");
   }
@@ -831,6 +829,40 @@ test("for dates covered chats and groups are read, but only those used lately", 
   expect((await read())!.some((m) => m.chat === LIN)).toBeFalse();
 });
 
+test("who waits comes from the list of chats; where the user has read the last message, that chat is read once for it", async () => {
+  let unread = 1, at = Math.floor(Date.now() / 1000), said: object[] = [];
+  const line = (n: number, message_content: string, own: boolean, before = 0) => ({ ...row(n, message_content, own), create_time: at - before });
+  const seen: string[][] = [];
+  const api = new WechatApi("wechat-use", async (args) => { seen.push([...args]); return { code: 0, stderr: "", stdout: JSON.stringify({ rows: args[0] === "sessions" ? [{ username: LIN, display_name: "小林", last_timestamp: at, last_msg_type: 1, unread_count: unread, summary: "周六来吃饭吗" }, { username: "wxid_ads01", display_name: "资讯", last_timestamp: at, last_msg_type: 49, unread_count: 3, summary: "头条" }] : said }) }; },
+    (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1), d = new WechatDesk(api, tempDir("oncall-wechat-"));
+  desk.others.splice(0, Infinity, d);
+  desk.api.glance = async () => {};
+  const start = Date.now(), view = () => waitingView([d], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+  const look = async (after: number) => { setSystemTime(start + after); wantWaiting(desk, Date.now()); await lookForWaiting(desk); };
+  try {
+    d.ready();
+    await look(0);
+    expect(view()).toEqual([["小林", "周六来吃饭吗"]]);
+    await look(4 * 60_000);
+    expect(seen).toHaveLength(1);
+    // They went on in WeChat itself, so it is no longer unread.
+    unread = 0; at += 120; said = [line(2, "来", true)];
+    await look(6 * 60_000);
+    expect([seen.map((c) => c[0]), view()]).toEqual([["sessions", "sessions", "history"], []]);
+    await look(12 * 60_000);
+    expect(seen).toHaveLength(4); // nothing new there
+    // Read, and not answered.
+    at += 600; said = [line(3, "带点什么？", false), ...said];
+    await look(18 * 60_000);
+    expect([seen.length, view()]).toEqual([6, [["小林", "带点什么？"]]]);
+    // Under cover all, a chat that is shut is listed as well.
+    d.set("plan", { ...d.plan(), allSince: start, excluded: [LIN] });
+    at += 600; said = [line(5, "几点到？", false), line(4, "水果", true), ...said];
+    await look(24 * 60_000);
+    expect(view()).toEqual([["小林", "几点到？"]]);
+  } finally { setSystemTime(); d.db.close(); }
+});
+
 test("WeChat hourly limits are per group, including agreed sends, and failed sends release their slot", async () => {
   const { come } = await group();
   await come({ ...row(341, "@我 在吗"), is_mentioned: true });
@@ -839,7 +871,7 @@ test("WeChat hourly limits are per group, including agreed sends, and failed sen
   expect(() => changeLimit(wechat, GROUP, "50", () => "session")).toThrow("Only the user");
   wechat.set("send-limit:" + GROUP, 1);
   expect(groupLimit(wechat, "234@chatroom")).toBe(10);
-  sendResult = { code: 2, stdout: '{"error":{"code":"wechat_in_foreground"}}' };
+  sendResult = { code: 2, stdout: '{"ok":false,"status":"send_failed","reason":"wechat_in_foreground","sent":false,"retryable":false}' };
   await expect(say(wechat, GROUP, "在的")).rejects.toThrow("Switch");
   expect(wechat.get("sends:" + GROUP)).toBeUndefined();
   sendResult = { code: 0, stdout: '{"sent":true}' };
@@ -857,4 +889,56 @@ test("a pending WeChat send holds the last slot and old timestamps expire", asyn
   finish();
   await first;
   expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+});
+
+test("WeChat group quota charges uncertain sends and refunds only definite refusals", async () => {
+  const { come } = await group();
+  await come({ ...row(342, "@我 在吗"), is_mentioned: true });
+  const send = () => say(wechat, GROUP, "在的", true);
+  const count = () => wechat.get<number[]>("sends:" + GROUP)?.length ?? 0;
+  resolved = LIN;
+  await expect(send()).rejects.toThrow("changed");
+  resolved = undefined;
+  for (const stdout of [
+    '{"error":{"code":"invalid_arguments"}}',
+    '{"error":{"code":"wechat_in_foreground"}}',
+    '{"status":"send_failed","reason":"invalid_send_request","sent":false}',
+    '{"submitted":false,"submission_state":"not_submitted"}',
+  ]) {
+    sendResult = { code: 2, stdout };
+    await expect(send()).rejects.toThrow("Not sent");
+  }
+  expect(count()).toBe(0);
+  const uncertain = [
+    { code: null, stdout: "" }, // timeout or signal
+    { code: 1, stdout: '{"submitted":false}' },
+    { code: 137, stdout: "" },
+    { code: 2, stdout: "bad JSON wechat_in_foreground" },
+    { code: 3, stdout: '{"submission_state":"unknown","reason":"wechat_in_foreground"}' },
+    { code: 2, stdout: '{"request_id":"other","reason":"wechat_in_foreground"}' },
+  ];
+  for (const result of uncertain) {
+    const before = count();
+    sendResult = result;
+    await expect(send()).rejects.toThrow("Unconfirmed send");
+    expect(count()).toBe(before + 1);
+  }
+  sendResult = { code: 3, stdout: '{"submitted":true}' };
+  await send();
+  expect(count()).toBe(uncertain.length + 1);
+});
+
+test("an interrupted WeChat sender holds quota until its original hour expires", async () => {
+  const { withGroupLimit } = await import("../src/platforms/lark/wechat-limit.ts");
+  wechat.set("send-limit:" + GROUP, 1);
+  const at = Date.now();
+  wechat.set("sending-group:" + GROUP, { interrupted: at });
+  const attempt = () => withGroupLimit(wechat, GROUP, async () => { throw Error("timeout"); });
+  await expect(attempt()).rejects.toThrow("Try again at");
+  try {
+    setSystemTime(at + 3600000);
+    await expect(attempt()).rejects.toThrow("timeout");
+    expect(wechat.get("sending-group:" + GROUP)).toEqual({});
+    expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+  } finally { setSystemTime(); }
 });

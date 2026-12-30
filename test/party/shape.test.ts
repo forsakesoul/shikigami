@@ -7,9 +7,9 @@ import { shapeOf, withShape, worn, wornNow, type Shape } from "../../src/platfor
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 const said = (n: number, content: string, over: object = {}) => ({ message_id: "om_msg" + n, chat_id: CHAT, content, message_position: String(n), msg_type: "text",
-  sender: { id: KARL, name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+  sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
 
 function group(over: Partial<PartyPollDeps> = {}, all = true) {
@@ -41,7 +41,7 @@ test("two messages of three paragraphs: the next wake says so, a wake before tha
 
 test("openings and endings that came twice; short and English messages do not count", () => {
   const of = (...texts: string[]) => texts.map((t, i) => shapeOf(said(i, t))).filter((x): x is Shape => x !== null).reduce<Shape[]>(withShape, []);
-  expect(worn(of(long("刚查过了", "没问题的"), long("@karl 刚查过了", "就这样吧")))).toEqual({ many: false, open: ["刚查过了"], close: [] });
+  expect(worn(of(long("刚查过了", "没问题的"), long("@owen 刚查过了", "就这样吧")))).toEqual({ many: false, open: ["刚查过了"], close: [] });
   expect(worn(of(long("一开始说", "没问题的"), long("另外一个", "没问题的")))?.close).toEqual(["没问题的"]);
   expect(worn(of("好的", "好的", "It is done now, please look at the page again", "It is done now, please look at the page again"))).toBeNull();
   expect(worn(undefined)).toBeNull();

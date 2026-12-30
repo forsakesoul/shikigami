@@ -17,6 +17,7 @@ import { SLACK_CHAT } from "./slack/chat.ts";
 import { TELEGRAM_CHAT } from "./telegram/chat.ts";
 import { splitChat } from "./wechat/accounts.ts";
 import { accountsOf, WECHAT_CHAT } from "./wechat/chat.ts";
+import { shutIn } from "./shut.ts";
 import { takeCommand, takenRound } from "./take.ts";
 import { WHATSAPP_CHAT } from "./whatsapp/chat.ts";
 
@@ -109,7 +110,8 @@ async function named(app: Side, name: string) {
 }
 
 /** For the wake commands of these apps: whose session is closed, and the user told where nobody took over. */
-export const closedSessions = (app: Side, lang: Locale, self: WakeCli["selfIds"]): Pick<WakeCli, "roster" | "spawner" | "round" | "whole"> => ({
+export const closedSessions = (app: Side, lang: Locale, self: WakeCli["selfIds"]): Pick<WakeCli, "roster" | "spawner" | "round" | "whole" | "shut"> => ({
+  shut: (chat, env) => shutIn(env, app, { chat }, lang),
   whole: async (c) => {
     const { sub, rest, run, env, deliver, ...o } = c;
     let me: readonly string[] | undefined;
