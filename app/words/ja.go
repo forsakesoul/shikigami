@@ -112,7 +112,7 @@ var ja = Text{
 	Loading: "当番の状況を読み込んでいます",
 	Failures: map[desk.Fault]Failure{
 		desk.Missing:  {"この Mac には式神が入っていません", "このアプリはスイッチだけです。実際の仕事はコマンドの shikigami がします。\n説明のとおりにインストールしてから、もう一度確認してください。", "もう一度確認"},
-		desk.NotSetUp: {"当番の準備がまだです", "Lark のコマンドラインにログインし、説明のとおりに一度だけ設定してください。\n終わると自動でここに表示されます。アプリを開き直す必要はありません。", "もう一度確認"},
+		desk.NotSetUp: {"当番の準備がまだです", "「ターミナル」で一度だけ実行してください: shikigami oncall prepare\nどのチャットアプリでも、なくても使えます。終わると自動でここに表示されます。アプリを開き直す必要はありません。", "もう一度確認"},
 		desk.TooOld:   {"式神のバージョンが古すぎます", "このアプリには新しいバージョンが必要です。\n当番は自動で新しいバージョンに移り、対応中のチャットは変わりません。", "式神をアップデート"},
 		desk.AppOld:   {"アプリのバージョンが古すぎます", "式神が新しくなり、このアプリでは扱えません。\nアプリを更新してください。iPhone では TestFlight か App Store で更新できます。当番はそのまま続きます。", "もう一度確認"},
 		desk.Silent:   {"式神につながりません", "アップデート中かもしれません。アプリが自動でつなぎ直します。\nターミナルの当番タブには影響しません。", "再試行"},
@@ -158,10 +158,10 @@ var ja = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "セッションなし", desk.Idle: "待機中", desk.Waiting: "返答待ち", desk.Working: "作業中", desk.Closed: "終了"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk（試用版）", desk.Slack: "Slack（試用版）", desk.WhatsApp: "WhatsApp（試用版）"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
+		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk（試用版）", desk.Slack: "Slack（試用版）", desk.Telegram: "Telegram（試用版）", desk.WhatsApp: "WhatsApp（試用版）"}[app] + map[desk.Scope]string{desk.Person: " 個人チャット", desk.Group: " グループ"}[scope]
 	},
 	OpenSession: "セッションを開く", Reopen: "セッションを開き直す",
-	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く", desk.Slack: "Slack を開く", desk.WhatsApp: "WhatsApp を開く"},
+	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く", desk.Slack: "Slack を開く", desk.Telegram: "Telegram を開く", desk.WhatsApp: "WhatsApp を開く"},
 	Resume:   "再開", TurnOff: "対応を終了", Leave: "担当を終了…", Cover: "対応",
 
 	Review:      "先に見せて",

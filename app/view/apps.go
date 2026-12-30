@@ -14,6 +14,7 @@ import (
 var appsGuide = map[desk.App]string{
 	desk.Lark: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md", desk.WeChat: "https://github.com/leeguooooo/shikigami/blob/main/docs/oncall.md",
 	desk.DingTalk: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md", desk.Slack: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
+	desk.Telegram: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
 	desk.WhatsApp: "https://github.com/leeguooooo/shikigami/blob/main/docs/platforms.md",
 }
 
@@ -25,6 +26,8 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 		return t.DingTalkOff, t.DingTalkOn, true
 	case desk.Slack:
 		return t.SlackOff, t.SlackOn, true
+	case desk.Telegram:
+		return t.TelegramOff, t.TelegramOn, true
 	case desk.WhatsApp:
 		return t.WhatsAppOff, t.WhatsAppOn, true
 	}
@@ -33,7 +36,7 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 
 // windowed are the apps that a window of this app connects: no command is
 // needed for them.
-var windowed = []desk.App{desk.Slack, desk.WhatsApp}
+var windowed = []desk.App{desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
 func (m *Model) noLark() bool { return m.snap.Get().NoLark() }

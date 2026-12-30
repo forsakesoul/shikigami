@@ -21,6 +21,10 @@ shikigami oncall install
 
 **不用飞书，只用微信**：装好 wechat-use 并登录专用微信，再运行 `shikigami oncall prepare`，不需要飞书账号。接管用 `shikigami wechat oncall 接管小林`，要你定的事由 Mac App 提醒，人不在 Mac 前就发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)。以后要加飞书，照上面运行 `install`，微信的接管范围和没答完的请示都会保留。`shikigami oncall apps` 会列出每个聊天软件装没装、登没登录。
 
+**只用命令行**（没有 App，或者用 Windows）：没连飞书时，`shikigami oncall 接管小林`、`followup`、`away`、`trial` 这些命令会转给连着的那个软件；连着几个又分不清时，会列出该用的命令，不会自己猜。
+- `shikigami oncall 暂停` 停下所有聊天软件的代答，`shikigami oncall 恢复` 接着来。会话也能替你暂停；恢复要你本人半小时内在那个会话里打过字，或者你在自己的终端里运行。
+- `shikigami oncall answer` 逐条显示会话的请示，在自己的终端里答复：`y` 同意，`n` 不同意，直接回车先放着，也可以写一句话。会话不能替你答。
+
 Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的标签里运行，登录项负责看着它。
 
 已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
@@ -136,7 +140,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 在 Mac 上用安装命令新装式神，会顺带装上并打开 App。不想要就设 `SHIKIGAMI_INSTALL_APP=0`。用别的办法只装了命令行的，第一次开启值班（`shikigami oncall install`、接管或恢复）时会补装，用 Homebrew 装的由 Homebrew 来装。通过 ssh、在 CI 里、macOS 13 以下和自动更新时都不装。`shikigami app install` 随时可以装，运行过 `shikigami app no` 或自己删掉 App 之后，不会再装。
 
-**「设置 > 聊天软件」**列出每个聊天软件：连上没有，接管了几个对话。飞书没装命令行的点「安装并登录」，装了的点「登录」，都在「终端」里照提示做，好了再点「连接」。微信和钉钉的按钮会打开说明。Slack 点「连接」，会有个窗口带你一步步做，token 也贴在那里；WhatsApp 也有这样的窗口，在里面扫码；连上后点「管理」，可以补 App-Level Token 或者断开。没有飞书时，App 照样能接管微信、钉钉、Slack、Telegram 和 WhatsApp 里的聊天、答复请示、暂停和恢复。日报也照样有，从连着的几个软件里整理。「谁负责什么」只会从飞书聊天里自动整理；没有飞书时，在会话里说一句谁负责什么，一样记得住、用得上。
+**「设置 > 聊天软件」**列出每个聊天软件：连上没有，接管了几个对话。飞书没装命令行的点「安装并登录」，装了的点「登录」，都在「终端」里照提示做，好了再点「连接」。微信和钉钉的按钮会打开说明。Slack 点「连接」，会有个窗口带你一步步做，token 也贴在那里；连上后点「管理」，可以补 App-Level Token 或者断开。Telegram 的窗口带你申请自己的编号，再用手机扫码。WhatsApp 也是在窗口里扫码。没有飞书时，App 照样能接管微信、钉钉、Slack、Telegram 和 WhatsApp 里的聊天、答复请示、暂停和恢复。日报也照样有，从连着的几个软件里整理。「谁负责什么」只会从飞书聊天里自动整理；没有飞书时，在会话里说一句谁负责什么，一样记得住、用得上。
 
 App 会启动 `shikigami oncall app`，通过管道通信，一行一条 JSON。哪些操作要你确认，由式神决定：它给 App 一个带编号的问题，App 把编号交回来之前什么都不做。编号只能用一次，两分钟内有效。期间接管范围有别的变化、又问了新的问题，或者式神升级了，编号就作废。App 还会告诉式神自己用哪种语言，式神给它的文字跟着这个走，值班标签和飞书里的语言不变。
 
@@ -575,7 +579,7 @@ Mac 上配置好 wechat-use（`wechat-use init`）并打开微信后，值班标
 
 ## Telegram
 
-**试用：还没有人用真实的 Telegram 账号跑过。** 先看 [Telegram 的条款和登录文件的说明](platforms.zh-CN.md#telegram)，再用 `shikigami telegram connect` 连接。不连接就不会启用。连上后值班标签里会多出「Telegram」一块，接管范围单独算。它出错不影响别的聊天软件。
+**试用：还没有人用真实的 Telegram 账号跑过。** 先看 [Telegram 的条款和登录文件的说明](platforms.zh-CN.md#telegram)，再在 App 的「设置 > 聊天软件」里点「连接」，或者运行 `shikigami telegram connect`。不连接就不会启用。连上后值班标签里会多出「Telegram」一块，接管范围单独算。它出错不影响别的聊天软件。
 
 - **一开始只试写**，和 Slack 一样：草稿给你看，不发出去。在 Telegram 那一块点「正式代答」，或运行 `shikigami telegram oncall trial off`，才会真的回复。
 - **私聊**：命令是 `shikigami telegram oncall 接管小林`、`交还小林`，也可以写 `@用户名`。`接管整个 Telegram` 只回你说过话的人。机器人、只广播的频道，还有 Telegram 发登录验证码的聊天，都不会接管。

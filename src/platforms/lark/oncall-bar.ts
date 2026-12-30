@@ -8,7 +8,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
 import type { Desk } from "./oncall.ts";
-import { perform, type Paused } from "./oncall-controls.ts";
+import type { Paused } from "./oncall-controls.ts";
+import { switchAll } from "../oncall-any.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 
 export const serviceLabel = "com.leeguooooo.shikigami.oncall";
@@ -90,15 +91,8 @@ export async function openLink(desk: Desk, url: string, run: Exec = exec): Promi
   const [, action, given] = /^shikigami:\/\/oncall\/(pause|resume)\?t=([A-Za-z0-9_-]{32})$/.exec(url) ?? [];
   if ((action !== "pause" && action !== "resume") || !desk.isSetUp() || given !== code(desk, action)) return false;
   if ((action === "resume") !== (bar(desk, true)?.state === "paused")) return false;
-  // Another app that cannot be reached must not keep the rest running.
-  let failed: unknown;
-  for (const d of planned(desk)) {
-    // Pausing twice would forget what the first pause stopped.
-    if ((action === "resume") !== !!d.get<Paused | null>("paused")) continue;
-    if (d !== desk && action === "pause" && d.status().coverage.mode === "standby") continue;
-    try { await perform(d, { do: action }, undefined); } catch (error) { failed ??= error; }
-  }
-  if (failed) throw failed;
+  const { failed } = await switchAll(desk, action);
+  if (failed.length > 0) throw failed[0]!.why;
   return true;
 }
 

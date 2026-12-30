@@ -116,7 +116,7 @@ var zh = Text{
 	Loading: "正在读取值班状态",
 	Failures: map[desk.Fault]Failure{
 		desk.Missing:  {"这台 Mac 还没装式神", "App 只是开关，值班由式神的命令行程序来做。\n照安装说明装好以后，回到这里点「再看一次」。", "再看一次"},
-		desk.NotSetUp: {"还没有开通值班", "登录飞书命令行以后，照说明开通一次。\n开通后会自动显示在这里，不用重开 App。", "再看一次"},
+		desk.NotSetUp: {"还没有开通值班", "在「终端」里运行一次：shikigami oncall prepare\n用哪个聊天软件都行，一个都没有也行。之后会自动显示在这里，不用重开 App。", "再看一次"},
 		desk.TooOld:   {"式神的版本太旧", "这个 App 需要更新的版本。\n更新时，值班会自动换到新版本，接管的对话不变。", "更新式神"},
 		desk.AppOld:   {"App 的版本太旧", "式神已经更新，这个 App 还不认识它。\n请更新 App，iPhone 上到 TestFlight 或 App Store 更新。值班照常，不受影响。", "再看一次"},
 		desk.Silent:   {"连不上式神", "可能正在更新。App 会自己重试。\n终端里的值班标签不受影响。", "重试"},
@@ -158,10 +158,10 @@ var zh = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "没有开会话", desk.Idle: "空闲", desk.Waiting: "等你回答", desk.Working: "正在忙", desk.Closed: "已关闭"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）", desk.WhatsApp: "WhatsApp（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
+		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）", desk.Telegram: "Telegram（试用）", desk.WhatsApp: "WhatsApp（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
 	},
 	OpenSession: "打开会话", Reopen: "重新打开会话",
-	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.WhatsApp: "打开 WhatsApp"},
+	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram", desk.WhatsApp: "打开 WhatsApp"},
 	Resume:   "恢复", TurnOff: "关闭接管", Leave: "不再跟进…", Cover: "接管",
 
 	Review:      "先给我看",

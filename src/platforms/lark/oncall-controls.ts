@@ -101,6 +101,9 @@ export const fresh = (p: Panel | undefined, now = Date.now()): Panel | undefined
 
 const since = (targets: Record<string, Target>, at: number) => Object.fromEntries(Object.entries(targets).map(([k, t]) => [k, { ...t, since: at }]));
 
+/** Is there anything to pause? Follow-ups count: without Lark, only their own app's pause holds them. */
+export const pausable = (d: Desk, main: Desk): boolean => d === main || d.status().coverage.mode !== "standby" || (!main.plan() && followList(d).list.some((f) => f.state !== "done"));
+
 /** The next panel; undefined closes it. Throws when nothing was changed. */
 export async function perform(desk: Desk, act: Act, panel: Panel | undefined, now = Date.now()): Promise<Panel | undefined> {
   const p = desk.plan();

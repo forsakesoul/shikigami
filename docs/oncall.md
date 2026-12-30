@@ -18,6 +18,10 @@ shikigami oncall install
 
 **WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
+**From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Karl`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
+- `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
+- `shikigami oncall answer` shows the requests of your sessions one by one, to answer in your own terminal: `y` yes, `n` no, Enter for later, or a sentence. A session cannot answer for you.
+
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Homebrew
@@ -120,7 +124,7 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 
 On a Mac, installing Shikigami anew with the command brings the app too and opens it. `SHIKIGAMI_INSTALL_APP=0` leaves it out. If only the command is there, the app comes when you switch on-call on (`shikigami oncall install`, or covering or resuming chats), through Homebrew if that brought the command. It does not come over ssh, in CI, before macOS 13 or with an automatic update. `shikigami app install` installs it at any time. After `shikigami app no`, or once you have removed the app, it does not come by itself again.
 
-**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button opens Terminal, installs its command line if it is missing and signs you in. The next click connects it. For WeChat and DingTalk the button opens the guide. **Connect** at Slack opens a window that leads you through it and takes the tokens. The one at WhatsApp shows the code to scan. **Manage** adds the App-Level Token later or disconnects. Without Lark the app covers chats in WeChat, DingTalk, Slack, Telegram and WhatsApp, answers requests, pauses and resumes. The daily report is made too, from the apps that are connected. Who does what is read out of Lark chats only. Without Lark, tell a session who does what, and it is noted and used just the same.
+**Settings > Chat apps** shows the chat apps: whether each is connected and how many chats it covers. For Lark one button opens Terminal, installs its command line if it is missing and signs you in. The next click connects it. For WeChat and DingTalk the button opens the guide. **Connect** at Slack opens a window that leads you through it and takes the tokens. **Manage** adds the App-Level Token later or disconnects. At Telegram the window leads you to an id of your own and shows a code to scan with your phone. The one at WhatsApp shows a code to scan too. Without Lark the app covers chats in WeChat, DingTalk, Slack, Telegram and WhatsApp, answers requests, pauses and resumes. The daily report is made too, from the apps that are connected. Who does what is read out of Lark chats only. Without Lark, tell a session who does what, and it is noted and used just the same.
 
 Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): the subject, the other side, the session that is woken, how long it still waits and when the last answer came. You can stop waiting there, and start the check for new mail when it does not run. The mails themselves are not shown. The page needs a Shikigami from after 0.35 and is hidden until then. Phones do not have it.
 
@@ -547,7 +551,7 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 
 ## Telegram
 
-**Beta: nobody has run this with a real Telegram account yet.** Read [what Telegram's terms say and what the sign-in means](platforms.md#telegram) first, then connect with `shikigami telegram connect`. It is off until you do. The on-call tab then has a part for Telegram, with its own coverage. An error there does not touch the other chat apps.
+**Beta: nobody has run this with a real Telegram account yet.** Read [what Telegram's terms say and what the sign-in means](platforms.md#telegram) first, then press **Connect** in the app under **Settings > Chat apps**, or run `shikigami telegram connect`. It is off until you do. The on-call tab then has a part for Telegram, with its own coverage. An error there does not touch the other chat apps.
 
 - **It starts on trial**, as in Slack: drafts are shown and nothing is sent until you choose **Answer for real** in that part, or run `shikigami telegram oncall trial off`.
 - **Direct chats**: `shikigami telegram oncall cover <name>` and `take back <name>`; `@username` works too. `cover all` answers only where you have written before. Bots, channels that only broadcast, and the chat with Telegram's login codes are never covered.

@@ -122,11 +122,15 @@ Telegram runs as your own account over MTProto (the protocol Telegram's apps use
 - **The sign-in is your whole account.** It is kept in `~/.config/shikigami/telegram.json` with mode 600, and is never printed or logged. Whoever has the file can read and write everything there. Telegram → Settings → Devices ends it.
 - **Nobody has tried it with a real account yet.**
 
-To connect:
+To connect, press **Connect** at Telegram in the Mac app, under **Settings > Chat apps**. No command, phone number or login code is typed:
 
-1. Get an `api_id` and `api_hash` at <https://my.telegram.org> → API development tools.
-2. In a terminal of your own, run `shikigami telegram connect`. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password. None of the secrets are shown. `OCS_TELEGRAM_SESSION_FILE` keeps the file elsewhere. The command refuses to run inside an agent: the code and password are yours to type.
-3. `shikigami telegram disconnect` stops on-call there, deletes the file and signs out at Telegram. If Telegram cannot be reached the file is deleted all the same, and you are told to end the session under Devices.
+1. Read what it means and agree.
+2. Get an `api_id` and `api_hash` at <https://my.telegram.org> → API development tools, once, and paste both.
+3. Scan the code with your phone: Telegram → Settings → Devices → Link Desktop Device. With two-step verification, type that password. It goes to Telegram only and is not kept.
+
+Or run `shikigami telegram connect` in a terminal of your own. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password. None of the secrets are shown. `OCS_TELEGRAM_SESSION_FILE` keeps the file elsewhere. The command refuses to run inside an agent: the code and password are yours to type.
+
+**Manage** in the app, or `shikigami telegram disconnect`, stops on-call there, deletes the file and signs out at Telegram. If Telegram cannot be reached the file is deleted all the same, and you are told to end the session under Devices.
 
 **Why you need an api_id of your own.** Telegram allows one api_id for a whole project, and that would save you the first step. But Telegram gives one per phone number, warns only that account about a breach, and shuts the id for everybody after ten days without a fix. With the question about AI open, one complaint could stop all users at once. The ids of Telegram's own apps that can be found on the web are not allowed and get accounts limited. So for now everybody uses their own.
 

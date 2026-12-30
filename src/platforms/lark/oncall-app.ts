@@ -1,6 +1,7 @@
 // `shikigami oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
+import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate } from "../../voice.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -36,7 +37,7 @@ import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
 import type { Hit } from "./oncall-menu.ts";
-import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
+import { pausable, pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
@@ -130,24 +131,13 @@ type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: P
 type Asked = { question: string; name: string; detail?: string; why?: string };
 type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
-/** What came of a step, and which one is next: the window sends `next` back once the user did what this one asks. All its words come from here. */
-export interface Step {
-  done: boolean; live?: boolean; text: string;
-  /** "scan" and "wait" are asked again every two seconds, "again" is a button. With any other name the user agrees, or fills in what `ask` lists: that comes back one a line. */
-  next?: string;
-  /** What went wrong. The step stays as it is. */
-  wrong?: string;
-  /** To be scanned. May be another one each time. */
-  qr?: string;
-  ask?: { label: string; secret?: boolean }[];
-  link?: { url: string; label: string };
-}
+export type { Step };
 /** Connecting a chat app with a key that the user pastes, or step by step. Handed in like the accounts. */
 export interface Joining {
   /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
   steps?: true;
   /** Where the app is made, where it is deleted, and whether messages arrive at once. about: with steps, what is said of it once it is connected. */
-  where(): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
+  where(l: Locale): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
   /** text: what is wrong, or what else to know, for the user. */
   connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | (string & {}) | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
@@ -358,7 +348,7 @@ export class AppSession {
     const to = Object.hasOwn(this.deps.join ?? {}, text(m.app)) ? this.deps.join![text(m.app)]! : undefined, l = this.locale ?? detectLang();
     if (!this.withPeople || to === undefined) throw new Refused("unknown");
     await this.allowed();
-    if (m.step === "where") return to.where();
+    if (m.step === "where") return { ...to.where(l), ...(to.steps ? { steps: true } : {}) };
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
     if (m.step === "connect" && to.steps) {
@@ -798,7 +788,7 @@ export class AppSession {
     const paused = (d: Desk) => !!d.get<Paused | null>("paused");
     switch (w.do) {
       // Pausing twice would forget what the first pause stopped.
-      case "pause": return each({ do: "pause" }, (d) => !paused(d) && (d === lark || d.status().coverage.mode !== "standby"));
+      case "pause": return each({ do: "pause" }, (d) => !paused(d) && pausable(d, lark));
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
       // An app still on its first trial goes live only when nothing else is meant.

@@ -122,7 +122,7 @@ var es = Text{
 	Loading: "Leyendo el estado de la guardia",
 	Failures: map[desk.Fault]Failure{
 		desk.Missing:  {"Shikigami no está instalado en este Mac", "Esta app solo tiene los interruptores. El trabajo lo hace el comando shikigami.\nInstálalo como indica la guía y vuelve a comprobarlo aquí.", "Comprobar otra vez"},
-		desk.NotSetUp: {"La guardia aún no está configurada", "Entra en Lark desde la línea de comandos y configúrala una vez como indica la guía.\nAparecerá aquí sola, sin volver a abrir la app.", "Comprobar otra vez"},
+		desk.NotSetUp: {"La guardia aún no está configurada", "Ejecuta una vez en Terminal: shikigami oncall prepare\nSirve con cualquier app de chat, o sin ninguna. Aparecerá aquí sola, sin volver a abrir la app.", "Comprobar otra vez"},
 		desk.TooOld:   {"Shikigami es demasiado antiguo", "Esta app necesita una versión más nueva.\nLa guardia pasa a ella sola y sigue con los mismos chats.", "Actualizar Shikigami"},
 		desk.AppOld:   {"Esta app es demasiado antigua", "Shikigami se actualizó y esta app aún no conoce la versión nueva.\nActualiza la app; en un iPhone, desde TestFlight o el App Store. La guardia sigue como antes.", "Comprobar otra vez"},
 		desk.Silent:   {"No hay conexión con Shikigami", "Puede que se esté actualizando. La app lo sigue intentando.\nLa pestaña de guardia del terminal no se ve afectada.", "Reintentar"},
@@ -164,10 +164,10 @@ var es = Text{
 	Sessions: map[desk.Session]string{desk.NoSession: "sin sesión", desk.Idle: "libre", desk.Waiting: "te espera", desk.Working: "trabajando", desk.Closed: "cerrada"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app]
+		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.Telegram: "Telegram (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app]
 	},
 	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
-	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack", desk.WhatsApp: "Abrir WhatsApp"},
+	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack", desk.Telegram: "Abrir Telegram", desk.WhatsApp: "Abrir WhatsApp"},
 	Resume:   "Reanudar", TurnOff: "Desactivar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 
 	Review:      "Enséñamelo antes",

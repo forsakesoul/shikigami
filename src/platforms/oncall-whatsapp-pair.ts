@@ -3,7 +3,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import type { Locale } from "../i18n.ts";
-import type { Step } from "./lark/oncall-app.ts";
+import type { Step } from "./step.ts";
 import { program, whatsappTexts } from "./whatsapp/connect.ts";
 import { cannot, usable, type Lacks } from "./whatsapp/install.ts";
 import { childEnv, isLinked, isObject, storeDir, wacliPath } from "./whatsapp/wacli.ts";

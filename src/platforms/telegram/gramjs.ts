@@ -20,7 +20,7 @@ export function telegramSessionPath(env: NodeJS.ProcessEnv = process.env, mustEx
   return !mustExist || existsSync(path) ? path : null;
 }
 
-function readSession(path: string): SessionFile | null {
+export function readSession(path: string): SessionFile | null {
   try {
     const v = JSON.parse(readFileSync(path, "utf8")) as Partial<SessionFile>;
     if (typeof v.apiId === "number" && typeof v.apiHash === "string" && typeof v.session === "string" && v.session !== "") return v as SessionFile;

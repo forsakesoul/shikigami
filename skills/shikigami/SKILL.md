@@ -61,6 +61,9 @@ that is not shown here.
 | To go back to an earlier Claude Code or Codex session ("open the one from yesterday about the login") | `shikigami sessions <words>`, then `shikigami open <id>`; it goes to the open tab or resumes the closed one, never twice. Never resume one by hand instead. If several fit, ask which |
 | Sessions that only wait to take no memory ("put idle sessions away") | `shikigami put-away on` (macOS, Claude Code in Rex); `off` and `status` too. A message opens them again in the same tab |
 | To connect their phone ("give me the login link for my phone") | `shikigami oncall phone` (macOS, with the Mac app); give the link to them only, where they asked for it. They compare the six digits and agree in their own Lark or on the Mac: never do that for them |
+| To pause or resume everything, in every chat app | `shikigami oncall pause` / `shikigami oncall resume`. Resume only when the user says so in this session |
+| To answer requests without the app or Lark | the user runs `shikigami oncall answer` in their own terminal. You cannot do it for them |
+| They have no Lark | `shikigami oncall …` goes to the chat app that is connected, or lists the commands to choose from. Do not send them to Lark |
 | To see who is covered | the two status commands above, and `shikigami wechat oncall status` |
 
 Find an `oc_…` id with `lark-cli im +chat-search --query "<name>" --as user`. If several chats match, ask which one.
