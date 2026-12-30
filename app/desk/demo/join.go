@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -34,7 +35,7 @@ func (d *Service) Join(ctx context.Context, app desk.App, field, key string) (de
 func (d *Service) step(app desk.App, field, key string) desk.Joined {
 	d.mu.Lock()
 	x := words.For(d.lang)
-	name := x.Net.Apps[string(app)]
+	name := cmp.Or(x.Net.Apps[string(app)], x.Front.Bot)
 	ask := desk.Joined{Next: "key", Text: x.Apps.WhoSub, Ask: []desk.Blank{{Label: "ID", Like: "[0-9]{2,9}"}, {Label: "Key", Secret: true, Like: "[a-f]{8}"}}, Link: &desk.Link{URL: "https://example.com/", Label: "example.com"}}
 	if app == desk.Slack { // it is sent off with a command, and can be done another way
 		ask.Link.Copy, ask.Also = "/example 1", &desk.Choice{Label: x.Apps.See, Next: "start"}
@@ -90,13 +91,19 @@ func (d *Service) Part(ctx context.Context, app desk.App) (desk.Joined, error) {
 	d.mu.Lock()
 	d.fill()
 	d.connect(app, false)
-	text := words.For(d.lang).Apps.Steps.Cut + ": " + words.For(d.lang).Net.Apps[string(app)]
+	text := words.For(d.lang).Apps.Steps.Cut + ": " + cmp.Or(words.For(d.lang).Net.Apps[string(app)], words.For(d.lang).Front.Bot)
 	d.mu.Unlock()
 	d.changed()
 	return desk.Joined{Done: true, Text: text}, nil
 }
 
 func (d *Service) connect(app desk.App, on bool) {
+	if app == desk.FrontBot {
+		if d.s.Front = offFront(); on {
+			d.s.Front = Fronted(d.Now())
+		}
+		return
+	}
 	apps := append([]desk.Connection{}, d.s.Apps...)
 	for i := range apps {
 		if apps[i].App == app {

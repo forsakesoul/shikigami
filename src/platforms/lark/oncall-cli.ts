@@ -51,6 +51,7 @@ import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
+import { followFront, frontPage } from "../oncall-front.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
@@ -149,7 +150,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage());
   const desk = withApps(new Desk(undefined, undefined, party));
   const [said, ...rest] = args;
   // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.
@@ -159,6 +160,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     followApps(desk);
     void followDouyin(desk);
     void followWecom(desk);
+    followFront(desk);
     void followMail(desk);
     void followDates(desk);
     void followDaily(desk);

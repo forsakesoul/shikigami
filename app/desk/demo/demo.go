@@ -184,6 +184,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin, c.WeCom, c.Tools = cloneSite(c.Douyin), cloneRelay(c.WeCom), cloneTools(c.Tools)
+	c.Front = cloneFront(c.Front)
 	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
 	if c.AI != nil {
 		x := *c.AI
@@ -662,6 +663,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.site(a)
 	case desk.RelayOn, desk.RelayOff, desk.RelayLook, desk.RelayCover, desk.RelayUncover, desk.RelayTake, desk.RelayAgain, desk.RelayDone:
 		return d.relay(a)
+	case desk.FrontPause, desk.FrontResume, desk.FrontCover, desk.FrontUncover, desk.FrontCap, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
+		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NoRex:

@@ -425,6 +425,8 @@ type Snapshot struct {
 	Douyin *Site
 	// WeCom is nil when shikigami is too old to say, and on a phone.
 	WeCom *Relay
+	// Front is nil when shikigami is too old to say, and on a phone.
+	Front *Front
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
 	// Tools is nil when shikigami is too old to say, and on a phone.

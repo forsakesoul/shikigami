@@ -123,6 +123,11 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
     const [m, { XIAOHONGSHU }] = await Promise.all([import("./check.ts"), import("./xiaohongshu/site.ts")]);
     return { spec: m.CHECK_SPEC, run: (parsed, lang) => m.cmdCheck(XIAOHONGSHU, parsed, lang), help: (_, lang) => m.checkTexts[lang].usage("xiaohongshu") };
   },
+  // A bot in groups of strangers: drafts, and the user sends.
+  front: async () => {
+    const [m, { frontTexts }] = await Promise.all([import("../front/cli.ts"), import("../front/words.ts")]);
+    return { spec: m.FRONT_SPEC, run: (parsed, lang) => m.cmdFront(parsed, lang), help: (_, lang) => frontTexts[lang].usage };
+  },
   // Read from WeChat and drafted for; nothing is sent.
   wecom: async () => {
     const [m, { wecomTexts }, { ownWecom }] = await Promise.all([import("./wecom/cli.ts"), import("./wecom/words.ts"), import("./oncall-wecom.ts")]);

@@ -58,6 +58,7 @@ var ja = Text{
 	Open: "開く", OpenAgain: "開き直す", Follows: named("「%s」を担当"),
 	Douyin: douyinJa,
 	WeCom:  wecomJa,
+	Front:  frontJa,
 	Net:    netJa,
 	Round:  roundJa,
 	Board:  boardJa,

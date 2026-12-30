@@ -47,6 +47,7 @@ func (m *Model) places() []Place {
 		{pageMail, t.Mail, icons.Mail, ui.Key8, 2, mail, mail},
 		{pageDouyin, t.Douyin.Name, icons.MessageCircle, ui.Key9, 2, has(func(x desk.Snapshot) bool { return x.Douyin != nil }), m.showsSite},
 		{pageWeCom, t.WeCom.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.WeCom != nil }), m.showsRelay},
+		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
 		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},
 	}
 }
