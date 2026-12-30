@@ -13,6 +13,7 @@ import { isGrave } from "./lark/oncall-delegate.ts";
 import { welcome } from "./lark/leave-back.ts";
 import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
 import { amend, asleep, awayOn, choice, notices, toSelf } from "./lark/notify.ts";
+import { withoutIds } from "./lark/no-ids.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
 
@@ -74,7 +75,7 @@ async function place(main: Desk): Promise<{ desk: Desk; chat: OwnChat } | undefi
   for (const desk of inUse(main)) {
     if (desk.get("error")) continue;
     const chat = await ownOf(desk);
-    if (chat) return { desk, chat };
+    if (chat) return { desk, chat: { ...chat, send: (text, id) => chat.send(withoutIds(main, text), id) } };
   }
   return undefined;
 }

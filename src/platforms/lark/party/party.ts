@@ -901,6 +901,15 @@ export function noteRefused(chat: string, env: NodeJS.ProcessEnv): void {
   if (party(readState(env)).unanswered?.[chat] !== undefined) updateState(env, (state) => { const u = party(state).unanswered?.[chat]; if (u !== undefined) u.refused = true; });
 }
 
+/** Does this message in a chat that a session follows wait for an answer from the user's side? For one whose session is closed (oncall-absent.ts). */
+export function wantsAnswer(state: LarkState, chat: string, m: LarkMessage, self: string, direct: boolean): boolean {
+  const p = party(state), member = p.members.find((x) => x.chat === chat);
+  if (member === undefined || m.deleted === true || m.msg_type === "system" || m.msg_type === "sticker" || isAck(plainText(m)) || isAnswer(state, m)) return false;
+  const kind = wakesUs(m, direct ? { ...member, all: true, mentionOnly: undefined } : member, self, new Set([...p.mine, ...Object.keys(state.senders ?? {})]));
+  if (kind === null || onlyToAll(m, self)) return false;
+  return direct || kind !== "message" || wordsIn(m, member).length > 0 || (mentionsOf(m).length === 0 && asks(plainText(m)));
+}
+
 /** Not put to the user in particular: nobody waits for a word from them. */
 const onlyToAll = (m: LarkMessage, self: string | undefined): boolean => toAll(m) && !mentionsOf(m).some((x) => x.id === self);
 

@@ -4,6 +4,7 @@
 // app shows it and says that it did (oncall-notices.ts). Without that word it counts as not shown.
 import { randomUUID } from "node:crypto";
 import type { Desk } from "./oncall.ts";
+import { withoutIds } from "./no-ids.ts";
 
 /** decide: waits for the user's word. fault: something broke. fyi: nothing to do. */
 export type Tier = "decide" | "fault" | "fyi";
@@ -58,7 +59,7 @@ export const notices = (desk: Desk): Notice[] => (desk.db.query("select v from l
 export const forgetNotice = (desk: Desk, id: string): void => { desk.db.run("delete from local where k=?", [key(id)]); };
 /** Changes one that is there. */
 export const amend = (desk: Desk, id: string, more: Partial<Notice>): void => { desk.db.transaction(() => { const n = noticeOf(desk, id); if (n) desk.set(key(id), { ...n, ...more }); }).immediate(); };
-export const raise = (desk: Desk, n: Omit<Notice, "to"> & { to?: Notice["to"] }): void => desk.set(key(n.id), { to: "mac", ...n } satisfies Notice);
+export const raise = (desk: Desk, n: Omit<Notice, "to"> & { to?: Notice["to"] }): void => desk.set(key(n.id), { to: "mac", ...n, title: withoutIds(desk, n.title), text: withoutIds(desk, n.text), ...(n.body === undefined ? {} : { body: withoutIds(desk, n.body) }) } satisfies Notice);
 
 /** The app's child, while an app that can show notifications runs. */
 export const attach = (desk: Desk): void => { if (desk.get<number | null>("notify-app") !== process.pid) desk.set("notify-app", process.pid); };
@@ -88,7 +89,7 @@ export function reached(desk: Desk, id: string, at: number): "shown" | "waiting"
 export async function toSelf(desk: Desk, text: string, id: string = randomUUID()): Promise<string | undefined> {
   const me = desk.plan()?.owner;
   if (!me || desk.api.identity() !== me) throw Error("Lark login changed");
-  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", text, "--idempotency-key", id);
+  const sent = await desk.api.get("im", "+messages-send", "--user-id", me, "--text", withoutIds(desk, text), "--idempotency-key", id);
   return typeof sent?.message_id === "string" ? sent.message_id : undefined;
 }
 

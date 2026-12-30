@@ -179,7 +179,7 @@ test("single requests come as one list: numbers agree to some, a thumb to all", 
   await pollAsks(desk, t + 2 * HOUR);
   expect(sent).toHaveLength(2);
   expect(sent[1]).toContain("有 3 件事等你决定");
-  expect(sent[1]).toContain("【3】claude-bbbb0002\n第三件");
+  expect(sent[1]).toContain("【3】一个会话\n第三件");
   await pollAsks(desk, t + 5 * HOUR);
   expect(sent).toHaveLength(2); // nothing new: not repeated
   mine = [reply("om_ask2", "同意 1、3")];
@@ -211,7 +211,7 @@ test("what can wait does not ring at night; a mandate does", async () => {
 const SCOPE = "这次事故里关入口、加拦截。不碰玩家数据。", B = "claude-bbbb0002";
 test("one yes covers a kind of work for its sessions and hours; each step is noted, then summed up", async () => {
   const t = Date.now(), a = await ask(desk, S, SCOPE, t, undefined, { mandate: { hours: 24, with: [B] } });
-  expect(sent[0]).toContain("24 小时内，" + S + "、" + B);
+  expect(sent[0]).toContain("24 小时内，一个会话、一个会话");
   expect(() => note(desk, S, "关入口", "打开", undefined, t)).toThrow("No mandate"); // asked is not agreed
   react("THUMBSUP", ME);
   await pollAsks(desk, t);

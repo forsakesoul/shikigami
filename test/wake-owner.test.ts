@@ -239,7 +239,7 @@ test("#200: nobody is left: the user is told once for several messages, whose th
   await tell();
   expect(said).toHaveLength(1);
   expect(said[0]).toMatch(/karl 私聊里回了 2 条，还没人看。.*等了 (9|10) 分钟/);
-  expect(said[0]).toContain("接手 " + SENDER + " 盯的消息");
+  expect(said[0]).toContain("接手 karl 没人看的消息");
   expect(about[0]).toMatchObject({ id: "unseen:" + CHAT, tier: "fault", title: "karl 的消息没人看", open: { chat: CHAT, app: "lark" }, who: KARL });
   expect(w.who()).toEqual([SENDER, SENDER]); // also in its inbox, should it be opened again
   expect(orphaned(readState(w.env))).toMatchObject([{ owner: SENDER, ids: ["om_a1", "om_a2"] }]);

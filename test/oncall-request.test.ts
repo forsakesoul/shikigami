@@ -45,7 +45,7 @@ const onlyTold = (times = 1) => {
   expect(woken).toEqual([]);
   expect(openAsks(desk)).toEqual([]);
   expect(room()).toMatchObject({ status: "silent", why: "request" });
-  expect(told).toEqual(Array(times).fill("对方可能在请你拿主意，没有替你答，请你自己回 · 林知夏"));
+  expect(told).toEqual(Array(times).fill("林知夏：对方可能在请你拿主意，没有替你答，请你自己回"));
 };
 
 test("what an AI is seen to have written gets no draft and no answer; the user is told", async () => {

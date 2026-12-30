@@ -631,7 +631,7 @@ test("in WeChat too: five minutes after the user's own message it goes on, and a
     history = [row(305, "Hello?"), ...history];
     for (let i = 6; i < 12; i++) { setSystemTime(paused + i * 61_000); await wechat.round(desk); await desk.alerts(); }
     expect(told).toEqual([]); // nothing broke: only on the Mac
-    expect(notices(desk).map((n) => n.text)).toEqual(["你暂停了这个聊天，对方又发了消息，还没人回 · 微信 小林"]);
+    expect(notices(desk).map((n) => n.text)).toEqual(["微信 小林：你暂停了这个聊天，对方又发了消息，还没人回"]);
     expect(calls.filter((c) => c[0] === "send")).toHaveLength(1);
   } finally { setSystemTime(); }
 });
