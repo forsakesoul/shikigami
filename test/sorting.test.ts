@@ -10,7 +10,7 @@ import { atWork } from "../src/platforms/lark/know.ts";
 import { pass, passMessages } from "../src/platforms/lark/pass.ts";
 import { mayHave, sortLark } from "../src/platforms/lark/sorting.ts";
 import { pickTopic, withReaders, type Room } from "../src/platforms/lark/topic.ts";
-import { setLevel, worksOn } from "../src/triage.ts";
+import { setLevel, worksOn, type Level } from "../src/triage.ts";
 import { pollOnce, readState, registerWatch, type Delivered } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -21,8 +21,9 @@ const ROOMS: Room[] = [{ owner: SHOP, cwd: "/h/work/shopfront" }, { owner: BIRD,
 const DOES: Record<string, string> = { [SHOP]: "the checkout page", [BIRD]: "exporting statements", [OTTER]: "mending the login page" };
 
 /** The model names the session that works on `to`; the shop session follows the chat. */
-function world(o: { work?: boolean; light?: boolean; waitMs?: number; rooms?: Room[] } = {}) {
+function world(o: { work?: boolean; level?: Level | null; waitMs?: number; rooms?: Room[] } = {}) {
   const root = tempDir("sorting-"), env = { OCS_HOME: join(root, "ocs"), SHIKIGAMI_HOME: join(root, "shikigami"), HOME: root }, chat: LarkMessage[] = [], woken: { owner: string; text: string }[] = [], asked: string[] = [];
+  if (o.level !== null) setLevel(env, o.level ?? "auto"); // null: never chosen
   let clock = T0, codes: Delivered[] = [], live = o.rooms ?? ROOMS, answer: { to: string; after?: number } = { to: "none" };
   const run: LarkRun = async (args) => ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: args[1] === "chats" ? { chat_mode: "p2p" }
     : { messages: args[1] === "+messages-mget" ? chat.filter((m) => args[args.indexOf("--message-ids") + 1]!.split(",").includes(m.message_id!)) : chat } }) });
@@ -30,7 +31,7 @@ function world(o: { work?: boolean; light?: boolean; waitMs?: number; rooms?: Ro
     asked.push(p);
     if (answer.after) await Bun.sleep(answer.after);
     const n = p.split("\n").flatMap((l) => { try { const x = JSON.parse(l); return x.works_on === DOES[answer.to] && x.n ? [String(x.n)] : []; } catch { return []; } })[0];
-    return { ok: true, text: JSON.stringify({ to: n ?? (DOES[answer.to] ? "unsure" : answer.to), why: "the export" }), ...(o.light === false ? {} : { light: true as const }) };
+    return { ok: true, text: JSON.stringify({ to: n ?? (DOES[answer.to] ? "unsure" : answer.to), why: "the export" }) };
   };
   const put = (from: string, id: string, content: string, reply_to?: string) => { chat.push({ message_id: id, chat_id: CHAT, content, message_position: String(chat.length + 1), msg_type: "text", time: clock, sender: { id: from, name: from === ME ? "leo" : "mia", sender_type: "user" }, ...(reply_to ? { reply_to } : {}) } as unknown as LarkMessage); };
   return {
@@ -93,10 +94,9 @@ test("none, unsure and the chat's own session leave everything as it was", async
   }
 });
 
-test("without a word of the user another model than the small one only says whose it may be; the levels do as they say", async () => {
-  for (const [light, level, owner, hint] of [[false, undefined, SHOP, true], [false, "auto", BIRD, false], [true, "hint", SHOP, true], [true, "off", SHOP, false]] as const) {
-    const w = begun({ light });
-    if (level) setLevel(w.env, level);
+test("without a word of the user it only says whose it may be; the levels do as they say", async () => {
+  for (const [level, owner, hint] of [[null, SHOP, true], ["auto", BIRD, false], ["hint", SHOP, true], ["off", SHOP, false]] as const) {
+    const w = begun({ level });
     w.says_(BIRD);
     w.says("om_m1", "two columns are still missing", "om_hand1");
     expect(await w.round()).toEqual([owner]);
