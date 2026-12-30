@@ -2,8 +2,9 @@
 // Windows has no process groups. A job object does the same: whatever the program starts, also what lost its parent, is in the
 // job of this process and ends with it, however it ends. The service and its updates are not in it.
 import { spawn } from "node:child_process";
-import { closeSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { programOf, type AiId } from "./ai.ts";
 
 export const RUN_COMMAND = "_run";
 
@@ -37,4 +38,17 @@ export function runConfined([seconds, dir, bin, ...args]: string[], confine = ow
   p.on("error", () => over(127));
   p.on("exit", (code) => over(code ?? 1));
   setTimeout(() => over(), Number(seconds) * 1000);
+}
+
+/** `shikigami _open <file>`: starts the session that the file describes in this terminal, and removes the file first. Windows
+ * PowerShell loses quotes and ends at line breaks, so a first message cannot go through it (sessions/windows.ts). */
+export const OPEN_COMMAND = "_open";
+export async function openHere(file: string): Promise<number> {
+  let command: string[];
+  try { command = JSON.parse(readFileSync(file, "utf8")) as string[]; } finally { rmSync(file, { force: true }); }
+  const [name, ...args] = command, bin = programOf(name as AiId, process.env);
+  if (bin === null) { console.error(name + ".exe: not found"); return 127; }
+  process.on("SIGINT", () => {}); // meant for the session
+  const p = spawn(bin, args, { stdio: "inherit" });
+  return new Promise((resolve) => { p.on("error", (e) => { console.error(e.message); resolve(126); }); p.on("exit", (code) => resolve(code ?? 1)); });
 }

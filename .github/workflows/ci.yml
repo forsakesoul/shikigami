@@ -54,5 +54,8 @@ jobs:
       - run: ./test/windows/build.ps1 -To out -Next 99.0.0
       - run: bun test/windows/oncall.ts out 99.0.0
       - run: ./test/windows/standard-user.ps1 -Built out
+      # The real Codex, with a made-up model on this computer.
+      - run: npm install --global --prefix codex --ignore-scripts @openai/codex@0.180.0
+      - run: bun test/windows/codex.ts "$PWD/codex"
       # Most other tests use shell scripts as doubles and run on Linux only.
       - run: bun test test/oncall-task.test.ts test/presence.test.ts

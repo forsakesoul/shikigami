@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { aiFor, AI_NAME, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
@@ -70,14 +70,15 @@ export function smallOf(id: AiId, env: NodeJS.ProcessEnv): { model: string; name
 
 /** A folder of its own for Codex, since the user's holds more than settings: instructions, skills, hooks. The login stays
  * one and the same file: Codex renews it from time to time, and a copy would sign the user out. Where the user's is in the
- * keychain there is no file, and Codex can be signed in for this folder alone (signInScript). */
+ * keychain there is no file, and Codex can be signed in for this folder alone (signInScript). So it is on Windows where files
+ * cannot be linked: Codex replaces the file when it renews the login, which would part a hard link without a word. */
 export function ownHome(env: NodeJS.ProcessEnv): string {
   const home = join(placeOf(env), "codex"), theirs = codexHome(env), login = ownCodexLogin(env), real = join(theirs, "auth.json");
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const at = lstatSync(login, { throwIfNoEntry: false });
   // Never a link to nothing: signing in here would write through it into the user's folder.
   if (!existsSync(real)) { if (at?.isSymbolicLink()) rmSync(login, { force: true }); }
-  else if (!at?.isSymbolicLink() || readlinkSync(login) !== real) { rmSync(login, { force: true }); symlinkSync(real, login); }
+  else if (canLink(env) && (!at?.isSymbolicLink() || readlinkSync(login) !== real)) { rmSync(login, { force: true }); symlinkSync(real, login); }
   const settings = join(theirs, "config.toml"), part = join(home, "config." + process.pid + ".part");
   writeFileSync(part, existsSync(settings) ? chosen(readFileSync(settings, "utf8")) : "", { mode: 0o600 });
   renameSync(part, join(home, "config.toml"));
@@ -100,7 +101,7 @@ const abilities = new Map<string, { help: string; features: string }>();
 export function abilitiesOf(bin: string, env: NodeJS.ProcessEnv): { help: string; features: string } {
   const s = statSync(bin), key = [realpathSync(bin), s.size, s.mtimeMs].join(" "), had = abilities.get(key);
   if (had) return had;
-  const says = (...args: string[]) => { const r = spawnSync(bin, args, { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "ignore"] }); return r.status === 0 ? r.stdout : ""; };
+  const says = (...args: string[]) => { const r = spawnSync(bin, args, { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }); return r.status === 0 ? r.stdout : ""; };
   const got = { help: says("exec", "--help"), features: says("features", "list") };
   if (got.help !== "" && got.features !== "") abilities.set(key, got);
   return got;

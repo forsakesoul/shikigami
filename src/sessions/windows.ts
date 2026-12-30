@@ -50,7 +50,7 @@ export function hostOf(pid: number, all: readonly Proc[]): string {
 }
 
 // PowerShell ends a quotation at a curly mark too.
-const quote = (s: string) => "'" + s.replace(/['\u{2018}-\u{201b}]/gu, (q) => q + q) + "'";
+export const quote = (s: string) => "'" + s.replace(/['\u{2018}-\u{201b}]/gu, (q) => q + q) + "'";
 /** A script that goes on with a session. Null when an argument cannot be handed on: Windows PowerShell loses quotes in them. */
 export function script(file: string, dir: string, title: string, command: readonly string[]): string | null {
   if (command.some((a) => a.includes('"') || a === "" || /[\r\n]/.test(a) || (/\s/.test(a) && a.endsWith("\\")))) return null;
