@@ -18,10 +18,12 @@ const (
 	WeChat   App = "wechat"
 	DingTalk App = "dingtalk"
 	Slack    App = "slack"
+	Telegram App = "telegram"
+	WhatsApp App = "whatsapp"
 )
 
 // Apps are those this app can show. The service leaves out any other.
-var Apps = []App{Lark, WeChat, DingTalk, Slack}
+var Apps = []App{Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp}
 
 type Scope string
 
@@ -55,6 +57,7 @@ const (
 	ReasonLimit   Reason = "limit"   // too many replies within an hour
 	ReasonLong    Reason = "long"    // messages too long
 	ReasonFront   Reason = "front"   // WeChat was in front for too long
+	ReasonPace    Reason = "pace"    // kept back to spare the account
 	ReasonOpen    Reason = "open"    // not answered, and they may wait
 	ReasonLook    Reason = "look"    // the user was said to be on it
 	ReasonTag     Reason = "tag"     // a tag says that the user looks first

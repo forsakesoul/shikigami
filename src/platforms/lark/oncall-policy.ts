@@ -29,7 +29,7 @@ const useOf: Record<Locale, string> = {
   ja: "書き方: 対応 田中 / 対応 グループ 開発 / 対応 すべて / 解除", es: "Escribe: cubrir Ana / cubrir grupo Ventas / cubrir todo / retomar",
 };
 const nameless: Record<Locale, string> = { en: "Name required", zh: "缺少名字", ja: "名前を指定してください", es: "Falta el nombre" };
-const CALLED: Record<ChatApp, string> = { lark: "飞书|feishu|lark", wechat: "微信|wechat", dingtalk: "钉钉|dingtalk", slack: "slack", telegram: "telegram|电报" };
+const CALLED: Record<ChatApp, string> = { lark: "飞书|feishu|lark", wechat: "微信|wechat", dingtalk: "钉钉|dingtalk", slack: "slack", telegram: "telegram|电报", whatsapp: "whatsapp" };
 const ANY_APP = Object.values(CALLED).join("|"), IN_APP = new RegExp("(?:在|用|到)?(?:" + ANY_APP + ")(?:上|里)?|\\b(?:on|in|por|en) (?:" + ANY_APP + ")\\b", "i"), IN_APP_JA = new RegExp("(?:" + ANY_APP + ")で[、,\\s]*", "i");
 /** Takes "on DingTalk" out of a line. */
 function inApp(s: string, how: RegExp, gap: string): { rest: string; app?: ChatApp } {

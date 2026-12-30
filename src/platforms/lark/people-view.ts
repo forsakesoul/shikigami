@@ -254,7 +254,7 @@ export class People {
   }
   /** What the user calls somebody, if that is what the sentence is about. */
   private naming(s: string, chosen: string, loose: boolean): { noted: Heard[]; which?: Which } | undefined {
-    const at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
+    const at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报|whatsapp)\s*(?:里|上|里面)?的?\s*(.+)$/iu.exec(s.trim()), app = at ? appNamed(at[1]!) : undefined;
     const known = (w: string) => { const a = this.find(clean(w), app); return a && a !== "several" ? a.key : undefined; }, got = namings(at ? at[2]! : s, known, loose);
     if (!got) return undefined;
     const all = got.list.map((x) => ({ ...x, key: x.who === "" ? chosen : known(x.who) ?? "" }));
@@ -274,7 +274,7 @@ export class People {
   }
   /** Does the sentence begin with somebody who is known, or with "I"? */
   private about(s: string): boolean {
-    const t = key(s.replace(/^(?:飞书|微信|钉钉|抖音|小红书|微博|lark|feishu|wechat|dingtalk|slack|telegram|电报|discord)\s*(?:里|上|里面)?的?\s*/iu, ""));
+    const t = key(s.replace(/^(?:飞书|微信|钉钉|抖音|小红书|微博|lark|feishu|wechat|dingtalk|slack|telegram|电报|whatsapp|discord)\s*(?:里|上|里面)?的?\s*/iu, ""));
     if (/^(?:我(?:调到|搬到|搬去|人在|常驻|是|做))/u.test(s)) return true;
     return this.names().some((n) => key(n).length >= 2 && t.startsWith(key(n)));
   }
@@ -310,8 +310,8 @@ export class People {
       if (off.is === "back") return endLeave(this.desk, off.key) && { name: off.name, what: "back", text: "" };
       return { name: off.name, what: "away", text: spanText(setLeave(this.desk, off.key, off.name, off.is, "", this.now()), localeOf(this.desk.get("locale"))) };
     }
-    const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
-    let m = /^(.+?)\s*的\s*(抖音|小红书|微信|钉钉|slack|telegram|电报|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|dingtalk|slack|telegram|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
+    const s = raw.replace(/[.!！。]+$/u, ""), at = /^(飞书|lark|feishu|微信|wechat|钉钉|dingtalk|slack|telegram|电报|whatsapp|抖音|小红书|微博|discord)\s*(?:里|上|里面)?的?\s*(.+)$/iu, where = (x: string) => { const m = at.exec(x.trim()), app = m ? appNamed(m[1]!) : undefined; return { app, name: clean(app ? m![2]! : x) }; };
+    let m = /^(.+?)\s*的\s*(抖音|小红书|微信|钉钉|slack|telegram|电报|whatsapp|微博|discord|github)\s*(?:号|账号)?\s*(?:是|叫)\s*(.+)$/iu.exec(s) ?? /^(.+?)['’]s\s+(douyin|xiaohongshu|rednote|wechat|dingtalk|slack|telegram|whatsapp|weibo|discord|github)(?:\s+(?:account|handle))?\s+is\s+(.+)$/iu.exec(s);
     if (m) {
       const who = where(m[1]!), a = this.find(who.name, who.app), app = appNamed(m[2]!)!, name = clean(m[3]!);
       if (!a || a === "several" || name.length > 60) return undefined;

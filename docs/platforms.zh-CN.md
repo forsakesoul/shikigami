@@ -13,7 +13,7 @@
 | 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 不支持 | 支持 | 不支持 |
 | 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
 | 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | [私聊和 @ 你的，试用](oncall.zh-CN.md#telegram) | 不支持 | 不支持 | 不支持 |
+| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | [私聊和 @ 你的，试用](oncall.zh-CN.md#telegram) | [试用](oncall.zh-CN.md#whatsapp) | 不支持 | 不支持 |
 | 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
 
 ## 回复唤醒
@@ -64,7 +64,7 @@ dws 还在共创阶段，要先由组织管理员开通命令行权限，再用 
 
 试用版，只在 Mac 上有，默认关着。企业微信自带微信插件，能把你的消息转到微信。式神在微信里读这些消息，提醒你，并拟好回复。**发送由你自己在企业微信里做。** 式神没有替你发的办法，也不操作企业微信客户端，因为企业微信会处罚自动操作的账号。所以这只是「提醒加草稿」，不是值班。
 
-要先按[微信](#微信)那一节装好 wechat-use，版本要能读企业微信转来的消息。用那个微信关注你们企业的微信插件，再打开两个开关：
+要先按[微信](#微信)那一节装好 wechat-use，版本要能读企业微信转来的消息。还读不了的话，页面会写明，等它的下一版就行。用那个微信关注你们企业的微信插件，再打开两个开关：
 
 1. 你自己：在企业微信的消息通知设置里，关掉「仅在企业微信中接收消息」。
 2. 企业管理员：在管理后台的微信插件设置里，允许成员在微信里收聊天消息。只开提醒的话，读不到正文。
@@ -122,11 +122,15 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 - **登录文件等于你的整个账号。** 存在 `~/.config/shikigami/telegram.json`，权限 600，不打印，不进日志。谁拿到它，就能读写你账号里的一切。在 Telegram → 设置 → 设备 里可以结束它。
 - **还没有人用真实账号试过。**
 
-连接：
+在 Mac App 的「设置 > 聊天软件」里点 Telegram 的「连接」。不用敲命令，也不用输手机号和登录验证码：
 
-1. 在 <https://my.telegram.org> → API development tools 拿到 `api_id` 和 `api_hash`。
-2. 在你自己的终端里运行 `shikigami telegram connect`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，密钥、验证码和密码都不显示。想把文件放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
-3. `shikigami telegram disconnect` 会停掉 Telegram 值班、删除登录文件，并在 Telegram 那边退出登录。连不上 Telegram 时文件照样删，再提醒你去「设备」里结束。
+1. 看完说明，点同意。
+2. 在 <https://my.telegram.org> → API development tools 拿到 `api_id` 和 `api_hash`，贴进来。只做一次。
+3. 用手机扫码：Telegram → 设置 → 设备 → 关联桌面设备。开了两步验证的，再输一次密码。密码只发给 Telegram，不保存。
+
+也可以在你自己的终端里运行 `shikigami telegram connect`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，密钥、验证码和密码都不显示。想把文件放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
+
+在 App 里点「管理」断开，或者运行 `shikigami telegram disconnect`，会停掉 Telegram 值班、删除登录文件，并在 Telegram 那边退出登录。连不上 Telegram 时文件照样删，再提醒你去「设备」里结束。
 
 **为什么要自己申请 api_id。** Telegram 允许整个项目共用一个 api_id，那样你可以省掉第一步。但一个手机号只能申请一个，违规通知只发给那个账号，十天没改好就停用，所有用户一起断。AI 这一条还说不清，一次投诉就可能让大家都用不了。网上能找到的官方客户端 api_id 不允许拿来用，用了账号会被限制。所以现在每个人用自己的。
 
@@ -146,9 +150,11 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 **WhatsApp 不允许非官方客户端，你的账号有可能被限制或封禁**，见 [WhatsApp 的说明](https://faq.whatsapp.com/1217634902127718)。连接前会先讲明这一点，你同意才连。
 
-1. 在你自己的终端里运行 `shikigami whatsapp connect`，看完风险说明，同意。
+1. 在 Mac App 的「设置 > 聊天软件」里点 WhatsApp 的「连接」，或者在你自己的终端里运行 `shikigami whatsapp connect`。看完风险说明，同意。
 2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64。Windows 暂不支持。
-3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。
+3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。码隔一会儿会换，窗口里总是最新的。
+
+连上后[值班](oncall.zh-CN.md#whatsapp)可以代答私聊和你选的群，一开始是待命和试写。
 
 - 会话号：个人是 `15550100001@s.whatsapp.net`，群是 `…@g.us`，用 `shikigami whatsapp chats [名字]` 查。消息号写成 `<会话>/<编号>`。
 - `send -- --chat <会话> --text …`；`reply -- --reply-to <会话>/<编号> --text …` 会引用那条消息。对方引用你的消息算回复；私聊里对方之后发的消息都算。

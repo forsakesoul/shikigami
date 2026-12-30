@@ -157,17 +157,17 @@ var es = Text{
 		desk.ReasonUnread: "Imagen o archivo, míralo tú", desk.ReasonChecks: "El borrador no pasó la revisión, no se envió",
 		desk.ReasonUnsure: "No es seguro que la respuesta llegara", desk.ReasonOffline: "Su sesión está cerrada",
 		desk.ReasonGap: "Demasiados mensajes para leerlos todos", desk.ReasonRun: "No se generó el borrador", desk.ReasonSender: "Remitente sin confirmar",
-		desk.ReasonLimit: "10 respuestas en una hora", desk.ReasonLong: "Mensajes demasiado largos", desk.ReasonFront: "WeChat siguió en primer plano, no se envió",
+		desk.ReasonLimit: "10 respuestas en una hora", desk.ReasonLong: "Mensajes demasiado largos", desk.ReasonPace: "No se envió: más mensajes podrían restringir la cuenta. La respuesta está en el aviso", desk.ReasonFront: "WeChat siguió en primer plano, no se envió",
 		desk.ReasonOpen: "Sin responder, quizá esperan tu respuesta", desk.ReasonLook: "Se contestó que lo estás mirando, échale un vistazo", desk.ReasonTag: "No se envió por una etiqueta, contesta tú",
 	},
 
 	Sessions: map[desk.Session]string{desk.NoSession: "sin sesión", desk.Idle: "libre", desk.Waiting: "te espera", desk.Working: "trabajando", desk.Closed: "cerrada"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)"}[app]
+		return map[desk.Scope]string{desk.Person: "Chat directo de ", desk.Group: "Grupo de "}[scope] + map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.Telegram: "Telegram (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app]
 	},
 	OpenSession: "Abrir la sesión", Reopen: "Reabrir la sesión",
-	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack"},
+	OpenChat: map[desk.App]string{desk.Lark: "Abrir Lark", desk.WeChat: "Abrir WeChat", desk.DingTalk: "Abrir DingTalk", desk.Slack: "Abrir Slack", desk.Telegram: "Abrir Telegram", desk.WhatsApp: "Abrir WhatsApp"},
 	Resume:   "Reanudar", TurnOff: "Desactivar", Leave: "Dejar de seguir…", Cover: "Cubrir",
 
 	Review:      "Enséñamelo antes",

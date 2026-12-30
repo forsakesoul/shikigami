@@ -151,17 +151,17 @@ var zh = Text{
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",
-		desk.ReasonLimit: "一小时已经回了 10 条", desk.ReasonLong: "消息太长", desk.ReasonFront: "微信窗口一直在最前面，没发出去",
+		desk.ReasonLimit: "一小时已经回了 10 条", desk.ReasonLong: "消息太长", desk.ReasonPace: "再多发账号可能被限制，没有发，回复在提醒里", desk.ReasonFront: "微信窗口一直在最前面，没发出去",
 		desk.ReasonOpen: "没有回，对方可能还在等", desk.ReasonLook: "已经应了一声，要你去处理", desk.ReasonTag: "按标签要你先看，请你来回",
 	},
 
 	Sessions: map[desk.Session]string{desk.NoSession: "没有开会话", desk.Idle: "空闲", desk.Waiting: "等你回答", desk.Working: "正在忙", desk.Closed: "已关闭"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
+		return map[desk.App]string{desk.Lark: "飞书", desk.WeChat: "微信", desk.DingTalk: "钉钉（试用）", desk.Slack: "Slack（试用）", desk.Telegram: "Telegram（试用）", desk.WhatsApp: "WhatsApp（试用）"}[app] + map[desk.Scope]string{desk.Person: "私聊", desk.Group: "群"}[scope]
 	},
 	OpenSession: "打开会话", Reopen: "重新打开会话",
-	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack"},
+	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram", desk.WhatsApp: "打开 WhatsApp"},
 	Resume:   "恢复", TurnOff: "关闭接管", Leave: "不再跟进…", Cover: "接管",
 
 	Review:      "先给我看",

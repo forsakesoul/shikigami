@@ -12,7 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | [direct chats and mentions, beta](oncall.md#telegram) | no | no | no |
+| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | [direct chats and mentions, beta](oncall.md#telegram) | [beta](oncall.md#whatsapp) | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | no | reading only  | public reads only |
 
@@ -64,7 +64,7 @@ WeChat has no tasks, so it is wake only. wechat-use reads the local WeChat datab
 
 Beta, for the Mac, and off until you turn it on. WeCom can pass on your messages to WeChat with its own WeChat plugin. Shikigami reads them there, reminds you and drafts a reply. **You send it yourself in WeCom.** Shikigami has no way to send there and never operates the WeCom app, since WeCom restricts accounts that are automated. This is a reminder with a draft and not on-call.
 
-You need wechat-use, set up as for [WeChat](#wechat), in a version that reads messages from WeCom. Follow your company's WeChat plugin with that WeChat, then set two switches:
+You need wechat-use, set up as for [WeChat](#wechat), in a version that reads messages from WeCom. If yours cannot yet, the page says so, and there is nothing to do but wait for the next one. Follow your company's WeChat plugin with that WeChat, then set two switches:
 
 1. You: in WeCom's notification settings, turn off "Receive messages only in WeCom".
 2. Your company's admin: in the WeChat plugin settings of the admin console, allow members to receive chat messages in WeChat. With reminders only, there is no text to read.
@@ -122,11 +122,15 @@ Telegram runs as your own account over MTProto (the protocol Telegram's apps use
 - **The sign-in is your whole account.** It is kept in `~/.config/shikigami/telegram.json` with mode 600, and is never printed or logged. Whoever has the file can read and write everything there. Telegram → Settings → Devices ends it.
 - **Nobody has tried it with a real account yet.**
 
-To connect:
+To connect, press **Connect** at Telegram in the Mac app, under **Settings > Chat apps**. No command, phone number or login code is typed:
 
-1. Get an `api_id` and `api_hash` at <https://my.telegram.org> → API development tools.
-2. In a terminal of your own, run `shikigami telegram connect`. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password. None of the secrets are shown. `OCS_TELEGRAM_SESSION_FILE` keeps the file elsewhere. The command refuses to run inside an agent: the code and password are yours to type.
-3. `shikigami telegram disconnect` stops on-call there, deletes the file and signs out at Telegram. If Telegram cannot be reached the file is deleted all the same, and you are told to end the session under Devices.
+1. Read what it means and agree.
+2. Get an `api_id` and `api_hash` at <https://my.telegram.org> → API development tools, once, and paste both.
+3. Scan the code with your phone: Telegram → Settings → Devices → Link Desktop Device. With two-step verification, type that password. It goes to Telegram only and is not kept.
+
+Or run `shikigami telegram connect` in a terminal of your own. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password. None of the secrets are shown. `OCS_TELEGRAM_SESSION_FILE` keeps the file elsewhere. The command refuses to run inside an agent: the code and password are yours to type.
+
+**Manage** in the app, or `shikigami telegram disconnect`, stops on-call there, deletes the file and signs out at Telegram. If Telegram cannot be reached the file is deleted all the same, and you are told to end the session under Devices.
 
 **Why you need an api_id of your own.** Telegram allows one api_id for a whole project, and that would save you the first step. But Telegram gives one per phone number, warns only that account about a breach, and shuts the id for everybody after ten days without a fix. With the question about AI open, one complaint could stop all users at once. The ids of Telegram's own apps that can be found on the web are not allowed and get accounts limited. So for now everybody uses their own.
 
@@ -146,9 +150,11 @@ This adapter follows the GramJS and Telegram API documentation and is tested wit
 
 **WhatsApp does not allow unofficial programs, and your account may be restricted or banned** ([what WhatsApp says](https://faq.whatsapp.com/1217634902127718)). You are told so before connecting, and nothing connects until you agree.
 
-1. In a terminal of your own, run `shikigami whatsapp connect`, read the risk and agree.
+1. Press **Connect** at WhatsApp in the Mac app, under **Settings > Chat apps**, or run `shikigami whatsapp connect` in a terminal of your own. Read the risk and agree.
 2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, or Linux on x64 or arm64. Windows is not supported yet.
-3. On your phone, open Settings > Linked devices > Link a device, and scan the code.
+3. On your phone, open Settings > Linked devices > Link a device, and scan the code. It changes every so often; the window always shows the current one.
+
+[On-call](oncall.md#whatsapp) then can answer direct chats and the groups you choose. It starts on standby and on trial.
 
 - A person's chat is `15550100001@s.whatsapp.net`, a group's is `…@g.us`; `shikigami whatsapp chats [name]` lists them. A message id is `<chat>/<id>`.
 - `send -- --chat <chat> --text …`; `reply -- --reply-to <chat>/<id> --text …` quotes that message. A reply counts when it quotes your message. In a one-to-one chat every later message from the other side counts.

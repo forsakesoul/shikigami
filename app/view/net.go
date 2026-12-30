@@ -682,7 +682,7 @@ func (w *webbing) accounts(now func() desk.Known) {
 		}
 		ui.Text(t.Link).Style(small, s.Margin(6, 0, 0, 0))
 		ui.Row().Style(s.Gap(6)).Children(func() {
-			ui.SelectNamed(app, []string{"wechat", "dingtalk", "slack", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"}, func(x string) string { return t.Apps[x] }).Label(t.Accounts).Disabled(w.locked).Style(s.Width(104))
+			ui.SelectNamed(app, []string{"wechat", "dingtalk", "slack", "telegram", "whatsapp", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"}, func(x string) string { return t.Apps[x] }).Label(t.Accounts).Disabled(w.locked).Style(s.Width(104))
 			ui.TextInput(name).Placeholder(t.LinkName).OnSubmit(send).Label(t.LinkName).Disabled(w.locked).Style(s.Grow(1), s.MinWidth(0), s.Height(30), s.FontSize(12.5))
 			iconButton(icons.Plus, t.Link, send).Disabled(func() bool { return w.locked.Get() || strings.TrimSpace(name.Get()) == "" })
 		})

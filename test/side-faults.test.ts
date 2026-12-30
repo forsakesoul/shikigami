@@ -17,7 +17,7 @@ autoCleanupTempDirs();
 const SIDES = Object.keys(CHATS) as Exclude<ChatApp, "lark">[], NOW = new Date(2026, 11, 30, 12).getTime(), OWNER = "claude-aaaa0001";
 const before = process.env.OCS_HOME;
 /** Two chats and a message, as each app writes their ids. */
-const IDS: Record<typeof SIDES[number], [string, string, string]> = { wechat: ["wxid_zhou1", "wxid_lin01", "1000000001"], dingtalk: ["cidZhou0123456789==", "cidLin0123456789==", "msg0000001"], slack: ["D0123ABCD", "D0123ABCE", "D0123ABCD/1712345678.123456"], telegram: ["700000001", "700000002", "700000001/42"] };
+const IDS: Record<typeof SIDES[number], [string, string, string]> = { wechat: ["wxid_zhou1", "wxid_lin01", "1000000001"], dingtalk: ["cidZhou0123456789==", "cidLin0123456789==", "msg0000001"], slack: ["D0123ABCD", "D0123ABCE", "D0123ABCD/1712345678.123456"], telegram: ["700000001", "700000002", "700000001/42"], whatsapp: ["15550100001@s.whatsapp.net", "15550100002@s.whatsapp.net", "15550100001@s.whatsapp.net/3EB0A1B2"] };
 let main: Desk;
 beforeEach(() => {
   setSystemTime(NOW);

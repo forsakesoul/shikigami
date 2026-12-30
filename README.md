@@ -58,7 +58,7 @@ Send yourself `Shikigami` in Lark and tap a reaction below the menu: ☕ for a p
 - **Groups keep their agent.** A group followed by a coding session is still answered by that session. With all chats covered, on-call steps in if the session goes offline. Once it has been closed for about half an hour, Shikigami asks whether to choose another.
 - **The state is visible.** In Rex, the tab of a session that follows a group shows 🟢 following, 🔴 cut off or ⚪ no longer following. The on-call tab shows the service state and recent replies.
 
-On-call runs on macOS, and as a trial version on [Linux](docs/oncall.md#linux) and, for Lark, on [Windows](docs/oncall.md#windows). Besides Lark it answers [WeChat chats](docs/oncall.md#wechat) that you choose, chats in [DingTalk](docs/oncall.md#dingtalk) direct chats in [Slack](docs/oncall.md#slack), and direct chats and chosen groups in [Telegram](docs/oncall.md#telegram), these three as a beta. You do not need Lark for these. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
+On-call runs on macOS, and as a trial version on [Linux](docs/oncall.md#linux) and, for Lark, on [Windows](docs/oncall.md#windows). Besides Lark it answers [WeChat chats](docs/oncall.md#wechat) that you choose, chats in [DingTalk](docs/oncall.md#dingtalk), direct chats in [Slack](docs/oncall.md#slack), and direct chats and chosen groups in [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp), these four as a beta. You do not need Lark for these. It stops while the Mac sleeps, is offline or has an expired login. See the [on-call guide](docs/oncall.md) for setup and limits.
 
 If the client and backend teams need to debug together, [join an existing Lark group](docs/party.md) or create one. Running this command creates a private group and invites the people listed.
 
@@ -91,7 +91,7 @@ Set `RUN_ID` to the ID of an active run. The Rex console supports pause, continu
 
 **Two paths share one signed-in identity.** The task controller schedules new work and checks the result. The reply poller wakes an existing session with `ocs dm`. It keeps its own cursors under `$OCS_HOME/<platform>`, separate from the task database.
 
-- **Platforms handle conversation.** Each one is an adapter over the platform's own CLI, signed in as you: [lark-cli](https://github.com/larksuite/cli) for Lark, [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) for DingTalk, wechat-use for WeChat, Slack's Web API with your own user token, Telegram's MTProto as your account, mail-use for mail, chrome-use for public replies on X, and the [X API for incoming private messages](docs/platforms.md#x-direct-messages). Lark's command line works through an app of your own, which it creates when you connect.
+- **Platforms handle conversation.** Each one is an adapter over the platform's own CLI, signed in as you: [lark-cli](https://github.com/larksuite/cli) for Lark, [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) for DingTalk, wechat-use for WeChat, Slack's Web API with your own user token, Telegram's MTProto as your account, [wacli](https://github.com/openclaw/wacli) for WhatsApp, mail-use for mail, chrome-use for public replies on X, and the [X API for incoming private messages](docs/platforms.md#x-direct-messages). Lark's command line works through an app of your own, which it creates when you connect.
 - **Shikigami tracks the handoff.** Local SQLite records events, approvals, runs, outgoing messages and audit history. After a restart, the controller checks each run by ID and holds uncertain work for review.
 - **[Open Cross Session](https://github.com/leeguooooo/open-cross-session) (OCS) manages execution.** Check `ocs capabilities` for managed runs and available hosts such as Codex, Claude Code and Pi. The bundled isolated worker targets macOS.
 
@@ -139,7 +139,7 @@ Already using `ocs lark`? [Move the poller](docs/lark.md#migrate-from-ocs-lark) 
 | Have Lark answered while you are away | [On call](docs/oncall.md) |
 | Let a colleague decide for a group or a project | [Let somebody else decide](docs/delegates.md) |
 | Have somebody asked later, and hear the answer | [Follow-ups](docs/oncall.md#follow-ups-ask-somebody-later) |
-| Wake a session when a colleague replies | [Lark messages](docs/lark.md) · [DingTalk, WeChat, Slack, Telegram, mail and X](docs/platforms.md#message-wake) |
+| Wake a session when a colleague replies | [Lark messages](docs/lark.md) · [DingTalk, WeChat, Slack, Telegram, WhatsApp, mail and X](docs/platforms.md#message-wake) |
 | Look at Xiaohongshu or Douyin comments once, by hand | [Xiaohongshu and Douyin](docs/platforms.md#xiaohongshu-and-douyin) |
 | Give a direct chat to a session of its own | [Hand a chat over](docs/handoff.md) |
 | Run tasks from DingTalk todos | [Platforms](docs/platforms.md#dingtalk) |

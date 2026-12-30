@@ -31,7 +31,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { NotSent, OncallApi, type DeskApi } from "./oncall-api.ts";
+import { Kept, NotSent, OncallApi, type DeskApi } from "./oncall-api.ts";
 import {
   draftState,
   follow,
@@ -771,7 +771,7 @@ export class Desk {
   fromHere(chat: string, m: LarkMessage): boolean {
     return m.marked === true || (this.get<string[] | null>("said:" + chat) ?? []).includes(textHash(m.content ?? "")) || this.get<State | null>("room:" + chat)?.own.includes(m.message_id!) === true;
   }
-  save(p: Plan, r: State, status: string, why?: Reason) {
+  save(p: Plan, r: State, status: string, why?: Reason, /** Written and not sent. */ draft?: string) {
     this.db
       .transaction(() => {
         if (this.plan().epoch !== p.epoch) throw Error("Plan changed");
@@ -785,6 +785,7 @@ export class Desk {
             why,
             id: randomUUID(),
             owner: p.owner,
+            ...(draft === undefined ? {} : { draft }),
             ...(r.wants && (why === "open" || why === "look") ? { wants: r.wants } : {}),
           });
         r.status = status;
@@ -817,7 +818,7 @@ export class Desk {
     const { desk, id } = this.whose(chat);
     // Another request after one that the user was told of is told as well; a reminder of the same one is not.
     if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request?.at ?? 0)) clear(this, "chat:" + chat);
-    await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : ""), {
+    await tell(this, typeof a.text === "string" ? a.text : look ? why + " · " + a.name : copy[lang].alert + " · " + a.name + (why ? "\n" + why : "") + (typeof a.draft === "string" ? "\n\n" + a.draft : ""), {
       ...(a.why === "paused" ? { tier: "fyi" } : { id: "chat:" + chat, tier: "fault" }), title: a.name, body: typeof a.text === "string" ? a.text : why || copy[lang].alert,
       group: "chat:" + chat, open: desk !== this && id === "login" ? { page: "home" } : { chat: id, app: desk.app },
     });
@@ -1686,7 +1687,12 @@ export class Desk {
       });
     } catch (e) {
       if (this.plan().epoch !== p.epoch) return;
-      if (e instanceof NotSent) {
+      if (e instanceof Kept) {
+        // Waiting does not help soon. The user gets the text and can send it by hand.
+        r.ready = r.previous = undefined;
+        r.cursor = m.message_id;
+        this.save(p, r, "review", "pace", reply);
+      } else if (e instanceof NotSent) {
         // Nothing went out: keep the reply and try again soon. Only real sends count towards the hourly limit.
         this.db.run("delete from events where chat=? and (state='waiting' or rowid=(select max(rowid) from events where chat=? and state='sending'))", [t.chat, t.chat]);
         if (this.activeService) updateState(process.env, (state) => { state.handled = state.handled.filter((x) => x !== m.message_id); });
