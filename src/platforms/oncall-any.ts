@@ -59,7 +59,9 @@ export function connected(main: Desk): Desk[] {
   return main.others.filter((d) => d.plan());
 }
 const quoted = (args: readonly string[]) => args.map((a) => (/^[\p{L}\p{N}_./:@-]+$/u.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'")).join(" ");
-const each = (list: Desk[], args: readonly string[]) => list.map((d) => "  shikigami " + d.app + " oncall " + quoted(args)).join("\n");
+/** One of two accounts in the same app has to be named. */
+const aimed = (main: Desk, d: Desk, args: readonly string[]): string[] => (main.others.some((o) => o !== d && o.app === d.app) && (d.label || d.acct) ? [...args, "--account", d.label || d.acct] : [...args]);
+const each = (main: Desk, list: Desk[], args: readonly string[]) => list.map((d) => "  shikigami " + d.app + " oncall " + quoted(aimed(main, d, args))).join("\n");
 type Run = (app: Side, args: string[], session?: Session) => Promise<void>;
 const runIn: Run = async (app, args, session) => (await COMMAND[app]())(args, session);
 
@@ -67,20 +69,20 @@ const runIn: Run = async (app, args, session) => (await COMMAND[app]())(args, se
 export async function elsewhere(main: Desk, args: string[], l: Locale, session?: Session, about?: Intent, run: Run = runIn): Promise<void> {
   const list = connected(main);
   if (list.length === 0) throw Error(connectHelp(l));
-  if (list.length === 1) return run(list[0]!.app as Side, args, session);
+  if (list.length === 1) return run(list[0]!.app as Side, aimed(main, list[0]!, args), session);
   if (about && (about.action === "start" || about.action === "stop") && about.scope !== "all") {
     const { scope, name } = about, found = await Promise.all(list.map(async (d): Promise<Target | undefined> => { try { d.ready(); return await d.api.resolve(scope, name); } catch { return undefined; } }));
     const hits = list.filter((_, i) => found[i] !== undefined);
-    if (hits.length === 1) return run(hits[0]!.app as Side, args, session);
-    if (hits.length > 1) throw Error(words[l].several + "\n" + each(hits, args));
+    if (hits.length === 1) return run(hits[0]!.app as Side, aimed(main, hits[0]!, args), session);
+    if (hits.length > 1) throw Error(words[l].several + "\n" + each(main, hits, args));
   }
-  throw Error(words[l].which + "\n" + each(list, args));
+  throw Error(words[l].which + "\n" + each(main, list, args));
 }
 
 /** What the other apps do, beside the status of the main desk. */
 export const othersStatus = (main: Desk): object[] => main.others.filter((d) => d.plan()).map((d) => {
   const s = d.status(), error = d.get<string | null>("error");
-  return { app: d.app, coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(error ? { error } : {}) };
+  return { app: d.app, ...(d.label ? { account: d.label } : {}), coverage: s.coverage, trial: d.trial(), paused: !!d.get<Paused | null>("paused"), ...(error ? { error } : {}) };
 });
 
 const SWITCH: Record<"pause" | "resume", RegExp> = {
@@ -105,8 +107,8 @@ export async function switchCommand(main: Desk, act: "pause" | "resume", l: Loca
   if (!main.plan() && connected(main).length === 0) throw Error(connectHelp(l));
   // Stopping is always right. Answering again in the user's name needs their own word.
   if (act === "resume" && who.session !== undefined && !(who.typed !== undefined && who.typed <= now && now - who.typed <= WORD_MS)) throw Error(w.typed);
-  const { done, failed } = await switchAll(main, act), names = (list: Desk[]) => list.map((d) => APPS[d.app][l]).join(l === "zh" || l === "ja" ? "、" : ", ");
-  const lines = [...(done.length > 0 ? [w.done(act, names(done))] : []), ...failed.map((f) => w.failed(APPS[f.desk.app][l], f.why instanceof Error ? f.why.message : String(f.why)))];
+  const { done, failed } = await switchAll(main, act), names = (list: Desk[]) => list.map((d) => d.called(l)).join(l === "zh" || l === "ja" ? "、" : ", ");
+  const lines = [...(done.length > 0 ? [w.done(act, names(done))] : []), ...failed.map((f) => w.failed(f.desk.called(l), f.why instanceof Error ? f.why.message : String(f.why)))];
   return { text: lines.length > 0 ? lines.join("\n") : w.already[act], ok: failed.length === 0 };
 }
 

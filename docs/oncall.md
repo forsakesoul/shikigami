@@ -18,6 +18,10 @@ shikigami oncall install
 
 **WeChat without Lark:** install wechat-use, sign in to its WeChat, then run `shikigami oncall prepare`. No Lark account is needed. Cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
+**From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Karl`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
+- `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
+- `shikigami oncall answer` shows the requests of your sessions one by one, to answer in your own terminal: `y` yes, `n` no, Enter for later, or a sentence. A session cannot answer for you.
+
 Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Homebrew

@@ -46,6 +46,16 @@ test("with several, a name decides, and otherwise the commands to choose from ar
   await expect(elsewhere(main, ["away"], "en", undefined, undefined, run)).rejects.toThrow("shikigami slack oncall away");
   expect(ran).toHaveLength(1);
 });
+test("one of two accounts in the same app is named", async () => {
+  const home = deskOf("wechat", "wxid_a", ["Karl"]), work = deskOf("wechat", "wxid_b", ["Bob"]);
+  home.label = "home"; work.label = "work"; work.acct = "wxid_b";
+  main.others.splice(0, 2, home, work); plan(home, "wxid_a"); plan(work, "wxid_b");
+  await elsewhere(main, ["cover", "Bob"], "en", undefined, intent("cover Bob"), run);
+  expect(ran).toEqual([["wechat", ["cover", "Bob", "--account", "work"]]]);
+  await expect(elsewhere(main, ["away"], "en", undefined, undefined, run)).rejects.toThrow("wechat oncall away --account home");
+  expect((await switchCommand(main, "pause", "en", {}, NOW)).text).toBe("Paused: WeChat (home), WeChat (work)");
+  home.db.close(); work.db.close();
+});
 test("with none, every app's way is named, not Lark's alone", async () => {
   main.others.length = 0;
   await expect(elsewhere(main, ["away"], "en", undefined, undefined, run)).rejects.toThrow("shikigami slack connect");
