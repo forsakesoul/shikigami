@@ -147,7 +147,7 @@ export interface Joining {
   /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
   steps?: true;
   /** Where the app is made, where it is deleted, and whether messages arrive at once. about: with steps, what is said of it once it is connected. */
-  where(): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
+  where(l: Locale): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
   /** text: what is wrong, or what else to know, for the user. */
   connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | (string & {}) | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
@@ -356,7 +356,7 @@ export class AppSession {
     const to = Object.hasOwn(this.deps.join ?? {}, text(m.app)) ? this.deps.join![text(m.app)]! : undefined, l = this.locale ?? detectLang();
     if (!this.withPeople || to === undefined) throw new Refused("unknown");
     await this.allowed();
-    if (m.step === "where") return to.where();
+    if (m.step === "where") return { ...to.where(l), ...(to.steps ? { steps: true } : {}) };
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
     if (m.step === "connect" && to.steps) {

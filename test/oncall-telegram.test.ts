@@ -6,6 +6,8 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { telegramDesk, type TelegramDesk } from "../src/platforms/oncall-telegram.ts";
 import { goes } from "../src/platforms/telegram/cli.ts";
+import { joining } from "../src/platforms/oncall-join.ts";
+import { TelegramSignIn } from "../src/platforms/telegram/connect.ts";
 import { chatOf, listenTelegram, type Line } from "../src/platforms/telegram/events.ts";
 import { learnTelegramAccount, operate, telegramAccount, telegramLogout, telegramSessionPath, writeSession } from "../src/platforms/telegram/gramjs.ts";
 import { telegramSetup } from "../src/platforms/telegram/setup.ts";
@@ -269,6 +271,16 @@ test("the sign-in is kept for the user alone, and is never printed or kept elsew
   expect([existsSync(telegramSessionPath(env, false)!), desk.plan() ?? null]).toEqual([false, null as never]);
   await rounds(8);
   expect([desk.get("error") ?? null, main.get("alert:telegram:login") ?? null]).toEqual([null, null]); // it is off, not broken
+});
+
+test("the app lets go of it: nobody is covered, and the sign-in is gone even when Telegram cannot be reached", async () => {
+  await live();
+  main.others = [desk];
+  const to = joining(main, env, fetch, new TelegramSignIn(env)).telegram!;
+  expect(to.where("en").about).toContain("Connected as Me");
+  signIn({ user: ME, session: "" }); // nothing that could reach anybody
+  expect(await to.disconnect("en")).toMatchObject({ done: true, text: expect.stringContaining("did not confirm") });
+  expect([existsSync(telegramSessionPath(env, false)!), desk.plan() ?? null]).toEqual([false, null as never]);
 });
 
 test("where a session's message goes is known by the id or the @name", async () => {
