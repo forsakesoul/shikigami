@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.86.1": {
+    en: "`shikigami lark oncall know` now has duties from WeChat, DingTalk, Slack, Telegram and WhatsApp too; app says where somebody is",
+    zh: "`shikigami lark oncall know` 现在也有从微信、钉钉、Slack、Telegram、WhatsApp 整理出的分工，app 写着这个人在哪个软件",
+    ja: "`shikigami lark oncall know` に、WeChat、DingTalk、Slack、Telegram、WhatsApp から分かった担当も出ます。app がその人のアプリです",
+    es: "`shikigami lark oncall know` incluye ya tareas de WeChat, DingTalk, Slack, Telegram y WhatsApp; app dice dónde está esa persona",
+  },
   "0.86.0": {
     en: "The AI mark decides how you write: marked, others can tell you from the user; unmarked, write as the user. Claim nothing you do not know to be true",
     zh: "AI 标记决定话怎么说：带标记，要让对方分得清你和用户；不带标记，就用用户本人的口气。不确定做过、看过、答应过的事，别说有",
