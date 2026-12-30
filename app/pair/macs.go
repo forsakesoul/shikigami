@@ -48,10 +48,11 @@ type Macs struct {
 	// Changed is called, on any goroutine, after the list changed.
 	Changed func()
 
-	dial func(ctx context.Context, address, node string) (net.Conn, error)
-	mu   sync.Mutex
-	list []Other
-	read bool
+	dial   func(ctx context.Context, address, node string) (net.Conn, error)
+	grants sync.Mutex // serialize changes to reciprocal authorization and device identity
+	mu     sync.Mutex
+	list   []Other
+	read   bool
 }
 
 func NewMacs(store Store, h *Host) *Macs {
@@ -157,7 +158,7 @@ func (h *held) Load() ([]byte, error) { return h.b, nil }
 func (h *held) Save(b []byte) error   { h.b = b; return nil }
 
 // Pair asks the Mac behind a link to take this one. It calls code with what
-// both have to show. Nothing is kept before the user agreed over there and, by
+// both have to show. The local entry is saved only after the user agreed over there and, by
 // closing sure, here: a link that somebody sent must not be enough.
 func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-chan struct{}) error {
 	address, ok := addressIn(link)
@@ -170,6 +171,9 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 		return ErrSelf
 	}
 	defer func() { go m.Host.rest() }()
+	if len(m.Host.Status().Phones) >= phonesMax {
+		return errors.New("device limit reached")
+	}
 	ctx, cancel := context.WithTimeout(ctx, openFor)
 	defer cancel()
 	one := &Mac{Store: &held{}, dial: m.dial, isMac: true}
@@ -183,11 +187,27 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	o := Other{Name: k.Name, Node: k.Node, Address: k.Address, Seen: time.Now()}
 	select {
 	case <-sure:
-		return m.put(o)
 	case <-ctx.Done():
-		m.bye(o)
-		return ctx.Err()
 	}
+	m.grants.Lock()
+	previous, replaced := m.find(func(x Other) bool { return x.Address == address })
+	if err = ctx.Err(); err == nil {
+		if len(m.Host.Status().Phones) >= phonesMax {
+			err = errors.New("device limit reached")
+		} else {
+			err = m.put(o)
+		}
+	}
+	m.grants.Unlock()
+	if err != nil {
+		m.bye(o)
+		return err
+	}
+	// Only the old authenticated connection may retire the old grant.
+	if replaced {
+		m.bye(previous)
+	}
+	return nil
 }
 
 // back is the answer of a Mac that was told where to look back.
@@ -221,6 +241,10 @@ func (m *Macs) Dial(ctx context.Context, id string) (io.ReadWriteCloser, error) 
 			return nil, err
 		}
 	}
+	if _, ok := m.find(func(x Other) bool { return x.ID == id }); !ok {
+		_ = w.Close()
+		return nil, ErrUnpaired
+	}
 	go w.beat()
 	return w, nil
 }
@@ -251,18 +275,41 @@ func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 		go m.Host.rest()
 		return nil
 	}
+	m.grants.Lock()
+	defer m.grants.Unlock()
+	current, ok := m.find(func(x Other) bool { return x.ID == o.ID })
+	if !ok {
+		return ErrUnpaired
+	}
+	if current.Key != "" {
+		if current.Key != got.OK.Key {
+			return ErrUnpaired
+		}
+		return nil
+	}
+	if slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Key == got.OK.Key }) {
+		return ErrUnpaired
+	}
 	if err := m.Host.add(Phone{Key: got.OK.Key, Name: o.Name, Since: time.Now(), Mac: true}); err != nil {
 		return err
 	}
 	if err := m.edit(o.ID, func(o *Other) { o.Key = got.OK.Key }); err != nil {
-		return err
+		return errors.Join(err, m.Host.Remove(got.OK.Key))
 	}
 	return m.Host.Start(ctx) // it may have gone to rest meanwhile
 }
 
 // back is the other end of both: a Mac that the user let in says where it is.
 func (m *Macs) back(from, name, address string) (string, error) {
-	o, ok := m.find(func(o Other) bool { return o.Address == address && o.Key == from })
+	m.grants.Lock()
+	defer m.grants.Unlock()
+	if !slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Mac && p.Key == from }) {
+		return "", ErrUnpaired
+	}
+	o, ok := m.find(func(o Other) bool { return o.Address == address || o.Key == from })
+	if ok && (o.Address != address || o.Key != from) {
+		return "", ErrUnpaired
+	}
 	if !ok {
 		node, err := key.NewNode().MarshalText()
 		if err != nil {
@@ -298,13 +345,17 @@ func (m *Macs) Rename(id, name string) error {
 func (m *Macs) Saw(id string, duty bool) {
 	o, ok := m.find(func(o Other) bool { return o.ID == id })
 	if ok && (o.Duty != duty || time.Since(o.Seen) > 10*time.Minute) {
-		_ = m.edit(id, func(o *Other) { o.Seen, o.Duty = time.Now(), duty })
+		if m.edit(id, func(o *Other) { o.Seen, o.Duty = time.Now(), duty }) == nil {
+			m.Changed()
+		}
 	}
 }
 
 // Part unpairs both ways. The other Mac is told if it can be reached. If not,
 // it still has this one on its list, and gets no answer.
 func (m *Macs) Part(id string) error {
+	m.grants.Lock()
+	defer m.grants.Unlock()
 	o, ok := m.find(func(o Other) bool { return o.ID == id })
 	if !ok {
 		return nil
@@ -347,6 +398,8 @@ func (m *Macs) bye(o Other) {
 
 // gone is told that another Mac unpaired.
 func (m *Macs) gone(k string) {
+	m.grants.Lock()
+	defer m.grants.Unlock()
 	if err := m.change(func(list []Other) []Other {
 		return slices.DeleteFunc(list, func(x Other) bool { return x.Key == k })
 	}); err == nil {

@@ -175,16 +175,16 @@ func (m *Model) dutyOf() []desk.Shift {
 }
 
 // peers are all that show now besides this one, with their names.
-func (m *Model) peers() map[string]*Model {
+func (m *Model) peers() map[*Model]string {
 	r := m.root()
-	out := map[string]*Model{}
+	out := map[*Model]string{}
 	for _, o := range r.others.Get() {
 		if f := r.fars[o.ID]; f != nil && f.m != m {
-			out[o.Called()] = f.m
+			out[f.m] = o.Called()
 		}
 	}
 	if m != r {
-		out[r.phones.Get().Name] = r
+		out[r] = r.phones.Get().Name
 	}
 	return out
 }
@@ -193,7 +193,7 @@ func (m *Model) peers() map[string]*Model {
 func (m *Model) elseOnDuty() string {
 	mine := m.snap.Get().Duty
 	var names []string
-	for name, p := range m.peers() {
+	for p, name := range m.peers() {
 		if slices.ContainsFunc(p.dutyOf(), func(d desk.Shift) bool {
 			return slices.ContainsFunc(mine, func(x desk.Shift) bool { return x.App == d.App && x.Who == d.Who })
 		}) {
@@ -211,7 +211,7 @@ func (m *Model) elseOnDuty() string {
 func (m *Model) twice() desk.App {
 	mine := m.dutyOf()
 	for _, d := range mine {
-		for _, p := range m.peers() {
+		for p := range m.peers() {
 			if slices.ContainsFunc(p.dutyOf(), func(x desk.Shift) bool { return x.App == d.App && x.Who == d.Who }) {
 				return d.App
 			}

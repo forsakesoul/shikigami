@@ -371,8 +371,9 @@ type Update struct {
 }
 
 // Connection is a chat app and where it stands: ready, missing (its program is
-// not installed), signin, approval (somebody else has to allow it), unclear,
-// or trouble (connected, but it cannot be read; How says why).
+// not installed), unfit (it does not run on that computer), signin, approval
+// (somebody else has to allow it), unclear, or trouble (connected, but it
+// cannot be read; How says why).
 type Connection struct {
 	App       App
 	Connected bool
@@ -623,8 +624,10 @@ type Action struct {
 	ID   string `json:"id,omitempty"` // of a chat, contact, request, session or tag
 	App  App    `json:"app,omitempty"`
 	Name string `json:"-"` // to show; never decides anything
-	Tag  string `json:"tag,omitempty"`
-	Rule Rule   `json:"rule,omitempty"`
+	// Scope is what kind of chat it is about, to say what the yes means there.
+	Scope Scope  `json:"-"`
+	Tag   string `json:"tag,omitempty"`
+	Rule  Rule   `json:"rule,omitempty"`
 	// Person is the one to take off a setting; empty for all of them.
 	Person string `json:"person,omitempty"`
 	// Text is what the user wrote.

@@ -187,7 +187,7 @@ func (h *Host) up(ctx context.Context) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	k.Phones = h.kept.Phones
+	k.Name, k.Phones = h.kept.Name, h.kept.Phones
 	if err := h.save(k); err != nil {
 		_ = t.Close()
 		return err

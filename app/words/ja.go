@@ -136,7 +136,7 @@ var ja = Text{
 	ReadOnly: "このアプリはテスト版のため、見るだけで変更できません", ReadOnlySub: "正式な署名のないテスト版です。当番の状況を見るだけで、変更はできません。操作はターミナルの当番タブでしてください。",
 	DemoOpen: "デモ用のデータなので、開くものがありません", CopyCommand: "再開用のコマンドをコピー",
 
-	ForYou: "判断待ち", NothingWaits: "判断待ちはありません", NothingWaitsSub: "リリースやデータ削除などの前に、セッションがここで確認します",
+	ForYou: "判断待ち", NothingWaits: "判断待ちはありません", NothingWaitsSub: "お金を使う、何かを削除するといったことは、先にここで確認します",
 	Runs:    map[string]string{"starting": "起動中", "accepted": "起動済み、結果待ち", "completed": "完了", "failed": "失敗", "unknown": "起動したか不明"},
 	WantsTo: named("%sから確認"),
 	WantsToSend: func(who, chat string) string {
@@ -245,7 +245,7 @@ var ja = Text{
 	NoCamera:        "カメラを使えません。Mac で「リンクをコピー」を押し、ここに貼り付けてください",
 	Connecting:      "接続しています…",
 	CompareTitle:    "数字を確かめる",
-	CompareSub:      "Lark に届いた数字か Mac の数字と同じなら、そちらで許可してください。Lark を開いている間も、この画面は待っています。",
+	CompareSub:      "チャットアプリに届いた数字か Mac の数字と同じなら、そちらで許可してください。確認している間も、この画面は待っています。",
 	TurnedAway:      "このスマホの接続は許可されませんでした",
 	NoAnswer:        "Mac につながりません。コードかリンクの期限が切れたかもしれません。新しいものを取得してください",
 	MacSection:      "ペアリング済みの Mac",

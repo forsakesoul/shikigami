@@ -97,7 +97,7 @@ func (m *Model) firstUse(at string) {
 			button(t.Later, nil, bare, m.step(""))
 		}
 		ui.Spacer()
-		button(t.Next, nil, primary, m.step("ai")).Disabled(func() bool { x := m.snap.Get(); return x.NoApp() })
+		button(t.Next, nil, primary, m.step("ai")).Disabled(func() bool { x := m.snap.Get(); return x.NoApp() && !m.weChatWaits() })
 	}
 	switch at {
 	case "extras":
@@ -198,10 +198,7 @@ func (m *Model) stepApp() {
 	t, r := m.T.First, newRisk()
 	titled(t.Which, t.WhichSub)
 	ui.Column().Style(card).Children(func() { m.appRows(r, false) })
-	ui.Show(func() bool {
-		c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.Lark })
-		return c.App != "" && !c.Connected
-	}, func() { hint(icons.Info, toneQuiet, t.Browser) })
+	ui.Show(m.weChatWaits, func() { hint(icons.Info, toneQuiet, t.Meanwhile) })
 }
 
 func (m *Model) stepAI(pick *ui.Signal[picked]) {
@@ -214,6 +211,12 @@ func (m *Model) stepAI(pick *ui.Signal[picked]) {
 func (m *Model) stepChats() {
 	t := m.T.First
 	titled(t.Chats, t.ChatsSub)
+	ui.Show(func() bool { x := m.snap.Get(); return x.NoApp() }, func() { hint(icons.Info, toneWait, t.Waits) }, m.firstChats)
+}
+
+// firstChats are those there are, and whether replies go out.
+func (m *Model) firstChats() {
+	t := m.T.First
 	ui.Column().Style(card, s.Padding(12, 16), s.Gap(8)).Children(func() {
 		ui.Row().Children(func() {
 			m.options(t.DraftSub, func() int {
@@ -230,8 +233,16 @@ func (m *Model) stepChats() {
 
 func (m *Model) stepDone() {
 	t := m.T.First
-	titled(t.Done, func() string {
+	connected := func() bool { x := m.snap.Get(); return !x.NoApp() }
+	titled(func() string {
+		if !connected() {
+			return t.NotYet
+		}
+		return t.Done
+	}, func() string {
 		switch x := m.snap.Get(); {
+		case x.NoApp():
+			return t.Waits
 		case m.covered() == 0 && !x.All && !x.WeChatAll:
 			return t.DoneNone
 		case x.Trial:
@@ -245,13 +256,17 @@ func (m *Model) stepDone() {
 		item(icons.Moon, toneWait, t.Asleep, t.AsleepSub)
 		line()
 		item(icons.Power, toneAccent, t.Icon, t.IconSub)
-		ui.Show(m.noLark, func() {
+		ui.Show(func() bool { return m.noLark() && connected() }, func() {
 			line()
-			item(icons.Info, toneWait, t.Here, t.HereSub)
+			item(icons.Info, toneWait, t.Here, func() string {
+				if m.snap.Get().WeChatReady {
+					return t.HereWeChat
+				}
+				return t.HereSub
+			})
 		})
 	})
 	m.folderCard()
-	m.wants()
 }
 
 // framed is a page of the first use: what it is about, and below it where to go.
@@ -262,14 +277,14 @@ func framed(body, foot func()) {
 	ui.Row().Style(s.Width(s.Fill), s.MaxWidth(656), s.AlignSelf(s.Center), s.Padding(14, 24, 24, 24), s.Gap(10), s.NoShrink(true), s.Align(s.Center)).Children(foot)
 }
 
-func titled[V ui.StringValue](title string, sub V) {
+func titled[T, V ui.StringValue](title T, sub V) {
 	ui.Column().Style(s.Gap(6)).Children(func() {
 		ui.Text(title).Style(display)
 		ui.Text(sub).Style(normal, s.TextColor(s.Palette.TextMuted))
 	})
 }
 
-func item(icon *ui.SVG, look tone, title, sub string) {
+func item[V ui.StringValue](icon *ui.SVG, look tone, title string, sub V) {
 	ui.Row().Style(row).Children(func() {
 		glyph(icon, look, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {

@@ -165,7 +165,7 @@ func TestStandby(t *testing.T) {
 	b, _ := several(t, demo.Normal, "zh-Hans", demo.Empty)
 	f := b.m.fars["a"].m
 	if !ui.Untrack(f.standby) {
-		t.Skip("the empty scene is no standby")
+		t.Fatal("the empty scene is no standby")
 	}
 	b.m.see("a")
 	b.settle()

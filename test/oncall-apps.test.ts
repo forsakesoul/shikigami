@@ -5,7 +5,7 @@ import { CHAT_APPS, chatApp } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { noticeOf } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { followApps, standings, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
+import { fitsWechat, followApps, standings, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
 import { everythingPaused } from "../src/platforms/paused.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -126,4 +126,20 @@ test("where each app stands: waiting for an approval is told apart, and what is 
   lark = async () => { throw Error("timeout"); };
   expect((await standings(main, ask))[0]).toEqual({ app: "lark", connected: false, state: "signin", unclear: true } as never);
   expect(await standings(main, { other: async () => { throw Error("timeout"); } })).toEqual([{ app: "other", connected: false, state: "unclear" }]);
+});
+
+test("one whose setting up began is not taken for missing any more", async () => {
+  let wechat = async (): Promise<{ state: "missing" }> => ({ state: "missing" });
+  const ask = { wechat: () => wechat() };
+  expect(await standings(main, ask)).toEqual([{ app: "wechat", connected: false, state: "missing" }]);
+  wechat = async () => { throw Error("no activation code yet"); };
+  expect(await standings(main, ask)).toEqual([{ app: "wechat", connected: false, state: "unclear" }]);
+});
+
+test("WeChat needs Apple silicon, also where shikigami itself runs under Rosetta", () => {
+  const no = () => { throw Error("not asked"); };
+  expect(fitsWechat("darwin", "arm64", no)).toBeTrue();
+  expect(fitsWechat("darwin", "x64", () => "1")).toBeTrue();
+  expect(["0", "", undefined].map((x) => fitsWechat("darwin", "x64", () => x))).toEqual([false, false, false]);
+  expect([fitsWechat("linux", "arm64", no), fitsWechat("win32", "x64", no)]).toEqual([false, false]);
 });

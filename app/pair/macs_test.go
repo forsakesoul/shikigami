@@ -295,3 +295,64 @@ func TestPairedAgain(t *testing.T) {
 		synctest.Wait()
 	})
 }
+
+type unavailableList struct{ memory }
+
+func (*unavailableList) Save([]byte) error { return errors.New("list unavailable") }
+
+func TestPairRollbackAndCapacity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		a.Store = &unavailableList{}
+		open(t, b.Host)
+		yes := make(chan struct{})
+		err := a.Pair(t.Context(), b.Host.Status().Link, func(string) {
+			synctest.Wait()
+			if err := b.Host.Answer(b.Host.Status().Asking.Key, true); err != nil {
+				t.Fatal(err)
+			}
+			close(yes)
+		}, yes)
+		synctest.Wait()
+		if err == nil || len(b.Host.Status().Phones) != 0 {
+			t.Fatal("failed save left a remote grant")
+		}
+		for range phonesMax {
+			if err := a.Host.add(Phone{Key: key.NewNode().Public().String()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		open(t, b.Host)
+		if err := a.Pair(t.Context(), b.Host.Status().Link, func(string) { t.Fatal("asked despite device limit") }, nil); err == nil {
+			t.Fatal("paired beyond limit")
+		}
+	})
+}
+
+func TestBackKeepsDeviceIdentity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := net2{}
+		a, b := n.mac(t, "A", false), n.mac(t, "B", false)
+		defer a.Host.Close()
+		defer b.Host.Close()
+		meet(t, a, b)
+		_ = reaches(t, a, a.all(t)[0].ID).Close()
+		old := a.all(t)[0]
+		second := key.NewNode().Public().String()
+		if err := a.Host.add(Phone{Key: second, Mac: true}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.back(second, "C", old.Address); err == nil || a.all(t)[0] != old {
+			t.Fatal("another Mac replaced an existing device")
+		}
+		changed := 0
+		a.Changed = func() { changed++ }
+		a.Saw(old.ID, true)
+		if changed != 1 {
+			t.Fatal("sighting did not update the view")
+		}
+	})
+}

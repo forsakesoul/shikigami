@@ -11,6 +11,8 @@ type Apps struct {
 	Title, On, OnAll                       string
 	OnN                                    func(chats int) string
 	SignedOut, LarkOff, WeChatOff, Unclear string
+	// Unfit is said where the app does not run on the user's computer.
+	Unfit string
 	// Beta stands behind the name of one not tried with a real account.
 	DingTalkOff, DingTalkOn, Beta string
 	SlackOff, SlackOn, Manage     string
@@ -42,7 +44,7 @@ var appsZh = Apps{
 	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
 	SignedOut: "登录过期了，新消息暂时没有人回", LarkOff: "没有连接。连上以后，人不在 Mac 旁边时也能在飞书收到提醒",
 	WeChatOff:  "没有连接。要另装一个专用微信，不碰你平时用的那个，还要申请激活码。微信把自动回复和多开列为外挂，账号可能被处置，重要的号别用",
-	OpenWeChat: "打开微信", SetUp: "继续设置", WeChatShut: "专用微信没打开或没登录，现在没有人回。登录好会自动连上", WeChatUnset: "专用微信还没设置好，从上次停下的地方接着做", Almost: "已经登录，马上就连上",
+	OpenWeChat: "打开微信", SetUp: "继续设置", WeChatShut: "专用微信没打开或没登录，现在没有人回。登录好会自动连上", WeChatUnset: "专用微信还没设置好。在等激活码的话，收到后点「继续设置」", Unfit: "这台电脑用不了，微信要 Apple 芯片的 Mac", Almost: "已经登录，马上就连上",
 	DingTalkOff: "没有连接。用手机钉钉扫码登录，私聊和群都能接管，先只写草稿，不发出去", DingTalkOn: "私聊可以全部接管，群逐个选", Beta: "（试用）",
 	Unclear: "没有连接，暂时查不到现在的状态",
 	Connect: "连接", SignIn: "登录", See: "看说明", Again: "再看一次", GoConnect: "去连接",
@@ -59,7 +61,7 @@ var appsEn = Apps{
 	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
 	SignedOut: "Signed out, so nobody answers new messages for now", LarkOff: "Not connected. With Lark, reminders reach you away from this Mac too",
 	WeChatOff:  "Not connected. It needs a second WeChat, which leaves your everyday one alone, and an activation code. WeChat counts automatic replies and a second WeChat as banned tools and may penalise the account. Do not use one that matters to you",
-	OpenWeChat: "Open WeChat", SetUp: "Go on", WeChatShut: "The second WeChat is closed or signed out, so nobody answers. Sign in there and it connects by itself", WeChatUnset: "The second WeChat is not set up yet. Go on where you stopped", Almost: "Signed in, about to connect",
+	OpenWeChat: "Open WeChat", SetUp: "Go on", WeChatShut: "The second WeChat is closed or signed out, so nobody answers. Sign in there and it connects by itself", WeChatUnset: "The second WeChat is not set up yet. If you wait for the activation code, press Go on once you have it", Unfit: "Not on this computer: WeChat needs a Mac with Apple silicon", Almost: "Signed in, about to connect",
 	DingTalkOff: "Not connected. Sign in by scanning a code with your phone. Covers direct chats and groups, and at first replies are only drafted, not sent", DingTalkOn: "All direct chats, and groups one by one", Beta: " (beta)",
 	Unclear: "Not connected, and its state cannot be read right now",
 	Connect: "Connect", SignIn: "Sign in", See: "How to", Again: "Check again", GoConnect: "Connect one",
@@ -76,7 +78,7 @@ var appsJa = Apps{
 	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
 	SignedOut: "ログインが切れています。新着には返信していません", LarkOff: "未接続です。接続すると、Mac を離れていても Lark に通知が届きます",
 	WeChatOff:  "未接続です。専用の WeChat を別に入れ、有効化コードを申請します。普段の WeChat には触れません。WeChat は自動返信と複数起動を不正ツールとしており、アカウントが処分されるおそれがあります。大切なアカウントでは使わないでください",
-	OpenWeChat: "WeChat を開く", SetUp: "設定を続ける", WeChatShut: "専用の WeChat が閉じているか、ログインしていないため、返信していません。ログインすると自動でつながります", WeChatUnset: "専用の WeChat の設定が終わっていません。続きから進められます", Almost: "ログイン済みです。まもなくつながります",
+	OpenWeChat: "WeChat を開く", SetUp: "設定を続ける", WeChatShut: "専用の WeChat が閉じているか、ログインしていないため、返信していません。ログインすると自動でつながります", WeChatUnset: "専用の WeChat の設定が終わっていません。有効化コードを待っている場合は、届いたら「設定を続ける」を押してください", Unfit: "このパソコンでは使えません。WeChat には Apple シリコンの Mac が必要です", Almost: "ログイン済みです。まもなくつながります",
 	DingTalkOff: "未接続です。スマートフォンの DingTalk でコードを読み取ってログインします。個人チャットとグループに対応し、最初は下書きだけで送信しません", DingTalkOn: "個人チャットは全部、グループは 1 つずつ選べます", Beta: "（試用版）",
 	Unclear: "未接続です。今は状態を確認できません",
 	Connect: "接続", SignIn: "ログイン", See: "説明を見る", Again: "もう一度確認", GoConnect: "接続する",
@@ -93,7 +95,7 @@ var appsEs = Apps{
 	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
 	SignedOut: "Sesión cerrada: por ahora nadie responde los mensajes nuevos", LarkOff: "Sin conectar. Con Lark, los avisos te llegan también lejos del Mac",
 	WeChatOff:  "Sin conectar. Necesita un segundo WeChat, que no toca el tuyo de siempre, y un código de activación. WeChat considera herramientas prohibidas las respuestas automáticas y un segundo WeChat, y puede sancionar la cuenta. No uses una que te importe",
-	OpenWeChat: "Abrir WeChat", SetUp: "Seguir", WeChatShut: "El segundo WeChat está cerrado o sin sesión y nadie responde. Entra ahí y se conecta solo", WeChatUnset: "El segundo WeChat aún no está listo. Sigue donde lo dejaste", Almost: "Sesión iniciada, a punto de conectar",
+	OpenWeChat: "Abrir WeChat", SetUp: "Seguir", WeChatShut: "El segundo WeChat está cerrado o sin sesión y nadie responde. Entra ahí y se conecta solo", WeChatUnset: "El segundo WeChat aún no está listo. Si esperas el código de activación, pulsa Seguir cuando lo tengas", Unfit: "En este ordenador no funciona: WeChat necesita un Mac con Apple silicon", Almost: "Sesión iniciada, a punto de conectar",
 	DingTalkOff: "Sin conectar. Inicia sesión escaneando un código con el móvil. Cubre chats directos y grupos, y al principio solo escribe borradores, no los envía", DingTalkOn: "Todos los chats directos, y los grupos uno a uno", Beta: " (beta)",
 	Unclear: "Sin conectar; ahora no se puede leer su estado",
 	Connect: "Conectar", SignIn: "Iniciar sesión", See: "Ver cómo", Again: "Comprobar", GoConnect: "Conectar una",
