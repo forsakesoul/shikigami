@@ -9,7 +9,7 @@ import { readState, updateState, type WakeState } from "../wake.ts";
 import { DINGTALK_CHAT } from "./dingtalk/chat.ts";
 import { endWhole, handed } from "./lark/absent-holder.ts";
 import { permitted } from "./lark/oncall-policy.ts";
-import { asks, TROUBLE } from "./lark/party/pressing.ts";
+import { asks, TROUBLE } from "./urgent.ts";
 import { clear, tell } from "./lark/notify.ts";
 import { tellOrphans } from "./lark/orphans.ts";
 import { Desk, home } from "./lark/oncall.ts";
