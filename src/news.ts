@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.89.0": {
+    en: "`shikigami recall` joins a matter that was called something else on another day, and marks what is quiet. Quiet is not done",
+    zh: "`shikigami recall` 会把换了说法的同一件事接成一件，并标出有一阵没动静的。没动静不等于办完",
+    ja: "`shikigami recall` は呼び方が変わった同じ件をまとめ、しばらく動きのない件に印を付けます。動きがなくても完了ではありません",
+    es: "`shikigami recall` une un asunto que otro día se llamó de otra forma y marca lo que está quieto. Quieto no es terminado",
+  },
   "0.88.0": {
     en: "`shikigami backup` lists copies of on-call's data. Only the user goes back to one. wechat_progress_unconfirmed is no outage: read again later",
     zh: "`shikigami backup` 列出值班数据的备份，恢复只能由用户本人来做。wechat_progress_unconfirmed 不是故障，也不代表没有新消息，稍后再读",

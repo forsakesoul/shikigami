@@ -4,6 +4,8 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Memory keeps one matter together": { zh: "记忆：同一件事接成一件", ja: "記憶：同じ件を 1 つにまとめます", es: "Memoria: un asunto, una sola entrada", ko: "기억: 같은 일을 하나로" },
+  "Lark colleagues come along to a new computer": { zh: "换电脑，飞书同事的资料也能带走", ja: "Lark の同僚の情報も新しいパソコンへ", es: "Los colegas de Lark también pasan al ordenador nuevo", ko: "Lark 동료 정보도 새 컴퓨터로" },
   "Backups, and a new computer": { zh: "备份，换电脑也能带走", ja: "バックアップと新しいパソコンへの引っ越し", es: "Copias de seguridad, y otro ordenador", ko: "백업, 그리고 새 컴퓨터로 옮기기" },
   "WeChat on quiet nights": { zh: "微信半夜没人说话时不再误报", ja: "WeChat が静かな夜の誤報をなくしました", es: "WeChat en noches tranquilas", ko: "조용한 밤의 WeChat 오보를 없앴습니다" },
   "Each chat answered in its own way": { zh: "每个对话按自己的方式回", ja: "チャットごとに返し方を変える", es: "Cada chat, a su manera", ko: "대화마다 답하는 방식을 다르게" },
@@ -48,6 +50,12 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Memory keeps one matter together": {
+    ko: "같은 일도 날마다 다르게 부를 때가 많습니다. 이제 기억이 그 날들을 하나로 잇습니다. 분명히 같은 것은 바로 합치고, 비슷한 것은 일일 보고와 함께 AI에게 물어 따로 요청하지 않습니다. AI도 모를 때만 하루 한 번까지 묻고, 답하지 않아도 됩니다.\n\n- 잘못 합쳐진 날은 떼어 낼 수 있고 다시 합쳐지지 않습니다.\n- 다른 대화나 다른 앱에서 정한 날짜도 그 일에 연결됩니다.\n- 일주일 동안 소식이 없는 일은 맨 아래로 내려가며, 끝난 것으로 보지 않습니다.\n\n지어낸 예로 확인했습니다.",
+  },
+  "Lark colleagues come along to a new computer": {
+    ko: "Lark 동료에 대해 배운 것도 이제 백업 파일로 옮겨집니다. 이름은 찾는 데만 쓰고, 나와의 개인 대화가 똑같을 때만 같은 사람으로 봅니다. 몇 명을 찾았는지 설정에 나옵니다.\n\n0.88.0에서 저장한 파일에는 이 정보가 없으니 컴퓨터를 바꾸기 전에 다시 저장하세요. 두 번째 Lark 앱으로는 아직 시험하지 않았습니다.",
+  },
   "Backups, and a new computer": {
     ko: "시키가미가 자기 데이터를 매일, 그리고 업데이트 전에 자동으로 저장합니다. 설정의 백업에서 한 번 눌러 그때로 돌아갈 수 있고, 되돌릴 수도 있습니다.\n\n- 컴퓨터를 바꿀 때는 비밀번호가 있는 파일 하나로 저장하고, 새 컴퓨터에서 그 파일을 엽니다.\n- 맡은 대화, 설정, 사람, 일일 보고, 기억, 날짜, 할 일이 옮겨집니다. 로그인 정보와 채팅 앱의 대화 기록은 들어 있지 않아 다시 로그인해야 합니다.\n- 복원한 뒤에는 모두 멈춰 있고, 계속하라고 해야 답합니다.\n- Lark 동료에 대해 배운 것은 아직 옮겨지지 않습니다.\n\n매일 저장하는 것은 암호화되지 않으며 내 사용자 계정만 읽을 수 있습니다. 파일의 비밀번호는 어디에도 저장하지 않으니 잊으면 열 수 없습니다. 실제 컴퓨터 두 대 사이에서는 아직 시험하지 않았습니다.",
   },
