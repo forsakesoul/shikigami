@@ -81,7 +81,7 @@ export const ko: typeof zh = {
 
   connectH: "쓰던 채팅 앱을<br>그대로 연결", connectP: "Slack, Telegram, WhatsApp, Lark, WeChat, DingTalk 중 하나만 있으면 됩니다. Lark가 없어도 괜찮습니다. 답장, 결정 요청, 일일 보고서는 어느 앱에서나 됩니다.",
   connect: [
-    ["안내대로 누르기", "Settings의 Chat apps에서 연결합니다. WhatsApp은 휴대폰으로 코드를 찍고, Telegram은 ID를 받는 것부터 차례로 안내하고, Slack은 명령 하나를 붙여 넣은 뒤 코드를 옮겨 적고, WeChat은 열어서 로그인합니다."],
+    ["안내대로 누르기", "Settings의 Chat apps에서 연결합니다. WhatsApp은 휴대폰으로 코드를 찍고, WeChat은 열어서 로그인합니다. Telegram과 Slack은 끝까지 차례로 안내합니다."],
     ["먼저 초안만", "막 연결한 앱은 초안만 쓰고 보내지 않습니다. 몇 개 읽어 보고 마음에 들면 실제로 답장하게 합니다."],
     ["끊기면 보입니다", "로그인이 풀린 앱은 메뉴 막대 아이콘에 이름이 나옵니다. 옆의 버튼으로 다시 로그인합니다."],
   ],

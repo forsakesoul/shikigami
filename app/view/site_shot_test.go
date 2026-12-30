@@ -79,6 +79,9 @@ func TestSiteShots(t *testing.T) {
 			end string
 			w   int
 		}{{"", 840}, {".phone", 640}} {
+			if lang == "es" && v.end != "" {
+				v.w = 690 // longer words
+			}
 			left, wide := float32(233), float32(v.w-233-20)
 			save(page(pageDaily, v.w, 1000, nil), "daily."+lang+v.end, left, 150, wide, 440)
 			save(page(pageHome, v.w, 1000, quiet), "board."+lang+v.end, left, 150, wide, 440)

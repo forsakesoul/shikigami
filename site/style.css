@@ -42,6 +42,7 @@ header nav a:hover { text-decoration: underline; }
 .lang { position: relative; border: 0; }
 .lang summary { display: flex; align-items: center; gap: 6px; padding: 6px 0; font-size: 15px; font-weight: 400; list-style: none; }
 .lang summary::-webkit-details-marker { display: none; }
+.lang summary b { font-weight: 400; }
 .lang summary:hover { color: inherit; text-decoration: underline; }
 .lang div { position: absolute; right: 0; top: 100%; min-width: 132px; padding: 6px 0; background: var(--cream); color: var(--navy); box-shadow: 4px 4px 0 var(--red); }
 .lang div a { display: block; padding: 8px 18px; }
@@ -227,6 +228,8 @@ footer nav { margin-left: auto; display: flex; gap: 8px 22px; flex-wrap: wrap; }
   header { gap: 14px; padding-block: 12px; }
   .brand { font-size: 24px; }
   .clock { font-size: 13px; }
+  .lang summary b { position: absolute; clip-path: inset(50%); }
+  .lang summary { padding: 6px 0 6px 12px; }
   .clock b { font-size: 19px; margin-right: 2px; }
   .wide { display: none; }
   .act { align-items: flex-end; }
