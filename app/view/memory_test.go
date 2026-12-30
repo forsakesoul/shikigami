@@ -42,6 +42,54 @@ func TestMemory(t *testing.T) {
 	}
 }
 
+// Nothing is linked or merged before the user says so, and a merge can be
+// taken back.
+func TestMemoryMaybe(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	b.click("八月流水少的 3 笔查清了")
+	other := b.m.memo.Peek().One.Maybe[0].Title
+	b.has(w.Maybe, w.Hint["session"], w.Hint["words"], "把签好的合同寄回去", w.Dates, "交季度总结", w.Why["agreed"])
+	if b.tt.HasText(w.Merged) || b.tt.HasText(w.Why["said"]) {
+		t.Error("linked although nobody said so")
+	}
+	b.click(w.Same + " " + other)
+	b.settle()
+	b.has(w.Merged, w.Joined, other)
+	b.click(w.Yes + " 把签好的合同寄回去")
+	b.settle()
+	b.has(w.Why["said"])
+	if b.tt.HasText(w.Maybe) {
+		t.Error("still asks")
+	}
+	b.click(w.Split + " " + other)
+	b.settle()
+	if x := b.m.memo.Peek().One; len(x.Parts) != 0 || len(x.Maybe) != 0 {
+		t.Errorf("shows %+v", x)
+	}
+	b.click(b.m.T.Open + " 交季度总结")
+	if b.m.Page() != pageDates {
+		t.Fatalf("on %s", b.m.Page())
+	}
+}
+
+// Where no daily report is made, the page says so and has the way out.
+func TestMemoryWithoutReports(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	if b.tt.HasText(w.OffAI) || b.tt.HasText(w.OffPaused) {
+		t.Error("a hint for nothing")
+	}
+	b.alter(func(x *desk.Snapshot) { x.Paused = true })
+	b.has(w.OffPaused, b.m.T.ResumeAll)
+	b.alter(func(x *desk.Snapshot) { x.Paused, x.AI = false, &desk.AI{} })
+	b.has(w.OffAI)
+	b.click(w.ChooseAI)
+	if b.m.Page() != pageSettings {
+		t.Fatalf("on %s", b.m.Page())
+	}
+}
+
 func TestMemorySearch(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
 	w := b.m.T.Memory

@@ -95,7 +95,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "mm-name", "mm-cut", "mm-forget", "mm-yes", "mm-no", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -155,6 +155,9 @@ export interface MemoryPage {
   title(id: string): string | undefined;
   rename(id: string, name: string): boolean;
   unlink(id: string, kind: string, ref: string): boolean;
+  /** Whether something that may belong to it does. Of a matter: whether the two are one. */
+  settle(id: string, kind: string, ref: string, yes: boolean): boolean;
+  split(id: string, part: string): boolean;
   forget(id: string): boolean;
 }
 type Part = { desk: Desk; act: Act };
@@ -586,7 +589,7 @@ export class AppSession {
     const memory = this.deps.memory, title = memory?.title(id);
     if (!memory || title === undefined) throw new Refused("gone");
     if (verb === "mm-forget") return this.wonder(title, "", async () => { await this.allowed(); if (!memory.forget(id)) throw new Refused("gone"); this.changed(); });
-    if (!(verb === "mm-name" ? memory.rename(id, words) : memory.unlink(id, kind, words))) throw new Refused("gone");
+    if (!(verb === "mm-name" ? memory.rename(id, words) : verb === "mm-cut" ? memory.unlink(id, kind, words) : verb === "mm-split" ? memory.split(id, words) : memory.settle(id, kind, words, verb === "mm-yes"))) throw new Refused("gone");
     return undefined;
   }
   private asking?: AbortController;
@@ -620,7 +623,7 @@ export class AppSession {
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
-      if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
+      if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-name" ? text(a.text) : text(a.text, 400));
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }

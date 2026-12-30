@@ -402,10 +402,15 @@ func (m *Model) done(a desk.Action) {
 	if a.Do == desk.ForgetThing {
 		m.recalled(func(x *memoed) { x.Open = "" })
 	}
-	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie) {
+	if m.page.Peek() == pageMemory && slices.Contains([]desk.Verb{desk.ForgetThing, desk.NameThing, desk.Untie, desk.Belongs, desk.Differs, desk.Split}, a.Do) {
 		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
+	if a.Do == desk.Belongs && a.Tag == "matter" {
+		back := a
+		back.Do = desk.Split
+		t.Title, t.Action, t.OnAction = m.T.Memory.Joined, m.T.Undo, func() { m.Do(back) }
+	}
 	if a.Do == desk.Hold {
 		back := a
 		back.Do = desk.Cover

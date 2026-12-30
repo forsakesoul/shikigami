@@ -298,7 +298,7 @@ var zh = Text{
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"), desk.Belongs: fixed(memoryZh.Tied), desk.Differs: fixed(memoryZh.NotIt), desk.Split: fixed(memoryZh.Apart),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

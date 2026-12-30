@@ -312,7 +312,7 @@ var en = Text{
 		desk.Appoint: fixed("Set"), desk.Unappoint: fixed("Ended"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.ToolFix: fixed("Look at the window that just opened, it takes you through it"), desk.MailStart: fixed("Looking for new mail"),
 		desk.BrowserConnect: fixed("Look at the Chrome window that just opened, then refresh"), desk.AccountOff: named("“%s” is no longer covered"), desk.AccountRemove: named("Removed “%s”"),
-		desk.Reopen: named("Reopened the session of “%s”"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
+		desk.Reopen: named("Reopened the session of “%s”"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"), desk.Belongs: fixed(memoryEn.Tied), desk.Differs: fixed(memoryEn.NotIt), desk.Split: fixed(memoryEn.Apart),
 	},
 
 	OpenApp: "Open Shikigami", Quit: "Quit", MenuDuty: "On call", MenuView: "View", MenuScenes: "Demo",

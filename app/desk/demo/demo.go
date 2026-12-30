@@ -463,6 +463,10 @@ func (d *Service) apply(a desk.Action) error {
 		d.over[a.ID] = a.Do == desk.MarkDone
 	case desk.ForgetThing:
 		d.over["gone:"+a.ID] = true
+	case desk.Belongs, desk.Differs:
+		d.over[map[desk.Verb]string{desk.Belongs: "yes:", desk.Differs: "no:"}[a.Do]+a.ID+a.Tag+a.Text] = true
+	case desk.Split:
+		d.over["yes:"+a.ID+"matter"+a.Text], d.over["no:"+a.ID+"matter"+a.Text] = false, true
 	case desk.Untie:
 		d.over["cut:"+a.ID+a.Tag+a.Text] = true
 	case desk.NameThing:

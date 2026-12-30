@@ -40,6 +40,7 @@ func (d *Service) things() []desk.Thing {
 	}
 	list := []desk.Thing{
 		of("t1", 0, "waits", c["c10"], 1, who("p1", "c1", "with"), who("p2", "c4", "named"), chat("c2"), session("s1"),
+			desk.Tie{Kind: "date", Ref: "d1", ID: "d1", App: "lark", Name: said[d.lang][1][0], At: at(1, 11), Why: "agreed"},
 			desk.Tie{Kind: "note", Ref: "work/ledger.md", ID: "work/ledger.md", Name: "ledger", At: at(1, 16), Why: "cited"}),
 		of("t2", 6, "open", "", 1, who("p4", "c9", "with"), session("s4")),
 		of("t3", 1, "done", "", 1, who("p1", "c1", "with"), session("s3")),
@@ -48,9 +49,23 @@ func (d *Service) things() []desk.Thing {
 	}
 	list[0].From = at(3, 10)
 	list[0].Steps = append([]desk.Turn{{At: at(3, 10), Text: r.matters[6][1], Where: c["c2"], App: "lark"}}, list[0].Steps...)
+	// Of what may belong to the first one, the user says what does.
+	guess := func(kind, ref, title, line, why string) {
+		switch {
+		case d.over["no:t1"+kind+ref]:
+		case !d.over["yes:t1"+kind+ref]:
+			list[0].Maybe = append(list[0].Maybe, desk.Guess{Kind: kind, Ref: ref, Title: title, Line: line, At: at(1, 12), Why: why})
+		case kind == "matter":
+			list[0].Parts = append(list[0].Parts, desk.Someone{ID: ref, Name: title})
+		default:
+			list[0].Links = append(list[0].Links, desk.Tie{Kind: kind, Ref: ref, ID: ref, App: "mail", Name: title, At: at(1, 12), Why: "said"})
+		}
+	}
+	guess("matter", "t2", list[1].Title, list[1].Outcome, "session")
+	guess("todo", "t2", duties[d.lang][1][0], duties[d.lang][1][1], "words")
 	var out []desk.Thing
 	for _, t := range list {
-		if d.over["gone:"+t.ID] {
+		if d.over["gone:"+t.ID] || slices.ContainsFunc(list[0].Parts, func(p desk.Someone) bool { return p.ID == t.ID }) {
 			continue
 		}
 		if n := d.called[t.ID]; n != "" {

@@ -8,11 +8,12 @@ import (
 // Rememberer is a service that can look things up again. That of a phone
 // cannot: what is remembered stays on the Mac.
 type Rememberer interface {
-	// Things are the matters, newest first; with the key of a person only
-	// those with them.
+	// Things are the matters, newest first; with the key of a person or a chat
+	// only those with them.
 	Things(ctx context.Context, who string) (Things, error)
 	Thing(ctx context.Context, id string) (Thing, error)
-	// Look finds matters, people, sessions and notes, and asks no AI.
+	// Look finds matters, people, chats, sessions, notes, dates and to-dos, and
+	// asks no AI.
 	Look(ctx context.Context, query string) (Hits, error)
 	// Answer has an AI say it in one sentence from what was found, with an
 	// empty text where that does not answer the question.
@@ -37,6 +38,16 @@ type Thing struct {
 	People             []Someone
 	Steps              []Turn
 	Links              []Tie
+	// Parts were matters of their own until the user made them part of it.
+	Parts []Someone
+	Maybe []Guess
+}
+
+// Guess is what may belong to a matter; the user says whether it does.
+type Guess struct {
+	Kind, Ref, Title, Line string // matter, date or todo
+	At                     time.Time
+	Why                    string // number, chat, session, person or words
 }
 
 type Someone struct{ ID, Name string }
@@ -52,11 +63,11 @@ type Turn struct {
 
 // Tie is something that belongs to a matter, and why.
 type Tie struct {
-	Kind string // person, session, chat or note
+	Kind string // person, session, chat, note, date or todo
 	// Ref is what Untie takes, ID what opens it, empty for what is gone.
 	Ref, ID, App, Name string
 	At                 time.Time
-	Why                string // with, named, asked, worked or cited
+	Why                string // with, named, asked, worked, cited, agreed or said
 }
 
 // Hit is something that was found.
@@ -91,4 +102,11 @@ const (
 	Untie Verb = "mm-cut"
 	// ForgetThing takes a matter out for good.
 	ForgetThing Verb = "mm-forget"
+	// Belongs says that what is of the kind in Tag and has the ref in Text is
+	// part of a matter; another matter becomes one with it. Differs says that
+	// it is not, and it is not suggested again.
+	Belongs Verb = "mm-yes"
+	Differs Verb = "mm-no"
+	// Split takes the matter in Text out again.
+	Split Verb = "mm-split"
 )
