@@ -218,6 +218,8 @@ export const copy: Record<Locale, typeof en> = {
 export type { Locale };
 /** Why a chat waits for the user. */
 export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "notes" | "pace" | Exclude<RunTrouble, "failed">;
+/** That one goes on by itself. */
+export const outOfQuota = (r: { status: string; why?: Reason }): boolean => r.status === "review" && r.why === "quota";
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
     ...troubleText.en,

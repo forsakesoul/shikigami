@@ -53,7 +53,7 @@ export const privacyZh: Policy = {
       "你在网站上换语言时，浏览器会记住这个选择（一个 cookie），只用来下次打开同一种语言。",
     ]],
     ["删除数据", [
-      "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 手机」里也可以移除这台手机。",
+      "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 设备」里也可以移除这台手机。",
       "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，Slack 和 Telegram 的登录凭据在 <code>~/.config/shikigami</code>。先断开聊天软件，再删掉这三个文件夹，就没有了。",
       "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限。",
     ]],
@@ -116,7 +116,7 @@ export const privacyEn: Policy = {
       "When you change the language of the website, your browser remembers it in a cookie. It only opens the same language next time.",
     ]],
     ["Deleting data", [
-      "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Phone.",
+      "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Devices.",
       "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>, and the sign-ins for Slack and Telegram are in <code>~/.config/shikigami</code>. Disconnect the chat apps first, then delete these three folders, and it is gone.",
       "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings.",
     ]],
@@ -179,7 +179,7 @@ export const privacyJa: Policy = {
       "サイトの言語を切り替えると、その選択をブラウザの Cookie に残します。次に同じ言語で開くためだけに使います。",
     ]],
     ["データの削除", [
-      "iPhone：「設定」でペアリングを解除すると鍵を削除します。アプリを消すだけではキーチェーンに残ることがあるので、先に解除してください。Mac の設定からこの iPhone を外すこともできます。",
+      "iPhone：「設定」でペアリングを解除すると鍵を削除します。アプリを消すだけではキーチェーンに残ることがあるので、先に解除してください。Mac の「設定 &gt; デバイス」からこの iPhone を外すこともできます。",
       "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> に、Slack と Telegram のログイン情報は <code>~/.config/shikigami</code> にあります。先にチャットアプリの接続を解除し、この 3 つのフォルダを削除すれば残りません。",
       "許可の取り消し：iOS の「設定」でカメラとローカルネットワークをオフにできます。",
     ]],
@@ -242,7 +242,7 @@ export const privacyEs: Policy = {
       "Si cambias el idioma de la web, tu navegador lo recuerda en una cookie. Solo sirve para abrir el mismo idioma la próxima vez.",
     ]],
     ["Borrar los datos", [
-      "Teléfono: desvincular en Ajustes borra la clave. Si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en los ajustes del Mac.",
+      "Teléfono: desvincular en Ajustes borra la clave. Si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en el Mac, en Ajustes &gt; Dispositivos.",
       "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>, y los accesos de Slack y Telegram en <code>~/.config/shikigami</code>. Desconecta antes las apps de chat, borra esas tres carpetas y no queda nada.",
       "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS.",
     ]],
@@ -306,7 +306,7 @@ export const privacyKo: Policy = {
       "웹사이트의 언어를 바꾸면 브라우저가 쿠키로 기억합니다. 다음에 같은 언어로 여는 데만 씁니다.",
     ]],
     ["데이터 삭제", [
-      "휴대폰: Settings에서 페어링을 해제하면 키가 지워집니다. 앱만 지우면 키가 키체인에 남을 수 있으니 먼저 해제하세요. Mac의 Settings &gt; Phone에서도 이 휴대폰을 없앨 수 있습니다.",
+      "휴대폰: Settings에서 페어링을 해제하면 키가 지워집니다. 앱만 지우면 키가 키체인에 남을 수 있으니 먼저 해제하세요. Mac의 Settings &gt; Devices에서도 이 휴대폰을 없앨 수 있습니다.",
       "Mac: 데이터는 <code>~/.shikigami</code>와 <code>~/.ocs</code>에, Slack과 Telegram의 로그인 정보는 <code>~/.config/shikigami</code>에 있습니다. 먼저 채팅 앱의 연결을 해제한 다음 이 세 폴더를 지우면 모두 사라집니다.",
       "권한을 거두려면 iOS 설정에서 시키가미의 카메라나 로컬 네트워크 권한을 끕니다.",
     ]],

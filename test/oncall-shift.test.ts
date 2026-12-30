@@ -90,6 +90,22 @@ test("what the first had not answered yet the second answers, once, and what is 
   expect(sent).toHaveLength(3);
 });
 
+test("a chat that waits for the AI allowance has no answer yet: the other Mac gives it, once", async () => {
+  const agent = study.desk.agent;
+  study.desk.agent = (...a: string[]) => (a[0] === "result" || a[0] === "status" ? { ...(agent(...a) as object), state: "failed", code: 1, reply: null, trouble: "quota" } : agent(...a));
+  write("lin", "Is the build out?");
+  pass(2 * MIN);
+  await study.rounds();
+  expect(study.desk.rooms()[0]).toMatchObject({ status: "review", why: "quota" });
+  const given = (await study.step("give", "s1", to(laptop))).ok;
+  await laptop.step("take", "s1", { cover: given.cover });
+  await study.step("done", "s1");
+  await rounds();
+  pass(10 * MIN); // when the first would have tried again
+  await rounds();
+  expect(sent).toEqual(["laptop: laptop answers 1"]);
+});
+
 test("an answer on its way out is waited for, and not given again", async () => {
   let land = () => {};
   study.hold = new Promise((done) => { land = done; });
