@@ -65,12 +65,12 @@ func (a *app) show(g view.Glance) {
 	_ = a.tray.SetIcon(mark(g.Paused || g.Trouble || !g.Ready), true)
 	label := a.t.Tray(g.Title, asks)
 	if g.Newer != "" {
-		how := a.t.Update.Found
+		how := a.t.Update.Found(g.Newer)
 		if g.Installed {
 			// Only this takes the user.
 			title, how = strings.TrimSpace(title+" ↑"), a.t.Update.Ready
 		}
-		label += " · " + how(g.Newer)
+		label += " · " + how
 	}
 	a.tray.SetTitle(title)
 	a.tray.SetToolTip(label)

@@ -67,7 +67,7 @@ func (a *app) duty() []*mygo.MenuItem {
 	}
 	if t := a.t.Update; g.Newer != "" && a.fresh != nil {
 		if g.Installed {
-			out = append(out, item(t.Ready(g.Newer)+" · "+t.Restart, icons.Download, a.fresh.Restart))
+			out = append(out, item(t.Ready+" · "+t.Restart, icons.Download, a.fresh.Restart))
 		} else {
 			out = append(out, item(t.Found(g.Newer)+" · "+t.Do, icons.Download, a.fresh.Update))
 		}
@@ -100,7 +100,12 @@ func (a *app) helps() (out []*mygo.MenuItem) {
 		if i == len(all)-1 {
 			out = append(out, mygo.Separator())
 		}
-		out = append(out, item(x.Label, x.Icon, x.Do))
+		out = append(out, item(x.Label, x.Icon, func() {
+			if x.Here {
+				a.open()
+			}
+			x.Do()
+		}))
 	}
 	return out
 }

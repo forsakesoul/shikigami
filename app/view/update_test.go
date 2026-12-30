@@ -46,20 +46,29 @@ func TestUpdate(t *testing.T) {
 		b.settle()
 		b.m.page.Set(pageSettings)
 		b.settle()
-		b.has("1.2.3 · "+w.Latest, "0.79.0 · "+w.Latest)
+		b.has(w.Latest, "App 1.2.3 · "+b.m.T.AppName+" 0.79.0")
 		b.click(w.Check)
 		b.click(w.Auto)
+		at := func(u Updates) { t.Helper(); u.Auto = true; b.m.Updates.Set(u); b.settle() }
+		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.80.0"} })
+		b.has(w.Is, w.Self)
 		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.80.0", Failed: true} })
-		b.m.Updates.Set(Updates{Auto: true, Found: "1.3.0", Ready: true})
-		b.settle()
-		b.has("1.2.3 · "+w.Waits("1.3.0"), "0.79.0 · "+w.Stuck, w.Ready("1.3.0"))
-		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.79.0"} }) // the other text names the button
-		b.m.Updates.Set(Updates{Auto: true, Busy: true})
-		b.settle()
+		b.has(w.Failed, w.Why["other"], w.Again)
+		b.alter(func(x *desk.Snapshot) { x.Update = &desk.Update{Latest: "0.79.0"} })
+		at(Updates{Found: "1.3.0", Ready: true})
+		b.has(w.Ready, w.ReadySub, w.Restart)
+		at(Updates{Busy: true})
 		b.has(w.Checking)
 		if b.tt.HasText(w.Check) {
 			t.Errorf("%s: the button is there while it looks", tag)
 		}
+		at(Updates{Busy: true, Percent: 40})
+		b.has(w.Loading(40))
+		at(Updates{Failed: true, Why: "place"})
+		b.has(w.Why["place"], w.Download)
+		at(Updates{})
+		b.click(w.What)
+		b.has(w.This, w.Items("next")[0].Text, w.Items("0.26.0")[0].Text) // a list and an old paragraph
 		if !slices.Equal(f.did, []string{"update", "off"}) {
 			t.Errorf("%s: did %q", tag, f.did)
 		}
@@ -69,41 +78,72 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
-// The line beside every page: only when there is something to do or to read.
+// The card beside every page: only when there is something to do or to read.
 func TestNewer(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	w, f := b.m.T.Update, &fakeUpdater{}
 	b.m.Updater, b.m.AppVersion = f, "1.2.3"
 	at := func(u Updates) { t.Helper(); b.m.Updates.Set(u); b.settle() }
-	at(Updates{Auto: true, Found: "1.3.0"}) // it is on its way by itself
-	if b.tt.HasText(w.Found("1.3.0")) || b.m.Glance().Newer != "" {
-		t.Error("says something while nobody has to do anything")
+	hasNot := func(texts ...string) {
+		t.Helper()
+		for _, x := range texts {
+			if b.tt.HasText(x) {
+				t.Errorf("says %q", x)
+			}
+		}
 	}
-	at(Updates{Auto: true, Found: "1.3.0", Ready: true})
-	b.has(w.Ready("1.3.0"))
+	// It is on its way by itself, and then waits for a quiet moment.
+	for _, u := range []Updates{{Auto: true, Found: "1.3.0"}, {Auto: true, Found: "1.3.0", Ready: true}, {Auto: true, Failed: true, Why: "net"}} {
+		at(u)
+		hasNot(w.Found("1.3.0"), w.Ready, w.Failed)
+		if g := b.m.Glance(); g.Newer != "" || g.Installed {
+			t.Error(g)
+		}
+	}
+	at(Updates{Auto: true, Found: "1.3.0", Ready: true, Due: true})
+	b.has(w.Ready, w.ReadyLong)
 	b.click(w.Restart)
 	if g := b.m.Glance(); g.Newer != "1.3.0" || !g.Installed {
-		t.Error(g)
-	}
-	at(Updates{Auto: true, Found: "1.3.0", Later: true}) // not its turn yet, but a click does it now
-	b.has(w.Found("1.3.0"), w.Do)
-	if g := b.m.Glance(); g.Newer != "1.3.0" || g.Installed {
 		t.Error(g)
 	}
 	at(Updates{Found: "1.3.0"})
 	b.has(w.Found("1.3.0"))
 	b.click(w.Do)
-	if !slices.Equal(f.did, []string{"restart", "update"}) {
-		t.Errorf("did %q", f.did)
+	if g := b.m.Glance(); g.Newer != "1.3.0" || g.Installed {
+		t.Error(g)
 	}
-	w.News["9.9.9"] = "Something new."
-	defer delete(w.News, "9.9.9")
-	at(Updates{Auto: true, Fresh: "9.9.9"})
-	b.has(w.Updated("9.9.9"), "Something new.")
+	at(Updates{Auto: true, Busy: true, Percent: 62})
+	b.has(w.Checking, w.Loading(62))
+	at(Updates{Auto: true, Failed: true, Asked: true, Why: "space"})
+	b.has(w.Failed, w.Why["space"])
+	b.click(w.Again)
 	b.click(w.Close)
 	b.settle()
-	if b.tt.HasText(w.Updated("9.9.9")) {
-		t.Error("cannot be closed")
+	hasNot(w.Failed)
+	if !slices.Equal(f.did, []string{"restart", "update", "update"}) {
+		t.Errorf("did %q", f.did)
+	}
+	at(Updates{Auto: true, Undone: "1.3.0"})
+	b.has(w.Undone, w.UndoneSub)
+}
+
+// After an update at most three things are said, and each leads to its page.
+func TestFresh(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	w := b.m.T.Update
+	b.m.Updater = &fakeUpdater{}
+	w.News["9.9.9"] = "chats: One\npeople: Two\nThree\nsettings: Four\nFive"
+	defer delete(w.News, "9.9.9")
+	b.m.Updates.Set(Updates{Auto: true, Fresh: "9.9.9", Lines: "1 2 3 4"})
+	b.settle()
+	b.has(w.Fresh, "Two", "Four")
+	if b.tt.HasText("One") || b.tt.HasText("Five") {
+		t.Errorf("says what is known, or too much: %q", b.tt.Texts())
+	}
+	b.click("Two")
+	b.settle()
+	if b.m.page.Peek() != pagePeople || b.tt.HasText(w.Fresh) {
+		t.Error("does not lead there, or stays", b.m.page.Peek())
 	}
 }
 
@@ -138,7 +178,10 @@ func TestBrew(t *testing.T) {
 		b.m.Updates.Set(Updates{Auto: true, Brew: true, Unbrewed: true})
 		b.settle()
 		b.has(w.BrewFailed)
-		b.has(w.Brew)
+		b.click(w.Again + " Homebrew")
+		b.m.Updates.Set(Updates{Auto: true, Brewed: true})
+		b.settle()
+		b.has(w.Brewed)
 	}
 }
 
@@ -184,7 +227,8 @@ func TestUpdateShots(t *testing.T) {
 	for _, tag := range words.Tags {
 		for _, dark := range []bool{false, true} {
 			for name, u := range map[string]Updates{
-				"ready": {Auto: true, Found: "0.22.0", Ready: true, Brew: true}, "found": {Found: "0.22.0"}, "fresh": {Auto: true, Fresh: "next"},
+				"ready": {Auto: true, Found: "0.27.0", Ready: true, Due: true, Brew: true}, "found": {Found: "0.27.0"}, "fresh": {Auto: true, Fresh: "next", Lines: "0 1 2 3"},
+				"going": {Auto: true, Busy: true, Percent: 62}, "failed": {Auto: true, Failed: true, Asked: true, Why: "net"}, "undone": {Auto: true, Undone: "0.27.0"},
 			} {
 				b := open(t, demo.Normal, pageHome)
 				b.d.Speak(tag)
@@ -210,6 +254,11 @@ func TestUpdateShots(t *testing.T) {
 				}
 				draw("home", 1080, 720, b.m.Main)
 				draw("panel", 320, 520, b.m.Panel(func() {}, func() {}))
+				if name == "fresh" {
+					b.m.whatsNew.Set(true)
+					draw("news", 1080, 720, b.m.Main)
+					b.m.whatsNew.Set(false)
+				}
 				if name == "ready" {
 					b.m.page.Set(pageSettings)
 					draw("settings", 1080, 2600, b.m.Main)
