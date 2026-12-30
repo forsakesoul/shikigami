@@ -24,7 +24,8 @@ import { keepCurrent, updateView } from "../../auto-update.ts";
 import { program } from "../../brew.ts";
 import { decide, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
-import { delegateWords, settingOf, settings, wishes, type Scope } from "./oncall-delegate.ts";
+import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
+import { confirmText } from "../side-deputy.ts";
 import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { answerAsking, dropAsking } from "./asked-of-me.ts";
@@ -809,7 +810,7 @@ export class AppSession {
     const lark = this.desk;
     if (!lark.isSetUp()) throw new Refused("gone", "On-call is not set up");
     // The rest is about people and messages in Lark.
-    if (!lark.plan() && (["trustall", "distrustall", "learn", "readnow", "delegate"] as Verb[]).includes(w.do)) throw new Refused("gone", "Lark is not connected");
+    if (!lark.plan() && ((["trustall", "distrustall", "learn", "readnow"] as Verb[]).includes(w.do) || (w.do === "delegate" && this.decider(w.id).desk === lark))) throw new Refused("gone", "Lark is not connected");
     if (all.length === 0 && (["pause", "resume", "trial", "live"] as Verb[]).includes(w.do)) throw new Refused("gone", "No chat app is connected");
     const each = (act: Act, which: (d: Desk) => boolean) => ({ parts: all.filter(which).map((desk) => ({ desk, act: { ...act } as Act })) });
     const paused = (d: Desk) => !!d.get<Paused | null>("paused");
@@ -825,16 +826,16 @@ export class AppSession {
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };
       case "free": case "unfree": return { parts: [{ desk: lark, act: { do: "free", on: w.do === "free" } }] };
       case "delegate": case "nodelegate": {
-        const x = wishes(lark, this.deps.now()).find((x) => x.key === w.id), l = this.locale ?? localeOf(lark.get("locale"));
+        const { desk: d, key } = this.decider(w.id), x = wishes(d, this.deps.now()).find((x) => x.key === key), l = this.locale ?? localeOf(lark.get("locale"));
         if (!x) throw new Refused("gone");
-        return w.do === "nodelegate" ? { parts: [{ desk: lark, act: { do: "nodelegate", key: x.key } }] }
-          : { parts: [{ desk: lark, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: delegateWords[l].confirm(x.scope, x.people, x.grave) };
+        return w.do === "nodelegate" ? { parts: [{ desk: d, act: { do: "nodelegate", key: x.key } }] }
+          : { parts: [{ desk: d, act: { do: "delegate", key: x.key, at: x.at } }], name: x.people.map((p) => p.name).join(", "), detail: d === lark ? delegateWords[l].confirm(x.scope, x.people, x.grave) : confirmText(d, x, l) };
       }
       case "undelegate": case "grave": case "ungrave": {
-        const x = settingOf(lark, w.id), l = this.locale ?? localeOf(lark.get("locale")), who = x?.people.find((p) => p.id === w.person);
-        if (!x || (w.person !== "" && !who)) throw new Refused("gone");
+        const { desk: d, key } = this.decider(w.id), x = settingOf(d, key), l = this.locale ?? localeOf(lark.get("locale")), who = x?.people.find((p) => p.id === w.person);
+        if (!x || (w.person !== "" && !who) || (d !== lark && w.do !== "undelegate")) throw new Refused("gone");
         const name = who?.name ?? x.people.map((p) => p.name).join(", ");
-        if (w.do === "undelegate") return { parts: [{ desk: lark, act: { do: "undelegate", key: x.key, ...(who ? { id: who.id } : {}) } }], name };
+        if (w.do === "undelegate") return { parts: [{ desk: d, act: { do: "undelegate", key: x.key, ...(who ? { id: who.id } : {}) } }], name };
         return { parts: [{ desk: lark, act: { do: "grave", key: x.key, at: x.at, on: w.do === "grave" } }], name, ...(w.do === "grave" ? { detail: delegateWords[l].confirmGrave(x.scope, x.people) } : {}) };
       }
       case "leave-end": return { parts: [{ desk: lark, act: { do: "back" } }] };
@@ -1120,6 +1121,14 @@ export class AppSession {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     return x ? { leave: { ...x, decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : {};
   }
+  /** The desks that can have people who decide: Lark's, and those of the other apps that are connected. */
+  private deciders(): Desk[] { return [this.desk, ...this.desk.others.filter((d) => d.plan())]; }
+  private decides(d: Desk, x: { key: string; scope: Scope; people: Person[] }) { return { id: d === this.desk ? x.key : d.ref + "|" + x.key, ...(d === this.desk ? {} : { app: d.app }), ...this.scope(x.scope), people: x.people.map(({ id, name }) => ({ id, name })) }; }
+  /** Which setting an id of the snapshot means. */
+  private decider(id: string): { desk: Desk; key: string } {
+    const desk = this.desk.others.find((d) => id.startsWith(d.ref + "|") && d.plan());
+    return desk ? { desk, key: id.slice(desk.ref.length + 1) } : { desk: this.desk, key: id };
+  }
   private scope(s: Scope) { return { scope: s.kind, ...(s.kind === "group" && s.direct ? { direct: true } : {}), name: s.kind === "group" ? s.title : s.kind === "project" ? [s.project, ...s.names].join(" / ") : "" }; }
   state() {
     const lark = this.desk, fault = this.fault();
@@ -1143,9 +1152,9 @@ export class AppSession {
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: a.message_for.title ?? this.nameOf(lark, a.message_for.chat), ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}),
-      delegates: settings(lark).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, grave: x.grave === true })),
+      delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),
-      suggested: wishes(lark, this.deps.now()).map((x) => ({ id: x.key, ...this.scope(x.scope), people: x.people, from: this.sessionName(x.by) })),
+      suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}),

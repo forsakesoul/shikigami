@@ -10,24 +10,28 @@ import { leftIn } from "./left.ts";
 import { leaveNow, withLeave, type OwnLeave } from "./own-leave.ts";
 import { dayKey } from "./away.ts";
 
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; /** The direct chat with them, in an app beside Lark. */ chat?: string };
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
 export type Scope = { kind: "group"; chat: string; title: string; /** The direct chat with the person `title` names. */ direct?: true } | { kind: "project"; project: string; names: string[] } | { kind: "all" };
 /** The first of the people is asked first where they are asked one by one. `grave`: also what is the user's own to decide otherwise. */
 export type Setting = { key: string; scope: Scope; people: Person[]; at: number; grave?: boolean };
 /** What a session suggested, with the names as Lark gave them. */
-export type Wish = { key: string; scope: Scope; people: Person[]; by: string; at: number; /** Offered for a direct chat because of this setting for a group, on the same terms. */ from?: { key: string; set: number }; grave?: boolean };
+export type Wish = { key: string; scope: Scope; people: Person[]; by: string; at: number; /** Offered for a direct chat because of this setting for a group, on the same terms. */ from?: { key: string; set: number }; grave?: boolean; /** In an app beside Lark: the account it was suggested for. */ account?: string };
 /** What the user can agree to together with a request from a direct chat: that this person, who decides in a group, decides in that chat too. */
 export type Widen = { chat: string; person: Person; key: string; set: number; group: string; grave: boolean };
 /** One message that asks: in the group for all of them, or in a direct chat for one. */
 export type Post = { to: string[]; chat?: string; /** Lark drops a second send with the same key. */ key: string; message?: string; at: number; tries: number; tried: number; reminded?: number; reminder?: string;
   /** Waits until then, so that others can go out in the same message. */
   hold?: number;
+  /** In an app beside Lark: when it went out, as far as is known. `message` is there once it was found in the chat. */
+  out?: number;
   /** Its number in a message with several questions, how many those were, and that the person was asked once which one they mean. */
   n?: number; of?: number; back?: true };
 /** Whom a request was put to instead of to the user, and under which setting. */
 export type Asked = {
   key: string; scope: Scope; people: Person[]; set: number; grave?: boolean; project?: string;
+  /** The app beside Lark it is asked in (../side-deputy.ts): which desk, and for which account. */
+  ref?: string; account?: string;
   /** The group it is asked in. Absent: in direct chats. */
   chat?: string; title?: string;
   /** The message of the group it answers, and whether that is in a topic. */
@@ -48,7 +52,7 @@ const saved = (desk: Desk): Saved => {
   const s = desk.get<Saved | null>(KEY), owner = desk.plan()?.owner ?? "";
   return s && s.owner === owner ? s : { owner, list: {} };
 };
-const rank = { group: 0, project: 1, all: 2 };
+export const rank = { group: 0, project: 1, all: 2 };
 export const keyOf = (s: Scope): string => (s.kind === "group" ? "group:" + s.chat : s.kind === "project" ? "project:" + projectKey(s.project) : "all");
 const ranked = (list: Record<string, Setting>): Setting[] => Object.values(list).sort((a, b) => rank[a.scope.kind] - rank[b.scope.kind] || a.at - b.at);
 /** What the user set for good. What holds now can differ while they are on leave (own-leave.ts). */
@@ -65,9 +69,11 @@ export function settingIn(all: readonly Setting[], at: { chat?: string; project?
     ?? (k === "" ? undefined : all.find((s) => s.scope.kind === "project" && [s.scope.project, ...s.scope.names].some((n) => projectKey(n) === k)))
     ?? all.find((s) => s.scope.kind === "all");
 }
+/** The desk whose setting it goes by. None: that app or account is gone. */
+export const deskOf = (main: Desk, to: Asked): Desk | undefined => (to.ref === undefined ? main : main.others.find((d) => d.ref === to.ref && (d.plan() as ReturnType<Desk["plan"]> | undefined)?.owner === to.account));
 /** Those who were asked and may still decide. Empty once the user ended or narrowed the setting. */
 export function still(desk: Desk, to: Asked): Person[] {
-  const s = inForce(desk)[to.key];
+  const d = deskOf(desk, to), s = d && inForce(d)[to.key];
   return s === undefined || (to.grave && !s.grave) ? [] : to.people.filter((p) => s.people.some((x) => x.id === p.id));
 }
 
@@ -81,7 +87,7 @@ const change = (desk: Desk, key: string, event: string, to: (s: Setting | undefi
 /** Only perform() calls these, after the user's press. `wished` is the suggestion they were shown: another one since then is not agreed to. High-risk matters start switched off. */
 export function setDelegates(desk: Desk, key: string, wished: number, at = Date.now()): void {
   const w = wishes(desk, at).find((x) => x.key === key);
-  if (!w || w.at !== wished) throw Error("Changed");
+  if (!w || w.at !== wished || (w.account !== undefined && w.account !== desk.plan()?.owner)) throw Error("Changed");
   if (w.from && !holds(desk, w.from, w.people[0]!.id, w.grave === true)) throw Error("Changed");
   change(desk, key, "delegate", () => ({ key, scope: w.scope, people: w.people, at, ...(w.grave ? { grave: true } : {}) }));
   dropWish(desk, key);
