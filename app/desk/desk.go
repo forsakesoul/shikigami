@@ -18,10 +18,11 @@ const (
 	WeChat   App = "wechat"
 	DingTalk App = "dingtalk"
 	Slack    App = "slack"
+	Telegram App = "telegram"
 )
 
 // Apps are those this app can show. The service leaves out any other.
-var Apps = []App{Lark, WeChat, DingTalk, Slack}
+var Apps = []App{Lark, WeChat, DingTalk, Slack, Telegram}
 
 type Scope string
 
