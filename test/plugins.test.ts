@@ -10,6 +10,7 @@ import { answer } from "../src/platforms/oncall-any.ts";
 import { pluginConsent } from "../src/platforms/lark/plugin-consent.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { checkPlugin, cmdPlugin, pluginHint, type PluginDeps, type Run } from "../src/plugins.ts";
+import { SESSION_KEYS } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -28,7 +29,7 @@ function setup(answer = `echo '{"accepted":true,"ref":"team-1"}'`) {
   writeFileSync(join(dir, "plugin.json"), JSON.stringify({ version: 1, name: "crew", description: "Runs a crew", when: "big jobs", command: ["start.sh", "--fixed"] }));
   script(join(dir, "start.sh"), `env > '${envFile}'\ncat >> '${starts}'\n${answer}\n`);
   script(join(bin, "ocs"), `printf '%s\\n' "$*" >> '${dms}'\nif [ -f '${home}/during' ]; then . '${home}/during'; fi\nif [ -f '${home}/dm-fails' ]; then cat '${home}/dm-fails'; exit 0; fi\necho '{"v":1,"command":"dm","stored":true,"wake":"accepted","exit":0}'\n`);
-  const env: NodeJS.ProcessEnv = { HOME: home, SHIKIGAMI_HOME: state, OCS_HOME: join(home, "o"), PATH: bin + ":/usr/bin:/bin", USER: "u", SECRET_TOKEN: "x", CLAUDE_CODE_SESSION_ID: "y", ANTHROPIC_API_KEY: "z" };
+  const env: NodeJS.ProcessEnv = { HOME: home, SHIKIGAMI_HOME: state, OCS_HOME: join(home, "o"), PATH: bin + ":/usr/bin:/bin", USER: "u", SECRET_TOKEN: "x", ANTHROPIC_API_KEY: "z" };
   process.env.SHIKIGAMI_HOME = state;
   const api = new OncallApi(ME);
   api.identity = () => ME;
@@ -39,9 +40,11 @@ function setup(answer = `echo '{"accepted":true,"ref":"team-1"}'`) {
   desk.set("locale", "en");
   desk.present = async () => false;
   const out: string[] = [], errs: string[] = [];
-  const deps: PluginDeps = { env, lang: "en", log: (l) => out.push(l), err: (l) => errs.push(l), consent: async () => pluginConsent(desk, () => true), tty: false, me: () => [S] };
+  // `deps` is an agent's session: no terminal, its address and its variable. `owner` is the user's own terminal: neither.
+  const deps: PluginDeps = { env: { ...env, CLAUDE_CODE_SESSION_ID: "y" }, lang: "en", log: (l) => out.push(l), err: (l) => errs.push(l), consent: async () => pluginConsent(desk, () => true), tty: false, me: () => [S] };
+  const owner: Partial<PluginDeps> = { env, tty: true, me: () => [] };
   const cmd = (args: string[], more: Partial<PluginDeps> = {}) => cmdPlugin(args, { ...deps, ...more });
-  const add = () => cmd(["add", dir], { tty: true, confirm: () => "yes" });
+  const add = () => cmd(["add", dir], { ...owner, confirm: () => "yes" });
   const task = join(home, "task.md");
   writeFileSync(task, "do the work");
   const run = (title = "Fix it", extra: string[] = [], more: Partial<PluginDeps> = {}) => cmd(["run", "crew", "--title", title, "--file", task, "--cwd", home, ...extra], more);
@@ -49,7 +52,7 @@ function setup(answer = `echo '{"accepted":true,"ref":"team-1"}'`) {
   const count = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").length : 0);
   const runs = (): Run[] => (existsSync(join(state, "plugins/runs")) ? readdirSync(join(state, "plugins/runs")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(state, "plugins/runs", f), "utf8")) as Run) : []);
   const result = (text: string) => { const f = join(home, "result.md"); writeFileSync(f, text); return f; };
-  return { home, dir, state, env, desk, out, errs, cmd, add, run, agree, task, result, runs, starts, envFile, dms, started: () => count(starts), told: () => count(dms) };
+  return { home, dir, state, env, owner, desk, out, errs, cmd, add, run, agree, task, result, runs, starts, envFile, dms, started: () => count(starts), told: () => count(dms) };
 }
 /** Asked, agreed, run again. */
 async function start(s: ReturnType<typeof setup>, title?: string, more: Partial<PluginDeps> = {}) {
@@ -83,8 +86,8 @@ test("only the user adds or removes, at their own terminal, with a yes", async (
   const s = setup();
   const never = () => { throw Error("asked"); };
   expect(await s.cmd(["add", s.dir], { confirm: never })).toBe(4);
-  expect(await s.cmd(["add", s.dir], { tty: true, env: { ...s.env, CLAUDECODE: "1" }, confirm: never })).toBe(4);
-  expect(await s.cmd(["add", s.dir], { tty: true, confirm: () => "y" })).toBe(4);
+  expect(await s.cmd(["add", s.dir], { ...s.owner, tty: false, confirm: never })).toBe(4);
+  expect(await s.cmd(["add", s.dir], { ...s.owner, confirm: () => "y" })).toBe(4);
   expect(checkPlugin(s.env, "crew")).toBe("missing");
   expect(await s.add()).toBe(0);
   expect(s.out.join("\n")).toContain("start.sh");
@@ -92,7 +95,7 @@ test("only the user adds or removes, at their own terminal, with a yes", async (
   expect(statSync(join(s.state, "plugins")).mode & 0o777).toBe(0o700);
   expect(statSync(join(s.state, "plugins/registry.json")).mode & 0o777).toBe(0o600);
   expect(await s.cmd(["remove", "crew"], { confirm: never })).toBe(4);
-  expect(await s.cmd(["remove", "crew"], { tty: true, confirm: () => "yes" })).toBe(0);
+  expect(await s.cmd(["remove", "crew"], { ...s.owner, confirm: () => "yes" })).toBe(0);
   expect(checkPlugin(s.env, "crew")).toBe("missing");
 });
 
@@ -186,7 +189,7 @@ test("a yes on record from a chat or from nowhere starts nothing and the user is
 test("at their own terminal the user types yes; without on-call or a session an agent is told to use it", async () => {
   const s = setup();
   await s.add();
-  const tty = { tty: true, me: () => [] as string[] };
+  const tty = s.owner;
   expect(await s.run("Fix it", [], { ...tty, confirm: () => "no" })).toBe(4);
   expect(s.started()).toBe(0);
   expect(await s.run("Fix it", [], { ...tty, confirm: () => "yes" })).toBe(0);
@@ -280,7 +283,7 @@ test("a yes belongs to that directory and that entry, also when the content is t
   s.agree();
   const other = join(s.home, "copy");
   cpSync(s.dir, other, { recursive: true });
-  expect(await s.cmd(["add", other], { tty: true, confirm: () => "yes" })).toBe(0);
+  expect(await s.cmd(["add", other], { ...s.owner, confirm: () => "yes" })).toBe(0);
   expect(await s.run()).toBe(0);
   expect(s.started()).toBe(0);
   // The command is a link: pointing it elsewhere turns the plugin off.
@@ -406,7 +409,7 @@ test("with --json stdout is one line of JSON, what a person reads goes elsewhere
     expect([args[0], args[1], s.out.length]).toEqual([args[0], args[1], 1]);
     return { code, data: JSON.parse(s.out[0]!) };
   };
-  const tty = { tty: true, confirm: () => "yes" }, run = ["run", "crew", "--title", "T", "--file", s.task, "--cwd", s.home];
+  const tty = { ...s.owner, confirm: () => "yes" }, run = ["run", "crew", "--title", "T", "--file", s.task, "--cwd", s.home];
   await one(["add", s.dir], tty);
   await one(["list"]);
   expect((await one(run)).data.state).toBe("waiting");
@@ -426,8 +429,8 @@ test("a relative home reaches the plugin as an absolute one", async () => {
   process.chdir(s.home);
   try {
     const env = { ...s.env, SHIKIGAMI_HOME: "s", OCS_HOME: "o" };
-    await s.cmd(["add", s.dir], { env, tty: true, confirm: () => "yes" });
-    expect(await s.run("T", [], { env, tty: true, confirm: () => "yes" })).toBe(0);
+    await s.cmd(["add", s.dir], { ...s.owner, env, confirm: () => "yes" });
+    expect(await s.run("T", [], { ...s.owner, env, confirm: () => "yes" })).toBe(0);
   } finally { process.chdir(was); }
   const seen = readFileSync(s.envFile, "utf8");
   expect(seen).toContain("SHIKIGAMI_HOME=" + realpathSync(s.home) + "/s\n");
@@ -490,7 +493,7 @@ test("a list of plugins that cannot be read is said and left as it is", async ()
     await s.add();
     const registry = join(s.state, "plugins/registry.json");
     writeFileSync(registry, bytes);
-    const tty = { tty: true, confirm: () => "yes" };
+    const tty = { ...s.owner, confirm: () => "yes" };
     for (const [args, more] of [[["list"], {}], [["add", s.dir], tty], [["remove", "crew"], tty]] as const) expect([bytes, args[0], await s.cmd([...args], more)]).toEqual([bytes, args[0], 4]);
     expect(await s.run()).toBe(4);
     expect(s.errs.join("\n")).toContain(registry);
@@ -521,4 +524,103 @@ test("a command that is a link runs under the link's own name, so that a virtual
   await s.add();
   expect(await start(s)).toBe(0);
   expect(readFileSync(seen, "utf8")).toBe(link);
+});
+
+test("an agent's session with a terminal is not the user: it adds and removes nothing, and its run is asked about", async () => {
+  const s = setup();
+  await s.add();
+  const registry = () => readFileSync(join(s.state, "plugins/registry.json"), "utf8"), kept = registry();
+  const never = () => { throw Error("asked"); };
+  // Every variable a session sets, and a session known by its address alone.
+  const sessions: [string, Partial<PluginDeps>][] = [...SESSION_KEYS.map((key): [string, Partial<PluginDeps>] => [key, { env: { ...s.env, [key]: "x" }, tty: true, me: () => [], confirm: never }]), ["address", { ...s.owner, me: () => [S], confirm: never }]];
+  let started = 0;
+  for (const [who, more] of sessions) {
+    const as = { ...more, me: () => [S] };
+    expect([who, await s.cmd(["add", s.dir], more), await s.cmd(["remove", "crew"], more), registry()]).toEqual([who, 4, 4, kept]);
+    expect([who, await s.run(who, [], as), openAsks(s.desk).length, s.started()]).toEqual([who, 0, 1, started]);
+    s.agree();
+    expect([who, await s.run(who, [], as), await s.run(who, [], as), s.started()]).toEqual([who, 0, 0, ++started]);
+  }
+  // A variable of a session and no address: there is nowhere to report back, and nothing is asked or started.
+  expect(await s.run("x", [], { env: { ...s.env, CODEX_THREAD_ID: "x" }, tty: true, me: () => [], confirm: never })).toBe(4);
+  expect([openAsks(s.desk).length, s.started()]).toEqual([0, started]);
+}, 60_000);
+
+test("add shows the path that will be started, and where it leads when that is somewhere else", async () => {
+  for (const [lang, line] of [["en", "Which really is: "], ["zh", "实际指向: "], ["ja", "実体: "], ["es", "Que en realidad es: "]] as const) {
+    const s = setup(), link = join(s.dir, "tool");
+    const shown = async () => { s.out.length = 0; expect(await s.cmd(["add", s.dir], { ...s.owner, lang, confirm: () => "no" })).toBe(4); return s.out.join("\n"); };
+    const plain = await shown();
+    expect(plain).toContain(join(realpathSync(s.dir), "start.sh") + " --fixed");
+    expect(plain).not.toContain(line);
+    symlinkSync("start.sh", link);
+    writeFileSync(join(s.dir, "plugin.json"), JSON.stringify({ version: 1, name: "crew", description: "d", when: "w", command: ["tool"] }));
+    const linked = await shown();
+    expect(linked).toContain(join(realpathSync(s.dir), "tool") + "\n" + line + join(realpathSync(s.dir), "start.sh") + "\n");
+  }
+});
+
+test("on Windows both the name that is started and the file it leads to are an .exe", async () => {
+  const s = setup(), was = process.platform;
+  for (const [file, link] of [["real.exe", "tool"], ["real.bin", "tool.exe"], ["real.exe", "other.exe"]] as const) {
+    if (!existsSync(join(s.dir, file))) script(join(s.dir, file), "exit 0\n");
+    symlinkSync(file, join(s.dir, link));
+  }
+  const add = async (first: string) => {
+    writeFileSync(join(s.dir, "plugin.json"), JSON.stringify({ version: 1, name: "crew", description: "d", when: "w", command: [first] }));
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try { return await s.cmd(["add", s.dir], { ...s.owner, confirm: () => "no" }); } finally { Object.defineProperty(process, "platform", { value: was }); }
+  };
+  expect([await add("tool"), await add("tool.exe"), await add("other.exe")]).toEqual([1, 1, 4]);
+});
+
+/** What `add` says, and nothing added. */
+const offered = async (s: ReturnType<typeof setup>, dir: string, command?: string[]) => {
+  if (command) writeFileSync(join(dir, "plugin.json"), JSON.stringify({ version: 1, name: "crew", description: "Runs a crew", when: "big jobs", command }));
+  s.out.length = 0;
+  expect([dir, command, await s.cmd(["add", dir], { ...s.owner, confirm: () => "no" })]).toEqual([dir, command, 4]);
+  return s.out.join("\n");
+};
+
+test("ordinary paths read as before; names that differ in a space or lie far down are told apart and shown whole", async () => {
+  const s = setup(), dir = realpathSync(s.dir);
+  expect(await offered(s, s.dir)).toBe(`Plugin: crew\nDescription (its own words): Runs a crew\nIt will run: ${dir}/start.sh --fixed\nDirectory: ${dir}\nIt is a program on your computer with your rights.`);
+  for (const link of ["tool", "tool "]) symlinkSync(join(dir, "start.sh"), join(s.dir, link));
+  const [one, spaced] = [await offered(s, s.dir, [join(dir, "tool")]), await offered(s, s.dir, [join(dir, "tool ")])];
+  expect(one).toContain(`It will run: ${dir}/tool\nWhich really is: ${dir}/start.sh\n`);
+  expect(spaced).toContain(`It will run: '${dir}/tool '\nWhich really is: ${dir}/start.sh\n`);
+  script(join(s.dir, "run "), "exit 0\n");
+  expect(await offered(s, s.dir, ["run ", "a b", "x\ny"])).toContain(`It will run: '${dir}/run ' 'a b' $'x\\u{a}y'\nDirectory: `);
+  const deep = join(dir, "a".repeat(200), "b".repeat(200), "c".repeat(200));
+  mkdirSync(deep, { recursive: true });
+  script(join(deep, "end.sh"), "exit 0\n");
+  expect(await offered(s, s.dir, [join(deep, "end.sh"), "z".repeat(600)])).toContain(`It will run: ${deep}/end.sh ${"z".repeat(600)}\n`);
+});
+
+test("no name of a directory can rewrite what the user agrees to", async () => {
+  const s = setup();
+  await s.add();
+  for (const [char, escape] of [["\n", "\\u{a}"], ["\u001b", "\\u{1b}"], ["\u202e", "\\u{202e}"], ["\u2028", "\\u{2028}"], ["\u00a0", "\\u{a0}"]] as const) {
+    const odd = join(s.home, "d" + char + "x"), spaced = join(s.home, "d x");
+    try { mkdirSync(odd); } catch { console.log("this file system refuses the name with " + escape); continue; }
+    mkdirSync(spaced, { recursive: true });
+    for (const dir of [odd, spaced]) cpSync(s.dir, dir, { recursive: true });
+    const shows = async (dir: string) => {
+      const added = await offered(s, dir);
+      s.out.length = 0;
+      expect(await s.run(escape, ["--cwd", dir], { ...s.owner, confirm: () => "no" })).toBe(4);
+      const typed = s.out.join("\n");
+      expect(await s.run(escape, ["--cwd", dir])).toBe(0);
+      return [added, typed, openAsks(s.desk).at(-1)!.text];
+    };
+    const got = await shows(odd), plain = await shows(spaced);
+    for (const [i, text] of got.entries()) {
+      expect(text).not.toContain("d" + char + "x");
+      expect(text).toContain("/d" + escape + "x");
+      expect(plain[i]).toContain("/d x'");
+    }
+    for (const a of openAsks(s.desk)) decide(s.desk, a.id, "no", "tab");
+    rmSync(spaced, { recursive: true });
+  }
+  expect(s.started()).toBe(0);
 });

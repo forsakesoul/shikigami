@@ -12,7 +12,7 @@ shikigami plugin list
 shikigami plugin remove <name>
 ```
 
-Only you can add or remove a plugin: an agent cannot. Shikigami records the real places of the directory and of the command it starts (links followed), and the checksums of `plugin.json` and of that command. When any of these changes, the plugin is off until you add it again, and an earlier yes no longer counts.
+Only you can add or remove a plugin: an agent cannot. Your own terminal is one that no agent session runs in: inside a session, even one with a terminal, `add` and `remove` are refused and `run` asks you. Shikigami records the real places of the directory and of the command it starts (links followed; when the command is a link, `add` shows both its name, which is what gets started, and where it leads), and the checksums of `plugin.json` and of that command. When any of these changes, the plugin is off until you add it again, and an earlier yes no longer counts.
 
 ## Every run needs your yes
 
@@ -42,7 +42,7 @@ A directory with `plugin.json`:
 
 `name` is lower-case letters, digits, `-` and `_`. The first item of `command` is a path inside the directory or an absolute path; the rest are fixed arguments. No shell is involved.
 
-Make your script itself the first item, with a `#!` line. With an interpreter first, such as `["/bin/sh", "run.sh"]`, only `/bin/sh` is checked: a change to `run.sh` goes unnoticed. On Windows the first item must be an `.exe`; this has not been tried on a Windows computer.
+Make your script itself the first item, with a `#!` line. With an interpreter first, such as `["/bin/sh", "run.sh"]`, only `/bin/sh` is checked: a change to `run.sh` goes unnoticed. On Windows the first item, and the file it leads to, must be an `.exe`; this has not been tried on a Windows computer.
 
 **Input.** One line of JSON on stdin:
 

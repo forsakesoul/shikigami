@@ -14,7 +14,7 @@ import { thaw } from "./live.ts";
 import { willHear } from "./sessions/put-state.ts";
 import { acquireLock } from "./store.ts";
 import { dmWake } from "./wake.ts";
-import { cleanEnvironment, toolPath, whoAmI } from "./wake-cli.ts";
+import { cleanEnvironment, SESSION_KEYS, toolPath, whoAmI } from "./wake-cli.ts";
 
 type Env = NodeJS.ProcessEnv;
 const MAX_MANIFEST = 64 * 1024, MAX_FILE = 200 * 1024, MAX_STDOUT = 64 * 1024, ACCEPT_MS = 120_000, DM_MS = 90_000;
@@ -72,6 +72,10 @@ export const clean = (text: unknown, max: number, lines = false): string => {
 const quote = (text: string) => text.split("\n").map((l) => "> " + l).join("\n");
 const shellWord = (x: string) => (/^[\w./-]+$/.test(x) ? x : "'" + x.replaceAll("'", "'\\''") + "'");
 const self = () => selfCommand().map(shellWord).join(" ");
+/** What cannot be seen, or can rewrite what is seen: every blank but the plain space, controls, format and invisible characters. */
+const UNSEEN = /(?! )[\s\p{Cc}\p{Cf}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+/** A path or argument the user agrees to: one line, whole, and no two different ones read the same. */
+const exact = (x: string) => (x.search(UNSEEN) < 0 ? shellWord(x) : "$'" + x.replace(/[\\']/g, "\\$&").replace(UNSEEN, (c) => "\\u{" + c.codePointAt(0)!.toString(16) + "}") + "'");
 
 function write(path: string, text: string | Buffer): void {
   const next = path + "." + process.pid + ".tmp";
@@ -120,6 +124,9 @@ function readRegular(path: string, max: number): Buffer {
 }
 const inside = (dir: string, path: string) => { const r = relative(dir, path); return r !== "" && r !== ".." && !r.startsWith(".." + sep) && !isAbsolute(r); };
 
+/** The path a plugin is started by: what its manifest names, links not followed. */
+const startPath = (plugin: { dir: string; manifest: Manifest }) => resolve(plugin.dir, plugin.manifest.command[0]!);
+
 /** The plugin in a directory, as it is now. Throws when it is not one. */
 export function loadPlugin(path: string): Plugin & { manifestHash: string; entryHash: string } {
   const dir = realpathSync(resolve(path)), file = realpathSync(join(dir, "plugin.json"));
@@ -127,12 +134,12 @@ export function loadPlugin(path: string): Plugin & { manifestHash: string; entry
   const raw = readRegular(file, MAX_MANIFEST), m = JSON.parse(raw.toString("utf8")) as Manifest;
   const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
   if (m?.version !== 1 || !text(m.name) || !/^[a-z0-9][a-z0-9_-]{0,40}$/.test(m.name) || !text(m.description) || !text(m.when) || !Array.isArray(m.command) || m.command.length === 0 || !m.command.every(text)) throw Error("plugin.json");
-  const first = m.command[0]!, entry = realpathSync(isAbsolute(first) ? first : join(dir, first));
+  const first = m.command[0]!, start = startPath({ dir, manifest: m }), entry = realpathSync(start);
   if (!isAbsolute(first) && !inside(dir, entry)) throw Error(first);
   const manifestHash = sha(raw), st = statSync(entry);
   if (!st.isFile()) throw Error(first);
   // Without a shell, Windows starts native programs only.
-  if (process.platform === "win32" && !/\.exe$/i.test(entry)) throw Error(first + ": not an .exe");
+  if (process.platform === "win32" && ![start, entry].every((x) => /\.exe$/i.test(x))) throw Error(first + ": not an .exe");
   // The entry may be an interpreter of many megabytes: it is hashed as a whole, without a limit.
   const entryHash = sha(readFileSync(entry));
   return { name: m.name, dir, manifest: m, entry, digest: sha(JSON.stringify([dir, entry, manifestHash, entryHash])), manifestHash, entryHash };
@@ -215,7 +222,7 @@ function launch(plugin: Plugin, env: Env, input: object, timeout: number): Promi
   for (const key of PASSED) if (env[key] !== undefined) passed[key] = env[key];
   for (const key of ["SHIKIGAMI_HOME", "OCS_HOME"]) if (passed[key]) passed[key] = resolve(passed[key]!);
   // Started by the path as written: a linked interpreter finds its virtual environment by that. It must still lead to the checked file.
-  const command = resolve(plugin.dir, plugin.manifest.command[0]!);
+  const command = startPath(plugin);
   try { if (realpathSync(command) !== plugin.entry) throw Error(); } catch { return Promise.resolve({ state: "failed" }); }
   return new Promise((done) => {
     const chunks: Buffer[] = [];
@@ -303,8 +310,10 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
   const used: Record<string, string[]> = { list: [], add: [], remove: [], run: ["title", "file", "cwd", "again"], runs: [], finish: ["file", "failed"] };
   const flags = Object.keys(values).filter((k) => k !== "json" && k !== "help");
   if (!Object.hasOwn(used, op) || more.length > 0 || flags.some((k) => !used[op]!.includes(k)) || (op === "list") !== (what === undefined) && op !== "runs") { err(w.usage); return 1; }
-  /** Typed at the user's own terminal, never by an agent. */
-  const terminal = () => env.CLAUDECODE === undefined && (deps.tty ?? (process.stdin.isTTY === true && process.stdout.isTTY === true));
+  let me: string[] | undefined;
+  const address = () => me ??= (deps.me ?? (() => whoAmI(toolPath(env))))();
+  /** The user's own terminal. An agent's session is not one, even where its tool has a terminal. */
+  const terminal = () => !SESSION_KEYS.some((k) => env[k] !== undefined) && address().length === 0 && (deps.tty ?? (process.stdin.isTTY === true && process.stdout.isTTY === true));
   const typed = async (question: string) => (deps.confirm ? deps.confirm(question) : json ? await askOnStderr(question) : prompt(question))?.trim().toLowerCase() === "yes";
 
   if (op === "list") {
@@ -328,7 +337,8 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     }
     let p: ReturnType<typeof loadPlugin>;
     try { p = loadPlugin(what!); } catch (e) { err(w.invalid(clean((e as Error).message, 300))); return 1; }
-    note(w.shows(p.name, clean(p.manifest.description, MAX_WHEN), [p.entry, ...p.manifest.command.slice(1)].map((x) => shellWord(clean(x, 500))).join(" "), p.dir));
+    const start = startPath(p);
+    note(w.shows(p.name, clean(p.manifest.description, MAX_WHEN), [start, ...p.manifest.command.slice(1)].map(exact).join(" "), exact(p.dir), start === p.entry ? "" : exact(p.entry)));
     if (!(await typed(w.addPrompt))) { err(w.no); return 4; }
     // What was shown is what gets recorded: the files were read once, before the question.
     locked(env, () => writeRegistry(env, { ...readRegistry(env), [p.name]: { path: p.dir, file: p.entry, manifest: p.manifestHash, entry: p.entryHash, added: Date.now() } }));
@@ -395,9 +405,9 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
   let task: Buffer, cwd: string;
   try { task = readRegular(values.file, MAX_FILE); } catch { err(w.badFile(MAX_FILE / 1024)); return 1; }
   try { cwd = realpathSync(resolve(values.cwd ?? process.cwd())); if (!statSync(cwd).isDirectory()) throw Error(); } catch { err(w.badDir); return 1; }
-  const me = (deps.me ?? (() => whoAmI(toolPath(env))))(), owner = me[0] ?? "";
+  const owner = address()[0] ?? "";
   const hash = sha(JSON.stringify([name, p.digest, title, sha(task), cwd, owner]));
-  const text = task.toString("utf8"), about: RequestText = { plugin: name, digest: p.digest.slice(0, 8), title, cwd, head: clean(text, HEAD, true), bytes: task.length, cut: clean(text, Infinity, true).length > HEAD };
+  const text = task.toString("utf8"), about: RequestText = { plugin: name, digest: p.digest.slice(0, 8), title, cwd: exact(cwd), head: clean(text, HEAD, true), bytes: task.length, cut: clean(text, Infinity, true).length > HEAD };
   const latest = () => allRuns(env).filter((r) => r.hash === hash).at(-1);
 
   /** Records the run under the id of the yes, before anything starts. Call inside the lock. */
