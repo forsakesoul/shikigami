@@ -110,6 +110,27 @@ func TestChooseAIForWeChat(t *testing.T) {
 	}
 }
 
+// The small model sorts and finds until the user wants their own for it.
+func TestSmallAI(t *testing.T) {
+	b := open(t, demo.Normal, pageSettings)
+	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
+	b.settle()
+	b.has(b.m.T.AI.Small, b.m.T.AI.SmallSub("Haiku"))
+	b.click(b.m.T.AI.Small)
+	if b.m.snap.Peek().AI.Saves {
+		t.Error("still on")
+	}
+	b.click(b.m.T.AI.Small)
+	if !b.m.snap.Peek().AI.Saves {
+		t.Error("does not come back")
+	}
+	b.alter(func(x *desk.Snapshot) { x.AI.Small = "" })
+	b.settle()
+	if b.tt.HasText(b.m.T.AI.Small) {
+		t.Error("offered without one")
+	}
+}
+
 func TestNoAI(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
@@ -156,6 +177,7 @@ func TestAIShots(t *testing.T) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
 			})
 		}},
+		{"ai-settings-es", "es", pageSettings, false, func(b *bench) {}},
 	} {
 		b := open(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)

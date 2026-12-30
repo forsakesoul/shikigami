@@ -606,7 +606,9 @@ func (d *Service) apply(a desk.Action) error {
 		if !ok || !x.Ready {
 			return errGone
 		}
-		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen = x.ID, x.Name, a.Text, true
+		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen, s.AI.Small = x.ID, x.Name, a.Text, true, small[x.ID]
+	case desk.SmallAI:
+		s.AI.Saves = a.Text == "on"
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
 	case desk.ReadNow:

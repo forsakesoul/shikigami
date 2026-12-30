@@ -83,6 +83,18 @@ test("only the model and the login are the user's; the rest of their settings st
   expect(Bun.TOML.parse(chosen('profile="p"\nmodel="a"\n[profiles.p]\nmodel="b"\nmodel_provider="mine"\n[model_providers.mine]\nbase_url="http://x"\nquery_params={v="1"}\n[model_providers.other]\nbase_url="y"\n'))).toEqual({ model: "b", model_provider: "mine", model_providers: { mine: { base_url: "http://x", query_params: { v: "1" } } } });
 });
 
+test("the small model is named beside the user's settings, and only where it was asked for", async () => {
+  const run = id();
+  confined("spawn", "/", "--run-id", run, "--light", "--", "x");
+  expect(await over(run)).toMatchObject({ state: "ended", light: true });
+  expectConfined(started()[0]!);
+  expect(started()[0]!.args.join(" ")).toContain('-m gpt-6.1-terra -c model_reasoning_effort="medium"');
+  const other = id();
+  confined("spawn", "/", "--run-id", other, "--", "--light");
+  expect(await over(other)).not.toHaveProperty("light");
+  expect(started().find((s) => s.prompt === "--light")!.args).not.toContain("-m");
+});
+
 test("a Codex that cannot be confined is not started, and there is no other way", async () => {
   expect(confinedArgs(HELP.replace("--web-search", ""), FEATURES)).toBeNull();
   expect(confinedArgs(HELP, "hooks    stable    true")).toBeNull();

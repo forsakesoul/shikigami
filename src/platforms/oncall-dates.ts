@@ -1,5 +1,5 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark, the chats covered in other apps, and the mailboxes that the user said yes to. Read only.
-import { asking } from "../confined.ts";
+import { asking, sorter } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
 import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
@@ -146,7 +146,7 @@ async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
 }
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter(), careful: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();

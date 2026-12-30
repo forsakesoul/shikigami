@@ -61,6 +61,7 @@ import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { Recommended } from "../../recommended.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
+import { smallOf } from "../../confined.ts";
 import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
@@ -89,7 +90,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -575,6 +576,7 @@ export class AppSession {
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
+      if (verb === "ai-small") return this.saveUp(text(a.text));
       if (verb === "ai-login") return this.signInToAi(wish.id);
       if (verb.startsWith("rc-")) {
         if (!this.deps.extras || !this.withPeople) throw new Refused("unknown");
@@ -670,7 +672,16 @@ export class AppSession {
   private ai() {
     if (!this.ais) return undefined;
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais);
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais };
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small: on ? smallOf(on.id, process.env)?.name ?? "" : "", saves: had?.full !== true };
+  }
+  /** Whether the small model sorts and finds, or the user's own does that too. */
+  private saveUp(to: string): undefined {
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais ?? []);
+    if (to !== "on" && to !== "off") throw new Refused("unknown");
+    if (!on) throw new Refused("gone");
+    chooseAi(process.env, on, had?.by ?? "first", to === "off");
+    this.changed();
+    return undefined;
   }
   /** The user names the AI. What rested because of the other one goes on. */
   private async useAi(id: string, model: string): Promise<undefined> {

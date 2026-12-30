@@ -1,7 +1,7 @@
 // The mail page's "let the AI go through it" beside on-call: the app notes that the user wants a round, and the service of
 // on-call does it (mail/round.ts). It never starts one by itself.
 import { voiceOf } from "../voice.ts";
-import { asking } from "../confined.ts";
+import { sorter } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
 import { jump } from "./lark/oncall-jump.ts";
@@ -14,7 +14,7 @@ import { cliRunner } from "./run.ts";
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
 
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: asking() }): Promise<void> {
+export async function followMail(main: Desk, d: Deps = { env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter() }): Promise<void> {
   while (!main.stopping) {
     try { await round(d); } catch { /* the next look */ }
     await Bun.sleep(2_000);

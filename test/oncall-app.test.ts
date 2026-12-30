@@ -702,7 +702,15 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     for (const [id, text] of [["pi", ""], ["codex", ""], ["ollama", ""], ["ollama", "c"]] as const) expect(await act("ai-set", { id, text })).toMatchObject({ error: "gone" });
     expect(await act("ai-set", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
     expect(ai()).toMatchObject({ on: "ollama", name: "Ollama", model: "b", chosen: true });
+    expect(ai()).toMatchObject({ small: "", saves: true }); // a server has no smaller one
+    expect(await act("ai-set", { id: "claude" })).toEqual({ id: 1, ok: {} });
+    expect(await act("ai-small", { text: "maybe" })).toMatchObject({ error: "unknown" });
+    expect(await act("ai-small", { text: "off" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
+    expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
+    expect(ai().saves).toBeTrue();
     may = false;
+    expect(await act("ai-small", { text: "off" })).toMatchObject({ error: "readonly" });
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
   } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
 });
