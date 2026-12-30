@@ -89,7 +89,7 @@ export const es: typeof zh = {
 
   connectH: "Conecta la app<br>que ya usas", connectP: "Lark, WeChat, DingTalk, Slack, Telegram o WhatsApp: con una basta para empezar, y no tiene que ser Lark. Responder, decidir y el informe diario funcionan con cualquiera.",
   connect: [
-    ["La ventana te guía", "Conecta en Ajustes, Apps de chat. En WeChat, ábrelo e inicia sesión. En WhatsApp, escanea un código. Telegram y Slack te llevan paso a paso."],
+    ["La ventana te guía", "Conecta en Ajustes, Apps de chat. En WeChat, ábrelo e inicia sesión. En WhatsApp, escanea un código. Telegram te lleva paso a paso. En Slack, envía un comando ya copiado, confirma y copia el código."],
     ["Primero, borradores", "Una conexión nueva solo escribe borradores y no envía ninguno. Cuando te guste lo que lees, deja que responda de verdad."],
     ["Se ve cuál se cayó", "Si una app se queda sin sesión, el icono de la barra de menús dice cuál, con un botón para entrar otra vez."],
   ],

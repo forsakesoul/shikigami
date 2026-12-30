@@ -90,7 +90,7 @@ export const zh = {
 
   connectH: "用哪个<br>就连哪个", connectP: "飞书、微信、钉钉、Slack、Telegram、WhatsApp，连上一个就能开始，没有飞书也行。代答、请示和日报都能用。",
   connect: [
-    ["照着窗口点", "在「设置」的「聊天软件」里连。微信打开登录就好，WhatsApp 用手机扫码，Telegram 和 Slack 一步步带你走完。"],
+    ["照着窗口点", "在「设置」的「聊天软件」里连。微信打开登录就好，WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
     ["先看草稿", "刚连上只写草稿，不发出去。看几条觉得行，再点「正式代答」。"],
     ["掉线看得见", "哪个软件掉线了，点开菜单栏图标就写着，旁边的按钮带你重新登录。"],
   ],
@@ -239,7 +239,7 @@ export const en: typeof zh = {
 
   connectH: "Connect the one<br>you use", connectP: "Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp: one is enough to begin, and it need not be Lark. Answering, decisions and the daily report work with any of them.",
   connect: [
-    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, open it and sign in. For WhatsApp, scan a code. Telegram and Slack take you through it step by step."],
+    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, open it and sign in. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
     ["Drafts first", "A new connection only writes drafts and sends none. When you like what you read, let it answer for real."],
     ["You see who dropped out", "If an app is signed out, the menu bar icon says which one, with a button that signs you in again."],
   ],
