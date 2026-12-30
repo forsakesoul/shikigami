@@ -93,6 +93,7 @@ type Asking struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 	Code string `json:"code"`
+	Mac  bool   `json:"mac,omitempty"`
 }
 
 type proc struct {

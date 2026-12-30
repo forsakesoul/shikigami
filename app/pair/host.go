@@ -26,27 +26,43 @@ type Store interface {
 	Save([]byte) error
 }
 
-// Phone is one that may connect.
+// Phone is one that may connect: a phone, or another Mac of the user.
 type Phone struct {
 	Key   string    `json:"key"`
 	Name  string    `json:"name"`
 	Since time.Time `json:"since"`
+	Mac   bool      `json:"mac,omitempty"`
+}
+
+// A return marker can identify a stale entry after a new, user-approved
+// pairing. It grants no access and retains neither addresses nor node keys.
+type retiredMac struct {
+	Digest string
+	Marker string
 }
 
 type kept struct {
-	Node   string `json:"node"`
-	Shared string `json:"shared"`
+	Retired []retiredMac `json:"retired,omitempty"`
+	Node    string       `json:"node"`
+	Shared  string       `json:"shared"`
 	// Region is the relay that the address names: it has to stay the same.
 	Region int     `json:"region"`
 	Phones []Phone `json:"phones"`
+	// Name is the one that the user gave this Mac.
+	Name string `json:"name,omitempty"`
 }
 
 // Asking is a phone that wants to be paired. Its name is its own claim: only
 // the code says which one it is.
-type Asking struct{ Key, Name, Code string }
+type Asking struct {
+	Key, Name, Code string
+	Mac             bool
+}
 
 // Status is what the settings show.
 type Status struct {
+	// Name is what the others call this Mac.
+	Name   string
 	Phones []Phone
 	// Online has the keys of those connected now.
 	Online map[string]bool
@@ -72,6 +88,11 @@ type Host struct {
 	Service func() (io.ReadWriteCloser, error)
 	// Changed is called, on any goroutine, after Status changed.
 	Changed func()
+	// Back is told where another Mac can be reached in turn, and answers with
+	// the key that this one will come with. Gone is told that it unpaired. Both
+	// are nil where no other Mac can be looked at.
+	Back func(key, name, address, marker string) (mine string, err error)
+	Gone func(key string)
 
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
@@ -174,7 +195,7 @@ func (h *Host) up(ctx context.Context) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	k.Phones = h.kept.Phones
+	k.Name, k.Phones, k.Retired = h.kept.Name, h.kept.Phones, h.kept.Retired
 	if err := h.save(k); err != nil {
 		_ = t.Close()
 		return err
@@ -291,7 +312,7 @@ func (h *Host) Answer(key string, yes bool) error {
 	}
 	if yes {
 		k := *h.kept
-		k.Phones = append(append([]Phone{}, k.Phones...), Phone{Key: a.Key, Name: a.Name, Since: h.now()})
+		k.Phones = append(append([]Phone{}, k.Phones...), Phone{Key: a.Key, Name: a.Name, Since: h.now(), Mac: a.Mac})
 		if err := h.save(k); err != nil {
 			h.mu.Unlock()
 			return err
@@ -308,13 +329,23 @@ func (h *Host) Answer(key string, yes bool) error {
 }
 
 // Remove unpairs a phone and ends its connection.
-func (h *Host) Remove(key string) error {
+func (h *Host) Remove(key string) error { return h.remove(key, retiredMac{}) }
+
+func (h *Host) remove(key string, old retiredMac) error {
 	h.mu.Lock()
 	if h.kept == nil {
 		h.mu.Unlock()
 		return nil
 	}
 	k := *h.kept
+	if old.Marker != "" {
+		k.Retired = []retiredMac{old}
+		for _, r := range h.kept.Retired {
+			if r.Digest != old.Digest && len(k.Retired) < phonesMax {
+				k.Retired = append(k.Retired, r)
+			}
+		}
+	}
 	k.Phones = nil
 	for _, p := range h.kept.Phones {
 		if p.Key != key {
@@ -341,7 +372,7 @@ func (h *Host) Remove(key string) error {
 func (h *Host) Status() Status {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s := Status{Online: map[string]bool{}}
+	s := Status{Name: h.called(), Online: map[string]bool{}}
 	if h.kept != nil {
 		s.Phones = append(s.Phones, h.kept.Phones...)
 	}
@@ -356,6 +387,98 @@ func (h *Host) Status() Status {
 		s.Asking = &a
 	}
 	return s
+}
+
+// called is the name of this Mac. It is called with mu held.
+func (h *Host) called() string {
+	if h.kept != nil && h.kept.Name != "" {
+		return h.kept.Name
+	}
+	return h.Name
+}
+
+// Rename gives this Mac another name; an empty one takes it back.
+func (h *Host) Rename(name string) error {
+	if err := h.load(); err != nil {
+		return err
+	}
+	h.mu.Lock()
+	k := *h.kept
+	if k.Name = ""; strings.TrimSpace(name) != "" {
+		k.Name = nameOf(name)
+	}
+	err := h.save(k)
+	h.mu.Unlock()
+	h.Changed()
+	return err
+}
+
+// address is where another Mac reaches this one. It listens from then on.
+func (h *Host) address(ctx context.Context) (string, error) {
+	h.life.Lock()
+	defer h.life.Unlock()
+	if err := h.load(); err != nil {
+		return "", err
+	}
+	if err := h.up(ctx); err != nil {
+		return "", err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.tunnel.Address(), nil
+}
+
+// add lets in a Mac that the user has just paired with from here.
+func (h *Host) add(p Phone) error {
+	h.mu.Lock()
+	if h.paired(p.Key) {
+		h.mu.Unlock()
+		return nil
+	}
+	if len(h.kept.Phones) >= phonesMax {
+		h.mu.Unlock()
+		return fmt.Errorf("no more than %d devices", phonesMax)
+	}
+	k := *h.kept
+	k.Phones = append(append([]Phone{}, k.Phones...), p)
+	err := h.save(k)
+	h.mu.Unlock()
+	h.Changed()
+	return err
+}
+
+// own answers what another Mac asks of the app itself. Anything else, and
+// everything from a phone, is not for it.
+func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
+	var m struct{ Do, Name, Address, Marker string }
+	if json.Unmarshal(line, &m) != nil || (m.Do != "back" && m.Do != "bye") || h.Back == nil {
+		return nil, false
+	}
+	h.mu.Lock()
+	mac := false
+	for _, p := range h.kept.Phones {
+		mac = mac || p.Key == key && p.Mac
+	}
+	h.mu.Unlock()
+	if !mac {
+		return nil, false
+	}
+	if m.Do == "bye" {
+		if err := h.Remove(key); err == nil && h.Gone != nil {
+			h.Gone(key)
+		}
+		return nil, true
+	}
+	say := back{ID: new(int)}
+	if _, ok := addressIn(scheme + m.Address); !ok {
+		say.Error = "unknown"
+	} else if mine, err := h.Back(key, nameOf(m.Name), m.Address, m.Marker); err != nil {
+		say.Error = "failed"
+	} else {
+		say.OK.Key = mine
+	}
+	answer, _ = json.Marshal(say)
+	return answer, true
 }
 
 // allow says whether a phone may reach this Mac at all.
@@ -379,7 +502,9 @@ func (h *Host) serve(c net.Conn, key string) {
 		return
 	}
 	say := func(v verdict) error {
-		v.Mac, v.Name = version, h.Name
+		h.mu.Lock()
+		v.Mac, v.Name = version, h.called()
+		h.mu.Unlock()
 		b, _ := json.Marshal(v)
 		_ = c.SetWriteDeadline(time.Now().Add(patience))
 		_, err := c.Write(append(b, '\n'))
@@ -393,7 +518,7 @@ func (h *Host) serve(c net.Conn, key string) {
 	known := h.paired(key)
 	h.mu.Unlock()
 	if !known {
-		code, w := h.ask(key, nameOf(g.Name))
+		code, w := h.ask(key, nameOf(g.Name), g.Mac)
 		if w == nil {
 			_ = say(verdict{})
 			return
@@ -443,12 +568,12 @@ func (h *Host) serve(c net.Conn, key string) {
 		h.Changed()
 	}()
 	if say(verdict{Paired: true}) == nil {
-		h.relay(c, in)
+		h.relay(c, in, key)
 	}
 }
 
 // ask puts the question to the user, once for a phone that comes back.
-func (h *Host) ask(key, name string) (string, *waiter) {
+func (h *Host) ask(key, name string, mac bool) (string, *waiter) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !h.open() || h.refused[key] {
@@ -468,7 +593,7 @@ func (h *Host) ask(key, name string) (string, *waiter) {
 	if err != nil {
 		return "", nil
 	}
-	h.asking = &asked{Asking{Key: key, Name: name, Code: fmt.Sprintf("%06d", n)}, newWaiter(), h.now()}
+	h.asking = &asked{Asking{Key: key, Name: name, Code: fmt.Sprintf("%06d", n), Mac: mac}, newWaiter(), h.now()}
 	go h.Changed()
 	return h.asking.Code, h.asking.waiter
 }
@@ -492,7 +617,7 @@ func (h *Host) heard(w *waiter, at time.Time) {
 
 // relay joins a phone with a service of its own, so that a question is only
 // ever answered by the device that it was put to.
-func (h *Host) relay(c net.Conn, in *bufio.Scanner) {
+func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
 	svc, err := h.Service()
 	if err != nil {
 		return
@@ -521,7 +646,14 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner) {
 		if !in.Scan() {
 			return
 		}
-		on, answer := sift(in.Bytes())
+		answer, ours := h.own(key, in.Bytes())
+		var on []byte
+		if !ours {
+			on, answer = sift(in.Bytes())
+		}
+		if ours && answer == nil {
+			return
+		}
 		if answer != nil {
 			err = say(answer)
 		} else {

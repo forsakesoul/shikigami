@@ -472,11 +472,21 @@ type Snapshot struct {
 
 	// Update is nil when shikigami is too old to say.
 	Update *Update
+	// Duty is every account here, for another Mac to tell the same one.
+	Duty []Shift
 
 	// ReadOnly: the service shows everything and takes no orders.
 	ReadOnly bool
 	// Behind is the app's own finding, not the service's.
 	Behind Behind `json:"-"`
+}
+
+// Shift is an account of the user, and whether it is answered for. Who is the
+// same on every Mac, and says nothing else.
+type Shift struct {
+	App App
+	Who string
+	On  bool
 }
 
 // NoLark tells that Lark was never connected here: what needs it says so then,

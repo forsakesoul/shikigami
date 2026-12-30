@@ -3,7 +3,7 @@
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -244,6 +244,12 @@ const iso = (at: unknown): string | undefined => (typeof at === "number" && at >
 
 /** A row shows the first line of a request: with what they wrote there, not only that they wait. */
 export const firstLine = (text: string): string => text.replace(/([:：])\n> /, (_, c: string) => (c === ":" ? ": " : c));
+
+/** Whose account it is, for another Mac of the user to tell that it is the same one. In Lark the user has another id in every app of their own, and the same chat with themselves. */
+function whose(d: Desk): string {
+  const id = d.app === "lark" ? d.get<string | null>("self") : d.plan()?.owner;
+  return id ? createHash("sha256").update(d.app + ":" + id).digest("hex").slice(0, 16) : "";
+}
 
 export class AppSession {
   private question?: Open;
@@ -1442,6 +1448,7 @@ export class AppSession {
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
+      duty: this.desks.filter(this.shows).flatMap((d) => { const who = whose(d); return who ? [{ app: d.app, who, on: this.statusOf(d).coverage.mode !== "standby" && !d.get<Paused | null>("paused") && !d.trial() }] : []; }),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };

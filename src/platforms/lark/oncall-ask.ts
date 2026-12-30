@@ -47,7 +47,7 @@ export type Ask = {
   /** Somebody waits for an answer that only the user has: what they say becomes the reply (oncall-unsure.ts), no session is told. */
   reply?: { app: Desk["app"]; chat: string; name: string };
   /** A phone that wants to be paired: the Mac app acts on the answer, no session is told. */
-  phone?: { key: string; name: string; code: string; until: number };
+  phone?: { key: string; name: string; code: string; until: number; /** It is another Mac of the user. */ mac?: boolean };
   /** The user's own leave (own-leave.ts): a yes makes it hold. Nobody else can say it. */
   leave?: Plan;
   /** The options that somebody else was given, and the one they named. */
@@ -176,11 +176,18 @@ export const laterWords: Record<Locale, { hour: string; morning: string; at: (t:
 };
 export const laterTime = (at: number, l: Locale): string => new Date(at).toLocaleString(l, { month: l === "zh" || l === "ja" ? "numeric" : "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const phoneWords: Record<Locale, { title: string; text: (name: string, code: string) => string; how: string; told: string }> = {
-  zh: { title: "📱 有手机要连接你的 Mac", text: (n, c) => "「" + n + "」要连接你的 Mac，它显示的数字应该是：" + c + "\n连上以后，它可以开关值班、替你同意请示。以后可以在 Mac 上式神的「设置 > 手机」里移除。", how: "数字和手机上一样，👍 同意，或者直接回复这 6 位数字。不一样，或者不是你在连，就 👎。30 分钟内有效。", told: "有手机要连接你的 Mac" },
-  en: { title: "📱 A phone wants to connect to your Mac", text: (n, c) => "“" + n + "” wants to connect to your Mac. It should show: " + c + "\nIt can then switch on-call and agree to requests for you. Remove it later in Shikigami on the Mac, under Settings > Phone.", how: "If the phone shows the same number, 👍 or reply with the six digits. If not, or if this is not you, 👎. Valid for 30 minutes.", told: "A phone wants to connect to your Mac" },
-  ja: { title: "📱 スマホが Mac への接続を求めています", text: (n, c) => "「" + n + "」が Mac への接続を求めています。スマホに表示される数字: " + c + "\n接続すると、当番の切り替えや依頼への同意ができるようになります。あとから Mac の式神の「設定 > スマホ」で削除できます。", how: "スマホの数字と同じなら 👍、またはこの 6 桁を返信してください。違うとき、心当たりがないときは 👎。30 分間有効です。", told: "スマホが Mac への接続を求めています" },
-  es: { title: "📱 Un teléfono quiere conectarse a tu Mac", text: (n, c) => "«" + n + "» quiere conectarse a tu Mac. Debería mostrar: " + c + "\nPodrá controlar la guardia y aceptar solicitudes por ti. Puedes quitarlo después en Shikigami en el Mac, en Ajustes > Teléfono.", how: "Si el teléfono muestra el mismo número, 👍 o responde con los seis dígitos. Si no, o si no eres tú, 👎. Vale 30 minutos.", told: "Un teléfono quiere conectarse a tu Mac" },
+  zh: { title: "📱 有手机要连接你的 Mac", text: (n, c) => "「" + n + "」要连接你的 Mac，它显示的数字应该是：" + c + "\n连上以后，它可以开关值班、替你同意请示。以后可以在 Mac 上式神的「设置 > 设备」里断开。", how: "数字和手机上一样，👍 同意，或者直接回复这 6 位数字。不一样，或者不是你在连，就 👎。30 分钟内有效。", told: "有手机要连接你的 Mac" },
+  en: { title: "📱 A phone wants to connect to your Mac", text: (n, c) => "“" + n + "” wants to connect to your Mac. It should show: " + c + "\nIt can then switch on-call and agree to requests for you. Disconnect it later in Shikigami on the Mac, under Settings > Devices.", how: "If the phone shows the same number, 👍 or reply with the six digits. If not, or if this is not you, 👎. Valid for 30 minutes.", told: "A phone wants to connect to your Mac" },
+  ja: { title: "📱 スマホが Mac への接続を求めています", text: (n, c) => "「" + n + "」が Mac への接続を求めています。スマホに表示される数字: " + c + "\n接続すると、当番の切り替えや依頼への同意ができるようになります。あとから Mac の式神の「設定 > デバイス」で接続を解除できます。", how: "スマホの数字と同じなら 👍、またはこの 6 桁を返信してください。違うとき、心当たりがないときは 👎。30 分間有効です。", told: "スマホが Mac への接続を求めています" },
+  es: { title: "📱 Un teléfono quiere conectarse a tu Mac", text: (n, c) => "«" + n + "» quiere conectarse a tu Mac. Debería mostrar: " + c + "\nPodrá controlar la guardia y aceptar solicitudes por ti. Puedes desconectarlo después en Shikigami en el Mac, en Ajustes > Dispositivos.", how: "Si el teléfono muestra el mismo número, 👍 o responde con los seis dígitos. Si no, o si no eres tú, 👎. Vale 30 minutos.", told: "Un teléfono quiere conectarse a tu Mac" },
 };
+const macWords: typeof phoneWords = {
+  zh: { title: "💻 另一台 Mac 要连接这台 Mac", text: (n, c) => "「" + n + "」要连接你的这台 Mac，它显示的数字应该是：" + c + "\n连上以后，两台可以互相切换，各自能开关对方的值班、同意对方的请示。以后可以在式神的「设置 > 设备」里断开。", how: "数字和那台 Mac 上一样，👍 同意，或者直接回复这 6 位数字。不一样，或者不是你在连，就 👎。30 分钟内有效。", told: "另一台 Mac 要连接这台 Mac" },
+  en: { title: "💻 Another Mac wants to connect to this Mac", text: (n, c) => "“" + n + "” wants to connect to this Mac of yours. It should show: " + c + "\nYou can then switch between the two, and each can control on-call and agree to requests on the other. Disconnect it later in Shikigami, under Settings > Devices.", how: "If that Mac shows the same number, 👍 or reply with the six digits. If not, or if this is not you, 👎. Valid for 30 minutes.", told: "Another Mac wants to connect to this Mac" },
+  ja: { title: "💻 別の Mac がこの Mac への接続を求めています", text: (n, c) => "「" + n + "」がこの Mac への接続を求めています。その Mac に表示される数字: " + c + "\n接続すると 2 台を互いに切り替えられ、相手の当番の切り替えや依頼への同意もできるようになります。あとから式神の「設定 > デバイス」で接続を解除できます。", how: "その Mac の数字と同じなら 👍、またはこの 6 桁を返信してください。違うとき、心当たりがないときは 👎。30 分間有効です。", told: "別の Mac がこの Mac への接続を求めています" },
+  es: { title: "💻 Otro Mac quiere conectarse a este Mac", text: (n, c) => "«" + n + "» quiere conectarse a este Mac tuyo. Debería mostrar: " + c + "\nPodrás cambiar entre los dos, y cada uno podrá controlar la guardia y aceptar solicitudes en el otro. Puedes desconectarlo después en Shikigami, en Ajustes > Dispositivos.", how: "Si ese Mac muestra el mismo número, 👍 o responde con los seis dígitos. Si no, o si no eres tú, 👎. Vale 30 minutos.", told: "Otro Mac quiere conectarse a este Mac" },
+};
+const deviceWords = (p: NonNullable<Ask["phone"]>, l: Locale) => (p.mac ? macWords : phoneWords)[l];
 const calmWords: Record<Locale, { mark: string; more: (n: number) => string }> = {
   zh: { mark: "☕ 不急，有空再答。", more: (n) => "另外有 " + n + " 个不急的问题，在 App 的总览里，几个可以一起答。" },
   en: { mark: "☕ No hurry, answer when you have time.", more: (n) => (n === 1 ? "One question without hurry is" : n + " questions without hurry are") + " in the app, on the Overview." },
@@ -201,7 +208,7 @@ export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
 export async function ask(desk: Desk, owner: string, text: string, at = Date.now(), to?: Ask["message_for"], about: About = {}): Promise<Ask> {
-  const p = about.phone && phoneWords[lang(desk)], body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
+  const p = about.phone && deviceWords(about.phone, lang(desk)), body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
   if (body === "" || body.length > (to || about.run || about.follow || about.reply || about.leave ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
   if (!desk.isSetUp()) throw Error("On-call is not set up: ask the user in this session");
   const same = all(desk).find((a) => a.state === "open" && a.owner === owner && (a.text === body || a.parts?.some((x) => x.text === body)) && a.follow === about.follow && a.run_for?.hash === about.run?.hash);
@@ -355,7 +362,7 @@ const change = (desk: Desk, id: string, to: (now: Ask) => Ask): boolean => desk.
 const yours: Record<Locale, string> = { zh: "要你定", en: "your decision", ja: "判断待ち", es: "decides tú" };
 /** Title and text of the notification for a request. */
 export function noticeText(a: Ask, name: string, l: Locale): { title: string; text: string } {
-  if (a.phone) return { title: phoneWords[l].told, text: a.phone.name };
+  if (a.phone) return { title: deviceWords(a.phone, l).told, text: a.phone.name };
   if (a.leave) return { title: leaveWords[l].notice, text: plain(a.text.split("\n")[0]!) };
   return { title: name + " · " + yours[l], text: a.message_for || a.follow ? plain(a.text) : a.short ? plain(a.short) : gist(a.text) };
 }
@@ -375,7 +382,7 @@ function alone(a: Ask, l: Locale): string {
   const w = a.phone ? undefined : a.mandate ? mandateWords[l] : words[l];
   if (a.leave) return [a.text, "", leaveWords[l].how].join("\n");
   if (a.reply) return ["🙋 " + a.text, "", replyHow[l]].join("\n");
-  return [w ? w.title(a.owner) : phoneWords[l].title, "", a.text, "", ...marks(a, l), w ? w.how : phoneWords[l].how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
+  return [w ? w.title(a.owner) : deviceWords(a.phone!, l).title, "", a.text, "", ...marks(a, l), w ? w.how : deviceWords(a.phone!, l).how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
 }
 
 /** Requests that are listed together: not those with an answer of their own kind. */

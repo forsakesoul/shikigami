@@ -239,14 +239,14 @@ Only an app signed by the author of Shikigami may change anything. The signature
 
 The Mac app can let your iPhone switch on-call and answer requests. There are two ways to connect it:
 
-- **At the Mac**: in the app's settings, choose Phone > Show code and scan it with Shikigami on the phone.
+- **At the Mac**: in the app's settings, choose Devices > Show code and link and scan it with Shikigami on the phone.
 - **From anywhere**: ask any session for the login link of your phone, also while the Mac is locked. It runs `shikigami oncall phone` and gives you the link. Open it on the phone.
 
 The phone then shows six digits. You get the same digits in your own Lark chat, on the on-call tab and in the Mac app, and nothing is paired until you agree in one of these places. In Lark, react with 👍 or reply with the digits. A link works for 30 minutes and for one phone. You may leave the phone's app to answer: it waits, and connects when you come back.
 
 Whoever can use your Lark account can agree there, as with [requests of sessions](#decisions-that-sessions-need-from-you). Without on-call in Lark, you agree on the Mac.
 
-The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Remove a phone in the same settings, and its connection ends at once.
+The phone talks to the Mac app, and the Mac app to its own `shikigami oncall app`, so the rules above apply to a phone as well. The Mac has to be awake and online with the app running. A phone can pause and resume, cover and leave chats, change to a trial, agree to or refuse requests, see who waits for your answer, have a reply drafted and send it, and answer questions with options. It cannot trust people, manage tags or what was learned, or open anything on the Mac. Disconnect a phone in the same settings, and its connection ends at once.
 
 The connection is [Tailcat](https://github.com/tailscale/tailcat), encrypted from the phone to the Mac and without an account. It is direct when the networks allow it. Otherwise it goes through Tailscale's free relays, which cannot read it, are limited in speed and come without a guarantee. The Mac app contacts them only while a phone is paired or a link is open. The link opens a page on GitHub that hands it to the phone's app. The secret in it is behind the `#`, which browsers do not send.
 
@@ -255,6 +255,18 @@ While something waits for you, the **Dynamic Island** keeps the fox and the numb
 **Try it with made-up data** on the phone shows the app without a Mac. What the phone keeps and whom the connection passes through is in the [privacy policy](https://shikigami.leeguoo.com/en/privacy/).
 
 There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
+
+### Your other Macs
+
+With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.
+
+After that a menu at the top left of the window switches between the Macs. It says for each whether it can be reached, whether it is on call and how much waits for you. While you look at another Mac, a blue line at the top names it: everything you click there happens on that Mac. The menu bar, the island and the notifications stay with the Mac in front of you.
+
+Another Mac shows and does what a phone may (above): the Overview, Chats and the Daily report. Sessions, People, To-dos, Dates, Memory, Tools and Mail, whom to trust and which chat apps are connected have to be seen and changed on that Mac itself.
+
+**One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen. Pause one of them. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
+
+Rename and disconnect under Settings > Devices. Disconnecting ends it both ways; if the other Mac is off, it keeps your Mac on its list and gets no answer. The keys are in the keychain of each Mac, the connection is the one of the phone, and it is open only while you use the window and for five minutes after. Both Macs need an app with this feature; with an older one, only the newer Mac can look at the other. After the update, pair the two once more: the older app let the Mac in as a phone, and it stays one until you agree to it as a Mac. It is for Macs only so far.
 
 ### What this does not stop
 

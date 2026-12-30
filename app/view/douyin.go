@@ -34,7 +34,10 @@ func (m *Model) showsSite() bool {
 func (m *Model) siteRow() {
 	t := m.T.Douyin
 	// It cannot be set up on a phone.
-	ui.Show(func() bool { x := m.snap.Get().Douyin; return x != nil && !onPhone && (t.Offer || len(x.Accounts) > 0) }, func() {
+	ui.Show(func() bool {
+		x := m.snap.Get().Douyin
+		return x != nil && !m.afar() && (t.Offer || len(x.Accounts) > 0)
+	}, func() {
 		line()
 		ui.Row().Style(row, s.Gap(12)).Children(func() {
 			ui.DynamicOn(func() bool { return len(m.site().Accounts) > 0 }, func(on bool) {

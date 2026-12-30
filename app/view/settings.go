@@ -33,9 +33,17 @@ func (m *Model) settings() {
 			m.aboutSection()
 			return
 		}
+		if m.host != nil {
+			m.twiceNote()
+			m.farSection()
+			m.onlyThere()
+			m.aboutSection()
+			return
+		}
+		m.twiceNote()
 		m.lookSection()
 		m.appSection()
-		m.phoneSection()
+		m.deviceSection()
 		m.noticeSection()
 		m.permitSection()
 		section(t.TrustSection, func() {
