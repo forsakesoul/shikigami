@@ -17,10 +17,11 @@ import { readState } from "../wake.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
 import { runIn, showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
+import { OPEN_COMMAND } from "../run-windows.ts";
 
 /** A session that runs, and what it runs in. */
 export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; /** The pane of Orca. */ orca?: string; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
-export type Where = { how: "shown" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
+export type Where = { how: "shown" } | /** A new one, for a covered chat. */ { how: "started" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
 /** `gone`: no such session. `moved`: its directory is gone. `args`: started with an option not known here.
  * `unsure`: cannot tell whether it runs. `blocked`: Rex does not let itself be controlled. */
 export class Trouble extends Error { constructor(public code: "gone" | "moved" | "args" | "unsure" | "blocked" | "failed", message = "") { super(message); } }
@@ -35,7 +36,7 @@ export interface Deps {
   /** Orca's command line, where it is installed. */
   orca?: () => string | undefined;
   /** On Windows, which has neither ps nor lsof. */
-  windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null };
+  windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null; /** This program, as it is started. */ self: string[] };
 }
 
 const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
@@ -45,7 +46,7 @@ export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   orca: orcaCli,
   look: (...command) => { try { const p = Bun.spawnSync(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, maxBuffer: 64 << 20 }); return p.signalCode ? null : p.stdout.toString(); } catch { return null; } },
   has: (program) => (program === "rex" ? rexPath(env) : Bun.which(program, { PATH: env.PATH ?? "" })) !== null,
-  ...(process.platform === "win32" ? { windows: { processes, tab: openTab, alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } } } } : {}),
+  ...(process.platform === "win32" ? { windows: { processes, tab: openTab, self: selfCommand(), alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } } } } : {}),
 });
 
 type Found = { id: string; agent: Agent; pid: number; cwd: string; busy: boolean; waits?: boolean; background?: boolean; app?: string };
@@ -332,9 +333,13 @@ export class Sessions {
       if ((await this.deps.run("tmux", "new-window", "-c", dir, "-n", p.title, "--", ...command)) !== null) return made("tmux");
     }
     if (this.deps.windows) {
-      const file = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8) + ".ps1"), text = resume(file, dir, p.title, command);
+      const base = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8)), file = base + ".ps1", what = base + ".json";
+      let text = resume(file, dir, p.title, command);
+      // The first message of a new session: in a file in the user's own folder, gone as soon as it was read.
+      if (text === null) { writeFileSync(what, JSON.stringify(command), { mode: 0o600 }); text = resume(file, dir, p.title, [...this.deps.windows.self, OPEN_COMMAND, what]); }
       const where = text === null ? null : this.deps.windows.tab(file, text);
-      if (where !== null) made(where);
+      if (where !== null) return made(where);
+      for (const f of [file, what]) rmSync(f, { force: true });
       return;
     }
     if (!(await inside(this.history.terminal()))) await inside("Terminal");
@@ -365,37 +370,41 @@ export class Sessions {
 
 const en = {
   none: "Nothing found.", old: "Some transcripts cannot be read right now. What is listed of them may be out of date.", hidden: (n: number) => n + " more are hidden: run by scripts, or hardly used. Search for them, or add --all.", older: (n: number) => "  … " + n + " older ones: add --all", state: { working: "working", idle: "open", closed: "", listening: "listening" }, waits: "waits for you", denied: (x: string) => "Claude Code did not let it: " + x, background: "a command of it still runs", reading: "Reading the sessions on this Mac for the first time. This takes about a minute.",
-    shown: "Switched to its tab.", resumed: "Opened again, as the same conversation.", plain: " Its options were not known, so it has the usual ones.", elsewhere: (app: string, tty: string) => "It is already open in " + (app || "another program") + (tty ? " (" + tty + ")" : "") + ". It was not opened a second time.",
+    shown: "Switched to its tab.", started: "Opened a session for this chat.", resumed: "Opened again, as the same conversation.", plain: " Its options were not known, so it has the usual ones.", elsewhere: (app: string, tty: string) => "It is already open in " + (app || "another program") + (tty ? " (" + tty + ")" : "") + ". It was not opened a second time.",
     gone: "No such session. Find it with: shikigami sessions <words>", moved: (d: string) => "Its directory is gone: " + (d || "unknown") + ". A session can only be opened where it was started.", args: "It was started with an option this version does not know. To open it with the usual options add --plain.",
     unsure: "Cannot tell whether it is open already, so it was not opened.", blocked: "It is open, but Rex does not let itself be switched. Turn on Remote Control in Rex: Settings > General > Client Info.", failed: "That did not work", pinned: "pinned", follows: (c: string) => (/^oc_/.test(c) ? "follows a chat" : "follows " + c), tabGone: "the tab is gone",
 };
 const TEXT: Record<Locale, typeof en> = {
   en,
   zh: { none: "没有找到。", old: "有些会话记录现在读不了，列出来的可能不是最新的。", hidden: (n: number) => "还有 " + n + " 个没列出：脚本跑的，或者几乎没内容。搜得到，加 --all 也能看。", older: (n: number) => "  … 更早的 " + n + " 个，加 --all 看", state: { working: "正在干活", idle: "开着", closed: "", listening: "监听中" }, waits: "在等你", denied: (x: string) => "被 Claude Code 拦下：" + x, background: "还有命令在后台跑", reading: "第一次读这台 Mac 上的会话记录，大约一分钟。",
-    shown: "已经跳到它的标签。", resumed: "已经打开，接着原来的对话。", plain: "启动参数没有记录，用的是默认参数。", elsewhere: (app: string, tty: string) => "它已经开在" + (app ? " " + app + " 里" : "别的程序里") + (tty ? "（" + tty + "）" : "") + "，没有再开第二个。",
+    shown: "已经跳到它的标签。", started: "已经给这个聊天开了会话。", resumed: "已经打开，接着原来的对话。", plain: "启动参数没有记录，用的是默认参数。", elsewhere: (app: string, tty: string) => "它已经开在" + (app ? " " + app + " 里" : "别的程序里") + (tty ? "（" + tty + "）" : "") + "，没有再开第二个。",
     gone: "没有这个会话。先查：shikigami sessions <词>", moved: (d: string) => "它的目录已经不在了：" + (d || "未知") + "。会话只能在原来的目录里打开。", args: "它启动时带了这个版本不认识的参数。要用默认参数打开，加 --plain。",
     unsure: "判断不了它是不是已经开着，所以没有打开。", blocked: "它开着，但 Rex 不让切换。请在 Rex 的 Settings > General > Client Info 打开 Remote Control。", failed: "没有成功", pinned: "置顶", follows: (c: string) => (/^oc_/.test(c) ? "跟进一个聊天" : "跟进「" + c + "」"), tabGone: "标签已经不在了" },
   ja: { none: "見つかりません。", old: "今は読めない会話の記録があります。その分は最新でない可能性があります。", hidden: (n: number) => "ほかに " + n + " 件を表示していません（スクリプトが実行したもの、ほとんど使っていないもの）。検索するか --all を付けてください。", older: (n: number) => "  … 以前のもの " + n + " 件: --all を付けてください", state: { working: "作業中", idle: "開いています", closed: "", listening: "メッセージ待ち" }, waits: "あなたの返答待ち", denied: (x: string) => "Claude Code に止められました: " + x, background: "コマンドが実行中", reading: "この Mac のセッションを初めて読み込んでいます。1 分ほどかかります。",
-    shown: "そのタブに切り替えました。", resumed: "同じ会話の続きとして開きました。", plain: " 起動オプションの記録がないため、標準のオプションを使いました。", elsewhere: (app: string, tty: string) => "すでに" + (app ? " " + app : "別のプログラム") + (tty ? "（" + tty + "）" : "") + " で開いています。二重には開いていません。",
+    shown: "そのタブに切り替えました。", started: "このチャットのセッションを開きました。", resumed: "同じ会話の続きとして開きました。", plain: " 起動オプションの記録がないため、標準のオプションを使いました。", elsewhere: (app: string, tty: string) => "すでに" + (app ? " " + app : "別のプログラム") + (tty ? "（" + tty + "）" : "") + " で開いています。二重には開いていません。",
     gone: "そのセッションはありません。検索: shikigami sessions <語句>", moved: (d: string) => "ディレクトリがなくなっています: " + (d || "不明") + "。セッションは開始した場所でしか開けません。", args: "このバージョンが知らないオプションで起動されていました。標準のオプションで開くには --plain を付けてください。",
     unsure: "すでに開いているか確認できないため、開いていません。", blocked: "開いていますが、Rex が外部からの切り替えを許可していません。Rex の Settings > General > Client Info で Remote Control をオンにしてください。", failed: "うまくいきませんでした", pinned: "固定", follows: (c: string) => (/^oc_/.test(c) ? "チャットを担当中" : "「" + c + "」を担当中"), tabGone: "タブがなくなっています" },
   es: { none: "No se encontró nada.", old: "Ahora mismo no se pueden leer algunos registros. Lo que se muestra de ellos puede no estar al día.", hidden: (n: number) => "Hay " + n + " más sin mostrar: las ejecutó un script o apenas se usaron. Búscalas o añade --all.", older: (n: number) => "  … " + n + " más antiguas: añade --all", state: { working: "trabajando", idle: "abierta", closed: "", listening: "a la escucha" }, waits: "te espera", denied: (x: string) => "Claude Code no se lo permitió: " + x, background: "un comando sigue en marcha", reading: "Leyendo por primera vez las sesiones de este Mac. Tarda alrededor de un minuto.",
-    shown: "Se cambió a su pestaña.", resumed: "Abierta de nuevo, con la misma conversación.", plain: " No se conocían sus opciones, así que lleva las habituales.", elsewhere: (app: string, tty: string) => "Ya está abierta en " + (app || "otro programa") + (tty ? " (" + tty + ")" : "") + ". No se abrió otra vez.",
+    shown: "Se cambió a su pestaña.", started: "Se abrió una sesión para este chat.", resumed: "Abierta de nuevo, con la misma conversación.", plain: " No se conocían sus opciones, así que lleva las habituales.", elsewhere: (app: string, tty: string) => "Ya está abierta en " + (app || "otro programa") + (tty ? " (" + tty + ")" : "") + ". No se abrió otra vez.",
     gone: "No existe esa sesión. Búscala con: shikigami sessions <palabras>", moved: (d: string) => "Su carpeta ya no está: " + (d || "desconocida") + ". Una sesión solo se puede abrir donde empezó.", args: "Se inició con una opción que esta versión no conoce. Para abrirla con las opciones habituales añade --plain.",
     unsure: "No se sabe si ya está abierta, así que no se abrió.", blocked: "Está abierta, pero Rex no deja que lo controlen. Activa Remote Control en Rex: Settings > General > Client Info.", failed: "No funcionó", pinned: "fijada", follows: (c: string) => (/^oc_/.test(c) ? "sigue un chat" : "sigue a " + c), tabGone: "la pestaña ya no está" },
 };
 const WEEK = 7 * 86_400_000;
 
-/** `shikigami sessions [words]` and `shikigami open <id>` */
-export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang: Locale): Promise<number> {
+/** `shikigami sessions [words]` and `shikigami open <id>`. chat: opens the session of a covered chat by its name; undefined when there is none. */
+export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang: Locale, chat?: (name: string, s: Sessions) => Promise<Where | undefined>): Promise<number> {
   const t = TEXT[lang], json = args.includes("--json"), all = args.includes("--all"), rest = args.filter((a) => !a.startsWith("--"));
   process.umask(0o077);
   const s = new Sessions();
   if (args.includes("--index")) { try { setPriority(10); } catch { /* as it is */ } s.readAll(); return 0; }
   if (cmd === "open") {
     try {
-      const got = await s.open(rest[0] ?? "", args.includes("--plain"), args.includes("--behind"));
-      console.log(json ? JSON.stringify(got) : got.how === "elsewhere" ? t.elsewhere(got.app, got.tty) : got.how === "resumed" ? t.resumed + (got.plain ? t.plain : "") : t.shown);
+      const got = await s.open(rest[0] ?? "", args.includes("--plain"), args.includes("--behind")).catch(async (error) => {
+        const other = error instanceof Trouble && error.code === "gone" && rest.length > 0 ? await chat?.(rest.join(" "), s) : undefined;
+        if (other === undefined) throw error;
+        return other;
+      });
+      console.log(json ? JSON.stringify(got) : got.how === "elsewhere" ? t.elsewhere(got.app, got.tty) : got.how === "resumed" ? t.resumed + (got.plain ? t.plain : "") : t[got.how]);
       return 0;
     } catch (error) {
       if (!(error instanceof Trouble)) throw error;

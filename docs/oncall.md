@@ -45,13 +45,15 @@ About once a month Homebrew cleans up after an installation. That can take minut
 
 A trial version. It was tested on GitHub's Windows computers with a made-up Lark and a made-up AI, and not yet for days on somebody's own computer.
 
-You need Claude Code, signed in, or Ollama, LM Studio or magpie. With Lark you also need `lark-cli.exe`, signed in. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, or `shikigami oncall prepare` if you have no Lark, in a project or anywhere else. Administrator rights are not needed.
+You need Claude Code or Codex, signed in, or Ollama, LM Studio or magpie. Windows lets programs share the sign-in of Codex only in developer mode. Without it, and if no other AI is ready, the installation opens the sign-in once more, for Shikigami alone; your own stays as it is. With Lark you also need `lark-cli.exe`, signed in. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, or `shikigami oncall prepare` if you have no Lark, in a project or anywhere else. Administrator rights are not needed.
 
 **Without Lark** you can connect Slack (`shikigami slack connect`), Telegram (`shikigami telegram connect`) or DingTalk (install `dws.exe`, then `dws auth login`). After that everything is done in a terminal: `shikigami oncall cover Owen`, `status`, `pause`, `resume`, and `answer` for the requests of your sessions. A session can run these for you, except `answer`, which is yours alone. **Nobody has tried these three on Windows yet**: the automatic test only makes sure that on-call starts there without Lark. WeChat and WhatsApp cannot be connected on Windows yet. Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
-Not there yet: Codex for drafts, sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
+To open a session for a covered chat, run `shikigami open Owen` in your own terminal. Rex is not needed: it opens in Windows Terminal, else in a PowerShell window.
+
+Not there yet: sessions woken by replies and groups followed by a session, the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
 ## Linux
 

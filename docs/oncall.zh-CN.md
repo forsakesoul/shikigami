@@ -50,13 +50,15 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 目前是试用版。在 GitHub 的 Windows 机器上用假飞书和假 AI 测过，还没在真人的电脑上连续跑过几天。
 
-先准备好 Claude Code 并登录，用 Ollama、LM Studio 或 magpie 也行。用飞书的还要装好 `lark-cli.exe` 并登录。中文回复还需要 `stop-slop.exe`，电脑上没有的话，安装和更新时会自动装好。没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。不在项目目录里也可以，不需要管理员权限。
+先准备好 Claude Code 或 Codex 并登录，用 Ollama、LM Studio 或 magpie 也行。Codex 的登录，Windows 只在开了开发者模式时才能共用。没开、又没有别的 AI 可用时，安装过程会打开 Codex 登录，单独给式神登录一次，你原来的登录不变。用飞书的还要装好 `lark-cli.exe` 并登录。中文回复还需要 `stop-slop.exe`，电脑上没有的话，安装和更新时会自动装好。没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。不在项目目录里也可以，不需要管理员权限。
 
 **没有飞书**时，可以连 Slack（`shikigami slack connect`）、Telegram（`shikigami telegram connect`）或钉钉（装好 `dws.exe`，运行 `dws auth login`）。之后都在终端里操作，接管用 `shikigami oncall 接管小林`，看状态用 `status`，停下和恢复用 `暂停` 和 `恢复`，答复会话的请示用 `answer`。也可以让会话替你运行，只有 `answer` 必须你自己来。**这三个在 Windows 上还没有人试过**，自动测试只确认了没有飞书时值班能启动。微信和 WhatsApp 在 Windows 上还接不了。遇到问题请在 [#220](https://github.com/leeguooooo/shikigami/issues/220) 说一声，不要写人名和聊天内容。
 
 值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
 
-还不支持用 Codex 写稿、有人回复时叫醒会话、会话跟进群、Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
+想给接管的聊天开一个会话，在自己的终端里运行 `shikigami open 小林`。不用装 Rex，会开在 Windows 终端里，没有就开 PowerShell 窗口。
+
+还不支持有人回复时叫醒会话、会话跟进群、Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
 
 ## Linux
 

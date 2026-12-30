@@ -27,7 +27,7 @@ import { cmdRecommend } from "./recommended.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
 import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
-import { RUN_COMMAND, runConfined } from "./run-windows.ts";
+import { OPEN_COMMAND, openHere, RUN_COMMAND, runConfined } from "./run-windows.ts";
 
 const text: Record<Locale, { user: string; config: string; none: string; worker: string; active: string; run: string; restarted: string; unknown(cmd: string): string; words: string }> = {
   en: { user: "User identity only", config: "Invalid configuration", none: "Not set up here. It belongs to the task worker, which needs ~/.shikigami/config.json (docs/configuration.md). For on-call run: shikigami oncall status", worker: "No configured worker", active: "No active run", run: "Missing run id", restarted: "upgraded binary found; serve restarted with it", unknown: (cmd) => "Unknown command: " + cmd, words: "words" },
@@ -52,6 +52,7 @@ async function main() {
     return;
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
+  if (cmd === OPEN_COMMAND && process.platform === "win32") { process.exitCode = await openHere(args[0]!); return; }
   if (cmd === PLACE_COMMAND) { process.exitCode = await cmdPlace(version, args); return; }
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
@@ -100,7 +101,7 @@ async function main() {
     return;
   }
   if (cmd === "sessions" || cmd === "open") {
-    process.exitCode = await cmdSessions(cmd, args, detectLang());
+    process.exitCode = await cmdSessions(cmd, args, detectLang(), async (name, s) => (await import("./platforms/oncall-open.ts")).openChat(name, s));
     return;
   }
   if (cmd === "put-away") { process.exitCode = await cmdPutAway(args, detectLang()); return; }

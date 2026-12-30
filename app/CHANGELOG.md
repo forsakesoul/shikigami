@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Windows:** Codex can write the drafts. `shikigami open` with the name of a covered chat opens a session for it, without Rex.
+
 ## 0.31.0
 
 - **An assistant**, on the Mac and on a phone. Ask who is waiting or who is covered, or tell it to stop covering somebody, pause everything or undo that. It cannot do anything with a time or a condition yet.

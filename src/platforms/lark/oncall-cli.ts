@@ -68,6 +68,7 @@ import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { memoryPage, recallCommand } from "../oncall-memory.ts";
 import { followHandover } from "./handover.ts";
 import { asking } from "../../confined.ts";
+import { offerCodex } from "../../codex-signin.ts";
 
 /** The service runs. What to do next, where no chat app is connected yet. */
 const prepared = (desk: Desk): string => setup[detectLang()].prepared + (desk.plan() || connected(desk).length > 0 ? "" : "\n" + connectHelp(detectLang()));
@@ -78,7 +79,7 @@ async function ended(desk: Desk): Promise<boolean> {
   return !receiverRunning();
 }
 /** `install`, `prepare` and `uninstall` on Windows. */
-async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup], person: boolean): Promise<void> {
   const end = async () => { endTask(); if (!(await ended(desk))) { taskOn(true); throw Error(t.stuck); } };
   if (op === "uninstall") {
     if (!serviceRecord(home())) return;
@@ -90,7 +91,7 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   if (op === "prepare") {
     desk.prepare();
     // One that is installed keeps its folder and its PATH.
-    if (serviceRecord(home())) { if (!receiverRunning()) startTask(); return console.log(prepared(desk)); }
+    if (serviceRecord(home())) { if (!receiverRunning()) startTask(); console.log(prepared(desk)); return offerCodex(detectLang(), person); }
   }
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
@@ -101,6 +102,7 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
     installTask(home(), dir);
   } catch (e) { taskOn(true); throw e; } // the one that was there goes on
   console.log(op === "prepare" ? prepared(desk) : t.installed);
+  offerCodex(detectLang(), person);
 }
 /** The same on Linux. */
 async function onLinux(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
@@ -238,7 +240,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const drill = rest.length
       ? { peer: rest[1]!, direct: rest[2]!, group: rest[3]! }
       : undefined;
-    if (process.platform === "win32") return onWindows(desk, op, drill, t);
+    if (process.platform === "win32") return onWindows(desk, op, drill, t, ownTerminal(session));
     if (process.platform === "linux") return onLinux(desk, op, drill, t);
     if (
       op === "install" &&
