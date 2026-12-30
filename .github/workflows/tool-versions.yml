@@ -1,0 +1,32 @@
+name: Versions of downloaded programs
+# The programs that Shikigami downloads for people are held to one version. One issue says when there is a newer one, or
+# when the one held to is no longer offered. It is the same issue every week, and closed once there is nothing to say.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: tool-versions
+jobs:
+  check:
+    if: github.repository == 'leeguooooo/shikigami'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      TITLE: Newer versions of the programs that Shikigami downloads
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun scripts/tool-versions.ts >body.md
+      - run: |
+          open=$(gh issue list --state open --author 'app/github-actions' --limit 100 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+          if [ -s body.md ]; then
+            if [ -n "$open" ]; then gh issue edit "$open" --body-file body.md; else gh issue create --title "$TITLE" --body-file body.md; fi
+          elif [ -n "$open" ]; then gh issue close "$open" --comment "Up to date again."
+          fi

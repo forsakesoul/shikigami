@@ -35,7 +35,7 @@ shikigami dingtalk status
 
 ## 钉钉
 
-dws 还在共创阶段，要先由组织管理员开通命令行权限，再用 `dws auth login` 登录。
+dws 还在共创阶段，要先由组织管理员开通命令行权限。在 App 的设置里点「登录」，或运行 `shikigami dingtalk connect`（国际版钉钉加 `--intl`）。没装 dws 会自动装 1.0.74，核对官方公布的校验值，再在浏览器里打开钉钉官方的登录页。组织还没开通时，在那个页面上向管理员提交申请，批准后再登录一次。Windows 上要自己装 dws，再运行 `dws auth login`。**还没有用真实的组织试过。**
 
 - **发送要带 `--yes`。** 非交互环境下不带它，dws 会拒绝发送。dws 的规则是用户同意后才加。`shikigami dingtalk send|reply` 原样转发你的参数，不会自己加 `--yes`。任务引擎用的是 dws 的原子命令，不需要确认。
 - **待办没有描述字段。** 群提问生成的待办，描述写成第一条评论。
