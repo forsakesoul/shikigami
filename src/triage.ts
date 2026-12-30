@@ -2,9 +2,13 @@
 // It is asked only when more than one session is possible. It sees the message, a few lines before it, and of each session its
 // name, its folder and what it works on; never a transcript. What others wrote cannot make it do anything (confined.ts), and
 // all it can say is one of the numbers it was given. This file knows no chat app and wakes nobody.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { placeOf } from "./ai.ts";
 import { sorter, type Asker, type Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { secretive } from "./secretive.ts";
+import type { Doing, Stood } from "./sessions/history.ts";
 
 /** So many sessions and lines in one question; characters of the message, of a line before it, and of what a session does. */
 const MOST = 8, BEFORE = 5, CHARS = 1200, SHORT = 300, DOING = 160, DAY = 864e5;
@@ -35,7 +39,7 @@ export interface Asked {
   known?: readonly string[];
 }
 /** none: no session works on it. failed: there was no answer. */
-export type Verdict = { is: "session"; owner: string; why: string } | { is: "none" | "unsure"; why: string } | { is: "failed"; why: Refusal };
+export type Verdict = { is: "session"; owner: string; why: string; /** The small model said it, which was tried out for this. */ light?: true } | { is: "none" | "unsure"; why: string } | { is: "failed"; why: Refusal };
 
 /** Whom it could be for, the likeliest first. A private chat is only for a session that follows it or wrote there. */
 export function candidates(open: readonly Open[], work: boolean, now: number): Open[] {
@@ -84,7 +88,9 @@ export async function sortOut(a: Asked, open: readonly Open[], signal: AbortSign
   const all = (async (): Promise<Verdict> => {
     try {
       const got = await (d.ask ?? usual)(question(a, some), SCHEMA, signal);
-      return got.ok ? verdict(got.text, some) ?? { is: "failed", why: "failed" } : { is: "failed", why: got.why };
+      if (!got.ok) return { is: "failed", why: got.why };
+      const v = verdict(got.text, some) ?? { is: "failed", why: "failed" };
+      return v.is === "session" && got.light ? { ...v, light: true } : v;
     } catch { return { is: "failed", why: "failed" }; }
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -93,3 +99,32 @@ export async function sortOut(a: Asked, open: readonly Open[], signal: AbortSign
   return now ? { now } : { later: all };
 }
 const usual = sorter(undefined, GIVE_UP_MS);
+
+/** What becomes of an answer. auto: the message goes there. hint: it goes the usual way, and its session is told whose it may be. */
+export const LEVELS = ["auto", "hint", "off"] as const;
+export type Level = (typeof LEVELS)[number];
+const file = (env: NodeJS.ProcessEnv) => join(placeOf(env), "sorting.json");
+/** The user's word; undefined while there is none. */
+export function levelOf(env: NodeJS.ProcessEnv): Level | undefined {
+  try { const x = (JSON.parse(readFileSync(file(env), "utf8")) as { level?: unknown }).level; return LEVELS.find((l) => l === x); } catch { return undefined; }
+}
+export function setLevel(env: NodeJS.ProcessEnv, to: Level): void {
+  mkdirSync(placeOf(env), { recursive: true, mode: 0o700 });
+  const part = file(env) + "." + process.pid + ".part";
+  writeFileSync(part, JSON.stringify({ level: to }), { mode: 0o600 });
+  renameSync(part, file(env));
+}
+/** Without a word of the user only the small models give messages away: no other was tried out for it. */
+export const gives = (level: Level | undefined, v: Verdict): boolean => v.is === "session" && (level === "auto" || (level === undefined && v.light === true));
+
+/** What a session is and does right now: the newest it said of itself, then what was last typed there. */
+export function worksOn(h: { doing(owner: string, now: number, fresh: boolean): Doing | undefined; statuses(owner: string): Stood[] }, owner: string, now: number): { title?: string; doing?: string } {
+  const d = h.doing(owner, now, true);
+  if (d === undefined) return {};
+  // What it said itself a moment ago is enough; looking further back takes long in a long transcript.
+  const own = !d.stale && (d.from === "summary" || d.from === "status") && d.text !== "";
+  const said = own ? undefined : h.statuses(owner).filter((s) => s.text !== "").at(-1), parts = [{ text: d.stale ? "" : d.text, at: d.at }, ...(said ? [said] : [])].filter((x) => x.text !== "").sort((a, b) => b.at - a.at);
+  // The status may be in both. "Go on" says nothing where there is something else.
+  const some = parts.filter((x, i) => parts.findIndex((y) => y.text === x.text) === i).filter((x, _, all) => all.length === 1 || !/^(?:go on|continue|继续|接着做)[.!。！]?$/i.test(x.text.trim()));
+  return { ...(d.title ? { title: d.title } : {}), ...(some.length ? { doing: some.map((x) => line(x.text, some.length > 1 ? DOING / 2 : DOING)).join("; ") } : {}) };
+}
