@@ -1,21 +1,47 @@
 name: Mac app
+# For pull requests the runs API returns the branch tip as head_sha, not the merge we checked.
+run-name: Mac app ${{ github.sha }}
 # Apart from the checks of the command line, and without any secret: packages are signed and released on the
 # author's Mac (app/autorelease.sh).
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/app.yml']
+    # A workflow-only push must not cancel the last commit the Mac releases.
+    paths: ['app/**']
   pull_request:
     paths: ['app/**', '.github/workflows/app.yml']
   workflow_dispatch:
 concurrency:
-  # On main every merge is checked to the end: autorelease.sh waits for the checks of the very commit it releases.
-  group: app-${{ github.event.pull_request.number || github.sha }}
+  group: app-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  reuse:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      match: ${{ steps.compare.outputs.match }}
+    steps:
+      - id: compare
+        # Public reads only. A missing merge, timeout or rate limit leaves the full checks enabled.
+        continue-on-error: true
+        shell: bash
+        run: |
+          api() { curl -fsS --max-time 10 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1"; }
+          main=$(api "git/commits/$GITHUB_SHA")
+          head=$(jq -er 'select(.parents | length == 2) | .parents[1].sha' <<<"$main")
+          runs=$(api "actions/workflows/app.yml/runs?event=pull_request&status=success&head_sha=$head")
+          merge=$(jq -er '[.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY)
+            | .display_title | capture("^Mac app (?<sha>[0-9a-f]{40})$").sha][0] // empty' <<<"$runs")
+          checked=$(api "git/commits/$merge")
+          if jq -e --argjson main "$main" '.tree.sha != null and .tree.sha == $main.tree.sha and .parents[1].sha == $main.parents[1].sha' <<<"$checked"; then
+            echo "Reusing the checks of $merge"
+            echo "match=true" >> "$GITHUB_OUTPUT"
+          fi
   vet:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.match != 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -29,6 +55,8 @@ jobs:
       - run: go vet ./... && go vet -tags e2e ./...
         env: { GOOS: darwin, GOARCH: amd64 }
   native:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.match != 'true' }}
     # Apple silicon runners queue for minutes.
     runs-on: macos-15-intel
     defaults:
@@ -58,8 +86,11 @@ jobs:
           wait "$desktop"
           wait "$tests"
   app:
-    needs: [vet, native]
+    needs: [reuse, vet, native]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.vet.result }}" = success && test "${{ needs.native.result }}" = success
+      - run: |
+          if [ "${{ needs.reuse.outputs.match }}" = true ]; then exit 0; fi
+          test "${{ needs.vet.result }}" = success
+          test "${{ needs.native.result }}" = success
