@@ -247,8 +247,9 @@ const LINE_F = "#version 300 es\nprecision highp float;uniform vec3 uCol;out vec
 
 /* ---------- the scene ---------- */
 
-export function scene(canvas, { still = false } = {}) {
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+/** `lost` is called when the graphics chip went away and did not come back. */
+export function scene(canvas, { still = false, lost } = {}) {
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) return null;
   const program = (v, f) => {
     const p = gl.createProgram();
@@ -264,7 +265,6 @@ export function scene(canvas, { still = false } = {}) {
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
     return { p, u };
   };
-  const sky = program(SKY_V, SKY_F), mesh = program(MESH_V, MESH_F), line = program(LINE_V, LINE_F);
   const vao = (prog, attrs, stride) => {
     const a = gl.createVertexArray(), b = gl.createBuffer();
     gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -276,9 +276,14 @@ export function scene(canvas, { still = false } = {}) {
     }
     return { a, b };
   };
-  const skyV = vao(sky, [["p", 2]], 2);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const meshV = vao(mesh, [["aPos", 3], ["aNor", 3], ["aCol", 3]], 9), lineV = vao(line, [["p", 2]], 2);
+  let sky, mesh, line, skyV, meshV, lineV;
+  function make() {
+    sky = program(SKY_V, SKY_F); mesh = program(MESH_V, MESH_F); line = program(LINE_V, LINE_F);
+    skyV = vao(sky, [["p", 2]], 2);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    meshV = vao(mesh, [["aPos", 3], ["aNor", 3], ["aCol", 3]], 9); lineV = vao(line, [["p", 2]], 2);
+  }
+  make();
 
   const shapes = Object.fromEntries(Object.entries({ fox, plane, prompt, pause, bubble, dolls, book }).map(([k, f]) => [k, facets(f())]));
   const cur = shapes.plane.pos.slice(), col = shapes.plane.col.slice(), from = cur.slice(), fromCol = col.slice();
@@ -438,6 +443,14 @@ export function scene(canvas, { still = false } = {}) {
     tied = false;
     if (still) draw(0);
   }
+  // A context can be lost at any time: the driver restarts, a laptop changes its graphics chip.
+  let wait = 0;
+  const gone = () => { on = false; run(); lost?.(); };
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); clearTimeout(wait); wait = setTimeout(gone, 3000); });
+  canvas.addEventListener("webglcontextrestored", () => {
+    clearTimeout(wait);
+    try { make(); size(); run(); } catch (e) { console.error(e); gone(); }
+  });
   addEventListener("resize", size);
   document.addEventListener("visibilitychange", run);
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mouse[0] = (e.clientX / innerWidth) * 2 - 1; mouse[1] = 1 - (e.clientY / innerHeight) * 2; } }, { passive: true });

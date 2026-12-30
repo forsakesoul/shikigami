@@ -89,6 +89,36 @@ func TestAnswerAWait(t *testing.T) {
 	}
 }
 
+// Below a message stands which session got it. The Mac can show that one, the
+// phone only says it.
+func TestGivenTo(t *testing.T) {
+	check := func(b *bench) {
+		b.m.chatTab.Set(0)
+		b.click(b.m.T.Chats)
+		w, g := b.m.T.Waits, *b.m.snap.Peek().Waiting[0].Given
+		text := func() string { return strings.Join(b.tt.Texts(), "\n") }
+		if x := text(); !strings.Contains(x, "交给了「"+g.Name+"」"+w.Now["working"]) || !strings.Contains(x, w.Now["closed"]) {
+			t.Errorf("%q", x)
+		}
+		b.alter(func(s *desk.Snapshot) {
+			s.Waiting = slices.Clone(s.Waiting)
+			s.Waiting[0].Given = &desk.Given{At: g.At, State: "unsure", Session: g.Session}
+			s.Waiting[1].Given = nil
+		})
+		if x := text(); !strings.Contains(x, "交给了一个会话"+w.Now["unsure"]) || strings.Contains(x, w.Now["closed"]) {
+			t.Errorf("%q", x)
+		}
+	}
+	mac := open(t, demo.Normal, pageHome)
+	check(mac)
+	mac.click(mac.m.T.OpenSession)
+	far := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
+	check(far)
+	if far.tt.Click(far.m.T.OpenSession) == nil {
+		t.Error("a phone cannot show a session")
+	}
+}
+
 // An older service does not know who waits.
 func TestNoWaits(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
@@ -163,6 +193,8 @@ func TestWaitingShots(t *testing.T) {
 			b.tt = ui.NewTester(b.m.Main, 1080, 760)
 		} else {
 			b = phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
+			b.tt = ui.NewTester(func() { b.m.Phone(Remote{}) }, 390, 1300) // all of it at once
+			b.settle()
 			b.click(b.m.T.Chats)
 		}
 		b.settle()

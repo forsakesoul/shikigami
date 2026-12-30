@@ -175,7 +175,7 @@ type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
 type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: Panel }[]; work?: { at: number; do: () => Promise<void> } };
 type Asked = { question: string; name: string; detail?: string; why?: string };
-type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
+type Live = { id: string; name: string; project?: string; busy: boolean; silent?: true; keys: string[]; pid?: number };
 
 export type { Step };
 /** Connecting a chat app, one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. Handed in like the accounts. */
@@ -261,6 +261,8 @@ export class AppSession {
   private locale?: Locale;
   private turn: Promise<unknown> = Promise.resolve();
   private live: Live[] = [];
+  /** Everybody that ocs knows, also who cannot be woken. Undefined before the first look. */
+  private there: Set<string> | undefined;
   private names = new Map<string, string>();
   private found = new Map<string, { at: number; items: Hit[]; token?: string }>();
   private finding = new Map<string, Promise<void>>();
@@ -1483,9 +1485,18 @@ export class AppSession {
     if (verb === "wt-drop") dropAnswer(d, chat, now);
     this.changed();
   }
+  /** Which session got what they wrote, and what can be seen of it. Lark tells the time of a message by the minute. */
+  private givenTo(state: ReturnType<typeof readState>, chat: string, from: number) {
+    const g = state.given?.[chat], key = g?.owner.toLowerCase() ?? "";
+    if (g === undefined || g.at < from - 60_000) return {};
+    const live = this.live.find((l) => l.keys.includes(key)), name = this.sessionName(g.owner);
+    const is = state.unclear?.[g.id] !== undefined ? "unsure" : live ? (live.silent ? "" : live.busy ? "working" : "idle") : this.there && !key.includes("@") && !this.there.has(key) ? "closed" : "";
+    return { given: { name: name === g.owner ? "" : name, at: iso(g.at), state: is, ...(this.withPeople && this.canOpen(g.owner, this.tabs()) ? { session: g.owner } : {}) } };
+  }
   private waiting(tagged: readonly { who: string; tags: readonly { text: string }[] }[]) {
-    const tags = new Map(tagged.map((x) => [x.who, x.tags.map((t) => t.text)]));
-    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(shutFor(this.on(w.app, w.id), w.id) ? { shut: true } : w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
+    const tags = new Map(tagged.map((x) => [x.who, x.tags.map((t) => t.text)])), states = new Map<Desk, ReturnType<typeof readState>>();
+    const stateOf = (d: Desk) => { const s = states.get(d) ?? (d === this.desk ? this.wake() : d.wake()); states.set(d, s); return s; };
+    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(w.idle ? {} : this.givenTo(stateOf(this.on(w.app, w.id)), w.id, w.from)), ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(shutFor(this.on(w.app, w.id), w.id) ? { shut: true } : w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
   }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
@@ -1554,7 +1565,8 @@ export class AppSession {
     if (data === null) return this.lookAtTabs();
     try {
       const pids = new Map((data.entries as { id?: string; pid?: number }[]).map((e) => [e.id, e.pid]));
-      this.live = roster(data)?.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, keys: s.keys, pid: pids.get(s.id) })) ?? this.live;
+      const found = roster(data);
+      if (found) { this.there = found.keys; this.live = found.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, ...(s.silent ? { silent: s.silent } : {}), keys: s.keys, pid: pids.get(s.id) })); }
       this.files.clear();
     } catch { /* next look */ }
     await this.lookAtTabs();
