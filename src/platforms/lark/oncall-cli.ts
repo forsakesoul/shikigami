@@ -1,5 +1,6 @@
 import { copy, language } from "./oncall-view.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
+import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -283,7 +284,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(op === "prepare" ? prepared(desk) : t.installed);
+    return console.log((op === "prepare" ? prepared(desk) : t.installed) + backgroundName(detectLang()));
   }
   const turn = switchOf(args.join(" "));
   if (turn) {

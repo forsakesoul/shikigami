@@ -23,6 +23,8 @@ import { acquireLock } from "./store.ts";
 import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
+import { backgroundName } from "./background-name.ts";
+import { detectLang } from "./i18n.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -759,7 +761,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     const plan = larkAutostartPlan(env);
     if (plan === null) throw new Error(L.autostartUnsupported);
     if (arg === "on") {
-      console.log(L.autostartOn(enableAutostart(plan)));
+      console.log(L.autostartOn(enableAutostart(plan)) + backgroundName(detectLang()));
       if (readPoller(env) !== null) await reportPoller(L, env); // hand the running poller to the service manager
     } else console.log(L.autostartOff(disableAutostart(plan)));
   }
