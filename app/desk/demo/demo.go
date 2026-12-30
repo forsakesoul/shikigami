@@ -795,7 +795,7 @@ func (d *Service) Folk(ctx context.Context, app desk.App, query string) (desk.Fo
 	if app == desk.Lark {
 		for _, c := range d.directory() {
 			if fits(c.name) {
-				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app})
+				f.Items = append(f.Items, desk.Found{Key: c.id, Name: c.name, Team: c.team, App: app, Never: true})
 			}
 		}
 	}

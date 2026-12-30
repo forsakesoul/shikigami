@@ -123,40 +123,40 @@ test("one sentence sets both, takes one away, or is asked about", () => {
   for (const s of ["顾言叫我明天过去", "我叫陆小满来开会", "顾言叫车了", "以后叫他早点来"]) expect(people.hear(s, true, "").noted).toEqual([]);
 });
 
-const HAN = "ou_han", both = [{ name: "karl", what: "mention", text: "小韩" }, { name: "karl", what: "call", text: "韩桑" }];
-const withKarl = () => contacts.push({ key: HAN, app: "lark", name: "karl" }, { key: "ou_mu", app: "lark", name: "韩木" });
+const HAN = "ou_han", both = [{ name: "owen", what: "mention", text: "小韩" }, { name: "owen", what: "call", text: "韩桑" }];
+const withOwen = () => contacts.push({ key: HAN, app: "lark", name: "owen" }, { key: "ou_mu", app: "lark", name: "韩木" });
 test("the scene may stand on its own after the name, with 但是 and spaces", () => {
-  withKarl();
-  expect(people.hear("karl 我会叫他小韩，和同事之间，但是私聊他 我会叫 韩桑")).toMatchObject({ noted: both, unclear: [] });
-  expect(people.hear("karl，私聊，我叫他韩桑，和同事之间，我叫他小韩").noted).toEqual([both[1]!, both[0]!]);
-  expect(people.hear("karl 我叫他小韩，私聊，我叫他韩桑").noted).toEqual(both);
+  withOwen();
+  expect(people.hear("owen 我会叫他小韩，和同事之间，但是私聊他 我会叫 韩桑")).toMatchObject({ noted: both, unclear: [] });
+  expect(people.hear("owen，私聊，我叫他韩桑，和同事之间，我叫他小韩").noted).toEqual([both[1]!, both[0]!]);
+  expect(people.hear("owen 我叫他小韩，私聊，我叫他韩桑").noted).toEqual(both);
 });
 test("speaking of somebody: 和同事说 … 时", () => {
-  withKarl();
-  expect(people.hear("和同事说 karl 时我叫他小韩，但私聊他叫韩桑")).toMatchObject({ noted: both, unclear: [] });
+  withOwen();
+  expect(people.hear("和同事说 owen 时我叫他小韩，但私聊他叫韩桑")).toMatchObject({ noted: both, unclear: [] });
 });
 test("without 我 the App asks for the scene, a note to oneself is left alone", () => {
-  withKarl();
-  expect(people.hear("karl 叫他小韩")).toMatchObject({ noted: [], unclear: [], which: { key: HAN, name: "karl", text: "小韩" } });
-  expect(selfNote(people, "karl 叫他小韩", "zh")).toBeUndefined();
+  withOwen();
+  expect(people.hear("owen 叫他小韩")).toMatchObject({ noted: [], unclear: [], which: { key: HAN, name: "owen", text: "小韩" } });
+  expect(selfNote(people, "owen 叫他小韩", "zh")).toBeUndefined();
 });
 test("sending for somebody is no name", () => {
-  withKarl();
+  withOwen();
   for (const s of ["帮我叫韩木过来", "韩木叫我明天去开会", "我叫了韩木一起吃饭", "我叫了韩木吃饭", "韩木叫他过来", "我叫韩木买咖啡"]) for (const chosen of ["", HAN]) for (const own of [true, false]) {
     const got = people.hear(s, own, chosen);
     expect([s, got.noted, got.which]).toEqual([s, [], undefined]);
   }
 });
 test("the question can be answered in its own language", () => {
-  withKarl();
+  withOwen();
   for (const lang of ["zh", "en", "ja", "es"] as const) {
-    const say = selfNote(people, { zh: "我叫karl小韩", en: "I call karl Kalle", ja: "karlをカルさんと呼ぶ", es: "Llamo a karl Kalle" }[lang], lang)!.say;
-    const answers = [...say.matchAll(/[「“«]([^」”»]*karl[^」”»]*)[」”»]/g)].map((m) => m[1]!);
+    const say = selfNote(people, { zh: "我叫owen小韩", en: "I call owen Kalle", ja: "owenをカルさんと呼ぶ", es: "Llamo a owen Kalle" }[lang], lang)!.say;
+    const answers = [...say.matchAll(/[「“«]([^」”»]*owen[^」”»]*)[」”»]/g)].map((m) => m[1]!);
     expect(answers).toHaveLength(2);
     expect(answers.map((a) => people.hear(a, true).noted[0]?.what)).toEqual(["call", "mention"]);
   }
-  expect(people.hear("karlをカルさんと呼ばないで").noted).toMatchObject([{ what: "not" }]);
-  expect(people.hear("No llames a karl Kalle").noted).toMatchObject([{ what: "not" }]);
+  expect(people.hear("owenをカルさんと呼ばないで").noted).toMatchObject([{ what: "not" }]);
+  expect(people.hear("No llames a owen Kalle").noted).toMatchObject([{ what: "not" }]);
 });
 
 test("a note to oneself: noted, or asked back once", () => {

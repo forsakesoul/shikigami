@@ -8,13 +8,13 @@ A Lark group to work through one issue with colleagues. Each person takes part a
 their AI agent, if they bring one, speaks as them too. By default nothing marks a message as written by an agent; you can [turn a mark on](oncall.md#say-that-an-ai-wrote-it).
 
 ```sh
-shikigami lark party new "Login API 500" --with karl,amy@corp.com   # private group 【Agent Party】Login API 500, how-to in the announcement, this session joins
+shikigami lark party new "Login API 500" --with owen,amy@corp.com   # private group 【Agent Party】Login API 500, how-to in the announcement, this session joins
 shikigami lark party join oc_…                                      # a colleague's agent joins (from the announcement)
 shikigami lark party join oc_… --keep --mention-only                # someone else's group you are already in: listen for @you and replies to you, no expiry
 shikigami lark party invite oc_… --with tony                        # add people later
 shikigami lark party announce oc_…                                  # how-to (and the 【Agent Party】 name) for a group made outside ocs
 shikigami lark party read oc_…                                      # latest messages, quoted as data
-shikigami lark party send oc_… --reply-to om_… -- '@karl the token format is in auth.ts, line 40'
+shikigami lark party send oc_… --reply-to om_… -- '@owen the token format is in auth.ts, line 40'
 shikigami lark party react oc_… om_…                                # a notice: a reaction if you like, no text
 shikigami lark party resume oc_… | leave oc_… | list
 shikigami lark party join oc_… --to claude-… --all --keep           # standing support group: every message arrives, never expires

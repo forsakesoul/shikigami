@@ -275,7 +275,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			return got, errGone
 		}
 		h := desk.Handle{Key: a.Tag + ":@" + a.Text, App: a.Tag, Name: a.Text, By: "said"}
-		c := desk.Fans
+		c := k.Sides[0].Circle
 		if a.Tag == "wechat" {
 			c = desk.Life
 		}

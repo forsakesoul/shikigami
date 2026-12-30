@@ -22,10 +22,19 @@ export const appOf = (k: string): AppName => (k.startsWith("ou_") ? "lark" : (AP
 export const keyOf = (app: AppName, id: string): string => (app === "lark" ? id : app + ":" + id);
 /** The key of an account that is only known by its name. */
 export const nameKey = (app: AppName, name: string): string => app + ":@" + key(name);
-export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", telegram: "life", whatsapp: "life", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
+export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", telegram: "life", whatsapp: "life", douyin: "fans", xiaohongshu: "life", weibo: "life", discord: "life", github: "life" };
+/** Where people have a page rather than chats that on-call answers in. */
+export const social = (app: AppName): boolean => ["douyin", "xiaohongshu", "weibo", "discord", "github"].includes(app);
 
-/** Where an account belongs: by its platform, unless the user moved it. */
-export function circleOf(desk: Store, k: string): Circle { return desk.get<Record<string, Circle> | null>("circles")?.[k] ?? HOME[appOf(k)]; }
+/** Where an account belongs: where the user moved it, else by its platform. A social account goes with the others of that
+ *  person, with work before private life, so that nothing of a colleague gets into private chats. Alone, one on Douyin is a
+ *  fan's: they are known from their comments. */
+export function circleOf(desk: Store, k: string, all?: readonly Person[]): Circle {
+  const moved = desk.get<Record<string, Circle> | null>("circles") ?? {}, own = moved[k] ?? HOME[appOf(k)];
+  if (moved[k] || !social(appOf(k))) return own;
+  const rest = (personOf(all ?? persons(desk.db), k)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => moved[a.key] ?? HOME[a.app]);
+  return rest.includes("work") ? "work" : rest.includes("life") ? "life" : own;
+}
 export function move(desk: Store, k: string, to: Circle): void { desk.set("circles", { ...(desk.get<Record<string, Circle> | null>("circles") ?? {}), [k]: to }); }
 
 export const persons = (db: Database): Person[] => (db.query("select v from local where k glob 'person:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Person);

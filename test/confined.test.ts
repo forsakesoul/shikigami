@@ -187,7 +187,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   await followups(d, d, noon + 6 * 60_000);
   await look("follow-up");
   // What is learned from chats.
-  const T0 = Date.now() - 3_600_000, chat = [ME, "ou_karl", ME, "ou_karl", ME, "ou_karl"].map((w, i) => line(10 + i, w, "The login service is mine " + i, T0 + i * 60_000, "oc_a")).reverse();
+  const T0 = Date.now() - 3_600_000, chat = [ME, "ou_owen", ME, "ou_owen", ME, "ou_owen"].map((w, i) => line(10 + i, w, "The login service is mine " + i, T0 + i * 60_000, "oc_a")).reverse();
   start(d);
   for (let i = 0; i < 2; i++) await learn(d, { chats: async () => [{ chat: "oc_a", name: "Login" }], read: async () => chat, agent: () => false }, Date.now());
   await look("learn");

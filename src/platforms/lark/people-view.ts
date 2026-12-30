@@ -72,7 +72,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
     const f = friend(desk, k), pron = k === ME ? undefined : pronounOf(says, all, k);
-    return { circle: circleOf(desk, k), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
+    return { circle: circleOf(desk, k, all), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
       parts: [...(lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
@@ -132,7 +132,7 @@ class Mixed extends Error {}
 export class People {
   private changes: Change[] = [];
   private marks = new Map<string, MarkChange>();
-  constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now) {}
+  constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now, /** Whom an app found by name: its name for them. */ private met: (key: string) => string | undefined = () => undefined) {}
 
   /** Runs one change, all of it or nothing, and says how it can be taken back. */
   private change<T>(work: () => T): { undo: string; got: T } {
@@ -170,7 +170,7 @@ export class People {
   called(): string[] { return this.names(); }
   name(k: string): string {
     const all = [...this.contacts(), ...friends(this.desk), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...pronouns(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
-    const n = all.find((x) => x.key === k)?.name;
+    const n = all.find((x) => x.key === k)?.name ?? this.met(k);
     if (n === undefined) throw Error("Nobody of that kind is noted");
     return n;
   }

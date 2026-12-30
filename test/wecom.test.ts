@@ -106,7 +106,7 @@ test("wecom · direct chats need no word, groups are chosen one by one", async (
   const f = setup();
   f.d.turn(true);
   f.write(LIN, { id: "m1", at: T0 + MIN, text: "One" });
-  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Karl", text: "Two" });
+  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Owen", text: "Two" });
   await f.later();
   expect(f.d.state().items.map((i) => i.chat)).toEqual([LIN]);
   f.clock.at += 1_000;
@@ -114,9 +114,9 @@ test("wecom · direct chats need no word, groups are chosen one by one", async (
   expect(f.d.cover(TEAM, true)).toBeTrue();
   await f.later();
   expect(f.item(TEAM)).toBeUndefined(); // from before it was chosen
-  f.write(TEAM, { id: "g2", at: f.clock.at + MIN, from: "Karl", text: "Three" });
+  f.write(TEAM, { id: "g2", at: f.clock.at + MIN, from: "Owen", text: "Three" });
   await f.later();
-  expect(f.item(TEAM)).toMatchObject({ lines: [{ id: "g2", from: "Karl" }] });
+  expect(f.item(TEAM)).toMatchObject({ lines: [{ id: "g2", from: "Owen" }] });
   f.d.cover(TEAM, false);
   expect(f.item(TEAM)).toBeUndefined();
 });
@@ -214,7 +214,7 @@ test("wecom · nobody has to answer: a group goes from the list, a direct chat s
   await f.d.look();
   f.d.cover(TEAM, true);
   f.write(LIN, { id: "m1", at: T0 + MIN, text: "Good morning" });
-  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Karl", text: "Lunch is here" });
+  f.write(TEAM, { id: "g1", at: T0 + MIN, from: "Owen", text: "Lunch is here" });
   await f.later();
   wecomDrafts(f.d, ai.agent, "en", f.env);
   wecomDrafts(f.d, ai.agent, "en", f.env);

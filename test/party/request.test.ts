@@ -15,10 +15,10 @@ import { joinParty } from "../../src/platforms/lark/party/party.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_me", BOSS = "ou_boss00001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_me", BOSS = "ou_boss00001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 
 test("asking for something or giving work is recognised; facts, questions about facts and thanks are not", () => {
-  for (const s of ["像素 ID 定了发我下", "有了给我一份", "麻烦提供一下测试账号", "帮我看下日志", "你那边确认下", "@karl 改一下按钮", "发给我们一份", "辛苦补下文案", "Could you send the ID?", "please share the file", "ping me when it is ready"]) expect([s, requestHits(s).length > 0]).toEqual([s, true]);
+  for (const s of ["像素 ID 定了发我下", "有了给我一份", "麻烦提供一下测试账号", "帮我看下日志", "你那边确认下", "@owen 改一下按钮", "发给我们一份", "辛苦补下文案", "Could you send the ID?", "please share the file", "ping me when it is ready"]) expect([s, requestHits(s).length > 0]).toEqual([s, true]);
   for (const s of ["已经发你了", "你发我的那个包能打开", "他昨天给我发过", "麻烦了", "辛苦了", "谢谢帮忙", "哪个接口报错？", "登录修好了", "我看下", "不用给我发", "是缓存没刷新", "the file is in the group", "it sends us a webhook", "你看的是旧版本"]) expect([s, requestHits(s)]).toEqual([s, []]);
   expect(isSuperior("公司老板，定预算")).toBeTrue();
   expect(isSuperior("负责登录服务")).toBeFalse();
@@ -37,10 +37,10 @@ beforeEach(() => {
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
   desk.set("locale", "zh");
   const cli = join(dir, "lark-cli"), slop = join(dir, "slop"), ok = (data: object) => JSON.stringify({ ok: true, data });
-  for (const [id, who] of [["om_fromboss", BOSS], ["om_fromkarl", KARL]]) writeFileSync(join(dir, id!), ok({ messages: [{ message_id: id, chat_id: CHAT, sender: { id: who, sender_type: "user" }, content: "x", msg_type: "text" }] }));
-  writeFileSync(join(dir, "om_intopic1"), ok({ messages: [{ message_id: "om_intopic1", chat_id: CHAT, thread_id: "omt_1", sender: { id: KARL, sender_type: "user" }, content: "x", msg_type: "text" }] }));
+  for (const [id, who] of [["om_fromboss", BOSS], ["om_fromowen", OWEN]]) writeFileSync(join(dir, id!), ok({ messages: [{ message_id: id, chat_id: CHAT, sender: { id: who, sender_type: "user" }, content: "x", msg_type: "text" }] }));
+  writeFileSync(join(dir, "om_intopic1"), ok({ messages: [{ message_id: "om_intopic1", chat_id: CHAT, thread_id: "omt_1", sender: { id: OWEN, sender_type: "user" }, content: "x", msg_type: "text" }] }));
   writeFileSync(cli, ["#!/bin/sh", "echo \"$*\" >> '" + dir + "/args'", "echo \"$2\" >> '" + dir + "/calls'", 'case "$2" in', "  +messages-mget) cat '" + dir + "'/\"$6\" ;;", "  +chat-messages-list) echo '" + ok({ messages: [] }) + "' ;;",
-    "  chat.members) echo '" + ok({ items: [{ member_id: ME, name: "leo" }, { member_id: BOSS, name: "chen" }, { member_id: KARL, name: "karl" }] }) + "' ;;",
+    "  chat.members) echo '" + ok({ items: [{ member_id: ME, name: "leo" }, { member_id: BOSS, name: "chen" }, { member_id: OWEN, name: "owen" }] }) + "' ;;",
     "  +messages-send|+messages-reply) echo '" + ok({ message_id: "om_sent0001" }) + "' ;;", "  *) echo '" + ok({}) + "' ;;", "esac"].join("\n") + "\n");
   writeFileSync(slop, "#!/bin/sh\ncat >/dev/null\necho '{\"meta\":{\"mode\":\"chat\"},\"items\":[{\"id\":\"IM3\",\"level\":\"B\",\"name\":\"n\",\"advice\":\"a\",\"flagged\":false}]}'\n");
   for (const f of [cli, slop]) chmodSync(f, 0o755);
@@ -63,27 +63,27 @@ const send = async (text: string, flags: Record<string, string | true> = {}) => 
 const isBoss = () => desk.set("fact:b", { id: "b", who: BOSS, name: "chen", kind: "role", text: "老板，定预算", state: "yes", first: 1, last: Date.now(), seen: 1 } satisfies Fact);
 
 test("no call to somebody in the same office, no visit to somebody elsewhere, unless the user wants it", async () => {
-  setTrait(desk, KARL, "karl", "near", "yes");
+  setTrait(desk, OWEN, "owen", "near", "yes");
   setTrait(desk, BOSS, "chen", "near", "no");
-  const r = await send("@karl 打个电话说吧");
+  const r = await send("@owen 打个电话说吧");
   expect(r.code).toBe(4);
-  expect(r.out).toContain("karl和用户在同一间办公室");
+  expect(r.out).toContain("owen和用户在同一间办公室");
   expect((await send("@chen 当面说吧")).out).toContain("不在一处");
   expect(sent()).toBe(0);
-  expect((await send("@karl 当面说吧")).code).toBe(0);
+  expect((await send("@owen 当面说吧")).code).toBe(0);
   expect((await send("打个电话说吧")).code).toBe(0); // to nobody in particular
-  expect((await send("@karl 语音聊一下", { need: "用户说今天在外面，要语音" })).code).toBe(0);
+  expect((await send("@owen 语音聊一下", { need: "用户说今天在外面，要语音" })).code).toBe(0);
   expect(sent()).toBe(3);
 });
 
 test("a name the user only uses to others is not written to the person", async () => {
-  setTrait(desk, KARL, "karl", "call", "Kalle");
-  setTrait(desk, KARL, "karl", "mention", "老卡");
-  const r = await send("@karl 老卡，接口好了");
+  setTrait(desk, OWEN, "owen", "call", "Kalle");
+  setTrait(desk, OWEN, "owen", "mention", "老卡");
+  const r = await send("@owen 老卡，接口好了");
   expect(r.code).toBe(4);
   expect(r.out).toContain("Kalle");
   expect((await send("@chen 老卡说接口好了")).code).toBe(0);
-  expect((await send("@karl Kalle，接口好了")).code).toBe(0);
+  expect((await send("@owen Kalle，接口好了")).code).toBe(0);
   expect(sent()).toBe(2);
 });
 
@@ -93,7 +93,7 @@ test("a request goes out only with a reason; a fact goes out as before", async (
   expect(r.out).toContain("定了发我");
   expect((await send("像素 ID 定了发我下", { need: "要" })).code).toBe(4);
   expect(sent()).toBe(0);
-  expect((await send("@karl 像素 ID 你那边查一下？", { need: "配置和文档都查过，ID 只在他的广告后台" })).code).toBe(0);
+  expect((await send("@owen 像素 ID 你那边查一下？", { need: "配置和文档都查过，ID 只在他的广告后台" })).code).toBe(0);
   expect((await send("登录修好了")).code).toBe(0);
   expect(sent()).toBe(2);
 });
@@ -108,7 +108,7 @@ test("a request to a superior waits for the user, by mention and by reply; the y
   }
   expect((await send("@chen 帮我看下像素 ID", need)).code).toBe(4);
   expect(sent()).toBe(0);
-  expect((await send("像素 ID 方便给我一份吗", { ...need, "reply-to": "om_fromkarl" })).code).toBe(0); // a colleague
+  expect((await send("像素 ID 方便给我一份吗", { ...need, "reply-to": "om_fromowen" })).code).toBe(0); // a colleague
   expect(sent()).toBe(1);
   const open = openAsks(desk);
   expect(open).toHaveLength(2);
@@ -121,26 +121,26 @@ test("a request to a superior waits for the user, by mention and by reply; the y
 });
 
 test("a tag with “show me everything first” holds what goes to that person, not the rest of the group", async () => {
-  setTag(desk, KARL, "karl", "客户", true);
-  expect((await send("@karl 登录修好了")).code).toBe(0);
+  setTag(desk, OWEN, "owen", "客户", true);
+  expect((await send("@owen 登录修好了")).code).toBe(0);
   setRule(desk, "客户", "all");
-  const r = await send("@karl 可以再试一次");
+  const r = await send("@owen 可以再试一次");
   expect(r.code).toBe(4);
   expect(r.out).toContain("发给这个人的消息");
-  expect((await send("已经上测试环境了", { "reply-to": "om_fromkarl" })).code).toBe(4);
+  expect((await send("已经上测试环境了", { "reply-to": "om_fromowen" })).code).toBe(4);
   expect((await send("预算表更新了", { "reply-to": "om_fromboss" })).code).toBe(0);
   expect(sent()).toBe(2);
   // The automatic answers of on-call look at the same tags.
   const careful = (reply: string, from: string) => (desk as unknown as { careful(p: object, t: object, fresh: object[], reply: string): boolean }).careful(desk.plan(), { scope: "group", chat: CHAT }, [{ sender: { id: from } }], reply);
-  expect([careful("修好了", KARL), careful("修好了", BOSS)]).toEqual([true, false]);
+  expect([careful("修好了", OWEN), careful("修好了", BOSS)]).toEqual([true, false]);
   setTag(desk, BOSS, "chen", "老板", true);
   expect([careful("修好了", BOSS), careful("像素 ID 定了发我下", BOSS)]).toEqual([false, true]);
 });
 
 test("a message from a topic is answered in that topic; --topic opens one", async () => {
   await send("登录修好了", { "reply-to": "om_intopic1" });
-  await send("缓存也清了", { "reply-to": "om_fromkarl" });
-  await send("日志放这里", { "reply-to": "om_fromkarl", topic: true });
+  await send("缓存也清了", { "reply-to": "om_fromowen" });
+  await send("日志放这里", { "reply-to": "om_fromowen", topic: true });
   await expect(send("没有对象", { topic: true })).rejects.toThrow();
   expect(readFileSync(join(dir, "args"), "utf8").split("\n").filter((x) => x.includes("+messages-reply")).map((x) => x.includes("--reply-in-thread"))).toEqual([true, false, true]);
 });
