@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { Word } from "../daily.ts";
 import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
+import { ownTerminal } from "./lark/own-terminal.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { messageTime, readState, type Watch } from "../wake.ts";
 import { AppTrouble } from "./app-trouble.ts";
@@ -14,6 +15,7 @@ import { memory } from "./lark/memory.ts";
 import type { DeskApi } from "./lark/oncall-api.ts";
 import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
+import { shutOf } from "./shut.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
@@ -271,6 +273,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   abstract readonly hears: boolean;
   own(): Promise<OwnChat | null> { return this.api.ownChat(); }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
+  protected override endWatches(chat: string): void { this.leaveChat(chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
@@ -287,11 +290,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.api.begin(owner);
     if (p?.owner === owner) return;
     this.account = undefined;
+    // What the user switched off stays off, also when they sign in to this account again.
+    const shut = shutOf(p);
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected','search','sent','went','looked')");
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k in ('paused','selected','search','sent','went','looked')");
     this.set("trial", true);
     this.set("untried", true);
-    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
+    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: shut.map((t) => t.chat), exceptions: Object.fromEntries(shut.map((t) => [t.chat, t])) });
   }
   /** The status, also while the app is signed out: error then says why. */
   checked() {
@@ -299,13 +304,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return this.status();
   }
   private reason(e: unknown, l: Locale): string { return e instanceof AppTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 160) : this.words.check; }
-  override async command(line: string) {
+  override async command(line: string, by: "user" | "session" = "user") {
     this.ready();
-    return super.command(line.replace(this.words.named, "$1IM"));
+    return super.command(line.replace(this.words.named, "$1IM"), by);
   }
-  /** The chats to listen to: covered, paused with somebody waiting, or where a follow-up is under way. */
+  /** The chats to listen to: covered, or where a follow-up is under way. */
   private watched(): Watch[] {
-    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...(this.get<string[]>("held-chats") ?? []), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
+    const p = this.plan(), chats = new Set([...Object.keys(p.targets), ...this.rooms().map((r) => r.target.chat), ...pressing(this)]);
     const groups = new Set([...Object.values(p.targets), ...this.rooms().map((r) => r.target)].filter((t) => t.scope === "group").map((t) => t.chat));
     return [...chats].map((chat) => ({ chat, p2p: !groups.has(chat), as: "user", created: 0 }) as Watch);
   }
@@ -329,7 +334,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.set("heartbeat", Date.now());
     this.set("locale", localeOf(main.get("locale")));
     const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
-    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
+    const busy = p !== undefined && (p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run) || pressing(this).length > 0 ||
       this.db.query("select 1 from local where k glob 'cancel:*' or (k glob 'open:*' and v!='null') limit 1").get() !== null);
     if (!busy) {
       // Nobody covered: the app is left alone, and being signed out is no trouble.
@@ -343,7 +348,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       if (this.api.switched) this.account = undefined;
       if (this.signedIn()) this.api.begin(this.plan().owner);
       else this.ready();
-      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || (this.get<string[]>("held-chats") ?? []).length > 0 || pressing(this).length > 0);
+      await this.hear(this.plan().allSince > 0 || Object.keys(this.plan().targets).length > 0 || pressing(this).length > 0);
       await this.tick();
       for (const k of ["error", "failing", "asked-login"]) this.set(k, null);
     } catch (e) {
@@ -360,7 +365,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (!settled) { main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) main.set("alert:" + this.app + ":" + k.slice(6), { ...a, name: APPS[this.app][localeOf(main.get("locale"))] + " " + a.name, owner });
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
@@ -416,5 +421,5 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
     return say(desk, rest[0]!, rest[1]!, agreed);
   }
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
-  console.log(JSON.stringify(await desk.command(args.join(" "))));
+  console.log(JSON.stringify(await desk.command(args.join(" "), ownTerminal(session) ? "user" : "session")));
 }

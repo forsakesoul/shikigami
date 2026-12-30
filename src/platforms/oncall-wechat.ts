@@ -12,9 +12,11 @@ import { invoke } from "../invoke.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { Word } from "../daily.ts";
 import { messageTime, readState } from "../wake.ts";
+import { ownTerminal } from "./lark/own-terminal.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
+import { shutOf } from "./shut.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
@@ -394,6 +396,7 @@ export class WechatDesk extends Desk {
   override wake() { const s = withoutClosed(readState(process.env, WECHAT_CHAT)); return s.watches.every((w) => this.holds(w.chat)) ? s : { ...s, watches: s.watches.filter((w) => this.holds(w.chat)) }; }
   protected override wakes() { return WECHAT_CHAT; }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
+  protected override endWatches(chat: string): void { this.leaveChat(chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
@@ -406,9 +409,11 @@ export class WechatDesk extends Desk {
     this.api.owner = owner;
     this.api.switched = false;
     if (p?.owner === owner) return;
+    // What the user switched off stays off, also when they sign in to this account again.
+    const shut = shutOf(p);
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected')");
-    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k in ('paused','selected')");
+    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: shut.map((t) => t.chat), exceptions: Object.fromEntries(shut.map((t) => [t.chat, t])) });
   }
   /** The status, which is worth showing without WeChat too: `error` then says why. */
   checked() {
@@ -443,12 +448,12 @@ export class WechatDesk extends Desk {
     this.replan((p) => ({ allSince: at, targets: Object.fromEntries(Object.entries(p.targets).filter(([, t]) => t.scope === "group").map(([k, t]) => [k, { ...t, since: at }])) }), "start",
       () => { if (!before.allSince) this.set("selected", before.targets); this.set("paused", null); });
   }
-  override async command(line: string) {
+  override async command(line: string, by: "user" | "session" = "user") {
     this.ready();
     const text = line.replace(/(整个|全部|所有|全|all\s+)?\s*(?:微信|wechat)$/i, "$1IM");
     const request = intent(text);
     if (request.action === "start" && request.scope === "all") { this.coverAll(); return this.status(); }
-    return super.command(text);
+    return super.command(text, by);
   }
   /** One round. Alerts go to the user like those of Lark: through the main desk. */
   async round(main: Desk): Promise<void> {
@@ -463,7 +468,7 @@ export class WechatDesk extends Desk {
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
       const busy = this.db.query("select 1 from local where k glob 'cancel:*' limit 1").get();
-      if (busy || (this.get<string[]>("held-chats") ?? []).length > 0 || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
+      if (busy || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
       this.set("lastPoll", Date.now());
       this.set("error", null);
       this.set("failing", null);
@@ -484,7 +489,7 @@ export class WechatDesk extends Desk {
     for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner });
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
@@ -576,5 +581,5 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
-  console.log(JSON.stringify(await desk.command(args.join(" "))));
+  console.log(JSON.stringify(await desk.command(args.join(" "), ownTerminal(session) ? "user" : "session")));
 }
