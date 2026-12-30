@@ -414,6 +414,8 @@ type Snapshot struct {
 	Mail *Mailbox
 	// Douyin is nil when shikigami is too old to say.
 	Douyin *Site
+	// WeCom is nil when shikigami is too old to say, and on a phone.
+	WeCom *Relay
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
 	// Tools is nil when shikigami is too old to say, and on a phone.

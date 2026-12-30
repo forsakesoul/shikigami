@@ -50,14 +50,19 @@ func (m *Model) appSection() {
 }
 
 // listed is the chat apps in the order of the user's language.
-func (m *Model) listed() []desk.Connection {
+func (m *Model) listed(wecom bool) []desk.Connection {
 	place := func(c desk.Connection) int {
 		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
 			return i
 		}
 		return len(m.T.Apps.Order)
 	}
-	return slices.SortedStableFunc(slices.Values(m.snap.Get().Apps), func(a, b desk.Connection) int { return place(a) - place(b) })
+	x := m.snap.Get()
+	all := slices.Clone(x.Apps)
+	if wecom && x.WeCom != nil {
+		all = append(all, desk.Connection{App: desk.WeCom})
+	}
+	return slices.SortedStableFunc(slices.Values(all), func(a, b desk.Connection) int { return place(a) - place(b) })
 }
 
 // risk is what somebody has to know before they try WeChat. It is told when
@@ -67,8 +72,14 @@ type risk struct{ asked, known *ui.Signal[bool] }
 // appRows are the chat apps. With a risk, the guide to WeChat opens only once
 // the user said that they know it.
 func (m *Model) appRows(r *risk) {
-	ui.For(m.listed, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
-		between(func() bool { l := m.listed(); return len(l) == 0 || l[0].App == c.App })
+	// WeCom has a page of its own, which the first use does not lead to.
+	of := func() []desk.Connection { return m.listed(r == nil) }
+	ui.For(of, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
+		between(func() bool { l := of(); return len(l) == 0 || l[0].App == c.App })
+		if c.App == desk.WeCom {
+			m.wecomRow()
+			return
+		}
 		m.appRow(c.App, r)
 	})
 }
