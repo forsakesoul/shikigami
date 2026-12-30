@@ -73,7 +73,7 @@ test("the sentence is read in four languages, and what is unclear sets nothing",
   expect(read("我要休假")).toEqual({ span: "open", parts: [], mark: true });
   expect(read("我休假到1月5日，星图那边看着办")).toEqual({ unclear: "星图那边看着办" });
   for (const s of ["我回来了", "式神 我回来了", "I'm back", "戻りました", "ya volví"]) expect(read(s)).toEqual({ back: true });
-  for (const s of ["林知夏休假到1月5日", "我休假到1月5日可以吗？", "我明天上线", "明天提醒我开会", "Karl is on leave until Jan 5"]) expect([s, read(s)]).toEqual([s, undefined]);
+  for (const s of ["林知夏休假到1月5日", "我休假到1月5日可以吗？", "我明天上线", "明天提醒我开会", "Owen is on leave until Jan 5"]) expect([s, read(s)]).toEqual([s, undefined]);
 });
 test("somebody or something not known is asked about, never guessed", () => {
   const know = { person: (n: string) => (n === "顾言" ? { key: GU, name: n } : n === "小林" ? "several" as const : n === "Ann" ? { key: "wechat:ann", name: n } : undefined), groups: [{ chat: G, name: "周会" }, { chat: "oc_a", name: "两个" }, { chat: "oc_b", name: "两个" }], project: (n: string) => ({ name: n, also: [], known: n === "星图" }) };

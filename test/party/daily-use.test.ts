@@ -12,9 +12,9 @@ import { pollOnce, readState, registerWatch, updateState } from "../../src/wake.
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", AMY = "ou_amy000001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001", T0 = 1_000_000_000_000;
+const ME = "ou_leo000001", OWEN = "ou_owen00001", AMY = "ou_amy000001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001", T0 = 1_000_000_000_000;
 const said = (n: number, content: string, over: object = {}) => ({ message_id: "om_msg" + n, chat_id: CHAT, content, message_position: String(n), msg_type: "text",
-  sender: { id: KARL, name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+  sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
 
 function group(join: object = {}) {
@@ -87,18 +87,18 @@ function terminal(members: { id: string; name: string }[]) {
 }
 
 test("#143: a name that is nobody's is held against the message, with the members it may mean", async () => {
-  const users = [{ id: KARL, name: "Karl Wang" }, { id: AMY, name: "陈小美(Amy)" }];
-  expect(meantBy("Karl", users)).toEqual(["Karl Wang"]);
+  const users = [{ id: OWEN, name: "Owen Wang" }, { id: AMY, name: "陈小美(Amy)" }];
+  expect(meantBy("Owen", users)).toEqual(["Owen Wang"]);
   expect(meantBy("amy", users)).toEqual(["陈小美(Amy)"]);
   expect(meantBy("陈小美你看下", users)).toEqual(["陈小美(Amy)"]);
   expect(meantBy("Bob", users)).toEqual([]);
   expect(withMentions("npm i @types/node", users)).toMatchObject({ ok: true, unknown: [] });
   const t = terminal(users), before = process.exitCode, errors: string[] = [], error = console.error;
   console.error = (...x: unknown[]) => { errors.push(x.join(" ")); };
-  try { await t.send("@Karl the build is green"); } finally { console.error = error; }
+  try { await t.send("@Owen the build is green"); } finally { console.error = error; }
   expect(process.exitCode).toBe(4);
   process.exitCode = before ?? 0;
-  expect(errors.join("\n")).toContain("nobody in this group is called @Karl");
+  expect(errors.join("\n")).toContain("nobody in this group is called @Owen");
   expect(t.sent()).toEqual([]);
 });
 
@@ -137,7 +137,7 @@ test("#148: messages that put different links first do not open the same way", (
 
 test("#145: a watch in a group also hears an answer under the question, and a quote by the person who was asked", async () => {
   const env = { OCS_HOME: tempDir("daily-watch-") }, woken: string[] = [], chat: LarkMessage[] = [], topic: LarkMessage[] = [];
-  const ORIGIN = said(5, "@karl which one is it?", { sender: { id: ME }, reply_to: "om_msg1", mentions: [{ id: KARL }] }), PARENT = said(1, "it fails", { sender: { id: AMY }, thread_id: "omt_topic0001" });
+  const ORIGIN = said(5, "@owen which one is it?", { sender: { id: ME }, reply_to: "om_msg1", mentions: [{ id: OWEN }] }), PARENT = said(1, "it fails", { sender: { id: AMY }, thread_id: "omt_topic0001" });
   const run: LarkRun = async (args) => {
     const ids = args[args.indexOf("--message-ids") + 1]!.split(",");
     const data = args[1] === "chats" ? { chat_mode: "group" } : args[1] === "+messages-mget" ? { messages: [ORIGIN, PARENT].filter((m) => ids.includes(m.message_id!)) } : { messages: args[1] === "+threads-messages-list" ? topic : chat };

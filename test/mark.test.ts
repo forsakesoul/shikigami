@@ -184,13 +184,13 @@ test("Slack, Telegram, DingTalk, WeChat, X and mail send what the setting says",
 
 test("a note to oneself changes it, and says what", () => {
   const did: unknown[][] = [];
-  const people = { mark: (...a: unknown[]) => { did.push(a); return { undo: "u" }; }, called: () => ["顾言", "Karl", "双胞"], known: (n: string) => (n === "双胞" ? "several" as const : ["顾言", "Karl"].includes(n) ? { key: n === "Karl" ? BEN : ANN, name: n } : undefined) };
+  const people = { mark: (...a: unknown[]) => { did.push(a); return { undo: "u" }; }, called: () => ["顾言", "Owen", "双胞"], known: (n: string) => (n === "双胞" ? "several" as const : ["顾言", "Owen"].includes(n) ? { key: n === "Owen" ? BEN : ANN, name: n } : undefined) };
   const say = (s: string, lang: "zh" | "en" | "ja" | "es" = "zh"): readonly [unknown[] | undefined, string | undefined] => { did.length = 0; const got = markNote(people, [{ chat: GROUP, name: "联调群" }], s, lang, () => false); return [did[0], got?.say] as const; };
   for (const [s, want] of [
     ["以后发消息带上 AI 标记", ["all", "", true]], ["以后替我发的消息都不用带AI标记", ["all", "", false]], ["把 AI 标记去掉", ["all", "", false]],
     ["跟顾言不用带", ["people", ANN, false]], ["跟顾言不用带 AI 标记", ["people", ANN, false]], ["给顾言发消息要带上AI标记。", ["people", ANN, true]], ["顾言的 AI 标记跟随总设置", ["people", ANN, null]],
-    ["在联调群里带上 AI 标记", ["chats", GROUP, true]], ["Don't add AI marks", ["all", "", false]], ["No AI mark for Karl", ["people", BEN, false]], ["Use the AI mark for Karl", ["people", BEN, true]],
-    ["今後のメッセージにAIの印を付けて", ["all", "", true]], ["KarlさんにはAIの印を付けないで", ["people", BEN, false]], ["Pon la marca de IA en los mensajes", ["all", "", true]], ["Sin marca de IA para Karl", ["people", BEN, false]],
+    ["在联调群里带上 AI 标记", ["chats", GROUP, true]], ["Don't add AI marks", ["all", "", false]], ["No AI mark for Owen", ["people", BEN, false]], ["Use the AI mark for Owen", ["people", BEN, true]],
+    ["今後のメッセージにAIの印を付けて", ["all", "", true]], ["OwenさんにはAIの印を付けないで", ["people", BEN, false]], ["Pon la marca de IA en los mensajes", ["all", "", true]], ["Sin marca de IA para Owen", ["people", BEN, false]],
   ] as const) { const [act, said] = say(s); expect([s, act]).toEqual([s, [...want]]); expect(said).toContain("撤销"); }
   expect(say("跟王某某不用带 AI 标记")).toEqual([undefined, "没认出是哪个人或群，没改。名字要写全。"]);
   expect(say("跟双胞不用带 AI 标记")[0]).toBeUndefined();

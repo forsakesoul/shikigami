@@ -265,7 +265,7 @@ export const words: Record<Locale, Words> = {
     noted: (n, time, wish, id) => "Noted (" + id + "): " + time + ", ask " + n + ": " + wish + "\nIt looks at the chat first and does not ask what they already said.\nChange: Shikigami move follow-up " + id + " to tomorrow 10am\nDrop: Shikigami cancel follow-up " + id,
     doubt: { none: "At what time?", words: "I did not understand the time.", half: "Morning or afternoon?", past: "That time is over.", far: "Too far ahead: 180 days at most.", night: "That is early in the morning or at night. If you mean it, give the clock time.", day: "Which day? Please give the date." },
     no: { app: "On-call is not connected to that app.", who: "Nobody and no group of exactly that name.", several: "Several have that name. Tell a session on the Mac which one.", what: "What should I ask?", grave: "Production releases, deleting data, money, and access or secrets do not go through a follow-up. Tell a session.", self: "That is your own chat. Follow-ups go to others.", drill: "During a drill only the test account can be asked.", many: "Too many follow-ups. Cancel some first.", long: "Too long." },
-    form: "Nothing noted. Write it like this: Shikigami tomorrow 9am ask Karl if it is done", none: "No follow-ups", list: "Follow-ups", gone: "No such follow-up. Send “Shikigami follow-ups” to see them.",
+    form: "Nothing noted. Write it like this: Shikigami tomorrow 9am ask Owen if it is done", none: "No follow-ups", list: "Follow-ups", gone: "No such follow-up. Send “Shikigami follow-ups” to see them.",
     cancelled: (n) => "Follow-up with " + n + " cancelled", moved: (n, time) => "Follow-up with " + n + " moved to " + time,
     late: (n, time, wish) => "At " + time + " " + n + " was to be asked: " + wish + "\nThat was missed (the Mac was asleep, or on-call stopped). Ask now?", show: (n) => "Follow-up, to send to " + n + ":", because: "You see it first: ",
     skip: (n) => "Did not ask " + n + ": ", fail: (n) => "The follow-up with " + n + " was not sent and needs you: ",
@@ -320,7 +320,7 @@ const notedText = (desk: Desk, f: Followup, l: Locale) => words[l].noted(f.name 
 
 // ---- noted in Lark, or by a session ----
 
-/** Who is meant at the start of "小林好了没" or "Karl if it is done"? Tried against the contacts, never guessed. */
+/** Who is meant at the start of "小林好了没" or "Owen if it is done"? Tried against the contacts, never guessed. */
 async function whom(desk: Desk, follow: Extract<Follow, { op: "add" }>, now: number): Promise<{ target: Target; wish: string }> {
   const find = async (scope: Target["scope"], name: string): Promise<Target | "several" | null> => {
     try { return { ...(await desk.api.resolve(scope, name)), since: now }; } catch (error) { if (error instanceof AppTrouble) throw error; return error instanceof Several ? "several" : null; }

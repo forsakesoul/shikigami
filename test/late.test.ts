@@ -10,7 +10,7 @@ import { pollOnce, readState, registerWatch, removeWatch, updateState, type Deli
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_direct0001", A = "claude-aaaa0001", B = "claude-bbbb0002";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_direct0001", A = "claude-aaaa0001", B = "claude-bbbb0002";
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 function world() {
@@ -36,7 +36,7 @@ function world() {
   const roster = async (): Promise<Roster> => (live === null ? null : new Map(live.map((x) => [x, x])));
   const deps = { env, run, now: () => clock, log: () => {}, text: larkMessages("en"), selfIds: { user: ME }, deliver, roster };
   const say = (id: string, content: string, over: object = {}, chat = CHAT) => {
-    said.push({ message_id: id, chat_id: chat, content, message_position: String(said.length + 1), msg_type: "text", sender: { id: KARL, name: "karl", sender_type: "user" }, at: clock, ...over } as never);
+    said.push({ message_id: id, chat_id: chat, content, message_position: String(said.length + 1), msg_type: "text", sender: { id: OWEN, name: "owen", sender_type: "user" }, at: clock, ...over } as never);
     last.set(chat, clock);
   };
   const w = {
@@ -161,7 +161,7 @@ test("on-call answers there, or the user paused it, or the chat was handed over:
   await w.expire();
   const plan = (over: object) => publish(w.env, { owner: ME, epoch: "a", allSince: 0, targets: {}, excluded: [], ...over } as never, undefined, w.now() + LATE_MS);
   w.say("om_late1", "yes");
-  plan({ targets: { [CHAT]: { chat: CHAT, scope: "person", peer: KARL, name: "karl", since: 1 } } });
+  plan({ targets: { [CHAT]: { chat: CHAT, scope: "person", peer: OWEN, name: "owen", since: 1 } } });
   await w.later();
   plan({ allSince: 1 });
   await w.later();

@@ -18,7 +18,7 @@ shikigami oncall install
 
 <a id="without-lark"></a>**Without Lark:** run `shikigami oncall prepare`. It lists how to connect each chat app, and one is enough. No Lark account is needed. It starts without any chat app too, if you only use sessions and mail. For WeChat, install wechat-use and sign in to its WeChat first, then cover a chat with `shikigami wechat oncall cover <name>`. The Mac app tells you what needs you, and away from the Mac it goes to [your own chat](#without-lark-your-own-chat). To add Lark later, run `install` as above: WeChat coverage and open requests stay. `shikigami oncall apps` lists each chat app and whether it is installed and signed in.
 
-**From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Karl`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
+**From the command line alone** (without the app, or on Windows): without Lark, commands such as `shikigami oncall cover Owen`, `followup`, `away` and `trial` go to the chat app that is connected. With several, and when it is not clear which one is meant, the commands to choose from are listed. Nothing is guessed.
 - `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
 - `shikigami oncall answer` shows the requests of your sessions one by one, to answer in your own terminal: `y` yes, `n` no, Enter for later, or a sentence. A session cannot answer for you.
 
@@ -47,7 +47,7 @@ A trial version. It was tested on GitHub's Windows computers with a made-up Lark
 
 You need Claude Code, signed in, or Ollama, LM Studio or magpie. With Lark you also need `lark-cli.exe`, signed in. Chinese replies also need `stop-slop.exe`, which the installer and updates bring along if there is none: without it they are written but wait for you. Then run `shikigami oncall install`, or `shikigami oncall prepare` if you have no Lark, in a project or anywhere else. Administrator rights are not needed.
 
-**Without Lark** you can connect Slack (`shikigami slack connect`), Telegram (`shikigami telegram connect`) or DingTalk (install `dws.exe`, then `dws auth login`). After that everything is done in a terminal: `shikigami oncall cover Karl`, `status`, `pause`, `resume`, and `answer` for the requests of your sessions. A session can run these for you, except `answer`, which is yours alone. **Nobody has tried these three on Windows yet**: the automatic test only makes sure that on-call starts there without Lark. WeChat and WhatsApp cannot be connected on Windows yet. Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
+**Without Lark** you can connect Slack (`shikigami slack connect`), Telegram (`shikigami telegram connect`) or DingTalk (install `dws.exe`, then `dws auth login`). After that everything is done in a terminal: `shikigami oncall cover Owen`, `status`, `pause`, `resume`, and `answer` for the requests of your sessions. A session can run these for you, except `answer`, which is yours alone. **Nobody has tried these three on Windows yet**: the automatic test only makes sure that on-call starts there without Lark. WeChat and WhatsApp cannot be connected on Windows yet. Please say how it went in [#220](https://github.com/leeguooooo/shikigami/issues/220), without names or chats.
 
 It runs as a task of yours in the Task Scheduler while you are signed in, without a window. If it ends, it is started again within seconds. Updates replace it while it runs. Nothing is answered while the computer sleeps. `shikigami oncall uninstall` removes the task. What went wrong is in `~\.shikigami\oncall\error.log`.
 
@@ -275,18 +275,18 @@ Shikigami can work out from your Lark chats what you and your colleagues are res
 - **The last year too**, if you want: tell any session "learn from the whole year", which runs `know back`. It goes back month by month, the 15 busiest chats of each, at most 40 readings a day and only while nothing new is waiting. Each reading costs one run of the model that writes the drafts, so a full year can take one to several weeks. Older messages never overrule newer ones.
 - **What did not fit** into one reading of a busy chat is read afterwards, in up to three parts.
 - **An entry has four parts**: project, area (frontend, backend, app, testing, product, design, ops or any other word), module and details. Each can be empty, and somebody can have a different part in each of several projects. Older entries of one sentence go on working.
-- **You confirm.** What is read out of a chat is a guess, listed on the tab with **Right** and **Wrong**. A wrong one is not brought up again. Entries without support for 60 days count as possibly outdated. For work that somebody has had for long, that is up to half a year. Outdated guesses are no longer used or listed; `know Karl` shows them as earlier work.
+- **You confirm.** What is read out of a chat is a guess, listed on the tab with **Right** and **Wrong**. A wrong one is not brought up again. Entries without support for 60 days count as possibly outdated. For work that somebody has had for long, that is up to half a year. Outdated guesses are no longer used or listed; `know Owen` shows them as earlier work.
 - **Used without your yes, but marked.** A guess counts as probable once two readings on different days found it. Drafts and wakes then use it as a guess, at most five per person. Something done once is not used. Neither is a guess that contradicts the title you gave somebody.
 - **Put in order.** Fragments of one person's work are joined into one entry per project, first after the upgrade and then about once a week. What is left out is kept but not used. Each person costs one run of the model that writes the drafts.
 - **Change one part.** **Show the … noted** lists everything by person or by project: who does the frontend, who the backend, who has which module. **Change**, or a click on a name in a project, lets you replace one part. That counts as your yes, and the AI does not change it back. Entries with a "?" are guesses.
 - **Two names, one project.** When the AI takes two names for one project it asks you. You can also press **Same as another** in the list by project. Both names are understood from then on. `know same … off` separates the names again; entries that were joined stay under the first until you change them.
-- **Say it once.** Tell any session "Karl has the login backend of Shop now" and it notes it with `shikigami oncall know add`. Such an entry counts as confirmed. This works without Lark too: the name is looked up in DingTalk, Slack, Telegram, WhatsApp or WeChat, and on-call uses the entry for drafts in that app. Job title, team and who reports to whom can only be noted for people in Lark.
+- **Say it once.** Tell any session "Owen has the login backend of Shop now" and it notes it with `shikigami oncall know add`. Such an entry counts as confirmed. This works without Lark too: the name is looked up in DingTalk, Slack, Telegram, WhatsApp or WeChat, and on-call uses the entry for drafts in that app. Job title, team and who reports to whom can only be noted for people in Lark.
 - **Where it is used.** When a group message names a project or module, the wake of the session says who is responsible for it. The module alone is not enough when it is a word that every product has, such as "login", or when the message is about another project or side; a guess always needs the project, in the message or in the group's title. Rather nobody is named than the wrong one. Drafts look at those entries first. A "?" marks what you did not confirm.
 - **Your own style** is learned from lines you typed yourself. Messages that agents sent under your name are left out.
 
 ```sh
 shikigami oncall know Shop backend                             # who has the backend of Shop, confirmed and guessed
-shikigami oncall know Karl                                     # Karl's projects and modules
+shikigami oncall know Owen                                     # Owen's projects and modules
 shikigami oncall know add <name|me> ['<what exactly>'] [--project <name>] [--area <area>] [--module <name>] [<id it replaces>]
 shikigami oncall know edit <id> [--project …] [--area …] [--module …] [--text …]   # '' empties a part
 shikigami oncall know same '<project>' '<other name of it>' [off]
@@ -341,7 +341,7 @@ For WeChat use `shikigami wechat oncall memory`. The released sections that fit 
 
 ## Tags
 
-**Tags** beside **Who does what** on the on-call tab says what people are to you. Press **Tag somebody**, pick a person and then a word such as Boss or Client. For any other word, tell a session: "tag Karl as supplier".
+**Tags** beside **Who does what** on the on-call tab says what people are to you. Press **Tag somebody**, pick a person and then a word such as Boss or Client. For any other word, tell a session: "tag Owen as supplier".
 
 - **The AI tags too.** While it reads your chats it guesses one tag per person, shown with a "?". Answer with **Right** or **Wrong**. Once you have said something about the tags of a person, it adds no more to them.
 - **Each tag has a rule** that you switch with a click: **Send as usual**, **Show me requests to them first** or **Show me everything first**. Boss and the like start with the second, all others with the first.
@@ -441,12 +441,12 @@ Everything Shikigami tells you by itself is of one of three kinds. The Mac app s
 
 ## Follow-ups: ask somebody later
 
-Tell any session "ask Karl tomorrow at nine if it is done". It notes the follow-up with one command and tells you the person and the time it understood. In Lark you can send yourself the same:
+Tell any session "ask Owen tomorrow at nine if it is done". It notes the follow-up with one command and tells you the person and the time it understood. In Lark you can send yourself the same:
 
 | Send yourself | What it does |
 | --- | --- |
-| `Shikigami tomorrow 9am ask Karl if it is done` | Notes a follow-up |
-| `Shikigami every weekday at 9:30 until Jan 15 ask Karl if the report is out` | Repeats it |
+| `Shikigami tomorrow 9am ask Owen if it is done` | Notes a follow-up |
+| `Shikigami every weekday at 9:30 until Jan 15 ask Owen if the report is out` | Repeats it |
 | `Shikigami follow-ups` | Lists them with their numbers |
 | `Shikigami move follow-up 3 to tomorrow 2pm` | Changes the time |
 | `Shikigami cancel follow-up 3` | Drops it |
@@ -473,14 +473,14 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 The on-call tab lists the follow-ups, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
-WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Karl …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack, t3 Telegram, h3 WhatsApp. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
+WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Owen …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack, t3 Telegram, h3 WhatsApp. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 
 - **Slack** asks people in direct chats only, no channels. DingTalk and Telegram do both. In a Telegram group only an answer that replies to the question or mentions you is noticed. While an account is still on the trial it starts with, you see each text first and it goes out once you agree.
 - **WeChat**: answers are noticed within about 5 minutes, it waits while the WeChat window is in front, and any message by others in a group counts as an answer.
 
 ## Colleagues on leave
 
-Tell any session "Karl is on leave until January 5", or write it to yourself in Lark. A week, "from Dec 30 to Jan 5" and "next week" work too. Their chat does not have to be covered. Shikigami answers with the days it noted; reply "undo" if they are wrong. If you do not say until when, it asks. Days count as calendar days, and the last one is the last day off.
+Tell any session "Owen is on leave until January 5", or write it to yourself in Lark. A week, "from Dec 30 to Jan 5" and "next week" work too. Their chat does not have to be covered. Shikigami answers with the days it noted; reply "undo" if they are wrong. If you do not say until when, it asks. Days count as calendar days, and the last one is the last day off.
 
 Until they are back:
 
@@ -489,11 +489,11 @@ Until they are back:
 - **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
 - **What they write still reaches you** as usual.
 
-The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
+The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Owen is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
 
 ## Is somebody free
 
-Ask any session "is Karl free now?", "can I catch Tess at three?" or "when do we all have time?". It looks at their calendars instead of asking you. It only reads what your colleagues already let you see, and asks for no permission. An empty calendar is not taken for free time: it says that it cannot tell.
+Ask any session "is Owen free now?", "can I catch Tess at three?" or "when do we all have time?". It looks at their calendars instead of asking you. It only reads what your colleagues already let you see, and asks for no permission. An empty calendar is not taken for free time: it says that it cannot tell.
 
 - **A follow-up** that comes due while they are busy waits until they are done, for 3 hours at most. If their calendar shows leave, it moves to the day they are back and you are told. One that you want asked now does not wait.
 - **When nobody answers**, the note to you says from when until when they are busy.
