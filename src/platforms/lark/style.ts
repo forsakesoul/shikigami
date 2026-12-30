@@ -11,6 +11,7 @@ import type { Locale } from "../../i18n.ts";
 import { CHAT_ID_RE, larkChatSource, parseLarkJson, type LarkMessage, type LarkRun } from "./chat.ts";
 import { readSent } from "./sent-log.ts";
 import { unmarked } from "./mark.ts";
+import { commandHelp } from "./help.ts";
 
 const RUN_GAP_MS = 5 * 60_000;
 const FOLLOW_UP_MS = 10 * 60_000;
@@ -113,12 +114,6 @@ export interface StyleSource {
   thread?(chat: string, id: string): Promise<LarkMessage[] | null>;
 }
 
-const usage: Record<Locale, string> = {
-  en: "usage: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]",
-  zh: "用法: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <条数>]",
-  ja: "使い方: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <件数>]",
-  es: "uso: shikigami lark style samples|stats [<oc_chat> …] [--direct] [--days <1-90>] [--limit <n>]",
-};
 const signedOut: Record<Locale, string> = {
   en: "lark-cli auth status has no user open_id; log in with lark-cli auth login", zh: "lark-cli 没有个人身份的登录，先运行 lark-cli auth login",
   ja: "lark-cli にユーザー本人のログイン情報がありません。lark-cli auth login でログインしてください", es: "lark-cli no tiene la sesión del usuario; iníciala con lark-cli auth login",
@@ -167,7 +162,7 @@ export function larkStyle(run: LarkRun, self: string): StyleSource {
 /** known: own message ids the wake and party state recorded as sent by an agent, before there was a send log. */
 export async function styleCommand(rest: string[], flags: ReadonlyMap<string, string | true>, lang: Locale, env: NodeJS.ProcessEnv, source: StyleSource | undefined, known: ReadonlySet<string>, now = Date.now()): Promise<Record<string, unknown>> {
   const [action, ...named] = rest;
-  const how = source?.usage ? "usage: " + source.usage : usage[lang];
+  const how = source?.usage ? "usage: " + source.usage : commandHelp("style", lang)!;
   const number = (name: string, fallback: number, max: number) => {
     const n = Number(flags.get(name) ?? fallback);
     if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(how);

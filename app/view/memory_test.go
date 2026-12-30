@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,31 +41,11 @@ func TestMemory(t *testing.T) {
 	}
 }
 
-// Nothing is linked or merged before the user says so, and a merge can be
-// taken back.
-func TestMemoryMaybe(t *testing.T) {
+// A date that was agreed there is one of its links and opens the page of dates.
+func TestMemoryDate(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
-	w := b.m.T.Memory
 	b.click("八月流水少的 3 笔查清了")
-	other := b.m.memo.Peek().One.Maybe[0].Title
-	b.has(w.Maybe, w.Hint["session"], w.Hint["words"], "把签好的合同寄回去", w.Dates, "交季度总结", w.Why["agreed"])
-	if b.tt.HasText(w.Merged) || b.tt.HasText(w.Why["said"]) {
-		t.Error("linked although nobody said so")
-	}
-	b.click(w.Same + " " + other)
-	b.settle()
-	b.has(w.Merged, w.Joined, other)
-	b.click(w.Yes + " 把签好的合同寄回去")
-	b.settle()
-	b.has(w.Why["said"])
-	if b.tt.HasText(w.Maybe) {
-		t.Error("still asks")
-	}
-	b.click(w.Split + " " + other)
-	b.settle()
-	if x := b.m.memo.Peek().One; len(x.Parts) != 0 || len(x.Maybe) != 0 {
-		t.Errorf("shows %+v", x)
-	}
+	b.has(b.m.T.Memory.Dates, b.m.T.Memory.Why["agreed"])
 	b.click(b.m.T.Open + " 交季度总结")
 	if b.m.Page() != pageDates {
 		t.Fatalf("on %s", b.m.Page())
@@ -150,14 +129,7 @@ func TestMemoryShots(t *testing.T) {
 		b := open(t, demo.Normal, pageMemory)
 		b.speak(tag)
 		shot := func(name string) {
-			f, err := os.Create(filepath.Join(dir, name+"-"+tag+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
+			shoot(t, filepath.Join(dir, name+"-"+tag+".png"), b.tt.Image())
 		}
 		shot("list")
 		b.m.openThing("t1")

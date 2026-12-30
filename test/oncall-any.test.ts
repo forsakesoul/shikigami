@@ -22,12 +22,12 @@ const deskOf = (app: ChatApp, owner: string, knows: string[] = []) => {
   d.exec = async () => "";
   return d;
 };
-const plan = (d: Desk, owner: string, covers = true) => d.set("plan", { owner, epoch: "e", allSince: 0, targets: covers ? { c1: { scope: "person", name: "Karl", chat: "c1", peer: "p1", since: 1 } } : {}, excluded: [] });
+const plan = (d: Desk, owner: string, covers = true) => d.set("plan", { owner, epoch: "e", allSince: 0, targets: covers ? { c1: { scope: "person", name: "Owen", chat: "c1", peer: "p1", since: 1 } } : {}, excluded: [] });
 const run = async (app: string, args: string[]) => { ran.push([app, args]); };
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("any-ocs-");
   ran = [];
-  main = deskOf("lark", ""); slack = deskOf("slack", "T01:U01", ["Karl", "Ann"]); ding = deskOf("dingtalk", "ding1:u1", ["Bob", "Ann"]);
+  main = deskOf("lark", ""); slack = deskOf("slack", "T01:U01", ["Owen", "Ann"]); ding = deskOf("dingtalk", "ding1:u1", ["Bob", "Ann"]);
   main.others.push(slack, ding);
   main.prepare();
 });
@@ -47,7 +47,7 @@ test("with several, a name decides, and otherwise the commands to choose from ar
   expect(ran).toHaveLength(1);
 });
 test("one of two accounts in the same app is named", async () => {
-  const home = deskOf("wechat", "wxid_a", ["Karl"]), work = deskOf("wechat", "wxid_b", ["Bob"]);
+  const home = deskOf("wechat", "wxid_a", ["Owen"]), work = deskOf("wechat", "wxid_b", ["Bob"]);
   home.label = "home"; work.label = "work"; work.acct = "wxid_b";
   main.others.splice(0, 2, home, work); plan(home, "wxid_a"); plan(work, "wxid_b");
   await elsewhere(main, ["cover", "Bob"], "en", undefined, intent("cover Bob"), run);
@@ -66,7 +66,7 @@ test("with none, every app's way is named, not Lark's alone", async () => {
 test("pause and resume are understood in four languages and nothing else is taken for them", () => {
   expect(["pause", "暂停", "全部暂停", "一時停止", "pausar"].map(switchOf)).toEqual(Array(5).fill("pause"));
   expect(["resume", "恢复", "继续值班", "再開", "reanudar"].map(switchOf)).toEqual(Array(5).fill("resume"));
-  expect(["暂停接管 小林", "pause Karl", "status", ""].map(switchOf)).toEqual(Array(4).fill(undefined));
+  expect(["暂停接管 小林", "pause Owen", "status", ""].map(switchOf)).toEqual(Array(4).fill(undefined));
 });
 test("pausing stops every app that answers, twice does no harm, and going on needs the user's word", async () => {
   plan(slack, "T01:U01"); plan(ding, "ding1:u1", false);

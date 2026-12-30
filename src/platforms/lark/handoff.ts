@@ -20,7 +20,6 @@ const SPAWN_WAIT_MS = 90_000;
 
 const back = (chat: string, me: string) => "shikigami lark handoff " + chat + " --to " + me;
 const en = {
-  usage: "usage: shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>|-]",
   taken: (owner: string, chat: string, me: string) => "shikigami lark: not sent, nothing changed. This direct chat (" + chat + ") was handed to " + owner + ", and only that session writes there. Pass on what matters with: ocs dm " + owner + " \"…\". To take the chat back: " + back(chat, me),
   answering: (owner: string, chat: string, me: string) => "shikigami lark: not sent. That message woke " + owner + ", which answers it. To take the whole chat over: " + back(chat, me),
   passed: (owner: string, id: string) => "shikigami lark: not sent. " + id + " was passed to " + owner + ", and only that session answers it. Pass on what matters with: ocs dm " + owner + " \"…\"",
@@ -57,7 +56,6 @@ const en = {
   lost: (name: string, chat: string, to: string, me: string) => "[lark] The direct chat with " + name + " (" + chat + ") now belongs to " + to + ". Messages there no longer wake you, and shikigami refuses yours. Do not send a draft you still have: pass it on with ocs dm " + to + " \"…\". To take the chat back: " + back(chat, me),
 };
 const zh: typeof en = {
-  usage: "用法: shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>|-]",
   taken: (owner, chat, me) => "shikigami lark: 没有发出，也没有改动。这个私聊（" + chat + "）已经交给 " + owner + "，只有它能在那里说话。要转告的事用：ocs dm " + owner + " \"…\"。要拿回来：" + back(chat, me),
   answering: (owner, chat, me) => "shikigami lark: 没有发出。那条消息叫醒的是 " + owner + "，由它来回。要把整个私聊接过来：" + back(chat, me),
   passed: (owner, id) => "shikigami lark: 没有发出。" + id + " 已经转给 " + owner + "，只有它能回这条。要转告的事用：ocs dm " + owner + " \"…\"",
@@ -94,10 +92,8 @@ const zh: typeof en = {
   lost: (name, chat, to, me) => "[飞书] 和 " + name + " 的私聊（" + chat + "）现在归 " + to + "。那里的消息不会再叫醒你，你往那里发也会被拦下。手里还没发的草稿不要发，用 ocs dm " + to + " \"…\" 转给它。要拿回来：" + back(chat, me),
 };
 // Read by agents, like the reminder of the hook: English does for the others.
-const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en, usage: "使い方: shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>|-]",
-  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
-  es: { ...en, usage: "uso: shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>|-]",
-  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
+const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en,  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
+  es: { ...en,  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
 export const handoffMessages = (lang: Locale): typeof en => texts[lang];
 
 const same = (owner: string, me: readonly string[]) => me.includes(owner.toLowerCase());
@@ -112,7 +108,7 @@ export function refused(state: WakeState, chat: string, me: readonly string[], T
   return other === undefined || same(other.owner, me) ? undefined : T.answering(other.owner, chat, as);
 }
 
-const flagOf = (args: readonly string[], name: string): string | undefined => {
+export const flagOf = (args: readonly string[], name: string): string | undefined => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);
 };
@@ -131,7 +127,7 @@ export async function targetOf(state: WakeState, args: readonly string[], run: L
   if (user !== undefined) {
     const known = whole.find((w) => w.sole!.peer === user);
     if (known !== undefined) return { chat: known.chat };
-    return whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
+    return look || whole.some((w) => w.sole!.peer === undefined) ? { chat: await ask("+chat-messages-list", "--user-id", user, "--order", "desc", "--page-size", "1", "--no-reactions") } : {};
   }
   if (replyTo === undefined) return {};
   const known = state.watches.find((w) => w.id === replyTo || w.replies.includes(replyTo));
@@ -232,6 +228,8 @@ export interface HandoffDeps {
   live: () => Promise<ReadonlyMap<string, string> | null>;
   deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
   handParty: HandParty;
+  /** Why no session may have this chat: the user switched it off. */
+  shut?: (chat: string, peer?: string) => string | undefined;
   /** Opens a session with this first task and gives its address. */
   spawn: (title: string, task: string) => Promise<{ address: string } | { error: string }>;
   say: (line: string) => void;
@@ -241,7 +239,10 @@ export interface HandoffDeps {
 
 /** `to` undefined: open a new session. Throws when nothing was changed. */
 export async function handoff(what: string, to: string | undefined, brief: string | undefined, deps: HandoffDeps): Promise<string> {
-  const { env, T } = deps, direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct;
+  const { env, T } = deps, early = deps.shut?.(what, what); // by its id, before Lark is asked
+  if (early !== undefined) throw new Error(early);
+  const direct = await findDirect(what, deps.self, deps.run, T), { chat, name } = direct, shut = deps.shut?.(chat, direct.peer);
+  if (shut !== undefined) throw new Error(shut);
   let owner: string | undefined, live: ReadonlyMap<string, string> | null = null;
   if (to !== undefined) {
     live = await deps.live();

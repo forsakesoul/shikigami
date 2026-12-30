@@ -85,7 +85,7 @@ async function answer(item: Item, group: string, ask: Asker, files: readonly str
 /** Begins what may begin, and gives what is under way. ready: a draft is there, to be sent by itself where the level says so. */
 export function frontDrafts(d: FrontDesk, ask: Asker, locale: Locale, paused: boolean, signal: AbortSignal, library?: Library, ready?: (id: string) => Promise<void>, passOn?: (i: Item, group: string, problem: unknown) => Promise<unknown>): Promise<void>[] {
   const s = d.state();
-  if (paused || s.paused || !s.account) {
+  if (paused || !s.account) {
     if (s.items.some((i) => i.run)) d.change((x) => { for (const i of x.items) i.run = undefined; }); // the answer comes too late then
     return [];
   }

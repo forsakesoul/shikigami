@@ -5,8 +5,9 @@ export const SITE = "https://shikigami.leeguoo.com";
 export const PAGES = ["home"] as const, TONGUES = ["zh", "en", "ja", "es", "ko"] as const, DEVICES = ["phone", "computer"] as const;
 /** Where somebody came from. "self" is another page of the site, such as after a change of language. */
 export const SOURCES = ["direct", "github", "search", "x", "ai", "self", "other"] as const;
-/** The parts of the page from top to bottom, by the id they have in site/page.html. */
-export const SCREENS = ["top", "cover", "night", "ask", "hold", "session", "daily", "people", "leave", "dawn", "install", "connect", "app", "where", "faq"] as const;
+/** The parts of the page from top to bottom, by the id they have in site/page.html. "hold" and "dawn" are gone from it: a page
+ * that was opened before may still name them, and so do the sums of earlier days. */
+export const SCREENS = ["top", "memory", "front", "mail", "less", "cover", "night", "ask", "hold", "session", "daily", "people", "leave", "dawn", "install", "connect", "app", "where", "faq"] as const;
 export const CLICKS = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases", "github", "docs", "privacy", "language", "cover", "ask", "session", "pictures", "faq"] as const;
 /** These count as wanting to install. */
 export const INSTALLS: readonly string[] = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases"];

@@ -10,12 +10,15 @@ import (
 const stillAsksJa = "本番リリース、データ削除、お金、権限や秘密情報は引き続き確認します。"
 
 var ja = Text{
-	AI:     aiJa,
-	Voice:  voiceJa,
-	Stats:  statsJa,
-	Locale: "ja", AppName: "式神",
+	AI:       aiJa,
+	Voice:    voiceJa,
+	Stats:    statsJa,
+	Problems: problemsJa,
+	Permits:  permitsJa,
+	Locale:   "ja", AppName: "式神",
 	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",
+	SessionsFailedOld: "読み込めませんでした。下は前回の結果です", SessionsFailed: "セッションを読み込めませんでした", SessionsOld: "今は読めない会話の記録があります。その分は最新でない可能性があります",
 	SessionsSub: "閉じたセッションは、いつでもここから同じ会話の続きとして開けます。記録は消えません。", ReadingSessions: "この Mac のセッションを読み込んでいます。読めたものから表示します", DirGone: "フォルダが削除済みで開けません",
 	GoTo: "移動", CloseSession: "閉じる", Pin: "ピン留め", Unpin: "ピン留めを外す", Pinned: "ピン留め",
 	ShowAll: "すべて表示", ShowFewer: "表示を減らす", ShownAll: "スクリプトが動かしたものや、ほぼ空のものも含めて、すべて表示しています",
@@ -70,8 +73,9 @@ var ja = Text{
 	Leaves:    leaveJa,
 	Seek:      seekJa,
 	Calendars: calendarsJa,
-	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Prons: pronJa,
-	Calm: calmJa, WxNews: weChatJa, Island: islandJa,
+	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Prons: pronJa,
+	Heard: heardJa,
+	Calm:  calmJa, WxNews: weChatJa, Folder: folderJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa, Menu: menuJa,
@@ -133,6 +137,7 @@ var ja = Text{
 	DemoOpen: "デモ用のデータなので、開くものがありません", CopyCommand: "再開用のコマンドをコピー",
 
 	ForYou: "判断待ち", NothingWaits: "判断待ちはありません", NothingWaitsSub: "リリースやデータ削除などの前に、セッションがここで確認します",
+	Runs:    map[string]string{"starting": "起動中", "accepted": "起動済み、結果待ち", "completed": "完了", "failed": "失敗", "unknown": "起動したか不明"},
 	WantsTo: named("%sから確認"),
 	WantsToSend: func(who, chat string) string {
 		return fmt.Sprintf("%sが「%s」に送信しようとしています", who, chat)
@@ -147,11 +152,10 @@ var ja = Text{
 
 	CoverChat: "チャットを選ぶ", SearchChats: "人やグループを検索", Searching: "ほかのチャットを探しています", NoMatch: "見つかりません",
 
-	Yours: "本人が対応", OnHold: "一時停止中", PauseIt: "一時停止",
+	Yours: "本人が対応", OnHold: "オフにしました。AI は入れません", KeepOut: "AI を入れない",
 	YoursUntil: func(t time.Time) string {
 		return "あなたが発言したため " + clock(t) + " に自動返信を再開"
 	},
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("一時停止中、未返信 %d 件", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
@@ -168,7 +172,7 @@ var ja = Text{
 	},
 	OpenSession: "セッションを開く", Reopen: "セッションを開き直す",
 	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く", desk.Slack: "Slack を開く", desk.Telegram: "Telegram を開く", desk.WhatsApp: "WhatsApp を開く"},
-	Resume:   "再開", TurnOff: "対応を終了", Leave: "担当を終了…", Cover: "対応",
+	Resume:   "再開", Leave: "担当を終了…", Cover: "対応",
 
 	Review:      "先に見せて",
 	TrustPerson: "この人を信頼する",
@@ -293,14 +297,14 @@ var ja = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),
 		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.MarkDone: fixed(dailyJa.Finished), desk.MarkOpen: fixed(dailyJa.NotFinished), desk.Reply: fixed(calmJa.Told), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
-		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),
-		desk.PickFor: fixed("相手に返信しました"), desk.SayFor: fixed("相手に返信しました"), desk.DropFor: fixed("片付けました。返信はしていません"),
+		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」をオフにしました。AI は入れません"), desk.Admit: named("AI が「%s」に入れるようになりました"), desk.Leave: named("「%s」の担当を終了しました"),
+		desk.PickFor: fixed("相手に返信しました"), desk.SayFor: fixed("相手に返信しました"), desk.DropFor: fixed("片付けました。返信はしていません"), desk.NoAnswer: fixed("片付けました。相手がまた書くと戻ります"),
 		desk.HandSend: fixed("引き継ぎメモを送りました"), desk.HandMake: fixed("作り直しています"),
 		desk.SetAway: fixed("休暇を設定しました"), desk.EndAbsence: fixed("復帰を記録しました"), desk.EndAway: fixed("休暇を終えました"), desk.Unsettle: fixed("却下に変えました。セッションに伝えます"), desk.SeenAway: fixed("片付けました"),
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
-		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.Forget: fixed("すべて忘れました"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"), desk.Belongs: fixed(memoryJa.Tied), desk.Differs: fixed(memoryJa.NotIt), desk.Split: fixed(memoryJa.Apart),
+		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.Forget: fixed("すべて忘れました"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
 	},
 
 	OpenApp: "式神を開く", Quit: "終了", MenuDuty: "当番", MenuView: "表示", MenuScenes: "デモ",

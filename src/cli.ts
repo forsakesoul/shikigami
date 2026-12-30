@@ -18,6 +18,7 @@ import { cmdVoice } from "./voice-cli.ts";
 import { cmdPlugin } from "./plugins.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
+import { REPORT_COMMAND, reportLater, settle } from "./report-out.ts";
 import { selfCommand } from "./idle.ts";
 import { bringApp, cmdApp, offerApp } from "./mac-app.ts";
 import { cmdRecommend } from "./recommended.ts";
@@ -50,6 +51,7 @@ async function main() {
   }
   if (cmd === RUN_COMMAND && process.platform === "win32") return runConfined(args);
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
+  if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
@@ -84,7 +86,7 @@ async function main() {
   if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
   if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
   if (cmd === "report") {
-    process.exitCode = cmdReport(args, { version, lang: detectLang() });
+    process.exitCode = cmdReport(args, { version, lang: detectLang(), later: () => reportLater() });
     return;
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
@@ -113,7 +115,7 @@ async function main() {
     for (const k of spec.value) options[k] = { type: "string" };
     for (const k of spec.bool) options[k] = { type: "boolean" };
     // These read their own flags. The other on-call commands go on refusing any they do not know.
-    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && args[1] === "free");
+    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && ["free", "say"].includes(args[args[1] === "--account" ? 3 : 1] ?? ""));
     const parse = () => { try { return parseArgs({ args, options, allowPositionals: true }); } catch (error) { throw flagError(error, detectLang()); } };
     const { positionals, values } = free ? { positionals: args.filter((a, i) => i !== args.indexOf("--")), values: {} } : parse();
     if (

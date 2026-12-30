@@ -70,7 +70,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -187,13 +187,15 @@ test("a request is shown whole, and the first answer counts", async () => {
   expect(await act("agree", { id: "a1" })).toMatchObject({ error: "gone" });
 });
 
-test("a chat goes on after a pause without a question, a followed group keeps its session", async () => {
+test("a chat is switched on again without a question, a followed group keeps its session", async () => {
   await act("hold", { id: "oc_lin" });
   expect(chat("oc_lin")).toMatchObject({ state: "held" });
   expect(await act("cover", { id: "oc_lin" })).toEqual({ id: 1, ok: {} });
   expect(chat("oc_lin")).toMatchObject({ state: "covered" });
-  await act("off", { id: "oc_lin" });
-  expect(chat("oc_lin")).toMatchObject({ state: "off" });
+  await act("off", { id: "oc_lin" }); // from an app on a phone that is older
+  expect(chat("oc_lin")).toMatchObject({ state: "held" });
+  await act("admit", { id: "oc_lin" });
+  expect(desk.plan()).toMatchObject({ targets: {}, excluded: [] });
   await act("hold", { id: "oc_g" });
   expect(chat("oc_g")).toMatchObject({ state: "held", followed: true });
   await act("cover", { id: "oc_g" });
@@ -218,6 +220,29 @@ test("each chat app has its own switches; pausing takes both", async () => {
   await act("pause");
   expect([desk.plan().targets, wechat.plan().allSince]).toEqual([{}, 0]);
   expect(s.state()).toMatchObject({ paused: true, weChatAll: true });
+});
+
+test("a chat in another app that only a session follows goes by its name, never by its id", async () => {
+  const room = "1234567@chatroom", asked: string[] = [];
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: {}, excluded: [] });
+  wechat.wake = () => ({ ...readState(), watches: [{ id: "m1", chat: room, as: "user", replies: [], owner: "claude-b", position: 1, created: now, expires: Date.now() + 3_600_000, p2p: false }] as never });
+  wechat.search = async (_scope, q) => { asked.push(q); if (asked.length === 1) throw Error("closed"); return [{ chat: room, scope: "group", name: "周末爬山", since: 0 }]; };
+  desk.others = [wechat];
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "zh" });
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "微信群" });
+  await s.lookAtNames();
+  expect(asked).toEqual([room]); // not again at once
+  now += 11 * 60_000;
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "周末爬山" });
+  // Elsewhere it is among those to choose from.
+  wechat.app = "slack";
+  s = new AppSession(desk, deps);
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, apps: ["slack"] });
+  wechat.candidates = async () => ({ items: [{ chat: room, scope: "group", name: "#launch", since: 0 }] });
+  await s.lookAtNames();
+  expect(chat(room)).toMatchObject({ name: "#launch" });
 });
 
 test("two accounts in WeChat: each chat says whose it is, and each account is covered by itself", async () => {
@@ -703,11 +728,13 @@ test("sessions go by their title and say what they do, for the window on this Ma
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(JSON.stringify(s.state())).not.toMatch(/八月对账|差三笔/);
   expect((s.state() as any).asks[0].from).toBe("ledger-a9");
+  expect(chat("oc_g")).toMatchObject({ sessionName: "ledger", session: "idle" }); // the phone gets the project
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   s.state();
   await s.lookAtDoings();
   const x = s.state() as any;
   expect(x.asks[0].from).toBe("八月对账");
+  expect(chat("oc_g")).toMatchObject({ sessionName: "八月对账" });
   expect(x.people.web.sessions.find((w: any) => w.id === "claude-a")).toMatchObject({ name: "八月对账", code: "ledger-a9", doing: "差三笔，等补单", since: expect.any(String), last: expect.any(String) });
 });
 
@@ -783,12 +810,10 @@ test("a direct chat in which a session waits for an answer is in the list with t
   // The one it was handed to counts, whoever wrote last.
   updateState(process.env, (x) => { x.watches.push(watch("om_0", "claude-d", now - 9_000, { sole: { at: now - 9_000 } }) as never); });
   expect(desk.status().coverage.separate.find((c) => c.chat === "oc_nora")).toMatchObject({ by: "claude-d" });
-  const left: string[][] = [];
-  desk.party = { members: () => [], transfer: () => false, leave: (c: string, owner: string) => { left.push([c, owner]); return true; } } as never;
-  const { ask: q } = await act("hold", { id: "oc_nora" });
-  expect(left).toEqual([]);
-  expect(await confirm(q!.question)).toMatchObject({ ok: {} });
-  expect(left).toEqual([["oc_nora", "claude-d"]]);
+  desk.exec = async () => "";
+  expect(await act("hold", { id: "oc_nora" })).toEqual({ id: 1, ok: {} });
+  expect(readState().watches).toEqual([]);
+  expect(chat("oc_nora")).toMatchObject({ state: "held" }); // stays in the list, to be switched on again
 });
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {
@@ -922,7 +947,7 @@ test("the directory finds who the user never wrote with, by department, and is n
     return { users: [{ open_id: "ou_wen", localized_name: "温以宁", department: "设计部" }, { open_id: "ou_wen2", localized_name: "温以宁", department: "财务部", p2p_chat_id: "oc_w" }, { open_id: "ou_me", localized_name: "温我" }, { open_id: "bad", localized_name: "温" }] };
   };
   const folk = async (query: string, app = "lark") => (await send({ id: 1, do: "folk", app, query })).ok;
-  expect(await folk("温")).toEqual({ in: "directory", items: [{ key: "ou_wen", name: "温以宁", app: "lark", team: "设计部" }, { key: "ou_wen2", name: "温以宁", app: "lark", team: "财务部" }] });
+  expect(await folk("温")).toEqual({ in: "directory", items: [{ key: "ou_wen", name: "温以宁", app: "lark", team: "设计部", never: true }, { key: "ou_wen2", name: "温以宁", app: "lark", team: "财务部" }] });
   await folk("温");
   expect(calls).toHaveLength(1);
   expect(await folk("温", "slack")).toEqual({ items: [], in: "" });
@@ -936,6 +961,10 @@ test("the directory finds who the user never wrote with, by department, and is n
   const set = (id: string) => act("leave-set", { text: JSON.stringify({ from, to, mark: true, rules: [{ scope: "all", people: [id] }] }) });
   expect((await set("ou_wen2")).ask!.detail).toContain("温以宁");
   expect(await set("ou_nobody")).toMatchObject({ error: "gone" });
+  // Something can be noted about them, and then they are on the page of people.
+  expect(await act("pp-set", { id: "ou_wen2", tag: "title", text: "会计" })).toMatchObject({ ok: { undo: expect.any(String) } });
+  expect((s.state() as any).people.people.map((p: { name: string }) => p.name)).toContain("温以宁");
+  expect((await act("pp-set", { id: "ou_nobody", tag: "title", text: "会计" })).error).toBeDefined();
 
   down = true;
   expect(await folk("顾")).toEqual({ items: [], in: "failed" });
@@ -960,4 +989,13 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   may = true;
   expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
+});
+
+test("what became of a plugin run is for the Mac, not for a phone", async () => {
+  desk.set("ask:0a1b2c3d", { id: "0a1b2c3d", owner: "claude-aaaa0001", text: "Start", at: 1, state: "yes", via: "tab", decided: deps.now(), run_for: { hash: "h", used: true } });
+  s = new AppSession(desk, { ...deps, outcomes: (ids) => ids.map((id) => ({ id, plugin: "crew", title: "Fix it", state: "accepted", at: "2026-01-01T00:00:00.000Z" })) });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect((s.state() as any).runs).toBeUndefined();
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect((s.state() as any).runs).toMatchObject([{ id: "0a1b2c3d", state: "accepted" }]);
 });

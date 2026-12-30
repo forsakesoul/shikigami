@@ -80,7 +80,7 @@ test("take back ends the answering in every app, and says so when one goes on", 
   wechat.applySelection = () => { throw Error("locked"); };
   expect(await desk.command("我来接手")).toMatchObject({ stillAnswering: [{ app: "wechat", why: "locked" }] });
   expect(noticeOf(desk, "still-on")).toMatchObject({ tier: "fault" });
-  await expect(desk.command("cover Karl")).rejects.toThrow();
+  await expect(desk.command("cover Owen")).rejects.toThrow();
   expect(asked).toEqual([]);
 });
 

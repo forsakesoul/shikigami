@@ -22,13 +22,16 @@ type Text struct {
 	Sessions2, SearchSessions, NoSessions, NoSessionsSub     string
 	Open, OpenAgain, GoTo, CloseSession, Pin, Unpin, Pinned  string
 	SessionsSub, ReadingSessions, DirGone                    string
-	ShowAll, ShowFewer, ShownAll                             string
-	Older, OlderProjects, HiddenSessions, MoreSessions       func(n int) string
-	In                                                       func(app string) string
-	Moved                                                    func(dir string) string
-	Elsewhere                                                func(app, tty string) string
-	CloseWhy                                                 func(why, chat string) string
-	Follows                                                  func(chat string) string
+	// The search failed: with what was found before still in the list, and without.
+	// SessionsOld: some transcripts cannot be read.
+	SessionsFailedOld, SessionsFailed, SessionsOld     string
+	ShowAll, ShowFewer, ShownAll                       string
+	Older, OlderProjects, HiddenSessions, MoreSessions func(n int) string
+	In                                                 func(app string) string
+	Moved                                              func(dir string) string
+	Elsewhere                                          func(app, tty string) string
+	CloseWhy                                           func(why, chat string) string
+	Follows                                            func(chat string) string
 
 	// Mails that sessions wait for.
 	Mail, MailWaits, MailSub, NoMail, NoMailSub, NoSubject             string
@@ -46,12 +49,14 @@ type Text struct {
 	Notify    Notify
 	Calm      Calm
 	WxNews    WeChatNews
+	Folder    Folder
 	Away      Away
 	Leaves    Leave
 	Seek      Seek
 	Calendars Calendars
 	Handover  Handover
 	Decide    Decide
+	Waits     Waits
 	Prons     Pron
 	Island    Island
 	Daily     Daily
@@ -69,6 +74,9 @@ type Text struct {
 	AI        AI
 	Voice     Voice
 	Stats     Stats
+	Problems  Problems
+	Heard     Heard
+	Permits   Permits
 
 	// Pages.
 	Home, Chats, People, Settings string
@@ -93,10 +101,12 @@ type Text struct {
 
 	// Waiting for the user.
 	ForYou, NothingWaits, NothingWaitsSub string
-	WantsTo                               func(who string) string
-	WantsToSend                           func(who, chat string) string
-	Refuse, AgreeDots, AskTomorrow        string
-	AsksAgain                             func(t time.Time) string
+	// Runs is what became of a plugin run, by its state.
+	Runs                           map[string]string
+	WantsTo                        func(who string) string
+	WantsToSend                    func(who, chat string) string
+	Refuse, AgreeDots, AskTomorrow string
+	AsksAgain                      func(t time.Time) string
 	// Sessions that stand at a question or a permission prompt, and those with a command left running.
 	WaitForYou, InBackground string
 	// Sessions put away until a message comes.
@@ -106,15 +116,14 @@ type Text struct {
 
 	// Chats.
 	CoverChat, SearchChats, Searching, NoMatch string
-	Yours, OnHold, PauseIt                     string
+	Yours, OnHold, KeepOut                     string
 	YoursUntil                                 func(t time.Time) string
-	OnHoldWaiting                              func(n int) string
 	Reasons                                    map[desk.Reason]string
 	Sessions                                   map[desk.Session]string
 	Kind                                       func(app desk.App, scope desk.Scope) string
 	OpenSession, Reopen                        string
 	OpenChat                                   map[desk.App]string
-	Resume, TurnOff, Leave, Cover              string
+	Resume, Leave, Cover                       string
 	Review                                     string
 	TrustPerson                                string
 	More                                       string

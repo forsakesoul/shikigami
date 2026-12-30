@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { background, careOf, setTag } from "../src/platforms/lark/know.ts";
+import { background, careOf, restingBeside, setTag } from "../src/platforms/lark/know.ts";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { cardLine, cardOf, setTrait, traitsIn } from "../src/platforms/lark/card.ts";
 import { alike, apart, circleOf, link, meeting, ownAccounts, persons, setApart, unlink } from "../src/platforms/lark/people.ts";
 import { People, peopleView, type Contact } from "../src/platforms/lark/people-view.ts";
@@ -132,6 +133,26 @@ test("the user can move an account, but nothing into work", () => {
   expect(circleOf(desk, dy.key)).toBe("life");
   expect(() => people.move(dy.key, "work")).toThrow();
   expect(() => people.move(GU, "life")).toThrow();
+});
+test("a social account goes with the person's other accounts, and makes nobody a fan", () => {
+  const dc = { app: "discord" as const, key: "discord:@gu", name: "gu" }, mum = { app: "wechat" as const, key: "wechat:wx_mum", name: "林秋" };
+  const circles = (name: string) => one(name).flatMap((p) => p.sides.map((s) => s.circle));
+  expect(circleOf(desk, dc.key)).toBe("life"); // of nobody known: no fan either
+  link(desk, lark, dc, "said", now);
+  link(desk, mum, { app: "weibo", key: "weibo:@lin", name: "lin" }, "said", now);
+  expect(circles("顾言").sort()).toEqual(["life", "work", "work"]); // the one on WeChat is not linked
+  expect(circles("林秋")).toEqual(["life", "life"]);
+  contacts.push({ key: "douyin:@fan", app: "douyin", name: "路过的人" });
+  expect(circles("路过的人")).toEqual(["fans"]);
+  // With accounts on both sides work goes first, and a colleague's leave stays out of private chats, also where the user moved the account.
+  link(desk, lark, { app: "wechat", key: "wechat:wx_gu", name: "顾言" }, "said", now);
+  expect(circleOf(desk, dc.key)).toBe("work");
+  unlink(desk, "wechat:wx_gu");
+  setLeave(desk, GU, "顾言", { from: "2026-12-28", to: "2026-12-30" }, "", now);
+  const told = () => restingBeside(desk, "wechat", { chat: "wx_mum", peer: "wx_mum" }, new Set(), "顾言在吗", now);
+  expect(told()).toBe("");
+  people.move(dc.key, "life");
+  expect(told()).toBe("");
 });
 test("tags of the user still count on the work side", () => {
   setTag(desk, GU, "顾言", "老板", true, now);

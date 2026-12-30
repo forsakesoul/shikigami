@@ -16,12 +16,15 @@ func named(format string) func(string) string {
 const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然先问你。"
 
 var zh = Text{
-	AI:     aiZh,
-	Voice:  voiceZh,
-	Stats:  statsZh,
-	Locale: "zh-Hans", AppName: "式神",
+	AI:       aiZh,
+	Voice:    voiceZh,
+	Stats:    statsZh,
+	Problems: problemsZh,
+	Permits:  permitsZh,
+	Locale:   "zh-Hans", AppName: "式神",
 	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "可替你答应", TrustIt: "信任对方托的事",
 	Sessions2: "会话", SearchSessions: "搜标题、目录或聊过的内容", NoSessions: "没有会话", NoSessionsSub: "在这台 Mac 上用过的 Claude Code 和 Codex 会话会列在这里",
+	SessionsFailedOld: "没读到，下面还是上次的结果", SessionsFailed: "没读到会话记录", SessionsOld: "有些会话记录现在读不了，列出来的可能不是最新的",
 	SessionsSub: "关掉的会话随时能从这里开回来，接着原来的对话。记录不会删。", ReadingSessions: "正在读这台 Mac 上的会话记录，先列出已经读到的", DirGone: "目录已经删掉，打不开",
 	GoTo: "跳过去", CloseSession: "关闭", Pin: "置顶", Unpin: "取消置顶", Pinned: "置顶",
 	ShowAll: "显示全部", ShowFewer: "收起", ShownAll: "现在列出的是全部会话，包括脚本跑的和几乎没内容的",
@@ -74,8 +77,9 @@ var zh = Text{
 	Leaves:    leaveZh,
 	Seek:      seekZh,
 	Calendars: calendarsZh,
-	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Prons: pronZh,
-	Calm: calmZh, WxNews: weChatZh, Island: islandZh,
+	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Prons: pronZh,
+	Heard: heardZh,
+	Calm:  calmZh, WxNews: weChatZh, Folder: folderZh, Island: islandZh,
 	Daily:  dailyZh,
 	Year:   yearZh,
 	Update: updateZh, Menu: menuZh,
@@ -137,6 +141,7 @@ var zh = Text{
 	DemoOpen: "演示数据，没有内容可以打开", CopyCommand: "复制恢复命令",
 
 	ForYou: "等你决定", NothingWaits: "没有事等你决定", NothingWaitsSub: "会话要发版、删数据这类事，会先来这里问你",
+	Runs:        map[string]string{"starting": "正在启动", "accepted": "已启动，等它交回结果", "completed": "做完了", "failed": "没做成", "unknown": "不确定有没有启动"},
 	WantsTo:     named("%s 想做一件事"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s 想在「%s」发消息", who, chat) },
 	Refuse:      "不同意", AgreeDots: "同意…", AskTomorrow: "明早再问我", WaitForYou: "等你回答的会话", InBackground: "后台还有命令在跑",
@@ -149,9 +154,8 @@ var zh = Text{
 
 	CoverChat: "去选对话", SearchChats: "搜索人或群", Searching: "正在找其他对话", NoMatch: "没有找到",
 
-	Yours: "你在处理", OnHold: "已暂停", PauseIt: "暂停",
-	YoursUntil:    func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("已暂停，有 %d 条没回", n) },
+	Yours: "你在处理", OnHold: "你关的，AI 进不来", KeepOut: "不让 AI 进来",
+	YoursUntil: func(t time.Time) string { return "你刚说过话，" + clock(t) + " 继续自动回" },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "{AI} 额度用完了，没有写", desk.ReasonModel: "{AI} 现在的模型用不了，没有写", desk.ReasonKey: "{AI} 缺 key，没有写。设置里写着缺哪个", desk.ReasonNet: "{AI} 连不上它的服务器，没有写。检查网络和代理", desk.ReasonSignIn: "{AI} 没有登录，没有写", desk.ReasonStart: "{AI} 打不开，没有写", desk.ReasonOld: "{AI} 版本太旧，不支持受限运行，请先升级",
 		desk.ReasonUnread: "有图片或文件，读不了", desk.ReasonChecks: "草稿没通过检查，没有发",
@@ -168,7 +172,7 @@ var zh = Text{
 	},
 	OpenSession: "打开会话", Reopen: "重新打开会话",
 	OpenChat: map[desk.App]string{desk.Lark: "打开飞书", desk.WeChat: "打开微信", desk.DingTalk: "打开钉钉", desk.Slack: "打开 Slack", desk.Telegram: "打开 Telegram", desk.WhatsApp: "打开 WhatsApp"},
-	Resume:   "恢复", TurnOff: "关闭接管", Leave: "不再跟进…", Cover: "接管",
+	Resume:   "恢复", Leave: "不再跟进…", Cover: "接管",
 
 	Review:      "先给我看",
 	TrustPerson: "信任这个人",
@@ -291,14 +295,14 @@ var zh = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」已交给另一个会话"),
 		desk.Open: named("已打开「%s」"), desk.Close: named("已关闭「%s」，随时能开回来"),
 		desk.Agree: fixed("已同意，会话会接着做"), desk.Refuse: fixed("已告诉会话不要做"), desk.NoticeTest: fixed(notifyZh.Tried), desk.MarkDone: fixed(dailyZh.Finished), desk.MarkOpen: fixed(dailyZh.NotFinished), desk.Reply: fixed(calmZh.Told), desk.Later: fixed("明早 9 点再问你"),
-		desk.Cover: named("已接管「%s」"), desk.Hold: named("已暂停「%s」"), desk.TurnOff: named("已关闭「%s」"), desk.Leave: named("不再跟进「%s」"),
-		desk.PickFor: fixed("已回给对方"), desk.SayFor: fixed("已回给对方"), desk.DropFor: fixed("收起了，没有回"),
+		desk.Cover: named("已接管「%s」"), desk.Hold: named("已关掉「%s」，AI 进不去"), desk.Admit: named("AI 又可以进「%s」了"), desk.Leave: named("不再跟进「%s」"),
+		desk.PickFor: fixed("已回给对方"), desk.SayFor: fixed("已回给对方"), desk.DropFor: fixed("收起了，没有回"), desk.NoAnswer: fixed("收起了，对方再说话会重新出来"),
 		desk.HandSend: fixed("交接单发出去了"), desk.HandMake: fixed("在重新写了"),
 		desk.SetAway: fixed("休假设好了"), desk.EndAbsence: fixed("记下了，已经回来了"), desk.EndAway: fixed("假期结束了"), desk.Unsettle: fixed("已改成不同意，会告诉会话"), desk.SeenAway: fixed("收起了"),
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"), desk.Belongs: fixed(memoryZh.Tied), desk.Differs: fixed(memoryZh.NotIt), desk.Split: fixed(memoryZh.Apart),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.Forget: fixed("已全部忘掉"), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

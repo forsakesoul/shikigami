@@ -24,7 +24,7 @@ shikigami plugin run <name> --title '<title>' --file <task file> [--cwd <directo
 
 In your own terminal you type `yes`. Otherwise the request comes to you [over on-call](oncall.md#decisions-that-sessions-need-from-you), and after your yes the session runs the very same command again. Only your own answer counts, not a delegate's and not a standing permission. To agree, react with 👍 in Lark, choose yes in the app, or answer with `shikigami oncall answer` in your own terminal; a written reply in any chat starts no plugin. Without Lark, the request can also go to your own chat: that only tells you, so decide in the app or the terminal. The yes holds once, for that plugin, title, task, directory and session. Without on-call, run the command in your own terminal.
 
-Repeating the command shows the existing run and starts nothing. To start once more, add `--again`; that needs a new yes. When it is unclear whether a plugin started (timeout, bad answer, bad exit, a crash), the run is `unknown` and is never started again by itself. `shikigami plugin runs [<id>]` shows runs and results.
+Repeating the command shows the existing run and starts nothing. To start once more, add `--again`; that needs a new yes. When it is unclear whether a plugin started (timeout, bad answer, bad exit, a crash), the run is `unknown` and is never started again by itself. `shikigami plugin runs [<id>]` shows runs and results. For a day after your yes, the Mac app also shows under **Waiting for you** what became of the run.
 
 ## Write one
 

@@ -18,12 +18,15 @@ func count(n int, one, more string) string {
 const stillAsksEn = " Production releases, deleting data, money, and access or secrets still need you."
 
 var en = Text{
-	AI:     aiEn,
-	Voice:  voiceEn,
-	Stats:  statsEn,
-	Locale: "en", Space: " ", AppName: "Shikigami",
+	AI:       aiEn,
+	Voice:    voiceEn,
+	Stats:    statsEn,
+	Problems: problemsEn,
+	Permits:  permitsEn,
+	Locale:   "en", Space: " ", AppName: "Shikigami",
 	AllTab: "All", Covered: "Added", NotCovered: "Other chats", SomeChats: "Single chats", Trusted: "May agree for you", TrustIt: "Trust what they ask for",
 	Sessions2: "Sessions", SearchSessions: "Search titles, folders and what was said", NoSessions: "No sessions", NoSessionsSub: "Claude Code and Codex sessions used on this Mac show up here",
+	SessionsFailedOld: "That did not work. Below is what was found before", SessionsFailed: "The sessions could not be read", SessionsOld: "Some sessions cannot be read right now. What is listed of them may be out of date",
 	SessionsSub: "Close a session whenever you like. It opens again from here, as the same conversation. Nothing is deleted.", ReadingSessions: "Reading the sessions on this Mac. These are the ones read so far", DirGone: "Its folder is gone, cannot open",
 	GoTo: "Go to", CloseSession: "Close", Pin: "Pin", Unpin: "Unpin", Pinned: "Pinned",
 	ShowAll: "Show all", ShowFewer: "Show fewer", ShownAll: "These are all sessions, with those run by scripts and nearly empty ones",
@@ -83,8 +86,9 @@ var en = Text{
 	Leaves:    leaveEn,
 	Seek:      seekEn,
 	Calendars: calendarsEn,
-	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Prons: pronEn,
-	Calm: calmEn, WxNews: weChatEn, Island: islandEn,
+	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Prons: pronEn,
+	Heard: heardEn,
+	Calm:  calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn, Menu: menuEn,
@@ -151,6 +155,7 @@ var en = Text{
 	DemoOpen: "Made-up data: there is nothing to open", CopyCommand: "Copy the command that resumes it",
 
 	ForYou: "Waiting for you", NothingWaits: "Nothing waits for you", NothingWaitsSub: "Sessions ask here before a release, deleting data and the like",
+	Runs:        map[string]string{"starting": "Starting", "accepted": "Started, no result yet", "completed": "Done", "failed": "Failed", "unknown": "Not clear whether it started"},
 	WantsTo:     named("%s wants to do something"),
 	WantsToSend: func(who, chat string) string { return fmt.Sprintf("%s wants to write in “%s”", who, chat) },
 	Refuse:      "Refuse", AgreeDots: "Agree…", AskTomorrow: "Ask me tomorrow morning", WaitForYou: "Sessions waiting for your answer", InBackground: "a command still runs",
@@ -163,9 +168,8 @@ var en = Text{
 
 	CoverChat: "Choose chats", SearchChats: "Search people and groups", Searching: "Looking for other chats", NoMatch: "Nothing found",
 
-	Yours: "back with you", OnHold: "paused", PauseIt: "Pause",
-	YoursUntil:    func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("paused, %d unanswered", n) },
+	Yours: "back with you", OnHold: "you switched it off, no AI gets in", KeepOut: "Keep AI out",
+	YoursUntil: func(t time.Time) string { return "you wrote there, goes on at " + clock(t) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "Your {AI} allowance is used up, nothing was written", desk.ReasonModel: "{AI} cannot use its current model, nothing was written", desk.ReasonKey: "{AI} has no key, nothing was written. The settings say which one is missing", desk.ReasonNet: "{AI} cannot reach its server, nothing was written. Check the network and the proxy", desk.ReasonSignIn: "{AI} is not signed in, nothing was written", desk.ReasonStart: "{AI} does not start, nothing was written", desk.ReasonOld: "{AI} is too old to run confined, upgrade it first",
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
@@ -182,7 +186,7 @@ var en = Text{
 	},
 	OpenSession: "Open the session", Reopen: "Reopen the session",
 	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack", desk.Telegram: "Open Telegram", desk.WhatsApp: "Open WhatsApp"},
-	Resume:   "Resume", TurnOff: "Turn off", Leave: "Stop following…", Cover: "Cover",
+	Resume:   "Resume", Leave: "Stop following…", Cover: "Cover",
 
 	Review:      "Show me first",
 	TrustPerson: "Trust this person",
@@ -305,14 +309,14 @@ var en = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("“%s” was handed to another session"),
 		desk.Open: named("Opened “%s”"), desk.Close: named("Closed “%s”. It opens again at any time"),
 		desk.Agree: fixed("Agreed. The session goes on"), desk.Refuse: fixed("The session was told not to"), desk.NoticeTest: fixed(notifyEn.Tried), desk.MarkDone: fixed(dailyEn.Finished), desk.MarkOpen: fixed(dailyEn.NotFinished), desk.Reply: fixed(calmEn.Told), desk.Later: fixed("You are asked again at 9:00"),
-		desk.Cover: named("Covering “%s”"), desk.Hold: named("Paused “%s”"), desk.TurnOff: named("Turned off “%s”"), desk.Leave: named("No longer following “%s”"),
-		desk.PickFor: fixed("Sent to them"), desk.SayFor: fixed("Sent to them"), desk.DropFor: fixed("Put away, nothing was sent"),
+		desk.Cover: named("Covering “%s”"), desk.Hold: named("“%s” is off, no AI gets in"), desk.Admit: named("AI may go into “%s” again"), desk.Leave: named("No longer following “%s”"),
+		desk.PickFor: fixed("Sent to them"), desk.SayFor: fixed("Sent to them"), desk.DropFor: fixed("Put away, nothing was sent"), desk.NoAnswer: fixed("Put away until they write again"),
 		desk.HandSend: fixed("The handover note is sent"), desk.HandMake: fixed("It is being written again"),
 		desk.SetAway: fixed("Your leave is set"), desk.EndAbsence: fixed("Noted, they are back"), desk.EndAway: fixed("Your leave is over"), desk.Unsettle: fixed("Changed to no. The session is told"), desk.SeenAway: fixed("Put away"),
 		desk.Appoint: fixed("Set"), desk.Unappoint: fixed("Ended"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.ToolFix: fixed("Look at the window that just opened, it takes you through it"), desk.MailStart: fixed("Looking for new mail"),
 		desk.BrowserConnect: fixed("Look at the Chrome window that just opened, then refresh"), desk.AccountOff: named("“%s” is no longer covered"), desk.AccountRemove: named("Removed “%s”"),
-		desk.Reopen: named("Reopened the session of “%s”"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"), desk.Belongs: fixed(memoryEn.Tied), desk.Differs: fixed(memoryEn.NotIt), desk.Split: fixed(memoryEn.Apart),
+		desk.Reopen: named("Reopened the session of “%s”"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
 	},
 
 	OpenApp: "Open Shikigami", Quit: "Quit", MenuDuty: "On call", MenuView: "View", MenuScenes: "Demo",

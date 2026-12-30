@@ -29,7 +29,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	n, tags := cast[lang], words.For(lang).PresetTags
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	s := desk.Snapshot{
-		Version: "0.27.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
+		Version: "0.28.0", Started: ago(3*24*60 + 75), Checked: now.Add(-12 * time.Second), Healthy: 0.992, WeChatReady: true,
 	}
 	s.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "ready"}, {App: desk.WeChat, Connected: scene != Empty, State: "ready"}, {App: desk.DingTalk, State: "missing"}, {App: desk.Slack, State: "missing"}, {App: desk.Telegram, State: "missing"}, {App: desk.WhatsApp, State: "missing"}}
 	if scene == Empty {
@@ -42,11 +42,12 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
-	s.Marks = &desk.Marks{}
+	s.Marks, s.Waiting = &desk.Marks{}, []desk.Wait{}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
 		return s
 	}
+	s.Waiting = waitings(scene, now, lang)
 	s.Asks = []desk.Ask{
 		{ID: "a1", From: n["s2"], At: ago(6), CanOpen: true, CanLater: true,
 			Text: n["a1"]},
@@ -57,6 +58,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "a4", From: n["s1"], At: ago(140), CanOpen: true, Calm: true, Text: n["a4"]},
 		{ID: "a5", From: n["s3"], At: ago(260), CanOpen: true, Calm: true, Text: n["a5"]},
 	}
+	s.Runs = []desk.PluginRun{
+		{ID: "7c1d20aa", Plugin: "crew", Title: n["run1"], State: "accepted", At: ago(12)},
+		{ID: "5e0b93f1", Plugin: "crew", Title: n["run2"], State: "completed", At: ago(95)},
+	}
 	s.Blocked = []desk.Halted{{ID: "s3", Name: n["s3"], Text: n["bdt"], At: ago(12)}}
 	s.Board = []desk.Pending{
 		{ID: "0b1e", What: n["bd1"], Session: "s1", From: n["s1"], Waits: n["c1"], Since: ago(26 * 60), Next: n["bdn"]},
@@ -65,13 +70,13 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	}
 	s.Chats = []desk.Chat{
 		{ID: "c1", Name: n["c1"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Trusted: true, Last: ago(2), Who: "p1"},
-		{ID: "c2", Name: n["c2"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Working, Review: true, Last: ago(4)},
-		{ID: "c3", Name: n["c3"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Idle, Last: ago(17)},
+		{ID: "c2", Name: n["c2"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Working, SessionName: n["s1"], Review: true, Last: ago(4)},
+		{ID: "c3", Name: n["c3"], App: desk.Lark, Scope: desk.Group, State: desk.Covered, Followed: true, Session: desk.Idle, SessionName: n["s2"], Last: ago(17)},
 		{ID: "c4", Name: n["c4"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(41), Who: "p2"},
 		{ID: "c5", Name: n["c5"], App: desk.Lark, Scope: desk.Person, State: desk.Covered, Session: desk.Idle, Last: ago(66), Who: "p3"},
 		{ID: "c6", Name: n["c6"], App: desk.WeChat, Scope: desk.Person, State: desk.Covered, Last: ago(88), Who: "wechat:p6"},
 		{ID: "c7", Name: n["c7"], App: desk.Lark, Scope: desk.Group, State: desk.Stuck, Reason: desk.ReasonUnread, Session: desk.Idle, Last: ago(35)},
-		{ID: "c8", Name: n["c8"], App: desk.Lark, Scope: desk.Group, State: desk.Stuck, Reason: desk.ReasonOffline, Followed: true, Session: desk.Closed, Last: ago(54)},
+		{ID: "c8", Name: n["c8"], App: desk.Lark, Scope: desk.Group, State: desk.Stuck, Reason: desk.ReasonOffline, Followed: true, Session: desk.Closed, SessionName: n["s4"], Last: ago(54)},
 		{ID: "c9", Name: n["c9"], App: desk.Lark, Scope: desk.Person, State: desk.Yours, Session: desk.Idle, Last: ago(2), Until: now.Add(3 * time.Minute), Who: "p4"},
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
@@ -124,7 +129,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		withoutLark(&s)
 		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
 		s.Apps[0].State = "missing"
-		s.Chats, s.Contacts, s.Asks, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, true, false
+		s.Chats, s.Contacts, s.Asks, s.Runs, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
 }
@@ -148,6 +153,7 @@ func withoutLark(s *desk.Snapshot) {
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
 		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1
 	})
+	n.Heard = slices.DeleteFunc(slices.Clone(n.Heard), func(h desk.Heard) bool { return h.Circle != desk.Life })
 	s.Net = &n
 }
 

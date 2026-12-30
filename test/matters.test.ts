@@ -1,9 +1,9 @@
 // Matters and what belongs to them. Every name, id and text here is invented.
 import { expect, test } from "bun:test";
+import type { Matter, Report } from "../src/daily.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Matter, Report } from "../src/daily.ts";
-import { Matters, pieces, type Folk, type Item, type Page, type Sources } from "../src/matters.ts";
+import { Matters, pieces, type Agreed, type Folk, type Page, type Sources } from "../src/matters.ts";
 import cases from "./matters-cases.json";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -12,10 +12,10 @@ const T = new Date(2026, 11, 26, 12).getTime(), DAY = 86_400_000;
 const matter = (id: string, title: string, outcome: string, more: Partial<Matter> = {}): Matter => ({ id, title, outcome, state: "done", who: "", name: "", group: false, others: [], app: "", chat: "", where: "", from: T, to: T + 3_600_000, sent: 0, session: "", sessionName: "", life: false, ...more });
 const report = (day: string, ...matters: Matter[]): Report => ({ day, made: T, headline: "", matters, decided: [], open: [], tries: 1 });
 const GU: Folk = { key: "ou_gu", keys: ["ou_gu", "wechat:wx_gu"], name: "顾言", names: ["老顾"], about: "支付渠道" };
-function setup(reports: Report[], people: Folk[] = [], notes: Page[] = [], talk: Record<string, string> = {}, items: Item[] = []) {
-  const at = { reports, people, notes, talk, items };
+function setup(reports: Report[], people: Folk[] = [], notes: Page[] = [], talk: Record<string, string> = {}, dates: Agreed[] = []) {
+  const at = { reports, people, notes, talk, dates };
   const sources: Sources = {
-    reports: () => at.reports, people: () => at.people, notes: () => at.notes, items: () => at.items,
+    reports: () => at.reports, people: () => at.people, notes: () => at.notes, dates: () => at.dates,
     sessions: () => Object.keys(at.talk).map((a) => ({ id: a, address: a, title: a, dir: "/x", last: T })),
     said: (q) => new Map(Object.entries(at.talk).map(([a, body]) => { const has = new Set(pieces(body)); return [a, q.filter((p) => has.has(p)).length]; })),
     mentions: (a, text) => (at.talk[a] ?? "").includes(text),
@@ -101,62 +101,26 @@ test("a matter that got a new name is found by the old one and the new one", () 
   for (const q of ["渠道对接怎么样了", "退款超时最后怎么定的"]) expect(m.search(q)[0]).toMatchObject({ kind: "matter", ref: "a1", title: "渠道对接" });
 });
 
-const item = (kind: "date" | "todo", ref: string, title: string, more: Partial<Item> = {}): Item => ({ kind, ref, title, line: "2026-12-30 · 支付联调群", app: "lark", chat: "lark:oc_pay", at: T + DAY, circle: "work", ...more });
-test("a date agreed in the same chat about the same belongs to it; the same words elsewhere are only a suggestion", () => {
-  const { m, at, again } = setup(refund(), [GU], [], {}, [item("date", "p1", "退款超时上线"), item("date", "p2", "吃饭"), item("todo", "t1", "确认退款超时文档", { chat: "", app: "mail" }), item("todo", "t2", "退款超时的私事", { chat: "", app: "wechat", circle: "life" })]);
-  expect(m.links("a1").filter((l) => l.kind === "date" || l.kind === "todo").map((l) => l.ref + " " + l.why)).toEqual(["p1 agreed"]);
-  expect(m.maybe("a1").map((x) => x.kind + " " + x.ref + " " + x.why)).toEqual(["todo t1 words"]);
-  expect(m.settle("a1", "todo", "t1", true)).toBeTrue();
-  expect(m.links("a1").find((l) => l.ref === "t1")).toMatchObject({ kind: "todo", why: "said" });
-  // What the user took away is not linked again, and not suggested.
-  expect(m.unlink("a1", "date", "p1")).toBeTrue();
-  at.items = at.items.map((x) => (x.ref === "p1" ? { ...x, title: "退款超时正式上线" } : x));
-  at.reports = [...at.reports, report("2026-12-29", matter("c3", "退款超时", "上线了", { first: "a1", to: T + 3 * DAY }))];
-  again();
-  expect([m.links("a1").map((l) => l.ref).includes("p1"), m.links("a1").map((l) => l.ref).includes("t1"), m.maybe("a1")]).toEqual([false, true, []]);
+const date = (id: string, title: string, more: Partial<Agreed> = {}): Agreed => ({ id, title, line: "2026-12-30 · 支付联调群", app: "lark", chat: "lark:oc_pay", at: T + DAY, ...more });
+test("a date belongs to a matter when it was agreed in the same chat and is about the same", () => {
+  const { m, at, again } = setup(refund(), [GU], [], {}, [date("p1", "退款超时上线"), date("p2", "吃饭"), date("p3", "退款超时上线", { chat: "lark:oc_other" }), date("p4", "退款超时上线", { at: T - 60 * DAY })]);
+  const linked = () => m.links("a1").filter((l) => l.kind === "date").map((l) => l.ref + " " + l.why);
+  expect(linked()).toEqual(["p1 agreed"]);
   expect(m.search("吃饭")).toMatchObject([{ kind: "date", ref: "p2", line: "2026-12-30 · 支付联调群" }]);
-  at.items = [];
+  // Put off, it is still one; cut, it does not come back; called off, it is not found.
+  at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-08" }));
   again();
-  expect([m.search("吃饭"), m.links("a1").some((l) => l.kind === "todo")]).toEqual([[], false]);
-});
-const two = () => [...refund(), report("2026-12-27",
-  matter("x1", "渠道对账 #4412", "差三笔", { state: "open", who: "ou_gu", name: "顾言", app: "lark", chat: "oc_ledger", where: "对账群" }),
-  matter("x2", "账单核对", "#4412 里补上了", { who: "ou_gu", name: "顾言" }), matter("x3", "搬办公室", "一月搬", { who: "ou_gu", name: "顾言" }), matter("x4", "渠道对账 #4412", "家里的", { life: true, who: "ou_gu", name: "顾言" }))];
-test("two that name the same number may be one; private life and what only shares a person are not suggested", () => {
-  const { m } = setup(two(), [GU]);
-  expect(m.maybe("x1").map((x) => x.ref + " " + x.why)).toEqual(["x2 number"]);
-  expect(m.settle("x2", "matter", "x1", false)).toBeTrue();
-  expect([m.maybe("x1"), m.maybe("x2")]).toEqual([[], []]);
-  expect([m.merge("x1", "x4"), m.merge("x1", "x1"), m.merge("x1", "nothing")]).toEqual([false, false, false]);
-});
-test("merged matters stay one when the reports change, can be taken apart as they were, and are forgotten together", () => {
-  const { m, at, again } = setup(two(), [GU]);
-  m.rename("x2", "核对账单"); m.unlink("x2", "person", "ou_gu");
-  expect(m.merge("x1", "x2")).toBeTrue();
-  expect([m.get("x2"), m.get("x1")!.title, m.parts("x1")]).toEqual([undefined, "渠道对账 #4412", [{ id: "x2", title: "核对账单" }]]);
-  // Both of the same day are there.
-  expect(m.steps("x1").map((s) => s.text).sort()).toEqual(["#4412 里补上了", "差三笔"]);
-  at.reports = [...at.reports, report("2026-12-29", matter("x5", "账单核对", "核完了", { first: "x2", to: T + 3 * DAY }))];
+  expect(linked()).toEqual(["p1 agreed"]);
+  m.unlink("a1", "date", "p1");
+  at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-09" }));
   again();
-  expect(m.get("x1")).toMatchObject({ outcome: "核完了", state: "done" });
-  expect(m.search("账单核对")[0]).toMatchObject({ ref: "x1" });
-  expect([m.split("x1", "x2"), m.split("x1", "x2")]).toEqual([true, false]);
-  expect([m.get("x1")!.outcome, m.get("x2")!.title, m.get("x2")!.outcome, m.links("x2").length, m.maybe("x1")]).toEqual(["差三笔", "核对账单", "核完了", 0, []]);
-  m.merge("x1", "x2");
-  expect(m.forget("x1")).toBeTrue();
-  at.reports = at.reports.map((r) => ({ ...r, made: r.made + 1, matters: r.matters.map((x) => ({ ...x, outcome: x.outcome + "。" })) }));
+  expect(linked()).toEqual([]);
+  at.dates = [];
   again();
-  expect(m.list().map((t) => t.id).sort()).toEqual(["a1", "x3", "x4"]);
-});
-test("a group is found by its name, with what was talked about in it; a chat with one person is found by the person", () => {
-  const { m } = setup([...refund(), report("2026-12-27", matter("y1", "请假", "批了", { who: "wechat:wx_gu", name: "老顾", app: "wechat", chat: "wx_gu", where: "老顾" }))], [GU]);
-  expect(m.search("支付联调群")[0]).toMatchObject({ kind: "chat", ref: "lark:oc_pay", title: "支付联调群", line: "退款超时" });
-  expect(m.search("老顾").some((h) => h.kind === "chat")).toBeFalse();
-  expect(m.list("lark:oc_pay").map((t) => t.id)).toEqual(["a1"]);
+  expect(m.search("吃饭")).toEqual([]);
 });
 test("nothing of a forgotten matter is left in the files", () => {
-  const path = join(tempDir("matters-"), "m.sqlite"), at = { reports: [report("2026-12-26", matter("a1", "zebrafish migration", "quokka settled"))] };
-  const m = new Matters(path, { reports: () => at.reports, people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
+  const path = join(tempDir("matters-"), "m.sqlite"), m = new Matters(path, { reports: () => [report("2026-12-26", matter("a1", "zebrafish migration", "quokka settled"))], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
   m.sync(T);
   const all = () => ["", "-wal"].map((x) => (existsSync(path + x) ? readFileSync(path + x).toString("latin1") : "")).join("");
   expect(all()).toContain("quokka");

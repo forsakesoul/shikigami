@@ -503,22 +503,22 @@ function sessions() {
   desk.exec = async (...c) => { if (c[0] === "ocs") sent.push(c.at(-1)!); return JSON.stringify({ v: 1, wake: "delivered", exit: 0 }); };
   const rex = async (...c: string[]) => { if (c[1] === "run") { opened.push(c.slice(c.indexOf("--") + 1)); return JSON.stringify({ window_id: "w", block_ids: ["b" + opened.length] }); } return c[2] === "inspect" ? null : ""; };
   return { desk, sent, opened, /** Which agent is installed here does not matter: the session gets an id either way, as one that can be woken has. */
-    open: async () => { const block = await sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), kept = desk.get<{ id?: string }>("session:oc_lin"); if (kept && !kept.id) desk.set("session:oc_lin", { ...kept, id: "00000000-0000-4000-8000-000000000001" }); return block; }, wake: (...more: [why?: "open" | "look" | "paused" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
+    open: async () => { const block = await sessionFor(desk, "oc_lin", "Lin", rex as never, true, () => "there"), kept = desk.get<{ id?: string }>("session:oc_lin"); if (kept && !kept.id) desk.set("session:oc_lin", { ...kept, id: "00000000-0000-4000-8000-000000000001" }); return block; }, wake: (...more: [why?: "open" | "look" | "group", lines?: { from: string; text: string }[], name?: string]) => wakeSession(desk, "oc_lin", more[2] ?? "Lin", more[0], more[1]) };
 }
 test("an opened session and every kind of wake of it say to ask", async () => {
   const t = sessions();
   try {
     await t.open();
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
-    expect(t.sent).toHaveLength(4);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why);
+    expect(t.sent).toHaveLength(3);
     expect(t.opened[0]!.at(-1)! + t.sent.join("")).not.toContain("voice show");
     const lines = Array.from({ length: 40 }, (_, i) => ({ from: "测".repeat(20), text: "测".repeat(100) + i })), name = "群".repeat(60);
     const plain = t.sent.length;
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why, lines, name);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why, lines, name);
     chooseVoice(env, skill(".claude", "a", "A."));
-    for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why, lines, name);
-    const before = t.sent.slice(plain, plain + 4), after = t.sent.slice(plain + 4);
-    expect([before.length, after.length]).toEqual([4, 4]);
+    for (const why of ["open", "look", "group"] as const) await t.wake(why, lines, name);
+    const before = t.sent.slice(plain, plain + 3), after = t.sent.slice(plain + 3);
+    expect([before.length, after.length]).toEqual([3, 3]);
     for (const [i, text] of after.entries()) {
       expect(text).toContain("voice show");
       expect(text).not.toContain("SKILL.md");
@@ -551,8 +551,8 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     for (const gone of [() => dropVoice(env), () => { const path = skill(".claude", "b", "B."); chooseVoice(env, path); unlinkSync(path); }]) {
       gone();
       const from = t.sent.length;
-      for (const why of ["open", "look", "paused", "group"] as const) await t.wake(why);
-      expect(t.sent.slice(from)).toHaveLength(4);
+      for (const why of ["open", "look", "group"] as const) await t.wake(why);
+      expect(t.sent.slice(from)).toHaveLength(3);
       for (const text of t.sent.slice(from)) expect(text).toContain("voice show");
       await t.open();
       expect(t.opened.at(-1)!.at(-1)).toContain("voice show");

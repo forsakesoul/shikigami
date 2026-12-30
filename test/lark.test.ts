@@ -131,7 +131,7 @@ test("poll: a wake without an answer in time is not counted as arrived, not rese
   const { env, fake, woken, deps } = setup(["timeout"]);
   registerWatch({ id: ORIGIN, chat: CHAT, as: "user", owner: OWNER, ttlMs: 3_600_000, chatWide: false, position: 10, once: true }, env, 1_000_000);
   fake.chat = [msg("om_reply0001", 11, { reply_to: ORIGIN })];
-  expect(await pollOnce(deps)).toMatchObject({ delivered: 0, failed: 0, unclear: 1 });
+  expect(await pollOnce(deps)).toMatchObject({ delivered: 0, failed: 0 });
   expect(readState(env).unclear).toMatchObject({ om_reply0001: { owner: OWNER, by: "om_reply0001", watch: ORIGIN } });
   expect(readState(env).watches).toHaveLength(1);
   // Another round, and what a poller does when it starts.
@@ -432,6 +432,7 @@ test("brief is available before delivery, not sent as a reply, and uses only thi
   const {env,fake,woken,deps} = setup();
   const file = join(env.OCS_HOME,"brief");
   writeFileSync(file, "#!/bin/sh\n[ \"$1 $2 $3\" = 'brief --conversation -' ] || exit 1\ncat > \"$0.input\"\necho '先看是否需要回复'\n",{mode:0o700});
+  Bun.spawnSync([file]); // macOS looks a new program over before its first run, which can take longer than a wake waits for the brief
   deps.env = {...env, OCS_STOP_SLOP:file};
   registerWatch({id:ORIGIN,chat:CHAT,as:"user",owner:OWNER,ttlMs:3600000,chatWide:true},env,1000000);
   fake.mode = "p2p";

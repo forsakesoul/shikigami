@@ -14,9 +14,9 @@ import { autoCleanupTempDirs, tempDir } from "../tmp";
 import { chooseVoice, dropVoice } from "../../src/voice.ts";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 const said = (n: number, content: string, over: object = {}) => ({ message_id: "om_msg" + n, chat_id: CHAT, content, message_position: String(n), msg_type: "text",
-  sender: { id: KARL, name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+  sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const local = (t: number) => { const d = new Date(t), two = (n: number) => String(n).padStart(2, "0");
   return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
@@ -67,12 +67,12 @@ test("#42: no wake for what was already answered or reacted to; the lookup only 
   await g.round();
   expect(g.woken).toHaveLength(1);
   expect(g.asked).toEqual([]);
-  g.reactions.push(KARL);
+  g.reactions.push(OWEN);
   const old = { ...toMe, create_time: local(g.at() - 10 * 60_000) };
   g.chat.push(said(4, "@leo old", old));
   await g.round();
   expect(g.asked).toEqual(["om_msg4"]);
-  expect(g.woken).toHaveLength(2); // only karl reacted
+  expect(g.woken).toHaveLength(2); // only owen reacted
   g.reactions.push(ME);
   g.chat.push(said(5, "@leo old too", old), said(6, "@leo and this", toMe));
   await g.round();
@@ -183,11 +183,11 @@ test("#46, #47: a long message needs --long, a marked group marks it, and the sh
   expect(r.out).toContain("5 of the last 13 messages");
   const rules = (await s.cmd(["rules", CHAT])).out;
   expect(rules).toContain("[sent by AI]");
-  expect(rules).not.toContain("no AI marker");
+  expect(rules).not.toContain("no AI mark:");
   joinParty({ chat: CHAT, owner: "claude-bbbb0002", cursor: 0, tenant: null, takeover: true }, s.env);
   expect(isMarked({ chat: CHAT }, s.env)).toBeTrue();
   await s.cmd(["label", CHAT, "off"]);
-  expect((await s.cmd(["rules", CHAT])).out).toContain("no AI marker");
+  expect((await s.cmd(["rules", CHAT])).out).toContain("no AI mark:");
 });
 
 test("the same “on it” twice in a short time is refused; another wording, facts and older ones pass", () => {

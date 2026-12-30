@@ -324,12 +324,8 @@ func (m *Model) openHit(h desk.Hit) {
 		m.Do(desk.Action{Do: desk.Open, ID: h.Ref, Name: h.Title})
 	case "note":
 		m.copy(h.Ref)
-	case "chat":
-		m.With(h.Ref, h.Title)
 	case "date":
 		m.Go(pageDates)
-	case "todo":
-		m.Go(pageTodos)
 	}
 }
 
@@ -401,8 +397,7 @@ func (m *Model) thing(id string) {
 					})
 				})
 			})
-			m.maybes(id)
-			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"todo", t.Todos}, {"session", t.Sessions}, {"note", t.Notes}} {
+			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}} {
 				list := func() (out []desk.Tie) {
 					for _, l := range now().Links {
 						if l.Kind == part.kind {
@@ -420,48 +415,6 @@ func (m *Model) thing(id string) {
 					})
 				})
 			}
-			ui.Show(func() bool { return len(now().Parts) > 0 }, func() {
-				section(t.Merged, func() {
-					ui.For(func() []desk.Someone { return now().Parts }, func(p desk.Someone) string { return p.ID + p.Name }, func(p desk.Someone) {
-						between(func() bool { l := now().Parts; return len(l) == 0 || l[0].ID == p.ID })
-						ui.Row().Style(row).Children(func() {
-							ui.Text(p.Name).Style(strong, oneLine, s.Grow(1), s.MinWidth(0))
-							button(t.Split, nil, plain, func() {
-								m.Do(desk.Action{Do: desk.Split, ID: id, Text: p.ID, Name: p.Name})
-							}).Label(t.Split + " " + p.Name).Disabled(m.locked)
-						})
-					})
-				})
-			})
-		})
-	})
-}
-
-// maybes are what may belong to it. Nothing is linked until the user says so.
-func (m *Model) maybes(id string) {
-	t := m.T.Memory
-	list := func() []desk.Guess { return m.memo.Get().One.Maybe }
-	ui.Show(func() bool { return len(list()) > 0 }, func() {
-		section(t.Maybe, func() {
-			ui.For(list, func(g desk.Guess) string { return fmt.Sprint(g) }, func(g desk.Guess) {
-				between(func() bool { l := list(); return len(l) == 0 || l[0].Kind+l[0].Ref == g.Kind+g.Ref })
-				yes := t.Yes
-				if g.Kind == "matter" {
-					yes = t.Same
-				}
-				ui.Row().Style(row).Children(func() {
-					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-						ui.Text(g.Title).Style(strong, oneLine)
-						ui.Text(dotted(t.Hint[g.Why], g.Line)).Style(small, oneLine)
-					})
-					pill(t.Kind[g.Kind], toneQuiet)
-					say := func(v desk.Verb) func() {
-						return func() { m.Do(desk.Action{Do: v, ID: id, Tag: g.Kind, Text: g.Ref, Name: g.Title}) }
-					}
-					button(yes, nil, plain, say(desk.Belongs)).Label(yes + " " + g.Title).Disabled(m.locked)
-					button(t.No, nil, bare, say(desk.Differs)).Label(t.No + " " + g.Title).Disabled(m.locked)
-				})
-			})
 		})
 	})
 }
@@ -479,8 +432,6 @@ func (m *Model) tie(matter string, l desk.Tie) {
 			glyph(icons.BookOpen, toneQuiet, 30)
 		case "date":
 			glyph(icons.CalendarDays, toneQuiet, 30)
-		case "todo":
-			glyph(icons.ClipboardList, toneQuiet, 30)
 		default:
 			glyph(icons.MessagesSquare, toneQuiet, 30)
 		}
@@ -492,11 +443,8 @@ func (m *Model) tie(matter string, l desk.Tie) {
 			}
 			ui.Text(about).Style(small, oneLine)
 		})
-		if l.ID != "" && l.Kind != "note" {
+		if l.ID != "" && (l.Kind == "person" || l.Kind == "session" || l.Kind == "date") {
 			label := m.T.Open
-			if l.Kind == "chat" { // it opens what there is with it, not the chat
-				label = t.All
-			}
 			button(label, nil, plain, func() { m.openHit(desk.Hit{Kind: l.Kind, Ref: l.ID, Title: name}) }).Label(label + " " + name)
 		}
 		iconButton(icons.X, t.Cut+" "+name, func() {

@@ -98,12 +98,18 @@ func (m *Model) Phone(r Remote) {
 						}
 						// What it looked at last is there without the Mac.
 						ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-							ui.DynamicOn(func() bool { return m.page.Get() == pageDaily }, func(daily bool) {
-								if daily {
+							ui.DynamicOn(m.page.Get, func(page string) {
+								if page == pageDaily {
 									m.daily()
-								} else {
-									m.unreached(why)
+									return
 								}
+								if page == pageChats && m.KeptWaits != nil && !m.Demo {
+									if list, at := m.KeptWaits.Load(); !at.IsZero() {
+										m.keptWaits(list, at)
+										return
+									}
+								}
+								m.unreached(why)
 							})
 						})
 						m.bar(tab)
@@ -197,6 +203,9 @@ func (m *Model) unpair() {
 	}
 	if m.Kept != nil {
 		m.Kept.Clear()
+	}
+	if m.KeptWaits != nil {
+		m.KeptWaits.Clear()
 	}
 	m.day.Set(dayView{})
 	m.Go(pageHome)

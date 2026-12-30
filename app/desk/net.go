@@ -29,6 +29,10 @@ type Net struct {
 	// Gone is who left the company, by the key of the account, and the day that
 	// was found out: not the day they left.
 	Gone map[string]string
+	// Heard are those the user only hears about; HeardOff: nobody of that kind
+	// is noted any more.
+	Heard    []Heard
+	HeardOff bool
 }
 
 // Org is what follows from the little that is known of who reports to whom.
@@ -113,7 +117,14 @@ type Known struct {
 	Left string
 	// Loose is what they had in hand and nobody has now.
 	Loose *Loose
+	// Rooms are the groups beside Lark in which they talk with the user. Drop:
+	// they are known only from there, and can be left out.
+	Rooms []Room
+	Drop  bool
 }
+
+// Room is a group that was handed over.
+type Room struct{ Chat, Name string }
 
 // Loose are duties without anybody, and who may have them.
 type Loose struct{ IDs, To []string }
@@ -183,6 +194,7 @@ const (
 	NotePart   Verb = "pp-part"
 	NoteUnlink Verb = "pp-unlink"
 	NoteMove   Verb = "pp-move"
+	NoteDrop   Verb = "pp-drop"
 	NoteUndo   Verb = "pp-undo"
 	NoteSay    Verb = "pp-say"
 	// HandOver gives a chat to another session, the Person. It is asked first.

@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 
@@ -77,11 +76,6 @@ func TestCalmShots(t *testing.T) {
 		b.settle()
 		b.m.answer("a4").Set(map[string]string{"zh-Hans": "蓝色那张", "es": "La azul"}[x.lang])
 		b.settle()
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 }
