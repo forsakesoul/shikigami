@@ -49,6 +49,7 @@ type Text struct {
 	Notify    Notify
 	Calm      Calm
 	WxNews    WeChatNews
+	Folder    Folder
 	Away      Away
 	Leaves    Leave
 	Seek      Seek
@@ -75,6 +76,7 @@ type Text struct {
 	Stats     Stats
 	Problems  Problems
 	Heard     Heard
+	Permits   Permits
 
 	// Pages.
 	Home, Chats, People, Settings string

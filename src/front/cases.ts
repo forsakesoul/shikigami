@@ -101,7 +101,7 @@ export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { c
 /** Whether this one may be opened without a click. */
 export function opensItself(d: FrontDesk, s: State, c: Case): boolean {
   const today = s.cases.filter((x) => x.auto && d.now() - (x.opened ?? 0) < DAY);
-  return s.direct === true && !s.paused && !d.halted() && c.state === "draft" && c.looked === true && s.repo === c.repo && s.groups.some((g) => g.id === c.group && g.on) && !delicate(c.title + "\n" + c.text) && today.length < A_DAY && today.filter((x) => x.who === c.who).length < EACH;
+  return s.direct === true && !d.halted() && c.state === "draft" && c.looked === true && s.repo === c.repo && s.groups.some((g) => g.id === c.group && g.on) && !delicate(c.title + "\n" + c.text) && today.length < A_DAY && today.filter((x) => x.who === c.who).length < EACH;
 }
 /** Opens the issue, or adds to the one that is there. The first line of what the user wrote is the title. */
 export async function publish(d: FrontDesk, h: Hub, id: string, words?: string): Promise<"gone" | "failed" | undefined> {
@@ -125,7 +125,7 @@ export const issueUrl = (c: Case): string => (c.number ? "https://github.com/" +
 export async function caseRound(d: FrontDesk, h: Hub, library: Library, tellSession: (session: string, text: string) => Promise<boolean>, signal: AbortSignal, ready: (id: string) => Promise<void>): Promise<void> {
   const now = d.now(), s = d.state();
   if (s.cases.some((c) => c.state === "draft") && now - (s.gh?.at ?? 0) > GH_MS) { const ok = await h.ready().catch(() => false); d.change((x) => { x.gh = { at: now, ok }; }); }
-  if (s.paused || d.halted()) return;
+  if (d.halted()) return;
   if (d.state().gh?.ok) for (const c of s.cases) if (opensItself(d, d.state(), c)) await publish(d, h, c.id);
   for (const c of d.state().cases) {
     if (c.state !== "open" || c.asked || (c.tries ?? 0) >= 3 || !s.fixer) continue;

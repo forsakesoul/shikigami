@@ -19,8 +19,6 @@ type Todos struct {
 	Yours, Pick, Done                 string
 	None, NoneSub                     string
 	Finish, Undone, Keep, Drop, Seems string
-	// Elsewhere tells them from what the sessions want decided.
-	Elsewhere func(page, part string) string
 	// Held is why one is only listed. That of "careful" names the Wants.
 	Held, Wants map[string]string
 	Joined      string
@@ -55,9 +53,6 @@ var todosZh = Todos{
 	Phone: "同步到「提醒事项」", Get: "去装", Allow: "允许", InList: named("在「%s」列表里。用 iCloud 的话，手机上也有，在哪边勾掉都算"),
 	Reminders: map[string]string{"ok": "", "none": "装上 reminders-use，手机上也能看、能勾。不装就只记在这里", "access": "还差一步，让 macOS 允许 reminders-use 使用提醒事项", "denied": "没有权限。到系统设置的「隐私与安全性 → 提醒事项」里，把 reminders-use 打开", "list": "提醒事项里的列表没了，或者有个同名的列表是你自己的。先只记在这里", "failed": "刚才没同步成，过一会儿再试"},
 	Yours:     "要你办的", Pick: "没有自动记，你来挑", Done: "办完的", None: "没有要办的事", NoneSub: "有新邮件要你办事，会列在这里",
-	Elsewhere: func(page, part string) string {
-		return fmt.Sprintf("这里是别人要你去办的事。会话等你点头的，在「%s」的「%s」里。", page, part)
-	},
 	Finish: "办完了", Undone: "还没办完", Keep: "记下", Drop: "不用办", Seems: "看起来办完了",
 	Held:  map[string]string{"listed": "", "withheld": "信里有密码或验证码，正文没给 AI 看", "careful": "小心，你没联系过这个人，对方要你%s", "stranger": "你没联系过这个人", "unsure": "拿不准是不是要你办", "full": "今天自动记满了", "wait": ""},
 	Wants: map[string]string{"money": "付款", "link": "点链接", "data": "给资料"}, Joined: "、",
@@ -70,9 +65,6 @@ var todosEn = Todos{
 	Phone: "In Apple Reminders too", Get: "Get it", Allow: "Allow", InList: named("In the list “%s”. With iCloud they are on your phone as well; tick them off in either place"),
 	Reminders: map[string]string{"ok": "", "none": "With reminders-use you see them and tick them off on your phone. Without it they are only here", "access": "One step left: macOS has to let reminders-use into Reminders", "denied": "No access. In System Settings, Privacy & Security, Reminders, turn on reminders-use", "list": "The list in Reminders is gone, or one of your own has its name. They are only here for now", "failed": "That did not work; it tries again in a while"},
 	Yours:     "For you to do", Pick: "Not noted, yours to pick", Done: "Done", None: "Nothing to do", NoneSub: "When a new mail wants something from you, it is listed here",
-	Elsewhere: func(page, part string) string {
-		return fmt.Sprintf("These are things others want you to do. What your sessions want you to decide is on “%s”, under “%s”.", page, part)
-	},
 	Finish: "Done", Undone: "Not done yet", Keep: "Note it", Drop: "Not needed", Seems: "Looks done",
 	Held:  map[string]string{"listed": "", "withheld": "It holds a password or code, so the AI did not see the text", "careful": "Careful: you never wrote to them, and they want you to %s", "stranger": "You never wrote to them", "unsure": "Not sure that you have to do it", "full": "Enough was noted today", "wait": ""},
 	Wants: map[string]string{"money": "pay", "link": "open a link", "data": "hand over data"}, Joined: ", ",
@@ -85,9 +77,6 @@ var todosJa = Todos{
 	Phone: "「リマインダー」にも入れる", Get: "入れる", Allow: "許可する", InList: named("リスト「%s」にあります。iCloud を使っていればスマホにも表示され、どちらで完了にしても反映されます"),
 	Reminders: map[string]string{"ok": "", "none": "reminders-use を入れると、スマホでも確認して完了にできます。入れなければ、ここにだけ記録します", "access": "あと一つ、reminders-use がリマインダーを使えるように macOS で許可してください", "denied": "許可がありません。システム設定の「プライバシーとセキュリティ」の「リマインダー」で reminders-use をオンにしてください", "list": "リマインダーのリストがなくなったか、同じ名前のリストがすでにあります。いまはここにだけ記録しています", "failed": "同期できませんでした。しばらくして再試行します"},
 	Yours:     "対応が必要なもの", Pick: "自動では記録しなかったもの", Done: "完了", None: "やることはありません", NoneSub: "対応が必要なメールが届くと、ここに表示します",
-	Elsewhere: func(page, part string) string {
-		return fmt.Sprintf("ここにあるのは、ほかの人から頼まれたことです。セッションが判断を待っているものは「%s」の「%s」にあります。", page, part)
-	},
 	Finish: "完了", Undone: "まだ終わっていない", Keep: "記録する", Drop: "対応しない", Seems: "完了したようです",
 	Held:  map[string]string{"listed": "", "withheld": "パスワードやコードを含むため、本文は AI に渡していません", "careful": "ご注意ください。連絡したことのない相手からの依頼です（%s）", "stranger": "連絡したことのない相手です", "unsure": "対応が必要かどうかはっきりしません", "full": "今日の自動記録の上限に達しました", "wait": ""},
 	Wants: map[string]string{"money": "支払い", "link": "リンクを開く", "data": "情報の提供"}, Joined: "、",
@@ -100,9 +89,6 @@ var todosEs = Todos{
 	Phone: "También en Recordatorios", Get: "Instalar", Allow: "Permitir", InList: named("En la lista «%s». Con iCloud también están en tu móvil; márcalos donde quieras"),
 	Reminders: map[string]string{"ok": "", "none": "Con reminders-use los ves y los marcas en el móvil. Sin él, solo están aquí", "access": "Falta un paso: macOS debe permitir que reminders-use use Recordatorios", "denied": "No hay permiso. En Ajustes del Sistema, Privacidad y seguridad, Recordatorios, activa reminders-use", "list": "La lista de Recordatorios ya no está, o una tuya tiene el mismo nombre. Por ahora solo están aquí", "failed": "No funcionó; lo intentará de nuevo en un rato"},
 	Yours:     "Te toca hacerlo", Pick: "Sin anotar, tú eliges", Done: "Hecho", None: "Nada pendiente", NoneSub: "Cuando un correo nuevo te pida algo, saldrá aquí",
-	Elsewhere: func(page, part string) string {
-		return fmt.Sprintf("Esto es lo que otros te piden hacer. Lo que tus sesiones quieren que decidas está en «%s», en «%s».", page, part)
-	},
 	Finish: "Hecho", Undone: "Aún no", Keep: "Anotarlo", Drop: "No hace falta", Seems: "Parece hecho",
 	Held:  map[string]string{"listed": "", "withheld": "Contiene una contraseña o un código, así que la IA no vio el texto", "careful": "Cuidado: nunca le has escrito, y quiere que hagas esto: %s", "stranger": "Nunca le has escrito", "unsure": "No está claro que te toque a ti", "full": "Hoy ya se anotaron bastantes", "wait": ""},
 	Wants: map[string]string{"money": "pagar", "link": "abrir un enlace", "data": "dar datos"}, Joined: ", ",

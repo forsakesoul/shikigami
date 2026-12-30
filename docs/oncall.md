@@ -685,6 +685,8 @@ When the session of a chat is woken, Shikigami compares the message with your ot
 
 Sessions start in the directory on-call was installed from. To use another project, run `shikigami oncall project ~/code/app`.
 
+Claude Code asks in a folder it does not know whether to trust it, and a session would wait there while you are away. Where the project is trusted, nothing changes. Where it is not, confirm it once with the button in the app. Until then, and where on-call has no project, sessions for chats can start in `~/.shikigami/desk`, which you confirm the same way: they are told to read the project's `CLAUDE.md` first and keep what it forbids or wants asked. If a session waits at the question all the same, you get a notification that opens its tab. Shikigami never answers the question for you.
+
 ## When on-call is not sure
 
 In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami oncall note <chat> 'Say first that I will get back to them'` (`shikigami wechat|dingtalk|slack|telegram|whatsapp oncall note` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.
@@ -733,15 +735,20 @@ Write in a covered conversation yourself and on-call keeps quiet in just that on
 
 ## Say that an AI wrote it
 
-Whether messages sent for you say so is up to you. In the Mac app: **Settings > Messages an AI sends for me**. By default nothing is added. With the mark on, a message starts with "[sent by AI]", or "[sent by AI, approved by me]" when you said yes to that text. The words follow the language of the message (Chinese, English, Japanese, Spanish). A change holds from the next message on and can be undone.
+There are two ways to have messages sent for you. Choose in the Mac app under **Settings > Messages an AI sends for me**; without a choice there is no mark.
+
+- **Marked, told apart**: a message starts with "[sent by AI]", or "[sent by AI, approved by me]" when you said yes to that text. The AI does not claim that you did something, and may say that a thing is yours to decide.
+- **No mark, it is you**: the AI writes in the first person and in your voice, and goes on from what you said last. It never says that it will ask you.
+
+On-call drafts, follow-ups and the sessions that follow a chat write by the setting of that chat. The words of the mark follow the language of the message (Chinese, English, Japanese, Spanish). A change holds from the next message on and can be undone.
 
 - **Exceptions**: one person on their card on the **People** page, one group in its menu under **Chats**. Both can follow the general setting, have the mark, or not. A group's own setting comes before everything else. Somebody's setting counts for direct chats and all their linked accounts.
 - **By message**: write to yourself in Lark "Use AI marks", "Don't add AI marks", "No AI mark for Alex". The answer says what changed, and "undo" takes it back. The name has to be written in full.
 - **What is covered**: on-call replies, messages you approved, follow-ups, first messages, groups that sessions follow, and what a session sends with `shikigami` in Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp, X and by mail, and drafted replies on Douyin. What you type yourself is never marked, also a Douyin draft that you changed.
-- **What is not**: a picture, file or card has no text to put it in front of; `shikigami` says so when it sends one. A session that calls `lark-cli` or another tool directly goes past Shikigami.
+- **What is not**: a picture, file or card has no text to put it in front of. Where the mark is wanted, `shikigami` refuses one by itself if text fits into the same message: pictures, files and cards in Lark, pictures and cards in DingTalk. What stands alone goes out unmarked, and the session is told to add a line: pictures and files in WeChat, files, contacts and invitations in DingTalk, voice messages and shares in Lark. It also sends nothing when some people or chats have their own setting and it cannot tell whom the message goes to. A session that calls `lark-cli` or another tool directly goes past Shikigami.
 - The program adds the mark, not the model, once, where the message leaves. It is taken off again before Shikigami reads your messages, so it is not learned as your way of writing.
 
-No mark only leaves the words out. When somebody seriously asks whether an AI is writing, drafts are told not to deny it and to leave the answer to you. A text that denies it in the usual phrases is not sent.
+Either way, money, access and promises are still put to you first. When somebody seriously asks whether an AI is writing, drafts are told not to deny it and to leave the answer to you. A text that denies it in the usual phrases is not sent.
 
 ## See who is covered
 

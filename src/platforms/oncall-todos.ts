@@ -1,5 +1,4 @@
 // To-dos beside on-call (todos.ts): the service looks for them in new mails, and the app shows them and passes on what the user says.
-import { cpus, loadavg } from "node:os";
 import { sorter } from "../confined.ts";
 import { Reminders, refuseReminders, remindersCliPath } from "../reminders.ts";
 import { active, change, decide, look, ready, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
@@ -16,7 +15,7 @@ const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); retu
 
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followTodos(main: Desk, d: Deps = {
-  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter(), written: new Map(), busy: () => loadavg()[1]! > cpus().length,
+  env: process.env, now: Date.now, mail: () => mailUse(process.env), ask: sorter(), written: new Map(),
   people: () => new Set(persons(main.db).flatMap((p) => p.accounts.flatMap((a) => (a.key.startsWith("mail:") ? [a.key.slice(5)] : [])))),
 }): Promise<void> {
   const over = new AbortController();
@@ -25,7 +24,7 @@ export async function followTodos(main: Desk, d: Deps = {
   const reminders = new Reminders({ env: d.env, now: d.now, cli: () => remindersUse(d.env) }), beat = setInterval(() => reminders.beat(), 20_000);
   while (!main.stopping) {
     // First what the user did on the phone, then the mails.
-    try { await reminders.sync(ready(look(d.env, d.now()), d.now(), d.busy())); } catch { /* the next look */ }
+    try { await reminders.sync(ready(look(d.env, d.now()), d.now())); } catch { /* the next look */ }
     try { await todoRound(d, over.signal); } catch { /* the next look */ }
     await Bun.sleep(20_000);
   }

@@ -33,12 +33,32 @@ type Planner interface {
 	Take(ctx context.Context, e Entry) error
 }
 
+// Permits is what macOS lets the app do, with the calendar and beyond it.
+//
+//mygo:native
+type Permits interface {
+	// Look says how each stands, without asking the user.
+	Look(ctx context.Context) (Standing, error)
+	// AskNotices has macOS ask whether the app may show notifications.
+	AskNotices(ctx context.Context) error
+	// AskTerminals has it ask about each terminal that runs.
+	AskTerminals(ctx context.Context) error
+}
+
+// Standing is how each of them stands. Terminals is whether the app may switch
+// tabs in Terminal, iTerm and Ghostty: Idle while none of them runs, as macOS
+// only tells of those that do.
+type Standing struct {
+	Calendar, Reminders, Notices, Terminals Access
+}
+
 type Access string
 
 const (
 	Granted Access = "granted"
 	Unasked Access = "unasked"
 	Denied  Access = "denied"
+	Idle    Access = "idle"
 )
 
 // Entry is a meeting, with Start, or a thing due on a day, with Day as
