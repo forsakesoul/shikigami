@@ -9,6 +9,7 @@ import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { Desk, stillOn } from "../src/platforms/lark/oncall.ts";
+import { pluginConsent } from "../src/platforms/lark/plugin-consent.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
@@ -310,6 +311,51 @@ test("where replies cannot be read back, the message says where to answer", asyn
   await pass();
   expect(reads).toBe(0);
 });
+/** A run request put together as `shikigami plugin run` does it, with the beginning of the task as plugins.ts cuts it. */
+const run = async (task: string) => {
+  const consent = pluginConsent(main, () => true);
+  const asked = consent.request(OWNER, "h1", { plugin: "crew", digest: "abc12345", title: "Notes", cwd: "/tmp/demo", bytes: task.length, cut: task.length > 1500, head: task.slice(0, 1500) });
+  await asked.sent;
+  return { consent, a: all(main).find((x) => x.id === asked.id)! };
+};
+const TASKS = { plain: "Summarize notes", risky: "delete production", "risky past the beginning": "a".repeat(1500) + " delete production" };
+const IN_APP = answerPlace(process.platform);
+for (const l of ["en", "zh", "ja", "es"] as const) for (const [kind, task] of Object.entries(TASKS)) test("slack, " + l + ", " + kind + " task: a written yes starts no plugin run, the app does", async () => {
+  asShipped = true;
+  use("slack");
+  main.set("locale", l);
+  const { consent, a } = await run(task);
+  await pass();
+  expect(last()).toContain("Notes");
+  expect(last()).toContain(IN_APP[l]);
+  expect(last()).not.toContain("yes #1");
+  for (const answer of ["yes #1", "yes"]) {
+    add(answer);
+    await pass();
+    expect(last()).toContain("#1");
+    expect(last()).toContain(IN_APP[l]);
+    expect(state(a).state).toBe("open");
+    expect(consent.agreed("h1")).toBeUndefined();
+  }
+  decide(main, a.id, "yes", "tab");
+  expect(consent.agreed("h1")).toBe(a.id);
+  consent.use(a.id);
+  expect(consent.agreed("h1")).toBeUndefined();
+});
+
+for (const app of ["wechat", "dingtalk"] as const) test(app + ": its own chat only tells, so a yes there starts no plugin run", async () => {
+  asShipped = true;
+  use(app);
+  const { consent, a } = await run(TASKS.plain);
+  await pass();
+  expect(last()).toContain("Summarize notes");
+  expect(last()).toContain(IN_APP.en);
+  add("yes #1"); add("yes");
+  await pass();
+  expect(state(a).state).toBe("open");
+  expect(consent.agreed("h1")).toBeUndefined();
+});
+
 test("only a clear answer is one", () => {
   expect(answerIn("同意 #3")).toEqual({ state: "yes", n: 3 });
   expect(answerIn("＃３ 不同意。")).toEqual({ state: "no", n: 3 });

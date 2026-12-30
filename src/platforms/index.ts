@@ -78,6 +78,9 @@ const DIRECT_ONCALL: Record<Locale, string> = {
   ja: "status | cover <名前> | cover all | take back [<名前>] | trial [on|off] | note <チャット> <内容> | followup … | away …",
   es: "status | cover <nombre> | cover all | take back [<nombre>] | trial [on|off] | note <chat> <texto> | followup … | away …",
 };
+/** How `shikigami plugin run` asks the user for their yes (src/plugins.ts): over Lark on-call. */
+export const pluginConsent = async () => (await import("./lark/plugin-consent.ts")).pluginConsent();
+
 const commands: Record<string, () => Promise<PlatformCommand>> = {
   lark: async () => {
     const m = await import("./lark/cli.ts");
