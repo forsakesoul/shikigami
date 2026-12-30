@@ -164,17 +164,17 @@ var en = Text{
 		desk.ReasonUnread: "Picture or file, look yourself", desk.ReasonChecks: "The draft failed the checks, not sent",
 		desk.ReasonUnsure: "Not sure the reply arrived", desk.ReasonOffline: "Its session is closed",
 		desk.ReasonGap: "Too many messages at once to read them all", desk.ReasonRun: "No draft came back", desk.ReasonSender: "Not sure who wrote it",
-		desk.ReasonLimit: "10 replies within an hour", desk.ReasonLong: "Messages too long", desk.ReasonFront: "The WeChat window stayed in front, not sent",
+		desk.ReasonLimit: "10 replies within an hour", desk.ReasonLong: "Messages too long", desk.ReasonPace: "Not sent, more messages could get the account restricted. The reply is in the notice", desk.ReasonFront: "The WeChat window stayed in front, not sent",
 		desk.ReasonOpen: "Not answered, they may be waiting", desk.ReasonLook: "Told them you are on it, please take a look", desk.ReasonTag: "Held back because of a tag, answer yourself",
 	},
 
 	Sessions: map[desk.Session]string{desk.NoSession: "no session", desk.Idle: "idle", desk.Waiting: "waits for you", desk.Working: "working", desk.Closed: "closed"},
 
 	Kind: func(app desk.App, scope desk.Scope) string {
-		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)"}[app] + map[desk.Scope]string{desk.Person: " direct chat", desk.Group: " group"}[scope]
+		return map[desk.App]string{desk.Lark: "Lark", desk.WeChat: "WeChat", desk.DingTalk: "DingTalk (beta)", desk.Slack: "Slack (beta)", desk.WhatsApp: "WhatsApp (beta)"}[app] + map[desk.Scope]string{desk.Person: " direct chat", desk.Group: " group"}[scope]
 	},
 	OpenSession: "Open the session", Reopen: "Reopen the session",
-	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack"},
+	OpenChat: map[desk.App]string{desk.Lark: "Open Lark", desk.WeChat: "Open WeChat", desk.DingTalk: "Open DingTalk", desk.Slack: "Open Slack", desk.WhatsApp: "Open WhatsApp"},
 	Resume:   "Resume", TurnOff: "Turn off", Leave: "Stop following…", Cover: "Cover",
 
 	Review:      "Show me first",

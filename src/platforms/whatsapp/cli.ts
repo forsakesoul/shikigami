@@ -4,7 +4,9 @@ import { detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { sentAt } from "../../local-time.ts";
-import { WAKE_SPEC, wakeCommand, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import type { Goes } from "../oncall-gate.ts";
+import { closedSessions } from "../side-faults.ts";
 import type { CliRun } from "../types.ts";
 import { ME, splitWhatsappId, WHATSAPP_CHAT, WHATSAPP_CHAT_RE, WHATSAPP_GROUP_RE, whatsappChatSource } from "./chat.ts";
 import { whatsappSetup } from "./connect.ts";
@@ -60,6 +62,7 @@ const why: Record<Locale, Why> = {
     same: "no se ha enviado: el mismo texto ya fue hoy a " + SAME_TEXT + " chats, y los envíos masivos hacen que bloqueen cuentas. Enseña el texto a tu usuario, que puede enviarlo a mano",
   },
 };
+export const sayStranger = (lang: Locale): string => why[lang].stranger;
 /** Why a text was kept back, for whoever wrote it. */
 export const sayHold = (h: Hold, lang: Locale): string => (h.why === "same" ? why[lang].same : why[lang][h.why](sentAt(h.until ?? 0).trim().slice(1, -1)));
 
@@ -76,6 +79,13 @@ export function sendFlags(args: string[], T = sendMessages(detectLang())): { ok:
     i++;
   }
   return { ok: true, flags, dryRun };
+}
+
+/** Where a send or a reply goes, without sending. */
+export async function goes(_run: CliRun, kind: "send" | "reply", args: readonly string[]): Promise<Goes> {
+  const parsed = sendFlags([...args]), flags = parsed.ok ? parsed.flags : new Map<string, string>(), text = flags.get("text") ?? "";
+  const chat = kind === "reply" ? splitWhatsappId(flags.get("reply-to") ?? "")?.chat : flags.get("chat");
+  return { ...(chat !== undefined && WHATSAPP_CHAT_RE.test(chat) ? { chat, ...(WHATSAPP_GROUP_RE.test(chat) ? {} : { person: chat }) } : {}), text };
 }
 
 /** Send as you; reply quotes the message. No retry: one without a clear answer may have gone out. Exit 4: kept back. */
@@ -103,7 +113,7 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   const r = await post(run, { chat, text, reply }, env, sleep);
   if (!r.ok) {
     if ("held" in r) return fail(sayHold(r.held, lang), 4);
-    if ("stranger" in r) return fail(why[lang].stranger, 4);
+    if ("stranger" in r) return fail(sayStranger(lang), 4);
     if ("unsent" in r) return fail(T.failed(kind, r.unsent.message), 1);
     return fail(T.noAnswer("WhatsApp", r.unclear.message || "timeout", "shikigami whatsapp watch <chat>/<id>"), 3);
   }
@@ -119,6 +129,9 @@ export function whatsappWake(lang: Locale): WakeCli {
     binary: (env) => (linkedOnce(env) ? wacliPath(env) : null),
     runner: (bin, env) => wacliRunner(bin, env),
     selfIds: async () => ({ user: ME }),
+    ...closedSessions("whatsapp", lang),
+    sent: async (sent, env) => (await import("../oncall-gate.ts")).sessionSent("whatsapp", sent, env),
+    may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: WHATSAPP_CHAT, lang, me: async () => [ME] }, env),
     listen: (c) => listenWhatsapp(c),
     send: (run, kind, args, env) => send(run, kind, args, lang, env),
   };
@@ -126,5 +139,6 @@ export function whatsappWake(lang: Locale): WakeCli {
 
 export async function cmdWhatsapp(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   if (["connect", "disconnect", "chats", "read"].includes(parsed.positional[0] ?? "") && parsed.flags.size === 0) return whatsappSetup(parsed.positional, lang, env);
+  if (parsed.positional[0] === "oncall" && parsed.flags.size === 0) return (await import("../oncall-whatsapp.ts")).whatsappOncall(parsed.positional.slice(1), (explicit) => { const cli = whatsappWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
   return wakeCommand(whatsappWake(lang), parsed, env);
 }

@@ -70,6 +70,7 @@ const WECHAT_ONCALL: Record<Locale, string> = {
   ja: "status | cover <名前> | cover group <グループ名> | cover all | take back [<名前>] | note <チャット> <内容> | followup … | away …",
   es: "status | cover <nombre> | cover group <nombre> | cover all | take back [<nombre>] | note <chat> <texto> | followup … | away …",
 };
+const WHATSAPP_ONCALL = Object.fromEntries(Object.entries(WECHAT_ONCALL).map(([l, s]) => [l, s.replace("] | note", "] | trial [on|off] | note")])) as Record<Locale, string>;
 /** Direct chats only, so far. */
 const DIRECT_ONCALL: Record<Locale, string> = {
   en: "status | cover <name> | cover all | take back [<name>] | trial [on|off] | note <chat> <text> | followup … | away …",
@@ -100,7 +101,7 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   },
   whatsapp: async () => {
     const m = await import("./whatsapp/cli.ts");
-    return { spec: m.WHATSAPP_SPEC, run: m.cmdWhatsapp, help: (_, lang) => m.whatsappWake(lang).L.usage + "\n       shikigami whatsapp connect | disconnect | chats [<name>] | read <chat>" };
+    return { spec: m.WHATSAPP_SPEC, run: m.cmdWhatsapp, help: (_, lang) => m.whatsappWake(lang).L.usage + "\n       shikigami whatsapp connect | disconnect | chats [<name>] | read <chat>\n       shikigami whatsapp oncall " + WHATSAPP_ONCALL[lang] };
   },
   mail: async () => {
     const m = await import("./mail/cli.ts");

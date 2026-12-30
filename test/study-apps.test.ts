@@ -7,6 +7,7 @@ import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
+import { WhatsappApi, WhatsappDesk } from "../src/platforms/oncall-whatsapp.ts";
 import type { TalkDesk } from "../src/platforms/oncall-side.ts";
 import { background, dutiesBeside, forget, know } from "../src/platforms/lark/know.ts";
 import { Ledger } from "../src/daily.ts";
@@ -32,6 +33,11 @@ const MAKE = {
     asked.push(args.find((a) => a.startsWith("channel="))!.slice(8));
     return ok({ ok: true, has_more: false, messages: lines().map((l, i) => ({ type: "message", ts: (l.at / 1000).toFixed(3) + String(i).padStart(3, "0"), user: l.mine ? "U0ME00001" : "U0LIN0001", text: l.text })) });
   }, () => ({ team: "T01", user: "U0ME00001", print: "p" }) as never), join(tempDir("study-"), "slack")) },
+  whatsapp: { owner: "15550100009@s.whatsapp.net", peer: "15550100001@s.whatsapp.net", chat: "15550100001@s.whatsapp.net", make: () => new WhatsappDesk(new WhatsappApi(async (args) => {
+    if (args[0] !== "messages") return ok({ success: true, data: [], error: null });
+    asked.push(args[args.indexOf("--chat") + 1]!);
+    return ok({ success: true, data: { messages: lines().map((l, i) => ({ ChatJID: "15550100001@s.whatsapp.net", MsgID: "AAAA" + i, SenderJID: l.mine ? "15550100009@s.whatsapp.net" : "15550100001@s.whatsapp.net", SenderName: "Lin", FromMe: l.mine, Timestamp: new Date(l.at).toISOString(), Text: l.text })), page: { has_more: false } }, error: null });
+  }, () => ok({ success: true, data: { authenticated: true, linked_jid: "15550100009@s.whatsapp.net" }, error: null })), join(tempDir("study-"), "whatsapp")) },
 };
 beforeEach(() => {
   asked = []; prompts = [];
@@ -46,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => { main.db.close(); side.db.close(); });
 
-for (const app of ["dingtalk", "slack"] as const) {
+for (const app of ["dingtalk", "slack", "whatsapp"] as const) {
   const { owner, peer, chat, make } = MAKE[app], key = app + ":" + peer, target = { scope: "person" as const, chat, peer, name: "Lin", since: 0 };
   const start = () => { side = make(); side.main = main; main.others.push(side); side.set("plan", { owner, epoch: "e", allSince: 0, targets: {}, excluded: [] }); };
   test(app + ": nobody is read before the user names them; then their chat teaches how the user writes to them", async () => {
@@ -109,7 +115,9 @@ for (const app of ["dingtalk", "slack"] as const) {
     side.wake = () => ({ watches: [{ id: "m1", chat, owner: "claude-1a2b3c4d", created: now - 3_600_000, expires: now + 3_600_000, as: "user", p2p: true }] }) as never;
     expect(await deps.sent(now - DAY, now, signal)).toMatchObject([{ app, chat, name: "Lin", agent: true }]);
     const day = (await deps.gather(now - 3_600_000, now, signal))!;
-    expect(day.open).toMatchObject([{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
+    // WhatsApp may be private life, as WeChat: what is open there is left out of a report about work.
+    expect(day.open).toMatchObject(app === "whatsapp" ? [] : [{ text: "An answer from Lin", session: "claude-1a2b3c4d", chat }]);
+    if (app === "whatsapp") expect(day.open).toEqual([]);
   });
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();

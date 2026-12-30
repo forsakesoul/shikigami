@@ -23,8 +23,8 @@ let main: Desk, side: SideDesk, rows: Row[], here: boolean, reads: number, broke
 const add = (text: string, ai = false) => { rows.push({ id: rows.length + 1, at: Date.now(), text, ai }); return rows.length; };
 const value = (args: readonly string[], flag: string) => args.find((a) => a.startsWith(flag + "="))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1]!;
 const ok = (x: unknown) => ({ code: 0, stdout: JSON.stringify(x), stderr: "" });
-/** Each app with a made-up tool, and the user's own chat in it. */
-const MAKE: Record<Exclude<ChatApp, "lark">, { owner: string; make(): SideDesk }> = {
+/** Each app with a made-up tool, and the user's own chat in it. WhatsApp has none: what an account sends itself may not arrive. */
+const MAKE: Record<Exclude<ChatApp, "lark" | "whatsapp">, { owner: string; make(): SideDesk }> = {
   wechat: { owner: "wxid_me0001", make: () => new WechatDesk(new WechatApi("wechat-use", async (args) => {
     if (args[0] === "send") { if (broken) return { code: 1, stdout: "", stderr: "错误码：wechat_in_foreground" }; add(value(args, "--text"), true); return ok({ ok: true, submitted: true }); }
     throw Error("WeChat was read");

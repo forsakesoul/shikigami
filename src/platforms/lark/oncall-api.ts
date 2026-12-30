@@ -21,6 +21,8 @@ export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are,
 
 /** The app refused the message before it went anywhere: trying again is safe. */
 export class NotSent extends Error {}
+/** Kept back on purpose, such as to spare the account: it is not tried again by itself, and the user is told. */
+export class Kept extends NotSent {}
 /** More than one contact or group has that name. */
 export class Several extends Error {}
 

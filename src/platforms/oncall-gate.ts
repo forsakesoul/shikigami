@@ -1,4 +1,4 @@
-// What the user set for a chat also holds for a session that writes there with `shikigami wechat|dingtalk|slack send`: a pause,
+// What the user set for a chat also holds for a session that writes there with `shikigami wechat|dingtalk|slack|whatsapp send`: a pause,
 // their own words a moment ago, and "show me first". Lark's groups have the same in lark/party/cli.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +23,7 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   wechat: async () => (await import("./wechat/cli.ts")).goes,
   dingtalk: async () => (await import("./dingtalk/cli.ts")).goes,
   slack: async () => (await import("./slack/cli.ts")).goes,
+  whatsapp: async () => (await import("./whatsapp/cli.ts")).goes,
 };
 
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; away: (name: string, until: string, keep: string) => string }> = {

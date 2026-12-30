@@ -51,7 +51,7 @@ export function namedAway(db: Database, text: string, at = Date.now(), app: AppN
 }
 
 export function setLeave(desk: Desk, who: string, name: string, span: { from: string; to: string }, why = "", now = Date.now()): Leave {
-  if (!/^(?:ou_\w+|(?:wechat|dingtalk|slack):[^@\s]\S*)$/.test(who)) throw Error("Only for people in a chat app that on-call answers in");
+  if (!/^(?:ou_\w+|(?:wechat|dingtalk|slack|whatsapp):[^@\s]\S*)$/.test(who)) throw Error("Only for people in a chat app that on-call answers in");
   if (span.to < span.from) throw Error("It ends before it begins");
   if (span.to < dayKey(now)) throw Error("That leave is over already");
   if (atClock(span.to) - now > MOST * 86_400_000) throw Error("That is more than a year ahead");

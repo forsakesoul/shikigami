@@ -115,7 +115,7 @@ test("paused in one app is paused for those without on-call; an unknown app coun
   side.set("paused", { all: true });
   expect(everythingPaused(env)).toBeTrue();
   expect([chatApp("wechat"), chatApp("lark"), chatApp("telegram"), chatApp(undefined)]).toEqual(["wechat", "lark", "lark", "lark"]);
-  expect(CHAT_APPS).toEqual(["lark", "wechat", "dingtalk", "slack"]);
+  expect(CHAT_APPS).toEqual(["lark", "wechat", "dingtalk", "slack", "whatsapp"]);
 });
 
 test("where each app stands: waiting for an approval is told apart, and what is unclear keeps the last answer", async () => {

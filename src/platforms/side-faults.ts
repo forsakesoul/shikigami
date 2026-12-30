@@ -14,10 +14,11 @@ import type { ChatPlatform } from "./types.ts";
 import { SLACK_CHAT } from "./slack/chat.ts";
 import { splitChat } from "./wechat/accounts.ts";
 import { WECHAT_CHAT } from "./wechat/chat.ts";
+import { WHATSAPP_CHAT } from "./whatsapp/chat.ts";
 
 type Side = Exclude<ChatApp, "lark">;
 /** Where each app keeps who waits for an answer. */
-export const CHATS: Record<Side, ChatPlatform> = { wechat: WECHAT_CHAT, dingtalk: DINGTALK_CHAT, slack: SLACK_CHAT };
+export const CHATS: Record<Side, ChatPlatform> = { wechat: WECHAT_CHAT, dingtalk: DINGTALK_CHAT, slack: SLACK_CHAT, whatsapp: WHATSAPP_CHAT };
 
 /** An app that could not be read for this long is said, once until it works again. */
 export const TROUBLE_MS = 10 * 60_000;
