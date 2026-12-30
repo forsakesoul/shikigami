@@ -1,5 +1,18 @@
 # Shikigami for Mac
 
+## 0.30.0
+
+- **The daily report** is by project, person or group. What waits for you comes first, and each project, person and group has a report of its own. On a phone too.
+- **Learn from all of WeChat once**, under People, Learning: the 40 people you talk with most, in groups as well. It says what is read and who gets it, and starts only when you agree.
+- **People you only hear about** are the last group of the list under People, with who said it and whom to ask. Turn it off under Learning.
+- **Opening a session** goes to its tab in Terminal, iTerm and Ghostty. macOS asks once for each of them.
+- **Permissions**, in Settings, shows what macOS allows Shikigami, and where to change it.
+- **Trusting a folder** is confirmed once, before a session would wait for it.
+- **The AI mark:** marked, others can tell you and the AI apart; without it, messages are written as you.
+- **Memory** links agreed dates to their matter, and says why when there is no daily report.
+- The front desk has no pause of its own and no daily limit to choose any more. After you agree to a plugin run, its result shows in the same place.
+- Needs shikigami 0.86.0.
+
 ## 0.29.0
 
 - **Waiting**, the first tab of Chats: who waits for your answer, from all your chat apps. Draft a reply has the AI write one, you change it and send it, and can take it back for 10 seconds. On a phone too.
