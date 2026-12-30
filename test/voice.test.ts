@@ -543,7 +543,7 @@ test("an opened session and every kind of wake of it say to ask", async () => {
     const usual = await full();
     many(3);
     expect(await full()).toBeLessThanOrEqual(4096);
-    many(8);
+    many(20); // Overflow even when closed sessions share one short reopen command.
     expect(await full()).toBeGreaterThan(Math.max(4096, usual));
     expect(t.sent.at(-1)!.split("\n").some((line) => line.startsWith('{"from"') && Buffer.byteLength(line) > 100)).toBe(true);
     t.desk.knowers = knowers;

@@ -35,6 +35,7 @@ beforeEach(() => {
   calls = []; history = []; account = ME; resolved = undefined; sendResult = { code: 0, stdout: '{"ok":true,"sent":true}' };
   const run = async (args: readonly string[]) => {
     calls.push([...args]);
+    if (args[0] === "--build-info") return { code: 0, stdout: JSON.stringify({ schema: "wechat-use/build-info/v1", publicRelease: true, sourceDirty: false, version: "1.19.49" }), stderr: "" };
     if (args[0] === "history" && busy > 0) { busy--; return { code: 1, stdout: "", stderr: "错误：暂时读不到聊天记录（错误码：receive_unavailable）\n详情：receive_unavailable: validated database generation unavailable" }; }
     const rows = args[0] === "history" ? history
       : args[0] === "contacts" ? [{ username: LIN, remark: "小林", nick_name: "Lin", display_name: "小林" }, { username: "gh_news", nick_name: "小林", display_name: "小林" }]
@@ -641,7 +642,7 @@ test("in a group the session gets what is said to the user at once, and of the r
   await come({ ...row(201, "@我 登录接口好了吗"), is_mentioned: true, sender_display_name: "林知夏" });
   expect(prompts).toEqual([]);
   expect(woken).toHaveLength(1);
-  for (const part of ["登录接口好了吗", "林知夏", "wechat oncall say " + GROUP, " oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
+  for (const part of ["登录接口好了吗", "林知夏", LIN, "--mention", "wechat oncall say " + GROUP, " oncall ask", "别开玩笑"]) expect(woken[0]).toContain(part);
   expect(room()).toMatchObject({ status: "silent", cursor: "201" });
   await wechat.round(desk);
   expect(woken).toHaveLength(1);
@@ -705,6 +706,34 @@ test("only WeChat group drafts choose one message when topics differ", async () 
   const other = { ...wechat.plan().targets[GROUP]!, chat: "oc_group" };
   expect(desk["prompt"](other, "hello", "", false, new Set())).not.toContain(rule);
   expect(wechat["prompt"]({ ...other, scope: "person" }, "hello", "", false, new Set())).not.toContain(rule);
+});
+
+test("WeChat group mentions are explicit, never downgraded or retried", async () => {
+  const { come } = await group();
+  await come({ ...row(350, "@我 怎么样了"), is_mentioned: true });
+  const run = (...args: string[]) => wechatOncall(["say", ...args], undefined, [wechat]);
+  const sent = () => calls.filter(c => c[0] === "send");
+  await expect(run(LIN, "在的", "--mention", LIN)).rejects.toThrow("say <chat>");
+  await expect(run(GROUP, "在的", "--mention", "@all")).rejects.toThrow("say <chat>");
+  await expect(run(GROUP, "在的", "--mention")).rejects.toThrow("say <chat>");
+  expect(sent()).toHaveLength(0);
+  sendResult = { code: 2, stdout: '{"reason":"native_mentions_unsupported","submitted":false}' };
+  await expect(run(GROUP, "在的", "--mention", LIN)).rejects.toThrow("native_mentions_unsupported");
+  expect(sent()).toHaveLength(1);
+  sendResult = { code: 0, stdout: '{"sent":true}' };
+  await expect(run(GROUP, "已经看了", "--mention", LIN)).rejects.toThrow("unconfirmed");
+  expect(sent()).toHaveLength(2);
+  sendResult = { code: 0, stdout: '{"sent":true,"diagnostic":{"mention_status":"supported"}}' };
+  await run(GROUP, "我来改这个接口", "--mention", LIN, "--agreed");
+  expect(sent()).toHaveLength(3);
+  expect(wechat.get("sends:" + GROUP)).toHaveLength(2);
+  wechat.set("send-limit:" + GROUP, 2);
+  await expect(run(GROUP, "还没结束", "--mention", LIN, "--agreed")).rejects.toThrow("Try again at");
+  expect(sent()).toHaveLength(3);
+  for (const args of sent()) {
+    expect(args[args.indexOf("--mention") + 1]).toBe(LIN);
+    expect(args[args.indexOf("--wxid") + 1]).toBe(GROUP);
+  }
 });
 
 test("the session of a group is told to answer by itself", () => {

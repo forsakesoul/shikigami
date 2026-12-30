@@ -92,14 +92,14 @@ Limits:
 
 /** How the session of a WeChat group works. Nobody sits in front of it, so it answers by itself, within limits. */
 const groupRules = (chat: string, zh: boolean, self: string): string => zh
-  ? `- 能答的直接答：${self} wechat oncall say ${chat} '<正文>'。一条只回一个人的一件事，先回点名和提问，不假装 @，不念长昵称。没必要接话就什么都不发，也不用解释。别用其他方式发。
-- 只说查过的事实。查资料、读代码直接做，改东西先问用户。不替用户答应事情、时间、价钱或合作，不说内部的事：项目细节、客户、账号、密钥、别的聊天。
-- 拿不准的先查，查清了再答。查不清，或者要用户定的，先不回，也别说「我看下」「晚点回你」这种空话，用 ${self} oncall ask '<对方要什么、为什么没答、你建议怎么回>' 问用户。答复会叫醒你，照着回，这一句末尾加 --agreed。
-- 命令不让发，就按它说的改，别绕过。对方认真问是不是 AI 在回，不许否认，先问用户。`
-  : `- Answer what you can: ${self} wechat oncall say ${chat} '<text>'. Answer one person about one thing per message, prioritize mentions and questions, and avoid fake @ tags and long nicknames. Where nothing needs saying, send nothing and explain nothing. Send no other way.
-- Only facts you have checked. Looking things up and reading code need no question; ask the user before you change anything. Promise nothing for the user, no work, time, price or cooperation, and tell nothing internal: project details, customers, accounts, secrets, other chats.
-- Not sure: look it up first, then answer. Still open, or for the user to decide: send nothing, also no "let me check and get back to you", and ask the user with ${self} oncall ask '<what they want, why it is open, the reply you suggest>'. The answer wakes you; reply as it says, with --agreed at the end of that command.
-- If the command refuses a text, change it as it says; never work around it. If they seriously ask whether an AI is writing, never deny it: ask the user first.`;
+  ? `- 只用 ${self} wechat oncall say ${chat} '<正文>' [--mention <发言人微信ID>] [--agreed]。一条只回一个人的一件事，优先点名和提问，分回用真实@，不念长昵称。不支持或未确认勿重试或改发。无话则静默。
+- 只答核实的事实。可查资料读代码，改动先问。勿承诺工作、时间、价格、合作，勿泄露项目、客户、账号、密钥或其他聊天。
+- 存疑先查，未明或需决定时不回、不敷衍，用 ${self} oncall ask '<需求、疑点、建议回复>' 问用户。唤醒后按答复回，仅此条加 --agreed。
+- 禁发按提示改，勿绕过。被认真问是否AI，不否认，先问用户。`
+  : `- Only send via ${self} wechat oncall say ${chat} '<text>' [--mention <sender wxid>] [--agreed]. Answer one person about one thing. Prioritize questions and mentions. Mention separately, no fake tags or long names. If unsupported or uncertain never retry or substitute plain text. Otherwise stay silent when unnecessary.
+- Verify facts. Research and read code freely, ask before changes. No promises of work, dates, prices or cooperation. Keep projects, customers, accounts, secrets and other chats private.
+- Investigate doubts. If unresolved or a decision is needed, stay silent and use ${self} oncall ask '<need, doubt, suggested reply>'. On waking, follow the answer with --agreed for that reply only.
+- Respect refusals, never bypass. If asked seriously about AI, never deny it. Ask the user first.`;
 function groupPrompt(chat: string, name: string, lang: Locale, self: string, read: string, how: string, way: string): string {
   const speak = { en: "English", zh: "Chinese", ja: "Japanese", es: "Spanish" }[lang], wish = self + " wechat oncall note " + chat + " '<text>'";
   return promptLocale(lang) === "zh"
@@ -229,12 +229,19 @@ export function rememberSessions(desk: Desk, home = homedir(), blockOf = rexBloc
 }
 
 /** A message in a group, for its session. */
-export type Line = { from: string; text: string };
+export type Line = { from: string; wxid?: string; text: string };
 /** Whom of the user's sessions it can ask, for the session of a chat. It decides itself what is said outside. */
 async function whoKnows(desk: Desk, about: string, own: string, zh: boolean): Promise<string> {
   const list: Knower[] = about.trim() === "" ? [] : await desk.knowers(about, [own]).catch(() => []);
   if (list.length === 0) return "";
-  const names = list.map((k) => "「" + clip(safe(k.title), 60) + "」 " + k.address + (k.closed ? (zh ? "（已关，先运行 " : " (closed, first run ") + selfTyped() + " open " + k.address + " --behind" + (zh ? "）" : ")") : "")).join(zh ? "；" : "; ");
+  // With several closed sessions, give the open command once. A long installation
+  // path repeated for each address can otherwise crowd the messages out.
+  const shared = list.filter((k) => k.closed).length > 1;
+  const open = (address: string) => selfTyped() + " open " + address + " --behind";
+  const names = list.map((k) => "「" + clip(safe(k.title), 60) + "」 " + k.address + (!k.closed ? "" : shared
+    ? (zh ? "（已关）" : " (closed)")
+    : (zh ? "（已关，先运行 " : " (closed, first run ") + open(k.address) + (zh ? "）" : ")"))).join(zh ? "；" : "; ")
+    + (shared ? (zh ? "。已关的先运行 " : ". For closed sessions first run ") + open(zh ? "<地址>" : "<address>") : "");
   return "\n" + (zh ? `用户的这些会话可能知道：${names}。没把握的先问它：ocs dm <地址> '<问题>'，只要事实，它答了会叫醒你。对外说什么由你定，内部的事不带出去。不对口就自己查。`
     : `These sessions of the user may know: ${names}. Where you are not sure, ask first: ocs dm <address> '<question>', for facts only; the answer wakes you. What is said outside is up to you, and nothing internal goes out. If it does not know, look it up yourself.`);
 }
@@ -288,7 +295,7 @@ export async function openHandovers(desk: Desk, run: Exec, now = Date.now()): Pr
 
 /** Send a reply from the chat's session. It is noted first, so the receiver never takes it for the user speaking.
  * `agreed`: the user has said yes to it; it only matters where the session writes by itself (Desk.vet). */
-export async function say(desk: Desk, chat: string, text: string, agreed = false): Promise<void> {
+export async function say(desk: Desk, chat: string, text: string, agreed = false, mention?: string): Promise<void> {
   if (!text.trim()) throw Error("Nothing to send");
   if (!desk.get("session:" + chat)) throw Error("No on-call session for this chat");
   if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error(APPS[desk.app].en + " account changed");
@@ -297,10 +304,13 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
     const taken = takenBy(process.env, CHATS[desk.app], { chat }, () => whoAmI(process.env), localeOf(desk.get("locale")));
     if (taken !== undefined) throw Error(taken);
   }
+  if (mention !== undefined && (desk.app !== "wechat" || !chat.endsWith("@chatroom") || !desk.api.mention))
+    throw Error("Not sent. This chat does not support WeChat mentions");
   const no = desk.whyShut(chat) ?? await desk.vet(chat, text, agreed);
   if (no !== undefined) throw Error("Not sent. " + no);
   await withGroupLimit(desk, chat, async () => {
     desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
+    if (mention !== undefined) return desk.api.mention!(chat, text, mention);
     const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
     await desk.api.say(chat, text, peer);
   });

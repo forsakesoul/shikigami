@@ -1413,7 +1413,9 @@ export class Desk {
   private async hand(p: Plan, r: State, t: Target, m: LarkMessage, fresh: LarkMessage[]): Promise<boolean> {
     if (!this.available(p, t)) return false;
     const lines: Line[] = fresh.filter((x) => !x.deleted && !["system", "sticker"].includes(x.msg_type || "")).slice(0, 12).reverse()
-      .map((x) => ({ from: x.sender?.id === p.owner ? "user" : x.sender?.name || "other", text: readable(x) ? x.content!.slice(0, 300) : "[" + x.msg_type + "]" }));
+      .map((x) => ({ from: x.sender?.id === p.owner ? "user" : x.sender?.name || "other",
+        ...(this.app === "wechat" && x.sender?.id && x.sender.id !== p.owner ? { wxid: this.api.memberId?.(x.sender.id) } : {}),
+        text: readable(x) ? x.content!.slice(0, 300) : "[" + x.msg_type + "]" }));
     if (!(await wakeSession(this, t.chat, t.name, "group", lines, asked(fresh)))) return false;
     this.set("seen:" + t.chat, m.message_id);
     r.cursor = m.message_id;
