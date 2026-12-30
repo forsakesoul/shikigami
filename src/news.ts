@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.88.0": {
+    en: "`shikigami backup` lists copies of on-call's data. Only the user goes back to one. wechat_progress_unconfirmed is no outage: read again later",
+    zh: "`shikigami backup` 列出值班数据的备份，恢复只能由用户本人来做。wechat_progress_unconfirmed 不是故障，也不代表没有新消息，稍后再读",
+    ja: "`shikigami backup` で当番のデータのバックアップを一覧できます。復元はユーザー本人だけができます。wechat_progress_unconfirmed は障害ではなく、後で読み直すこと",
+    es: "`shikigami backup` lista las copias de la guardia; solo el usuario restaura. wechat_progress_unconfirmed no es una avería: vuelve a leer más tarde",
+  },
   "0.87.1": {
     en: "Without the AI mark, a text far longer than usual comes back once: write it shorter. `shikigami doctor` says why on-call is silent. Replies wake you on Windows",
     zh: "不带 AI 标记时，比平时长很多的消息会退回一次：写短再发。`shikigami doctor` 能查出值班为什么不回。Windows 上有人回复也会叫醒你",
