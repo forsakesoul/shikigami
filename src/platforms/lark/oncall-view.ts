@@ -226,7 +226,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     gap: "Too many messages at once to read them all",
     run: "No draft came back",
     sender: "Not sure who wrote it",
-    limit: "10 replies within an hour",
+    limit: "Hourly limit reached, goes on by itself",
     long: "Messages too long",
     draft: "The draft failed the checks, not sent",
     notes: "Held back: the draft had something from your notes that you have not released for this chat",
@@ -244,7 +244,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     gap: "新消息太多，没读全",
     run: "草稿没写出来",
     sender: "不确定是谁发的",
-    limit: "一小时已回 10 条",
+    limit: "到了每小时条数上限，之后自动接着回",
     long: "消息太长",
     draft: "草稿没通过检查，没有发",
     notes: "草稿里有你笔记里的内容，还没允许对这个聊天讲，没有发",
@@ -264,7 +264,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     gap: "新着が多く、すべて読めていません",
     run: "下書きを作成できませんでした",
     sender: "送信者を確認できません",
-    limit: "1時間に10件返信済み",
+    limit: "1時間の上限に達しました。後で自動で再開します",
     long: "メッセージが長すぎます",
     draft: "下書きが確認を通らず、未送信",
     notes: "このチャットに話してよいと承認されていないメモの内容が下書きにあり、未送信",
@@ -280,7 +280,7 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     gap: "Demasiados mensajes para leerlos todos",
     run: "No se generó el borrador",
     sender: "Remitente sin confirmar",
-    limit: "10 respuestas en una hora",
+    limit: "Límite por hora alcanzado; sigue solo después",
     long: "Mensajes demasiado largos",
     draft: "El borrador no pasó la revisión, no se envió",
     notes: "No se envió: el borrador tenía algo de tus notas que no has permitido contar en este chat",
@@ -291,6 +291,14 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     request: "Quizá te piden que decidas algo. No se respondió: contesta tú",
     tag: "No se envió por la etiqueta de esta persona: contesta tú",
   },
+};
+export const clockAt = (at: number) => new Date(at + 59_999).toTimeString().slice(0, 5);
+/** The same as `limit`, with how many and until when. */
+export const limitedUntil: Record<Locale, (limit: number, at: string) => string> = {
+  en: (n, at) => n + " messages went out within an hour. Goes on by itself from " + at,
+  zh: (n, at) => "一小时已发 " + n + " 条，" + at + " 起自动接着回",
+  ja: (n, at) => "1時間に" + n + "件送信しました。" + at + " から自動で再開します",
+  es: (n, at) => n + " mensajes enviados en una hora. Sigue solo a partir de las " + at,
 };
 export function language(line: string): Locale {
   const body = line.replace(/^(式神|shikigami)[ ,，:：]*/i, "");
