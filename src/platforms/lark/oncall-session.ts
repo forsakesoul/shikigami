@@ -10,6 +10,7 @@ import type { Exec } from "./oncall-jump.ts";
 import { APPS, localeOf, promptLocale, type ChatApp, type Locale } from "../../i18n.ts";
 import { sure } from "./know.ts";
 import { awayLines } from "./away.ts";
+import { argsFor, atDoor, readFirst, roomFor } from "./room.ts";
 import { pronounLine } from "./pronoun.ts";
 import { safe } from "./oncall-menu.ts";
 import { pluginHint } from "../../plugins.ts";
@@ -153,7 +154,7 @@ export function sessionFor(desk: Desk, chat: string, name: string, run: Exec, ha
   }
   return work;
 }
-type Session = { block: string; id?: string; cwd?: string };
+type Session = { block: string; id?: string; cwd?: string; /** What it works on, where that is not its folder. */ project?: string };
 async function open(desk: Desk, chat: string, name: string, run: Exec, handover: boolean, found: typeof transcript): Promise<string | null> {
   const old = desk.get<Session | null>("session:" + chat);
   if (old?.block && (await run("rex", "block", "inspect", old.block, "-s", old.block, "--json")) !== null) return old.block;
@@ -163,6 +164,7 @@ async function open(desk: Desk, chat: string, name: string, run: Exec, handover:
   const { block } = made;
   desk.set("session:" + chat, { block, ...kept } satisfies Session);
   desk.event(chat, "session");
+  if ("id" in kept) atDoor(desk, chat, { block, cwd, name: title });
   await made.name(title);
   return block;
 }
@@ -180,10 +182,11 @@ async function start(desk: Desk, chat: string, name: string, old: Session | null
   const host = agent();
   await desk.place(chat);
   const prompt = handoverPrompt(chat, title, localeOf(desk.get("locale")), selfTyped(), desk.app, trustsChat(desk, chat), undefined, desk.readsAs, pluginHint(localeOf(desk.get("locale")), selfTyped()));
-  const again = host === "claude" && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
-  const id = again ? old.id! : randomUUID(), cwd = again ? old.cwd! : project(desk);
-  const command = [host, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt])];
-  return { id, title, cwd, command, kept: host === "claude" ? { id, cwd } : {} };
+  const brought = old?.project === undefined ? [] : argsFor(old.project);
+  const again = host === "claude" && brought !== undefined && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
+  const id = again ? old.id! : randomUUID(), room = again ? { cwd: old.cwd!, args: brought, project: old.project } : roomFor(project(desk), host), { cwd } = room;
+  const command = [host, ...room.args, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt + readFirst(room, localeOf(desk.get("locale")))])];
+  return { id, title, cwd, command, kept: host === "claude" ? { id, cwd, ...(room.project === undefined ? {} : { project: room.project }) } : {} };
 }
 const besideOf = (desk: Pick<Desk, "beside">): string | undefined => { try { return desk.beside(); } catch { return undefined; } };
 /** A command in a tab of its own, in the window of `beside`. Null when Rex could not. */
@@ -194,12 +197,15 @@ async function tab(run: Exec, cwd: string, beside: string | undefined, command: 
   const made = JSON.parse(out) as { window_id: string; block_ids?: string[] }, block = made.block_ids?.[0];
   return block === undefined ? null : { block, name: (title) => run("rex", "window", "rename", made.window_id, "-s", block, "--", title) };
 }
-const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
+export const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
 /** The session of a chat stays with agent(): only one of Claude Code is known by its id, and can be woken and resumed. */
-export const workCommand = (prompt: string): string[] => [sessionAi(process.env) ?? agent(), prompt];
+export function workCommand(prompt: string, project: string, lang: Locale): { command: string[]; cwd: string } {
+  const host = sessionAi(process.env) ?? agent(), room = roomFor(project, host);
+  return { command: [host, ...room.args, prompt + readFirst(room, lang)], cwd: room.cwd };
+}
 /** A new session for a piece of work that belongs to no chat. */
-export async function sessionWith(run: Exec, cwd: string, title: string, prompt: string, beside: () => string | undefined = lastTyped): Promise<string | null> {
-  const made = await tab(run, cwd, besideOf({ beside }), workCommand(prompt));
+export async function sessionWith(run: Exec, dir: string, title: string, prompt: string, lang: Locale, beside: () => string | undefined = lastTyped): Promise<string | null> {
+  const { command, cwd } = workCommand(prompt, dir, lang), made = await tab(run, cwd, besideOf({ beside }), command);
   await made?.name(safe(title));
   return made?.block ?? null;
 }

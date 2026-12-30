@@ -675,6 +675,8 @@ When the session of a chat is woken, Shikigami compares the message with your ot
 
 Sessions start in the directory on-call was installed from. To use another project, run `shikigami oncall project ~/code/app`.
 
+Claude Code asks in a folder it does not know whether to trust it, and a session would wait there while you are away. Where the project is trusted, nothing changes. Where it is not, confirm it once with the button in the app. Until then, and where on-call has no project, sessions for chats can start in `~/.shikigami/desk`, which you confirm the same way: they are told to read the project's `CLAUDE.md` first and keep what it forbids or wants asked. If a session waits at the question all the same, you get a notification that opens its tab. Shikigami never answers the question for you.
+
 ## When on-call is not sure
 
 In a direct chat some things only you can say: a permission, your opinion, your plans. The same goes for a fact that on-call does not have, and for something you are asked to do. On-call then sends nothing, also no "Let me check and get back to you", and tells you what they want and why it left that to you. If the chat has a session, that looks up what it can first and shows you a reply. Until you answer, the other person hears nothing. If you want them to get a short line first in some chat, tell the chat's session "in this chat, say first that I will get back to them", or run `shikigami oncall note <chat> 'Say first that I will get back to them'` (`shikigami wechat|dingtalk|slack|telegram|whatsapp oncall note` for those apps). An empty text takes the note away. Reply to that message with what to say. On-call writes it, sends it and tells you. 👍 means yes to them, 👎 means no answer is needed.

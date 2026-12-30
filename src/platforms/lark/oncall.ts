@@ -72,6 +72,7 @@ import { absent, checkLeft, strands, type Absent } from "./left.ts";
 import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
 import { forget, hereNow, lookUp } from "./free.ts";
+import { lookAtDoors } from "./room.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
@@ -2186,6 +2187,10 @@ export class Desk {
     // Who left the company: once a day, and at once for somebody new. A failure changes nothing.
     void (async () => {
       while (!this.stopping) { try { await Bun.sleep((await checkLeft(this)) ? 500 : 60_000); } catch { await Bun.sleep(5 * 60_000); } }
+    })();
+    // A session that stands at a question of Claude Code when nobody is there.
+    void (async () => {
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await lookAtDoors(this, desk, localeOf(this.get("locale")), this.exec).catch(() => {}); await Bun.sleep(5000); }
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
