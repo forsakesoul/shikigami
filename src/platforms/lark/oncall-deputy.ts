@@ -88,7 +88,7 @@ function repeats(text: string, said: string): boolean {
 }
 /** The direct chats that this session answers: its own hand-overs and those it follows. */
 function directChats(desk: Desk, owner: string): string[] {
-  const own = (desk.db.query("select k,v from local where k like 'session:%' and v!='null'").all() as { k: string; v: string }[]).filter((r) => "claude-" + String((JSON.parse(r.v) as { id?: string }).id).slice(0, 8) === owner).map((r) => r.k.slice(8));
+  const own = (desk.db.query("select k,v from local where k glob 'session:*' and v!='null' order by rowid").all() as { k: string; v: string }[]).filter((r) => "claude-" + String((JSON.parse(r.v) as { id?: string }).id).slice(0, 8) === owner).map((r) => r.k.slice(8));
   const person = (chat: string) => desk.get("direct:" + chat) === true || desk.plan().targets[chat]?.scope === "person" || desk.rooms().some((r) => r.target.chat === chat && r.target.scope === "person");
   return [...new Set([...own, ...routes(desk.wake()).filter((r) => (r as { owner?: string }).owner === owner).map((r) => r.chat)])].filter(person).slice(0, 5);
 }

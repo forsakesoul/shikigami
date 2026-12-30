@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import type { Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { isMarked, noMark, outgoingArgs } from "../../mark.ts";
@@ -26,7 +27,7 @@ const names = {
     ja: "OCS_DWS_CLI を設定するか、インストールしてください: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli",
     es: "define OCS_DWS_CLI o instálalo: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli",
   },
-  login: { en: "dws auth login", zh: "dws auth login", ja: "dws auth login", es: "dws auth login" },
+  login: { en: "shikigami dingtalk connect", zh: "shikigami dingtalk connect", ja: "shikigami dingtalk connect", es: "shikigami dingtalk connect" },
   idHint: { en: "a DingTalk message id", zh: "钉钉消息号", ja: "DingTalk のメッセージ ID", es: "un identificador de mensaje de DingTalk" },
   passThrough: "dws chat +messages-send|+messages-reply",
 };
@@ -143,7 +144,7 @@ export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env)
     binary: (env) => dwsPath(env),
     runner: (bin, env) => dwsRunner(bin, env),
     selfIds: async (run) => ({ user: (await selfIds(run, env)).user }),
-    ...closedSessions("dingtalk", lang),
+    ...closedSessions("dingtalk", lang, async (run) => ({ user: (await selfIds(run, env)).user })),
     listen: listenDingtalk,
     sent: async (sent, env) => (await import("../oncall-gate.ts")).sessionSent("dingtalk", sent, env),
     may: async ({ env, ...c }) => (await import("../oncall-gate.ts")).gate({ ...c, P: DINGTALK_CHAT, lang, me: async () => (await selfIds(c.run, env)).user ?? [] }, env),
@@ -151,7 +152,22 @@ export function dingtalkWake(lang: Locale, env: NodeJS.ProcessEnv = process.env)
   };
 }
 
+const own: Record<Locale, string> = {
+  en: "run shikigami dingtalk connect in a terminal of your own: signing in is yours to do", zh: "请在自己的终端里运行 shikigami dingtalk connect：登录要由你本人来",
+  ja: "自分のターミナルで shikigami dingtalk connect を実行してください。ログインはご本人の操作が必要です", es: "ejecuta shikigami dingtalk connect en tu propio terminal: iniciar sesión te toca a ti",
+};
+/** Installs dws where it is missing, and signs in. */
+async function connect(lang: Locale, intl: boolean, env: NodeJS.ProcessEnv): Promise<void> {
+  if (process.stdin.isTTY !== true) throw Error(own[lang]);
+  const { DingtalkSignIn, signInDeps, walk } = await import("./signin.ts"), { dingtalkDesk } = await import("../oncall-dingtalk.ts");
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    if (!(await walk(new DingtalkSignIn(() => { const d = dingtalkDesk(env); if (!d) throw Error("no dws"); d.ready(); }, signInDeps(env)), lang, intl, (q) => rl.question(q), (t) => console.error(t)))) process.exitCode = 1;
+  } finally { rl.close(); }
+}
+
 export async function cmdDingtalk(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   if (parsed.positional[0] === "oncall" && parsed.flags.size === 0) return (await import("../oncall-dingtalk.ts")).dingtalkOncall(parsed.positional.slice(1), (explicit) => { const cli = dingtalkWake(lang); return wakeCommands(cli).resolveOwner(explicit, cli.L, env); });
+  if (parsed.positional[0] === "connect" && parsed.positional.length === 1 && [...parsed.flags.keys()].every((f) => f === "intl")) return connect(lang, parsed.flags.has("intl"), env);
   return wakeCommand(dingtalkWake(lang, env), parsed, env);
 }

@@ -12,7 +12,9 @@ shikigami lark watch om_xxx            # watch a message that was already sent w
 shikigami lark handoff ou_xxx --to claude-1a2b3c4d   # give a whole direct chat to another session
 shikigami lark pass om_xxx --to claude-1a2b3c4d --note "…"   # give one message to another session
 shikigami lark recall om_xxx           # take back a message a session sent, when the user says so
-shikigami lark list | status | stop | unwatch om_xxx | autostart on|off
+shikigami lark list [om_xxx|oc_xxx|address]   # who waits for what: everything, or one message, chat or session
+shikigami lark status                  # how much is watched, and what is wrong
+shikigami lark stop | unwatch om_xxx | autostart on|off
 ```
 
 Everything after `--` goes to `lark-cli im +messages-send` / `+messages-reply` unchanged, except
@@ -130,7 +132,7 @@ When an answer comes for a session that is not running any more (two looks at le
 - **Nobody is left:** you are [told](oncall.md#notifications) as of a fault, on the Mac or in Lark: who wrote, how many messages, and
   since when they wait. Messages of one minute are told together, and you are told once per chat. It is taken back when you
   answer there or the session is open again. The messages also stay in the inbox of the closed session. This needs on-call set up.
-- `shikigami lark status` lists the watches of closed sessions apart from the others, and messages nobody has answered.
+- `shikigami lark status` says how many messages closed sessions still watch (`list <address>` shows them), and names messages nobody has answered.
 - `shikigami lark watch --from <closed session> [--to <address>]` moves everything it waited for in one go, also direct chats that
   were handed to it. The groups it follows stay: `party join --takeover`. A session that is still running can only give its
   watches away itself.
@@ -324,7 +326,7 @@ This foreground command **sends replies as your signed-in user**. It covers one 
 
 The command uses the AI that [on-call uses](oncall.md#scope-and-operating-limits), in a [confined run](oncall.md#scope-and-operating-limits), without your project, tools or settings. It does not need the isolated task worker. Incoming text goes to your model for drafting. Use only with trusted contacts. Chinese drafts require stop-slop 1.12 or later. The model can return silence, and uncertain delivery stops the command without resending. To deliberately include a specific unanswered message at startup, add `--reply-to om_example`. It must still be the most recent message from that contact, with a prior message available as a cursor.
 
-For a trusted external contact, opt in with `--external "Exact display name"`. This requires lark-cli-ext and Chrome signed into the same account. Only an explicit external-chat refusal permits the fallback. The name must match the incoming sender and a single external search result. Verify the account and contact first. An external send is checked against the conversation before the next turn.
+For a trusted external contact, opt in with `--external "Exact display name"`. This requires lark-use (formerly lark-cli-ext) and Chrome signed into the same account. Only an explicit external-chat refusal permits the fallback. The name must match the incoming sender and a single external search result. Verify the account and contact first. An external send is checked against the conversation before the next turn.
 ## Draft review
 
 For Chinese and English text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. Chinese without a detector, and other languages, return `checked: false`. Preview checks wording only, not the recipient or delivery permissions.

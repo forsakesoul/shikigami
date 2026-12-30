@@ -23,6 +23,8 @@ import { acquireLock } from "./store.ts";
 import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
+import { backgroundName } from "./background-name.ts";
+import { detectLang } from "./i18n.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -87,6 +89,9 @@ export interface WakeText extends NoteText {
   removed: (id: string) => string;
   notWatched: (id: string) => string;
   none: string;
+  /** `list <chat, message or address>` found nothing. */
+  nobody: (what: string) => string;
+  statusWatches: (n: number, chats: number) => string;
   autostartOn: (where: string) => string;
   autostartOff: (removed: boolean) => string;
   autostartUnsupported: string;
@@ -171,8 +176,12 @@ export interface WakeCli {
   sent?(sent: Sent, env: NodeJS.ProcessEnv): Promise<void>;
   /** Why something may not go out now, by what the user set for the chat; undefined: it may. */
   may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean }): Promise<string | undefined>;
-  /** More for `status`: wake targets, JSON fields and lines (Lark's party members). */
-  status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean };
+  /** `take`, `handoff` and `give-back`: a session has a whole chat (platforms/take.ts). */
+  whole?(c: { sub: string; rest: string[]; all: boolean; to?: string; brief?: string; env: NodeJS.ProcessEnv; run: CliRun; deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered> }): Promise<void>;
+  /** More for `status`: wake targets, JSON fields, and lines for what is wrong. */
+  status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean;
+    /** Whole chats that a session follows apart from the watches (Lark's groups). `stuck`: something is wrong there. */
+    follows?: { chat: string; owner: string; line: string; stuck: boolean }[]; followed?: (n: number) => string };
 }
 
 /** A message the platform CLI just sent. position null = the poller looks it up. */
@@ -355,10 +364,15 @@ function resolveOwner(explicit: string | undefined, L: WakeText, env: NodeJS.Pro
 }
 
 
-function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv): void {
-  const watches = readState(env, P).watches.filter((w) => w.expires > Date.now());
+/** `only`: a chat, a message or the address of a session. */
+function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, only?: string): void {
+  const key = only?.toLowerCase(), about = (x: { chat: string; owner: string }) => key === undefined || x.chat === only || x.owner.toLowerCase() === key;
+  const watches = readState(env, P).watches.filter((w) => w.expires > Date.now() && (about(w) || w.id === only));
+  // Who follows the whole chat is the answer too, when somebody asks about one. JSON stays the list of watches.
+  const follows = only === undefined ? [] : (cli.status?.(env).follows ?? []).filter(about);
+  for (const f of follows) (json ? console.error : console.log)(f.line);
   if (json) { console.log(JSON.stringify(watches)); return; }
-  if (watches.length === 0) { console.log(L.none); return; }
+  if (watches.length + follows.length === 0) { console.log(only === undefined ? L.none : L.nobody(only)); return; }
   for (const w of watches) console.log(watchLine(w));
 }
 
@@ -416,21 +430,21 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     if (autostart !== null && (autostart !== "off" || extra.needsAutostart)) console.log(L.statusAutostart(autostart, extra.needsAutostart));
     // The login item exists but the manager has it unloaded: it will not start the poller, not even at login (#134).
     if (autostart === "on" && plan !== null && typeof process.getuid === "function" && pollerService(plan, process.platform, process.getuid())?.loaded?.() === false) console.log(L.statusNotLoaded);
-    console.log(live.length === 0 ? L.none : "shikigami " + P.id + ": " + live.length + " watched message(s)");
-    const apart = L.statusWatchesGone !== undefined;
-    for (const w of live) if (!apart || !missing.includes(w.owner)) console.log(watchLine(w));
-    if (apart) for (const owner of missing) {
+    // How many, and what is wrong; every single one is in `list` (#360).
+    console.log(live.length === 0 ? L.none : L.statusWatches(live.length, new Set(live.map((w) => w.chat)).size));
+    const follows = extra.follows ?? [];
+    if (follows.length > 0 && extra.followed !== undefined) console.log(extra.followed(follows.length));
+    for (const f of follows) if (f.stuck || missing.includes(f.owner)) console.log(f.line);
+    if (L.statusWatchesGone !== undefined) for (const owner of missing) {
       const own = live.filter((w) => w.owner === owner);
-      if (own.length === 0) continue;
-      console.log(L.statusWatchesGone!(owner, own.length, new Set(own.map((w) => w.chat)).size));
-      for (const w of own) console.log("  " + watchLine(w));
+      if (own.length > 0) console.log(L.statusWatchesGone(owner, own.length, new Set(own.map((w) => w.chat)).size));
     }
     for (const line of extra.lines) console.log(line);
     if (running === null && owners.length > 0) console.log(L.statusWhoFailed);
     for (const [owner, tokens] of Object.entries(contexts)) {
       const start = contextStarts[owner] ?? null;
       // Unknown start (a transcript cut off at the head): fall back to the size itself.
-      console.log(L.statusContext(owner, tokens, tokens - (start ?? 0) >= CONTEXT_WARN_TOKENS, start));
+      if (tokens - (start ?? 0) >= CONTEXT_WARN_TOKENS) console.log(L.statusContext(owner, tokens, true, start));
     }
     for (const owner of owners) {
       const gone = missing.includes(owner);
@@ -662,6 +676,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     };
     const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
+    // Lark says more about who wrote; how to speak of those who come up is told in every app.
+    const { spokenOf } = await import("./platforms/index.ts"), called = await spokenOf(P.id, env), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
     let lastActive = Date.now();
     let idsAt = Date.now();
     let fullAt = 0;
@@ -684,7 +700,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             topic: cli.topic && ((m, typed, follower, chat) => cli.topic!(env, m, typed, follower, chat)),
             text,
             deliver,
-            context: (owner) => claudeMemory(owner, env), about: cli.about && ((m, told, w) => cli.about!(env, m, told, w)),
+            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? called?.(m.content ?? "", told, zh ? "zh" : "en") ?? { lines: [], tells: [] },
             authFailed: async (owners, error) => {
               stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
               for (const owner of owners) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
@@ -759,7 +775,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     const plan = larkAutostartPlan(env);
     if (plan === null) throw new Error(L.autostartUnsupported);
     if (arg === "on") {
-      console.log(L.autostartOn(enableAutostart(plan)));
+      console.log(L.autostartOn(enableAutostart(plan)) + backgroundName(detectLang()));
       if (readPoller(env) !== null) await reportPoller(L, env); // hand the running poller to the service manager
     } else console.log(L.autostartOff(disableAutostart(plan)));
   }
@@ -769,7 +785,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval"], bool: ["json", "wide", "once", "now"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -780,17 +796,23 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
     send: ["to", "for", "wide", "once", "now"], reply: ["to", "for", "once", "now"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
-    start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [],
+    start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [] } : {}),
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
   if (process.platform === "win32" && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
   switch (sub) {
-    case "list": if (rest.length !== 0) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env);
+    case "list": if (rest.length > 1) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env, rest[0]);
     case "status": if (rest.length !== 0) throw new Error(L.usage); return W.status(parsed.flags.has("json"), L, env);
     case "autostart": if (rest.length !== 1) throw new Error(L.usage); return W.autostart(rest[0], L, env);
     case "stop": if (rest.length !== 0) throw new Error(L.usage); return W.stop(L, env);
-    case "unwatch": if (rest.length !== 1) throw new Error(L.usage); return W.unwatch(rest[0], L, env);
+    case "unwatch": {
+      if (rest.length !== 1) throw new Error(L.usage);
+      // That would end a whole chat without a word to anybody.
+      const whole = readState(env, P).watches.find((w) => w.id === rest[0] && w.sole !== undefined && w.expires > Date.now());
+      if (whole !== undefined && L.whole !== undefined) { console.log(L.whole(whole.chat)); return; }
+      return W.unwatch(rest[0], L, env);
+    }
     case "start": case "serve": {
       if (rest.length !== 0) throw new Error(L.usage);
       const interval = parseInterval(flag("interval"), L, cli.interval);
@@ -804,6 +826,12 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const bin = cli.binary(env);
   if (bin === null) throw new Error(L.noCli);
   const run = cli.runner(bin, env);
+  if (cli.whole !== undefined && ["take", "handoff", "give-back"].includes(sub)) {
+    const to = flag("to"), brief = flag("brief"), all = parsed.flags.has("all");
+    await cli.whole({ sub, rest, all, ...(to !== undefined ? { to } : {}), ...(brief !== undefined ? { brief } : {}), env, run, deliver: (owner, text, later) => W.runDm(owner, text, env, later) });
+    if (sub !== "give-back") await W.reportPoller(L, env);
+    return;
+  }
   const owner = W.resolveOwner(flag("to"), L, env);
   const ttlMs = parseTtl(flag("for"), L);
   const common = { owner, ttlMs, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once") };

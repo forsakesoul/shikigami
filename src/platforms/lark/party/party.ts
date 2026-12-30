@@ -1,12 +1,13 @@
 import { conversationBrief } from "../../../conversation-brief.ts";
 import { investigationHint } from "../investigation.ts";
-import { isAck } from "./acks.ts";
+import { isAck, saysNothing } from "./acks.ts";
 import { isQuestion, isResult } from "./results.ts";
 export { selfNameHits } from "../self-name.ts";
 import {control, covered, enqueue, held, heldBy, isAnswer, markHuman, unspeak} from "../routing.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
 import { verdict } from "../verdict.ts";
 import { concerned, knows, whoLines } from "../know.ts";
+import { pronounLine } from "../pronoun.ts";
 import { noteTold, remembered, type Context } from "../../../told.ts";
 import { below, voiced, voiceLine } from "../../../reply-style.ts";
 import { voiceOf } from "../../../voice.ts";
@@ -253,7 +254,7 @@ function countTurn(m: LarkMessage, chat: string, addressed: boolean, env: NodeJS
 
 /** Should this message wake our member? (Not ours, from a person of our tenant, and @-mentions us or replies to us;
  *  with --all any such message.) */
-export function wakesUs(message: LarkMessage, member: PartyMember, selfUser: string, mine: ReadonlySet<string>, selfBot?: string): WakeKind | null {
+export function wakesUs(message: LarkMessage, member: PartyMember, selfUser: string, mine: ReadonlySet<string>, selfBot?: string, /** It goes on from what a session of ours sent. */ goesOn = false): WakeKind | null {
   if (message.deleted === true || typeof message.message_id !== "string") return null;
   if (message.msg_type === "system" || typeof message.sender?.id !== "string" || message.sender.id === "") return null;
   if (message.sender.id === selfUser) return null;
@@ -269,8 +270,36 @@ export function wakesUs(message: LarkMessage, member: PartyMember, selfUser: str
   const replyTo = message.reply_to ?? null;
   if (replyTo !== null && mine.has(replyTo)) return "reply";
   if (wordsIn(message, member).length > 0) return "message";
+  if (member.all !== true && goesOn) return "reply";
   if (member.mentionOnly === true) return null;
   return member.all === true ? "message" : null;
+}
+
+/** How long somebody whom the session just addressed may go on without a quote or an @. */
+const FOLLOW_MS = 10 * 60_000;
+/** Whoever was just asked something in a group mostly answers without a quote (#375). The message of our agents that this
+ * goes on from: it @-mentions the writer or quotes them, a few minutes ago, and nobody else has written since. Null when
+ * the message is put to somebody else, or says no more than "ok". */
+export function goesOnFrom(message: LarkMessage, listed: readonly LarkMessage[], self: string, byUs: (id: string) => boolean, now = Date.now()): string | null {
+  const who = message.sender?.id, pos = num(message.message_position), at = larkTime(message.create_time) ?? now;
+  if (who === undefined || who === self || pos === null || (message.sender?.sender_type ?? "user") !== "user") return null;
+  if (message.msg_type === "sticker" || typeof message.reply_to === "string" || mentionsOf(message).length > 0 || isAck(plainText(message))) return null;
+  const before = listed.filter((m) => m.deleted !== true && m.msg_type !== "system" && (num(m.message_position) ?? Infinity) < pos).sort((a, b) => num(b.message_position)! - num(a.message_position)!);
+  const others = new Set<string>();
+  for (const m of before) {
+    if (at - (larkTime(m.create_time) ?? now) > FOLLOW_MS) return null;
+    const from = m.sender?.id;
+    if (from !== self) { if (from !== undefined && from !== who && (m.sender?.sender_type ?? "user") === "user") others.add(from); continue; }
+    // The user writes here themselves: it is their talk now.
+    if (typeof m.message_id !== "string" || !byUs(m.message_id)) return null;
+    const quoted = typeof m.reply_to === "string" ? listed.find((x) => x.message_id === m.reply_to)?.sender?.id : undefined;
+    const to = new Set([...mentionsOf(m).flatMap((x) => (x.id !== undefined ? [x.id] : [])), ...(quoted !== undefined ? [quoted] : [])]);
+    if (!to.has(who)) continue;
+    // Somebody else has joined in: it may be them who is spoken to.
+    if ([...others].some((x) => !to.has(x)) || (!isQuestion(plainText(m)) && (message.msg_type ?? "text") === "text" && saysNothing(plainText(message)))) return null;
+    return m.message_id;
+  }
+  return null;
 }
 
 /** The words this session asked for that are in the message. */
@@ -289,6 +318,8 @@ export interface PartyNoteText {
   most?: number;
   mentioned: (speaker: string, group: string) => string;
   replied: (speaker: string, group: string) => string;
+  /** Header for somebody the session just addressed, who writes without a quote or an @. */
+  wentOn?: (speaker: string, group: string) => string;
   /** Header for a plain message in an --all group. */
   wrote?: (speaker: string, group: string) => string;
   readFirst: string;
@@ -437,7 +468,7 @@ export function partyNote(message: LarkMessage, member: PartyMember, kind: WakeK
   const trust = [...trustLine([message], member, T, people), ...(T.duties !== undefined ? [T.duties] : [])];
   const whole = plainText(message), room = Math.max(LEAST_BYTES, NOTE_CONTENT_BYTES - Buffer.byteLength([...trust, ...origin].join("\n")));
   const build = (room: number) => { const content = clip(whole, room); return [
-    (kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
+    (message.goes_on_from !== undefined && T.wentOn !== undefined ? T.wentOn : kind === "mention" ? T.mentioned : kind === "reply" ? T.replied : T.wrote ?? T.mentioned)(speaker, group),
     ...guidance(member, T, String(message.message_id), String(message.message_id), kind !== "message", brief),
     ...trust,
     ...cutNote(message, content, member.chat, T),
@@ -598,11 +629,13 @@ export async function pollParty(deps: PartyPollDeps): Promise<PartyReport> {
           if (!agent && !inFlight && control(state)?.out[chat]?.id!==id && (p.sends[chat] ?? 0) > 0) { p.sends[chat] = 0; delete p.times[chat]; deps.log("party: you spoke in " + chat + "; loop guard reset"); }
         });
       } else {
-        const state = party(readState(env));
+        const whole = readState(env), state = party(whole);
         const current = state.members.find((x) => x.chat === chat);
-        const kind = current === undefined || predatesJoin(m.create_time) || isAnswer(readState(env), m) || skipsAck(readState(env), chat, m) ? null : wakesUs(m, current, self, new Set([...state.mine, ...own]), deps.selfBot);
+        const from = current === undefined ? null : goesOnFrom(m, listed, self, (id) => state.sent.includes(id) || (whole.senders?.[id] !== undefined && whole.senders[id].got !== true), now());
+        const kind = current === undefined || predatesJoin(m.create_time) || isAnswer(readState(env), m) || skipsAck(readState(env), chat, m) ? null : wakesUs(m, current, self, new Set([...state.mine, ...own]), deps.selfBot, from !== null);
+        if (from !== null && kind === "reply") m.goes_on_from = from;
         if (current !== undefined) countTurn(m, chat, kind === "mention" || kind === "reply", env);
-        const claim = current !== undefined && kind !== null ? claimed(deps, current, [m.reply_to]) : undefined;
+        const claim = current !== undefined && kind !== null ? claimed(deps, current, [m.reply_to ?? m.goes_on_from]) : undefined;
         if (claim !== undefined) theirs.push({ message: m, kind: kind!, claim, before: reached });
         else if (current !== undefined && kind !== null) {
           if (batch.length === 0) beforeBatch = reached;
@@ -901,6 +934,15 @@ export function noteRefused(chat: string, env: NodeJS.ProcessEnv): void {
   if (party(readState(env)).unanswered?.[chat] !== undefined) updateState(env, (state) => { const u = party(state).unanswered?.[chat]; if (u !== undefined) u.refused = true; });
 }
 
+/** Does this message in a chat that a session follows wait for an answer from the user's side? For one whose session is closed (oncall-absent.ts). */
+export function wantsAnswer(state: LarkState, chat: string, m: LarkMessage, self: string, direct: boolean): boolean {
+  const p = party(state), member = p.members.find((x) => x.chat === chat);
+  if (member === undefined || m.deleted === true || m.msg_type === "system" || m.msg_type === "sticker" || isAck(plainText(m)) || isAnswer(state, m)) return false;
+  const kind = wakesUs(m, direct ? { ...member, all: true, mentionOnly: undefined } : member, self, new Set([...p.mine, ...Object.keys(state.senders ?? {})]));
+  if (kind === null || onlyToAll(m, self)) return false;
+  return direct || kind !== "message" || wordsIn(m, member).length > 0 || (mentionsOf(m).length === 0 && asks(plainText(m)));
+}
+
 /** Not put to the user in particular: nobody waits for a word from them. */
 const onlyToAll = (m: LarkMessage, self: string | undefined): boolean => toAll(m) && !mentionsOf(m).some((x) => x.id === self);
 
@@ -955,18 +997,19 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const tells = [rules, ...(hinted !== undefined ? [hint] : []), ...(trustLine(items.map((x) => x.message), member, deps.text, people).length > 0 ? ["person"] : [])];
   const about = whoLines(deps.env, items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])), said, deps.text.lang ?? "en", deps.now());
   const duty = dutyLine(items.map((x) => plainText(x.message)).join("\n"), member.title ?? "", deps, said);
-  tells.push(...about.tells, ...duty.tells);
+  const called = pronounLine(deps.env, "lark", items.map((x) => plainText(x.message)).join("\n"), items.flatMap((x) => x.message.sender?.id ?? []), said, deps.text.lang ?? "en");
+  tells.push(...about.tells, ...duty.tells, ...called.tells);
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
   // Nothing says that these are for this session, except that it follows the group.
-  const open = items.filter((x) => x.message.sender_gone === undefined && !(typeof x.message.reply_to === "string" && ownClaim(deps, member, x.message.reply_to)));
+  const open = items.filter((x) => x.message.sender_gone === undefined && !((x.message.reply_to ?? x.message.goes_on_from) && ownClaim(deps, member, (x.message.reply_to ?? x.message.goes_on_from)!)));
   const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = wornNow(party(readState(deps.env)).shapes?.[member.chat], member.chat, said);
   tells.push(...tired.tells);
   const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
     history: listed, current: items.at(-1)!.message}, deps.env);
   const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh");
-  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = partyBatchNote(items, { ...member, label }, text, brief, people, kept && items.every((x) => x.kind === "message"));
   // A long batch leaves older messages out of the note, never the last.
@@ -986,7 +1029,7 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
       const wait = party(state).waits?.[member.chat];
-      const last = items.filter((x) => x.kind !== "message" && x.held !== true && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
+      const last = items.filter((x) => x.kind !== "message" && x.held !== true && x.message.goes_on_from === undefined && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
       if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
       // Only a wake that surely arrived has told the rules.
       if (code === 0) noteTold(state, member.owner, tells, context, deps.now());
@@ -1231,7 +1274,7 @@ export function meantBy(word: string, users: readonly GroupUser[]): string[] {
 
 /** Lark text with "@name" turned into real mentions. Exact, case-insensitive names; ambiguous names refuse. */
 /** `text`: Lark open-API text with <at> tags. `plain`: the same with each mention as plain "@name", for a channel
- * that does not read <at> tags (lark-cli-ext, the web gateway; #139). */
+ * that does not read <at> tags (lark-use, the web gateway; #139). */
 export function withMentions(body: string, users: readonly GroupUser[]): { ok: true; text: string; plain: string; mentioned: GroupUser[]; unknown: string[] } | { ok: false; name: string; candidates: GroupUser[] } {
   // Neutralise mention tags the agent wrote itself: only ours are live.
   let text = body.replace(/<(\/?)at\b/gi, "<$1\u200bat");

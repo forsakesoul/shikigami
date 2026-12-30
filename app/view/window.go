@@ -69,8 +69,12 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.douyin()
 						case pageWeCom:
 							m.wecom()
+						case pageFront:
+							m.front()
 						case pagePeople:
 							m.people()
+						case pageTodos:
+							m.todo()
 						case pageDates:
 							m.planned()
 						case pageHandover:

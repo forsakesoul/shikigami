@@ -25,7 +25,9 @@ type picked struct{ id, model string }
 
 // takes tells whether a question is about handing texts to the AI, so that it
 // is chosen there.
-func takes(v desk.Verb) bool { return v == desk.Learn || v == desk.DatesOn || v == desk.MailRound }
+func takes(v desk.Verb) bool {
+	return v == desk.Learn || v == desk.DatesOn || v == desk.TodoLevel || v == desk.MailRound
+}
 
 // newPick begins with the AI in use, and looks again for what is there.
 func (m *Model) newPick() *ui.Signal[picked] {
@@ -277,6 +279,23 @@ func (m *Model) aiSetting() {
 			})
 		})
 		m.lacking()
+		line()
+	})
+	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.Small != "" }, func() {
+		setting(t.Small, func() string {
+			if x := m.snap.Get().AI; x != nil {
+				return t.SmallSub(x.Small)
+			}
+			return ""
+		}, func() {
+			m.toggle(t.Small, func() bool { x := m.snap.Get().AI; return x != nil && x.Saves }, func(on bool) {
+				to := "off"
+				if on {
+					to = "on"
+				}
+				m.Do(desk.Action{Do: desk.SmallAI, Text: to})
+			})
+		})
 		line()
 	})
 }

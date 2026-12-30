@@ -17,7 +17,7 @@ export const PACKAGES: Record<string, { file: string; sha256: string }> = {
   "linux-arm64": { file: "slack_cli_4.17.0_linux_arm64.tar.gz", sha256: "65ebbae420d8fe1ab8dbfb77204a9742453c052f7b110353174b6d0927869505" },
 };
 const MOST_BYTES = 60_000_000;
-export type Lacks = "system" | "download" | "checksum" | "broken";
+export type Lacks = "system" | "download" | /** This version is not offered any more. */ "gone" | "checksum" | "broken";
 export const toolDir = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "tools", "slack-cli-" + VERSION);
 
 export interface InstallDeps { fetch: typeof fetch; platform: string; arch: string; unpack(archive: string, dir: string): boolean }
@@ -30,6 +30,7 @@ export async function official(env: NodeJS.ProcessEnv = process.env, deps: Insta
   let body: Uint8Array;
   try {
     const r = await deps.fetch("https://downloads.slack-edge.com/slack-cli/" + p.file, { signal: AbortSignal.timeout(400_000) });
+    if (r.status === 403 || r.status === 404 || r.status === 410) return { lacks: "gone" };
     if (!r.ok || Number(r.headers.get("content-length") ?? 0) > MOST_BYTES) return { lacks: "download" };
     body = new Uint8Array(await r.arrayBuffer());
   } catch { return { lacks: "download" }; }

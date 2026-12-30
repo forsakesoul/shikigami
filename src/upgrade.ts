@@ -1,7 +1,7 @@
 // `shikigami upgrade`, per the use-family convention
 // (leeguooooo/plugins docs/upgrade.md): upgrade / upgrade --check / upgrade --json, exit 2 when the check or
 // download fails. The upgrade reruns install.sh pinned to the checked tag, into the directory this binary runs
-// from; companions (ocs, lark-cli-ext, …) are upgraded by the use manager, not here. Mostly nobody runs it by hand:
+// from; companions (ocs, lark-use, …) are upgraded by the use manager, not here. Mostly nobody runs it by hand:
 // auto-update.ts does.
 import { spawnSync } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";

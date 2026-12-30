@@ -272,7 +272,7 @@ export async function cover(
       const fallback = external && isExternalChatError(sent);
       if (fallback) {
         const ext = larkExtRunner();
-        if (!ext) throw Error("External chat requires lark-cli-ext");
+        if (!ext) throw Error("External chat requires lark-use");
         const matches = await ext(["search", "--query", external!]);
         if (matches.code !== 0) throw Error("Cannot verify external contact");
         const people = JSON.parse(matches.stdout).results?.filter(

@@ -7,8 +7,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { aiFor, AI_NAME, codexHome, codexSettings, envFor, findAis, lacksKey, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai } from "./ai.ts";
+import { aiFor, AI_NAME, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
@@ -34,11 +35,11 @@ export class NotStarted extends Error {
 export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "start";
 
 /** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. */
-export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string } = {}): string[] | null {
+export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string } = {}): string[] | null {
   const known = features.split("\n").map((l) => l.trim().split(/\s{2,}/)).filter((x) => x.length === 3) as [string, string, string][];
   if (NEEDS.some((f) => !help.includes(f)) || !known.some(([name]) => name === "shell_tool")) return null;
   const off = known.filter(([name, stage, on]) => name === "shell_tool" || (stage !== "removed" && on === "true" && !PLUMBING.has(name))).map(([name]) => name);
-  return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled",
+  return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled", ...(how.model ? ["-m", how.model, "-c", 'model_reasoning_effort="medium"'] : []),
     ...['sandbox_mode="read-only"', 'approval_policy="never"', "project_doc_max_bytes=0", "skills.include_instructions=false", "skills.bundled.enabled=false", 'history.persistence="none"'].flatMap((c) => ["-c", c]),
     ...off.flatMap((f) => ["--disable", f]), ...(how.schema ? ["--output-schema", how.schema] : []), ...(how.session ? [how.session] : []), "-"];
 }
@@ -50,6 +51,21 @@ export function chosen(text: string): string {
   const c = codexSettings(text);
   const provider = typeof c.model_provider === "string" ? c.model_providers?.[c.model_provider] : undefined;
   return CHOSEN.filter((k) => c[k] !== undefined).map((k) => k + " = " + toml(c[k]) + "\n").join("") + (provider ? "model_providers = " + toml({ [c.model_provider]: provider }) + "\n" : "");
+}
+
+/** The small model for sorting and finding. Undefined: this AI has none, the user's own is as small, or it comes from a service of theirs, which may not have it. */
+export function smallOf(id: AiId, env: NodeJS.ProcessEnv): { model: string; name: string } | undefined {
+  try {
+    if (id === "codex") {
+      const file = join(codexHome(env), "config.toml"), c = existsSync(file) ? codexSettings(readFileSync(file, "utf8")) : {};
+      if ((c.model_provider ?? "openai") !== "openai" || c.model_catalog_json || c.openai_base_url || c.chatgpt_base_url || /terra|luna|mini|nano/i.test(String(c.model ?? ""))) return undefined;
+    }
+    if (id === "claude") {
+      const file = join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), ".claude"), "settings.json"), c = (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}) as { model?: unknown; env?: Record<string, unknown> }, all: Record<string, unknown> = { ...env, ...c.env };
+      if (["ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"].some((k) => all[k]) || /haiku/i.test(String(all.ANTHROPIC_MODEL ?? c.model ?? ""))) return undefined;
+    }
+    return LIGHT[id];
+  } catch { return undefined; } // settings that cannot be read: nothing is changed
 }
 
 /** A folder of its own for Codex, since the user's holds more than settings: instructions, skills, hooks. The login stays
@@ -120,7 +136,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
   const look = (id: string) => {
     const dir = dirOf(id);
     if (!existsSync(join(dir, "pid"))) throw Error("No such run");
-    const ai = aiOf(dir), other = ai.id === "codex" ? undefined : OTHERS[ai.id], base = { id, host: ai.id, residual: false }, code = text(join(dir, "code")).trim();
+    const ai = aiOf(dir), other = ai.id === "codex" ? undefined : OTHERS[ai.id], base = { id, host: ai.id, residual: false, ...(existsSync(join(dir, "light")) ? { light: true as const } : {}) }, code = text(join(dir, "code")).trim();
     if (existsSync(join(dir, "cancelled"))) return { ...base, state: "cancelled", cancel: 1 };
     const told = other ? other.read(text(join(dir, "out"))) : readRun(text(join(dir, "out")));
     // Those that keep no conversation themselves are told it again.
@@ -138,7 +154,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : why() };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, ...how }: { session?: string; from?: string; keep?: boolean; schema?: string }) => {
+  const start = (id: string, prompt: string, { schema, light, ...how }: { session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
     const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
@@ -149,17 +165,19 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     }
     const e = envFor(ai.id, mine);
     if (lacksKey(ai.id, e) !== undefined) { forgetShell(); throw new NotStarted("key"); }
-    if (ai.id !== "codex") return begin(id, dir, e, ai, OTHERS[ai.id], prompt, schema, how);
+    const small = light && choiceOf(mine)?.full !== true ? smallOf(ai.id, e)?.model : undefined;
+    if (ai.id !== "codex") return begin(id, dir, e, small ? { ...ai, light: small } : ai, OTHERS[ai.id], prompt, schema, how);
     const bin = programOf("codex", e);
     if (bin === null) throw new NotStarted("start");
     let args: string[] | null, own: NodeJS.ProcessEnv;
-    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
+    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(small ? { model: small } : {}), ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
     if (args === null) throw new NotStarted("old");
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
     // The text goes in by a file: arguments show in the list of processes.
     writeFileSync(join(dir, "prompt"), prompt, { mode: 0o600 });
     if (schema) writeFileSync(join(dir, "schema.json"), schema, { mode: 0o600 });
+    if (small) writeFileSync(join(dir, "light"), "", { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
     return go(id, dir, bin, args, own);
   };
@@ -184,7 +202,8 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
     const before = how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "";
     const all = before + prompt, asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
-    writeFileSync(join(dir, "ai"), JSON.stringify(ai), { mode: 0o600 });
+    writeFileSync(join(dir, "ai"), JSON.stringify({ id: ai.id, ...(ai.model ? { model: ai.model } : {}) } satisfies Ai), { mode: 0o600 });
+    if (ai.light) writeFileSync(join(dir, "light"), "", { mode: 0o600 });
     if (how.keep || how.from) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
     writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai) : asked, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
@@ -206,7 +225,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
-    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep"), ...(schema ? { schema } : {}) });
+    if (op === "spawn") return start(id, prompt, { keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
     const before = look(first!);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
     return start(id, prompt, { session: before.session as string, from: first! });
@@ -227,25 +246,31 @@ export const confined = confinedRuns();
 
 /** slow: no answer in time. */
 export type Refusal = RunTrouble | "slow" | "stopped";
-export type Answer = { ok: true; text: string } | { ok: false; why: Refusal };
+export type Answer = { ok: true; text: string; /** The small model said it. */ light?: true } | { ok: false; why: Refusal };
 export type Asker = (prompt: string, schema: object, signal: AbortSignal) => Promise<Answer>;
-/** One question that is waited for. Nothing of it stays on the disk. */
-export function asking(run = confined, patienceMs = 5 * 60_000): Asker {
-  return async (prompt, schema, signal) => {
+/** One question that is waited for. Nothing of it stays on the disk. light: for sorting and finding. An account that may not use the small model gets its own, and the small one is tried again the next day. */
+export function asking(run = confined, patienceMs = 5 * 60_000, light = false): Asker {
+  let without = 0;
+  const ask = async (prompt: string, schema: object, signal: AbortSignal, light: boolean): Promise<Answer> => {
     if (signal.aborted) return { ok: false, why: "stopped" };
     const id = randomUUID(), until = Date.now() + patienceMs;
-    try { run("spawn", "--run-id", id, "--schema", JSON.stringify(schema), "--", prompt); } catch (e) { return { ok: false, why: troubleOf(e) }; }
+    try { run("spawn", "--run-id", id, ...(light ? ["--light"] : []), "--schema", JSON.stringify(schema), "--", prompt); } catch (e) { return { ok: false, why: troubleOf(e) }; }
     try {
       for (;;) {
         const r = run("result", id);
-        if (r.state === "ended") return { ok: true, text: r.reply };
+        if (r.state === "ended") return { ok: true, text: r.reply, ...(r.light ? { light: true as const } : {}) };
+        if (r.state !== "running" && r.light && r.trouble === "model") { without = Date.now() + DAY; break; }
         if (r.state !== "running") return { ok: false, why: r.trouble ?? "failed" };
         if (signal.aborted || Date.now() > until) { run("cancel", id); return { ok: false, why: signal.aborted ? "stopped" : "slow" }; }
         await Bun.sleep(300);
       }
     } finally { try { run("drop", id); } catch { /* gone already */ } }
+    return ask(prompt, schema, signal, false);
   };
+  return (prompt, schema, signal) => ask(prompt, schema, signal, light && Date.now() >= without);
 }
+/** For the daily report, dates and mail. */
+export const sorter = (run = confined): Asker => asking(run, undefined, true);
 /** Whether the AI answers at all, with nothing of the user in it. Tells a text that breaks the answer from an AI that is out of order. */
 export const TRIAL = 'This is a test. Answer with {"ok":true} and nothing else.';
 export const answers = (ask: Asker, signal: AbortSignal = new AbortController().signal): Promise<Answer> =>

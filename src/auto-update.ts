@@ -85,7 +85,7 @@ export function working(env: Env = process.env, now = Date.now()): boolean {
   // A draft whose time is over is not being written: its app was signed out or closed meanwhile, and nobody looked again.
   const goesOn = (r: { status?: string; until?: number }) => r.status === "sending" || (r.status === "drafting" && !(r.until && r.until < now - MINUTE * 1000));
   if (alive(lark, "select v from local where k='heartbeat'")) for (const desk of [lark, ...readdirSync(join(home, "oncall")).filter((d) => CHAT_APPS.some((a) => a !== "lark" && d.split("~")[0] === a)).map((d) => join(home, "oncall", d, "desk.sqlite"))])
-    for (const { v } of ask(desk, "select v from local where k like 'room:%' and v!='null'")) try { if (goesOn(JSON.parse(v))) return true; } catch { /* not a room */ }
+    for (const { v } of ask(desk, "select v from local where k glob 'room:*' and v!='null' order by rowid")) try { if (goesOn(JSON.parse(v))) return true; } catch { /* not a room */ }
   return alive(tasks, "select v from control where k='heartbeat'") && ask(tasks, "select id from runs where ended is null limit 1").length > 0;
 }
 

@@ -184,7 +184,9 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin, c.WeCom, c.Tools = cloneSite(c.Douyin), cloneRelay(c.WeCom), cloneTools(c.Tools)
+	c.Front = cloneFront(c.Front)
 	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
+	c.Todos = cloneTodos(c.Todos)
 	if c.AI != nil {
 		x := *c.AI
 		c.AI = &x
@@ -258,6 +260,9 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.toolDetail(a), true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
+	case desk.TodoLevel:
+		// Asked once, about the mailboxes it reads.
+		return mailbox, a.Text != "off" && d.s.Todos.Looked.IsZero()
 	case desk.Cover:
 		// Going on after a pause needs no question; a new chat does.
 		c := d.chat(a.ID)
@@ -444,6 +449,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Mail.Items) == n {
 			return errGone
 		}
+	case desk.WeChatSeen:
+		s.WeChatNews = false
 	case desk.Tick:
 		n := len(s.Board)
 		s.Board = slices.DeleteFunc(s.Board, func(x desk.Pending) bool { return x.ID != "" && x.ID == a.ID })
@@ -458,6 +465,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Dates.Place = a.Text
 	case desk.DateNoted:
 		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
+	case desk.TodoLevel, desk.TodoKeep, desk.TodoDone, desk.TodoUndone, desk.TodoDrop, desk.TodoOpen, desk.TodoShut, desk.TodoAllow:
+		return d.duty(a)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
 	case desk.MailStart:
@@ -605,7 +614,9 @@ func (d *Service) apply(a desk.Action) error {
 		if !ok || !x.Ready {
 			return errGone
 		}
-		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen = x.ID, x.Name, a.Text, true
+		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen, s.AI.Small = x.ID, x.Name, a.Text, true, small[x.ID]
+	case desk.SmallAI:
+		s.AI.Saves = a.Text == "on"
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
 	case desk.ReadNow:
@@ -662,6 +673,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.site(a)
 	case desk.RelayOn, desk.RelayOff, desk.RelayLook, desk.RelayCover, desk.RelayUncover, desk.RelayTake, desk.RelayAgain, desk.RelayDone:
 		return d.relay(a)
+	case desk.FrontPause, desk.FrontResume, desk.FrontCover, desk.FrontUncover, desk.FrontCap, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
+		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NoRex:

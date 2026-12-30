@@ -1,7 +1,9 @@
 import { copy, language } from "./oncall-view.ts";
 import { detectLang, localeOf } from "../../i18n.ts";
+import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
+import { rexInstead } from "./rex-later.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -51,9 +53,11 @@ import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
+import { followFront, frontPage } from "../oncall-front.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
+import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { followHandover } from "./handover.ts";
 import { asking } from "../../confined.ts";
@@ -149,9 +153,10 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping);
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage());
   const desk = withApps(new Desk(undefined, undefined, party));
-  const [said, ...rest] = args;
+  const moved = args[0] === "serve" ? await rexInstead(desk) : null;
+  const [said, ...rest] = moved === null ? args : ["supervise", moved];
   // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.
   const op = said === "install" && rest.length === 0 && !desk.plan() && larkCliPath() === null ? "prepare" : said;
   if (op === "serve") {
@@ -159,8 +164,10 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     followApps(desk);
     void followDouyin(desk);
     void followWecom(desk);
+    followFront(desk);
     void followMail(desk);
     void followDates(desk);
+    void followTodos(desk);
     void followDaily(desk);
     void followHandover(desk, asking());
     showScreen(desk);
@@ -189,12 +196,15 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "serve",
     ];
     const changed = watchBar(desk), program = watchProgram();
+    let tabs = 0;
     while (true) {
       changed();
       if (program() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
       if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
       if (!receiverRunning()) {
+        // It worked without Rex before, and does so again after the next start.
+        if (moved !== null && ++tabs > 3) throw Error(t.rexTab);
         const listed = await runRex(15_000)(["session", "ls", "--json"]);
         if (listed.code !== 0) throw Error(t.rex);
         const sessions = JSON.parse(listed.stdout).sessions;
@@ -204,7 +214,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         const result = await runRex(20_000)([...cmd, ...argv]);
         if (result.code !== 0) throw Error(t.rexTab);
         await Bun.sleep(12000);
-      } else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
+      } else if (moved !== null && desk.get("rexFailed")) { tabs = 0; desk.set("rexFailed", null); }
+      else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
     }
   }
@@ -283,7 +294,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       launch("bootout", domain + "/" + label);
     } catch {}
     launch("bootstrap", domain, plist);
-    return console.log(op === "prepare" ? prepared(desk) : t.installed);
+    return console.log((op === "prepare" ? prepared(desk) : t.installed) + backgroundName(detectLang()));
   }
   const turn = switchOf(args.join(" "));
   if (turn) {

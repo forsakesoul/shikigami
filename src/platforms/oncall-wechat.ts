@@ -19,6 +19,7 @@ import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
+import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
@@ -30,7 +31,7 @@ import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 import { accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath } from "./wechat/chat.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
@@ -239,8 +240,7 @@ export class WechatApi implements DeskApi {
       if (m === null) return [];
       const own = m.sender?.id === WECHAT_SELF;
       // A quoted reply is text too; stickers need no answer.
-      // With @, or as a reply to the user: the one quoted is `chat_user` in a group and `from_user` elsewhere.
-      const to = row.is_mentioned === true || (isObject(row.refer) && this.owner !== "" && (row.refer.chat_user === this.owner || row.refer.from_user === this.owner));
+      const to = wechatToMe(row, this.owner);
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
       return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id && this.id(m.sender.id), sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
     });
@@ -338,7 +338,7 @@ export class WechatDesk extends Desk {
   main?: Desk;
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
-  override knows(t: Target): string { return this.main && t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : ""; }
+  override knows(t: Target, _writers?: ReadonlySet<string>, about = ""): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + pronounPrompt(this.main.db, "wechat", about) : ""; }
   /** Reads the chats of those the user named for it, beside the answers. */
   study(main: Desk): Promise<void> {
     return study(this, main, () => {
@@ -386,7 +386,7 @@ export class WechatDesk extends Desk {
     this.api.switched = false;
     if (p?.owner === owner) return;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected')");
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected')");
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
   }
   /** The status, which is worth showing without WeChat too: `error` then says why. */
@@ -441,7 +441,7 @@ export class WechatDesk extends Desk {
       this.api.sure = known === undefined || this.account !== known;
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
-      const busy = this.db.query("select 1 from local where k like 'cancel:%' limit 1").get();
+      const busy = this.db.query("select 1 from local where k glob 'cancel:*' limit 1").get();
       if (busy || (this.get<string[]>("held-chats") ?? []).length > 0 || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
       this.set("lastPoll", Date.now());
       this.set("error", null);
@@ -460,7 +460,7 @@ export class WechatDesk extends Desk {
       if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
     }
     this.observe(!this.get("error"));
-    for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
+    for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
       if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }

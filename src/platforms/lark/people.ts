@@ -28,7 +28,7 @@ export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wecha
 export function circleOf(desk: Store, k: string): Circle { return desk.get<Record<string, Circle> | null>("circles")?.[k] ?? HOME[appOf(k)]; }
 export function move(desk: Store, k: string, to: Circle): void { desk.set("circles", { ...(desk.get<Record<string, Circle> | null>("circles") ?? {}), [k]: to }); }
 
-export const persons = (db: Database): Person[] => (db.query("select v from local where k like 'person:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Person);
+export const persons = (db: Database): Person[] => (db.query("select v from local where k glob 'person:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Person);
 export const personOf = (all: readonly Person[], k: string): Person | undefined => all.find((p) => p.accounts.some((a) => a.key === k));
 const drop = (desk: Store, id: string) => desk.db.run("delete from local where k=?", ["person:" + id]);
 type Apart = [string, string][];
@@ -89,7 +89,7 @@ export interface ApartNote { key: string; name: string; what: ApartWhat; text: s
 const SIZE: Record<ApartWhat, number> = { relation: 16, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|入院|手術|妊娠|離婚|うつ|給料|給与|年収|借金|住所|丁目|番地|マンション|アパート|マイナンバー|パスポート|salario|sueldo|ingresos|enferm[oea]|embaraz|divorci|pasaporte|domicilio|(?<!\p{L})calle \p{L}|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
-export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k like 'apart:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");
+export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k glob 'apart:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");
 export function setApart(desk: Store, k: string, name: string, what: ApartWhat, value: string, now = Date.now(), by?: "read"): void {
   if (appOf(k) === "lark") throw Error("Work is noted with know set");
   const text = clean(value), at = "apart:" + k + "|" + what;
@@ -111,7 +111,7 @@ export function meeting(desk: Store, people: { who: string; name: string }[], ch
     desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at) } satisfies Met);
   }
 }
-export const metIn = (db: Database): Met[] => (db.query("select v from local where k like 'met:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
+export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
 /** A name good enough to ask about: a full name, not "Li" or "admin". */
 const telling = (n: string) => { const k = key(n); return (k.match(/\p{Script=Han}/gu) ?? []).length >= 2 || (/\s/.test(n.trim()) && k.length >= 6); };
 /** Accounts of the same name on two apps, each the only one of that name there. Asked about, never linked by themselves. */

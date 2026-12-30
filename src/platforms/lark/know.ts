@@ -12,6 +12,7 @@ import type { LarkMessage } from "./chat.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
+import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
 import { appNamed, appOf, APPS, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
@@ -87,7 +88,7 @@ const blank: Learning = { on: false, at: 0, total: 0, queue: [] };
 export const learning = (desk: Desk): Learning => desk.get<Learning | null>("know") ?? blank;
 const put = (desk: Desk, l: Learning) => desk.set("know", l);
 export const facts = (desk: Desk): Fact[] =>
-  (desk.db.query("select v from local where k like 'fact:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact);
+  (desk.db.query("select v from local where k glob 'fact:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact);
 const keep = (desk: Desk, f: Fact) => desk.set("fact:" + f.id, f);
 const drop = (desk: Desk, f: Fact) => desk.db.run("delete from local where k=?", ["fact:" + f.id]);
 const same = (a: string, b: string) => key(a) === key(b);
@@ -185,7 +186,7 @@ export function goBack(desk: Desk, now = Date.now()): void {
 const past = (desk: Desk): Past | null => desk.get<Past | null>("past") ?? null;
 /** The first round takes the last 30 days. Where chats were read before there was a way back, some of that did not fit: look there again. */
 function begin(desk: Desk, now: number): Past {
-  const read = (desk.db.query("select v from local where k like 'learned:%'").all() as { v: string }[]).map((r) => Number(r.v)).filter((t) => t > 0);
+  const read = (desk.db.query("select v from local where k glob 'learned:*' order by rowid").all() as { v: string }[]).map((r) => Number(r.v)).filter((t) => t > 0);
   const to = read.length > 0 ? Math.min(...read) : now - FIRST_DAYS * DAY;
   return { from: to, to, queue: [], day: "", used: 0 };
 }
@@ -198,7 +199,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k like 'talk-wechat~%' or k like 'fact:%' or k like 'learned:%' or k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'met:%' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
   forgetFaces(desk);
 }
 /** The user's word on a fact. */
@@ -486,9 +487,9 @@ export async function upkeep(desk: Desk, now = Date.now()): Promise<void> {
 function lost(desk: Desk, l: Learning, now: number): boolean {
   if (desk.get<number | null>("reread")) return false;
   desk.set("reread", now);
-  const read = desk.db.query("select 1 from local where k like 'learned:%' limit 1").get() !== null;
+  const read = desk.db.query("select 1 from local where k glob 'learned:*' limit 1").get() !== null;
   if (!read || facts(desk).some((f) => !f.said) || traitsIn(desk.db).some((t) => t.by === "read")) return false;
-  desk.db.run("delete from local where k like 'learned:%'");
+  desk.db.run("delete from local where k glob 'learned:*'");
   const p = past(desk);
   if (p) desk.set("past", { ...begin(desk, now), from: p.year ? Math.min(p.from, now - FIRST_DAYS * DAY) : now - FIRST_DAYS * DAY, ...(p.year ? { year: true } : {}) } satisfies Past);
   put(desk, { ...l, at: 0, queue: [], total: 0 });
@@ -604,6 +605,8 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
   // Somebody who names their own account elsewhere: no guess, so it needs no question.
   for (const { row } of picked) if (row.sender!.id !== me && /^ou_\w+$/.test(row.sender!.id!)) for (const x of ownAccounts(row.content!))
     link(desk, { app: "lark", key: row.sender!.id!, name: row.sender!.name || row.sender!.id! }, x, "own", now);
+  const theirs = Object.values(people).filter((p) => p.who !== ME);
+  heardPronouns(desk, "lark", lines.flatMap((l, i) => (l.typed ? [{ id: String(picked[i]!.row.message_id), text: picked[i]!.text }] : [])), theirs.length === 1 ? theirs[0]!.who : undefined);
   // Those the user may be talking about here, whoever was noted last first.
   const others: Record<string, { who: string; name: string }> = {}, inside = new Set(Object.values(people).map((p) => p.who));
   if (lines.some((l) => l.mine)) for (const x of [...facts(desk), ...traitsIn(desk.db)].filter((x) => x.who !== ME && x.name !== "" && !inside.has(x.who)).sort((a, b) => b.last - a.last)) {
@@ -673,7 +676,7 @@ export function dutiesBeside(desk: Desk, app: AppName, about: string, now = Date
   const out: string[] = [];
   let used = 0;
   for (const f of list) { const line = (f.who === ME ? "owner" : f.name) + ": " + phrase(f, "en"); if ((used += line.length) <= 1500) out.push(line); }
-  return out.length === 0 ? "" : "Confirmed by the owner, who does what: " + JSON.stringify(out) + HOW;
+  return pronounPrompt(desk.db, app, about) + (out.length === 0 ? "" : "Confirmed by the owner, who does what: " + JSON.stringify(out) + HOW);
 }
 /** Background for a draft: who the other side is, then who does what. What the messages are about comes first, then the user and the writers. */
 export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.now(), about = ""): string {
@@ -699,6 +702,7 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
   return (off.length === 0 ? "" : "Mentioned here, and on leave: " + JSON.stringify(off.map((l) => l.name + ", until " + l.to)) + ". Send nobody to them before they are back. If somebody asks for them, say that they are on leave until then, without a reason. ") +
     (spoken.length === 0 ? "" : "Mentioned here, and no longer with the company: " + JSON.stringify(spoken) + ". Tell nobody to ask or contact them and name them as responsible for nothing; if that is what was asked, say that they have left and, only if it is known below, who has it now. Never say or guess why they left. ") +
     (here.length === 0 ? "" : "Writing here, and no longer with the company: " + JSON.stringify(here) + ". Answer as the owner would; do not bring it up. ") +
+    pronounPrompt(desk.db, "lark", about, writers) +
     (calls ? "Use a name in the reply only where the owner usually does: most replies need none. " : "") +
     (Object.keys(means).length === 0 ? "" : "Whom nicknames in these messages mean: " + JSON.stringify(means) + ". ") +
     (Object.keys(speak).length === 0 ? "" : "What the owner calls these people when speaking about them to others; never write it to them: " + JSON.stringify(speak) + ". ") +
@@ -762,7 +766,7 @@ export function caution(env: NodeJS.ProcessEnv, chat: string): { review: boolean
   try {
     db.exec("pragma busy_timeout=4000");
     const row = db.query("select v from local where k=?").get(REVIEW) as { v: string } | null;
-    const list = (db.query("select v from local where k like 'fact:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact);
+    const list = (db.query("select v from local where k glob 'fact:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact);
     const rules = db.query("select v from local where k=?").get(RULES) as { v: string } | null;
     return { review: row !== null && ((JSON.parse(row.v) as string[] | null) ?? []).includes(chat), ...care(list, rules === null ? null : JSON.parse(rules.v) as Record<string, Rule> | null, traitsIn(db)) };
   } finally { db.close(); }
@@ -783,7 +787,7 @@ export function outside<T>(env: NodeJS.ProcessEnv, use: (list: Fact[], traits: T
     const db = new Database(deskPath(env), { readonly: true });
     try {
       db.exec("pragma busy_timeout=2000");
-      return use((db.query("select v from local where k like 'fact:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact), traitsIn(db), db);
+      return use((db.query("select v from local where k glob 'fact:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Fact), traitsIn(db), db);
     } finally { db.close(); }
   } catch { return null; }
 }
@@ -843,7 +847,7 @@ export function knows(env: NodeJS.ProcessEnv): boolean {
   if (!existsSync(path)) return false;
   try {
     const db = new Database(path, { readonly: true });
-    try { return db.query("select 1 from local where (k like 'fact:%' and v like '%\"state\":\"yes\"%') or (k like 'trait:%' and v like '%\"by\":\"said\"%') limit 1").get() !== null; } finally { db.close(); }
+    try { return db.query("select 1 from local where (k glob 'fact:*' and v like '%\"state\":\"yes\"%') or (k glob 'trait:*' and v like '%\"by\":\"said\"%') limit 1").get() !== null; } finally { db.close(); }
   } catch { return false; }
 }
 
@@ -860,7 +864,7 @@ export function concerned(env: NodeJS.ProcessEnv, text: string, lang: Locale, no
   }) ?? [];
 }
 
-const usage = "know [<name, project, area, module or word> …] | know add <name|me> ['<what they are responsible for>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>] | know edit <id> [--project …] [--area …] [--module …] [--text …] ('' takes a part away) | know same '<project>' '<other name of it>' [off] | know tag <name> '<boss, client, …>' [off] | know wrong <id> | know card <name|me> | know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <what the user calls them to their face>] [--mention <what the user calls them to others>] ('-' for no nickname) [--care ask|show] ('' takes one away) | know link <name> <wechat|douyin|xiaohongshu|…> '<account name>' | know unlink <name> <app> | know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <…>] [--tone <…>] | know org | know back (read the last year too)";
+const usage = "know [<name, project, area, module or word> …] | know add <name|me> ['<what they are responsible for>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>] | know edit <id> [--project …] [--area …] [--module …] [--text …] ('' takes a part away) | know same '<project>' '<other name of it>' [off] | know tag <name> '<boss, client, …>' [off] | know pronoun <name> <he|she|they|off> (they: neither he nor she) | know wrong <id> | know card <name|me> | know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <what the user calls them to their face>] [--mention <what the user calls them to others>] ('-' for no nickname) [--care ask|show] ('' takes one away) | know link <name> <wechat|douyin|xiaohongshu|…> '<account name>' | know unlink <name> <app> | know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <…>] [--tone <…>] | know org | know back (read the last year too)";
 /** By a name already on record, else looked up in Lark. */
 export async function person(desk: Desk, name: string): Promise<[who: string, name: string]> {
   if (/^(?:me|我)$/i.test(name.trim())) return [ME, name.trim()];
@@ -966,6 +970,13 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     setTag(desk, who, shown, tag, off === undefined, now);
     return console.log("Noted");
   }
+  if (args[0] === "pronoun") {
+    const [, name, is] = args;
+    if (args.length !== 3 || !name?.trim() || !(is === "off" || (PRONOUNS as readonly string[]).includes(is!))) throw Error(usage);
+    const known = onlyOne(desk.db, name), [who, shown] = known === undefined ? await person(desk, name) : [known, clean(name)];
+    setPronoun(desk, who, shown, is === "off" ? "" : is!, now);
+    return console.log("Noted");
+  }
   if (args[0] === "card" || args[0] === "set" || args[0] === "org") split(desk, facts(desk), now);
   if (args[0] === "set") {
     const names = { title: "title", team: "team", "reports-to": "boss", city: "city", office: "office", "same-office": "near", tone: "tone", call: "call", mention: "mention", care: "care" } as const, { parts, rest } = flags(args.slice(1), Object.keys(names));
@@ -993,7 +1004,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     if (args.length !== 2 || !args[1]!.trim()) throw Error(usage);
     const [who, shown] = await person(desk, args[1]!), all = traitsIn(desk.db), c = cardOf(all, who, now), list = facts(desk).filter((f) => f.who === who);
     const from = { said: "the user", book: "Lark contacts", mac: "time zone of this Mac", read: "chats" };
-    return console.log(JSON.stringify({ name: c.name || shown, ...(leftIn(desk.db).has(who) ? { left: "has left the company, found out on " + dayFound(leftIn(desk.db).get(who)!) } : {}), ...leaves(desk.db, now).filter((l) => l.who === who).reduce((_x, l) => ({ away: { from: l.from, to: l.to, ...(l.why ? { why: l.why } : {}) } }), {}), line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
+    return console.log(JSON.stringify({ name: c.name || shown, ...(leftIn(desk.db).has(who) ? { left: "has left the company, found out on " + dayFound(leftIn(desk.db).get(who)!) } : {}), ...leaves(desk.db, now).filter((l) => l.who === who).reduce((_x, l) => ({ away: { from: l.from, to: l.to, ...(l.why ? { why: l.why } : {}) } }), {}), line: cardLine(c, tagsOf(list, who, now), lang) || undefined, ...((p) => (p ? { pronoun: { value: p.text, from: p.by === "said" ? "the user" : "messages the user typed" } } : {}))(pronounOf(pronouns(desk.db), persons(desk.db), who)), ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w === "boss" ? "reports-to" : w === "near" ? "same-office" : w, { value: c[w].text, from: from[c[w].by], ...(c[w].sure ? {} : { probably: true }) }]] : []))),
       duties: usable(list, all, now).filter(({ f }) => f.kind === "role").map(({ f, sure: yes }) => phrase(f, lang) + (yes ? "" : "?")), unknown: WHATS.filter((w) => c[w] === undefined && !(w === "near" && who === ME)).map((w) => (w === "boss" ? "reports-to" : w === "near" ? "same-office" : w)) }));
   }
   if (args[0] === "link" || args[0] === "unlink") {

@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/netproxy"
+	"github.com/egoist/mygo/plugins/updater"
 
 	"github.com/leeguooooo/shikigami/app/keep"
 	"github.com/leeguooooo/shikigami/app/view"
@@ -92,6 +94,7 @@ type updates struct {
 	choice keep.Auto
 	turn   keep.Turn
 	nudge  chan struct{}
+	rest   *resume
 
 	// looking is held by whoever looks or installs.
 	looking sync.Mutex
@@ -104,6 +107,12 @@ type updates struct {
 func (a *app) keepCurrent(dir string, first bool) {
 	u := &updates{a: a, choice: keep.Auto{Home: a.link.Home(), Old: filepath.Join(dir, "updater.json")}, turn: keep.Turn{File: filepath.Join(dir, "turn.json"), Home: a.link.Home(), Place: keep.Place()}, nudge: make(chan struct{}, 1)}
 	a.fresh = u
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		cache = os.TempDir()
+	}
+	u.rest = newResume(netproxy.Transport().Clone(), filepath.Join(cache, "Shikigami", "update"))
+	updater.SetHTTPClient(&http.Client{Transport: u.rest})
 	a.m.Updater = u
 	noteVersion(filepath.Join(dir, "version"), a.m.AppVersion)
 	now := view.Updates{Auto: u.choice.On(), Undone: mygo.Updater.RolledBack()}
@@ -264,7 +273,7 @@ func (u *updates) look(install, asked bool) error {
 	if u.found != "" {
 		return nil // it runs at the next start, which looks again
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour) // on a slow network
 	defer cancel()
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil {
@@ -289,11 +298,13 @@ func (u *updates) look(install, asked bool) error {
 		}
 	}
 	last := 0
-	if err := up.Install(ctx, func(have, all int64) {
-		if now := share(have, all); now != last {
-			last = now
-			u.show(func(x *view.Updates) { x.Percent = now })
-		}
+	if err := u.rest.install(ctx, func() error {
+		return up.Install(ctx, func(have, all int64) {
+			if now := share(have, all); now != last {
+				last = now
+				u.show(func(x *view.Updates) { x.Percent = now })
+			}
+		})
 	}); err != nil {
 		return err
 	}

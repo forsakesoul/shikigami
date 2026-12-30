@@ -136,7 +136,7 @@ shikigami voice show                 # how to write right now; sessions run this
 shikigami voice off
 ```
 
-`set` and `off` run only where input and output are both a terminal and `CLAUDECODE` is not set. That keeps out pipes and Claude Code, not every program that can open a terminal of its own.
+`set` and `off` run only where input and output are both a terminal, and not in an agent session: one that carries a known session variable, or one that `ocs` can identify. That does not keep out every program that can open a terminal of its own.
 
 Both share one choice. Without one, replies follow your own writing notes, as above. A chosen Skill takes the place of the guidance above about stop-slop-zh and `chat-style.md`, and after `shikigami voice off` the notes count again. The rules about language, silence, promises, trust and questions about AI stay and come first, and so does the writing check before sending. Sessions get neither its path nor its text in a message, only a line that says to run `shikigami voice show` before each draft. So another choice, an edit or `voice off` holds from the next draft on. The line stays in messages after `voice off` and when the file cannot be used, because an open session goes back to the default only when something makes it ask. Who never chose a voice never sees it. On-call drafts get its text, at most about 4000 characters, cut at a line where possible, without the files beside it. Either way the text goes to the model you chose. The file must be a regular `SKILL.md` of up to 256 KiB (its folder may be a link). When it cannot be used, the default holds, `shikigami voice` says why and the choice is kept.
 

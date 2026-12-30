@@ -60,6 +60,17 @@ test("agreed on, by somebody known, with a clear time: it is made, once", async 
   expect(plans()).toHaveLength(1);
 });
 
+test("what a mail names only a day for is left to the to-dos while they are made of mails", async () => {
+  turnOn(env, ["mail"], "zh", now, ["work"]); choose(env, "mac", now);
+  const mails = [say("报告周五交", { source: "mail" }), say("周五下午三点评审会", { source: "mail" })], items = [{ n: 1, title: "报告", quote: "报告周五交", when: ["周五"] }, { n: 2, quote: "周五下午三点评审会", when: ["周五下午三点"] }];
+  const once = (mailDays: boolean) => lookRound({ env, now: () => now, sources: [{ name: "mail", every: 600_000, read: async () => mails }], mailDays: () => mailDays, ask: async () => ({ ok: true, text: JSON.stringify({ items: items.map(find) }) }) }, new AbortController().signal);
+  await once(true);
+  expect(plans().map((p) => p.title)).toEqual(["评审会"]);
+  change(env, now, (s) => { s.plans = []; s.seen = {}; }); now += 11 * 60_000;
+  await once(false);
+  expect(plans().map((p) => p.title).sort()).toEqual(["报告", "评审会"].sort());
+});
+
 test("nothing new asks no model, and a message is judged once", async () => {
   on();
   const m = say("周五下午三点评审会");
@@ -245,4 +256,28 @@ test("a channel that cannot be read is said, and nothing is lost", async () => {
   await round([say("周五下午三点评审会", { at: NOW - 3_600_000 })], [{ quote: "周五下午三点评审会", when: ["周五下午三点"] }]);
   expect(plans()).toHaveLength(1);
   expect(look(env, now).trouble).toBeUndefined();
+});
+
+test("a deadline in which the small model finds nothing is read by the user's own", async () => {
+  on();
+  const first: string[] = [], second: string[] = [], said = [say("周五下午三点评审会"), say("合同最晚1月5号交给法务，麻烦你签一下", { chat: "c2" }), say("周五好像要下雨", { chat: "c3" })];
+  const round = async (light: boolean, careful: Answer) => {
+    await lookRound({ env, now: () => now, sources: [{ name: "lark", every: 600_000, read: async () => said }],
+      ask: async (q) => { first.push(q); return { ok: true, ...(light ? { light: true as const } : {}), text: JSON.stringify({ items: q.includes("评审会\"}") ? [find({ quote: "周五下午三点评审会", when: ["周五下午三点"] })] : [] }) }; },
+      careful: async (q) => { second.push(q); return careful; } }, new AbortController().signal);
+    now += 61 * 60_000;
+  };
+  // Not reached: what was found stays, and only the deadline is asked about again.
+  await round(true, { ok: false, why: "slow" });
+  expect(plans()).toMatchObject([{ title: "评审会" }]);
+  expect(second[0]).toContain("合同最晚");
+  expect(second[0]).not.toContain("下雨");
+  await round(true, { ok: true, text: JSON.stringify({ items: [find({ title: "签合同", quote: "合同最晚1月5号交给法务", when: ["1月5号"] })] }) });
+  expect(plans()).toMatchObject([{ title: "评审会" }, { title: "签合同", time: { day: "2027-01-05" } }]);
+  await round(true, { ok: false, why: "failed" });
+  expect([first.length, second.length]).toEqual([2, 3]); // one more to see whether it answers at all
+  // The user's own model has nobody to ask.
+  said.push(say("报告周四之前给我", { chat: "c4", at: now - 60_000 }));
+  await round(false, { ok: false, why: "failed" });
+  expect([first.length, second.length]).toEqual([3, 3]);
 });

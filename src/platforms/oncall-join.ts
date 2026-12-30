@@ -11,17 +11,37 @@ import { signInWords } from "./slack/signin-words.ts";
 import { slackTexts } from "./slack/setup.ts";
 import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
 import { pairing } from "./oncall-whatsapp-pair.ts";
+import { DingtalkDesk, dingtalkDesk } from "./oncall-dingtalk.ts";
+import { DingtalkSignIn, signInDeps as dingtalkDeps } from "./dingtalk/signin.ts";
 import { TelegramDesk } from "./oncall-telegram.ts";
 import { TelegramSignIn, telegramAbout } from "./telegram/connect.ts";
 import { telegramAccount, telegramLogout } from "./telegram/gramjs.ts";
+import { FrontDesk } from "../front/desk.ts";
+import { frontTexts } from "../front/words.ts";
+import { readBot } from "./telegram/bot.ts";
+import { BotSignIn, dropBot } from "./telegram/bot-connect.ts";
 import { words as telegramWords } from "./telegram/setup.ts";
 
-export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, signIn = new TelegramSignIn(env), slackIn?: SlackSignIn): Record<string, Joining> {
+export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch, signIn = new TelegramSignIn(env), slackIn?: SlackSignIn, dingtalkIn = dingtalkDeps(env)): Record<string, Joining> {
+  const dingtalk = new DingtalkSignIn(() => {
+    let d = main.others.find((d): d is DingtalkDesk => d instanceof DingtalkDesk);
+    // Installed just now. The service finds it by itself within a minute.
+    if (!d && (d = dingtalkDesk(env) ?? undefined)) { d.main = main; main.others.push(d); }
+    if (!d) throw Error("no dws");
+    d.ready();
+  }, dingtalkIn);
   const telegram = () => main.others.find((d): d is TelegramDesk => d instanceof TelegramDesk);
   const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);
   const desk = () => main.others.find((d): d is SlackDesk => d instanceof SlackDesk);
+  const front = new FrontDesk(env), botIn = new BotSignIn(front, fetchImpl);
   const slack = slackIn ?? new SlackSignIn(env, () => desk()?.ready(), signInDeps(env, fetchImpl));
   return {
+    dingtalk: {
+      where: () => ({ live: true, about: "" }),
+      connect: (_key: string, field: string | undefined, l: Locale) => dingtalk.step(field, l),
+      // The sign-in is that of the user's own dws, which other programs may use: it is not ended from here.
+      disconnect: async () => ({ done: false, text: "" }),
+    },
     slack: {
       where: (l) => {
         const w = signInWords[l], live = hasAppToken(env), channels = slackAccount(env)?.channels === true;
@@ -49,6 +69,12 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
         const { ended } = await telegramLogout(env);
         return { done: true, text: ended ? telegramWords[l].gone : telegramWords[l].kept };
       },
+    },
+    // The bot of the front desk. It stands beside the own account: each is connected and let go of alone.
+    "telegram-bot": {
+      where: (l) => ({ live: false, about: frontTexts[l].about(readBot(env)?.username ?? ""), more: { label: frontTexts[l].more, next: "group" } }),
+      connect: (key: string, field: string | undefined, l: Locale) => botIn.step(key, field, l),
+      async disconnect(l: Locale) { dropBot(front); return { done: true, text: frontTexts[l].gone }; },
     },
     whatsapp: {
       where: (l) => ({ live: true, about: whatsappTexts[l].about }),

@@ -73,7 +73,7 @@ export function terminalConfirm(question: string, env: NodeJS.ProcessEnv = proce
 /** Wake-note wording for pollParty. */
 export function partyNoteText(lang: Locale): PartyNoteText {
   const P = partyMessages(lang);
-  return { mentioned: P.partyMentioned, replied: P.partyReplied, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll, mayBe: larkMessages(lang).mayBe, senderGone: larkMessages(lang).senderGone,
+  return { mentioned: P.partyMentioned, replied: P.partyReplied, wentOn: P.partyWentOn, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll, mayBe: larkMessages(lang).mayBe, senderGone: larkMessages(lang).senderGone,
     silent: P.partySilent, only: P.partyOnly, onlyTrusted: P.partyOnlyTrusted, person: P.partyPerson, know: P.partyKnow, whose: P.partyWhose, lang, quoted: larkMessages(lang).quoted, decided: P.partyDecided,
     quiet: P.partyQuiet, unmarked: P.partyUnmarked, marked: P.partyMarked, brief: P.partyBrief, personAgain: P.partyPersonAgain, digest: P.partyDigest,
     batch: P.partyBatch, item: P.partyItem, more: P.partyMore };
@@ -488,7 +488,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   let id = result.ok ? String(result.data.message_id ?? "") : "";
   let ext: ExtSent | null = null;
   let extUnknown = false;
-  // External person/group: the open API refuses it (230038/230027/232033). Fall back to lark-cli-ext
+  // External person/group: the open API refuses it (230038/230027/232033). Fall back to lark-use
   // (the external-send plugin: sends through the Lark web gateway using the local Chrome login). From 0.2.0
   // it turns <at> tags into real mentions and threads --reply-to; an older one reads neither (#139), so it gets
   // plain "@name" text and the output says nobody was notified / not threaded. The version is asked first
@@ -734,25 +734,25 @@ async function findUser(run: LarkRun, who: string, L: Text): Promise<GroupUser> 
 }
 
 /** One line per group for `party list` and `shikigami lark status`. */
-/** What a lark-cli-ext send did about mentions and the reply target, as far as its output shows (#139). */
+/** What a lark-use send did about mentions and the reply target, as far as its output shows (#139). */
 export interface ExtSent {
-  /** Names lark-cli-ext reports as real mentions. */
+  /** Names lark-use reports as real mentions. */
   mentioned: string[];
-  /** Names asked for but not reported: plain text (old lark-cli-ext) or unconfirmed. */
+  /** Names asked for but not reported: plain text (old lark-use) or unconfirmed. */
   missed: string[];
-  /** The old lark-cli-ext: it reads no <at> tags, so the missed names are certainly plain text. */
+  /** The old lark-use: it reads no <at> tags, so the missed names are certainly plain text. */
   plain: boolean;
   /** --reply-to that is not shown as threaded. */
   unthreaded?: string;
 }
 
-/** lark-cli-ext 0.2.0+ reads <at> tags and takes --reply-to; `--version` prints {"ok":true,"version":"x.y.z"}. Unknown = no. */
+/** lark-use 0.2.0+ reads <at> tags and takes --reply-to; `--version` prints {"ok":true,"version":"x.y.z"}. Unknown = no. */
 export function extSupportsMentions(versionOutput: string): boolean {
   const m = /"version"\s*:\s*"(\d+)\.(\d+)\./.exec(versionOutput);
   return m !== null && (Number(m[1]) > 0 || Number(m[2]) >= 2);
 }
 
-/** Read a successful lark-cli-ext send: 0.2.0+ lists real mentions and the reply target at the top level. It refuses
+/** Read a successful lark-use send: 0.2.0+ lists real mentions and the reply target at the top level. It refuses
  * (sends nothing) when an <at> tag does not resolve; still, a name it does not report back is called unconfirmed,
  * never claimed. */
 export function extOutcome(stdout: string, rich: boolean, asked: ReadonlyArray<GroupUser>, replyTo: string | undefined): ExtSent {
@@ -761,7 +761,7 @@ export function extOutcome(stdout: string, rich: boolean, asked: ReadonlyArray<G
   const names = [...new Set(asked.map((u) => u.name))];
   const reported = rich && Array.isArray(out.mentions) ? (out.mentions as Array<{ name?: unknown }>).map((m) => String(m.name ?? "")) : [];
   const lower = new Set(reported.map((n) => n.toLowerCase()));
-  // Per person: only a name lark-cli-ext reports back counts; anyone else is named as unconfirmed.
+  // Per person: only a name lark-use reports back counts; anyone else is named as unconfirmed.
   const mentioned = names.filter((n) => lower.has(n.toLowerCase()));
   const threaded = rich && typeof out.reply === "object" && out.reply !== null && typeof out.reply.parentId === "string" && out.reply.parentId !== "";
   return { mentioned, missed: names.filter((n) => !mentioned.includes(n)), plain: !rich, ...(replyTo !== undefined && !threaded ? { unthreaded: replyTo } : {}) };

@@ -155,7 +155,7 @@ export function setGrave(desk: Desk, key: string, set: number, on: boolean): voi
 }
 
 export const wishes = (desk: Desk, at = Date.now()): Wish[] =>
-  (desk.db.query("select v from local where k like 'delegate-wish:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Wish)
+  (desk.db.query("select v from local where k glob 'delegate-wish:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Wish)
     .filter((w) => at - w.at < WISH_MS).sort((a, b) => a.at - b.at);
 export const dropWish = (desk: Desk, key: string): void => { desk.db.run("delete from local where k=?", ["delegate-wish:" + key]); };
 

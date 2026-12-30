@@ -281,6 +281,8 @@ const DATED = new RegExp([
 ].join("|"), "iu");
 /** Said of something that is planned already, it needs no date: "it is off", "can we make it later". */
 const CHANGED = /不休|不请假|改|取消|推迟|延[后期迟]|提前|顺延|不开了|不去了|不来了|来不了|去不了|晚[一点]|早[一点]|变更|変更|延期|中止|キャンセル|リスケ|遅れ|\b(?:cancel\w*|call(?:ed)? off|postpon\w*|resched\w*|push(?:ed)?|mov(?:e|ed|ing)|delay\w*|earlier|later|can'?t make it|aplaz\w+|pospon\w+|cambi\w+|más tarde|antes)\b/iu;
+/** Said of a deadline. One that is overlooked is lost, so it gets a second look. */
+const DEADLINE = /最晚|最迟|截止|截至|到期|逾期|期限|[之以]前|[日号點点天周月底午晚]前|签|付|缴|締め?切|まで|署名|支払|提出|\b(?:by (?!the way)|before|until|no later than|deadline|due|sign|pay|submit|expires?)\b|antes del?\b|a más tardar|\bplazo|\bvence|\bfirmar|\bpagar/iu;
 /** Is there any word for a day or an hour? Without one no model is asked. */
 export const dated = (text: string): boolean => DATED.test(text.normalize("NFKC"));
 const ZONE = /\b(?:UTC|GMT|[PMCE][SD]T|CES?T|BST|IST|JST|KST|HKT|SGT|AE[SD]T)\b|(?:北京|东京|東京|日本|纽约|伦敦|新加坡|香港|台北|洛杉矶|当地|美东|美西|太平洋|西部|东部|現地)\s*时间|(?:日本|現地|北京|東京)時間|\b(?:local|pacific|eastern|central|beijing|tokyo|london) time\b|\bhora (?:local|de|peninsular)\b/giu;
@@ -384,7 +386,7 @@ export function findings(reply: string): Found[] | null {
 const titleOf = (s: string): string => { const t = line(s.replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, "…"), 60); return secretive(t) || /\d{6,}/.test(t) ? "" : t; };
 
 /** Takes a finding in, as far as it holds: `said` is the line it names and `known` what the model was told of. */
-export function take(s: Dates, f: Found, said: Said, known: string[], now: number, days?: Days): void {
+export function take(s: Dates, f: Found, said: Said, known: string[], now: number, days?: Days, mailDays = false): void {
   if (f.leave === true) { if (days) onLeave(s, f, said, now, days); return; }
   const quote = f.quote.trim(), title = titleOf(f.title), words = f.when.map((w) => w.trim()).filter(Boolean);
   // Copied, not made up.
@@ -422,6 +424,8 @@ export function take(s: Dates, f: Found, said: Said, known: string[], now: numbe
     return;
   }
   if (title === "" || f.change === "cancelled" || f.change === "settled" || found === undefined || found === "past" || (time && over(time, now))) return;
+  // What has only a day is something to do, and todos.ts has it from the same mail.
+  if (mailDays && said.source === "mail" && time && "day" in time) return;
   // The model did not see that it is there already.
   if (time && s.plans.some((p) => p.title === title && (same(p.time, time) || same(p.ask?.time, time)))) return;
   const why = doubt("open");
@@ -481,7 +485,7 @@ export interface Source {
   /** Everything since then, also what has no date in it: it tells what the rest is about. Null: it could not be read. */
   read(since: number, signal: AbortSignal, boxes: string[]): Promise<Said[] | null>;
 }
-export interface Deps { env: NodeJS.ProcessEnv; now: () => number; ask: Asker; sources: Source[]; /** Without it nobody's leave is noted. */ days?: Days }
+export interface Deps { env: NodeJS.ProcessEnv; now: () => number; ask: Asker; /** The user's own model, for deadlines in which the small one found nothing. */ careful?: Asker; sources: Source[]; /** Without it nobody's leave is noted. */ days?: Days; /** Are to-dos made of mails? */ mailDays?: () => boolean }
 
 /** One look at each channel whose turn it is. */
 export async function lookRound(d: Deps, signal: AbortSignal): Promise<void> {
@@ -509,32 +513,38 @@ async function one(d: Deps, source: Source, turn: NonNullable<Dates["on"]>, to: 
   const planned = new Set(s.plans.filter((p) => p.state !== "off" && !p.hands && !(p.time && over(p.time, start))).map((p) => p.chat));
   const worth = (m: Said) => { const chat = m.source + ":" + m.chat; return dated(m.text) || open.has(chat) || (planned.has(chat) && CHANGED.test(m.text)); };
   const fresh = all.filter((m) => (m.late || m.at > to - LATE) && !m.aside && s.seen[key(m)] === undefined && !secretive(m.text) && worth(m));
-  for (let i = 0; i < fresh.length; i += AT_ONCE) {
-    const part = fresh.slice(i, i + AT_ONCE), today = dayOf(d.now()), state = look(env, d.now());
-    if (state.asked?.day === today && state.asked.n >= A_DAY) { mine((x) => looked(x, (fresh[i]!.at) - 1)); return; }
+  /** Asks about some of them and takes in what is found. False: that was all for now. */
+  const pass = async (part: Said[], again?: Asker): Promise<boolean> => {
+    const today = dayOf(d.now()), state = look(env, d.now());
+    if (!again && state.asked?.day === today && state.asked.n >= A_DAY) { mine((x) => looked(x, part[0]!.at - 1)); return false; }
     const known = state.plans.filter((p) => !p.leave && !(p.time && over(p.time, d.now()))).slice(-KNOWN); // whose leave it is, is found by who writes
-    if (!mine((x) => { x.asked = { day: today, n: (x.asked?.day === today ? x.asked.n : 0) + 1 }; })) return;
-    const answer = await d.ask(question(linesOf(part, all), known.map((p, k) => ({ number: k + 1, title: p.title, chat: p.where, ...(p.time ? { time: "day" in p.time ? p.time.day : stamp(p.time.at) } : {}), open: p.ask !== undefined, ...(p.gone ? { cancelled: true } : {}) })), state.on?.locale ?? "en", d.now()), SCHEMA, signal);
-    if (signal.aborted) return;
+    if (!mine((x) => { if (!again) x.asked = { day: today, n: (x.asked?.day === today ? x.asked.n : 0) + 1 }; })) return false;
+    const answer = await (again ?? d.ask)(question(linesOf(part, all), known.map((p, k) => ({ number: k + 1, title: p.title, chat: p.where, ...(p.time ? { time: "day" in p.time ? p.time.day : stamp(p.time.at) } : {}), open: p.ask !== undefined, ...(p.gone ? { cancelled: true } : {}) })), state.on?.locale ?? "en", d.now()), SCHEMA, signal);
+    if (signal.aborted) return false;
     const got = answer.ok ? findings(answer.text) : null;
     if (got === null) {
       const why = answer.ok ? "failed" as const : answer.why;
-      if (why === "stopped") return;
+      if (why === "stopped") return false;
       // Tried again later, but not for ever: a message that breaks the answer must not hold up the rest.
       // It is the message only if the AI answers something else.
-      const well = why === "failed" || why === "slow" ? await answers(d.ask, signal) : undefined;
-      if (signal.aborted) return;
+      const well = why === "failed" || why === "slow" ? await answers(again ?? d.ask, signal) : undefined;
+      if (signal.aborted) return false;
       const skip = well?.ok === true && (state.read[source.name]?.failed ?? 0) >= 2, said = well?.ok === false && well.why !== "stopped" ? well.why : why;
       mine((x) => { const failed = x.read[source.name]?.failed ?? 0; looked(x, part[0]!.at - 1); x.trouble = { why: said, at: d.now() }; if (skip) for (const m of part) x.seen[key(m)] = start; else if (well?.ok) x.read[source.name]!.failed = failed + 1; });
-      return;
+      return false;
     }
-    const ids = known.map((p) => p.id);
+    const ids = known.map((p) => p.id), left = answer.ok && answer.light && d.careful ? part.filter((m, k) => DEADLINE.test(m.text) && !got.some((f) => f.n === k + 1)) : [], mailDays = d.mailDays?.() ?? false;
     if (!mine((x) => {
-      for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said) take(x, f, said, ids, d.now(), d.days); }
-      for (const m of part) x.seen[key(m)] = start;
+      for (const f of got.sort((a, b) => a.n - b.n)) { const said = part[f.n - 1]; if (said && !(again && f.same !== null && newer(x, ids[f.same - 1], said))) take(x, f, said, ids, d.now(), d.days, mailDays); }
+      // Those of the second look count as read only after it.
+      for (const m of part) if (!left.includes(m)) x.seen[key(m)] = start;
       x.trouble = undefined;
-    })) return;
-  }
+    })) return false;
+    return left.length === 0 || pass(left, d.careful);
+  };
+  /** What was said later about it is known already. */
+  const newer = (x: Dates, id: string | undefined, said: Said): boolean => { const p = x.plans.find((y) => y.id === id); return p !== undefined && p.from.at > said.at; };
+  for (let i = 0; i < fresh.length; i += AT_ONCE) if (!(await pass(fresh.slice(i, i + AT_ONCE)))) return;
   mine((x) => { looked(x, start); if (x.trouble?.why === "unread") x.trouble = undefined; });
 }
 /** The lines to judge are numbered. Those before them in their chat come without a number. */

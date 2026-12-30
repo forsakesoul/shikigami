@@ -106,7 +106,7 @@ const RUN = 3 * MIN, TRIES = 3, AGAIN = 15_000, FRONT = 30 * MIN;
 const REMIND = 4 * HOUR, WATCH = 3 * DAY, KEEP = 7 * DAY, CHASES = 3;
 const MOST = 50, WISH = 300, LONGEST = 300, MESSAGES = 40, BACK = 14 * DAY;
 
-const all = (desk: Desk): Followup[] => (desk.db.query("select v from local where k like 'follow:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Followup).sort((a, b) => a.due - b.due);
+const all = (desk: Desk): Followup[] => (desk.db.query("select v from local where k glob 'follow:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Followup).sort((a, b) => a.due - b.due);
 const open = (f: Followup) => f.state !== "done";
 /** Chats in which one is due or waits for an answer. Their app has to be reachable, whether or not anybody is covered there. */
 export const pressing = (desk: Desk, at = Date.now()): string[] => all(desk).filter((f) => open(f) && (f.state !== "set" || f.due <= at)).map((f) => f.chat);
@@ -459,7 +459,7 @@ export async function followups(main: Desk, desk: Desk = main, at = Date.now()):
     }
   }
 }
-const asks = (desk: Desk): Ask[] => (desk.db.query("select v from local where k like 'ask:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask);
+const asks = (desk: Desk): Ask[] => (desk.db.query("select v from local where k glob 'ask:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask);
 
 async function step(main: Desk, desk: Desk, f: Followup, at: number): Promise<void> {
   switch (f.state) {

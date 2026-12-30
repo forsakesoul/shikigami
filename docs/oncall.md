@@ -22,7 +22,9 @@ shikigami oncall install
 - `shikigami oncall pause` stops the answering in every chat app, `shikigami oncall resume` goes on. A session may pause for you. To resume, you must have typed in that session within the last half hour, or run it in your own terminal.
 - `shikigami oncall answer` shows the requests of your sessions one by one, to answer in your own terminal: `y` yes, `n` no, Enter for later, or a sentence. A session cannot answer for you.
 
-Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-cli-ext and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
+macOS may tell you that `shikigami` can run in the background. That is this service, and it has the same name in System Settings > General > Login Items & Extensions.
+
+Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-use (formerly lark-cli-ext) and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Homebrew
 
@@ -133,7 +135,7 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 - **Recommended with it** comes first: programs that go well with Shikigami and are not on this Mac yet, with what each is for and about how large it is. One press installs all that are ticked. Listed are Rex, chrome-use and ocs, the program for each chat app found on the Mac (all of them when none is found), stop-slop if the app speaks Chinese, and an AI only if there is none. What does not run on this computer is left out.
 - They come from their own makers: Rex, lark-cli and dws are installed only with the right signature, downloads from GitHub only with the published checksum, and Codex and Claude Code by their own installers. Nothing that is there already is replaced. By installing Rex you accept [its terms](https://www.superlogical.com/terms). wechat-use is not ticked, because of its risk and its activation code.
 - If one fails, the others go on; the page says which and why, and you can try again. You can skip the step: the **Tools** page shows what is still missing, and `shikigami recommend` lists it in a terminal, also on Windows and Linux. `shikigami recommend install` installs what is ticked, `shikigami recommend install rex` only that one.
-- **Rex** comes first in the list. Where it can be installed and is not, the overview and the top of the **Sessions** page offer it too, until you press **No, thanks** once. What needs it, such as opening the session of a covered chat or having a mail worked on, then asks whether to install Rex and goes on afterwards. After a no, or on a Mac that cannot run Rex, it opens the Mac's own terminal instead. An agent may mention it once on a computer (`shikigami recommend offer`) and does not install it. If on-call was set up before Rex, its tab and the sessions opened by themselves at a hand-over come with the next `shikigami oncall install`.
+- **Rex** comes first in the list. Where it can be installed and is not, the overview and the top of the **Sessions** page offer it too, until you press **No, thanks** once. What needs it, such as opening the session of a covered chat or having a mail worked on, then asks whether to install Rex and goes on afterwards. After a no, or on a Mac that cannot run Rex, it opens the Mac's own terminal instead. An agent may mention it once on a computer (`shikigami recommend offer`) and does not install it. If on-call was set up before Rex, it moves into a tab of Rex by itself within a few minutes, when nothing is being written or sent. If Rex does not open the tab, on-call goes on without it and tries again after an hour.
 - You sign in, scan codes and allow permissions yourself. An AI that is installed but signed out has a button that opens its sign-in in Terminal.
 - Lark is set up in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
 - If you choose WeChat, the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
@@ -176,6 +178,17 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
 
 Phones do not show dates.
+
+**Find what you have to do in your mail**, on the To-dos page, looks at new mail every half hour and notes what you have to answer or do. It is off until you turn it on. Turning it on names the mailboxes, and a mailbox added later asks again. It is apart from the button on the Mail page that has AI go through your mail once.
+
+- **Three levels**: note them; only list them, and you pick; off.
+- **What is noted by itself**: mail from people you wrote to. From somebody in the same company, or whose matter you dealt with before, at most three a day. What strangers write is only listed. Ten a day in all, two from one person, five the first time.
+- **Careful**: when somebody you never wrote to wants money, a click or your data, it is only listed, marked, and without links. An address can be forged: check for yourself before you pay.
+- **When it is done**: your answer ends what only waited for one. What takes more ends only when a later mail in the same conversation says so. **Not done yet** takes that back.
+- **In Apple Reminders**: install reminders-use on the Tools page, then press **Allow**. What is noted goes into the list Shikigami to-dos, and with iCloud to your phone: title, date, from whom, when and which mailbox, not what was written. Ticking off or removing counts in either place. What you change in Reminders is left alone from then on. It needs macOS 14.
+- **Who gets the text**: what was sent to many and what you have answered is left out on this computer. The rest goes to the AI you chose, at most 12 questions a day. The text of mails about passwords or codes does not. That AI has no tools.
+
+The service on Windows and Linux notes them too, without Reminders. Phones do not show this page.
 
 Its **Douyin** page adds accounts, shows new comments with a drafted reply, and sends a reply when you press Send ([details](platforms.md#douyin-in-the-mac-app)). On-call does the looking and drafting, so it has to run. The page needs Shikigami 0.48 and is hidden until then. Phones do not have it.
 
@@ -287,12 +300,14 @@ Each person has a card: title, team, whom they report to, city, office, and whet
 - **Where it comes from**, the strongest first: what you say, the department in Lark's contacts (asked once a week), and what was read in chats. Something read once is not used. Once two readings agree it counts as probable, until newer messages say otherwise. A business trip or some days at home does not count.
 - **Your own city** is guessed from the time zone of this Mac, but only where a zone stands for one city, such as Tokyo or Singapore. China has a single zone, so there it stays empty. A new zone counts after 14 days.
 - **Say it in passing.** "Ken sits opposite me", "Mia moved to Osaka": any session notes it. Your word replaces a guess, and no reading changes it back.
+- **Mention as**: he, she, or neither, for when somebody is mentioned. Choose it on the People page, for several people at once if you like, or say "use she for Nora". Where you chose nothing, your own typed messages count: one that names a single person and goes on with "she" right after. Two such messages fill it in, three for "he". If they disagree it stays empty. Names, pictures and tone are never a reason. In WeChat and the other apps only the chats of people you named for learning are read. Drafts and sessions use it for everybody they mention.
 - **Where it is used.** Drafts and wakes get one line about whoever wrote. If it is not known where somebody works, they are told to propose no call and no visit.
 - **Before a message goes out** it is checked: a call or an online meeting with somebody in your office, or "come over" to somebody elsewhere, is refused with the reason. This happens only when the place is certain enough, and not when the other side brought it up. A draft of on-call waits for you instead.
 
 ```sh
 shikigami oncall know card <name|me>
 shikigami oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how you write to them>] [--call <name to their face>] [--mention <name to others>] [--care ask|show]   # '' takes one away; care: ask shows you requests first, show shows you every message first
+shikigami oncall know pronoun <name> <he|she|they|off>   # what to write when this person is mentioned; they: neither he nor she, off: take it away
 shikigami oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # another account of the same person; know unlink <name> <app> takes it apart
 shikigami oncall know private <name> [--app <wechat|douyin|…>] [--relation <mother, friend, …>] [--city <city>] [--met <how>] [--about <a few words>] [--tone <…>]   # somebody outside work, kept apart
 shikigami oncall know org        # by team and by who reports to whom; "?" = guessed
@@ -642,20 +657,17 @@ When a Claude Code session in Rex follows a [Party group](party.md), Shikigami k
 | --- | --- |
 | `/clear`, or Claude Code started again in the same tab and directory | The group moves to the new session with its settings, except `party trust`. |
 | Rex or the Mac restarted | If the session is not back after about three minutes, it opens again with the same options and the same conversation. Paused groups stay closed. |
-| You closed the session | Nothing opens by itself. The group gets a **Reopen** button on the on-call tab, which continues the same conversation. |
+| You closed the session | Nothing opens by itself as long as nobody waits for an answer. The group gets a **Reopen** button on the on-call tab, which continues the same conversation. |
 
 Switching to an older conversation with `/resume` does not move the group. A session started with an option Shikigami does not know is not reopened, and has no button.
 
-After about half an hour the receiver asks you in your self-chat what to do. Tap one of the reactions:
+When somebody then writes something that waits for an answer (in a group: an @-mention, a reply to you, or a question where the session follows every message; in a direct chat: anything but "got it"), on-call deals with it a few minutes after the session was closed:
 
-| Tap | Action |
-| --- | --- |
-| 🔥 | Reopen the session and keep following. Only offered when that is possible. |
-| 👋 | Stop following. You stay in the Lark group and nothing is posted there. |
-| 🎉 | Choose an online session to take over. Sessions in the same project come first. The group's settings are kept, except `party trust`. |
-| ☕ | Leave it as it is, with no more reminders for that session. |
+1. The same session is opened again and told what came.
+2. If that is not possible, a session of the same project that is running takes over, with the settings of the group, except `party trust`.
+3. If there is none either, you get one message in your self-chat, not at night: who waits, in which chat, what they wrote and when, and what the session was working on. 🔥 hands the chat to the session it names, or looks again once you have opened one. 👋 leaves the chat to you, and you are not reminded of it again.
 
-Nothing changes until you tap. An unanswered reminder comes back after a day. The check needs the on-call service installed. It also runs on standby and does not turn on automatic replies. Sessions on other computers are not checked.
+Chats that you paused and those that on-call answers itself are left alone. The check needs the on-call service installed. It also runs on standby and does not turn on automatic replies. Sessions on other computers are not checked.
 
 ## Send a private message to yourself
 
@@ -704,6 +716,8 @@ Control replies use the language of the command. The latest recognized self-chat
 - This is **live automatic messaging** from your account. Use only with conversations whose contents you are authorized to process with your model. 
 - Drafts, learning from chats, follow-ups, mail and replies on Douyin are done by an AI you already have, in a confined run. It gets the prompt and gives back text. It cannot run commands, change files or use the network, and does not load your MCP servers, hooks, skills or `AGENTS.md`. The model and the login you use there apply. With Codex, the login has to be in `~/.codex/auth.json`, which is the default; one in the keychain cannot be used.
 - You need not say which AI. Shikigami looks for Codex, Claude Code, OpenCode and Pi, then for Ollama, LM Studio and magpie if they are running, takes the first that works and does not change it by itself. Before the first learning the app lists what it found and lets you choose; later, change it under **Which AI** in the settings. magpie passes the text on to the model you choose, which may be elsewhere.
+- The daily report, the dates and going through mail use a smaller model, to save your allowance: GPT-6.1 Terra with Codex, Haiku with Claude Code. Drafts that come with the mail list are written by it too; replies in chats, learning and follow-ups keep your model. A message with a deadline in which the small model finds nothing is read once more by yours. Now and then it notes a matter that waits for somebody as one that goes on. Switch it off under **Small model for sorting** in the settings. If your account may not use the small model, yours does the work. Nothing changes if you use another provider or already a small model.
+- With a personal ChatGPT account, whether chats may be used for training goes by the setting in your ChatGPT account.
 - The command lines of Grok and Gemini are not used for now: Grok still loads your skills and instructions with its tools off, and Gemini has not been tried.
 - If the chosen AI is too old for that, on-call writes no drafts. The chat waits for your review, and Lark and the app say why. Upgrade it, or choose another, to go on.
 - A confined run cannot read project files. When on-call stands in for a session in a group, it answers from the chat and from what you have confirmed, and leaves the rest to you.

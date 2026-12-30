@@ -88,5 +88,13 @@ func (a *app) togglePanel() {
 		Focusable: !quietly, Shadow: true, Popover: true,
 		Content: ui.View(a.m.Panel(a.open, mygo.App.Quit)),
 	})
-	a.panel.OnClosed(func() { a.panel = nil })
+	a.panel.OnClosed(func() { a.panel = nil; a.inFront() })
+	a.inFront()
+}
+
+// inFront tells the service whether the user has the app in front of them.
+func (a *app) inFront() {
+	if a.link != nil {
+		a.link.Front(a.focused || a.panel != nil)
+	}
 }

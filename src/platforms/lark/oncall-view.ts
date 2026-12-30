@@ -54,7 +54,7 @@ export function routes(
   }
   for (const w of wake.watches) {
     // Handed to a session that is not running: on-call may answer.
-    if (w.expires <= now || (w.p2p === true && handedTo(wake, w.chat, now)?.sole?.gone !== undefined)) continue;
+    if (w.expires <= now || handedTo(wake, w.chat, now)?.sole?.gone !== undefined) continue;
     const route = byChat.get(w.chat) ?? {
       chat: w.chat,
       name: "",
@@ -121,7 +121,7 @@ const en = {
   none: "None",
   test: "Test chats only",
   error: "Check service",
-  alert: "Auto-replies paused. Check the last message in",
+  alert: "Automatic replies have stopped here, please look at the last message",
     cutOff: "On-call cannot reach Lark",
     cutOffHow: "Nothing is read or answered now. The Lark sign-in may have expired: open Shikigami to sign in again.",
   invalid: "No change. Check the exact name or send Shikigami help.",
@@ -149,7 +149,7 @@ export const copy: Record<Locale, typeof en> = {
     none: "无",
     test: "仅限测试会话",
     error: "服务异常",
-    alert: "自动回复已暂停，请核对最后一条消息",
+    alert: "自动回复先停了，请看一下最后一条消息",
     cutOff: "值班连不上飞书了",
     cutOffHow: "现在收不到消息，也不会回。可能是飞书登录过期了，打开式神重新登录。",
     invalid: "没有改动。请检查全名，或发「式神 帮助」。",
@@ -175,7 +175,7 @@ export const copy: Record<Locale, typeof en> = {
     none: "なし",
     test: "テストのみ",
     error: "サービスを確認",
-    alert: "自動返信を停止しました。最後のメッセージを確認してください",
+    alert: "自動返信を止めました。最後のメッセージを確認してください",
     cutOff: "当番が Lark に接続できません",
     cutOffHow: "今はメッセージの受信も返信もできません。Lark のログインが切れた可能性があります。式神を開いてログインし直してください。",
     invalid: "変更なし。名前を確認するか Shikigami ヘルプ を送ってください。",
@@ -201,7 +201,7 @@ export const copy: Record<Locale, typeof en> = {
     none: "Ninguno",
     test: "Solo pruebas",
     error: "Revisa el servicio",
-    alert: "Respuestas en pausa. Revisa el último mensaje de",
+    alert: "Las respuestas automáticas se han parado aquí; mira el último mensaje",
     cutOff: "La guardia no llega a Lark",
     cutOffHow: "Ahora no se lee ni se responde nada. Puede que haya caducado la sesión de Lark: abre Shikigami y vuelve a iniciarla.",
     invalid: "Sin cambios. Comprueba el nombre o envía Shikigami ayuda.",

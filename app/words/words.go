@@ -41,13 +41,16 @@ type Text struct {
 	Round    Round
 	Board    Board
 	Dates    Dates
+	Todos    Todos
 	Tools    Tools
 	Notify   Notify
 	Calm     Calm
+	WxNews   WeChatNews
 	Away     Away
 	Leaves   Leave
 	Handover Handover
 	Decide   Decide
+	Prons    Pron
 	Island   Island
 	Daily    Daily
 	Year     Year
@@ -58,6 +61,7 @@ type Text struct {
 	Extras   Extras
 	Douyin   Site
 	WeCom    WeCom
+	Front    Front
 	Net      Net
 	AI       AI
 	Voice    Voice

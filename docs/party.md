@@ -71,12 +71,12 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   announcement; that needs the `im:chat.announcement:read`/`write_only` scopes (they may wait for admin
   approval). Without them it posts the steps and pins the message.
 - **External groups.** The open API refuses to post in an external group (230027 and friends), so
-  `party send` falls back to [lark-cli-ext](https://github.com/leeguooooo/lark-cli-ext), which posts through
-  the Lark web gateway. ocs first asks `lark-cli-ext --version` (nothing is sent). From 0.2.0 the mention tags
+  `party send` falls back to [lark-use](https://github.com/leeguooooo/lark-use) (formerly lark-cli-ext, both commands work), which posts through
+  the Lark web gateway. ocs first asks `lark-use --version` (nothing is sent). From 0.2.0 the mention tags
   go through as real @-mentions and `--reply-to` is passed on, and the send output lists only the mentions and
-  the reply target lark-cli-ext reports back; a name it does not report back is named as unconfirmed, and a
-  reply target it does not report is "not confirmed as a reply". An older lark-cli-ext reads neither: the text goes out with `@name` as plain text, and the output
-  says nobody was notified and, for `--reply-to`, that it is a new message. lark-cli-ext refuses to send when a
+  the reply target lark-use reports back; a name it does not report back is named as unconfirmed, and a
+  reply target it does not report is "not confirmed as a reply". An older lark-use reads neither: the text goes out with `@name` as plain text, and the output
+  says nobody was notified and, for `--reply-to`, that it is a new message. lark-use refuses to send when a
   mention or the reply target does not resolve (exit 1, `ok:false`): that is a plain failure. A timeout or any
   exit without an explicit `ok:false` is an unknown outcome (exit 3): it may have gone out, the output says so,
   and it is never resent.
@@ -89,7 +89,7 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
 - **When you write in the group yourself**, the agent keeps quiet for five minutes and then goes on. Messages that came meanwhile wake it then. Taking your message back ends the wait. A correction of something it said goes out at once, with `--fix <om_id>`, once per message. So does one message you tell the session to send right away: it uses `--now`, and the group stays yours otherwise. To stop it for longer, use **Pause** on the on-call tab. This applies while on-call covers all chats. `party status <oc_chat>` and `party list` say whether a group is followed now, or why not and until when.
 - **Show me first.** With this button on the group's row of the on-call tab, every message of the session waits for your yes, in Lark and on the tab. A yes covers exactly that text, once, for a day. **Send directly** switches it off. It needs on-call to be running; without it nothing goes out. Both rules bind `party send`, not other tools that can use your Lark login.
 - After the announcement is written, a notice is sent to the group and pinned.
-- A membership ends after 7 days without a wake or a send, or with `party leave`. `--keep` stays until `party leave`; `--mention-only` wakes on an @-mention or a reply to one of your messages, also one from before joining. `--words shop,1a2b3c4` (with either mode) also wakes on messages that contain one of these words: a project's name, a branch, a commit id. Upper and lower case count the same, and a Latin word has to stand alone. `join` never writes to the group (no rename, announcement or notice), so it is safe in a team chat you did not create. A plain rejoin by the same session preserves settings and the read position. 
+- A membership ends after 7 days without a wake or a send, or with `party leave`. `--keep` stays until `party leave`; `--mention-only` wakes on an @-mention or a reply to one of your messages, also one from before joining. Somebody the session just @-mentioned or quoted may also go on without a quote: for ten minutes that wakes it too, until somebody else joins in or you write there yourself. What is quoted from or put to others does not count, nor a mere "ok". `--words shop,1a2b3c4` (with either mode) also wakes on messages that contain one of these words: a project's name, a branch, a commit id. Upper and lower case count the same, and a Latin word has to stand alone. `join` never writes to the group (no rename, announcement or notice), so it is safe in a team chat you did not create. A plain rejoin by the same session preserves settings and the read position. 
 - **Topics.** Replies in a topic (thread) are read every half minute. When the topic hangs under your message or one that mentions you, or you wrote in it, every reply wakes the session. In other topics, only an @-mention, a reply to you or `--all` does. A quiet topic is followed for three days. What was there before the first look does not wake. `party read` shows the replies under their message, and `party read <oc_chat> <om_id>` shows one topic. A `--reply-to` a message of a topic goes into that topic, and `--topic` opens one under a message of the group. On-call's own automatic answers do not cover topics.
 
 ## Standing support group (`--all --keep`)
@@ -155,14 +155,14 @@ shikigami lark party trust oc_… off
 - Joining again with the same session keeps the trust; another session taking the group over drops it, and
   `party leave` ends it.
 
-`shikigami lark status` shows each group with its mode, whether login start is on, a paused loop guard, and
+`shikigami lark party list` shows each group with its mode. `shikigami lark status` only counts them and shows whether login start is on, a paused loop guard, and
 **wake targets that are not running**: an owner that `ocs who` does not list, and owners whose wakes
 `ocs dm` parked because no session was live (stored in that address's DM channel, nobody has seen them).
 Rebind with `party join <oc_chat> --to <address>`. With the on-call service installed, you are also
 [asked in Lark](oncall.md#when-a-groups-agent-is-gone) and can stop or hand over with a tap.
 
-For each live Claude wake target it also shows **how big its context is** (the last model call in its own
-transcript): every wake re-reads that much, and how big it was at its first model call. A fresh session already
+It also names each live Claude wake target **whose context has grown big** (the last model call in its own
+transcript, and how big it was at its first): every wake re-reads that much; `--json` has it for all. A fresh session already
 starts large (instructions, skills, MCP tools), so the suggestion to bind the group to a fresh session comes once the
 context has grown 100k tokens past that start, not at a fixed size. When the start cannot be read, it falls back to
 100k in total. This is read-only: status never switches sessions or sends anything.
@@ -241,7 +241,7 @@ The files are in `~/.shikigami/desk`, readable only by you. The one for the MCP 
 
 ### Go on in a fresh session
 
-Every wake re-reads the whole context of a session, so one that has followed a group for days gets dear. `shikigami lark status` shows how much each has grown. The session itself, or you, can put a fresh one in its place:
+Every wake re-reads the whole context of a session, so one that has followed a group for days gets dear. `shikigami lark status` names those that have grown a lot. The session itself, or you, can put a fresh one in its place:
 
 ```sh
 shikigami lark party fresh oc_example --brief notes.md

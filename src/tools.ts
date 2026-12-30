@@ -424,7 +424,7 @@ export async function keepTools(env: Env = process.env, deps: Pick<ToolDeps, "us
   else if (now.out.members === false) return "off";
   if (deps.now() - (was.at ?? 0) < 24 * 3_600_000 && (was.at ?? 0) <= deps.now()) return "rests";
   if (busy()) return "busy"; // on-call may be reading or sending with one of them
-  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && n !== "shikigami" && n !== "lark-cli-ext");
+  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
   if (have.length > 0 && (await say("upgrade", ...have, "--json")).code === BUSY) return "busy"; // with the next look, in an hour
   note(env, { at: deps.now() });
   return "done";

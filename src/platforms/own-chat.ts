@@ -13,6 +13,7 @@ import { isGrave } from "./lark/oncall-delegate.ts";
 import { welcome } from "./lark/leave-back.ts";
 import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
 import { amend, asleep, awayOn, choice, notices, toSelf } from "./lark/notify.ts";
+import { withoutIds } from "./lark/no-ids.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
 
@@ -57,9 +58,10 @@ export function answerIn(text: string): { state: "yes" | "no" | "words"; n?: num
   const c = /^#\s*(\d{1,4})[\s:,，：]+(\S[\s\S]*)$/u.exec(text.normalize("NFKC").trim());
   return c ? { state: "words", n: Number(c[1]), said: c[2]!.trim().slice(0, 1000) } : undefined;
 }
-/** May a few words in a chat settle it? Not what is risky or cannot be undone, and not what changes a setting. */
+/** May a few words in a chat settle it? Not what is risky or cannot be undone, not what changes a setting, and not
+ * the start of a program: the chat does not show all of its task. */
 export const answerable = (a: Ask): boolean =>
-  !(a.phone || a.leave || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
+  !(a.phone || a.leave || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
 
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
 const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || (d.get<string[]>("held-chats") ?? []).length > 0 || d.rooms().length > 0); };
@@ -74,7 +76,7 @@ async function place(main: Desk): Promise<{ desk: Desk; chat: OwnChat } | undefi
   for (const desk of inUse(main)) {
     if (desk.get("error")) continue;
     const chat = await ownOf(desk);
-    if (chat) return { desk, chat };
+    if (chat) return { desk, chat: { ...chat, send: (text, id) => chat.send(withoutIds(main, text), id) } };
   }
   return undefined;
 }

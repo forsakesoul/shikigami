@@ -648,6 +648,28 @@ test("dates: only for the app on this Mac, only from the signed one, and turning
   expect(did).toEqual(["on es", "dt-yes a Friday 3pm"]);
 });
 
+test("to-dos: only for the app on this Mac, only from the signed one, and reading mail by itself asks first", async () => {
+  const did: string[] = [];
+  s = new AppSession(desk, { ...deps, todos: { view: () => ({ level: "off" }), act: async (verb, id, words, locale) => {
+    if (verb === "td-level") return { name: "", detail: "me@example.com", do: async () => { did.push(words + " " + locale); return undefined; } };
+    did.push(verb + " " + id);
+    return undefined;
+  } } });
+  expect((s.state() as any).todos).toBeUndefined();
+  expect(await act("td-level", { text: "auto" })).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, locale: "ja", people: true });
+  expect((s.state() as any).todos).toEqual({ level: "off" });
+  may = false;
+  expect(await act("td-done", { id: "a" })).toMatchObject({ error: "readonly" });
+  expect(await act("td-open", { id: "a" })).toMatchObject({ error: "readonly" });
+  may = true;
+  const q = (await act("td-level", { text: "auto" })).ask!;
+  expect(did).toEqual([]);
+  await confirm(q.question);
+  await act("td-done", { id: "a" }); await act("td-open", { id: "a" });
+  expect(did).toEqual(["auto ja", "td-done a", "td-open a"]);
+});
+
 test("every step that the app can ask for is known here", async () => {
   const dir = join(import.meta.dir, "../app/desk"), files = readdirSync(dir).filter((f) => f.endsWith(".go"));
   const verbs = files.flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/\bVerb\s*=\s*"([^"]+)"/g)].map((m) => m[1]!)), { can } = (await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true })).ok;
@@ -702,7 +724,15 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     for (const [id, text] of [["pi", ""], ["codex", ""], ["ollama", ""], ["ollama", "c"]] as const) expect(await act("ai-set", { id, text })).toMatchObject({ error: "gone" });
     expect(await act("ai-set", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
     expect(ai()).toMatchObject({ on: "ollama", name: "Ollama", model: "b", chosen: true });
+    expect(ai()).toMatchObject({ small: "", saves: true }); // a server has no smaller one
+    expect(await act("ai-set", { id: "claude" })).toEqual({ id: 1, ok: {} });
+    expect(await act("ai-small", { text: "maybe" })).toMatchObject({ error: "unknown" });
+    expect(await act("ai-small", { text: "off" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
+    expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
+    expect(ai().saves).toBeTrue();
     may = false;
+    expect(await act("ai-small", { text: "off" })).toMatchObject({ error: "readonly" });
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });
   } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
 });
@@ -825,4 +855,58 @@ test("a live Codex task overrides a stale closed tab; reopen uses the group's ow
   expect(opened).toEqual([owner, owner]);
   await s.lookAtSessions();
   expect(chat("oc_g")).toMatchObject({ state: "covered", session: "idle" });
+});
+
+test("behind other windows the app gets few snapshots, and a new request or its return one at once", async () => {
+  let made = 0;
+  s.changed = () => { s.state(); made++; };
+  const minutes = (n: number) => { made = 0; for (let i = 0; i < n * 20; i++) { now += 3_000; desk.set("heartbeat", now); desk.set("lastPoll", now); s.beat(); } return made; };
+  expect(minutes(5)).toBeLessThanOrEqual(51);
+  expect(await send({ id: 1, do: "front", on: false })).toEqual({ id: 1, ok: {} });
+  expect(minutes(5)).toBeLessThanOrEqual(6);
+  made = 0;
+  ask("a1", "发布"); s.beat();
+  expect(made).toBe(1);
+  s.beat();
+  expect(made).toBe(1);
+  await send({ id: 2, do: "front", on: true });
+  expect(made).toBe(2);
+  await send({ id: 3, do: "front", on: true });
+  expect(made).toBe(2);
+});
+
+test("one snapshot reads a desk once, however many chats and requests there are", () => {
+  updateState(process.env, (x) => { (x as unknown as { party: object }).party = { members: Array.from({ length: 30 }, (_, i) => ({ chat: "oc_g" + i, owner: "claude-a", title: "群" + i })) }; });
+  for (let i = 0; i < 10; i++) ask("a" + i, "发布");
+  let statuses = 0, rooms = 0;
+  const [status, all] = [desk.status.bind(desk), desk.rooms.bind(desk)];
+  desk.status = () => { statuses++; return status(); };
+  desk.rooms = () => { rooms++; return all(); };
+  s.state();
+  expect(statuses).toBe(1);
+  expect(rooms).toBeLessThanOrEqual(3);
+});
+
+test("who connected WeChat before is told once what it announced, and who connects it now read it already", async () => {
+  const news = () => (s.state() as { weChatNews?: boolean }).weChatNews;
+  const lines = { id: 1, do: "hello", protocol: PROTOCOL, people: true };
+  await send(lines);
+  expect(news()).toBeUndefined(); // no WeChat
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: {}, excluded: [] });
+  desk.others = [wechat];
+  expect(news()).toBe(true);
+  may = false;
+  expect(await act("wx-seen")).toMatchObject({ error: "readonly" });
+  may = true;
+  expect(await act("wx-seen")).toEqual({ id: 1, ok: {} });
+  expect(news()).toBeUndefined();
+  s = new AppSession(desk, deps);
+  await send(lines);
+  expect(news()).toBeUndefined();
+  // Another computer, where the app says it before it connects.
+  desk.set("wechat-news", null);
+  s = new AppSession(desk, { ...deps, apps: async () => [{ app: "wechat", state: "missing" }] });
+  await send(lines);
+  await act("connect", { app: "wechat" });
+  expect(desk.get<number | null>("wechat-news")).toBe(now);
 });

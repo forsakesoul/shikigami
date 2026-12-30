@@ -13,7 +13,7 @@ const en = {
   usage: "usage: shikigami lark send|reply [--to <address>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply flags>\n" +
     "       shikigami oncall install | status | uninstall | followup add <name> '<time>' '<what to ask>' | away <name> <first day> <last day> | <command>\n" +
     "       shikigami lark cover <open_id> [--for 15m] [--external <name>] [--reply-to <om_id>]\n" +
-    "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | watch --from <closed session> [--to <address>] | unwatch <om_id|oc_chat> | list [--json]\n" +
+    "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | watch --from <closed session> [--to <address>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|address>] [--json]\n" +
     "       shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]\n" +
     "       shikigami lark pass <om_id> --to <address> [--note <text>]\n" +
     "       shikigami lark recall <om_id>\n" +
@@ -44,6 +44,9 @@ const en = {
   removed: (id: string) => "shikigami lark: no longer watching " + id,
   notWatched: (id: string) => "shikigami lark: " + id + " was not being watched",
   none: "shikigami lark: no watched messages",
+  nobody: (what: string) => "shikigami lark: nobody watches " + what,
+  statusWatches: (n: number, chats: number) => "shikigami lark: " + n + " watched message(s) in " + chats + " chat(s). All of them: shikigami lark list",
+  statusGroups: (n: number) => "shikigami lark: " + n + " group(s) followed. All of them: shikigami lark party list",
   wrote: (name: string, chat: string) => "[lark] " + name + " wrote something new in your user's direct chat with them, quoting nothing (chat " + chat + "):",
   replied: (name: string, origin: string, chat: string) => "[lark] " + name + " answered your Lark message " + origin + " (chat " + chat + "):",
   replyStyle: replyStyle.en + " " + firstWord.en,
@@ -62,7 +65,7 @@ const en = {
   moved: (from: string, to: string, n: number, count: number, chats: string) => "shikigami lark: " + n + " watched message(s) of " + from + " in " + count + " chat(s) → " + to + (chats !== "" ? ". What came meanwhile does not wake anybody again, so read them: " + chats : ""),
   movedNotGroups: (from: string, count: number, chats: string) => "shikigami lark: " + from + " also follows " + count + " group(s), which stay as they are: " + chats + ". Take one over with shikigami lark party join <oc_chat> --takeover",
   statusWatchesGone: (owner: string, n: number, chats: number) => "shikigami lark: NOT RUNNING: " + owner + " still watches " + n + " message(s) in " + chats + " chat(s). Take them over: shikigami lark watch --from " + owner + " [--to <address>]",
-  statusUnseen: (owner: string, chat: string, n: number) => "shikigami lark: NOBODY HAS ANSWERED " + n + " message(s) in " + chat + ", which were for " + owner + ". It is closed",
+  statusUnseen: (owner: string, chat: string, n: number, who: string) => "shikigami lark: NOBODY HAS ANSWERED " + n + " message(s) from " + who + " in " + chat + ", which were for " + owner + ". It is closed",
   picked: (project: string | undefined, follower: string, id: string, chat: string, how?: "read" | "passed") => (how === "passed" ? "It comes right after a message of this chat that was passed to you" : "It answers something the user typed there themselves") + (how === "passed" ? "" : how === "read" ? ", and you are the only session that read this chat around then" : project === undefined ? ", and goes on with the matter you were woken for before" : ", about " + project + ". You are the session of that project the user typed in last") + ". You do not follow this chat (" + follower + " does), so read first what was said: shikigami lark party read " + chat + " --limit 20. Not yours: shikigami lark pass " + id + " --to " + follower + " --note '…'",
   byHand: (others: Topic["others"], id: string) => "It answers something the user typed there themselves, not a message of yours, so it may be about another matter." + (others.length > 0 ? " Could be for: " + maybe(others) + "." + inside(others, " What they work on is for you only, not for the chat.") : "") + " Check before you answer. If another session works on it (ocs who): shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<address>") + " --note '…'",
   viaGroup: (owner: string) => owner + " follows this group; you were woken because this answers what you sent. Only shikigami lark party send reaches Lark; the ocs Reply line below does not.",
@@ -102,7 +105,7 @@ const zh: typeof en = {
   usage: "用法: shikigami lark send|reply [--to <地址>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply 的参数>\n" +
     "      shikigami oncall install | status | uninstall | followup add <名字> '<时间>' '<问什么>' | away <名字> <第一天> <最后一天> | <交接指令>\n" +
     "      shikigami lark cover <open_id> [--for 15m] [--external <名字>] [--reply-to <om_id>]\n" +
-    "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | watch --from <关掉的会话> [--to <地址>] | unwatch <om_id|oc_chat> | list [--json]\n" +
+    "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | watch --from <关掉的会话> [--to <地址>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|地址>] [--json]\n" +
     "      shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>]\n" +
     "      shikigami lark pass <om_id> --to <地址> [--note <说明>]\n" +
     "      shikigami lark recall <om_id>\n" +
@@ -133,6 +136,9 @@ const zh: typeof en = {
   removed: (id) => "shikigami lark: 不再盯 " + id,
   notWatched: (id) => "shikigami lark: " + id + " 本来就没在盯",
   none: "shikigami lark: 没有在盯的消息",
+  nobody: (what) => "shikigami lark: 没人在盯 " + what,
+  statusWatches: (n, chats) => "shikigami lark: 在盯 " + n + " 条消息，" + chats + " 个聊天。明细：shikigami lark list",
+  statusGroups: (n) => "shikigami lark: 在跟 " + n + " 个群。明细：shikigami lark party list",
   wrote: (name, chat) => "[飞书] " + name + " 在这个私聊里发了新消息，没有引用（会话 " + chat + "）：",
   replied: (name, origin, chat) => "[飞书] " + name + " 回复了你发的飞书消息 " + origin + "（会话 " + chat + "）：",
   replyStyle: replyStyle.zh + firstWord.zh,
@@ -151,7 +157,7 @@ const zh: typeof en = {
   moved: (from, to, n, count, chats) => "shikigami lark: " + from + " 盯的 " + n + " 条消息（" + count + " 个聊天）→ " + to + (chats !== "" ? "。这期间来过的消息不会再叫醒谁，先看一遍：" + chats : ""),
   movedNotGroups: (from, count, chats) => "shikigami lark: " + from + " 还跟着 " + count + " 个群，没有动：" + chats + "。要接过来：shikigami lark party join <oc_chat> --takeover",
   statusWatchesGone: (owner, n, chats) => "shikigami lark: 会话不在线：" + owner + " 名下还盯着 " + n + " 条消息，" + chats + " 个聊天。接过来：shikigami lark watch --from " + owner + " [--to <地址>]",
-  statusUnseen: (owner, chat, n) => "shikigami lark: " + chat + " 里有 " + n + " 条消息没人回，本来是 " + owner + " 在等，它已经关了",
+  statusUnseen: (owner, chat, n, who) => "shikigami lark: " + chat + " 里 " + who + " 有 " + n + " 条消息没人回，本来是 " + owner + " 在等，它已经关了",
   picked: (project, follower, id, chat, how) => (how === "passed" ? "这个私聊刚有一条转给了你，这条紧接着来" : "对方回的是用户亲手打的话，") + (how === "passed" ? "" : how === "read" ? "那前后只有你这个会话读过这个私聊" : project === undefined ? "接着刚才叫你来的那件事" : "说的是 " + project + "，这个项目里用户最近在你这个会话打过字") + "。这个聊天平时由 " + follower + " 跟进，你没看过前文，先看再回：shikigami lark party read " + chat + " --limit 20。不归你就转过去：shikigami lark pass " + id + " --to " + follower + " --note '…'",
   byHand: (others, id) => "对方回的是用户亲手打的话，不是你发的，可能是另一件事。" + (others.length > 0 ? "可能归：" + maybe(others) + "。" + inside(others, "各自在做什么只给你看，别发到聊天里。") : "") + "先确认再回。归别的会话（ocs who 能查）就转过去：shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<地址>") + " --note '…'",
   viaGroup: (owner) => "这个群由 " + owner + " 跟进，叫醒你是因为这条回的是你发的消息。只有 shikigami lark party send 能发到飞书，下面 ocs 的 Reply 那行不行。",
@@ -201,6 +207,7 @@ const names: WakeNames = {
 const LIST = "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/message-reaction/emojis-introduce";
 const ja: typeof en = {
   ...wakeMessages("ja", names),
+  statusGroups: (n) => "shikigami lark: " + n + " グループを担当中。一覧: shikigami lark party list",
   wrote: (name, chat) => "[lark] " + name + " さんがこの個人チャットに新しいメッセージを書きました。引用はありません（チャット " + chat + "）:",
   replyStyle: en.replyStyle,
   whole: en.whole,
@@ -211,7 +218,7 @@ const ja: typeof en = {
   moved: (from, to, n, count, chats) => "shikigami lark: " + from + " が監視していた " + n + " 件（" + count + " チャット）→ " + to + (chats !== "" ? "。その間に届いた分では誰も起こされないので、読んでください: " + chats : ""),
   movedNotGroups: (from, count, chats) => "shikigami lark: " + from + " が担当するグループ " + count + " 件はそのままです: " + chats + "。引き継ぐには shikigami lark party join <oc_chat> --takeover",
   statusWatchesGone: (owner, n, chats) => "shikigami lark: 動作していないセッション " + owner + " が " + chats + " チャットの " + n + " 件を監視したままです。引き継ぐには shikigami lark watch --from " + owner + " [--to <アドレス>]",
-  statusUnseen: (owner, chat, n) => "shikigami lark: " + chat + " の " + n + " 件に誰も返信していません。待っていた " + owner + " は閉じています",
+  statusUnseen: (owner, chat, n, who) => "shikigami lark: " + chat + " の " + who + " さんからの " + n + " 件に誰も返信していません。待っていた " + owner + " は閉じています",
   picked: (project, follower, id, chat, how) => (how === "passed" ? "このチャットのメッセージがあなたに渡された直後に届いたものです" : "ユーザー本人が打ったメッセージへの返信です。") + (how === "passed" ? "" : how === "read" ? "その前後にこのチャットを読んだセッションはあなただけです" : project === undefined ? "先ほどあなたが起こされた件の続きです" : project + " の件で、このプロジェクトでユーザーが最後に入力したのがあなたのセッションです") + "。このチャットの担当は " + follower + " なので、先に経緯を読んでください: shikigami lark party read " + chat + " --limit 20。あなたの件でなければ: shikigami lark pass " + id + " --to " + follower + " --note '…'",
   byHand: (others, id) => "あなたのメッセージではなく、ユーザー本人が打ったメッセージへの返信です。別の件かもしれません。" + (others.length > 0 ? "候補: " + maybe(others) + "。" + inside(others, "作業内容はあなた専用の情報です。チャットには書かないでください。") : "") + "確認してから返信してください。ほかのセッションの件なら（ocs who で確認）: shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<アドレス>") + " --note '…'",
   viaGroup: (owner) => "このグループの担当は " + owner + " です。あなたが送ったメッセージへの返信なので、あなたを起こしました。Lark に届くのは shikigami lark party send だけです。下の ocs の Reply 行では届きません。",
@@ -219,7 +226,7 @@ const ja: typeof en = {
   usage: "使い方: shikigami lark send|reply [--to <アドレス>] [--for <30m|8h|7d>] [--wide] [--once] -- <lark-cli im +messages-send|+messages-reply のオプション>\n" +
     "        shikigami oncall install | status | uninstall | followup add <名前> '<日時>' '<聞く内容>' | away <名前> <初日> <最終日> | <コマンド>\n" +
     "        shikigami lark cover <open_id> [--for 15m] [--external <名前>] [--reply-to <om_id>]\n" +
-    "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | watch --from <閉じたセッション> [--to <アドレス>] | unwatch <om_id|oc_chat> | list [--json]\n" +
+    "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | watch --from <閉じたセッション> [--to <アドレス>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|アドレス>] [--json]\n" +
     "        shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>]\n" +
     "        shikigami lark pass <om_id> --to <アドレス> [--note <説明>]\n" +
     "        shikigami lark recall <om_id>\n" +
@@ -249,6 +256,7 @@ const ja: typeof en = {
 };
 const es: typeof en = {
   ...wakeMessages("es", names),
+  statusGroups: (n) => "shikigami lark: " + n + " grupo(s) seguidos. Todos: shikigami lark party list",
   wrote: (name, chat) => "[lark] " + name + " ha escrito algo nuevo en este chat directo, sin citar nada (chat " + chat + "):",
   replyStyle: en.replyStyle,
   whole: en.whole,
@@ -259,7 +267,7 @@ const es: typeof en = {
   moved: (from, to, n, count, chats) => "shikigami lark: " + n + " mensaje(s) que vigilaba " + from + " en " + count + " chat(s) → " + to + (chats !== "" ? ". Lo que llegó entretanto ya no despierta a nadie, así que léelos: " + chats : ""),
   movedNotGroups: (from, count, chats) => "shikigami lark: " + from + " también sigue " + count + " grupo(s), que quedan igual: " + chats + ". Para hacerte cargo: shikigami lark party join <oc_chat> --takeover",
   statusWatchesGone: (owner, n, chats) => "shikigami lark: NO ESTÁ EN MARCHA: " + owner + " aún vigila " + n + " mensaje(s) en " + chats + " chat(s). Para hacerte cargo: shikigami lark watch --from " + owner + " [--to <dirección>]",
-  statusUnseen: (owner, chat, n) => "shikigami lark: NADIE HA RESPONDIDO " + n + " mensaje(s) en " + chat + ", que esperaba " + owner + ". Está cerrada",
+  statusUnseen: (owner, chat, n, who) => "shikigami lark: NADIE HA RESPONDIDO " + n + " mensaje(s) de " + who + " en " + chat + ", que esperaba " + owner + ". Está cerrada",
   picked: (project, follower, id, chat, how) => (how === "passed" ? "Llega justo después de un mensaje de este chat que te pasaron" : "Responde a algo que escribió el propio usuario") + (how === "passed" ? "" : how === "read" ? ", y eres la única sesión que leyó este chat por entonces" : project === undefined ? " y sigue con el asunto por el que se te despertó antes" : ", sobre " + project + ". Eres la sesión de ese proyecto en la que el usuario escribió por última vez") + ". Este chat lo sigue " + follower + ", así que lee antes lo que se dijo: shikigami lark party read " + chat + " --limit 20. Si no es tuyo: shikigami lark pass " + id + " --to " + follower + " --note '…'",
   byHand: (others, id) => "Responde a algo que escribió el propio usuario, no a un mensaje tuyo, así que puede ser otro asunto." + (others.length > 0 ? " Podría ser de: " + maybe(others) + "." + inside(others, " En qué trabajan es solo para ti, no para el chat.") : "") + " Compruébalo antes de responder. Si es de otra sesión (ocs who): shikigami lark pass " + id + " --to " + (others[0]?.owner ?? "<dirección>") + " --note '…'",
   viaGroup: (owner) => owner + " sigue este grupo; te ha despertado porque responde a lo que enviaste. Solo shikigami lark party send llega a Lark; la línea Reply de ocs de abajo no.",
@@ -267,7 +275,7 @@ const es: typeof en = {
   usage: "uso: shikigami lark send|reply [--to <dirección>] [--for <30m|8h|7d>] [--wide] [--once] -- <opciones de lark-cli im +messages-send|+messages-reply>\n" +
     "     shikigami oncall install | status | uninstall | followup add <nombre> '<cuándo>' '<qué preguntar>' | away <nombre> <primer día> <último día> | <comando>\n" +
     "     shikigami lark cover <open_id> [--for 15m] [--external <nombre>] [--reply-to <om_id>]\n" +
-    "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | watch --from <sesión cerrada> [--to <dirección>] | unwatch <om_id|oc_chat> | list [--json]\n" +
+    "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | watch --from <sesión cerrada> [--to <dirección>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|dirección>] [--json]\n" +
     "     shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>]\n" +
     "     shikigami lark pass <om_id> --to <dirección> [--note <texto>]\n" +
     "     shikigami lark recall <om_id>\n" +

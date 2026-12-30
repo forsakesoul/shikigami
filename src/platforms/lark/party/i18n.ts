@@ -101,6 +101,7 @@ const en = {
   partyAssigned: (owner: string) => "Group assigned to " + owner + ". Party handles overlapping messages once.",
   partyMentioned: (speaker: string, group: string) => "[lark party] " + speaker + " @-mentioned you in Lark group " + group + ":",
   partyReplied: (speaker: string, group: string) => "[lark party] " + speaker + " replied to your message in Lark group " + group + ":",
+  partyWentOn: (speaker: string, group: string) => "[lark party] " + speaker + " goes on in Lark group " + group + ", right after your message to them. No quote and no @, so it may not be meant for you:",
   partyReadFirst: "Earlier messages, only if you need them:",
   partyBatch: (count: number, group: string) => "[lark party] " + count + " new messages for you in Lark group " + group + " (oldest first, one wake for all):",
   partyDigest: (count: number, group: string) => "[lark party] " + count + " messages of the last minutes in Lark group " + group + ", none of them put to you. No answer needed unless you have one:",
@@ -216,15 +217,15 @@ const en = {
   partyStateRests: (until: string) => "you wrote there, goes on at " + until,
   partyStateGone: "session not running",
   partySent: (id: string, mentioned: string) => "shikigami lark: sent " + id + (mentioned !== "" ? " (mentioned: " + mentioned + ")" : ""),
-  partySentExt: (id: string, s: { mentioned: string[]; missed: string[]; plain: boolean; unthreaded?: string }) => "shikigami lark: sent " + id + " through lark-cli-ext (external group, Lark web gateway)" +
+  partySentExt: (id: string, s: { mentioned: string[]; missed: string[]; plain: boolean; unthreaded?: string }) => "shikigami lark: sent " + id + " through lark-use (external group, Lark web gateway)" +
     (s.mentioned.length > 0 ? "; mentioned: " + s.mentioned.join(", ") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " went out as plain text, nobody was notified (lark-cli-ext before 0.2.0; upgrade it)"
-      : "; lark-cli-ext did not confirm the @ of " + s.missed.join(", ") + ", they may not have been notified") +
+    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " went out as plain text, nobody was notified (lark-use before 0.2.0; upgrade it)"
+      : "; lark-use did not confirm the @ of " + s.missed.join(", ") + ", they may not have been notified") +
     (s.unthreaded === undefined ? "" : s.plain ? "; not threaded under " + s.unthreaded + ", it is a new message in the group"
-      : "; lark-cli-ext did not confirm it is a reply to " + s.unthreaded),
-  partyExtUnknown: (detail: string) => "shikigami lark: lark-cli-ext gave no clear answer (" + detail + "): the message may have gone out. Do not send it again; check the group (shikigami lark party read).",
-  partyExtFailed: (detail: string) => "shikigami lark: lark-cli-ext could not send to this external chat: " + detail,
-  partyExtMissing: "shikigami lark: this is an external person/group and the open API refuses it. Install the external-send plugin and it goes out here automatically: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-cli-ext/main/install.sh | sh",
+      : "; lark-use did not confirm it is a reply to " + s.unthreaded),
+  partyExtUnknown: (detail: string) => "shikigami lark: lark-use gave no clear answer (" + detail + "): the message may have gone out. Do not send it again; check the group (shikigami lark party read).",
+  partyExtFailed: (detail: string) => "shikigami lark: lark-use could not send to this external chat: " + detail,
+  partyExtMissing: "shikigami lark: this is an external person/group and the open API refuses it. Install the external-send plugin and it goes out here automatically: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-use/main/install.sh | sh",
   partyNone: "shikigami lark: not in any Lark party group",
   partyGuide: (title: string, chat: string) => [
     "## This is an Agent Party group: " + title,
@@ -257,6 +258,7 @@ const zh: typeof en = {
   partyAssigned: (owner) => "此群已由 " + owner + " 代理。重叠的消息只交给群代理。",
   partyMentioned: (speaker, group) => "[lark party] " + speaker + " 在飞书群 " + group + " 里 @ 了你：",
   partyReplied: (speaker, group) => "[lark party] " + speaker + " 在飞书群 " + group + " 里回复了你的消息：",
+  partyWentOn: (speaker, group) => "[lark party] 你刚在飞书群 " + group + " 里找过 " + speaker + "，对方接着说了下面的话。没有引用也没有 @ 你，可能不是对你说的：",
   partyReadFirst: "需要更早的群消息时再看：",
   partyBatch: (count, group) => "[lark party] 飞书群 " + group + " 里有 " + count + " 条新消息给你（按时间先后，合成一次唤醒）：",
   partyDigest: (count, group) => "[lark party] 飞书群 " + group + " 这几分钟的 " + count + " 条消息，没有点名找你，不用回就不回：",
@@ -372,15 +374,15 @@ const zh: typeof en = {
   partyStateRests: (until) => "你刚说过话，" + until + " 继续",
   partyStateGone: "会话没开着",
   partySent: (id, mentioned) => "shikigami lark: 已发出 " + id + (mentioned !== "" ? "（@ 了：" + mentioned + "）" : ""),
-  partySentExt: (id, s) => "shikigami lark: 已经由 lark-cli-ext 发出 " + id + "（外部群，走飞书网页网关）" +
+  partySentExt: (id, s) => "shikigami lark: 已经由 lark-use 发出 " + id + "（外部群，走飞书网页网关）" +
     (s.mentioned.length > 0 ? "；@ 了：" + s.mentioned.join("、") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "；@" + s.missed.join("、@") + " 是纯文字，没有通知到人（lark-cli-ext 低于 0.2.0，升级一下）"
-      : "；lark-cli-ext 没确认 @ 到 " + s.missed.join("、") + "，可能没通知到") +
+    (s.missed.length === 0 ? "" : s.plain ? "；@" + s.missed.join("、@") + " 是纯文字，没有通知到人（lark-use 低于 0.2.0，升级一下）"
+      : "；lark-use 没确认 @ 到 " + s.missed.join("、") + "，可能没通知到") +
     (s.unthreaded === undefined ? "" : s.plain ? "；没挂成 " + s.unthreaded + " 的回复，是群里的一条新消息"
-      : "；lark-cli-ext 没确认挂成 " + s.unthreaded + " 的回复"),
-  partyExtUnknown: (detail) => "shikigami lark: lark-cli-ext 没给出明确结果（" + detail + "），消息可能已经发出去了。不要重发，去群里看一眼（shikigami lark party read）。",
-  partyExtFailed: (detail) => "shikigami lark: lark-cli-ext 发不出去（外部会话）：" + detail,
-  partyExtMissing: "shikigami lark: 这是外部的人/群，开放接口不允许。装上外部发送插件就会自动从这里发出去：curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-cli-ext/main/install.sh | sh",
+      : "；lark-use 没确认挂成 " + s.unthreaded + " 的回复"),
+  partyExtUnknown: (detail) => "shikigami lark: lark-use 没给出明确结果（" + detail + "），消息可能已经发出去了。不要重发，去群里看一眼（shikigami lark party read）。",
+  partyExtFailed: (detail) => "shikigami lark: lark-use 发不出去（外部会话）：" + detail,
+  partyExtMissing: "shikigami lark: 这是外部的人/群，开放接口不允许。装上外部发送插件就会自动从这里发出去：curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-use/main/install.sh | sh",
   partyNone: "shikigami lark: 没有加入任何飞书 party 群",
   partyGuide: (title, chat) => [
     "## 这是 Agent Party 群：" + title,
@@ -421,6 +423,7 @@ const ja: ForPeople = {
   partyAssigned: (owner) => "このグループは " + owner + " が担当しています。重複するメッセージはグループ担当にだけ届きます。",
   partyMentioned: (speaker, group) => "[lark party] " + speaker + " さんが Lark グループ " + group + " であなたをメンションしました:",
   partyReplied: (speaker, group) => "[lark party] " + speaker + " さんが Lark グループ " + group + " であなたのメッセージに返信しました:",
+  partyWentOn: (speaker, group) => "[lark party] Lark グループ " + group + " で、あなたが声をかけた " + speaker + " さんが続けて書きました。引用もメンションもないので、あなた宛てではないかもしれません:",
   partyReadFirst: "必要なら前のメッセージ:",
   partyBatch: (count, group) => "[lark party] Lark グループ " + group + " に新着 " + count + " 件（古い順、まとめて 1 回の通知）:",
   partyDigest: (count, group) => "[lark party] Lark グループ " + group + " のこの数分の " + count + " 件です。あなた宛てではないので、返信は不要です:",
@@ -496,15 +499,15 @@ const ja: ForPeople = {
   partyStateRests: (until) => "あなたが発言したため " + until + " に再開",
   partyStateGone: "セッションが動いていません",
   partySent: (id, mentioned) => L + id + " を送信しました" + (mentioned !== "" ? "（メンション: " + mentioned + "）" : ""),
-  partySentExt: (id, s) => L + "lark-cli-ext で " + id + " を送信しました（外部グループ、Lark のウェブ経由）" +
+  partySentExt: (id, s) => L + "lark-use で " + id + " を送信しました（外部グループ、Lark のウェブ経由）" +
     (s.mentioned.length > 0 ? "。メンション: " + s.mentioned.join("、") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "。@" + s.missed.join("、@") + " は普通の文字として送られ、通知されていません（lark-cli-ext が 0.2.0 より古いため、更新してください）"
+    (s.missed.length === 0 ? "" : s.plain ? "。@" + s.missed.join("、@") + " は普通の文字として送られ、通知されていません（lark-use が 0.2.0 より古いため、更新してください）"
       : "。" + s.missed.join("、") + " へのメンションは確認できず、通知されていない可能性があります") +
     (s.unthreaded === undefined ? "" : s.plain ? "。" + s.unthreaded + " への返信ではなく、新しいメッセージになりました"
       : "。" + s.unthreaded + " への返信になったかどうか確認できませんでした"),
-  partyExtUnknown: (detail) => L + "lark-cli-ext の結果がはっきりしません（" + detail + "）。送信済みの可能性があります。再送せず、グループを確認してください（shikigami lark party read）。",
-  partyExtFailed: (detail) => L + "lark-cli-ext でこの外部チャットに送信できませんでした: " + detail,
-  partyExtMissing: L + "相手が外部の人かグループのため、公開 API では送信できません。外部送信プラグインを入れると、ここから自動で送れます: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-cli-ext/main/install.sh | sh",
+  partyExtUnknown: (detail) => L + "lark-use の結果がはっきりしません（" + detail + "）。送信済みの可能性があります。再送せず、グループを確認してください（shikigami lark party read）。",
+  partyExtFailed: (detail) => L + "lark-use でこの外部チャットに送信できませんでした: " + detail,
+  partyExtMissing: L + "相手が外部の人かグループのため、公開 API では送信できません。外部送信プラグインを入れると、ここから自動で送れます: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-use/main/install.sh | sh",
   partyNone: L + "参加中の Lark グループはありません",
   partyGuide: (title, chat) => [
     "## Agent Party グループ: " + title,
@@ -537,6 +540,7 @@ const es: ForPeople = {
   partyAssigned: (owner) => "El grupo está asignado a " + owner + ". Los mensajes repetidos le llegan solo a esa sesión.",
   partyMentioned: (speaker, group) => "[lark party] " + speaker + " te mencionó en el grupo de Lark " + group + ":",
   partyReplied: (speaker, group) => "[lark party] " + speaker + " respondió a tu mensaje en el grupo de Lark " + group + ":",
+  partyWentOn: (speaker, group) => "[lark party] " + speaker + " sigue escribiendo en el grupo de Lark " + group + ", justo después de tu mensaje. No cita ni te menciona, así que quizá no sea para ti:",
   partyReadFirst: "Mensajes anteriores, solo si hacen falta:",
   partyBatch: (count, group) => "[lark party] " + count + " mensajes nuevos para ti en el grupo de Lark " + group + " (del más antiguo al más reciente, un solo aviso):",
   partyDigest: (count, group) => "[lark party] " + count + " mensajes de los últimos minutos en el grupo de Lark " + group + ", ninguno dirigido a ti. No hace falta responder:",
@@ -612,15 +616,15 @@ const es: ForPeople = {
   partyStateRests: (until) => "escribiste allí, sigue a las " + until,
   partyStateGone: "la sesión no está en marcha",
   partySent: (id, mentioned) => L + "enviado " + id + (mentioned !== "" ? " (menciones: " + mentioned + ")" : ""),
-  partySentExt: (id, s) => L + "enviado " + id + " con lark-cli-ext (grupo externo, por la web de Lark)" +
+  partySentExt: (id, s) => L + "enviado " + id + " con lark-use (grupo externo, por la web de Lark)" +
     (s.mentioned.length > 0 ? "; menciones: " + s.mentioned.join(", ") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " salió como texto normal y no avisó a nadie (lark-cli-ext anterior a 0.2.0; actualízalo)"
-      : "; lark-cli-ext no confirmó la mención de " + s.missed.join(", ") + ", quizá no recibieron aviso") +
+    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " salió como texto normal y no avisó a nadie (lark-use anterior a 0.2.0; actualízalo)"
+      : "; lark-use no confirmó la mención de " + s.missed.join(", ") + ", quizá no recibieron aviso") +
     (s.unthreaded === undefined ? "" : s.plain ? "; no es respuesta a " + s.unthreaded + ", sino un mensaje nuevo en el grupo"
-      : "; lark-cli-ext no confirmó que sea respuesta a " + s.unthreaded),
-  partyExtUnknown: (detail) => L + "lark-cli-ext no dio una respuesta clara (" + detail + "): puede que el mensaje saliera. No lo reenvíes; mira el grupo (shikigami lark party read).",
-  partyExtFailed: (detail) => L + "lark-cli-ext no pudo enviar a este chat externo: " + detail,
-  partyExtMissing: L + "es una persona o un grupo externo y la API abierta no lo permite. Instala el complemento de envío externo y saldrá desde aquí automáticamente: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-cli-ext/main/install.sh | sh",
+      : "; lark-use no confirmó que sea respuesta a " + s.unthreaded),
+  partyExtUnknown: (detail) => L + "lark-use no dio una respuesta clara (" + detail + "): puede que el mensaje saliera. No lo reenvíes; mira el grupo (shikigami lark party read).",
+  partyExtFailed: (detail) => L + "lark-use no pudo enviar a este chat externo: " + detail,
+  partyExtMissing: L + "es una persona o un grupo externo y la API abierta no lo permite. Instala el complemento de envío externo y saldrá desde aquí automáticamente: curl -fsSL https://raw.githubusercontent.com/leeguooooo/lark-use/main/install.sh | sh",
   partyNone: L + "no estás en ningún grupo de Lark",
   partyGuide: (title, chat) => [
     "## Grupo de Agent Party: " + title,

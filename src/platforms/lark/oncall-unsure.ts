@@ -46,7 +46,7 @@ export async function answers(main: Desk, at = Date.now()): Promise<void> {
     }).immediate();
     if (a.state === "yes" || a.state === "words") desk.set("told:" + chat, { words: a.state === "words" ? a.words ?? null : null, at } satisfies Told);
   }
-  for (const desk of desks) for (const { k, v } of desk.db.query("select k,v from local where k like 'told:%' and v!='null'").all() as { k: string; v: string }[]) {
+  for (const desk of desks) for (const { k, v } of desk.db.query("select k,v from local where k glob 'told:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
     const told = JSON.parse(v) as Told, chat = k.slice(5);
     const end = told.end ?? (state(desk, chat) === "handoff" ? "spoke" : at - told.at > GIVE_UP_MS ? "failed" : undefined);
     if (end === undefined) continue;

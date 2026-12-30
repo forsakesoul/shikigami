@@ -1,5 +1,5 @@
 // Where dates are looked for (dates.ts), beside on-call: Lark, the chats covered in other apps, and the mailboxes that the user said yes to. Read only.
-import { asking } from "../confined.ts";
+import { asking, sorter } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
 import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
@@ -15,12 +15,13 @@ import type { DatesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
 import { readable, type Target } from "./lark/oncall-policy.ts";
 import { appOf, circleOf, keyOf, metIn, personOf, persons } from "./lark/people.ts";
-import { accounts, isObject, mailCliPath, mailJson, refuseMail, sentPath, day, inboxSince, showAll, type Json } from "./mail/chat.ts";
+import { accounts, isObject, mailCliPath, refuseMail, inboxSince, showAll, writtenTo } from "./mail/chat.ts";
+import { active, look as lookTodos } from "../todos.ts";
 import { addressOf, bulk, nameOf, withholds } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
 import type { CliRun } from "./types.ts";
 
-const DAY = 86_400_000, PAGES = 20, SENT = 100;
+const DAY = 86_400_000, PAGES = 20;
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** Looked up once a day: whom the user writes to changes slowly. */
 function daily<T>(make: () => Promise<T>): () => Promise<T> {
@@ -133,20 +134,8 @@ export function mailSource(desk: Pick<Desk, "db">, mail: () => CliRun | null = (
     return read === 0 && boxes.length > 0 ? null : out;
   } };
 }
-/** The addresses that the user has sent a mail to in the last months. Only the headers are looked at. */
-async function writtenTo(run: CliRun, account: string): Promise<Set<string>> {
-  const out = new Set<string>(), folder = await sentPath(run, account);
-  if (folder === null) return out;
-  const r = mailJson(await run(["email", "search", "--account-id", account, "--folder", folder, "--since", day(Date.now() - 90 * DAY), "--limit", String(SENT), "--timeout", "30", "--json"]));
-  if (!r.ok || !Array.isArray(r.value.emails)) return out;
-  const shown = await showAll(run, r.value.emails.filter(isObject).map((x) => text(x.gid)).filter(Boolean), 1);
-  const list = (v: unknown): string => (Array.isArray(v) ? v.map((x) => (isObject(x) ? text(x.address) : text(x))).join(",") : text(v));
-  if (shown.ok) for (const m of shown.value.mails.values() as Iterable<Json>) for (const a of (list(m.to) + "," + list(m.cc)).match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? []) out.add(a.toLowerCase());
-  return out;
-}
-
 /** Runs beside the Lark receiver, which holds the service lock. */
-export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays }): Promise<void> {
+export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter(), careful: asking(), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays, mailDays: () => active(lookTodos(process.env, Date.now())) }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();

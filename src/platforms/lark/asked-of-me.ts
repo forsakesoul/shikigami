@@ -19,7 +19,7 @@ export const askingWords: Record<Locale, { title: (who: string) => string; pick:
   es: { title: (w) => "Decide por " + w + " (tu elección sale desde tu Lark)", pick: "Elegir", drop: "Omitir", best: " (recomendado)", otherwise: "Sin respuesta: " },
 };
 const KEY = "asks-me:", KEEP_MS = 14 * 86_400_000, LOOK_MS = 5 * 60_000;
-const list = (desk: Desk): Asking[] => (desk.db.query("select v from local where k like 'asks-me:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Asking).sort((a, b) => a.at - b.at);
+const list = (desk: Desk): Asking[] => (desk.db.query("select v from local where k glob 'asks-me:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Asking).sort((a, b) => a.at - b.at);
 const save = (desk: Desk, a: Asking) => desk.set(KEY + a.message, a);
 export const asksToDecide = (m: LarkMessage, owner: string): boolean => !m.deleted && m.sender?.sender_type === "user" && m.sender.id !== owner && m.msg_type === "text" && questions(unmark(m.content ?? "")).length > 0;
 

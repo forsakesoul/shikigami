@@ -96,7 +96,7 @@ export function sections(path: string, text: string): Section[] {
 
 // ---- what is released
 
-export const releases = (desk: Desk): Release[] => (desk.db.query("select v from local where k like 'memo:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Release).sort((a, b) => a.at - b.at);
+export const releases = (desk: Desk): Release[] => (desk.db.query("select v from local where k glob 'memo:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Release).sort((a, b) => a.at - b.at);
 const drop = (desk: Desk, id: string) => desk.db.run("delete from local where k=?", ["memo:" + id]);
 /** Takes in the user's answers. The requests are always in the Lark desk. */
 export function settleReleases(main: Desk, desk: Desk): void {
