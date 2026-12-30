@@ -801,3 +801,31 @@ test("for dates covered chats and groups are read, but only those used lately", 
   wechat.api.lately = async () => new Set([GROUP]);
   expect((await read())!.some((m) => m.chat === LIN)).toBeFalse();
 });
+
+test("WeChat hourly limits are per group, including agreed sends, and failed sends release their slot", async () => {
+  const { come } = await group();
+  await come({ ...row(341, "@我 在吗"), is_mentioned: true });
+  const { groupLimit, changeLimit } = await import("../src/platforms/lark/wechat-limit.ts");
+  expect(groupLimit(wechat, GROUP)).toBe(10);
+  expect(() => changeLimit(wechat, GROUP, "50", () => "session")).toThrow("Only the user");
+  wechat.set("send-limit:" + GROUP, 1);
+  expect(groupLimit(wechat, "234@chatroom")).toBe(10);
+  sendResult = { code: 2, stdout: '{"error":{"code":"wechat_in_foreground"}}' };
+  await expect(say(wechat, GROUP, "在的")).rejects.toThrow("Switch");
+  expect(wechat.get("sends:" + GROUP)).toBeUndefined();
+  sendResult = { code: 0, stdout: '{"sent":true}' };
+  await say(wechat, GROUP, "在的");
+  await expect(say(wechat, GROUP, "怎么了", true)).rejects.toThrow("Try again at");
+});
+
+test("a pending WeChat send holds the last slot and old timestamps expire", async () => {
+  const { withGroupLimit } = await import("../src/platforms/lark/wechat-limit.ts");
+  wechat.set("send-limit:" + GROUP, 1);
+  wechat.set("sends:" + GROUP, [Date.now() - 3600000]);
+  let finish!: () => void;
+  const first = withGroupLimit(wechat, GROUP, () => new Promise<void>(resolve => { finish = resolve; }));
+  await expect(withGroupLimit(wechat, GROUP, async () => {})).rejects.toThrow("pending");
+  finish();
+  await first;
+  expect(wechat.get("sends:" + GROUP)).toHaveLength(1);
+});
