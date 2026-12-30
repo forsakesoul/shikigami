@@ -3,7 +3,6 @@ package view
 import (
 	"context"
 	"errors"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -149,14 +148,7 @@ func TestFirstShots(t *testing.T) {
 				if dark {
 					name += "-dark"
 				}
-				f, err := os.Create(filepath.Join(dir, "first-"+tag+"-"+name+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer f.Close()
-				if err := png.Encode(f, b.tt.Image()); err != nil {
-					t.Fatal(err)
-				}
+				shoot(t, filepath.Join(dir, "first-"+tag+"-"+name+".png"), b.tt.Image())
 			}
 			b.m.fault.Set(desk.Missing)
 			draw("0-missing")

@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,14 +72,7 @@ func TestWeComShots(t *testing.T) {
 		for name, x := range map[string]*desk.Relay{"none": {Installed: true, On: true, Found: "none", Looked: b.d.Now()}, "some": demo.Relayed(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.WeCom = x })
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, "wecom-"+name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shoot(t, filepath.Join(dir, "wecom-"+name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

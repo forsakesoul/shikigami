@@ -1,37 +1,76 @@
 package words
 
+import "fmt"
+
 // Waits is the list of who waits for the user's answer.
 type Waits struct {
 	Tab, See, None, NoneSub, Skip string
 	Many, Idle                    func(n int) string
 	Why                           map[string]string
 	Old                           func(ago string) string
+	// The answer that the AI drafts.
+	Write, Writing, Own, Send, Again, Undo, Soon, Going string
+	NoDraft                                             func(why string) string
+	Trouble                                             map[string]string
+}
+
+func noDraft(plain, format string) func(string) string {
+	return func(why string) string {
+		if why == "" {
+			return plain
+		}
+		return fmt.Sprintf(format, why)
+	}
 }
 
 var waitsZh = Waits{
 	Tab: "等你回", See: "看列表", None: "没有人在等你回", NoneSub: "别人最后说了话、你还没回的聊天，会列在这里", Skip: "不用回",
 	Many: oneOrMany("1 个聊天等你回", "%d 个聊天等你回"), Idle: oneOrMany("1 个不用回", "%d 个不用回"),
-	Why: map[string]string{"thanks": "对方只是道谢或答应", "seen": "你看过，一天没回", "dropped": "你点了不用回"},
-	Old: named("连不上 Mac，这是%s的列表"),
+	Why:   map[string]string{"thanks": "对方只是道谢或答应", "seen": "你看过，一天没回", "dropped": "你点了不用回"},
+	Old:   named("连不上 Mac，这是%s的列表"),
+	Write: "帮我写", Writing: "正在写…", Own: "写回复", Send: "发送", Again: "重新写", Undo: "撤销", Soon: "10 秒后发出，App 关掉就不发", Going: "正在发出…",
+	NoDraft: noDraft("这条要你自己写", "这条要你自己写：%s"),
+	Trouble: map[string]string{
+		"ai": "AI 没写出来，可以重新写或自己写", "answered": "你已经回过了", "changed": "对方又说了话，没有发。看过再发，或重新写", "paused": "现在是全部暂停，没有发",
+		"session": "有会话在回这个聊天，没有发", "pace": "短时间发得太多，没有发。请晚一点再发", "failed": "没有发出去，可以再发一次", "unsure": "不确定有没有发出去，先去聊天里看一眼", "stopped": "式神没在运行，没有做成",
+	},
 }
 
 var waitsEn = Waits{
 	Tab: "Waiting", See: "Show", None: "Nobody is waiting for you", NoneSub: "Chats where the other side spoke last show up here", Skip: "No reply",
 	Many: oneOrMany("1 chat waits for your reply", "%d chats wait for your reply"), Idle: oneOrMany("1 needs no reply", "%d need no reply"),
-	Why: map[string]string{"thanks": "only thanks or a yes", "seen": "you read it a day ago", "dropped": "you said no reply"},
-	Old: named("The Mac cannot be reached. This list is from %s"),
+	Why:   map[string]string{"thanks": "only thanks or a yes", "seen": "you read it a day ago", "dropped": "you said no reply"},
+	Old:   named("The Mac cannot be reached. This list is from %s"),
+	Write: "Draft a reply", Writing: "Writing…", Own: "Write a reply", Send: "Send", Again: "Write another", Undo: "Undo", Soon: "Goes out in 10 seconds, not if the app is closed", Going: "Sending…",
+	NoDraft: noDraft("This one needs your own words", "This one needs your own words: %s"),
+	Trouble: map[string]string{
+		"ai": "The AI wrote nothing. Try again or write it yourself", "answered": "You have answered already", "changed": "They wrote again, so it was not sent. Read it, then send or write another", "paused": "Everything is paused, so it was not sent",
+		"session": "A session is answering this chat, so it was not sent", "pace": "Too many messages in a short time, so it was not sent. Try later", "failed": "It was not sent. You can send it again", "unsure": "It may have been sent. Look in the chat first", "stopped": "Shikigami was not running, so nothing was done",
+	},
 }
 
 var waitsJa = Waits{
 	Tab: "返信待ち", See: "見る", None: "返信待ちはありません", NoneSub: "相手の発言で止まっているチャットがここに並びます", Skip: "返信不要",
 	Many: oneOrMany("1 件のチャットが返信待ち", "%d 件のチャットが返信待ち"), Idle: oneOrMany("返信不要 1 件", "返信不要 %d 件"),
-	Why: map[string]string{"thanks": "お礼か了解だけ", "seen": "読んでから 1 日たちました", "dropped": "返信不要にしました"},
-	Old: named("Mac につながりません。%sの一覧です"),
+	Why:   map[string]string{"thanks": "お礼か了解だけ", "seen": "読んでから 1 日たちました", "dropped": "返信不要にしました"},
+	Old:   named("Mac につながりません。%sの一覧です"),
+	Write: "下書きを頼む", Writing: "書いています…", Own: "返信を書く", Send: "送信", Again: "書き直す", Undo: "取り消す", Soon: "10 秒後に送信します。アプリを閉じると送りません", Going: "送信中…",
+	NoDraft: noDraft("これはご自身で書いてください", "これはご自身で書いてください：%s"),
+	Trouble: map[string]string{
+		"ai": "AI は書けませんでした。書き直すか、ご自身で書いてください", "answered": "もう返信済みです", "changed": "相手がまた書いたため、送っていません。読んでから送るか、書き直してください", "paused": "すべて一時停止中のため、送っていません",
+		"session": "セッションがこのチャットに返信中のため、送っていません", "pace": "短時間に送りすぎたため、送っていません。後でもう一度どうぞ", "failed": "送れませんでした。もう一度送れます", "unsure": "送れたかどうか不明です。先にチャットを確認してください", "stopped": "式神が動いていないため、何もしていません",
+	},
 }
 
 var waitsEs = Waits{
 	Tab: "Esperan", See: "Ver", None: "Nadie espera tu respuesta", NoneSub: "Aquí salen los chats en los que la otra persona habló la última", Skip: "Sin respuesta",
 	Many: oneOrMany("1 chat espera tu respuesta", "%d chats esperan tu respuesta"), Idle: oneOrMany("1 no necesita respuesta", "%d no necesitan respuesta"),
-	Why: map[string]string{"thanks": "solo gracias o un sí", "seen": "lo leíste hace un día", "dropped": "dijiste que no"},
-	Old: named("No se llega al Mac. Esta lista es de %s"),
+	Why:   map[string]string{"thanks": "solo gracias o un sí", "seen": "lo leíste hace un día", "dropped": "dijiste que no"},
+	Old:   named("No se llega al Mac. Esta lista es de %s"),
+	Write: "Redactar", Writing: "Escribiendo…", Own: "Escribe una respuesta", Send: "Enviar", Again: "Escribir otra", Undo: "Deshacer", Soon: "Sale en 10 segundos; no, si cierras la app", Going: "Enviando…",
+	NoDraft: noDraft("Esta la tienes que escribir tú", "Esta la tienes que escribir tú: %s"),
+	Trouble: map[string]string{
+		"ai": "La IA no escribió nada. Prueba otra vez o escribe tú", "answered": "Ya has respondido", "changed": "Volvió a escribir, así que no se envió. Léelo y envía, o pide otra", "paused": "Todo está en pausa, así que no se envió",
+		"session": "Una sesión responde en este chat, así que no se envió", "pace": "Demasiados mensajes en poco tiempo, así que no se envió. Prueba más tarde", "failed": "No se envió. Puedes enviarlo otra vez", "unsure": "Quizá se envió. Mira antes en el chat", "stopped": "Shikigami no estaba en marcha, así que no se hizo nada",
+	},
 }

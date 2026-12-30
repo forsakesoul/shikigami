@@ -545,6 +545,11 @@ const (
 	DropFor Verb = "de-drop"
 	// NoAnswer takes a chat out of those that wait, until they write again.
 	NoAnswer Verb = "wt-drop"
+	// WriteFor has the AI draft an answer there, SendIt sends what the user made
+	// of it after ten seconds, and UndoIt takes it back until then.
+	WriteFor Verb = "wt-write"
+	SendIt   Verb = "wt-send"
+	UndoIt   Verb = "wt-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"

@@ -1,6 +1,10 @@
 package view
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +35,18 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })
 	b.settle()
 	return b
+}
+
+// shoot writes a picture to look at.
+func shoot(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // settle runs what the service posts until it is quiet.
