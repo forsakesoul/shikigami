@@ -259,6 +259,8 @@ export interface Deps {
   /** What was said and done since then around these matters. chats: read theirs too. */
   proofs?: (open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal) => Promise<Proof[]>;
 }
+/** What the user puts right: the days wait for it, however often it was tried. */
+const MENDED: ReadonlySet<Refusal> = new Set<Refusal>(["key", "net", "signin", "old", "start"]);
 /** Not over yet, or tried in vain often enough. The newest first: that is what the user waits for. */
 export function due(ledger: Ledger, first: string, now: number): string | undefined {
   const today = dayAt(now);
@@ -298,7 +300,7 @@ export async function make(d: Deps, day: string, signal: AbortSignal): Promise<R
     out.push(...read.matters);
   }
   carry(d.ledger, old, out);
-  const report: Report = { day, made: d.now(), headline, matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), open: got.open.filter((x) => !x.chat || !out.some((m) => m.chat === x.chat && m.state !== "done")), tries: (old && !old.partial ? old.tries : 0) + 1, ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
+  const report: Report = { day, made: d.now(), headline, matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), open: got.open.filter((x) => !x.chat || !out.some((m) => m.chat === x.chat && m.state !== "done")), tries: (old && !old.partial ? old.tries : 0) + (trouble !== undefined && MENDED.has(trouble) ? 0 : 1), ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
   d.ledger.put(report);
   return report;
 }

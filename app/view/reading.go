@@ -22,8 +22,7 @@ func (w *webbing) reading() {
 		l := x.Learning
 		st := stand{on: l.On, trouble: l.Trouble}
 		switch {
-		case !l.On:
-			st.trouble = ""
+		case !l.On: // somebody named in another app may wait for it
 		case x.Fault == desk.LarkOffline || x.Fault == desk.Stopped:
 			st.trouble = string(x.Fault)
 		}
@@ -41,12 +40,18 @@ func (w *webbing) reading() {
 	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		ui.DynamicOn(now, func(x stand) {
 			switch {
-			case !x.on: // meet() offers it
+			case !x.on && x.trouble == "": // meet() offers it
 			case x.trouble != "":
 				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
 				if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
 					button(w.T.FaultFix[desk.Fault(x.trouble)], nil, plain, do(desk.Retry)).Disabled(w.locked)
 				} else {
+					if x.trouble != "quota" && x.trouble != "failed" && !onPhone {
+						button(w.T.AI.HowTo, nil, plain, func() { w.Go(pageSettings) })
+					}
+					if !x.on {
+						return
+					}
 					button(t.TryAgain, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 				}
 			case x.busy, x.soon:

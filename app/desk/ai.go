@@ -17,6 +17,9 @@ type FoundAI struct {
 	ID, Name string
 	// Ready: signed in, or running with a model.
 	Ready bool
+	// Why it is not ready: signin, key (Lacks names the variable that is not
+	// there) or keychain (its login is out of reach). Empty: just not signed in.
+	Why, Lacks string
 	// Models are those of a server on this Mac.
 	Models []string
 }
@@ -28,6 +31,27 @@ const (
 	// LookAI looks again for what is there.
 	LookAI Verb = "ai-look"
 )
+
+// Signs tells whether SignInAI can help this one.
+func (x FoundAI) Signs() bool {
+	return !x.Ready && x.Why != "key" && (x.ID == "codex" || x.ID == "claude")
+}
+
+// Lacking is the one in use when it is not ready, or where none is in use the
+// first that says what it lacks.
+func (a *AI) Lacking() (FoundAI, bool) {
+	if a == nil {
+		return FoundAI{}, false
+	}
+	if x, ok := a.Of(a.On); ok {
+		return x, !x.Ready
+	}
+	i := slices.IndexFunc(a.Found, func(x FoundAI) bool { return x.Why != "" })
+	if i < 0 {
+		return FoundAI{}, false
+	}
+	return a.Found[i], true
+}
 
 // Of returns the one with an ID.
 func (a *AI) Of(id string) (FoundAI, bool) {

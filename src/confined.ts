@@ -7,13 +7,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { aiFor, AI_NAME, placeOf, programOf, SERVED, type Ai } from "./ai.ts";
+import { aiFor, AI_NAME, codexHome, codexSettings, envFor, findAis, lacksKey, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai } from "./ai.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { RUN_COMMAND } from "./run-windows.ts";
+import { forgetShell } from "./shell-env.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
@@ -47,26 +47,35 @@ const toml = (v: unknown): string => Array.isArray(v) ? "[" + v.map(toml).join("
   : v !== null && typeof v === "object" ? "{" + Object.entries(v).map(([k, x]) => JSON.stringify(k) + "=" + toml(x)).join(",") + "}" : JSON.stringify(v);
 /** The user's choice of a model, out of their settings. */
 export function chosen(text: string): string {
-  const all = Bun.TOML.parse(text) as Record<string, any>, c = { ...all, ...(typeof all.profile === "string" ? all.profiles?.[all.profile] : undefined) } as Record<string, any>;
+  const c = codexSettings(text);
   const provider = typeof c.model_provider === "string" ? c.model_providers?.[c.model_provider] : undefined;
   return CHOSEN.filter((k) => c[k] !== undefined).map((k) => k + " = " + toml(c[k]) + "\n").join("") + (provider ? "model_providers = " + toml({ [c.model_provider]: provider }) + "\n" : "");
 }
 
 /** A folder of its own for Codex, since the user's holds more than settings: instructions, skills, hooks. The login stays
- * one and the same file: Codex renews it from time to time, and a copy would sign the user out. */
+ * one and the same file: Codex renews it from time to time, and a copy would sign the user out. Where the user's is in the
+ * keychain there is no file, and Codex can be signed in for this folder alone (signInScript). */
 export function ownHome(env: NodeJS.ProcessEnv): string {
-  const home = join(placeOf(env), "codex"), theirs = env.CODEX_HOME || join(env.HOME || homedir(), ".codex"), login = join(home, "auth.json"), real = join(theirs, "auth.json");
+  const home = join(placeOf(env), "codex"), theirs = codexHome(env), login = ownCodexLogin(env), real = join(theirs, "auth.json");
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const at = lstatSync(login, { throwIfNoEntry: false });
-  if (!at?.isSymbolicLink() || readlinkSync(login) !== real) { rmSync(login, { force: true }); symlinkSync(real, login); }
+  // Never a link to nothing: signing in here would write through it into the user's folder.
+  if (!existsSync(real)) { if (at?.isSymbolicLink()) rmSync(login, { force: true }); }
+  else if (!at?.isSymbolicLink() || readlinkSync(login) !== real) { rmSync(login, { force: true }); symlinkSync(real, login); }
   const settings = join(theirs, "config.toml"), part = join(home, "config." + process.pid + ".part");
   writeFileSync(part, existsSync(settings) ? chosen(readFileSync(settings, "utf8")) : "", { mode: 0o600 });
   renameSync(part, join(home, "config.toml"));
   return home;
 }
+/** What Terminal runs to sign in to an AI, or null when it has to be done in the program itself. own: for Shikigami alone, and the user's own login stays as it is. */
+export function signInScript(id: string, own: boolean, env: NodeJS.ProcessEnv): string | null {
+  const bin = id === "codex" || id === "claude" ? programOf(id, env) : null, q = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
+  if (bin === null) return null;
+  return "#!/bin/sh\nexport PATH=" + q(env.PATH ?? "/usr/bin:/bin") + "\n" + (own && id === "codex" ? "export CODEX_HOME=" + q(ownHome(env)) + "\n" : "") + "exec " + q(bin) + (id === "codex" ? " login" : " auth login") + "\n";
+}
 /** Without what would lead Codex elsewhere, or tell it that it runs inside another session. */
 export function ownEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
-  const keep = new Set(["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "CODEX_CA_CERTIFICATE", "CODEX_REFRESH_TOKEN_URL_OVERRIDE"]);
+  const keep = new Set(["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "CODEX_CA_CERTIFICATE", "CODEX_REFRESH_TOKEN_URL_OVERRIDE", ...namedIn("codex", env)]);
   return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^(?:CODEX_|CLAUDE|AGENT_|OCS_|REX_)/.test(k) || keep.has(k))), CODEX_HOME: home };
 }
 
@@ -120,16 +129,26 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     let runs = code === "" && Date.now() - statSync(join(dir, "pid")).mtimeMs < (LIFE_S + 60) * 1000;
     if (runs) try { process.kill(Number(text(join(dir, "pid"))), 0); } catch { runs = text(join(dir, "code")) !== ""; }
     if (runs) return { ...more, state: "running", ...(good ? { reply: told.reply } : {}) };
+    const why = () => {
+      const w = whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : ""));
+      if (w === "key" || w === "net" || w === "signin") forgetShell(); // the user may have set it meanwhile
+      return w;
+    };
     if (good && code === "0") return { ...more, state: "ended", code: 0, reply: told.reply };
-    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : "")) };
+    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : why() };
   };
   /** schema: what the answer has to look like, as JSON. */
   const start = (id: string, prompt: string, { schema, ...how }: { session?: string; from?: string; keep?: boolean; schema?: string }) => {
-    const e = env(), dir = dirOf(id);
+    const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
-    const ai = how.session ? aiOf(dirOf(how.from!)) : pick(e);
-    if (ai === undefined) throw new NotStarted("start");
+    const ai = how.session ? aiOf(dirOf(how.from!)) : pick(mine);
+    if (ai === undefined) { // none, or one that is not ready: then say what it lacks
+      const why = findAis(mine).find((x) => x.why)?.why;
+      throw new NotStarted(why === undefined ? "start" : why === "key" ? "key" : "signin");
+    }
+    const e = envFor(ai.id, mine);
+    if (lacksKey(ai.id, e) !== undefined) { forgetShell(); throw new NotStarted("key"); }
     if (ai.id !== "codex") return begin(id, dir, e, ai, OTHERS[ai.id], prompt, schema, how);
     const bin = programOf("codex", e);
     if (bin === null) throw new NotStarted("start");
@@ -227,3 +246,7 @@ export function asking(run = confined, patienceMs = 5 * 60_000): Asker {
     } finally { try { run("drop", id); } catch { /* gone already */ } }
   };
 }
+/** Whether the AI answers at all, with nothing of the user in it. Tells a text that breaks the answer from an AI that is out of order. */
+export const TRIAL = 'This is a test. Answer with {"ok":true} and nothing else.';
+export const answers = (ask: Asker, signal: AbortSignal = new AbortController().signal): Promise<Answer> =>
+  ask(TRIAL, { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false }, signal);

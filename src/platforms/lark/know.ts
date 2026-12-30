@@ -24,6 +24,7 @@ import { routes } from "./oncall-view.ts";
 import { redact } from "../../report.ts";
 import { forgetFaces } from "./faces.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
+import { TRIAL } from "../../confined.ts";
 import { messageTime } from "../../wake.ts";
 
 export { ME };
@@ -69,14 +70,15 @@ export type Learning = {
   at: number;
   total: number;
   queue: Job[];
-  /** Why the reading rests, since when; and how many readings in a row came to nothing. */
+  /** Why the reading rests, since when. */
   trouble?: { why: RunTrouble; at: number };
-  fails?: number;
+  /** A reading came to nothing and did not say why: the AI is asked something harmless, to tell a chat that breaks the answer from an AI that is out of order. */
+  probe?: { id: string; until: number; job: Job; upTo: number; past?: boolean };
   run?: { id: string; until: number; job: Job; upTo: number; past?: boolean; people: Record<string, { who: string; name: string }>; /** Not in the chat, but maybe spoken of. */ others?: Record<string, { who: string; name: string }>; lines: { at: number; mine: boolean; typed: boolean; text?: string }[] };
 };
 const DAY = 86_400_000;
 export const FIRST_DAYS = 30;
-const ROUND_MS = 4 * 3_600_000, RUN_MS = 5 * 60_000, STALE_MS = 60 * DAY, REST_MS = 3_600_000;
+const ROUND_MS = 4 * 3_600_000, RUN_MS = 5 * 60_000, PROBE_MS = 2 * 60_000, STALE_MS = 60 * DAY, REST_MS = 3_600_000;
 const CHATS = 40, MESSAGES = 300, CHARS = 24_000, LINE = 300, ENOUGH = 6, TEXT = 120, TAG = 16, KEPT = 5, DAYS = 40;
 /** History: how far back, how many chats of a month, how often one stretch is continued, and how many readings a day. */
 const BACK = 365 * DAY, MONTH = 30 * DAY, BUSIEST = 15, SPLITS = 3, A_DAY = 40;
@@ -166,14 +168,14 @@ export function usable(list: readonly Fact[], traits: readonly Trait[], now = Da
 
 export function start(desk: Desk, now = Date.now()): void {
   // Learned before: go on from there. The first time, the last 30 days.
-  put(desk, { ...learning(desk), on: true, at: 0, queue: [], total: 0, run: undefined, trouble: undefined, fails: undefined });
+  put(desk, { ...learning(desk), on: true, at: 0, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
   if (past(desk) === null) desk.set("past", begin(desk, now));
 }
 /** The user does not want to wait for the next round, or tries again after trouble. */
 export function again(desk: Desk): void {
   const l = learning(desk);
   if (!l.on) throw Error("The learning is off");
-  put(desk, { ...l, trouble: undefined, fails: undefined, ...(l.queue.length === 0 ? { at: 0 } : {}) });
+  put(desk, { ...l, trouble: undefined, ...(l.queue.length === 0 ? { at: 0 } : {}) });
 }
 /** The user wants the last year read too. Only on their word: the learning is started for 30 days. */
 export function goBack(desk: Desk, now = Date.now()): void {
@@ -190,9 +192,9 @@ function begin(desk: Desk, now: number): Past {
 export function stop(desk: Desk): void {
   const l = learning(desk);
   const t = desk.get<Tidy | null>("tidy");
-  for (const run of [l.run, t?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
+  for (const run of [l.run, l.probe, t?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
   if (t?.run) desk.set("tidy", { done: t.done, later: t.later } satisfies Tidy);
-  put(desk, { ...l, on: false, queue: [], total: 0, run: undefined, trouble: undefined, fails: undefined });
+  put(desk, { ...l, on: false, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
 }
 export function forget(desk: Desk): void {
   stop(desk);
@@ -479,33 +481,62 @@ export async function upkeep(desk: Desk, now = Date.now()): Promise<void> {
   }
 }
 
+/** Until 0.85.0 a chat counted as read although the AI had failed at it. Where the learning never found out anything, that
+ * happened to all of them: once, the last 30 days are read again. Whoever has something learned pays for nothing twice. */
+function lost(desk: Desk, l: Learning, now: number): boolean {
+  if (desk.get<number | null>("reread")) return false;
+  desk.set("reread", now);
+  const read = desk.db.query("select 1 from local where k like 'learned:%' limit 1").get() !== null;
+  if (!read || facts(desk).some((f) => !f.said) || traitsIn(desk.db).some((t) => t.by === "read")) return false;
+  desk.db.run("delete from local where k like 'learned:%'");
+  const p = past(desk);
+  if (p) desk.set("past", { ...begin(desk, now), from: p.year ? Math.min(p.from, now - FIRST_DAYS * DAY) : now - FIRST_DAYS * DAY, ...(p.year ? { year: true } : {}) } satisfies Past);
+  put(desk, { ...l, at: 0, queue: [], total: 0 });
+  return true;
+}
 /** One step: look at the running reading, start the next one, or see which chats have something new. */
 export async function learn(desk: Desk, reader: Reader, now = Date.now()): Promise<void> {
   if (desk.plan()) await upkeep(desk, now).catch(() => {});
   let l = learning(desk);
   if (!l.on || !desk.plan()) return;
-  if (l.trouble && !l.run) {
+  if (!l.run && !l.probe && lost(desk, l, now)) l = learning(desk);
+  if (l.trouble && !l.run && !l.probe) {
     if (now - l.trouble.at < REST_MS) return;
     l = { ...l, trouble: undefined };
   }
   // Stopped while this step was waiting for Lark: leave it stopped.
   const still = () => { const n = learning(desk); return n.on && n.at === l.at; };
+  /** The chat is read later, and nothing of it counts as read. */
+  const rest = (from: { job: Job; past?: boolean }, why: RunTrouble) => {
+    const p = past(desk), old = from.past === true && p !== null;
+    if (old) desk.set("past", { ...p, queue: [from.job, ...p.queue] } satisfies Past);
+    put(desk, { ...l, queue: old ? l.queue : [from.job, ...l.queue], run: undefined, probe: undefined, trouble: { why, at: now } });
+  };
+  if (l.probe) {
+    const probe = l.probe;
+    let r: { state?: string; trouble?: unknown } = {};
+    try { r = desk.agent("result", probe.id); } catch { /* judged by the time limit */ }
+    if (r.state === "ended") { // it is the chat: on to the next one
+      if (!probe.past) desk.set("learned:" + probe.job.chat, probe.upTo);
+      return put(desk, { ...l, probe: undefined });
+    }
+    if (r.state !== "failed" && now < probe.until) return;
+    if (r.state !== "failed") try { desk.agent("cancel", probe.id); } catch { /* over already */ }
+    return rest(probe, troubleIn(r) ?? "failed");
+  }
   if (l.run) {
     const run = l.run;
     let state: ReturnType<typeof draftState> = "wait", reply = "", why: RunTrouble | undefined;
     try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r) ?? "failed"; } catch { /* judged by the time limit */ }
     if (state === "wait" && now < run.until) return;
     if (state === "wait") try { desk.agent("cancel", run.id); } catch { /* over already */ }
-    if (why !== undefined) {
-      const fails = (l.fails ?? 0) + 1, known = why !== "failed";
-      // It would fail for the next chat too: rest, and read this one later. A chat that alone fails is left out.
-      if (known || fails >= 3) {
-        const p = past(desk);
-        if (known && run.past && p) desk.set("past", { ...p, queue: [run.job, ...p.queue] } satisfies Past);
-        return put(desk, { ...l, queue: known && !run.past ? [run.job, ...l.queue] : l.queue, run: undefined, trouble: { why, at: now }, fails: undefined });
-      }
-      l = { ...l, fails };
-    } else l = { ...l, fails: undefined };
+    // It would fail for the next chat too.
+    if (why !== undefined && why !== "failed") return rest(run, why);
+    if (why !== undefined || state === "wait") {
+      const probe = { id: randomUUID(), until: now + PROBE_MS, job: run.job, upTo: run.upTo, ...(run.past ? { past: true } : {}) };
+      try { if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--run-id", probe.id, "--", TRIAL).id !== probe.id) throw Error("Run mismatch"); } catch (e) { return rest(run, troubleIn(e) ?? "start"); }
+      return put(desk, { ...l, run: undefined, probe });
+    }
     if (state === "ready" || state === "drained") try { apply(desk, run, JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""))); } catch { /* nothing usable: on to the next chat */ }
     if (!run.past) desk.set("learned:" + run.job.chat, run.upTo);
     return put(desk, { ...l, run: undefined });
@@ -604,7 +635,7 @@ export function knowStatus(desk: Desk) {
   const l = learning(desk), list = facts(desk);
   const merge = projects(desk).asks;
   const open = list.filter((f) => (f.state === "guess" && !stale(f)) || f.doubt).sort((a, b) => Number(b.doubt ?? false) - Number(a.doubt ?? false) || b.seen - a.seen || b.last - a.last);
-  return { tags: tagList(desk), on: l.on, at: l.at, total: l.total, left: l.queue.length + (l.run && !l.run.past ? 1 : 0), trouble: l.trouble?.why, sure: list.filter((f) => f.state === "yes").length, open: open.length + merge.length,
+  return { tags: tagList(desk), on: l.on, at: l.at, total: l.total, left: l.queue.length + ((l.run && !l.run.past) || (l.probe && !l.probe.past) ? 1 : 0), trouble: l.trouble?.why, sure: list.filter((f) => f.state === "yes").length, open: open.length + merge.length,
     noted: list.filter((f) => f.kind !== "tag" && live(f)).length, merge: merge.slice(0, 3),
     ask: open.slice(0, 5).map((f) => ({ id: f.id, name: f.name, me: f.who === ME, ...partsOf(f), role: f.kind === "role", text: (f.kind === "tag" ? "🏷 " : "") + f.text, chat: f.chat, last: f.last, doubt: f.doubt === true })) };
 }

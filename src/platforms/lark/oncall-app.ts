@@ -50,7 +50,8 @@ import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, RULES, type Rule } from "./know.ts";
-import { befriend } from "./friends.ts";
+import { befriend, friendsAgain, friendTrouble } from "./friends.ts";
+import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
@@ -538,7 +539,7 @@ export class AppSession {
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
-      if (verb === "ai-look") { this.lookAtAis(); this.changed(); return undefined; }
+      if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
       if (verb === "ai-login") return this.signInToAi(wish.id);
       if (verb.startsWith("rc-")) {
@@ -592,10 +593,10 @@ export class AppSession {
   private lang(): Locale { return this.locale ?? localeOf(this.desk.get("locale")); }
   /** The program asks in Terminal and the browser; nothing of the account passes through here. */
   private async signInToAi(id: string): Promise<undefined> {
-    const quoted = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
-    const args = ({ codex: ["login"], claude: ["auth", "login"] } as Record<string, string[]>)[id], bin = args && programOf(id as "codex" | "claude", process.env);
-    if (!args || !bin) throw new Refused("gone");
-    if ((await this.inTerminal("ai-login.command", "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\nexec " + [bin, ...args].map(quoted).join(" ") + "\n")) === null) throw new Refused("failed");
+    // One whose login is in the keychain is signed in once more, for Shikigami alone.
+    const script = signInScript(id, this.ais?.find((x) => x.id === id)?.why === "keychain", process.env);
+    if (script === null) throw new Refused("gone");
+    if ((await this.inTerminal("ai-login.command", script)) === null) throw new Refused("failed");
     return undefined;
   }
   private ais?: FoundAi[];
@@ -640,10 +641,14 @@ export class AppSession {
     const to = this.ais?.find((x) => x.id === id && x.ready);
     if (!to || (to.models && !to.models.includes(model))) throw new Refused("gone");
     chooseAi(process.env, { id: to.id, ...(to.models ? { model } : {}) });
-    const k = learning(this.desk);
-    if (k.on && k.trouble) await this.carryOut([{ desk: this.desk, act: { do: "know", what: "again" } }]);
+    await this.aiWorks();
     this.changed();
     return undefined;
+  }
+  private async aiWorks(): Promise<void> {
+    friendsAgain(this.desk);
+    const k = learning(this.desk);
+    if (k.on && k.trouble) await this.carryOut([{ desk: this.desk, act: { do: "know", what: "again" } }]);
   }
   /** Somebody else's session asked the user. What they pick or write goes to that person from their own account. */
   private async decideFor(verb: Verb, id: string, said: string): Promise<undefined> {
@@ -1216,7 +1221,7 @@ export class AppSession {
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
-      learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
+      learning: { known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
   }
 

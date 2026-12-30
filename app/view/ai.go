@@ -97,6 +97,8 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 					ui.Text(was.Name).Style(strong, oneLine)
 					ui.Text(func() string {
 						switch x := now(); {
+						case !x.Ready && x.Why != "" && x.Why != "signin":
+							return t.Lack(x.Why, x.Name, x.Lacks)
 						case !x.Ready:
 							return t.SignedOut
 						case x.ID == "magpie":
@@ -105,7 +107,7 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 							return t.Here
 						}
 						return t.Ready
-					}).Style(small, oneLine)
+					}).Style(small)
 				})
 			})
 		})
@@ -126,9 +128,43 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 		})
 		ui.Show(func() bool { return p.Get().id == "" }, func() {
 			ui.Text(t.None).Style(strong)
-			ui.Text(t.NoneSub).Style(small)
+			ui.Text(func() string {
+				if x, ok := m.snap.Get().AI.Lacking(); ok && x.Why != "signin" && x.Why != "" {
+					return t.Lack(x.Why, x.Name, x.Lacks)
+				}
+				return t.NoneSub
+			}).Style(small)
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				m.aiSignIns()
+				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+			})
+		})
+	})
+}
+
+// lacking says of the AI in use what keeps it from working and what to do.
+func (m *Model) lacking() {
+	t := m.T.AI
+	type lack struct {
+		id, name, why, key string
+		signs              bool
+	}
+	ui.DynamicOn(func() lack {
+		x, ok := m.snap.Get().AI.Lacking()
+		if !ok {
+			return lack{}
+		}
+		return lack{x.ID, x.Name, x.Why, x.Lacks, x.Signs()}
+	}, func(x lack) {
+		if x.id == "" {
+			return
+		}
+		ui.Column().Style(s.Gap(8), s.Padding(0, 16, 14, 16)).Children(func() {
+			ui.Text(t.Lack(x.why, x.name, x.key)).Style(small, s.TextColor(amber)).Selectable()
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				if x.signs && !onPhone {
+					button(m.T.Extras.SignIn(x.name), nil, primary, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: x.id}) }).Disabled(m.locked)
+				}
 				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
 			})
 		})
@@ -240,6 +276,7 @@ func (m *Model) aiSetting() {
 				})
 			})
 		})
+		m.lacking()
 		line()
 	})
 }

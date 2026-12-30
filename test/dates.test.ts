@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
 import { change, choose, dated, findings, look, lookRound, timeOf, turnOff, turnOn, undo, waiting, wrote, zoned, type Found, type Said, type Source, type Time } from "../src/dates.ts";
+import { TRIAL } from "../src/confined.ts";
 
 const at = (d: number, h: number, m = 0, month = 12, year = 2026) => new Date(year, month - 1, d, h, m).getTime();
 const NOW = at(23, 14); // a Wednesday
@@ -225,8 +226,16 @@ test("the allowance used up: it waits an hour and then takes the same messages a
 test("a message that breaks the answer three times is left out", async () => {
   on();
   const m = say("周五下午三点评审会");
-  for (let i = 0; i < 3; i++) { expect(await round([m], { ok: true, text: "?" })).toHaveLength(1); now += 3_600_000; }
+  // Each time something harmless is asked too, and that works: so it is the message.
+  for (let i = 0; i < 3; i++) { expect(await round([m], { ok: true, text: "?" })).toEqual([expect.stringContaining("评审会"), TRIAL]); now += 3_600_000; }
   expect(await round([m], [])).toHaveLength(0);
+});
+test("an AI that answers nothing at all: no message is left out, however long it takes", async () => {
+  on();
+  const m = say("周五下午三点评审会");
+  for (let i = 0; i < 5; i++) { await round([m], { ok: false, why: "failed" }); now += 3_600_000; }
+  await round([m], [{ quote: "周五下午三点评审会", when: ["周五下午三点"] }]);
+  expect(plans()).toHaveLength(1);
 });
 
 test("a channel that cannot be read is said, and nothing is lost", async () => {

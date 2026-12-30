@@ -90,7 +90,8 @@ test("with a tool or a server in reach the answer is not used, and one that cann
   program("claude", CLAUDE.replace("--safe-mode", "--old-mode"), "");
   expect(() => only({ id: "claude" })("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
   expect(existsSync(join(root, "claude.in"))).toBeFalse();
-  expect(() => confinedRuns(() => env, () => undefined)("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "start" }));
+  // Claude Code is here and not signed in: that is said, not that there is nothing.
+  expect(() => confinedRuns(() => env, () => undefined)("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "signin" }));
 });
 
 test("a conversation goes on with the same AI, which is told it again", async () => {

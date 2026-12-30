@@ -64,6 +64,8 @@ const (
 	ReasonQuota   Reason = "quota"   // Codex: the allowance is used up
 	ReasonModel   Reason = "model"   // Codex: this account may not use the model
 	ReasonSignIn  Reason = "signin"  // Codex is not signed in
+	ReasonKey     Reason = "key"     // its key is in a variable that is not there
+	ReasonNet     Reason = "net"     // its server cannot be reached
 	ReasonStart   Reason = "start"   // Codex does not start
 	ReasonOld     Reason = "old"     // this Codex cannot run confined
 )
@@ -301,7 +303,7 @@ type Learning struct {
 	On          bool
 	Done, Total int // Total 0: not reading now
 	Last        time.Time
-	// Trouble is why the reading rests: quota, model, signin, start, old or failed.
+	// Trouble is why the reading rests: quota, model, signin, key, net, start, old or failed.
 	Trouble string
 }
 

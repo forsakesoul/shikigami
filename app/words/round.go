@@ -72,6 +72,7 @@ var roundZh = Round{
 		"unread": "邮箱读不了，多半是授权码过期了。把下面这句话发给任何一个会话，它会查。", "service": "值班服务没在运行，所以没人去看。先到首页把它打开，再点一次。",
 		"cut": "上次没看完就断了，看过的都留着。再点一次会接着看。", "start": "读信要用 {AI}，但它打不开，也可能还没装。把下面这句话发给任何一个会话，它会查。",
 		"old": "这台 Mac 上的 {AI} 版本不合适，没法保证它只读信、不做别的，所以没有开始。把下面这句话发给任何一个会话。", "signin": "{AI} 的登录过期了。把下面这句话发给任何一个会话，它会带你重新登录。",
+		"key": "{AI} 缺 key，读不了信。到「设置 > 用哪个 AI」看缺哪个，补上后再点一次。", "net": "{AI} 连不上它的服务器。检查网络；要走代理的话，把 HTTPS_PROXY 写进 ~/.zshrc，再点一次。",
 		"model": "{AI} 现在选的模型用不了。把下面这句话发给任何一个会话，它会替你换一个。", "quota": "{AI} 的额度用完了。等额度恢复以后再点一次，看过的不会重看。", "slow": "AI 太久没有回应，先停了。过一会儿再点一次，看过的不会重看。", "failed": "这次没看成。再点一次试试，看过的不会重看。",
 	},
 	Asks: map[string]string{
@@ -101,6 +102,7 @@ var roundEn = Round{
 		"unread": "The mailbox cannot be read; its password has probably expired. Send any session the sentence below and it finds out.", "service": "The on-call service is not running, so nobody would read. Start it on the Home page, then try again.",
 		"cut": "The last go broke off. What was read is kept, and trying again goes on from there.", "start": "{AI}, which reads the mail, does not start or is not on this Mac. Send any session the sentence below and it finds out.",
 		"old": "This version of {AI} cannot be held to reading only, so nothing was started. Send any session the sentence below.", "signin": "{AI} is signed out. Send any session the sentence below and it walks you through signing in.",
+		"key": "{AI} has no key and cannot read the mail. Settings > Which AI says which one is missing. Add it, then try again.", "net": "{AI} cannot reach its server. Check the network. If you use a proxy, put HTTPS_PROXY into ~/.zshrc, then try again.",
 		"model": "{AI} cannot use the model it is set to. Send any session the sentence below and it picks another.", "quota": "Your {AI} usage limit is reached. Try again once it resets; nothing is read twice.", "slow": "AI took too long to answer. Try again in a while; nothing is read twice.", "failed": "That did not work. Try again; nothing is read twice.",
 	},
 	Asks: map[string]string{
@@ -132,6 +134,7 @@ var roundJa = Round{
 		"unread": "メールボックスを読めません。パスワードの期限切れかもしれません。下の文をどれかのセッションに送ると調べます。", "service": "当番サービスが動いていないため、確認できません。ホームで起動してから、もう一度押してください。",
 		"cut": "前回は途中で切れました。読んだ分は残っていて、もう一度押すと続きから読みます。", "start": "メールを読むための {AI} を起動できないか、この Mac に入っていません。下の文をどれかのセッションに送ると調べます。",
 		"old": "この {AI} のバージョンでは「読むだけ」に制限できないため、開始しませんでした。下の文をどれかのセッションに送ってください。", "signin": "{AI} のログインが切れています。下の文をどれかのセッションに送ると、ログインを案内します。",
+		"key": "{AI} のキーがないため、メールを読めません。「設定 > 使う AI」で足りないものを確認し、追加してからもう一度押してください。", "net": "{AI} がサーバーに接続できません。ネットワークを確認してください。プロキシを使う場合は HTTPS_PROXY を ~/.zshrc に書いてから、もう一度押してください。",
 		"model": "{AI} で選ばれているモデルを使えません。下の文をどれかのセッションに送ると、別のモデルに切り替えます。", "quota": "{AI} の利用上限に達しました。回復してからもう一度押してください。読んだメールは読み直しません。", "slow": "AI の応答が遅いため中断しました。しばらくしてからもう一度押してください。読んだメールは読み直しません。", "failed": "うまくいきませんでした。もう一度押してください。読んだメールは読み直しません。",
 	},
 	Asks: map[string]string{
@@ -161,6 +164,7 @@ var roundEs = Round{
 		"unread": "No se puede leer el buzón; quizá caducó la contraseña. Envía la frase de abajo a cualquier sesión y lo mirará.", "service": "El servicio de guardia no está en marcha y nadie leería. Inícialo en Inicio y prueba otra vez.",
 		"cut": "La última revisión se cortó. Lo leído se conserva y, si pruebas otra vez, sigue desde ahí.", "start": "{AI}, que lee el correo, no arranca o no está en este Mac. Envía la frase de abajo a cualquier sesión y lo mirará.",
 		"old": "Esta versión de {AI} no se puede limitar a solo leer, así que no se empezó. Envía la frase de abajo a cualquier sesión.", "signin": "{AI} no tiene la sesión iniciada. Envía la frase de abajo a cualquier sesión y te guiará para entrar.",
+		"key": "A {AI} le falta la clave y no puede leer el correo. Ajustes > Qué IA usar dice cuál. Ponla y prueba otra vez.", "net": "{AI} no llega a su servidor. Revisa la red. Si usas un proxy, pon HTTPS_PROXY en ~/.zshrc y prueba otra vez.",
 		"model": "{AI} no puede usar el modelo elegido. Envía la frase de abajo a cualquier sesión y pondrá otro.", "quota": "Se agotó tu límite de uso de {AI}. Prueba cuando se renueve; nada se lee dos veces.", "slow": "La IA tardó demasiado en responder. Prueba dentro de un rato; nada se lee dos veces.", "failed": "No salió bien. Prueba otra vez; nada se lee dos veces.",
 	},
 	Asks: map[string]string{
