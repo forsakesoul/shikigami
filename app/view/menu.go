@@ -34,7 +34,7 @@ func (m *Model) places() []Place {
 	always := func() bool { return true }
 	has := func(is func(desk.Snapshot) bool) func() bool { return func() bool { return is(m.snap.Get()) } }
 	mail := has(func(x desk.Snapshot) bool { return x.Mail != nil })
-	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil })
+	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil })
 	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
 	return []Place{
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
@@ -266,6 +266,8 @@ type Glance struct {
 	Newer string
 	// Installed: it only has to start.
 	Installed bool
+	// Leave is what the menus say of the user's own leave.
+	Leave string
 }
 
 func (m *Model) Glance() Glance {
@@ -303,6 +305,7 @@ func (m *Model) Glance() Glance {
 		ids = append(ids, p.ID)
 	}
 	g.Pages = strings.Join(ids, " ")
+	g.Leave, _ = m.LeaveItem()
 	switch u := m.Updates.Get(); u.says() {
 	case "ready":
 		g.Newer, g.Installed = u.Found, true

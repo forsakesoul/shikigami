@@ -290,6 +290,89 @@ test("the app gets the same, ends the leave and puts the page away; an app that 
   await act("leave-seen");
   expect(now()).toBeUndefined();
 });
+/** The app of this Mac, which can set leaves; without people it is a phone. */
+const window_ = (people = true) => {
+  if (desk.plan()) desk.set("plan", { ...desk.plan(), targets: Object.fromEntries([LIN, GU].map((x) => ["oc_" + x, { chat: "oc_" + x, name: names[x], scope: "person", peer: x, from: 0 }])) });
+  const deps: Deps = { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => true, sessions: () => undefined as never };
+  const s = new AppSession(desk, deps); (s as unknown as { withPeople: boolean }).withPeople = people;
+  const act = (what: string, more: object = {}) => s.handle(JSON.stringify({ id: 1, do: "act", act: { do: what, ...more } })) as Promise<any>;
+  return { act, state: () => s.state() as any, set: (p: object) => act("leave-set", { text: JSON.stringify({ mark: true, ...p }) }), confirm: (r: any) => s.handle(JSON.stringify({ id: 2, do: "confirm", question: r.ask.question })) as Promise<any> };
+};
+test("set in the app: the same card, one yes, and no second request", async () => {
+  const w = window_(), old = await proposeLeave(desk, PLAN);
+  desk.set("heartbeat", Date.now()); desk.set("lastPoll", Date.now());
+  expect(w.state()).toMatchObject({ absent: [], leaveWith: { projects: expect.arrayContaining([{ id: "星图", name: "星图" }]) } });
+  const r = await w.set({ from: "2026-12-30", to: "2027-01-02", rules: [{ scope: "project", id: "星图", people: [GU] }, { scope: "all", people: [LIN, GU] }] });
+  expect(ownLeave(desk)).toBeUndefined(); // not before the yes
+  expect(r.ask.detail).toBe(card(desk, { from: "2026-12-30", to: "2027-01-02", rules: [{ scope: { kind: "project", project: "星图", names: ["atlas"] }, people: [{ id: GU, name: "顾言" }] }, { scope: { kind: "all" }, people: [{ id: LIN, name: "林知夏" }, { id: GU, name: "顾言" }] }], mark: true }, { free: false, kept: 0 }, "zh"));
+  expect(await w.confirm(r)).toMatchObject({ ok: {} });
+  expect(ownLeave(desk)).toMatchObject({ from: "2026-12-30", to: "2027-01-02", mark: true });
+  expect(stored(old.id).state).toBe("expired");
+  expect(openAsks(desk)).toEqual([]);
+  expect(w.state().leave).toMatchObject({ on: true, from: "2026-12-30", to: "2027-01-02", mark: true, plan: [{ scope: "project", id: "星图", people: [{ id: GU }] }, { scope: "all" }] });
+  expect(leaveNow(desk)).toBeUndefined();
+  setSystemTime(day(33)); expect(leaveNow(desk)).toBeDefined(); // January 2, the last day, counts
+  setSystemTime(day(34, 0, 1)); expect(leaveNow(desk)).toBeUndefined();
+});
+test("one day only, and days that cannot be", async () => {
+  const w = window_(), one = await w.set({ from: "2026-12-29", to: "2026-12-29" });
+  await w.confirm(one);
+  expect(leaveNow(desk)).toBeDefined();
+  setSystemTime(day(30, 0, 1)); expect(leaveNow(desk)).toBeUndefined();
+  for (const p of [{ from: "2026-12-28", to: "2026-12-29" }, { from: "2027-01-03", to: "2027-01-02" }, { from: "2027-01-01", to: "2027-06-30" }]) expect(await w.set(p)).toMatchObject({ error: "failed" });
+  for (const p of [{ from: "2026-02-30", to: "2027-01-02" }, { from: "", to: "2027-01-02" }, { from: "2027-01-01", to: "2027-01-02", rules: [{ scope: "all", people: ["ou_stranger"] }] }, { from: "2027-01-01", to: "2027-01-02", rules: [{ scope: "all", people: [ME] }] }, { from: "2027-01-01", to: "2027-01-02", rules: [{ scope: "group", id: "oc_unknown", people: [GU] }] }]) expect(await w.set(p)).toMatchObject({ error: "gone" });
+});
+test("changed after it began, it keeps what was decided; moved ahead, it is over until then", async () => {
+  const w = window_();
+  await start();
+  const began = NOW + 1;
+  setSystemTime(began); answered("a2", "yes", began);
+  setSystemTime(day(31));
+  await w.confirm(await w.set({ from: "2026-12-29", to: "2027-01-08" }));
+  expect(ownLeave(desk)).toMatchObject({ to: "2027-01-08", at: day(31) });
+  expect(ownLeave(desk)!.since).toBeLessThanOrEqual(NOW);
+  await w.act("leave-end");
+  expect(leaveView(desk, "zh")!.decided.map((d) => d.id)).toEqual(["a2"]);
+  await w.act("leave-seen");
+  await w.confirm(await w.set({ from: "2026-12-31", to: "2027-01-08" }));
+  await w.confirm(await w.set({ from: "2027-01-04", to: "2027-01-08" }));
+  expect(leaveNow(desk)).toBeUndefined();
+  expect(ownLeave(desk)!.since).toBeUndefined();
+});
+test("everything waits: also where somebody decides otherwise", async () => {
+  const w = window_(), r = await w.set({ from: "2026-12-29", to: "2027-01-02", wait: true });
+  await w.confirm(r);
+  expect(ownLeave(desk)!.rules).toEqual([{ scope: { kind: "all" }, people: [] }]);
+});
+test("a phone sees it and ends it, and sets nothing; without Lark days can be set, and nobody named", async () => {
+  const p = window_(false);
+  await start();
+  expect(p.state().absent).toBeUndefined();
+  expect(p.state().leave.plan).toBeUndefined();
+  expect(JSON.stringify(p.state().leave)).not.toContain(GU);
+  expect(await p.set({ from: "2026-12-30", to: "2027-01-02" })).toMatchObject({ error: "unknown" });
+  expect(await p.act("lv-note", { id: LIN, text: "2026-12-30 2027-01-02" })).toMatchObject({ error: "unknown" });
+  expect(await p.act("leave-end")).toEqual({ id: 1, ok: {} });
+  expect(ownLeave(desk)).toBeUndefined();
+  desk.set("plan", undefined);
+  const w = window_();
+  expect(w.state().leaveWith).toBeUndefined();
+  expect(await w.set({ from: "2026-12-30", to: "2027-01-02", wait: true })).toMatchObject({ error: "gone" });
+  await w.confirm(await w.set({ from: "2026-12-30", to: "2027-01-02" }));
+  expect(ownLeave(desk)).toMatchObject({ from: "2026-12-30", rules: [] });
+});
+test("a colleague's leave is noted, changed and ended in the app", async () => {
+  const w = window_(), note = (id: string, text: string) => w.act("lv-note", { id, text });
+  expect(await note(LIN, "2026-12-30 2027-01-01")).toEqual({ id: 1, ok: {} });
+  expect(w.state().absent).toEqual([{ id: LIN, name: "林知夏", app: "lark", from: "2026-12-30", to: "2027-01-01", back: "2027-01-04", why: "", waits: 0 }]);
+  await note(LIN, "2027-01-05 2027-01-05");
+  expect(w.state().absent).toMatchObject([{ from: "2027-01-05", to: "2027-01-05", back: "2027-01-06" }]);
+  expect(await note(LIN, "2026-12-01 2026-12-28")).toMatchObject({ error: "failed" });
+  for (const id of [ME, "ou_stranger", ""]) expect(await note(id, "2026-12-30 2027-01-01")).toMatchObject({ error: "gone" });
+  expect(await w.act("lv-off", { id: LIN })).toEqual({ id: 1, ok: {} });
+  expect(await w.act("lv-off", { id: LIN })).toMatchObject({ error: "gone" });
+  expect(w.state().absent).toEqual([]);
+});
 test("a leave that never began leaves no page", async () => {
   await start({ ...PLAN, from: "2027-01-02" });
   endOwn(desk);

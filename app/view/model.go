@@ -142,6 +142,9 @@ type Model struct {
 	Counter func(word string) (desk.Stats, error)
 	Stats   *ui.Signal[desk.Stats]
 	letter  *ui.Signal[bool]
+	// leaving is the user's own leave in its window, and absent a colleague's.
+	leaving *ui.Signal[*planned]
+	absent  *ui.Signal[*absent]
 	// whatsNew: what the last versions brought shows.
 	whatsNew *ui.Signal[bool]
 	// remote is set on a phone, and invited is the link that it was opened with.
@@ -166,7 +169,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
 	}
 }
 
@@ -351,6 +354,16 @@ func (m *Model) fail(err error) {
 
 func (m *Model) done(a desk.Action) {
 	fn := m.T.Done[a.Do]
+	switch a.Do {
+	case desk.SetAway:
+		m.leaving.Set(nil)
+	case desk.EndAway:
+		if a.Name != "" {
+			fn = m.T.Leaves.Cancelled
+		}
+	case desk.NoteAbsence:
+		fn = m.T.Leaves.Changed
+	}
 	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }
 	}

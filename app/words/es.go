@@ -69,6 +69,7 @@ var es = Text{
 	Dates:  datesEs,
 	Tools:  toolsEs,
 	Notify: notifyEs,
+	Leaves: leaveEs,
 	Away:   awayEs, Handover: handoverEs, Decide: decideEs,
 	Calm: calmEs, Island: islandEs,
 	Daily:  dailyEs,
@@ -253,6 +254,7 @@ var es = Text{
 
 	Cancel: "Cancelar", Undo: "Deshacer",
 	Ask: map[desk.Verb]Question{
+		desk.SetAway:   {Title: fixed("¿Poner estas vacaciones?"), Body: body("Léelo entero. Luego puedes cambiarlas o terminarlas antes."), Yes: "Ponerlas"},
 		desk.HandSend:  {Title: named("¿Enviar la nota de traspaso a %s?"), Body: body("Sale desde tu Lark, en el chat directo. Este es el texto completo. Después no se puede cambiar aquí."), Yes: "Enviar"},
 		desk.DatesOn:   {Title: fixed("¿Buscar fechas en tus mensajes?"), Body: body("A partir de ahora mira lo nuevo en los sitios de abajo: los chats cada 10 minutos y el correo cada media hora. Los mensajes con fecha, y unas líneas anteriores, van a la IA que elijas; los que tratan de contraseñas o códigos, no. Lo acordado se anota, y se ajusta si lo cambian o lo cancelan; todo se puede deshacer. Lo que no está decidido se deja, sin preguntarte. Si un compañero dice qué días está de vacaciones, se anota sin el motivo, las sesiones no le escriben y se te avisa. Lo que tiene hora va a un calendario propio en Lark, que se crea con la primera cita y solo ves tú; sin Lark, al de macOS. Lo que solo tiene día va a Recordatorios. Se escribe qué, cuándo y de dónde viene, no lo que se dijo. No responde a nadie ni cambia nada en tu buzón."), Yes: "Activar"},
 		desk.MailRound: {Title: fixed("¿Que la IA revise tu correo?"), Body: body("Lee lo que recibieron estos buzones en los últimos 7 días. El texto va a la IA que elijas y el resultado se queda en este Mac. El texto de los correos sobre contraseñas o códigos no se entrega. No se envía nada ni se cambia nada en los buzones. No se vuelve a preguntar, salvo que haya un buzón nuevo."), Yes: "Empezar"},
@@ -291,7 +293,7 @@ var es = Text{
 		desk.Cover: named("Cubriendo «%s»"), desk.Hold: named("«%s» en pausa"), desk.TurnOff: named("«%s» desactivado"), desk.Leave: named("Ya no se sigue «%s»"),
 		desk.PickFor: fixed("Enviado"), desk.SayFor: fixed("Enviado"), desk.DropFor: fixed("Guardado, no se envió nada"),
 		desk.HandSend: fixed("La nota de traspaso se ha enviado"), desk.HandMake: fixed("Se está escribiendo otra vez"),
-		desk.EndAway: fixed("Tus vacaciones han terminado"), desk.Unsettle: fixed("Cambiado a no. Se avisa a la sesión"), desk.SeenAway: fixed("Guardado"),
+		desk.SetAway: fixed("Vacaciones puestas"), desk.EndAbsence: fixed("Anotado, ya ha vuelto"), desk.EndAway: fixed("Tus vacaciones han terminado"), desk.Unsettle: fixed("Cambiado a no. Se avisa a la sesión"), desk.SeenAway: fixed("Guardado"),
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.ToolFix: fixed("Mira la ventana que se acaba de abrir, te guía paso a paso"), desk.MailStart: fixed("Buscando correo nuevo"),
 		desk.BrowserConnect: fixed("Mira la ventana de Chrome que se acaba de abrir y luego actualiza"), desk.AccountOff: named("«%s» ya no se cubre"), desk.AccountRemove: named("«%s» quitada"),

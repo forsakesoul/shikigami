@@ -100,6 +100,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	m.stepDialog()
 	m.letterDialog()
 	m.newsDialog()
+	m.leaveDialog()
+	m.absentDialog()
 	m.palette()
 }
 
@@ -386,6 +388,9 @@ func (m *Model) palette() {
 			default:
 				add("page:"+p.ID, p.Label, "", func() { m.Go(p.ID) })
 			}
+		}
+		if label, do := m.LeaveItem(); label != "" {
+			add("leave", t.Leaves.Title, t.Dates.Title, do)
 		}
 		for _, x := range m.Tongues() {
 			add("language:"+x.Tag, x.Name, t.Tongue(), func() { m.SetLanguage(x.Tag) })
