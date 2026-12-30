@@ -20,10 +20,14 @@ func deciders(x desk.Delegate) string {
 
 // scopeOf says where they decide.
 func (m *Model) scopeOf(x desk.Delegate) string {
+	name := m.T.ScopeName(x.Scope, x.Name)
 	if x.Direct {
-		return m.T.ScopeName("direct", x.Name)
+		name = m.T.ScopeName("direct", x.Name)
 	}
-	return m.T.ScopeName(x.Scope, x.Name)
+	if x.App != "" {
+		return m.appName(x.App) + " · " + name
+	}
+	return name
 }
 
 // delegateSection has the people who decide for the user. A session suggests
@@ -34,7 +38,7 @@ func (m *Model) delegateSection() {
 	of := func(id string) desk.Delegate {
 		return find(at().Delegates, func(x desk.Delegate) bool { return x.ID == id })
 	}
-	ui.Show(func() bool { return at().Delegates != nil && !m.noLark() }, func() {
+	ui.Show(func() bool { return at().Delegates != nil }, func() {
 		section(t.DelegateSection, func() {
 			ui.For(func() []desk.Delegate { return at().Suggested }, key, func(x desk.Delegate) {
 				between(func() bool { l := at().Suggested; return len(l) == 0 || l[0].ID == x.ID })
@@ -56,6 +60,9 @@ func (m *Model) delegateSection() {
 					})
 					button(t.EndIt, nil, danger, func() { m.Do(desk.Action{Do: desk.Unappoint, ID: x.ID, Name: deciders(x)}) }).Label(t.EndIt + " " + m.scopeOf(x)).Disabled(m.locked)
 				})
+				if x.App != "" {
+					return // there, what is high-risk always comes to the user
+				}
 				setting(t.GraveToo, t.GraveSub, func() {
 					m.toggle(t.GraveToo+" "+m.scopeOf(x), func() bool { return of(x.ID).Grave }, func(on bool) {
 						do := desk.Ungrave

@@ -6,6 +6,8 @@ type Delegate struct {
 	ID    string
 	Scope string // group, project or all
 	Name  string // of the group or project
+	// App is where they are asked; empty for Lark.
+	App App
 	// Direct: the group is the direct chat with the person Name.
 	Direct bool
 	People []Decider

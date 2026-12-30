@@ -58,7 +58,7 @@ const refusals = {
   zh: { head: "没有发出去。这句话会用用户的账号发给别人，改好再问一次；只能问用户本人的，加 --user。", long: "太长，最多 " + MAX_TEXT + " 个字。像在飞书里问同事那样，说清要做什么、有什么影响就行", secret: "带了密钥、编号、地址或者带参数的链接，去掉", robot: "提到了会话、请示这类只有你和用户才懂的话。用用户本人的口气说", name: "提到了用户自己的名字，要用「我」", direct: "用了私聊里的原话，不能带进群里", slop: "文风检查没过：\n", noSlop: "文风检查没跑成，中文消息需要 stop-slop 1.12 或更新的版本", many: (n: string) => "没有发出去：已经有 " + AT_ONCE + " 条在等 " + n + " 答。等答复，或者下次合成一条问。" },
   en: { head: "Not sent. This goes to somebody else from the user's account: change it and ask again. If only the user can answer it, add --user.", long: "Too long, at most " + MAX_TEXT + " characters. Say what would be done and its effect, the way one asks a colleague in a chat", secret: "It has a secret, an ID, an address or a link with parameters. Leave that out", robot: "It speaks of sessions, requests or tools that only you and the user know. Write as the user would", name: "It names the user. Write “I”", direct: "It repeats what was said in a direct chat, which must not go into a group", slop: "The style check failed:\n", noSlop: "The style check did not run. Chinese messages need stop-slop 1.12 or later", many: (n: string) => "Not sent: " + AT_ONCE + " questions already wait for " + n + ". Wait for the answers, or put the next ones together." },
 };
-const cli = (l: Locale) => (l === "zh" ? refusals.zh : refusals.en);
+export const cli = (l: Locale) => (l === "zh" ? refusals.zh : refusals.en);
 /** Everything that keeps a text from going out, at once. `direct`: what was said in direct chats, when it goes into a group. */
 export function textHits(text: string, names: string[], own: string[], l: Locale, direct: string[] = [], env = process.env, most = MAX_TEXT): string[] {
   const w = cli(l), hits: string[] = [], bare = text.replace(/https?:\/\/[^\s?#@]+(?=\s|$|[，。）)])/g, "");
@@ -148,11 +148,11 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
 }
 const title = async (desk: Desk, chat: string): Promise<string> => { try { const x = await desk.api.get("im", "chats", "get", "--params", JSON.stringify({ chat_id: chat })); return String(x.name || chat); } catch { return chat; } };
 
-const edit = (desk: Desk, id: string, more: (to: Asked) => Partial<Asked>): void => {
+export const edit = (desk: Desk, id: string, more: (to: Asked) => Partial<Asked>): void => {
   desk.db.transaction(() => { const a = desk.get<Ask | null>("ask:" + id); if (a?.to) save(desk, { ...a, to: { ...a.to, ...more(a.to) } }); }).immediate();
 };
 /** Changes the last of its messages. */
-const last = (desk: Desk, id: string, more: Partial<Post>): void => edit(desk, id, (to) => ({ posts: [...to.posts.slice(0, -1), { ...to.posts.at(-1)!, ...more }] }));
+export const last = (desk: Desk, id: string, more: Partial<Post>): void => edit(desk, id, (to) => ({ posts: [...to.posts.slice(0, -1), { ...to.posts.at(-1)!, ...more }] }));
 
 /** Sends as the user, noted first so that neither on-call nor the group's session takes it for the user speaking. */
 async function say(desk: Desk, to: Asked, p: Post, words: string, key: string, under?: string): Promise<{ id: string; chat?: string }> {
@@ -170,7 +170,7 @@ async function say(desk: Desk, to: Asked, p: Post, words: string, key: string, u
   asking(process.env, to.chat, p.to, sent.message_id);
   return { id: sent.message_id, chat };
 }
-type Out = Ask & { to: Asked };
+export type Out = Ask & { to: Asked };
 /** Those that go out in one message with this one: to the same person in a direct chat, not sent yet, each with its options. */
 function mates(desk: Desk, id: string): Out[] {
   const a = desk.get<Ask>("ask:" + id)!, p = a.to!.posts.at(-1)!;
@@ -201,7 +201,7 @@ async function askNext(desk: Desk, id: string, p: Person, at: number): Promise<v
   edit(desk, id, (to) => ({ posts: [...to.posts, { to: [p.id], ...(chat ? { chat } : {}), key: randomUUID(), at, tries: 0, tried: 0 }] }));
 }
 /** The user decides after all: it comes in their next list. */
-function toUser(desk: Desk, id: string): void {
+export function toUser(desk: Desk, id: string): void {
   desk.db.transaction(() => {
     const a = desk.get<Ask | null>("ask:" + id);
     if (!a?.to || a.state !== "open") return;
@@ -215,7 +215,7 @@ export const speaks = (text: string, l: Locale): Locale => (isChinese(text, { lo
 export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> {
   const me = desk.plan()?.owner;
   if (!me) return;
-  const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined);
+  const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined && a.to.ref === undefined);
   for (const a of open()) if (still(desk, a.to).length === 0) toUser(desk, a.id);
   const quiet = (chat?: string) => asleep(at) || desk.trial() || (chat !== undefined && held(desk.wake(), chat, me));
   for (const { id } of open()) {
@@ -244,23 +244,23 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
     for (const x of same) last(desk, x, { reminded: at });
     await say(desk, now.to, p, delegateWords[speaks(now.text, localeOf(desk.get("locale")))].nudge, p.key.slice(0, 40) + "-again", p.message).then((x) => { for (const y of same) last(desk, y, { reminder: x.id }); }, () => {});
   }
-  const watched = all(desk).filter((a): a is Out => watching(a, at));
+  const watched = all(desk).filter((a): a is Out => a.to?.ref === undefined && watching(a, at));
   if (watched.length > 0) await look(desk, watched, me, at).catch(() => {}); // next look
   for (const a of open()) {
     const p = a.to.posts.at(-1)!;
     // Not while it waits for the morning, or for a chat that is paused, unless that takes days.
     if (p.message ? at - p.at > LAPSE_MS : at - a.at > 3 * DAY) decide(desk, a.id, "expired", undefined, undefined, at);
   }
-  for (const a of all(desk)) if (a.to && !a.to.closed && a.state !== "open" && !watching(a, at)) edit(desk, a.id, () => ({ closed: true }));
+  for (const a of all(desk)) if (a.to && a.to.ref === undefined && !a.to.closed && a.state !== "open" && !watching(a, at)) edit(desk, a.id, () => ({ closed: true }));
 }
 /** Still open, or answered by a delegate within a day: the user may say something else, and somebody may object. */
 const watching = (a: Ask, at: number): boolean => a.to !== undefined && !a.to.closed && a.to.posts.some((p) => p.message) && (a.state === "open" || (a.by?.who === "delegate" && at - (a.decided ?? 0) < DAY));
 
-type Said = { by: string; at: number; kind: "yes" | "no" | "words"; text?: string; ref: string; /** The option they named. */ pick?: number };
+export type Said = { by: string; at: number; kind: "yes" | "no" | "words"; text?: string; ref: string; /** The option they named. */ pick?: number };
 /** "Not a problem" is no objection. */
 const NO_TROUBLE = /没(?:什么)?问题|不要紧|没关系|不反对|\bno (?:problem|objections?|worries)\b|問題(?:ない|ありません)|sin problema|no hay problema/giu;
 const OBJECTS = /不行|不可以|不能|不同意|反对|不要|不用|别(?![的人处])|先不|等等|等一?下|等我|停|撤回|有问题|\b(?:no|nope|don'?t|do not|stop|wait|hold)\b|だめ|ダメ|駄目|待って|やめ|止め|反対|(?<!\p{L})(?:espera|para|no)(?!\p{L})/iu;
-const objects = (text: string): boolean => OBJECTS.test(text.replace(NO_TROUBLE, ""));
+export const objects = (text: string): boolean => OBJECTS.test(text.replace(NO_TROUBLE, ""));
 const AGREES = /^(?:好的?|可以的?|行|同意|没问题|嗯+|ok(?:ay)?|yes|sure|fine|\+1|了解|いいです|大丈夫です|vale|sí|si|de acuerdo|👍)[\s。.!！~～了啊吧哦]*$/iu;
 
 /** Looks for answers to these requests. `now`: also when that chat was read a moment ago. */
@@ -349,7 +349,7 @@ async function echo(desk: Desk, here: Out[], chat: string, noted: Map<string, { 
 }
 const joined = (x: Said[]) => x.flatMap((s) => (s.text ? [s.text] : [])).join("\n").slice(0, 1000);
 /** What the new answers mean. False: look at them again next time. */
-async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said[], theirs: Said[], at: number): Promise<boolean> {
+export async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said[], theirs: Said[], at: number): Promise<boolean> {
   const by = (id: string): By => ({ who: "delegate", id, name: a.to.people.find((p) => p.id === id)?.name, scope: a.to.scope, set: a.to.set });
   const sum = (x: Said[]): { state: "yes" | "no" | "words"; said?: string } => (joined(x) ? { state: "words", said: joined(x) } : { state: x.at(-1)!.kind });
   if (mine.length > 0) {
@@ -367,7 +367,7 @@ async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said
     theirs = theirs.slice(first);
     // The first answer counts, with all that this person wrote.
     const who = theirs[0]!.by, { state, said } = sum(theirs.filter((x) => x.by === who));
-    if (!decide(desk, a.id, state, "lark", said, at, false, by(who))) return false;
+    if (!decide(desk, a.id, state, a.to.ref === undefined ? "lark" : "chat", said, at, false, by(who))) return false;
     const picks = new Set(theirs.filter((x) => x.by === who).flatMap((x) => (x.pick === undefined ? [] : [x.pick])));
     if (picks.size === 1) save(desk, { ...desk.get<Ask>("ask:" + a.id)!, picked: [...picks][0]! });
     void settled(desk, a.to);
@@ -385,7 +385,7 @@ async function settle(desk: Desk, a: Ask & { to: Asked }, me: string, mine: Said
 }
 /** Where several were asked, the question itself shows that it is settled. Nobody is notified. */
 async function settled(desk: Desk, to: Asked): Promise<void> {
-  if (to.people.length < 2) return;
+  if (to.people.length < 2 || to.ref !== undefined) return;
   for (const p of to.posts) if (p.message) await desk.api.get("im", "reactions", "create", "--params", JSON.stringify({ message_id: p.message }), "--data", JSON.stringify({ reaction_type: { emoji_type: SETTLED } })).catch(() => {});
 }
 
@@ -396,7 +396,9 @@ export async function begin(desk: Desk, id: string, at = Date.now()): Promise<As
   if (!a) throw Error("No such request");
   if (a.to && !a.to.closed && a.by?.who === "delegate") {
     if (still(desk, a.to).every((p) => p.id !== a!.by!.id)) throw Error("Do not start: the user ended the setting that this answer rests on. Ask again.");
-    await look(desk, [a as Ask & { to: Asked }], desk.plan().owner, at, true); // an objection of the last minute
+    // An objection of the last minute.
+    if (a.to.ref !== undefined) await (await import("../side-deputy.ts")).lookSide(desk, a as Out, at);
+    else await look(desk, [a as Ask & { to: Asked }], desk.plan().owner, at, true);
     a = get()!;
   }
   if (a.state === "open") throw Error("Do not start: this waits for an answer" + (a.moved ? ". Somebody objected or could not be asked, and the user decides now" : ""));

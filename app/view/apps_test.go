@@ -21,7 +21,7 @@ func TestNoLark(t *testing.T) {
 	w := b.m.T
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
-		pageSettings: {w.TrustAll, w.DelegateSection, w.Notify.Lark},
+		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Net.Meet},
 	} {
@@ -33,6 +33,10 @@ func TestNoLark(t *testing.T) {
 			}
 		}
 	}
+	// Somebody can decide for the user in any app; the setting says in which.
+	b.m.Go(pageSettings)
+	b.settle()
+	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
 	b.settle()
 	b.has(w.Apps.Who)
