@@ -1,6 +1,6 @@
 // Agent party strings (docs/party.md). Kept apart from the core shikigami lark strings in ../i18n.ts.
 import type { Locale } from "../../../i18n.ts";
-import { firstWord } from "../../../reply-style.ts";
+import { firstWord, whoElse } from "../../../reply-style.ts";
 
 /** `shikigami lark party --help`: a command and what it does per line. */
 const help = (title: string, rows: ReadonlyArray<readonly [string, string]>) =>
@@ -127,7 +127,7 @@ const en = {
   partyReacted: (id: string, emoji: string) => "shikigami lark: reacted " + emoji + " on " + id,
   partyReactFailed: (id: string, detail: string) => "shikigami lark: could not react on " + id + ": " + detail,
   partyReactOwn: "shikigami lark: not reacted, this is the user's own message; a reaction there answers an --ask, and only the user does that, in Lark",
-  partySilent: "Stay silent if answered or not for you. Mention with @name. Reply briefly in the latest question’s language, ignoring code, logs and quotes. No headings or lists. Chinese: stop-slop-zh. Check recent replies before drafting and sending. Read ~/.config/stop-slop-zh/chat-style.md if present, again only after changes or compaction. Use for tone only, never quote. Skip repeated approvals and assigned work. Keep important exceptions. No internal handoffs in chat. Look things up first. Leave optional settings open. Ask whoever knows, never assign superiors work. No oncall ask for reads, tests or own-branch code. " + firstWord.en,
+  partySilent: "Stay silent if answered or not for you. Mention with @name. Reply briefly in the latest question's language, ignoring code, logs and quotes. No headings or lists. Chinese: stop-slop-zh. Check recent replies before drafting and sending. Read ~/.config/stop-slop-zh/chat-style.md if present, again only after changes or compaction. Use for tone only, never quote. Skip repeated approvals and assigned work, keep important exceptions. No internal handoffs in chat. Look things up first, leave options open, ask whoever knows, never assign superiors work. No oncall ask for reads, tests or own-branch code. " + whoElse.group + " " + firstWord.en,
   partyOnly: "You are the user there, with no AI marker: write in the first person, never the user's name or \"after X confirms\". Taking on work, changing code, promising a time, setting a position or agreeing to a plan for the user: send it with --ask and wait for their 👍, do not just agree; plain facts go out directly. Only shikigami lark party send reaches the group, the ocs Reply line below does not.",
   partyTopic: (about: string) => "(in the topic" + (about === "" ? "" : " under “" + about + "”") + ") ",
   partyTopicMore: (chat: string, id: string) => "more in this topic: shikigami lark party read " + chat + " " + id,
@@ -283,7 +283,7 @@ const zh: typeof en = {
   partyReacted: (id, emoji) => "shikigami lark: 已在 " + id + " 上点 " + emoji,
   partyReactFailed: (id, detail) => "shikigami lark: 没能在 " + id + " 上点表情：" + detail,
   partyReactOwn: "shikigami lark: 没有点。这是用户自己的消息，上面的表情会算作对 --ask 的答复，只能由用户在飞书里点",
-  partySilent: "已有答复或不该你答就不回。用 @名字 提及。按最新问题的语言简短直答，忽略代码、日志、引用，不加标题列表。中文用 stop-slop-zh。起草和发送前看上文，有人接手就别再派，确认一次即可，保留例外。主动找人直说请求，少重复代词。若有 ~/.config/stop-slop-zh/chat-style.md 先读一次，仅文件变动或上下文压缩后重读，只学口吻，不引用。缺信息先查，可留空或可配置就不问。问对人，别给老板派活。只读、测试、改自己分支不必 oncall ask。" + firstWord.zh,
+  partySilent: "已有答复或不该你答就不回。用 @名字 提及。按最新问题的语言简短直答，忽略代码、日志、引用，不加标题列表。中文用 stop-slop-zh。起草和发送前看上文，有人接手就别再派，确认一次即可，保留例外。主动找人直说请求，少重复代词。若有 ~/.config/stop-slop-zh/chat-style.md 先读一次，仅文件变动或上下文压缩后重读，只学口吻，不引用。缺信息先查，可留空或可配置就不问。问对人，别给老板派活。只读、测试、改自己分支不必 oncall ask。" + whoElse.zh + firstWord.zh,
   partyOnly: "你就是用户本人，在群里用第一人称说话，没有 AI 标记；不写用户的名字，也不写「等 X 确认」「X 同意后」。要答应做事、改代码、承诺时间、定口径，或者替用户同意别人的方案，用 --ask 发出去等用户点 👍，别直接答应；纯事实问答直接回。只有 shikigami lark party send 能发到群里，下面的 ocs Reply 行发不到飞书。",
   partyTopic: (about) => "（话题" + (about === "" ? "" : "「" + about + "」") + "里）",
   partyTopicMore: (chat, id) => "话题里还有更多：shikigami lark party read " + chat + " " + id,
