@@ -60,8 +60,9 @@ type Net struct {
 	Back                                                                                                                                                                                                                                               func(time.Time) string
 	// LastSaid is when something was last said in a session.
 	LastSaid func(ago string) string
-	// MarkTitle is whether what an AI sends says so. MarkWord is the mark itself, as in src/mark.ts.
-	MarkTitle, Mark, MarkSub, MarkOff, MarkOn, MarkFollow, MarkSeen, MarkWord, MarkEg, MarkYes, MarkNone, MarkSet string
+	// MarkTitle is how an AI writes for the user: with the mark, told apart from them, or without, as
+	// they do themselves. MarkWord is the mark itself, as in src/mark.ts.
+	MarkTitle, MarkSub, MarkOff, MarkOn, MarkFollow, MarkWord, MarkOnSub, MarkOnEg, MarkOffSub, MarkOffEg, MarkSet string
 	// Parts, Tones, Cares and Near name what the service writes in one word.
 	Parts, Tones, Cares, Near, Apps map[string]string
 }
@@ -177,8 +178,9 @@ var netZh = Net{
 	No:     "不是",
 	Duties: "负责",
 	HowTo:  "怎么说话", LastSaid: named("最后活动：%s"),
-	MarkTitle: "AI 替我发的消息", Mark: "AI 标记", MarkSub: "选了马上生效。你自己打的字不会标。单个人在人物卡片里改，单个群在对话页的菜单里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
-	MarkSeen: "对方会看到", MarkWord: "[AI 代发] ", MarkEg: "可以，明天上午发你", MarkYes: "你点过同意再发的，写「[AI 代发，本人已确认]」。", MarkNone: "只是不加字。对方认真问是不是 AI，不会否认，会转给你来答。", MarkSet: "改好了",
+	MarkTitle: "AI 替我发的消息", MarkSub: "从下一条起生效。你自己打的字不会标。单个人在人物卡片里改，单个群在「对话」页的「…」里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
+	MarkWord: "[AI 代发] ", MarkOnSub: "对方分得清哪句是你说的，哪句是 AI 代发的。你点过同意再发的，写「[AI 代发，本人已确认]」。图片和文件要配一句话一起发；有的合不到一条，比如微信里的，就不带标记照发。", MarkOnEg: "文件在群文档里，价格要等本人定",
+	MarkOffSub: "代发的就是你说的，用你的口气，对方不会觉得换了人。认真问是不是 AI，不会否认，会转给你来答。", MarkOffEg: "文件在群文档里，价格我来定", MarkSet: "改好了",
 
 	ToLife:   "归到生活",
 	ToFans:   "归到粉丝",
@@ -323,8 +325,9 @@ var netEn = Net{
 	No:     "No",
 	Duties: "Takes care of",
 	HowTo:  "How you talk", LastSaid: named("Last active: %s"),
-	MarkTitle: "Messages an AI sends for me", Mark: "AI mark", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
-	MarkSeen: "They will see", MarkWord: "[sent by AI] ", MarkEg: "Sure, I'll send it tomorrow morning", MarkYes: "With your yes to the text it reads “[sent by AI, approved by me]”.", MarkNone: "It only leaves the words out. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkSet: "Changed",
+	MarkTitle: "Messages an AI sends for me", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
+	MarkWord: "[sent by AI] ", MarkOnSub: "Others can tell what you wrote from what an AI sent for you. With your yes to the text it reads “[sent by AI, approved by me]”. Pictures and files need a line of text with them. Where an app cannot combine the two, as in WeChat, they go out unmarked.", MarkOnEg: "The file is in the group docs. The price is for the owner to decide",
+	MarkOffSub: "What is sent is you speaking, in your own voice, as if nobody else wrote. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkOffEg: "The file is in the group docs. I decide on the price", MarkSet: "Changed",
 
 	ToLife:   "Move to private",
 	ToFans:   "Move to audience",
@@ -467,8 +470,9 @@ var netJa = Net{
 	No:     "いいえ",
 	Duties: "担当",
 	HowTo:  "話し方", LastSaid: named("最後の動き：%s"),
-	MarkTitle: "AI が代わりに送るメッセージ", Mark: "AI の印", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
-	MarkSeen: "相手に見える文", MarkWord: "[AI 代理送信] ", MarkEg: "大丈夫です。明日の午前に送ります", MarkYes: "あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。", MarkNone: "印を付けないだけです。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkSet: "変更しました",
+	MarkTitle: "AI が代わりに送るメッセージ", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
+	MarkWord: "[AI 代理送信] ", MarkOnSub: "あなたの言葉と AI の代理送信を、相手が見分けられます。あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。画像やファイルには一文を添えて送ります。WeChat のように一緒に送れない場合は、印なしで送ります。", MarkOnEg: "ファイルはグループの資料にあります。価格は本人が決めます",
+	MarkOffSub: "あなた自身の言葉として、あなたの口調で送ります。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkOffEg: "ファイルはグループの資料にあります。価格は私が決めます", MarkSet: "変更しました",
 
 	ToLife:   "プライベートに移す",
 	ToFans:   "ファンに移す",
@@ -615,8 +619,9 @@ var netEs = Net{
 	No:     "No",
 	Duties: "Se encarga de",
 	HowTo:  "Cómo le hablas", LastSaid: named("Última actividad: %s"),
-	MarkTitle: "Mensajes que la IA envía por mí", Mark: "Marca de IA", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
-	MarkSeen: "Lo que verán", MarkWord: "[enviado por IA] ", MarkEg: "Claro, te lo envío mañana por la mañana", MarkYes: "Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]».", MarkNone: "Solo se omite el texto. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkSet: "Cambiado",
+	MarkTitle: "Mensajes que la IA envía por mí", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
+	MarkWord: "[enviado por IA] ", MarkOnSub: "Los demás distinguen lo que escribes tú de lo que envía la IA. Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]». Las imágenes y los archivos van con una línea de texto. Donde no se pueden combinar, como en WeChat, salen sin marca.", MarkOnEg: "El archivo está en los documentos del grupo. El precio lo decide el titular",
+	MarkOffSub: "Lo enviado eres tú, con tu forma de hablar, como si nadie más escribiera. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkOffEg: "El archivo está en los documentos del grupo. El precio lo decido yo", MarkSet: "Cambiado",
 
 	ToLife:   "Pasar a vida privada",
 	ToFans:   "Pasar a público",

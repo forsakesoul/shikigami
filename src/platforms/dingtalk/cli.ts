@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
-import { apartIn, isMarked, noMark, outgoingArgs, unsureWho } from "../../mark.ts";
+import { apartIn, isMarked, noMark, outgoingArgs, unsureWho, wentBare } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, stamp, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
 import { platformDir } from "../../wake.ts";
@@ -113,7 +113,12 @@ export async function send(run: CliRun, kind: "send" | "reply", args: string[], 
   if (unsure) { console.error("shikigami dingtalk: " + unsureWho[lang]("--group <cid…> | --open-dingtalk-id <id>")); process.exitCode = 4; return null; }
   const to = { chat: goal, person: person === undefined ? undefined : "dingtalk:" + person };
   const out = outgoingArgs(args, to, env);
-  if (out.bare) console.error("shikigami dingtalk: " + noMark[lang]);
+  if (out.bare) {
+    // A picture goes into --markdown, and a card has text of its own. Files, contacts and invitations stand alone.
+    const alone = flagOf(args, "--file", "--file-path", "--contact-id", "--share-chat-id") !== undefined;
+    console.error("shikigami dingtalk: " + (alone ? wentBare : noMark)[lang]);
+    if (!alone) { process.exitCode = 4; return null; }
+  }
   // DingTalk's own "sent by AI" badge is on unless it is refused: it follows the same setting as the mark in the text.
   const flags = [...out.args.filter((a) => a !== "--ai-tag" && !a.startsWith("--ai-tag=")), "--ai-tag=" + isMarked(to, env)];
   if (!args.includes("--wait-delivery")) flags.push("--wait-delivery");
