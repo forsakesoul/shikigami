@@ -2,6 +2,8 @@
 // sends. Made-up people and apps; nothing was tried with a real account.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
+import { answers, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
+import { hear } from "../src/platforms/waiting.ts";
 import type { ChatApp } from "../src/i18n.ts";
 import { Kept, NotSent } from "../src/platforms/lark/oncall-api.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
@@ -73,6 +75,21 @@ beforeEach(() => { setSystemTime(NOON); process.env.OCS_HOME = tempDir("claim-oc
 afterEach(() => { desk.db.close(); setSystemTime(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 
 for (const which of APPS) {
+  test(which + ": what the user sends from the app goes out in a chat that is not covered, during a trial, once", async () => {
+    start(which);
+    desk.setTrial(true);
+    desk.set("plan", { ...desk.plan(), targets: {} });
+    const id = add(KIM, "Is the build out?");
+    hear(desk, [{ chat: CHAT, scope: "person", name: "Kim", mine: false, who: "", peer: KIM, text: "Is the build out?", type: "text", at: NOON }]);
+    askAnswer(desk, CHAT, Date.now());
+    await answers(desk); await answers(desk);
+    const press = pressAnswer(desk, CHAT, "Answer mine", Date.now())!;
+    goAnswer(desk, CHAT, press, Date.now());
+    await answers(desk); await answers(desk);
+    expect(sent).toEqual(["Answer mine"]);
+    expect(state().handled).toContain(id);
+  });
+
   test(which + ": on-call was first: the message is noted, and no session is woken for it", async () => {
     start(which);
     const id = add(KIM, "Is the build out?");

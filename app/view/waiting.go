@@ -2,6 +2,7 @@ package view
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -67,10 +68,19 @@ func (m *Model) keptWaits(list []desk.Wait, at time.Time) {
 
 func (m *Model) waitList(all func() []desk.Wait, old bool) {
 	t := m.T.Waits
-	// A new message is a new row.
+	// A new message is a new row, and so is a step with the answer.
 	rows := func(idle bool) {
 		of := func() []desk.Wait { return waitsOf(all(), idle) }
-		key := func(w desk.Wait) string { return string(w.App) + w.Account + w.ID + w.At.String() + w.Idle }
+		key := func(w desk.Wait) string {
+			k := string(w.App) + w.Account + w.ID + w.At.String() + w.Idle
+			if w.Shut {
+				k += "shut"
+			}
+			if a := w.Answer; a != nil {
+				k += a.ID + a.State + a.Trouble
+			}
+			return k
+		}
 		ui.For(of, key, func(w desk.Wait) {
 			between(func() bool { l := of(); return len(l) == 0 || key(l[0]) == key(w) })
 			m.waitRow(w, old)
@@ -108,18 +118,69 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 	if w.Who != "" {
 		said = w.Who + ": " + said
 	}
+	open := w.Idle == "" && !old
 	ui.Row().Style(row).Children(func() {
 		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(w.Name).Style(strong, oneLine)
 			ui.Text(func() string { return dotted(m.ago(w.From)(), m.T.Kind(w.App, w.Scope), w.Account, t.Why[w.Idle]) }).Style(small, oneLine)
 			ui.Text(said).Style(normal, s.MaxLines(3)).Selectable()
+			if open && w.Answer != nil {
+				m.answering(w, *w.Answer)
+			}
 		})
 		if !onPhone {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
 		}
-		if w.Idle == "" && !old {
+		if open && w.Answer == nil && !w.Shut {
+			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
+		}
+		if open && (w.Answer == nil || w.Answer.State == "draft") {
 			button(t.Skip, nil, bare, m.about(c, desk.NoAnswer)).Label(t.Skip + " " + w.Name).Disabled(m.locked)
+		}
+	})
+}
+
+// answering is the answer below what they wrote: the AI writes, the user
+// changes and sends it, and for ten seconds they can take it back.
+func (m *Model) answering(w desk.Wait, a desk.Answer) {
+	t := m.T.Waits
+	do := func(v desk.Verb, text string) {
+		m.Do(desk.Action{Do: v, ID: w.ID, App: w.App, Name: w.Name, Text: text})
+	}
+	ui.Column().Style(s.Gap(6), s.Margin(6, 0, 0, 0)).Children(func() {
+		switch a.State {
+		case "writing":
+			ui.Text(t.Writing).Style(small)
+		case "sending":
+			ui.Text(a.Text).Style(normal).Selectable()
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				button(t.Undo, nil, plain, func() { do(desk.UndoIt, "") }).Label(t.Undo + " " + w.Name).Disabled(m.locked)
+				ui.Text(t.Soon).Style(small, s.MinWidth(0))
+			})
+		case "out":
+			ui.Text(a.Text).Style(normal).Selectable()
+			ui.Text(t.Going).Style(small)
+		case "draft":
+			draft := m.answer(a.ID)
+			if draft.Peek() == "" {
+				draft.Set(a.Text)
+			}
+			note := t.Trouble[a.Trouble]
+			if note == "" && a.Text == "" {
+				note = t.NoDraft(a.Why)
+			}
+			if note != "" {
+				ui.Text(note).Style(small).Selectable()
+			}
+			written := func() string { return strings.TrimSpace(draft.Get()) }
+			ui.TextArea(draft).Lines(1, 8).Placeholder(t.Own).Label(t.Own+" "+w.Name).
+				Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13))
+			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+				button(t.Send, icons.Send, primary, func() { do(desk.SendIt, ui.Untrack(written)) }).Label(t.Send + " " + w.Name).
+					Disabled(func() bool { return m.locked.Get() || written() == "" })
+				button(t.Again, nil, bare, func() { do(desk.WriteFor, "") }).Label(t.Again + " " + w.Name).Disabled(m.locked)
+			})
 		}
 	})
 }
@@ -131,6 +192,11 @@ func (m *Model) keep(list []desk.Wait) {
 	}
 	if was, at := m.KeptWaits.Load(); time.Since(at) < time.Minute && slices.EqualFunc(was, list, func(a, b desk.Wait) bool { return a.ID == b.ID && a.At.Equal(b.At) && a.Idle == b.Idle }) {
 		return
+	}
+	// Nothing can be sent from there, so no draft is kept.
+	list = slices.Clone(list)
+	for i := range list {
+		list[i].Answer = nil
 	}
 	m.KeptWaits.Save(list, time.Now())
 }

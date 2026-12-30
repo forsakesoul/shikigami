@@ -31,6 +31,7 @@ import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
+import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -97,7 +98,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -357,7 +358,7 @@ export class AppSession {
   private beatFor = "";
   /** Every PUSH_MS: whether the app gets a new snapshot. Mostly nothing changed, and to find that out is all the work: so not every time, and seldom while nobody looks. A new request, a fault or a pause goes out at once. */
   beat(): void {
-    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("");
+    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("") + this.desks.map((d) => answersNow(d, now)).join();
     if (this.front) wantWaiting(this.desk, now);
     if (what === this.beatFor && now >= this.beatAt && now - this.beatAt < (this.front ? FRONT_MS : BEHIND_MS)) return;
     this.beatAt = now;
@@ -622,7 +623,7 @@ export class AppSession {
       if (verb === "reply") return this.reply(wish.id, text(a.text, 1_000).trim());
       if (verb === "close") return this.close(wish.id);
       if (verb === "unwatch") return this.unwatch(wish.id);
-      if (verb === "wt-drop") { if (!dropWaiting(this.on(wish.app, wish.id), wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb.startsWith("wt-")) return this.onWait(verb, this.on(wish.app, wish.id), wish.id, text(a.text, 2_000).trim());
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
@@ -1327,9 +1328,24 @@ export class AppSession {
     return [...out.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
   }
 
+  /** How long a message can be taken back. */
+  undoMs = UNDO_MS;
+  /** What the user does with a chat that waits for them. */
+  private onWait(verb: Verb, d: Desk, chat: string, said: string): undefined {
+    const now = this.deps.now();
+    if (verb === "wt-send") {
+      if (said === "") throw new Refused("unknown");
+      const id = pressAnswer(d, chat, said, now);
+      if (id === undefined) throw new Refused("gone");
+      // In this process on purpose: once the app is closed, nothing goes out.
+      setTimeout(() => { if (goAnswer(d, chat, id, this.deps.now())) this.changed(); }, this.undoMs);
+    } else if (!(verb === "wt-write" ? askAnswer(d, chat, now) : verb === "wt-undo" ? undoAnswer(d, chat, now) : dropWaiting(d, chat))) throw new Refused("gone");
+    if (verb === "wt-drop") dropAnswer(d, chat, now);
+    this.changed();
+  }
   private waiting(tagged: readonly { who: string; tags: readonly { text: string }[] }[]) {
     const tags = new Map(tagged.map((x) => [x.who, x.tags.map((t) => t.text)]));
-    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from) }));
+    return waitingView(this.desks.filter(this.shows), this.deps.now(), (d, peer) => (d === this.desk ? tags.get(peer) : undefined) ?? [], askingChats(this.desk)).map(({ peer, ...w }) => ({ ...w, ...(this.withPeople && peer ? { peer: keyOf(w.app, peer) } : {}), at: iso(w.at), from: iso(w.from), ...(shutFor(this.on(w.app, w.id), w.id) ? { shut: true } : w.idle ? {} : { answer: answerView(this.on(w.app, w.id), w.id, this.deps.now()) }) }));
   }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());

@@ -18,4 +18,19 @@ type Wait struct {
 	// Idle says why no answer is needed: thanks, seen or dropped. Empty while
 	// one is.
 	Idle string
+	// Shut: the user keeps the AI out of this chat, so it writes nothing there.
+	Shut bool
+	// Answer is what the user is about to answer there, if they began to.
+	Answer *Answer
+}
+
+// Answer is a draft that the user asked for.
+type Answer struct {
+	ID string
+	// State is writing, draft, sending (it can be taken back) or out.
+	State string
+	Text  string
+	// Why is what the AI needs to know when it wrote nothing. Trouble says what
+	// went wrong.
+	Why, Trouble string
 }
