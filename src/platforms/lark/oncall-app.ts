@@ -709,6 +709,11 @@ export class AppSession {
   }
   private ais?: FoundAi[];
   lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  /** Something was installed. The first AI is looked at, so that the user can sign in to it. */
+  extrasChanged(): void {
+    if (this.ais?.length === 0 && (this.deps.extras?.view(this.lang()).items as { id: string; state: string }[] | undefined)?.some((x) => (x.id === "codex" || x.id === "claude") && x.state === "here")) this.lookAtAis();
+    this.changed();
+  }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
   private voices?: { at: number; key: string; found: Pick<Candidate, "id" | "name" | "path">[] };
   private skills(fresh = false): Pick<Candidate, "id" | "name" | "path">[] {
@@ -1522,7 +1527,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   };
   s.changed = push;
   if (box) box.changed = push;
-  if (extras) extras.changed = push;
+  if (extras) extras.changed = () => s.extrasChanged();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     if (line.trim() === "") return;

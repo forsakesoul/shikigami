@@ -42,6 +42,8 @@ type Net struct {
 	AllDone                         func(n, of, none int, since time.Time) string
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, LearnThem string
+	// LearnHere is what learning reads where Lark is not connected.
+	LearnHere string
 	// These name the chat app.
 	MeetFrom, FindFriend, Study func(app string) string
 	// ReadAll has the AI go through the chats once; ReadOn does it again.
@@ -117,7 +119,8 @@ var netZh = Net{
 	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
 	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习这个人",
-	ReadWhat: "读什么", NotRead: "还不能读",
+	LearnHere: "只读交给式神接管的聊天，和你选了要学习的人，家人朋友除外。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。",
+	ReadWhat:  "读什么", NotRead: "还不能读",
 	Picked: func(n int) string {
 		if n == 0 {
 			return "选人"
@@ -276,7 +279,8 @@ var netEn = Net{
 	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
 	MeetFrom: named("Choose from %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Learn",
-	ReadWhat: "What to read", NotRead: "not possible yet",
+	LearnHere: "It reads only chats that Shikigami covers and people you chose to learn from, without family and friends. The text goes to the AI you choose and counts against your allowance there. The result stays on this Mac.",
+	ReadWhat:  "What to read", NotRead: "not possible yet",
 	Picked: func(n int) string {
 		if n == 0 {
 			return "choose people"
@@ -433,7 +437,8 @@ var netJa = Net{
 	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
 	MeetFrom: named("%s から選ぶ"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を学ぶ",
-	ReadWhat: "読む対象", NotRead: "まだ読めません",
+	LearnHere: "式神が担当するチャットと、学ぶ相手に選んだ人だけを読みます。家族と友人は除きます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。",
+	ReadWhat:  "読む対象", NotRead: "まだ読めません",
 	Picked: func(n int) string {
 		if n == 0 {
 			return "人を選ぶ"
@@ -596,7 +601,8 @@ var netEs = Net{
 	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
 	MeetFrom: named("Elegir de %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Aprender",
-	ReadWhat: "Qué leer", NotRead: "aún no es posible",
+	LearnHere: "Lee solo los chats que cubre Shikigami y a las personas que elegiste para aprender, sin familia ni amigos. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac.",
+	ReadWhat:  "Qué leer", NotRead: "aún no es posible",
 	Picked: func(n int) string {
 		if n == 0 {
 			return "elegir personas"

@@ -59,6 +59,12 @@ func (a *AI) Lacking() (FoundAI, bool) {
 	return a.Found[i], true
 }
 
+// Usable tells that one is in use and ready.
+func (a *AI) Usable() bool {
+	x, ok := a.Of(a.On)
+	return ok && x.Ready
+}
+
 // Of returns the one with an ID.
 func (a *AI) Of(id string) (FoundAI, bool) {
 	if a == nil {

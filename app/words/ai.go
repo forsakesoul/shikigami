@@ -1,6 +1,9 @@
 package words
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // AI is what the app says of the program that reads and writes for the user.
 type AI struct {
@@ -8,8 +11,15 @@ type AI struct {
 	Which, Sub                    string
 	Ready, SignedOut, Here, Relay string
 	None, NoneSub, Again          string
-	Model, Use                    string
-	Setting, SettingSub, Changed  string
+	// Others takes the place of NoneSub where one can be installed right there.
+	Others string
+	// Missing says on the overview that there is none to use, NoReplies what
+	// that means, MissingSub what helps.
+	Missing, NoReplies, MissingSub string
+	// QuotaSub is for so many chats that got no reply since the allowance is used up.
+	QuotaSub                     func(n int) string
+	Model, Use                   string
+	Setting, SettingSub, Changed string
 	// Lacks says what keeps one from being used and what to do, by its Why.
 	Lacks map[string]string
 	// HowTo leads there from where it failed.
@@ -38,6 +48,11 @@ func Named(text, ai string) string {
 }
 
 var aiZh = AI{
+	Others:  "已经在用 Claude Code、OpenCode、Pi、Ollama、LM Studio 或 magpie 的，打开或登录以后点「重新找」。",
+	Missing: "还没有能用的 AI", NoReplies: "现在写不了回复。", MissingSub: "装好并登录一个就行，设置里写着怎么装。",
+	QuotaSub: func(n int) string {
+		return fmt.Sprintf("有 %d 个聊天因此停下来等你。额度恢复以后，在「对话」里点「恢复」。也可以现在到设置里换一个 AI，再点恢复。", n)
+	},
 	Which: "用哪个 AI 来学习？", Sub: "聊天内容会交给它，用的是你在那里的额度。它只能读和回答，动不了你的电脑。",
 	Ready: "已登录", SignedOut: "装了，还没登录", Here: "正在这台 Mac 上运行", Relay: "内容会转给下面选的模型",
 	None: "没找到能用的 AI", NoneSub: "装好并登录 Claude Code、Codex、OpenCode、Pi 中的任何一个，或者打开 Ollama、LM Studio、magpie，再点「重新找」。", Again: "重新找",
@@ -55,6 +70,11 @@ var aiZh = AI{
 }
 
 var aiEn = AI{
+	Others:  "If you already use Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, open it or sign in, then look again.",
+	Missing: "No AI to use yet", NoReplies: "Replies cannot be written for now.", MissingSub: "Install one and sign in. The settings say how.",
+	QuotaSub: func(n int) string {
+		return fmt.Sprintf("Chats that wait for you because of it: %d. Once the allowance resets, press Resume under Chats. Or choose another AI in the settings first.", n)
+	},
 	Which: "Which AI should learn?", Sub: "It gets the text of the chats, and your allowance there is used. It can only read and answer, and cannot touch your computer.",
 	Ready: "Signed in", SignedOut: "Installed, not signed in", Here: "Running on this Mac", Relay: "Passes the text on to the model chosen below",
 	None: "No AI found to use", NoneSub: "Install and sign in to any of Claude Code, Codex, OpenCode and Pi, or open Ollama, LM Studio or magpie. Then look again.", Again: "Look again",
@@ -72,6 +92,11 @@ var aiEn = AI{
 }
 
 var aiJa = AI{
+	Others:  "Claude Code、OpenCode、Pi、Ollama、LM Studio、magpie をお使いなら、開くかログインしてから、もう一度探してください。",
+	Missing: "AI がまだありません", NoReplies: "今は返信を作成できません。", MissingSub: "どれか 1 つを入れてログインしてください。入れ方は設定にあります。",
+	QuotaSub: func(n int) string {
+		return fmt.Sprintf("そのため %d 件のチャットが止まっています。利用枠が回復したら「チャット」で「再開」を押してください。先に設定で別の AI に替えることもできます。", n)
+	},
 	Which: "どの AI で学びますか？", Sub: "チャットの内容はその AI に渡り、そちらの利用枠を使います。読んで答えるだけで、パソコンの操作はできません。",
 	Ready: "ログイン済み", SignedOut: "インストール済み、未ログイン", Here: "この Mac で動作中", Relay: "内容を下で選んだモデルに渡します",
 	None: "使える AI が見つかりません", NoneSub: "Claude Code、Codex、OpenCode、Pi のどれかを入れてログインするか、Ollama、LM Studio、magpie を開いてから、もう一度探してください。", Again: "もう一度探す",
@@ -89,6 +114,11 @@ var aiJa = AI{
 }
 
 var aiEs = AI{
+	Others:  "Si ya usas Claude Code, OpenCode, Pi, Ollama, LM Studio o magpie, ábrelo o inicia sesión y busca otra vez.",
+	Missing: "Falta una IA", NoReplies: "Por ahora no se pueden redactar respuestas.", MissingSub: "Instala una e inicia sesión. En Ajustes se explica cómo.",
+	QuotaSub: func(n int) string {
+		return fmt.Sprintf("Chats que te esperan por eso: %d. Cuando se renueve la cuota, pulsa «Reanudar» en Chats. O elige antes otra IA en Ajustes.", n)
+	},
 	Which: "¿Con qué IA aprender?", Sub: "Recibe el texto de los chats y gasta tu cuota allí. Solo puede leer y responder; no puede tocar tu ordenador.",
 	Ready: "Sesión iniciada", SignedOut: "Instalada, sin sesión", Here: "En marcha en este Mac", Relay: "Pasa el texto al modelo elegido abajo",
 	None: "No se encontró ninguna IA", NoneSub: "Instala Claude Code, Codex, OpenCode o Pi e inicia sesión, o abre Ollama, LM Studio o magpie. Después busca otra vez.", Again: "Buscar otra vez",
