@@ -159,7 +159,7 @@ test("lark send and reply look up whose chat it is only when an exception needs 
 
 test("Slack, Telegram, DingTalk, WeChat, X and mail send what the setting says", async () => {
   const outs: string[][] = [], quiet = console.log;
-  const run = (answer: unknown) => async (args: readonly string[]) => { outs.push([...args]); return { code: 1, stdout: JSON.stringify(answer), stderr: "" }; };
+  const run = (answer: unknown) => async (args: readonly string[]) => { if (args[0] !== "accounts") outs.push([...args]); return { code: 1, stdout: JSON.stringify(answer), stderr: "" }; };
   const all = async () => {
     outs.length = 0;
     console.log = () => {};

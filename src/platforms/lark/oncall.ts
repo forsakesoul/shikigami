@@ -254,6 +254,18 @@ export class Desk {
   present: () => Promise<boolean>;
   /** The chat app this desk answers in. */
   app: ChatApp = "lark";
+  /** Of two accounts in this app the one this desk answers in: it stands in front of its chats' ids. "" for the first or only one. */
+  acct = "";
+  /** What the user calls that account. "" while there is only one. */
+  label = "";
+  /** Does this chat belong to this account? */
+  holds(_chat: string): boolean { return true; }
+  /** The account that commands of the app's own program must name, "" where there is nothing to choose. */
+  get readsAs(): string { return ""; }
+  /** One word for app and account. */
+  get ref(): string { return this.app + (this.acct ? "~" + this.acct : ""); }
+  /** App and account, for people. */
+  called(l: Locale): string { return APPS[this.app][l] + (this.label ? " (" + this.label + ")" : ""); }
   /** Desks of other chat apps, run by the same service. */
   others: Desk[] = [];
   /** Ends what runs beside it, such as a program that listens for messages. The service waits for this before it exits. */
@@ -814,8 +826,8 @@ export class Desk {
   }
   /** The chat an alert is about: those of other apps have the app in front. */
   private whose(chat: string): { desk: Desk; id: string } {
-    const other = this.others.find((d) => chat.startsWith(d.app + ":"));
-    return other ? { desk: other, id: chat.slice(other.app.length + 1) } : { desk: this, id: chat };
+    const other = this.others.find((d) => chat.startsWith(d.app + ":") && d.holds(chat.slice(d.app.length + 1))), id = other ? chat.slice(other.app.length + 1) : chat;
+    return other ? { desk: other, id: id === other.acct + "~login" ? "login" : id } : { desk: this, id };
   }
   /** Takes back what was told about chats that go on, and about WeChat once somebody is signed in. */
   private settleNotices() {

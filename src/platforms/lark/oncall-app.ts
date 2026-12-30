@@ -213,9 +213,12 @@ export class AppSession {
   }
   /** Connected, and yet it cannot be read for a while: nobody is answered there. A lost sign-in has a state of its own. */
   private sideTrouble(app: string): { state: "trouble"; how: string } | undefined {
-    const d = this.desk.others.find((x) => x.app === app && x.plan()), how = d?.get<string | null>("error"), since = d?.get<number | null>("failing");
-    if (!how || !since || this.deps.now() - since < 2 * 60_000 || this.standing.find((s) => s.app === app)?.state === "signin") return undefined;
-    return { state: "trouble", how };
+    if (this.standing.find((s) => s.app === app)?.state === "signin") return undefined;
+    for (const d of this.desk.others.filter((x) => x.app === app && x.plan())) {
+      const how = d.get<string | null>("error"), since = d.get<number | null>("failing");
+      if (how && since && this.deps.now() - since >= 2 * 60_000) return { state: "trouble", how: (d.label ? d.label + ": " : "") + how };
+    }
+    return undefined;
   }
   private apps() {
     const fault = this.fault();
@@ -268,9 +271,10 @@ export class AppSession {
   }
   /** Terminal shows what is fetched, and has the links that the browser needs. */
   private setUpLark(): Promise<string | null> { return this.inTerminal("lark-setup.command", larkSetup(this.locale ?? detectLang(), process.env.PATH ?? "/usr/bin:/bin")); }
-  private plans(): string { return this.desks.map((d) => d.app + " " + d.plan().epoch).join("\n"); }
-  private on(app: Desk["app"]): Desk {
-    const d = this.desks.find((x) => x.app === app);
+  private plans(): string { return this.desks.map((d) => d.ref + " " + d.plan().epoch).join("\n"); }
+  /** chat: with two accounts in the app, the one it belongs to. */
+  private on(app: Desk["app"], chat = ""): Desk {
+    const d = this.desks.find((x) => x.app === app && x.holds(chat));
     if (!d) throw new Refused("gone", app + " is not set up");
     return d;
   }
@@ -389,10 +393,10 @@ export class AppSession {
     const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { accounts: { key: string; name: string }[] }[];
     // Those the user talks to come first, as they are sorted.
     const want: Want[] = seen.flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
-    const tabs = this.deps.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
+    const tabs = this.deps.tabs(), wechats = this.desks.filter((d) => d.app === "wechat" && d.api.pictures), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && a.message_for.title === undefined && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
-    if (await lookAtFaces(this.desk, { api: async (...args) => { if (!this.desk.plan()) throw Error("Lark is not connected"); return this.desk.api.get(...args); }, ...(wechat?.api.pictures ? { wechat: (ids) => wechat.api.pictures!(ids) } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
+    if (await lookAtFaces(this.desk, { api: async (...args) => { if (!this.desk.plan()) throw Error("Lark is not connected"); return this.desk.api.get(...args); }, ...(wechats.length > 0 ? { wechat: async (ids) => { const all = new Map<string, string>(); for (const d of wechats) { const own = new Set([...ids].filter((i) => d.holds(i))), got = own.size > 0 || wechats.length === 1 ? await d.api.pictures!(own) : new Map<string, string>(); if (!got) return undefined; for (const [k, v] of got) all.set(k, v); } return all; } } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
@@ -406,11 +410,11 @@ export class AppSession {
   }
   /** Whether the user's chat with somebody in an app beside Lark is read to learn about them. */
   private async study(key: string, on: boolean): Promise<object> {
-    const app = appOf(key), side = this.desk.others.find((d) => d.app === app);
+    const app = appOf(key), id = key.slice(app.length + 1), side = this.desk.others.find((d) => d.app === app && d.holds(id));
     if (app === "lark" || (on && !side)) throw new Refused("gone");
-    const id = key.slice(app.length + 1), is = (t: Target) => t.scope === "person" && (t.peer ?? t.chat) === id;
+    const is = (t: Target) => t.scope === "person" && (t.peer ?? t.chat) === id;
     // WeChat has one ID for the person and the chat, the others have two.
-    const seen = [...this.found].flatMap(([k, f]) => (k.startsWith(app + " person") ? f.items : [])).find(is);
+    const seen = [...this.found].flatMap(([k, f]) => (k.startsWith((side?.ref ?? app) + " person") ? f.items : [])).find(is);
     let name: string | undefined;
     // Not noted yet, but shown by find() in the app.
     try { name = this.people.name(key); } catch { name = seen?.name; }
@@ -724,7 +728,7 @@ export class AppSession {
   /** On-call wrote what is around a follow-up's text in its own language. The text itself is shown as it goes out. */
   private follow(a: Ask, text: string, l: Locale): string {
     if (!a.follow) return text;
-    const f = this.desks.flatMap((d) => d.status().followups.list.filter((x) => d.app + ":" + x.id === a.follow))[0], w = followWords[l];
+    const f = this.desks.flatMap((d) => d.status().followups.list.filter((x) => d.ref + ":" + x.id === a.follow))[0], w = followWords[l];
     if (!f) return text;
     for (const [was, o] of Object.entries(followWords) as [Locale, typeof w][]) {
       if (text === o.late(f.name, clockText(f.due, was), f.wish)) return w.late(f.name, clockText(f.due, l), f.wish);
@@ -754,7 +758,7 @@ export class AppSession {
   private target(d: Desk, chat: string): Target | undefined {
     const p = d.plan();
     return p?.exceptions?.[chat] ?? p?.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target
-      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.app + " ") ? f.items : [])).find((t) => t.chat === chat);
+      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
   }
   private member(d: Desk, chat: string) { const x = d.status().coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
   private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || chat; }
@@ -776,7 +780,7 @@ export class AppSession {
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
       // An app still on its first trial goes live only when nothing else is meant.
       case "live": { const proven = all.some((d) => d.trial() && !d.untried()); return each({ do: "live" }, (d) => d.trial() && !(proven && d.untried())); }
-      case "all": case "unall": return { parts: [{ desk: this.on(w.app), act: { do: w.do } }] };
+      case "all": case "unall": return { parts: [{ desk: this.on(w.app, w.id && w.id + "~"), act: { do: w.do } }] }; // id: of two accounts the one that is not the first
       case "trustall": return { parts: [{ desk: lark, act: { do: "trust", id: EVERYBODY, name: "" } }] };
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };
       case "free": case "unfree": return { parts: [{ desk: lark, act: { do: "free", on: w.do === "free" } }] };
@@ -820,7 +824,7 @@ export class AppSession {
         return { parts: [{ desk: lark, act: { do: "tag", who: who.id, name: who.name, tag: w.tag } }] };
       }
     }
-    const desk = this.on(w.app), chat = w.id, target = this.target(desk, chat), member = this.member(desk, chat);
+    const desk = this.on(w.app, w.id), chat = w.id, target = this.target(desk, chat), member = this.member(desk, chat);
     if (w.do === "trust" || w.do === "distrust") {
       const known = target || member, person = known ? undefined : this.contacts().find((c) => c.app === w.app && c.id === w.id);
       if (!known && !person) throw new Refused("gone");
@@ -864,14 +868,14 @@ export class AppSession {
       if (w.app === "wechat") { if ((await this.deps.run("open", "-a", "WeChat")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
       if (w.app === "slack") {
-        const to = this.desks.find((d) => d.app === w.app)?.address(w.id);
+        const to = this.desks.find((d) => d.app === w.app && d.holds(w.id))?.address(w.id);
         if (to === undefined || (await this.deps.run("open", to)) === null) throw new Refused("gone");
         return undefined;
       }
       return show({ kind: "chat", chat: w.id });
     }
     if (!this.deps.hasRex()) throw new Refused("gone", "Rex is not installed");
-    const d = this.desks.find((x) => x.app === w.app), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
+    const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
     const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address];
     if (d && !member && this.target(d, w.id)) {
       await this.allowed();
@@ -921,9 +925,15 @@ export class AppSession {
 
   /** Chats by name, for covering one: the recent ones, and whatever the app itself finds. A covered one is only named when it goes by another name there. */
   async find(app: Desk["app"], scope: Target["scope"], query: string) {
-    const d = this.desks.find((x) => x.app === app);
-    if (!d) return [];
-    const key = app + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
+    const all = this.desks.filter((x) => x.app === app);
+    if (all.length < 2) return all[0] ? this.findIn(all[0], scope, query) : [];
+    // One account that cannot be read does not hide the other.
+    const got = await Promise.allSettled(all.map((d) => this.findIn(d, scope, query))), found = got.flatMap((g) => (g.status === "fulfilled" ? [g.value] : []));
+    if (found.length === 0) throw (got[0] as PromiseRejectedResult).reason;
+    return Array.from({ length: SHOWN }, (_, i) => found.flatMap((f) => f[i] ?? [])).flat().slice(0, SHOWN);
+  }
+  private async findIn(d: Desk, scope: Target["scope"], query: string) {
+    const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
     if (old === undefined || now - old.at > FOUND_MS) {
       // WeChat takes seconds, and the next letter is typed before that.
       const work = this.finding.get(key) ?? d.candidates(scope).then((got) => { this.found.set(key, { at: now, ...got }); }).finally(() => this.finding.delete(key));
@@ -960,7 +970,7 @@ export class AppSession {
     }
     // Who left the company comes last.
     const gone = app === "lark" ? leftIn(d.db) : new Map(), last = (t: Target) => Number(gone.has(t.peer ?? ""));
-    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
+    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, ...(d.label ? { account: d.label } : {}), scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
   }
 
   // ---- what the app shows ----
@@ -1013,7 +1023,7 @@ export class AppSession {
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
       const r = rooms.get(chat), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
@@ -1084,6 +1094,7 @@ export class AppSession {
       // Another app that still answers is not a pause of everything.
       paused: (lark.plan() ? [lark] : this.desks).some((d) => !!d.get<Paused | null>("paused")) && !busy.some((d) => d !== lark),
       all: s.coverage.mode === "all" || lark.get<Paused | null>("paused")?.all === true,
+      ...(this.desks.some((d) => d.label) ? { accounts: this.desks.filter((d) => d.label && this.shows(d)).map((d) => ({ app: d.app, id: d.acct, name: d.label, all: d.plan().allSince > 0 || d.get<Paused | null>("paused")?.all === true })) } : {}),
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),

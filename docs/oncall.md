@@ -510,6 +510,14 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - A group you cover is answered by [its own session](#a-session-for-each-chat-you-hand-over). It is woken at once when somebody mentions you with @ or replies to you. On-call looks at everything else first, and wakes it only for what is worth an answer. What the session writes is checked before it goes out: whether it reads like a person, promises something for you, or was overtaken by new messages, and whether you have just written there. At most 10 messages an hour. If the session is closed, on-call answers itself.
 - When you write in the chat yourself, on-call keeps quiet there for five minutes, as in Lark. `Shikigami take back` in Lark and the pause link in the status bar stop WeChat too. The Lark menu itself covers Lark chats only.
 
+**Two WeChat accounts (trial, not yet run with two real accounts)**: needs a wechat-use that can keep two dedicated WeChats open. Once it lists both, on-call works in both, with nothing to set up again:
+
+- Each account has its own coverage, pause, trial and what was learned. Everything set for the account you had before stays.
+- The app's **Home** has a switch for each account, and each chat says which account it is in.
+- Sessions choose with `shikigami wechat send -- --account <account or alias> …`; on-call commands take `--account` too. Without it nothing is sent where it is unclear: the session gets the list of both and has to ask you. If the chosen account is signed out, the other one is never used instead.
+- A chat in the second account has the account in front of its id: `<account>~<chat>`.
+- With two accounts Shikigami does not open a closed WeChat by itself. It only tells you.
+
 Replies go out through your personal WeChat account. WeChat does not offer this officially and may restrict accounts that it takes for automated. Start with one chat that you can keep an eye on.
 
 ## DingTalk

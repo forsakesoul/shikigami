@@ -12,6 +12,7 @@ import { tellOrphans } from "./lark/orphans.ts";
 import { Desk, home } from "./lark/oncall.ts";
 import type { ChatPlatform } from "./types.ts";
 import { SLACK_CHAT } from "./slack/chat.ts";
+import { splitChat } from "./wechat/accounts.ts";
 import { WECHAT_CHAT } from "./wechat/chat.ts";
 
 type Side = Exclude<ChatApp, "lark">;
@@ -31,8 +32,11 @@ export function sayTrouble(desk: Desk & { app: Side }, main: Desk, since: number
   const why = desk.get<string | null>("error");
   if (!why || desk.get("asked-login") || now - since < TROUBLE_MS) return;
   desk.set("asked-login", true);
-  main.set("alert:" + desk.app + ":login", { text: trouble[lang](APPS[desk.app][lang], Math.round((now - since) / 60_000), why), name: APPS[desk.app][lang], id: randomUUID(), owner: main.me() });
+  main.set("alert:" + desk.app + ":" + (desk.acct ? desk.acct + "~" : "") + "login", { text: trouble[lang](desk.called(lang), Math.round((now - since) / 60_000), why), name: desk.called(lang), id: randomUUID(), owner: main.me() });
 }
+
+/** Where on-call keeps the things of the account that a chat belongs to. */
+export const sideDir = (app: Side, chat: string): string => { const { account } = app === "wechat" ? splitChat(chat) : { account: "" }; return join(home(), account ? app + "~" + account : app); };
 
 /** Without the watches whose session is closed while somebody's answer lies unread: on-call may see to those chats. */
 export function withoutClosed(s: WakeState): WakeState {
@@ -52,11 +56,11 @@ export const closedSessions = (app: Side, lang: Locale): Pick<WakeCli, "roster" 
     if (existsSync(join(home(), "desk.sqlite")) && Object.keys(readState(c.env, CHATS[app]).orphans ?? {}).length > 0) {
       const main = new Desk();
       try {
-        const side = existsSync(join(home(), app, "desk.sqlite")) ? new Desk(undefined, join(home(), app)) : undefined;
+        const sides = new Map<string, Desk | undefined>(), open = (chat: string) => { const dir = sideDir(app, chat); if (!sides.has(dir)) sides.set(dir, existsSync(join(dir, "desk.sqlite")) ? new Desk(undefined, dir) : undefined); return sides.get(dir); };
         try {
-          const name = (chat: string) => side?.plan()?.targets[chat]?.name ?? side?.rooms().find((r) => r.target.chat === chat)?.target.name ?? null;
+          const name = (chat: string) => { const side = open(chat); return side?.plan()?.targets[chat]?.name ?? side?.rooms().find((r) => r.target.chat === chat)?.target.name ?? null; };
           if (main.isSetUp()) await tellOrphans(c.env, lang, Date.now(), { at: { app, P: CHATS[app] }, tell: (text, about) => tell(main, text, about), clear: (id) => clear(main, id), title: async (chat) => name(chat), log: c.log });
-        } finally { side?.db.close(); }
+        } finally { for (const side of sides.values()) side?.db.close(); }
       } finally { main.db.close(); }
     }
     return { errors: [], active: false, delivered: 0 };

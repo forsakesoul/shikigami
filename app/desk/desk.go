@@ -100,6 +100,16 @@ type Chat struct {
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
+	// Account is whose chat this is, where the user has two accounts in its app.
+	Account string
+}
+
+// Seat is one of two accounts that the user has in the same app.
+type Seat struct {
+	App App
+	// ID is empty for the first one.
+	ID, Name string
+	All      bool // every direct chat in it is covered
 }
 
 // Marks tells whether what an AI sends for the user says so in front.
@@ -364,7 +374,9 @@ type Snapshot struct {
 	All         bool // everything in Lark is covered
 	WeChatAll   bool // and every direct chat in WeChat
 	WeChatReady bool
-	Trial       bool
+	// Accounts is empty while there is only one in each app.
+	Accounts []Seat
+	Trial    bool
 	// Apps is nil when shikigami is too old to say.
 	Apps []Connection
 	// First is the step of the first use that the user is at: app, ai, chats or
