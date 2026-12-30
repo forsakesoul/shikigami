@@ -38,10 +38,12 @@ export const APPS = {
   wechat: { en: "WeChat", zh: "微信", ja: "WeChat", es: "WeChat" },
   dingtalk: { en: "DingTalk", zh: "钉钉", ja: "DingTalk", es: "DingTalk" },
   slack: { en: "Slack", zh: "Slack", ja: "Slack", es: "Slack" },
+  telegram: { en: "Telegram", zh: "Telegram", ja: "Telegram", es: "Telegram" },
   whatsapp: { en: "WhatsApp", zh: "WhatsApp", ja: "WhatsApp", es: "WhatsApp" },
 } satisfies Record<string, Record<Locale, string>>;
 /** Behind the name of an app that has not been proven with a real account. */
-export const TRYOUT: Partial<Record<keyof typeof APPS, Record<Locale, string>>> = { dingtalk: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" }, slack: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" }, whatsapp: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" } };
+export const TRYOUT: Partial<Record<keyof typeof APPS, Record<Locale, string>>> = { dingtalk: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" }, slack: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" },
+  telegram: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" }, whatsapp: { en: " (beta)", zh: "（试用）", ja: "（試用版）", es: " (beta)" } };
 /** The chat apps that on-call can answer in. One more starts here; the type check then names what else it needs. */
 export type ChatApp = keyof typeof APPS;
 export const CHAT_APPS = Object.keys(APPS) as ChatApp[];

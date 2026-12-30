@@ -13,7 +13,7 @@
 | 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 不支持 | 支持 | 不支持 |
 | 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
 | 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | 不支持 | [试用](oncall.zh-CN.md#whatsapp) | 不支持 | 不支持 |
+| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | [私聊和 @ 你的，试用](oncall.zh-CN.md#telegram) | [试用](oncall.zh-CN.md#whatsapp) | 不支持 | 不支持 |
 | 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
 
 ## 回复唤醒
@@ -114,19 +114,31 @@ token 存在 `~/.config/shikigami`，只有你能读，不会出现在命令行�
 
 ## Telegram
 
-Telegram 只做回复唤醒，用你本人的账号，通过 [GramJS](https://github.com/gram-js/gramjs) 走 MTProto（Telegram 客户端用的协议）。机器人 token 不行：机器人读不到没把它拉进去的会话，别人回复的也是你，不是机器人。
+Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gramjs) 走 MTProto（Telegram 客户端用的协议）。机器人 token 不行：机器人读不到没把它拉进去的会话，别人回复的也是你，不是机器人。[值班](oncall.zh-CN.md#telegram)能代答私聊和你选的群，目前是试用。
+
+**连接之前：**
+
+- **Telegram 的条款。** [API 条款](https://core.telegram.org/api/terms)和[内容条款](https://telegram.org/tos/content-licensing)禁止拿 Telegram 的数据开发或运行 AI，除非相关用户都明确同意。AI 看着你的聊天写回复可能算在内，Telegram 有可能限制账号，后果要自己承担。式神使用 Telegram API，不是 Telegram 的产品，也没有得到它认可。
+- **登录文件等于你的整个账号。** 存在 `~/.config/shikigami/telegram.json`，权限 600，不打印，不进日志。谁拿到它，就能读写你账号里的一切。在 Telegram → 设置 → 设备 里可以结束它。
+- **还没有人用真实账号试过。**
+
+连接：
 
 1. 在 <https://my.telegram.org> → API development tools 拿到 `api_id` 和 `api_hash`。
-2. 在你自己的终端里运行 `shikigami telegram login`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，然后写入 `~/.config/shikigami/telegram.json`，权限 600。想放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
-3. 这个文件等于你账号的完整登录，别外传。不用了可以在 Telegram → 设置 → 设备 里结束它。
+2. 在你自己的终端里运行 `shikigami telegram connect`。它会问 api id 和 hash（也可以设 `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`）、手机号、登录验证码和两步验证密码，密钥、验证码和密码都不显示。想把文件放别处就设 `OCS_TELEGRAM_SESSION_FILE`。在 agent 里运行会直接拒绝：验证码和密码要你自己输。
+3. `shikigami telegram disconnect` 会停掉 Telegram 值班、删除登录文件，并在 Telegram 那边退出登录。连不上 Telegram 时文件照样删，再提醒你去「设备」里结束。
+
+**为什么要自己申请 api_id。** Telegram 允许整个项目共用一个 api_id，那样你可以省掉第一步。但一个手机号只能申请一个，违规通知只发给那个账号，十天没改好就停用，所有用户一起断。AI 这一条还说不清，一次投诉就可能让大家都用不了。网上能找到的官方客户端 api_id 不允许拿来用，用了账号会被限制。所以现在每个人用自己的。
 
 - 会话是 Telegram 带标记的 peer ID：个人（`777000111`）、群（`-123…`）、频道或超级群（`-100…`）。消息号写成 `<会话>/<编号>`，因为消息编号只在同一个会话里唯一。`send` 也接受 `--chat @用户名`。
 - `send -- --chat <ID|@用户名> --text …`；`reply -- --reply-to <会话>/<编号> --text …` 引用那条消息回复。
+- `shikigami telegram read <会话>` 打印私聊最近 30 条。群里只打印提到你或回复你的。
+- Telegram 发登录验证码的那个聊天，任何命令都不能读，也不能往里发。
 - 引用了你那条消息的回复才算回复。一对一聊天里对方之后发的每条都算；`--wide` 收群里的所有消息。论坛话题按整个群读：话题里的普通消息不算引用了话题的第一条。
 - 会话字符串里没有各个会话的 access hash，所以每个进程第一次遇到不认识的会话时，会读一次你的会话列表。
 - 发送时没收到 Telegram 的应答，消息可能已经发出：报告为结果未知，不会重发。
 
-适配层按 GramJS 和 Telegram API 文档编写。维护者没有在真实账号上跑过，留给使用 Telegram 的人验证和改进。欢迎直接提 PR，在 PR 里写明哪些步骤在真实账号上跑过，参考[参与开发](../CONTRIBUTING.zh-CN.md)。
+适配层按 GramJS 和 Telegram API 文档编写，只用编造的数据测过。维护者没有在真实账号上跑过，留给使用 Telegram 的人验证和改进。欢迎直接提 PR，在 PR 里写明哪些步骤在真实账号上跑过，参考[参与开发](../CONTRIBUTING.zh-CN.md)。
 
 ## WhatsApp
 

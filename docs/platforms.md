@@ -12,7 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | [beta](oncall.md#whatsapp) | no | no |
+| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | [direct chats and mentions, beta](oncall.md#telegram) | [beta](oncall.md#whatsapp) | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | no | reading only  | public reads only |
 
@@ -114,19 +114,31 @@ This adapter follows the Slack Web API reference. The maintainers have not run i
 
 ## Telegram
 
-Telegram is wake only, and it runs as your own account over MTProto (the protocol Telegram's apps use) through [GramJS](https://github.com/gram-js/gramjs). A bot token would not do: a bot cannot read a chat it was not added to, and people answer you, not a bot.
+Telegram runs as your own account over MTProto (the protocol Telegram's apps use) through [GramJS](https://github.com/gram-js/gramjs). A bot token would not do: a bot cannot read a chat it was not added to, and people answer you, not a bot. [On-call](oncall.md#telegram) answers direct chats, and groups that you choose, as a beta.
+
+**Before you connect:**
+
+- **Telegram's terms.** The [API terms](https://core.telegram.org/api/terms) and the [terms on content](https://telegram.org/tos/content-licensing) forbid using data from Telegram to build or run AI, unless all users concerned explicitly agree. Replies that an AI writes from your chats may fall under that, and Telegram may restrict accounts. You bear that risk. Shikigami uses the Telegram API and is not made or endorsed by Telegram.
+- **The sign-in is your whole account.** It is kept in `~/.config/shikigami/telegram.json` with mode 600, and is never printed or logged. Whoever has the file can read and write everything there. Telegram → Settings → Devices ends it.
+- **Nobody has tried it with a real account yet.**
+
+To connect:
 
 1. Get an `api_id` and `api_hash` at <https://my.telegram.org> → API development tools.
-2. In a terminal of your own, run `shikigami telegram login`. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password, then writes `~/.config/shikigami/telegram.json` with mode 600. `OCS_TELEGRAM_SESSION_FILE` points elsewhere. It refuses to run inside an agent: the code and password are yours to type.
-3. The file is a full login to your account. Keep it private; Telegram → Settings → Devices ends it.
+2. In a terminal of your own, run `shikigami telegram connect`. It asks for the api id and hash (or reads `TELEGRAM_API_ID` / `TELEGRAM_API_HASH`), your phone number, the login code and your two-step password. None of the secrets are shown. `OCS_TELEGRAM_SESSION_FILE` keeps the file elsewhere. The command refuses to run inside an agent: the code and password are yours to type.
+3. `shikigami telegram disconnect` stops on-call there, deletes the file and signs out at Telegram. If Telegram cannot be reached the file is deleted all the same, and you are told to end the session under Devices.
+
+**Why you need an api_id of your own.** Telegram allows one api_id for a whole project, and that would save you the first step. But Telegram gives one per phone number, warns only that account about a breach, and shuts the id for everybody after ten days without a fix. With the question about AI open, one complaint could stop all users at once. The ids of Telegram's own apps that can be found on the web are not allowed and get accounts limited. So for now everybody uses their own.
 
 - A chat is Telegram's marked peer id: a user (`777000111`), a group (`-123…`) or a channel/supergroup (`-100…`). A message id is `<chat>/<id>`, because message ids are only unique within a chat. `send` also takes `--chat @username`.
 - `send -- --chat <id|@username> --text …`; `reply -- --reply-to <chat>/<id> --text …` quotes that message.
+- `shikigami telegram read <chat>` prints the last 30 messages of a direct chat. Of a group it prints only those that mention you or answer you.
+- The chat in which Telegram sends login codes cannot be read or written by any command.
 - A reply counts when it quotes your message. In a one-to-one chat every later message from the other side counts; `--wide` takes every message in a group. Forum topics are read as one chat: a plain message in a topic is not a quote of the topic's first message.
 - A session string does not carry the chats' access hashes, so the first lookup of an unknown chat loads your dialog list once per process.
 - A send that gets no answer from Telegram may still have gone out: it is reported as unknown and never sent again.
 
-This adapter follows the GramJS and Telegram API documentation. The maintainers have not run it against a real account; verifying and improving it is left to Telegram users. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
+This adapter follows the GramJS and Telegram API documentation and is tested with made-up data only. The maintainers have not run it against a real account; verifying and improving it is left to Telegram users. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
 
 ## WhatsApp
 

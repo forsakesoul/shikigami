@@ -58,7 +58,7 @@
 - **群有人跟。** 已有开发会话跟进的群仍由它回。全局接管时，如果那个会话掉线，值班会接上。会话关闭约半小时后，式神会问你要不要换一个。
 - **看得到状态。** 用 Rex 时，跟进群的标签会显示 🟢 接管中、🔴 已断开或 ⚪ 不再接管，值班标签里能看到运行状态和最近的回复。
 
-值班装在 macOS 上。只用飞书的话，也可以装在 [Windows](docs/oncall.zh-CN.md#windows) 上（试用版）。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](docs/oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](docs/oncall.zh-CN.md#微信)，[钉钉](docs/oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](docs/oncall.zh-CN.md#slack) 能代答私聊，都还在试用。这几个不装飞书也能用。
+值班装在 macOS 上。只用飞书的话，也可以装在 [Windows](docs/oncall.zh-CN.md#windows) 上（试用版）。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](docs/oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](docs/oncall.zh-CN.md#微信)，[钉钉](docs/oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](docs/oncall.zh-CN.md#slack) 能代答私聊，[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 能代答私聊和你选的群，都还在试用。这几个不装飞书也能用。
 
 如果需要客户端和服务端一起查，可以[加入现有联调群](docs/party.md)，也可以用下面的命令新建飞书私有群。执行后会直接邀请指定成员。
 
@@ -91,7 +91,7 @@ shikigami background "$RUN_ID"
 
 **同一账号，两条路径。** 任务控制器调度新工作并核验结果。回复轮询服务用 `ocs dm` 唤醒原会话，游标单独保存在 `$OCS_HOME/<平台>`，与任务数据库分开。
 
-- **平台负责交互。** 每个平台是一层适配，调用平台自己的命令行工具，用你的账号授权：飞书用 [lark-cli](https://github.com/larksuite/cli)，钉钉用 [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)，微信用 wechat-use，Slack 用你自己的用户 token 调 Web API，Telegram 用你的账号走 MTProto，邮件用 mail-use，X 的公开回复用 chrome-use，[私信接收用 X API](docs/platforms.zh-CN.md#x-私信)。飞书命令行要通过你自己的应用工作，连接时会建好。
+- **平台负责交互。** 每个平台是一层适配，调用平台自己的命令行工具，用你的账号授权：飞书用 [lark-cli](https://github.com/larksuite/cli)，钉钉用 [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)，微信用 wechat-use，Slack 用你自己的用户 token 调 Web API，Telegram 用你的账号走 MTProto，WhatsApp 用 [wacli](https://github.com/openclaw/wacli)，邮件用 mail-use，X 的公开回复用 chrome-use，[私信接收用 X API](docs/platforms.zh-CN.md#x-私信)。飞书命令行要通过你自己的应用工作，连接时会建好。
 - **式神负责交接。** 本地 SQLite 记录事件、授权、轮次、待发通知和审计日志。服务重启后按运行 ID 核对进度，无法确认的轮次保留现场。
 - **[OCS](https://github.com/leeguooooo/open-cross-session) 负责执行。** 通过命令行接入 Codex、Claude Code 或 Pi。执行端需支持托管轮次，可用 `ocs capabilities` 检查。仓库自带的隔离执行脚本面向 macOS。
 
@@ -139,7 +139,7 @@ Mac 上的[值班服务](docs/oncall.zh-CN.md#安装)从 v0.4.0 起支持群代�
 | 离开时让式神代答飞书 | [24 小时值班](docs/oncall.zh-CN.md) |
 | 某个群或项目的事让同事替你定 | [让别人替你决定](docs/delegates.zh-CN.md) |
 | 到时候帮你问人一句，有回音叫你 | [跟进](docs/oncall.zh-CN.md#跟进到时候帮你问一句) |
-| 等同事回复后唤醒原来的开发会话 | [飞书消息跟进](docs/lark.md) · [钉钉、微信、Slack、Telegram、邮件和 X](docs/platforms.zh-CN.md#回复唤醒) |
+| 等同事回复后唤醒原来的开发会话 | [飞书消息跟进](docs/lark.md) · [钉钉、微信、Slack、Telegram、WhatsApp、邮件和 X](docs/platforms.zh-CN.md#回复唤醒) |
 | 手动看一次小红书、抖音的评论 | [小红书和抖音](docs/platforms.zh-CN.md#小红书和抖音) |
 | 把一个私聊交给专门的会话 | [交接私聊](docs/handoff.zh-CN.md) |
 | 用钉钉待办派发任务 | [平台接入](docs/platforms.zh-CN.md#钉钉) |

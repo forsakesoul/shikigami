@@ -8,7 +8,7 @@ import { WhatsappDesk } from "./oncall-whatsapp.ts";
 import { APPS_PAGE, connectSlack, disconnectSlack, hasAppToken, manifestLink, sayProblem, slackAccount } from "./slack/connect.ts";
 import { slackTexts } from "./slack/setup.ts";
 import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
-import { pairing } from "./whatsapp/pair.ts";
+import { pairing } from "./oncall-whatsapp-pair.ts";
 
 export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Record<string, Joining> {
   const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);

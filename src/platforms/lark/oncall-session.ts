@@ -30,10 +30,11 @@ const READ: Record<ChatApp, (chat: string, self: string, account?: string) => st
   wechat: (chat, _self, account = "") => "wechat-use " + (account ? "--account " + account + " " : "") + "history " + chat.slice(chat.indexOf("~") + 1) + " --brief --full --strip-xml --no-images -n 30",
   dingtalk: (chat) => "dws chat +chat-messages --group " + chat + " --limit 30 --no-reactions --format json",
   slack: (chat, self) => self + " slack read " + chat,
+  telegram: (chat, self) => self + " telegram read " + chat,
   whatsapp: (chat, self) => self + " whatsapp read " + chat,
 };
 /** Where a session can read the pictures of a chat. The commands of the others give their names only. */
-const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false, slack: false, whatsapp: false };
+const PICTURES: Record<ChatApp, boolean> = { lark: true, wechat: false, dingtalk: false, slack: false, telegram: false, whatsapp: false };
 export function handoverPrompt(chat: string, name: string, lang: Locale, self: string, app: Desk["app"] = "lark", trusted = false, voice: Voice = voiceOf(), account = ""): string {
   return handover(chat, name, lang, self, app, trusted, askedRule(voice, self), account) + promptTail(voice, promptLocale(lang) === "zh", self);
 }

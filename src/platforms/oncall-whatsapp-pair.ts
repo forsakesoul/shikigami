@@ -2,11 +2,11 @@
 // the code to scan. wacli makes a new code every so often, so the window asks for it again and again.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
-import type { Locale } from "../../i18n.ts";
-import type { Step } from "../lark/oncall-app.ts";
-import { program, whatsappTexts } from "./connect.ts";
-import { cannot, usable, type Lacks } from "./install.ts";
-import { childEnv, isLinked, isObject, storeDir, wacliPath } from "./wacli.ts";
+import type { Locale } from "../i18n.ts";
+import type { Step } from "./lark/oncall-app.ts";
+import { program, whatsappTexts } from "./whatsapp/connect.ts";
+import { cannot, usable, type Lacks } from "./whatsapp/install.ts";
+import { childEnv, isLinked, isObject, storeDir, wacliPath } from "./whatsapp/wacli.ts";
 
 export interface PairDeps {
   /** What keeps wacli from running here at all. */

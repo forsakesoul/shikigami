@@ -97,7 +97,7 @@ const commands: Record<string, () => Promise<PlatformCommand>> = {
   },
   telegram: async () => {
     const m = await import("./telegram/cli.ts");
-    return { spec: m.TELEGRAM_SPEC, run: m.cmdTelegram, help: (_, lang) => m.telegramWake(lang).L.usage };
+    return { spec: m.TELEGRAM_SPEC, run: m.cmdTelegram, help: (_, lang) => m.telegramWake(lang).L.usage + "\n       shikigami telegram connect | disconnect | read <chat>\n       shikigami telegram oncall " + DIRECT_ONCALL[lang] };
   },
   whatsapp: async () => {
     const m = await import("./whatsapp/cli.ts");

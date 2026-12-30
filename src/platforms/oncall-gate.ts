@@ -23,6 +23,7 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   wechat: async () => (await import("./wechat/cli.ts")).goes,
   dingtalk: async () => (await import("./dingtalk/cli.ts")).goes,
   slack: async () => (await import("./slack/cli.ts")).goes,
+  telegram: async () => (await import("./telegram/cli.ts")).goes,
   whatsapp: async () => (await import("./whatsapp/cli.ts")).goes,
 };
 

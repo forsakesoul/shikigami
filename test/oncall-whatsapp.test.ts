@@ -13,7 +13,7 @@ import { WhatsappApi, WhatsappDesk } from "../src/platforms/oncall-whatsapp.ts";
 import { PER_HOUR } from "../src/platforms/whatsapp/pace.ts";
 import { unlink } from "../src/platforms/whatsapp/connect.ts";
 import { isLinked, linkedOnce, storeDir } from "../src/platforms/whatsapp/wacli.ts";
-import { Pairing } from "../src/platforms/whatsapp/pair.ts";
+import { Pairing } from "../src/platforms/oncall-whatsapp-pair.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();

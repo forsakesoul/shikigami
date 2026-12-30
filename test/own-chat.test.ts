@@ -12,6 +12,7 @@ import { Desk } from "../src/platforms/lark/oncall.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
+import { TelegramApi, TelegramDesk } from "../src/platforms/oncall-telegram.ts";
 import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
 import { answerIn, ownRound, toUser, userWords } from "../src/platforms/own-chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -50,10 +51,16 @@ const MAKE: Record<Exclude<ChatApp, "lark" | "whatsapp">, { owner: string; make(
     reads++;
     return ok({ ok: true, messages: rows.map((r) => ({ type: "message", ts: ts(r), user: "U0ME00001", text: r.text, ...(r.ai ? { app_id: "A1", bot_id: "B1" } : {}) })).toReversed() });
   }, () => ({ team: "T01", user: "U0ME00001", print: "p" }) as never), join(tempDir("own-"), "slack")) },
+  telegram: { owner: "700000009", make: () => new TelegramDesk(new TelegramApi(async (args) => {
+    if (args[0] !== "send") throw Error("Telegram was read");
+    expect(args[1]).toBe("700000009");
+    if (broken) return { code: 1, stdout: JSON.stringify({ error: "CHAT_WRITE_FORBIDDEN" }), stderr: "" };
+    return ok({ chat: args[1], message: { id: add(args[2]!, true) } });
+  }, () => ({ user: "700000009", print: "p" })), join(tempDir("own-"), "telegram")) },
 };
 const ts = (r: Row) => (r.at / 1000).toFixed(3) + String(r.id).padStart(3, "0");
 /** Where an answer can be read. DingTalk has it switched off for now; its tests switch it on. */
-const HEARS = Object.keys(MAKE).filter((a) => a !== "wechat") as (keyof typeof MAKE)[];
+const HEARS = Object.keys(MAKE).filter((a) => a !== "wechat" && a !== "telegram") as (keyof typeof MAKE)[];
 const APPS = Object.keys(MAKE) as (keyof typeof MAKE)[];
 beforeEach(() => {
   setSystemTime(NOON);
@@ -244,10 +251,10 @@ for (const app of APPS) {
   test(app + ": the settings name the app, and other code can write and read there", async () => {
     use(app);
     const n = new Notices(main, { now: Date.now, say: () => {}, locked: async () => false, here: async () => true, stopped: () => false, name: (o) => o, person: () => undefined, face: () => undefined, locale: () => "en" });
-    expect(n.view()).toMatchObject({ lark: true, app: { wechat: "WeChat", dingtalk: "DingTalk", slack: "Slack" }[app] });
+    expect(n.view()).toMatchObject({ lark: true, app: { wechat: "WeChat", dingtalk: "DingTalk", slack: "Slack", telegram: "Telegram" }[app] });
     expect(await toUser(main, "hello")).toBe(app);
     add("a note");
-    expect((await userWords(main, NOON))?.map((m) => m.text)).toEqual(app === "wechat" ? undefined : ["a note"]);
+    expect((await userWords(main, NOON))?.map((m) => m.text)).toEqual(HEARS.includes(app) ? ["a note"] : undefined);
   });
 }
 for (const app of HEARS) test(app + ": the user can note there what to ask later, and other notes are left alone", async () => {
@@ -260,7 +267,7 @@ for (const app of HEARS) test(app + ": the user can note there what to ask later
   await pass(); await pass();
   expect(rows).toHaveLength(4);
 });
-for (const app of ["wechat", "dingtalk"] as const) test(app + ": as shipped it only tells, because a session's words may look like the user's: nothing counts and nothing is read", async () => {
+for (const app of ["wechat", "dingtalk", "telegram"] as const) test(app + ": as shipped it only tells, because a session's words may look like the user's: nothing counts and nothing is read", async () => {
   asShipped = true;
   use(app);
   const a = await request("Rename the draft page");

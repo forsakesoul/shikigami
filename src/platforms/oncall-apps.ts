@@ -6,6 +6,8 @@ import { setup } from "./lark/oncall-setup.ts";
 import { ownRound, type WithOwn } from "./own-chat.ts";
 import { DingtalkTrouble, dingtalkDesk } from "./oncall-dingtalk.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
+import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
+import { telegramAccount } from "./telegram/gramjs.ts";
 import { slackTokenPath } from "./slack/chat.ts";
 import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
 import { linkedOnce } from "./whatsapp/wacli.ts";
@@ -45,6 +47,10 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   whatsapp: { make: whatsappDesk, async standing(desk) {
     if (!linkedOnce() || !(desk instanceof WhatsappDesk)) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WhatsappTrouble && e.login) return { state: "signin", how: desk.signin(detectLang()) }; throw e; }
+  } },
+  telegram: { make: telegramDesk, async standing(desk) {
+    if (telegramAccount() === null || !(desk instanceof TelegramDesk)) return { state: "missing" };
+    return (await desk.api.alive()) ? { state: "ready" } : { state: "signin", how: desk.signin(detectLang()) };
   } },
 };
 const report = (app: string, e: unknown) => console.error(new Date().toISOString() + " " + app + " on-call: " + (e instanceof Error ? e.message : String(e)).slice(0, 300));
