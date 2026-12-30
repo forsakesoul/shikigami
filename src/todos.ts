@@ -52,6 +52,14 @@ export interface Todo {
   ended?: { by: "reply" | "said" | "user"; at: number; why?: string };
   /** The user said it is not done: only what comes after this counts. */
   undone?: number;
+  /** As it was last written to the app for reminders (reminders.ts). */
+  written?: { title: string; due?: string; state: "open" | "done" };
+  /** That app does not take it. */
+  refused?: true;
+  /** The user changed it there: from then on it is not changed or ended by itself. */
+  theirs?: true;
+  /** It looks done, and is theirs to tick off. */
+  seems?: Todo["ended"];
 }
 export interface Todos {
   on?: { at: number; level: Level; boxes: string[]; locale: Locale };
@@ -65,6 +73,8 @@ export interface Todos {
   seen: Record<string, number>;
   /** Senders with whom the user dealt with something, by hash. */
   dealt: Record<string, number>;
+  /** The app for reminders. cursor: what was heard of it. trouble: none, it is not installed. access: it was not allowed yet. list: our list is gone, or one of the user's has its name. */
+  app?: { cursor: number; list?: string; trouble?: "none" | "access" | "list" | "failed" };
   todos: Todo[];
 }
 /** One finding, as a channel hands it in. Its words are cleaned already. */
@@ -138,40 +148,44 @@ const NAMED: Record<Locale, (who: string, what: string) => string> = {
   zh: (w, t) => "回" + w + "：" + t, en: (w, t) => "Reply to " + w + ": " + t, ja: (w, t) => w + "さんに返信：" + t, es: (w, t) => "Responder a " + w + ": " + t,
 };
 /** The name is the sender's own word, so little of it is taken. */
-const nameIn = (who: string): string => { const n = who.replace(/\S*(?:@|:\/\/|www\.)\S*|\d{5,}/gi, "").replace(/\s+/g, " ").trim(); return [...n].length > 20 ? [...n].slice(0, 20).join("") + "…" : n; };
+export const nameIn = (who: string): string => { const n = who.replace(/\S*(?:@|:\/\/|www\.)\S*|\d{5,}/gi, "").replace(/\s+/g, " ").trim(); return [...n].length > 20 ? [...n].slice(0, 20).join("") + "…" : n; };
 export function titleOf(o: Pick<Offer, "kind" | "who" | "what">, locale: Locale): string { const n = nameIn(o.who); return o.kind === "reply" && n !== "" ? NAMED[locale](n, o.what) : o.what; }
 
-function heldFor(o: Offer, level: Level): Held {
+/** closed: the user removed what this conversation asked before. */
+function heldFor(o: Offer, level: Level, closed: boolean): Held {
   if (o.withheld) return "withheld";
   if (o.standing !== "known" && o.wants?.length) return "careful";
-  if (level !== "auto") return "listed";
+  if (level !== "auto" || closed) return "listed";
   return o.standing === "stranger" ? "stranger" : o.sure ? "wait" : "unsure";
 }
+const keyFor = (source: string, thread: string, before: number): string => source + ":" + thread + (before > 0 ? ":" + (before + 1) : "");
 const threadOf = (s: Todos, source: string, thread: string): Todo[] => s.todos.filter((t) => t.source === source && t.thread === thread);
 
 /** Takes a finding in. One matter is one entry. */
 export function offer(s: Todos, o: Offer, now: number): Todo | undefined {
   if (!s.on || o.what === "") return undefined;
-  const all = threadOf(s, o.source, o.thread), last = all.at(-1), title = titleOf(o, s.on.locale);
+  const all = threadOf(s, o.source, o.thread), last = all.at(-1), title = titleOf(o, s.on.locale), closed = all.some((t) => t.state === "dropped");
   if (last) {
     // Which conversation a message belongs to is the sender's word: a stranger does not change what somebody else asked for.
     if (o.standing !== "known" && o.from !== last.from) return undefined;
-    // Removed by the user: that matter is closed for good.
-    if (last.state === "dropped") return undefined;
+    // Removed by the user: what is asked later is only shown.
+    if (last.state === "dropped" && o.at <= last.at) return undefined;
     if (last.state === "open") {
-      if (!last.asks.includes(o.ask)) last.asks.push(o.ask);
-      if (o.at <= last.at) return last;
-      Object.assign(last, { title, kind: o.kind, at: o.at, ...(o.place ? { place: o.place } : {}), ...(o.due ? { due: o.due } : {}), ...(o.wants?.length ? { wants: o.wants } : {}) });
+      const later = o.at > last.at;
+      if (!last.asks.includes(o.ask)) last.asks[later ? "push" : "unshift"](o.ask);
+      if (!later) return last;
+      if (last.seems && last.seems.at < o.at) delete last.seems;
+      Object.assign(last, { kind: o.kind, at: o.at, ...(o.place ? { place: o.place } : {}), ...(last.theirs ? {} : { title, ...(o.due ? { due: o.due } : {}) }), ...(o.wants?.length ? { wants: o.wants } : {}) });
       // Noted stays noted. One that is only shown is judged anew.
-      if (last.held) last.held = heldFor(o, s.on.level);
+      if (last.held) last.held = heldFor(o, s.on.level, closed);
       return last;
     }
     // Asked before it was done, and only heard of now.
-    if (o.at <= (last.ended?.at ?? 0)) return undefined;
+    if (last.state === "done" && o.at <= (last.ended?.at ?? 0)) return undefined;
   }
   const t: Todo = {
-    id: randomUUID().slice(0, 8), key: o.source + ":" + o.thread + (all.length > 0 ? ":" + (all.length + 1) : ""), source: o.source, thread: o.thread, from: o.from, asks: [o.ask],
-    who: o.who, where: o.where, title, ...(o.place ? { place: o.place } : {}), kind: o.kind, ...(o.due ? { due: o.due } : {}), at: o.at, made: now, standing: o.standing, ...(o.wants?.length ? { wants: o.wants } : {}), held: heldFor(o, s.on.level), state: "open",
+    id: randomUUID().slice(0, 8), key: keyFor(o.source, o.thread, all.length), source: o.source, thread: o.thread, from: o.from, asks: [o.ask],
+    who: o.who, where: o.where, title, ...(o.place ? { place: o.place } : {}), kind: o.kind, ...(o.due ? { due: o.due } : {}), at: o.at, made: now, standing: o.standing, ...(o.wants?.length ? { wants: o.wants } : {}), held: heldFor(o, s.on.level, closed), state: "open",
   };
   s.todos.push(t);
   return t;
@@ -196,6 +210,8 @@ export function fill(s: Todos, now: number): void {
 // ---- how it ends
 
 function end(s: Todos, t: Todo, ended: NonNullable<Todo["ended"]>): void {
+  if (t.theirs && ended.by !== "user") { t.seems = ended; return; }
+  delete t.seems;
   Object.assign(t, { state: "done", ended });
   // That a sender says so shows nothing about the user.
   if (ended.by !== "said") s.dealt[t.from] = Math.max(s.dealt[t.from] ?? 0, ended.at);
@@ -208,6 +224,15 @@ export function answered(s: Todos, source: string, answers: ReadonlyMap<string, 
     const at = Math.max(0, ...t.asks.map((a) => answers.get(a) ?? 0));
     if (at > since(t)) end(s, t, { by: "reply", at });
   }
+}
+/** Ticked off elsewhere, and maybe heard of only much later. What was asked after that is a matter of its own. */
+export function ticked(s: Todos, t: Todo, at: number, now: number): void {
+  if (t.state !== "open") return;
+  if (at < t.at && t.asks.length > 1) {
+    const { written: _w, theirs: _t, seems: _s, undone: _u, ...rest } = t;
+    s.todos.push({ ...rest, id: randomUUID().slice(0, 8), key: keyFor(t.source, t.thread, threadOf(s, t.source, t.thread).length), asks: t.asks.slice(-1), made: now });
+  }
+  end(s, t, { by: "user", at });
 }
 /** The open matter that a message may be about, if its sender may say something about it. */
 export function openIn(s: Todos, source: string, thread: string, from: string, standing: Standing): Todo | undefined {

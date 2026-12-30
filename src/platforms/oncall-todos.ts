@@ -1,7 +1,8 @@
 // To-dos beside on-call (todos.ts): the service looks for them in new mails, and the app shows them and passes on what the user says.
 import { cpus, loadavg } from "node:os";
 import { asking } from "../confined.ts";
-import { active, change, decide, look, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
+import { Reminders, refuseReminders, remindersCliPath } from "../reminders.ts";
+import { active, change, decide, look, ready, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
 import { persons } from "./lark/people.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { TodosPage } from "./lark/oncall-app.ts";
@@ -10,6 +11,7 @@ import { reopen } from "./mail/round.ts";
 import { todoRound, type Deps } from "./mail/todos.ts";
 import { cliRunner } from "./run.ts";
 
+const remindersUse = (env: NodeJS.ProcessEnv) => { const bin = remindersCliPath(env); return bin === null ? null : cliRunner(bin, env, 60_000, refuseReminders); };
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
 
 /** Runs beside the Lark receiver, which holds the service lock. */
@@ -20,10 +22,14 @@ export async function followTodos(main: Desk, d: Deps = {
   const over = new AbortController();
   // A question may take minutes: turned off meanwhile, it ends.
   void (async () => { while (!main.stopping) await Bun.sleep(1_000); over.abort(); })();
+  const reminders = new Reminders({ env: d.env, now: d.now, cli: () => remindersUse(d.env) }), beat = setInterval(() => reminders.beat(), 20_000);
   while (!main.stopping) {
+    // First what the user did on the phone, then the mails.
+    try { await reminders.sync(ready(look(d.env, d.now()), d.now(), d.busy())); } catch { /* the next look */ }
     try { await todoRound(d, over.signal); } catch { /* the next look */ }
     await Bun.sleep(20_000);
   }
+  clearInterval(beat);
 }
 
 const LEVELS: readonly Level[] = ["auto", "list", "off"], VERBS: Record<string, Verb> = { "td-keep": "keep", "td-done": "done", "td-undone": "undone", "td-drop": "drop" };
@@ -38,8 +44,10 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
         const s = look(env, now());
         return {
           level: active(s) ? s.on!.level : "off", asked: s.on !== undefined, stuck: s.failed !== undefined && s.failed.n > 1, ...(s.looked ? { looked: iso(s.looked) } : {}),
+          // Where they show besides here. Empty: not known yet, as nothing was to be written.
+          reminders: s.app?.trouble ?? (s.app?.list ? "ok" : ""), list: s.app?.list ?? "",
           items: shown(s, now()).map((t) => ({
-            id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined,
+            id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined, seems: t.seems !== undefined,
             ...(t.ended ? { ended: { by: t.ended.by, at: iso(t.ended.at), why: t.ended.why ?? "" } } : {}),
           })),
           ...(open ? { open } : {}),
