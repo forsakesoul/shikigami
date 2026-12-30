@@ -52,7 +52,7 @@ export const heardOff = (desk: Pick<Store, "get">): boolean => desk.get<boolean 
 export const setHeard = (desk: Store, on: boolean): void => desk.set("heard-off", !on);
 /** Of WeChat only what people pass on whom the user named for learning. */
 export function mayPass(desk: Desk, l: Pick<Line, "app" | "by" | "mine" | "aside">): boolean {
-  return !l.mine && !l.aside && l.by !== undefined && !heardOff(desk) && (l.app !== "wechat" || friends(desk).some((f) => f.key === l.by));
+  return !l.mine && !l.aside && l.by !== undefined && !heardOff(desk) && (l.app !== "wechat" || friends(desk).some((f) => !f.auto && f.key === l.by));
 }
 // ---- the question
 

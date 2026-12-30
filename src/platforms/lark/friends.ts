@@ -62,7 +62,10 @@ export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
     desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}), ...(s.trouble ? { trouble: s.trouble } : {}) } satisfies Friends);
-  } else if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [] } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
+  } else if (s.list.some((x) => x.key === f.key)) {
+    // Named by the user now, not only found.
+    if (!f.auto) desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key ? { ...x, auto: undefined, days: undefined } : x)) } satisfies Friends);
+  } else desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [] } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
 }
 
 export function friendPrompt(lang: Locale, lines: object[]): string {
