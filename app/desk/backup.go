@@ -34,6 +34,12 @@ type WentBack struct {
 	// Moved: what is here now is from another computer. Failed: part of it
 	// could not be put in place.
 	Moved, Failed bool
+	// People: how many colleagues in Lark were found again after Moved, of all
+	// that something is noted about. Busy: it still looks.
+	People struct {
+		Met, All int
+		Busy     bool
+	}
 }
 
 // GoBack has the choices, the covered chats and what is known of people be as

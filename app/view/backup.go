@@ -39,6 +39,9 @@ func (m *Model) backupSection() {
 					note := t.Went(l.To.Local().Format("01-02 15:04"))
 					if l.Moved {
 						note += m.T.Space + t.Moved
+						if p := l.People; p.All > 0 {
+							note += m.T.Space + t.People(p.Met, p.All, p.Busy)
+						}
 					}
 					if l.Failed {
 						note += m.T.Space + t.Partly
