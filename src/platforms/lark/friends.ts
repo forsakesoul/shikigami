@@ -22,6 +22,8 @@ export interface FriendReader {
   /** The newest messages with that person, newest first. Fails when another account is signed in. */
   past(chat: string, n: number): Promise<LarkMessage[]>;
   owner: string;
+  /** Of two accounts in one app: is this chat in the one that is read here? */
+  holds?(chat: string): boolean;
   /** Did on-call write this? */
   ours(text: string): boolean;
 }
@@ -77,7 +79,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, at: now, wait: now + DAY, ...(ok ? { read: run.upTo } : {}) } : x)) } satisfies Friends);
     return;
   }
-  const f = s.list.find((x) => appOf(x.key) === app && now >= (x.wait ?? 0));
+  const f = s.list.find((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0));
   if (!f || reader.owner === "") return;
   const later = (ms: number) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, wait: now + ms } : x)) } satisfies Friends); };
   let messages: LarkMessage[];

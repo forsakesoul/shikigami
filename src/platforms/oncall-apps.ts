@@ -9,7 +9,7 @@ import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
 import { telegramAccount } from "./telegram/gramjs.ts";
 import { slackTokenPath } from "./slack/chat.ts";
-import { WechatTrouble, wechatDesk } from "./oncall-wechat.ts";
+import { WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
 
 /** A desk that runs in the service of another one. */
 export type SideDesk = Desk & WithOwn & {
@@ -21,13 +21,15 @@ export type SideDesk = Desk & WithOwn & {
 /** Where a chat app stands. approval: somebody else has to allow it first, which can take days and is no fault. unclear: it could not be found out just now. */
 export type Standing = { state: "ready" | "missing" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string };
 export type SideApp = {
-  /** Its desk, or null where its program is not installed. */
-  make(): SideDesk | null;
+  /** Its desk, one for each account, or null where its program is not installed. */
+  make(): SideDesk | SideDesk[] | null;
+  /** Desks of accounts that were added since. */
+  more?(main: Desk): Promise<SideDesk[]>;
   /** Asks the program; may take seconds. A failure counts as unclear. */
   standing(desk: Desk | undefined): Promise<Standing>;
 };
 const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
-  wechat: { make: wechatDesk, async standing(desk) {
+  wechat: { make: wechatDesks, more: moreWechats, async standing(desk) {
     if (!desk) return { state: "missing" };
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
   } },
@@ -56,23 +58,34 @@ async function larkStanding(main: Desk): Promise<Standing> {
 export function withApps(main: Desk, side: Record<string, Pick<SideApp, "make">> = SIDE): Desk {
   for (const [app, { make }] of Object.entries(side)) {
     try {
-      const desk = make();
-      if (desk) { desk.main = main; main.others.push(desk); }
+      for (const desk of [make() ?? []].flat()) { desk.main = main; main.others.push(desk); }
     } catch (e) { report(app, e); }
   }
   return main;
 }
+/** Puts the desks of accounts that were added since beside the others, and says which. */
+export async function widen(main: Desk, side: Record<string, Pick<SideApp, "more">> = SIDE): Promise<SideDesk[]> {
+  const out: SideDesk[] = [];
+  for (const [app, { more }] of Object.entries(side)) try {
+    // Two looks at once must not add one twice.
+    for (const d of (await more?.(main)) ?? []) if (!main.others.some((o) => o.ref === d.ref)) { d.main = main; main.others.push(d); out.push(d); } else d.db.close();
+  } catch (e) { report(app, e); }
+  return out;
+}
 /** Starts all of them; what one does never holds up another. */
 export function followApps(main: Desk, again = 30_000): void {
   void (async () => { while (!main.stopping) { try { await ownRound(main); } catch (e) { report("own chat", e); } await Bun.sleep(5_000); } })();
-  for (const desk of main.others) void (async () => {
+  const start = (desk: SideDesk) => void (async () => {
     // An error nobody caught would end the service, and with it every other app.
-    while (!main.stopping) try { return await (desk as SideDesk).follow(main); } catch (e) { report(desk.app, e); await Bun.sleep(again); }
+    while (!main.stopping) try { return await desk.follow(main); } catch (e) { report(desk.app, e); await Bun.sleep(again); }
   })();
+  for (const desk of main.others) start(desk as SideDesk);
+  void (async () => { while (!main.stopping) { for (const d of await widen(main)) start(d); await Bun.sleep(60_000); } })();
 }
 
 /** Every chat app and where it stands. When that is unclear the last answer holds: a hiccup signs nobody out. */
 export async function standings(main: Desk, ask: Record<string, (desk: Desk | undefined) => Promise<Standing>> = { lark: larkStanding as (d: Desk | undefined) => Promise<Standing>, ...Object.fromEntries(Object.entries(SIDE).map(([k, a]) => [k, a.standing])) }) {
+  await widen(main);
   return Promise.all(Object.entries(ask).map(async ([app, look]) => {
     const desk = app === "lark" ? main : main.others.find((d) => d.app === app), key = "standing:" + app;
     const now = await look(desk).catch((): Standing => ({ state: "unclear" })), last = main.get<Standing | null>(key);

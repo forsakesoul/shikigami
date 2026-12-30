@@ -8,7 +8,7 @@ import { CHAT_ID_RE } from "./chat.ts";
 import type { Act } from "./oncall-controls.ts";
 
 /** `app`: the chat app whose desk the button belongs to; Lark when absent. */
-export type Target = { app?: Exclude<ChatApp, "lark"> } & (
+export type Target = { app?: Exclude<ChatApp, "lark">; account?: string } & (
   /** The Rex pane of the session that follows a group. */
   | { kind: "pane"; block: string }
   /** The session for a covered chat; opened when there is none. */

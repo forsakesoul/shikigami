@@ -10,11 +10,11 @@ const AGAIN_MS = 10 * 60_000;
 const tried = new WeakMap<Desk, number>();
 /** One look, beside the answers. times: when each chat was last used, where the app has such a list. */
 export async function study(desk: Desk & { app: Exclude<Desk["app"], "lark"> }, main: Desk, open: () => FriendReader, times: () => Promise<{ chat: string; at: number }[]> = async () => []): Promise<void> {
-  const app = desk.app, count = Date.now() >= (tried.get(desk) ?? 0) && privateDue(main, Date.now(), app), named = friends(main).some((f) => f.key.startsWith(app + ":"));
+  const app = desk.app, count = Date.now() >= (tried.get(desk) ?? 0) && privateDue(main, Date.now(), app, desk.ref), named = friends(main).some((f) => f.key.startsWith(app + ":") && desk.holds(f.chat));
   // "Pause everything" holds for reading too.
   if ((main.get("paused") ?? null) !== null || (desk.get("paused") ?? null) !== null || (!named && !(count && app === "wechat"))) return;
   if (count) tried.set(desk, Date.now() + AGAIN_MS);
-  const reader = open();
-  if (count) await countPrivate(main, reader, times, Date.now(), app).catch(() => {});
+  const from = open(), reader: FriendReader = desk.acct || desk.label ? Object.assign(Object.create(from) as FriendReader, { holds: (c: string) => desk.holds(c) }) : from;
+  if (count) await countPrivate(main, reader, times, Date.now(), app, desk.ref).catch(() => {});
   if (named) await befriended(main, reader, Date.now(), app);
 }

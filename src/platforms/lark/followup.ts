@@ -111,8 +111,10 @@ const open = (f: Followup) => f.state !== "done";
 /** Chats in which one is due or waits for an answer. Their app has to be reachable, whether or not anybody is covered there. */
 export const pressing = (desk: Desk, at = Date.now()): string[] => all(desk).filter((f) => open(f) && (f.state !== "set" || f.due <= at)).map((f) => f.chat);
 const PREFIX: Record<ChatApp, string> = { lark: "", wechat: "w", dingtalk: "d", slack: "s", telegram: "t" };
+/** A second WeChat counts from one as well, so it has a letter of its own. */
+const letter = (desk: Desk): string => (desk.acct ? "v" : PREFIX[desk.app]);
 /** Its number, as the user writes it. Every app counts for itself. */
-const numbered = (desk: Desk, f: Pick<Followup, "id">): string => PREFIX[desk.app] + f.id;
+const numbered = (desk: Desk, f: Pick<Followup, "id">): string => letter(desk) + f.id;
 class Changed extends Error {}
 /** Keep the service's own progress, unless the user changed the follow-up meanwhile. */
 function put(desk: Desk, f: Followup): void {
@@ -309,7 +311,7 @@ function putOffText(desk: Desk, f: Followup, l: Locale, was: Followup = f): stri
   const w = offWords[l], who = f.before === undefined ? undefined : onLeave(desk, f, f.before);
   return who === undefined ? w.on(f.name, clockText(f.due, l)) : w.off(who.name, dayText(who.to, l), f.name, clockText(was === f ? f.before! : was.due, l), clockText(f.due, l), numbered(desk, f));
 }
-const notedText = (desk: Desk, f: Followup, l: Locale) => words[l].noted(f.name + (desk.app === "lark" ? "" : " · " + APPS[desk.app][l]) + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, numbered(desk, f)) + (f.chase ? "\n" + words[l].chased : "") + (desk.untried() ? "\n" + words[l].untried : "");
+const notedText = (desk: Desk, f: Followup, l: Locale) => words[l].noted(f.name + (desk.app === "lark" ? "" : " · " + desk.called(l)) + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, numbered(desk, f)) + (f.chase ? "\n" + words[l].chased : "") + (desk.untried() ? "\n" + words[l].untried : "");
 
 // ---- noted in Lark, or by a session ----
 
@@ -357,10 +359,10 @@ async function where(main: Desk, desks: Desk[], follow: Extract<Follow, { op: "a
 export async function byMessage(main: Desk, follow: Follow, l: Locale, now = Date.now(), owner?: string): Promise<string> {
   const w = words[l], desks = [main, ...main.others.filter((d) => d.plan())];
   const line = (d: Desk, f: Followup) => numbered(d, f) + " · " + (f.state === "waiting" && !f.then ? "✓ " : "") + timeText({ ...f, due: f.then ?? f.due }, l) + " · " + f.name + ": " + f.wish;
-  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : APPS[d.app][l] + " ") + line(d, f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
+  if (follow.op === "list") { const list = desks.flatMap((d) => all(d).filter(open).map((f) => (d === main ? "" : d.called(l) + " ") + line(d, f))); return list.length ? w.list + "\n" + list.join("\n") + (halted(main) ? "\n" + w.halted : "") : w.none; }
   if (follow.op !== "add") {
     const of = /^([a-z])(\d+)$/i.exec(follow.id), app = of ? of[1]!.toLowerCase() : undefined, id = of ? of[2]! : follow.id;
-    const hits = desks.filter((d) => app === undefined || PREFIX[d.app] === app).flatMap((d) => all(d).filter((f) => open(f) && (f.id === id || f.name === id)).map((f) => ({ d, f })));
+    const hits = desks.filter((d) => app === undefined || letter(d) === app).flatMap((d) => all(d).filter((f) => open(f) && (f.id === id || f.name === id)).map((f) => ({ d, f })));
     if (hits.length !== 1) return w.gone + (hits.length ? "\n" + hits.map((x) => line(x.d, x.f)).join("\n") : "");
     const { d, f } = hits[0]!;
     if (follow.op === "cancel") { cancel(d, f.id, now); return w.cancelled(f.name); }
@@ -429,7 +431,7 @@ const late = (f: Followup, at: number) => at - Math.max(f.due, f.go ?? 0) > LATE
 
 /** One look at everything that is due or waits for an answer. `main`: the Lark desk, where the user is told and asked. */
 export async function followups(main: Desk, desk: Desk = main, at = Date.now()): Promise<void> {
-  const list = all(desk), ref = desk.app + ":";
+  const list = all(desk), ref = desk.ref + ":";
   if (list.length === 0 || !desk.plan() || !main.isSetUp()) return;
   for (const f of list) if (!open(f) && at - (f.ended ?? 0) > KEEP) desk.db.run("delete from local where k=?", ["follow:" + f.id]);
   // A request whose follow-up was cancelled or moved needs no answer any more.
@@ -487,7 +489,7 @@ async function fail(main: Desk, desk: Desk, f: Followup, result: Result, at: num
 async function put2user(main: Desk, desk: Desk, f: Followup, about: "late" | "show", body: string, at: number): Promise<void> {
   if (about === "show") f = { ...f, show: true }; // whatever it says after that, too
   put(desk, f);
-  const a = await ask(main, f.owner ?? "shikigami", body, at, undefined, { follow: desk.app + ":" + f.id });
+  const a = await ask(main, f.owner ?? "shikigami", body, at, undefined, { follow: desk.ref + ":" + f.id });
   put(desk, { ...f, state: "ask", about, askId: a.id });
 }
 

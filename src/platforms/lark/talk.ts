@@ -89,28 +89,35 @@ export async function countTalk(desk: Desk, now = Date.now(), env: NodeJS.Proces
 
 /** Whoever the user named is counted without Lark too: their chat is read anyway. */
 const counts = (main: Desk): boolean => learning(main).on || (!main.plan() && friends(main).length > 0);
-export const privateDue = (main: Desk, now = Date.now(), app: AppName = "wechat"): boolean => counts(main) && now - (main.get<Private | null>("talk-" + app)?.at ?? 0) >= DAY;
+/** slot: app and account, where an app has two. */
+export const privateDue = (main: Desk, now = Date.now(), app: AppName = "wechat", slot: string = app): boolean => counts(main) && now - (main.get<Private | null>("talk-" + slot)?.at ?? 0) >= DAY;
 /** Once a day in each app: for those the user named, on which days the user wrote; with the learning on, also the times in the list of chats, where there is one. */
-export async function countPrivate(main: Desk, reader: FriendReader, chats: () => Promise<{ chat: string; at: number }[]>, now = Date.now(), app: AppName = "wechat"): Promise<boolean> {
-  const old = main.get<Private | null>("talk-" + app), all = learning(main).on;
+export async function countPrivate(main: Desk, reader: FriendReader, chats: () => Promise<{ chat: string; at: number }[]>, now = Date.now(), app: AppName = "wechat", slot: string = app): Promise<boolean> {
+  const old = main.get<Private | null>("talk-" + slot), all = learning(main).on;
   if (!counts(main) || reader.owner === "" || (old && old.owner === reader.owner && now - old.at < DAY)) return false;
   const people: Private["people"] = {};
   if (all) for (const c of await chats()) if (c.at > 0) people[app + ":" + c.chat] = { p: [], last: dayOf(c.at) };
-  for (const f of friends(main).filter((x) => appOf(x.key) === app)) {
+  for (const f of friends(main).filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false)) {
     const rows = await reader.past(f.chat, 1000);
     const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
     for (const k of new Set([f.key, ...(app === "wechat" ? ["wechat:" + f.chat] : [])])) people[k] = { ...people[k], p };
   }
   if (!counts(main)) return false;
-  main.set("talk-" + app, { owner: reader.owner, at: now, people, ...(all && app === "wechat" ? {} : { part: true as const }) } satisfies Private);
+  main.set("talk-" + slot, { owner: reader.owner, at: now, people, ...(all && app === "wechat" ? {} : { part: true as const }) } satisfies Private);
   return true;
+}
+
+/** What was counted in an app, with a second account in it as well. */
+function counted(desk: Desk, app: AppName): Private | null {
+  const x = desk.get<Private | null>("talk-" + app), more = app !== "wechat" ? [] : (desk.db.query("select v from local where k like 'talk-wechat~%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Private);
+  return more.length === 0 ? x ?? null : [...(x ? [x] : []), ...more].reduce((a, b) => ({ ...a, people: { ...a.people, ...b.people } }));
 }
 
 export interface Spoken { /** 1 often, 2 at times, 3 never. */ ring: 1 | 2 | 3; /** Days of direct messages in the last 30. */ days: number; /** The last direct one, and the last in a group. */ last?: string; group?: string; }
 /** off: nothing was counted. counting: not all of it yet, so nobody has a ring. */
 export type Counted = { state: "done"; often: number } | { state: "counting" | "off"; often: number };
 export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<string, string>; of(keys: readonly string[]): Spoken | undefined } {
-  const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = desk.get<Private | null>("talk-" + a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
+  const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = counted(desk, a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
   return {
     counted: { state: whole ? "done" : on ? "counting" : "off", often: OFTEN },

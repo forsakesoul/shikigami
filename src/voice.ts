@@ -3,7 +3,7 @@
 // Nothing is kept of what a session has heard: it asks `shikigami voice show` before every draft.
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -96,7 +96,15 @@ export function chooseVoice(env: Env, path: string): void {
 /** Keeps that a choice was made: see Voice.asks. Who never made one stays without the file. */
 export function dropVoice(env: Env): void { if (existsSync(fileOf(env))) chooseVoice(env, ""); }
 
-const real = (p: string): string | null => { try { return realpathSync(p); } catch { return null; } };
+/** Bun on macOS finds nothing under a name with a backslash in it (1.3.14), although it is there: then one folder after the other. */
+function real(p: string, links = 40): string | null {
+  try { return realpathSync(p); } catch { /* below */ }
+  if (dirname(p) === p || links < 0) return null;
+  const dir = real(dirname(p), links);
+  if (dir === null) return null;
+  const at = join(dir, basename(p));
+  try { return lstatSync(at).isSymbolicLink() ? real(resolve(dir, readlinkSync(at)), links - 1) : at; } catch { return null; }
+}
 
 export interface Candidate { id: string; name: string; path: string; body: string }
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu;

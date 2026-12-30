@@ -43,6 +43,7 @@ test("wechat · a full page walks back with --until and keeps every message once
   const calls: string[][] = [];
   const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => row(String(2328172313153900000n + BigInt(from + i)), T0 + from + i)).reverse();
   const run: CliRun = async (args) => {
+    if (args[0] === "accounts") return { code: 1, stdout: "", stderr: "" };
     calls.push([...args]);
     const until = args.indexOf("--until") >= 0 ? Number(args[args.indexOf("--until") + 1]) : null;
     const rows = until === null ? page(150, 200) : page(0, 160);
@@ -82,7 +83,7 @@ test("send: wechat-use 'submitted_unconfirmed' still finds the message in histor
   expect(process.exitCode).toBe(0);
 
   const failed: CliRun = async (args) => {
-    calls.push([...args]);
+    if (args[0] !== "accounts") calls.push([...args]);
     return { code: 3, stdout: JSON.stringify({ ok: false, sent: false, submitted: false }), stderr: "" };
   };
   calls.length = 0;

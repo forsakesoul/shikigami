@@ -13,6 +13,7 @@ import { appOf } from "./lark/people.ts";
 import { REST_MS } from "./lark/routing.ts";
 import { recordSent, textHash } from "./lark/sent-log.ts";
 import type { ChatPlatform, CliRun } from "./types.ts";
+import { splitChat } from "./wechat/accounts.ts";
 
 /** Where a send command goes and what it says. No chat: only the person is known. */
 export interface Goes { chat?: string; person?: string; name?: string; text: string }
@@ -92,10 +93,10 @@ async function writes(g: Gate, chat: string, id: string, since: number): Promise
   return r.ok && r.value.messages.some((m) => m.sender?.id === id && m.deleted !== true && Number((m as { time?: number }).time ?? m.message_position) >= since);
 }
 
-export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean }
+export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean; /** Of two accounts the one that is not the first. */ account?: string }
 /** Why this may not go out now; undefined: it may. */
 export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: () => Desk = () => new Desk(), running: () => boolean = receiverRunning, at = Date.now()): Promise<string | undefined> {
-  const app = g.P.id as keyof typeof GOES, dir = join(home(), app), w = words[g.lang];
+  const app = g.P.id as keyof typeof GOES, mine = g.account ?? "", dir = join(home(), mine ? app + "~" + mine : app), w = words[g.lang];
   if (!Object.hasOwn(GOES, app) || g.args.includes("--dry-run") || !existsSync(join(dir, "desk.sqlite"))) return undefined;
   const desk = new Desk(undefined, dir);
   try {
@@ -104,10 +105,10 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
     const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null, holds = (chat: string) => (desk.get("hold:" + chat) ?? null) !== null;
     const to = await (await GOES[app]())(g.run, g.kind, g.args);
     const known = [...Object.values(p.targets), ...desk.rooms().map((r) => r.target)], chat = to.chat ?? known.find((t) => to.person !== undefined && t.peer === to.person)?.chat;
-    const resting = g.now ? [] : awayAll(env).filter((l) => appOf(l.who) === app), who = [to.person, known.find((t) => t.chat === chat && t.scope === "person")?.peer, chat];
+    const resting = g.now ? [] : awayAll(env).filter((l) => appOf(l.who) === app && (app !== "wechat" || splitChat(l.who.slice(app.length + 1)).account === mine)), who = [to.person, known.find((t) => t.chat === chat && t.scope === "person")?.peer, chat];
     for (const l of resting) {
       const id = l.who.slice(app.length + 1);
-      if (!(who.includes(id) || g.args.some((a) => a.includes(id))) || (chat !== undefined && (await writes(g, chat, id, Math.max(atClock(l.from), at - 86_400_000))))) continue;
+      if (!(who.includes(id) || g.args.some((a) => a.includes(mine ? splitChat(id).chat : id))) || (chat !== undefined && (await writes(g, chat, id, Math.max(atClock(l.from), at - 86_400_000))))) continue;
       return w.away(l.name, untilText(l, g.lang), "shikigami " + app + " oncall away '" + l.name.replace(/'/g, "") + "' later '…'");
     }
     if (chat === undefined) {

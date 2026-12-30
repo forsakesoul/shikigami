@@ -83,6 +83,9 @@ export interface Links {
   panel?: Panel;
   /** The latest drafts of a trial. */
   trials?: Trial[];
+  /** Of two accounts in one app: which this is, and how it is called. */
+  account?: string;
+  called?: string;
   /** Lark was never connected: only what waits for the user is shown here, and the other apps below. */
   bare?: boolean;
 }
@@ -97,7 +100,7 @@ export function screen(s: Status, lang: Locale, links: Links, more: { s: Status;
   const buttons: Button[] = [];
   for (const part of [{ s, links, app: undefined }, ...more]) {
     const app = part.app;
-    if (more.length > 0 && !part.links.bare) lines.push("", "━━ " + APPS[app ?? "lark"][lang] + (TRYOUT[app ?? "lark"]?.[lang] ?? "") + " ━━");
+    if (more.length > 0 && !part.links.bare) lines.push("", "━━ " + (part.links.called ?? APPS[app ?? "lark"][lang]) + (TRYOUT[app ?? "lark"]?.[lang] ?? "") + " ━━");
     if (app && part.s.error) lines.push("🔴 " + c.error + ": " + safe(String(part.s.error)));
     const at = lines.length, made = section(part.s, lang, part.links, app);
     lines.push(...made.lines);
@@ -123,7 +126,7 @@ function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "
       const gap = text === "" ? "" : "  ";
       const from = Bun.stringWidth(text + gap) + 1;
       text += gap + "[" + label + "]";
-      buttons.push({ line: lines.length, from, to: Bun.stringWidth(text), target: app ? { ...target, app } : target });
+      buttons.push({ line: lines.length, from, to: Bun.stringWidth(text), target: app ? { ...target, app, ...(links.account ? { account: links.account } : {}) } : target });
     }
     lines.push(text);
   };
@@ -399,7 +402,7 @@ export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): vo
   if (!process.stdout.isTTY) return;
   let before = "", looked = 0, notice = "", lang: Locale = "en";
   const panels = new Map<Desk, Panel | undefined>();
-  const deskOf = (target: Target) => desk.others.find((d) => d.app === target.app) ?? desk;
+  const deskOf = (target: Target) => desk.others.find((d) => d.app === target.app && d.acct === (target.account ?? "")) ?? desk;
   let now: ReturnType<typeof screen> = { text: "", buttons: [] };
   const names = new Map<string, string>();
   const paint = () => {
@@ -434,7 +437,7 @@ export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): vo
       const tabs = readTabs(env);
       const linksOf = (d: Desk): Links => { panels.set(d, fresh(panels.get(d))); return { icon: (owner) => tabIcon(tabs[owner]), pane: (owner) => tabs[owner]?.block, again: (owner) => reopenable(tabs[owner]), names,
         target: (chat) => { const p = d.plan() as ReturnType<Desk["plan"]> | null; return p?.exceptions?.[chat] ?? p?.targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target; },
-        trust: (chat) => d.trustOf(chat), paused: d.get<Paused | null>("paused"), held: pausedChats(d), panel: panels.get(d), trials: d.trial() ? d.trials.list(5) : undefined, bare: d === desk && !d.plan() }; };
+        trust: (chat) => d.trustOf(chat), paused: d.get<Paused | null>("paused"), held: pausedChats(d), panel: panels.get(d), trials: d.trial() ? d.trials.list(5) : undefined, bare: d === desk && !d.plan(), ...(d.label ? { account: d.acct, called: d.called(lang) } : {}) }; };
       // One without a plan has not reached its app yet.
       now = screen(s, lang, linksOf(desk), desk.others.filter((d) => d.plan()).flatMap((d) => (d.app === "lark" ? [] : [{ s: d.status(), links: linksOf(d), app: d.app }])));
       paint();
