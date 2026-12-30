@@ -24,7 +24,28 @@ func lucide(name string) *ui.SVG {
 	return ui.MustParseSVG([]byte(strings.Replace(string(b), `stroke-width="2"`, `stroke-width="1.75"`, 1)))
 }
 
+// inked is an icon in a color of its own, for the menus of the system: they
+// tint the others.
+func inked(name, color string) *ui.SVG {
+	b, err := files.ReadFile("lucide/" + name + ".svg")
+	if err != nil {
+		panic(err)
+	}
+	return ui.MustParseSVG([]byte(strings.ReplaceAll(string(b), "currentColor", color)))
+}
+
+// How on-call is doing. The colors show on a light menu and on a dark one.
 var (
+	DutyOn     = inked("circle-check", "#2e9e64")
+	DutyPaused = inked("circle-pause", "#d08318")
+	DutyTrying = inked("pencil-line", "#5b7cf0")
+	DutyNone   = inked("circle-slash", "#8a8f98")
+	DutyBroken = inked("triangle-alert", "#e0524b")
+)
+
+var (
+	Help              = lucide("circle-help")
+	Sparkles          = lucide("sparkles")
 	Globe             = lucide("globe")
 	House             = lucide("house")
 	CalendarDays      = lucide("calendar-days")

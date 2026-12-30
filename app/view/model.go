@@ -416,26 +416,6 @@ func (m *Model) Find() {
 	m.finding.Open.Set(true)
 }
 
-// Glance is the least that says how things are, for the menu bar.
-type Glance struct {
-	Ready, Paused, Trouble bool
-	Asks                   int
-	// Newer is a version of the app that waits for the user, or for the app to
-	// start again.
-	Newer string
-	// Installed: it only has to start.
-	Installed bool
-}
-
-func (m *Model) Glance() Glance {
-	x := m.snap.Get()
-	g := Glance{Ready: m.phase.Get() == ready, Paused: x.Paused, Trouble: m.phase.Get() == failed || x.Fault != desk.NoFault, Asks: len(due(x.Asks))}
-	if u := m.Updates.Get(); u.Ready || !u.Auto || u.Later {
-		g.Newer, g.Installed = u.Found, u.Ready
-	}
-	return g
-}
-
 func (m *Model) covered() int {
 	n := 0
 	for _, c := range m.snap.Get().Chats {

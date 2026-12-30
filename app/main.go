@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -24,7 +23,6 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/desk/link"
-	"github.com/leeguooooo/shikigami/app/icons"
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales" // names the bundle, and says mygo's own texts in Spanish
 	"github.com/leeguooooo/shikigami/app/pair"
@@ -185,6 +183,7 @@ func (a *app) ready() {
 			a.win.Hide()
 		}
 	})
+	a.shown = ui.Untrack(a.m.Glance)
 	a.menu()
 	if err := a.icon(); err != nil {
 		log.Println("tray:", err)
@@ -270,9 +269,10 @@ func (a *app) main() {
 	a.m.Main()
 	// The window outlives every other view, so what follows the state for
 	// the whole app is here.
-	ui.Watch(a.m.Glance, func(g, _ view.Glance) { a.show(g) })
+	ui.Watch(a.m.Glance, func(g, _ view.Glance) { a.show(g); a.menu() })
 	ui.Watch(a.m.Appearance.Get, func(v, _ int) {
 		mygo.Theme.SetSource([]mygo.ThemeSource{mygo.ThemeSystem, mygo.ThemeLight, mygo.ThemeDark}[v])
+		a.menu() // the choice is marked there
 	})
 	var tick func()
 	tick = func() {
@@ -301,8 +301,8 @@ func (a *app) speak() {
 	a.m.Speak(t)
 	if a.win != nil {
 		a.win.SetTitle(t.AppName)
-		a.menu()
-		a.show(a.shown)
+		a.show(ui.Untrack(a.m.Glance))
+		a.menu() // also where the state sounds the same
 	}
 }
 
@@ -316,64 +316,9 @@ func (a *app) open() {
 	}
 }
 
-func (a *app) menu() {
-	t := a.t
-	click := func(fn func()) func(*mygo.MenuItem, *mygo.Window) { return func(*mygo.MenuItem, *mygo.Window) { fn() } }
-	page := func(label, id, key string) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: key, Click: click(func() { a.m.Go(id); a.open() })}
-	}
-	about := []*mygo.MenuItem{{Role: mygo.RoleAbout}}
-	if a.fresh != nil {
-		about = append(about, &mygo.MenuItem{Label: t.CheckUpdates, Click: click(func() { a.m.Go("settings"); a.open(); a.fresh.Update() })})
-	}
-	own := &mygo.MenuItem{Label: t.AppName, Submenu: append(about, mygo.Separator(),
-		a.tongues(), mygo.Separator(),
-		&mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(),
-		&mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide}, mygo.Separator(),
-		&mygo.MenuItem{Role: mygo.RoleQuit},
-	)}
-	menus := []*mygo.MenuItem{
-		own,
-		{Role: mygo.RoleEditMenu},
-		{Label: t.MenuDuty, Submenu: []*mygo.MenuItem{
-			{Label: t.PauseAll + " / " + t.ResumeAll, Accelerator: "CmdOrCtrl+Shift+P", Click: click(a.m.Toggle)},
-		}},
-		{Label: t.MenuView, Submenu: []*mygo.MenuItem{
-			page(t.Home, "home", "CmdOrCtrl+1"), page(t.Chats, "chats", "CmdOrCtrl+2"), page(t.Sessions2, "sessions", "CmdOrCtrl+3"), page(t.People, "people", "CmdOrCtrl+4"), page(t.Mail, "mail", "CmdOrCtrl+5"), page(t.Douyin.Name, "douyin", "CmdOrCtrl+6"), page(t.Daily.Title, "daily", "CmdOrCtrl+7"),
-			page(t.Settings, "settings", "CmdOrCtrl+,"), mygo.Separator(),
-			{Label: t.Search, Accelerator: "CmdOrCtrl+K", Click: click(func() { a.open(); a.m.Find() })},
-		}},
-	}
-	if a.demo != nil {
-		menus = append(menus, &mygo.MenuItem{Label: t.MenuScenes, Submenu: a.scenes(click)})
-	}
-	mygo.App.SetMenu(mygo.NewMenu(append(menus, &mygo.MenuItem{Role: mygo.RoleWindowMenu})))
-}
-
-// globe marks the choice of the language in the menus of the system.
-var globe = sync.OnceValue(func() *mygo.MenuIcon {
-	i, err := mygo.NewMenuIconSVG(icons.Globe, true)
-	if err != nil {
-		log.Println("menu:", err)
-	}
-	return i
-})
-
-// tongues is the choice of the language, for a menu.
-func (a *app) tongues() *mygo.MenuItem {
-	var all []*mygo.MenuItem
-	for i, x := range a.m.Tongues() {
-		all = append(all, &mygo.MenuItem{Label: x.Name, Type: mygo.MenuItemRadio, Checked: x.On, Click: func(*mygo.MenuItem, *mygo.Window) { a.m.SetLanguage(x.Tag) }})
-		if i == 0 {
-			all = append(all, mygo.Separator())
-		}
-	}
-	return &mygo.MenuItem{Label: a.t.Tongue(), Icon: globe(), Submenu: all}
-}
-
-func (a *app) scenes(click func(func()) func(*mygo.MenuItem, *mygo.Window)) (scenes []*mygo.MenuItem) {
+func (a *app) scenes() (scenes []*mygo.MenuItem) {
 	for _, x := range demo.Scenes {
-		scenes = append(scenes, &mygo.MenuItem{Label: a.t.Scenes[string(x)], Type: mygo.MenuItemRadio, Checked: x == a.demo.Scene(), Click: click(func() { a.demo.Show(x); a.m.Reload() })})
+		scenes = append(scenes, &mygo.MenuItem{Label: a.t.Scenes[string(x)], Type: mygo.MenuItemRadio, Checked: x == a.demo.Scene(), Click: func(*mygo.MenuItem, *mygo.Window) { a.demo.Show(x); a.m.Reload(); a.menu() }})
 	}
 	return scenes
 }

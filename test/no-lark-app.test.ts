@@ -1,6 +1,7 @@
 // The App for somebody who has never connected Lark: it shows and does what works, and says what needs Lark.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { helping } from "../src/platforms/oncall-apps.ts";
 import { wechatSetup } from "../src/platforms/wechat/wechat-setup.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -157,6 +158,20 @@ test("WeChat that is closed is opened, and set up where it never was; then it is
     expect(await act("chat", { app: "wechat", id: ZHOU })).toEqual({ id: 1, ok: {} });
     expect([shown, ran]).toEqual([["wechat" + ZHOU], []]);
   } finally { process.env.SHIKIGAMI_HOME = own; }
+});
+
+test("DingTalk that lost its sign-in is signed in to in a terminal, and nothing else starts one", () => {
+  const own = process.env.OCS_DWS_CLI, bin = join(tempDir("dws-it's-"), "dws");
+  writeFileSync(bin, "#!/bin/sh\necho ran $*\n", { mode: 0o755 });
+  process.env.OCS_DWS_CLI = bin;
+  try {
+    const { setup } = helping(desk), script = setup("dingtalk", "en", "signin")!;
+    expect(spawnSync("sh", [], { input: script, encoding: "utf8" }).stdout).toBe("ran auth login\n");
+    for (const state of ["ready", "missing", "trouble", "unclear"]) expect(setup("dingtalk", "en", state)).toBeUndefined();
+    expect(setup("slack", "en", "signin")).toBeUndefined();
+    process.env.OCS_DWS_CLI = join(bin, "gone");
+    expect(setup("dingtalk", "en", "signin")).toBeUndefined();
+  } finally { if (own === undefined) delete process.env.OCS_DWS_CLI; else process.env.OCS_DWS_CLI = own; }
 });
 
 test("what Terminal runs for WeChat reads as a script, and leaves alone what is there", () => {
