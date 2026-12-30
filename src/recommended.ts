@@ -8,7 +8,7 @@ import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { findAis, type FoundAi } from "./ai.ts";
 import { detectLang, type Locale } from "./i18n.ts";
-import { BUSY, toolDeps, toolEnv } from "./tools.ts";
+import { BUSY, toolDeps, toolEnv, type ToolDeps } from "./tools.ts";
 import { installWacli, noWacli, usableWacli } from "./platforms/index.ts";
 
 type Env = NodeJS.ProcessEnv;
@@ -205,8 +205,9 @@ async function byScript(url: string, d: Pick<ExtraDeps, "env" | "platform">): Pr
   });
 }
 /** One of the "use" family, by their own manager. */
-async function byUse(id: string, env: Env, t = toolDeps(env)): Promise<Fault | undefined> {
-  if (t.use(1) === null && !(await t.bring())) return "download";
+export async function byUse(id: string, env: Env, t: Pick<ToolDeps, "use" | "bring" | "now" | "wait"> = toolDeps(env)): Promise<Fault | undefined> {
+  // One from before its list does not know --agents: a newer one is brought first.
+  if ((await t.use(15_000)?.(["catalog", "--help"]))?.code !== 0 && !(await t.bring())) return "download";
   for (const until = t.now() + 10 * 60_000; ; await t.wait(5_000)) {
     const code = (await t.use(9 * 60_000)?.(["install", id, "--agents", "--json"]))?.code;
     if (code === 0) return undefined;
