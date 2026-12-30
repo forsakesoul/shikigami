@@ -41,6 +41,7 @@ type Client struct {
 	// ask the user about the phone in Lark.
 	Pairing *Pairing
 	telling sync.Mutex
+	looking sync.Mutex
 	// Notices, when set, shows notifications on this Mac.
 	Notices *Notices
 	// Renews, when set, tells whether an old shikigami may be brought up to
@@ -54,6 +55,7 @@ type Client struct {
 	cmd      Command
 	snap     *desk.Snapshot
 	lang     string        // the app's, for what the service says to it
+	away     bool          // nobody looks at the app
 	fault    desk.Fault    // why there is no proc, once that is sure
 	news     chan struct{} // closed at every change of the above
 	kick     chan struct{}
@@ -307,6 +309,12 @@ func (c *Client) talk(ctx context.Context, p *proc, how Command) (why desk.Fault
 		c.Speak(now)
 	}
 	go c.Tell()
+	c.mu.Lock()
+	away := c.away
+	c.mu.Unlock()
+	if away {
+		go c.look()
+	}
 	select {
 	case <-p.gone:
 	case <-ctx.Done():
@@ -374,6 +382,32 @@ func (c *Client) Speak(lang string) {
 			_, _ = p.call(ctx, c.greeting(lang))
 		}()
 	}
+}
+
+// Front tells the service whether the user looks at the app. While they do not,
+// it makes its snapshots less often.
+func (c *Client) Front(on bool) {
+	c.mu.Lock()
+	same := c.away == !on
+	c.away = !on
+	c.mu.Unlock()
+	if !same {
+		go c.look()
+	}
+}
+
+func (c *Client) look() {
+	c.looking.Lock() // so that what is said last is what is so
+	defer c.looking.Unlock()
+	c.mu.Lock()
+	p, away := c.proc, c.away
+	c.mu.Unlock()
+	if p == nil {
+		return // the next one is told when it starts
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), greetWithin)
+	defer cancel()
+	_, _ = p.call(ctx, map[string]any{"do": "front", "on": !away}) // one from before this refuses, and goes on as it did
 }
 
 func (c *Client) read(p *proc, out io.Reader) {

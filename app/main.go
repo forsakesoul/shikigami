@@ -57,10 +57,12 @@ type app struct {
 	win   *mygo.Window
 	tray  *mygo.Tray
 	panel *mygo.Window
-	isles []*isle // none in a test build
-	shown view.Glance
-	ui    *ui.Context // of the window
-	fresh *updates    // nil when this build cannot update itself
+	// focused: the window is in front.
+	focused bool
+	isles   []*isle // none in a test build
+	shown   view.Glance
+	ui      *ui.Context // of the window
+	fresh   *updates    // nil when this build cannot update itself
 	// renewed is how the window was before an update, else "".
 	renewed string
 }
@@ -188,6 +190,11 @@ func (a *app) ready() {
 	if a.fresh != nil {
 		a.win.OnFocus(a.fresh.soon)
 	}
+	sees := func(on bool) func() { return func() { a.focused = on; a.inFront() } }
+	a.win.OnFocus(sees(true))
+	a.win.OnBlur(sees(false))
+	a.win.OnHide(sees(false))
+	sees(a.win.IsFocused())()
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
 			e.PreventDefault()

@@ -129,7 +129,7 @@ const reads = (desk: Desk, owner: string, at: number): Reads | undefined => {
 };
 /** What the tab shows of them, with what each did since. */
 export function standing(desk: Desk, at = Date.now()): { owner: string; until: number; count: number; last: { at: number; text: string }[] }[] {
-  const rows = (desk.db.query("select v from local where k like 'reads:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Reads);
+  const rows = (desk.db.query("select v from local where k glob 'reads:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Reads);
   return rows.filter((r) => reads(desk, r.owner, at)).sort((a, b) => a.at - b.at).map((r) => {
     const done = all(desk).filter((a) => a.via === "standing" && a.owner === r.owner && a.at >= r.at);
     return { owner: r.owner, until: r.until, count: done.length, last: done.slice(-3).reverse().map((a) => ({ at: a.at, text: a.text })) };
@@ -139,11 +139,12 @@ export function standing(desk: Desk, at = Date.now()): { owner: string; until: n
 export const recall = (desk: Desk, owner: string): void => { desk.db.run("delete from local where k=?", ["reads:" + owner]); };
 
 export const all = (desk: Desk): Ask[] =>
-  (desk.db.query("select v from local where k like 'ask:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).sort((a, b) => a.at - b.at);
+  (desk.db.query("select v from local where k glob 'ask:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).sort((a, b) => a.at - b.at);
 export const save = (desk: Desk, a: Ask) => desk.set("ask:" + a.id, a);
 export const phoneAsks = (desk: Desk) => all(desk).filter((a): a is Ask & { phone: NonNullable<Ask["phone"]> } => a.phone !== undefined);
 /** Those that the user can see and answer. */
-export const openAsks = (desk: Desk): Ask[] => all(desk).filter((a) => a.state === "open" && a.gather === undefined);
+export const openAsks = (desk: Desk): Ask[] => // The answered ones stay for days, and this is asked every second.
+  (desk.db.query("select v from local where k glob 'ask:*' and v glob '*\"state\":\"open\"*' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).sort((a, b) => a.at - b.at).filter((a) => a.state === "open" && a.gather === undefined);
 
 const words = {
   zh: { title: (o: string) => "🙋 等你决定（" + o + "）", how: "👍 同意，👎 不同意，也可以直接回复这条消息。只对这一件事有效。不急就回「明早再说」。", told: "有会话在等你决定", message: (t: string) => "要发到「" + t + "」：" },

@@ -118,8 +118,8 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
 
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k like 'trait:%' or k like 'person:%' or k like 'apart:%' or k like 'fact:%' or k like 'away:%' or k in ('circles','unlinked','nickasks','heirless')";
-const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE).all() as Row[];
+const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'fact:*' or k glob 'away:*' or k in ('circles','unlinked','nickasks','heirless')";
+const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE + " order by rowid").all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
 export interface Which { key: string; name: string; text: string }

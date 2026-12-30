@@ -32,7 +32,7 @@ export function backOn(l: Pick<Leave, "to">): string {
 export const dayText = (day: string, l: Locale): string => new Date(atClock(day, 12)).toLocaleDateString(l, { month: l === "zh" || l === "ja" ? "long" : "short", day: "numeric" });
 export const spanText = (x: Pick<Leave, "from" | "to">, l: Locale): string => dayText(x.from, l) + (x.from === x.to ? "" : " – " + dayText(x.to, l));
 
-const all = (db: Database): Leave[] => (db.query("select v from local where k like 'away:%' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Leave).sort((a, b) => a.to.localeCompare(b.to) || a.name.localeCompare(b.name));
+const all = (db: Database): Leave[] => (db.query("select v from local where k glob 'away:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Leave).sort((a, b) => a.to.localeCompare(b.to) || a.name.localeCompare(b.name));
 /** Those on leave now or later. */
 export const leaves = (db: Database, now = Date.now()): Leave[] => all(db).filter((l) => !l.over && l.to >= dayKey(now));
 /** By every account the user knows to be theirs: a leave holds for the person, whichever app it was noted in. */

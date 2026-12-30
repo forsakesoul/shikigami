@@ -39,14 +39,23 @@ export class Notices {
   on = false;
   private away = 0;
   private busy = false;
+  /** The database as it was when nothing was left to show. Undefined: something waits for the user to be back. */
+  private quiet?: string;
   constructor(private desk: Desk, private deps: NoticeDeps) {}
 
   /** Once a second. */
   async look(): Promise<void> {
     if (!this.on || this.busy || !this.desk.isSetUp()) return;
     this.busy = true;
-    try { attach(this.desk); await this.watch(); await this.show(); } finally { this.busy = false; }
+    try {
+      attach(this.desk);
+      await this.watch();
+      const at = this.version();
+      if (at !== this.quiet) this.quiet = (await this.show()) ? undefined : at;
+    } finally { this.busy = false; }
   }
+  /** Changes with every write, of this program or another. */
+  private version(): string { const { db } = this.desk; return JSON.stringify([db.query("pragma data_version").get(), db.query("select total_changes() n").get()]); }
   /** The service cannot say itself that it is gone. */
   private async watch(): Promise<void> {
     const w = noticeWords[this.deps.locale()];
@@ -55,7 +64,8 @@ export class Notices {
     if (this.away === GONE) return tell(this.desk, w.stopped + "\n" + w.how, { id: "stopped", tier: "fault", title: w.stopped, body: w.how, here: await this.deps.here() }, this.deps.now());
     if (this.away % 60 === 0) await carry(this.desk, this.deps.now());
   }
-  private async show(): Promise<void> {
+  /** Whether something is left that has to wait. */
+  private async show(): Promise<boolean> {
     const { desk, deps } = this, now = deps.now(), how = choice(desk), l = deps.locale(), w = noticeWords[l], away: string[] = [];
     const asks = new Map(openAsks(desk).map((a) => [a.id, a])), rest: Notice[] = [], waiting: { n: Notice; a: Ask }[] = [];
     for (const n of notices(desk)) {
@@ -92,6 +102,7 @@ export class Notices {
       this.put(n.id, bare ? w.look : plain(n.title, 60), bare ? "" : plain(n.body ?? n.text, 120), { list, island: n.id === TRIAL ? how.decide === "island" : n.tier === "fault" && (n.id === STOPPED || only) && top(how.fault), sound: !list && !asleep(now, desk), group: n.group, who: bare ? undefined : n.who });
     }
     if (away.length > 0) deps.say({ event: "unnotify", ids: away });
+    return rest.length > 0;
   }
   private put(id: string, title: string, text: string, more: { list: boolean; island?: boolean; sound: boolean; group?: string; who?: string; buttons?: boolean }): void {
     const { list, island, sound, group, who, buttons } = more, face = who === undefined ? undefined : this.deps.face(who);

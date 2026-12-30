@@ -200,7 +200,7 @@ export async function sessionWith(run: Exec, cwd: string, title: string, prompt:
 
 /** Sessions opened by an earlier version were noted without their conversation: look it up while they run. */
 export function rememberSessions(desk: Desk, home = homedir(), blockOf = rexBlockOf): void {
-  const rows = (desk.db.query("select k,v from local where k like 'session:%' and v!='null'").all() as { k: string; v: string }[])
+  const rows = (desk.db.query("select k,v from local where k glob 'session:*' and v!='null' order by rowid").all() as { k: string; v: string }[])
     .map((row) => ({ k: row.k, s: JSON.parse(row.v) as Session })).filter((row) => row.s.id === undefined);
   if (rows.length === 0) return;
   let files: string[] = [];
@@ -264,7 +264,7 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
 
 /** Open the sessions of chats handed over since the last look. */
 export async function openHandovers(desk: Desk, run: Exec, now = Date.now()): Promise<void> {
-  const rows = desk.db.query("select k,v from local where k like 'open:%'").all() as { k: string; v: string }[];
+  const rows = desk.db.query("select k,v from local where k glob 'open:*' order by rowid").all() as { k: string; v: string }[];
   for (const row of rows) {
     desk.db.run("delete from local where k=?", [row.k]);
     const { name, at } = JSON.parse(row.v) as { name: string; at: number };

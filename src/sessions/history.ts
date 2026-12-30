@@ -247,9 +247,11 @@ export class History {
   /** The title and directory of transcripts never seen, from their first and last part: enough for the list. `only`: the
    * start of an ID. */
   glance(only = ""): void {
+    const unread = this.stale().filter((f) => f.row === undefined && f.id.startsWith(only));
+    // Codex's own list is long, and an ID that nobody knows is asked for again and again.
+    if (unread.length === 0) return;
     const codex = this.codex();
-    for (const f of this.stale()) {
-      if (f.row !== undefined || !f.id.startsWith(only)) continue;
+    for (const f of unread) {
       const got: Found = { typed: 0, replies: 0, text: [] };
       try {
         const fd = openSync(f.path, "r"), folder = basename(dirname(f.path));

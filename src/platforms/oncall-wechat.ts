@@ -386,7 +386,7 @@ export class WechatDesk extends Desk {
     this.api.switched = false;
     if (p?.owner === owner) return;
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k like 'room:%' or k like 'alert:%' or k like 'open:%' or k like 'hold:%' or k in ('paused','held-chats','selected')");
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected')");
     this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
   }
   /** The status, which is worth showing without WeChat too: `error` then says why. */
@@ -441,7 +441,7 @@ export class WechatDesk extends Desk {
       this.api.sure = known === undefined || this.account !== known;
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
-      const busy = this.db.query("select 1 from local where k like 'cancel:%' limit 1").get();
+      const busy = this.db.query("select 1 from local where k glob 'cancel:*' limit 1").get();
       if (busy || (this.get<string[]>("held-chats") ?? []).length > 0 || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
       this.set("lastPoll", Date.now());
       this.set("error", null);
@@ -460,7 +460,7 @@ export class WechatDesk extends Desk {
       if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
     }
     this.observe(!this.get("error"));
-    for (const { k, v } of this.db.query("select k,v from local where k like 'alert:%' and v!='null'").all() as { k: string; v: string }[]) {
+    for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
       if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
