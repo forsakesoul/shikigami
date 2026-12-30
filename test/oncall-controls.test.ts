@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { fresh, pausedChats, perform, type Act, type Panel, type Paused } from "../src/platforms/lark/oncall-controls.ts";
+import { fresh, perform, type Act, type Panel, type Paused } from "../src/platforms/lark/oncall-controls.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { bar } from "../src/platforms/lark/oncall-bar.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
@@ -39,7 +39,7 @@ async function press(label: string, n = 0) {
   panel = await perform(desk, found.target.act, panel);
 }
 const show = () => screen(desk.status(), "zh", {
-  icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: desk.get<Paused | null>("paused"), held: pausedChats(desk),
+  icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: desk.get<Paused | null>("paused"),
   target: (chat) => desk.plan().exceptions?.[chat] ?? desk.plan().targets[chat],
 });
 
@@ -88,42 +88,31 @@ test("pausing everything stops chats and followed groups, resuming brings the sa
   expect(show().text).not.toContain("已全部暂停");
 });
 
-test("one chat or one group can be paused and resumed", async () => {
+test("a chat or a followed group that is switched off stays listed as such, and only the switch opens it", async () => {
   panel = undefined;
-  await press("暂停", 0);
+  await press("关掉", 0);
   expect(desk.plan().targets).toEqual({});
+  expect(show().text).toMatch(/⚪ 你关的，AI 进不来\n  小林 .*\[恢复\]/);
   await press("恢复", 0);
   expect(desk.plan().targets.oc_lin).toMatchObject({ peer: "ou_lin", scope: "person" });
-  await press("暂停", 1);
+  await press("关掉", 1);
   expect(held(readState(), "oc_g", "ou_me")).toBeTrue();
   expect(show().text.match(/联调群/g)).toHaveLength(1); // not listed a second time as handed back
   updateState(process.env, (s) => { control(s)!.held.push("oc_g"); });
   await press("恢复", 0);
   expect(held(readState(), "oc_g", "ou_me")).toBeFalse();
   expect(desk.plan().targets.oc_g).toBeUndefined();
-});
-
-test("paused and turned off look different, and only a pause offers to resume", async () => {
-  panel = undefined;
-  await press("暂停", 0);
-  expect(show().text).toMatch(/🟡 已暂停\n  小林 .*\[恢复\]  \[关闭\]/);
-  expect(show().text).not.toContain("⚪ 已关闭");
-  await press("关闭", 1);
-  expect(show().text).toMatch(/⚪ 已关闭\n  小林 .*\[接管\]/);
-  expect(show().text).not.toContain("🟡 已暂停\n");
-  await press("接管");
-  expect(desk.plan().targets.oc_lin).toBeDefined();
-  expect(show().text).not.toContain("已关闭");
-  // The user spoke there: neither.
+  // The user spoke there: that is not switched off.
   desk.set("room:oc_lin", { target: lin, since: 1, own: [], turns: 0, status: "handoff", at: 1 });
   expect(show().text).toMatch(/你已接手\n  小林/);
+  expect(show().text).not.toContain("AI 进不来");
 });
 
 test("turning a followed group off asks, then stops following it", async () => {
   panel = undefined;
   const left: string[] = [];
   desk.party = { members: () => [], transfer: () => false, leave: (chat, owner) => { left.push(chat + " " + owner); return true; } };
-  await press("关闭", 1);
+  await press("不再跟进");
   expect(left).toEqual([]);
   expect(show().text).toContain("不再跟进「联调群」？");
   await press("确认");
@@ -189,6 +178,6 @@ test("a direct chat that a session follows is listed and counted with the direct
   expect(at("oc_d")).toBeLessThan(at("已有会话接管的群"));
   expect(at("联调群")).toBeGreaterThan(at("已有会话接管的群"));
   expect(bar(desk, false)).toMatchObject({ people: 2, groups: 1 });
-  await press("关闭", 1);
+  await press("不再跟进", 0);
   expect(show().text).toContain("的私聊？会话不会关");
 });

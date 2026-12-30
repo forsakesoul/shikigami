@@ -1,17 +1,21 @@
 // Matters and what belongs to them. Every name, id and text here is invented.
 import { expect, test } from "bun:test";
 import type { Matter, Report } from "../src/daily.ts";
-import { Matters, pieces, type Folk, type Page, type Sources } from "../src/matters.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Matters, pieces, type Agreed, type Folk, type Page, type Sources } from "../src/matters.ts";
 import cases from "./matters-cases.json";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
 
 const T = new Date(2026, 11, 26, 12).getTime(), DAY = 86_400_000;
 const matter = (id: string, title: string, outcome: string, more: Partial<Matter> = {}): Matter => ({ id, title, outcome, state: "done", who: "", name: "", group: false, others: [], app: "", chat: "", where: "", from: T, to: T + 3_600_000, sent: 0, session: "", sessionName: "", life: false, ...more });
 const report = (day: string, ...matters: Matter[]): Report => ({ day, made: T, headline: "", matters, decided: [], open: [], tries: 1 });
 const GU: Folk = { key: "ou_gu", keys: ["ou_gu", "wechat:wx_gu"], name: "顾言", names: ["老顾"], about: "支付渠道" };
-function setup(reports: Report[], people: Folk[] = [], notes: Page[] = [], talk: Record<string, string> = {}) {
-  const at = { reports, people, notes, talk };
+function setup(reports: Report[], people: Folk[] = [], notes: Page[] = [], talk: Record<string, string> = {}, dates: Agreed[] = []) {
+  const at = { reports, people, notes, talk, dates };
   const sources: Sources = {
-    reports: () => at.reports, people: () => at.people, notes: () => at.notes,
+    reports: () => at.reports, people: () => at.people, notes: () => at.notes, dates: () => at.dates,
     sessions: () => Object.keys(at.talk).map((a) => ({ id: a, address: a, title: a, dir: "/x", last: T })),
     said: (q) => new Map(Object.entries(at.talk).map(([a, body]) => { const has = new Set(pieces(body)); return [a, q.filter((p) => has.has(p)).length]; })),
     mentions: (a, text) => (at.talk[a] ?? "").includes(text),
@@ -95,4 +99,32 @@ test("a matter that got a new name is found by the old one and the new one", () 
   const { m } = setup(refund(), [GU]);
   m.rename("a1", "渠道对接");
   for (const q of ["渠道对接怎么样了", "退款超时最后怎么定的"]) expect(m.search(q)[0]).toMatchObject({ kind: "matter", ref: "a1", title: "渠道对接" });
+});
+
+const date = (id: string, title: string, more: Partial<Agreed> = {}): Agreed => ({ id, title, line: "2026-12-30 · 支付联调群", app: "lark", chat: "lark:oc_pay", at: T + DAY, ...more });
+test("a date belongs to a matter when it was agreed in the same chat and is about the same", () => {
+  const { m, at, again } = setup(refund(), [GU], [], {}, [date("p1", "退款超时上线"), date("p2", "吃饭"), date("p3", "退款超时上线", { chat: "lark:oc_other" }), date("p4", "退款超时上线", { at: T - 60 * DAY })]);
+  const linked = () => m.links("a1").filter((l) => l.kind === "date").map((l) => l.ref + " " + l.why);
+  expect(linked()).toEqual(["p1 agreed"]);
+  expect(m.search("吃饭")).toMatchObject([{ kind: "date", ref: "p2", line: "2026-12-30 · 支付联调群" }]);
+  // Put off, it is still one; cut, it does not come back; called off, it is not found.
+  at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-08" }));
+  again();
+  expect(linked()).toEqual(["p1 agreed"]);
+  m.unlink("a1", "date", "p1");
+  at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-09" }));
+  again();
+  expect(linked()).toEqual([]);
+  at.dates = [];
+  again();
+  expect(m.search("吃饭")).toEqual([]);
+});
+test("nothing of a forgotten matter is left in the files", () => {
+  const path = join(tempDir("matters-"), "m.sqlite"), m = new Matters(path, { reports: () => [report("2026-12-26", matter("a1", "zebrafish migration", "quokka settled"))], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
+  m.sync(T);
+  const all = () => ["", "-wal"].map((x) => (existsSync(path + x) ? readFileSync(path + x).toString("latin1") : "")).join("");
+  expect(all()).toContain("quokka");
+  m.forget("a1");
+  expect(all()).not.toMatch(/quokka|zebrafish/);
+  m.close();
 });

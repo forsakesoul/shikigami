@@ -17,6 +17,7 @@ import { addressOf, argvOf, envOf, transcript } from "../platforms/lark/reopen.t
 import { acquireLock, ocsHome } from "../store.ts";
 import { dmWake } from "../wake.ts";
 import { askOcs, cleanEnvironment, codeStamp } from "../wake-cli.ts";
+import { asksFirst } from "./history.ts";
 import { running, Sessions, systemDeps, Trouble, type Deps } from "./index.ts";
 import { channels, markOf, parked, tail, type Channel, type Parked } from "./parked.ts";
 import { changePuts, enter, forgetPut, readPuts, type Put } from "./put-state.ts";
@@ -222,7 +223,7 @@ export class Keeper {
     try { past = this.sessions.one(id); } catch { return "options"; }
     if (past.pinned && !asked) return "pinned";
     const start = await this.deps.start(reg.pid);
-    if (start?.id !== id || start.args === undefined || !existsSync(start.cwd)) return "options";
+    if (start?.id !== id || start.args === undefined || (!asksFirst(start.cwd) && !existsSync(start.cwd))) return "options";
     const had = await this.deps.envOf(reg.pid), has = this.deps.usual();
     if (had === null || has === null || digest(had) !== digest(has)) return "options";
     if (this.hasTimer(id)) return "timer";

@@ -1,8 +1,9 @@
-// #197: the user paused a group and then says in a session that it goes on.
+// #197: the user paused everything and then says in a session that it goes on.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../../src/platforms/lark/oncall-api.ts";
 import type { Say } from "../../src/platforms/lark/notify.ts";
 import type { Plan } from "../../src/platforms/lark/oncall-policy.ts";
+import { perform } from "../../src/platforms/lark/oncall-controls.ts";
 import { Desk } from "../../src/platforms/lark/oncall.ts";
 import { partyCommand, type PartyCore } from "../../src/platforms/lark/party/cli.ts";
 import { joinParty } from "../../src/platforms/lark/party/party.ts";
@@ -16,7 +17,7 @@ const CHAT = "oc_0123456789abcdef0123456789abcdef", ME = "ou_me", S = "claude-aa
 const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] };
 const before = process.env.OCS_HOME;
 let desk: Desk, told: string[] = [];
-beforeEach(() => {
+beforeEach(async () => {
   process.env.OCS_HOME = tempDir("unpause-ocs-");
   const api = new OncallApi(ME);
   api.identity = () => ME;
@@ -24,7 +25,7 @@ beforeEach(() => {
   desk.activeService = true;
   desk.set("plan", plan);
   joinParty({ chat: CHAT, owner: S, cursor: 0, tenant: null, keep: true, title: "联调群" }, process.env);
-  desk.mute(CHAT, "联调群", true);
+  await perform(desk, { do: "pause" }, undefined);
   told = [];
 });
 afterEach(() => { desk.db.close(); process.exitCode = 0; if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
@@ -53,6 +54,12 @@ test("nothing typed, typed before the pause, or long ago: it stays paused", asyn
   expect(told).toEqual([]);
 });
 
+test("a group that the user switched off is not a session's to open, whatever was typed there", async () => {
+  desk.shut({ chat: CHAT, name: "联调群", scope: "group", since: 0 });
+  expect(await unpause(desk, CHAT, "zh", { session: S, typed: since() + 1_000 }, tell, since() + 2_000)).toBeFalse();
+  expect([why(), told]).toEqual(["paused", []]);
+});
+
 test("it also ends while the on-call service is down", async () => {
   desk.activeService = false;
   expect(await unpause(desk, CHAT, "zh", {}, tell)).toBeTrue();
@@ -64,7 +71,7 @@ test("party resume says what is true: still paused with exit 1, or it goes on", 
     const out: string[] = [], err: string[] = [], log = console.log, error = console.error;
     console.log = (x: string) => { out.push(x); }; console.error = (x: string) => { err.push(x); };
     process.exitCode = 0;
-    try { await partyCommand(["resume", chat], { positional: ["party", "resume", chat], flags: new Map() }, "zh", process.env, { unpause: yes === undefined ? undefined : async () => { if (yes) desk.mute(CHAT, "联调群", false); return yes; } } as unknown as PartyCore); }
+    try { await partyCommand(["resume", chat], { positional: ["party", "resume", chat], flags: new Map() }, "zh", process.env, { unpause: yes === undefined ? undefined : async () => { if (yes) desk.admit(CHAT); return yes; } } as unknown as PartyCore); }
     finally { console.log = log; console.error = error; }
     const code = process.exitCode;
     process.exitCode = 0;

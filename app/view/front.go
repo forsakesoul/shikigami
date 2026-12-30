@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -133,8 +132,8 @@ func (m *Model) front() {
 						m.Do(desk.Action{Do: desk.FrontLevel, Text: x})
 					})
 				})
-				line()
 				ui.Show(func() bool { return at().Repo != "" }, func() {
+					line()
 					setting(t.Direct, t.DirectSub, func() {
 						m.toggle(t.Direct, func() bool { return at().Direct }, func(on bool) {
 							m.Do(desk.Action{Do: desk.FrontDirect, Name: t.Direct, Text: map[bool]string{true: "on"}[on]})
@@ -156,28 +155,9 @@ func (m *Model) front() {
 							})
 						})
 					})
-					line()
-				})
-				setting(t.Pause, t.PauseSub, func() {
-					m.toggle(t.Pause, func() bool { return !at().Paused }, func(on bool) {
-						if on {
-							m.press(desk.FrontResume, "", t.Name)()
-						} else {
-							m.press(desk.FrontPause, "", t.Name)()
-						}
-					})
-				})
-				line()
-				setting(t.Cap, func() string { return dotted(t.Used(at().Used, at().Cap), t.CapSub) }, func() {
-					of := []string{}
-					for _, n := range ui.Untrack(at).Caps {
-						of = append(of, strconv.Itoa(n))
-					}
-					m.pick(t.Cap, of, 100, func() string { return strconv.Itoa(at().Cap) }, func(x string) string { return x }, func(x string) {
-						m.Do(desk.Action{Do: desk.FrontCap, Text: x})
-					})
 				})
 			})
+			ui.Text(func() string { return dotted(t.Used(at().Used, at().Cap), t.CapSub) }).Style(small, s.Padding(0, 4), s.NoShrink(true))
 		})
 	})
 }

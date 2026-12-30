@@ -3,7 +3,7 @@
 import { asking, type Asker } from "../confined.ts";
 import type { Channel } from "../front/channel.ts";
 import { ChannelError } from "../front/channel.ts";
-import { BACK_MS, CAPS, FrontDesk, type Item, type State } from "../front/desk.ts";
+import { BACK_MS, CAP, FrontDesk, type Item, type State } from "../front/desk.ts";
 import { caseRound, hub, issueUrl, note, problemOf, publish, webOf, type Hub } from "../front/cases.ts";
 import { frontDrafts } from "../front/draft.ts";
 import { fileTrouble, Library } from "../front/library.ts";
@@ -37,7 +37,7 @@ const WAITS = "front-waits", DAY = "front-day", STOPPED = "front-stopped", MISSE
 const turn = (d: FrontDesk, s: State) => s.items.filter((i) => i.state === "unsure" || (i.state === "open" && !i.run && i.why !== "quiet" && (i.draft !== undefined || i.tried !== undefined || d.held(s, i) !== undefined)));
 /** One notice for all that waits, and another at most every half hour: strangers must not be able to fill the screen. */
 export async function frontTells(main: Desk, d: FrontDesk): Promise<void> {
-  const s = d.state(), w = frontTexts[localeOf(main.get("locale"))], open = { page: "front" as const }, now = d.now(), quiet = s.paused || everythingPaused(d.env);
+  const s = d.state(), w = frontTexts[localeOf(main.get("locale"))], open = { page: "front" as const }, now = d.now(), quiet = everythingPaused(d.env);
   const waits = quiet ? [] : turn(d, s), newest = waits.reduce<Item | undefined>((a, b) => (a && a.at >= b.at ? a : b), undefined);
   if (!newest) clear(main, WAITS);
   else {
@@ -49,7 +49,7 @@ export async function frontTells(main: Desk, d: FrontDesk): Promise<void> {
       d.change((x) => { x.told = { at: now, item: key }; });
     }
   }
-  if (!quiet && s.items.some((i) => i.state === "open" && i.tried === undefined && d.held(s, i) === "day")) await tell(main, w.day(s.cap) + "\n" + w.dayBody, { id: DAY, tier: "fault", title: w.day(s.cap), body: w.dayBody, open });
+  if (!quiet && s.items.some((i) => i.state === "open" && i.tried === undefined && d.held(s, i) === "day")) await tell(main, w.day(CAP) + "\n" + w.dayBody, { id: DAY, tier: "fault", title: w.day(CAP), body: w.dayBody, open });
   else clear(main, DAY);
   const t = s.trouble, why = t && t.why !== "no" && t.why !== "unsure" && (t.why === "key" || t.failures >= TELL_AFTER) ? w.trouble[t.why] : undefined;
   if (why && s.groups.some((g) => g.on)) await tell(main, w.stopped + "\n" + why, { id: STOPPED, tier: "fault", title: w.stopped, body: why, open }); else clear(main, STOPPED);
@@ -104,13 +104,13 @@ const iso = (at?: number) => (at ? new Date(at).toISOString() : undefined);
 export function frontView(d: FrontDesk) {
   const bot = readBot(d.env), s = d.state(), now = d.now(), today = new Date(now).toDateString();
   return {
-    connected: bot !== null, bot: bot ? "@" + bot.username : "", paused: s.paused === true, looked: iso(s.looked), trouble: bot ? s.trouble?.why ?? "" : "", missed: s.missed !== undefined,
-    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: s.cap, caps: [...CAPS], level: s.level, files: s.files.map((path) => ({ path, gone: fileTrouble(path) !== undefined })), repo: s.repo ?? "", direct: s.direct === true, fixer: s.fixer ?? "", signedIn: s.gh?.ok === true,
+    connected: bot !== null, bot: bot ? "@" + bot.username : "", looked: iso(s.looked), trouble: bot ? s.trouble?.why ?? "" : "", missed: s.missed !== undefined,
+    used: s.drafts.filter((x) => new Date(x.at).toDateString() === today).length, cap: CAP, level: s.level, files: s.files.map((path) => ({ path, gone: fileTrouble(path) !== undefined })), repo: s.repo ?? "", direct: s.direct === true, fixer: s.fixer ?? "", signedIn: s.gh?.ok === true,
     cases: [...s.cases].sort((a, b) => Number(a.state !== "draft") - Number(b.state !== "draft") || b.at - a.at).slice(0, 100).map((c) => ({ id: c.id, from: c.name, at: iso(c.at), state: c.state, title: c.title, text: c.text, number: c.number ?? c.same?.number ?? 0, same: c.same?.title ?? "", looked: c.looked === true, failed: c.failed === true, auto: c.auto === true, asked: c.asked === true, tag: c.tag ?? "", url: issueUrl(c), web: webOf(c) })),
     groups: s.groups.filter((g) => !g.gone).sort((a, b) => Number(b.on ?? false) - Number(a.on ?? false) || b.seen - a.seen).map((g) => ({ id: g.id, name: g.name, on: g.on === true, all: g.all === true })),
     items: [...s.items].sort((a, b) => Number(a.state === "sent" || a.state === "back") - Number(b.state === "sent" || b.state === "back") || (a.state === "sent" || a.state === "back" ? b.at - a.at : a.at - b.at)).slice(0, 100).map((i) => ({
       id: i.id, group: s.groups.find((g) => g.id === i.group)?.name ?? "", from: i.name, at: iso(i.at), more: i.more === true, state: i.state,
-      drafting: i.state === "open" && (i.run !== undefined || (i.tried === undefined && !d.held(s, i) && !s.paused)), draft: i.draft ?? "", marked: i.draft === undefined ? "" : d.marked(i, i.draft),
+      drafting: i.state === "open" && (i.run !== undefined || (i.tried === undefined && !d.held(s, i))), draft: i.draft ?? "", marked: i.draft === undefined ? "" : d.marked(i, i.draft),
       basis: (i.from ?? []).map((x) => x.title), auto: i.auto === true, fix: i.fix === true,
       why: i.why ?? (i.state === "open" && i.tried === undefined && !i.run ? d.held(s, i) ?? "" : ""), said: i.said?.text ?? "", saidAt: i.state === "sent" ? iso(i.said?.at) : undefined, back: i.state === "sent" && now - (i.said?.at ?? 0) < BACK_MS,
       lines: i.lines.map((l) => ({ id: l.id, text: l.text, kind: l.kind ?? "", at: iso(l.at) })),
@@ -126,11 +126,8 @@ export function frontPage(d = new FrontDesk(), channel: () => Channel | null = (
       const to = channel(), did = (ok: boolean) => (ok ? undefined : "gone" as const);
       if (!to) return "gone";
       switch (verb) {
-        case "fd-pause": d.pause(true); return undefined;
-        case "fd-resume": d.pause(false); return undefined;
         case "fd-cover": return did(d.cover(id, true));
         case "fd-uncover": return did(d.cover(id, false));
-        case "fd-cap": return did(d.cap(Number(text)));
         case "fd-level": return did(d.level(text));
         case "fd-file": return d.file(text, true) ? undefined : "failed";
         case "fd-unfile": return did(d.file(text, false));

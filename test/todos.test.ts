@@ -21,7 +21,7 @@ const mail = (address: string, subject: string, more: any = {}) => { const n = +
 const sent = (to: string, answers = "", at = now) => { const n = ++uid; mails.push({ account_id: "work", folder: "Sent Messages", uid: n, message_id: "<s" + n + "@example.com>", address: "me@example.com", to, subject: "Re", date: when(at), in_reply_to: answers }); save(); };
 const item = (n: number, more: object = {}) => ({ n, kind: "do", what: "do thing " + n, dueWords: null, wants: [], sure: true, ...more });
 const run = () => cliRunner(join(dir, "mail-use"), env, 20_000, refuseMail);
-const deps = (more: Partial<Deps> = {}): Deps => ({ env, now: () => now, mail: run, people: () => new Set(["ann@friends.example"]), busy: () => false, written,
+const deps = (more: Partial<Deps> = {}): Deps => ({ env, now: () => now, mail: run, people: () => new Set(["ann@friends.example"]), written,
   ask: async (prompt) => { const l = prompt.split("The mails:\n")[1]!.split("\n").map((x) => JSON.parse(x)); asked.push(l); const r = reply(l); return "ok" in r ? r as Answer : { ok: true, text: JSON.stringify({ items: [], done: [], ...r }) }; }, ...more });
 const round = async (more: Partial<Deps> = {}) => { now += 31 * MIN; await todoRound(deps(more), new AbortController().signal); };
 const all = () => look(env, now).todos;
@@ -227,23 +227,14 @@ test("a failed look is not counted as read, and waits one, two and four hours", 
   await round();
   expect(asked).toHaveLength(1);
   const s = (): Todos => look(env, now);
-  expect([ready(s(), now + 59 * MIN, false), ready(s(), now + HOUR, false)]).toEqual([false, true]);
+  expect([ready(s(), now + 59 * MIN), ready(s(), now + HOUR)]).toEqual([false, true]);
   now += HOUR; await round();
   expect(asked).toHaveLength(2);
-  expect([ready(s(), now + HOUR, false), ready(s(), now + 2 * HOUR, false)]).toEqual([false, true]);
+  expect([ready(s(), now + HOUR), ready(s(), now + 2 * HOUR)]).toEqual([false, true]);
   reply = (l) => ({ items: l.map((x) => item(x.n)) });
   now += 2 * HOUR; await round();
   expect(states()).toEqual([["do thing 1", "open"]]);
   expect(s().failed).toBeUndefined();
-});
-
-test("a busy computer puts a look off, four hours at most", async () => {
-  mail("ann@friends.example", "Venue");
-  await round({ busy: () => true });
-  expect(asked).toEqual([]);
-  now += 4 * HOUR;
-  await round({ busy: () => true });
-  expect(asked).toHaveLength(1);
 });
 
 test("twelve questions a day, the newest mails first, and the rest the next day", async () => {

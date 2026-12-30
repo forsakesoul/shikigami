@@ -405,7 +405,8 @@ export async function pollMenu(desk: Desk) {
         return home(c.expired);
     }
     if (m.epoch !== desk.plan().epoch) return home(c.expired);
-    desk.applySelection(
+    if (target && pick.action === "stop") desk.shut(target);
+    else desk.applySelection(
       desk.plan(),
       pick.action,
       target ? { ...target, since: Date.now() } : undefined,

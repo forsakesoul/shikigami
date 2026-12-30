@@ -19,8 +19,8 @@ export const privacyZh: Policy = {
       "代码是公开的：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">服务器和字段名单</a>。",
     ]],
     ["iPhone App", [
-      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报，这些内容不存在手机上，断开就没有了。",
-      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报。密钥放在 iOS 的钥匙串里，不会同步到别的设备。日报是加密的，解除配对时删掉。",
+      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报和「等你回」的列表，这些内容不存在手机上，断开就没有了。",
+      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报和「等你回」的列表。密钥放在 iOS 的钥匙串里，不会同步到别的设备。日报和列表是加密的，解除配对时删掉。",
       "相机只用来扫配对二维码，画面不保存，也不发出去。点「粘贴链接」时才读剪贴板。",
       "「先看看演示」里全是编的数据，不连接任何东西。",
     ]],
@@ -36,14 +36,14 @@ export const privacyZh: Policy = {
     ["Slack", [
       "连接 Slack 用的是你在自己工作区里创建的应用，只给你自己用。它能读你的私聊、看成员名单，并以你的名义发消息。只有你选了接频道，它才能读你所在的频道。",
       "token 存在你自己的 Mac 上，只有你的用户账号能读。式神直接连接 Slack，中间没有我们的服务器。",
-      "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
+      "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。没接管的私聊，只在你点「帮我写」时才这样交出去。式神不拿这些消息训练模型。",
       "运行 <code>shikigami slack disconnect</code> 会删掉 token 并请 Slack 作废。应用本身在 <a href=\"https://api.slack.com/apps\">Slack 的应用页面</a>删除。",
     ]],
     ["Telegram 和 WhatsApp", [
       "都用你自己的账号登录，凭据和消息只存在你自己的电脑上，只有你的用户账号能读，中间没有我们的服务器。",
       "Telegram：登录凭据在 <code>~/.config/shikigami/telegram.json</code>，拿到它就能读写你的整个账号。两步验证密码只交给 Telegram，不存。群里只向 Telegram 要提到你、回复你的消息和你自己发的消息。",
       "WhatsApp：式神是你账号下的一台已关联设备。登录凭据和这台设备收到的消息都在 <code>~/.shikigami/oncall/whatsapp/store</code>，没有接管的聊天也在里面，因为 WhatsApp 会发给每台关联的设备。",
-      "你接管的聊天，拟回复时会交给上面说的 Codex 或 Claude Code。Telegram 的条款要求先得到相关的人同意。",
+      "你接管的聊天，还有你点了「帮我写」的聊天，拟回复时会交给上面说的 Codex 或 Claude Code。Telegram 的条款要求先得到相关的人同意。",
       "断开：在 App 的「设置 &gt; 聊天软件」里断开，或者运行 <code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code>。Telegram 会删掉登录凭据并退出登录，WhatsApp 会取消关联，并删掉上面那个文件夹。连不上对方服务器时，电脑上的照样删，再到手机的设备列表里移除一次。值班自己的记录和草稿还在 <code>~/.shikigami</code>，删掉那个文件夹才没有。",
     ]],
     ["这个网站", [
@@ -82,8 +82,8 @@ export const privacyEn: Policy = {
       "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
     ]],
     ["The iPhone app", [
-      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, none of that is stored on the phone, and it is gone once you disconnect.",
-      "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, and the 14 daily reports you looked at last. The key is in the iOS keychain and is not synced to other devices. The reports are encrypted, and deleted when you unpair.",
+      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports and the list of who waits, none of that is stored on the phone, and it is gone once you disconnect.",
+      "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, and the last list of who waits for your answer. The key is in the iOS keychain and is not synced to other devices. The reports and the list are encrypted, and deleted when you unpair.",
       "The camera is used only to scan the pairing code. Its picture is neither saved nor sent. The clipboard is read only when you tap “Paste link”.",
       "Everything in “Try it with made-up data” is invented, and it connects to nothing.",
     ]],
@@ -99,14 +99,14 @@ export const privacyEn: Policy = {
     ["Slack", [
       "Slack is connected with an app that you create in your own workspace, for yourself alone. It can read your direct chats, see the list of members, and write messages as you. It can read the channels you are in only if you choose to have channels answered.",
       "The tokens are kept on your own Mac, where only your user account can read them. Shikigami talks to Slack directly, with no server of ours in between.",
-      "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
+      "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. A direct chat that you did not hand over goes there only when you press Draft a reply. Shikigami trains no model with them.",
       "<code>shikigami slack disconnect</code> deletes the tokens and asks Slack to end them. The app itself is deleted on <a href=\"https://api.slack.com/apps\">Slack's page for apps</a>.",
     ]],
     ["Telegram and WhatsApp", [
       "Both are signed in with your own account. The sign-in and the messages are kept only on your own computer, where only your user account can read them, with no server of ours in between.",
       "Telegram: the sign-in is in <code>~/.config/shikigami/telegram.json</code>. Whoever has that file can read and write your whole account. The password for two-step verification goes to Telegram only and is not kept. In groups, Shikigami asks Telegram only for messages that mention you or answer you, and for your own.",
       "WhatsApp: Shikigami is one of your linked devices. The sign-in and the messages that this device receives are in <code>~/.shikigami/oncall/whatsapp/store</code>. That includes chats you did not hand over, because WhatsApp sends them to every linked device.",
-      "Chats that you hand over go to the Codex or Claude Code named above when a reply is drafted. Telegram's terms ask for the consent of the people concerned.",
+      "Chats that you hand over, and those in which you press Draft a reply, go to the Codex or Claude Code named above when a reply is drafted. Telegram's terms ask for the consent of the people concerned.",
       "Disconnecting: under Settings &gt; Chat apps in the app, or with <code>shikigami telegram disconnect</code> and <code>shikigami whatsapp disconnect</code>. For Telegram this deletes the sign-in and signs out. For WhatsApp it unlinks the device and deletes the folder named above. If their servers cannot be reached, what is on the computer is deleted all the same, and you remove the device once more on your phone. On-call's own records and drafts stay in <code>~/.shikigami</code> until you delete that folder.",
     ]],
     ["This website", [
@@ -145,8 +145,8 @@ export const privacyJa: Policy = {
       "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
     ]],
     ["iPhone アプリ", [
-      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報を除いて iPhone には保存せず、接続が切れると消えます。",
-      "iPhone に残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件だけです。鍵は iOS のキーチェーンにあり、ほかのデバイスには同期しません。日報は暗号化し、ペアリングを解除すると削除します。",
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報と「返信待ち」の一覧を除いて iPhone には保存せず、接続が切れると消えます。",
+      "iPhone に残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧だけです。鍵は iOS のキーチェーンにあり、ほかのデバイスには同期しません。日報と一覧は暗号化し、ペアリングを解除すると削除します。",
       "カメラはペアリングのコードを読み取るときだけ使います。映像は保存も送信もしません。クリップボードは「リンクを貼り付け」を押したときだけ読みます。",
       "デモに出てくるのは架空のデータで、どこにも接続しません。",
     ]],
@@ -162,14 +162,14 @@ export const privacyJa: Policy = {
     ["Slack", [
       "Slack には、自分のワークスペースに自分専用で作ったアプリで接続します。ダイレクトメッセージを読み、メンバーの一覧を見て、あなたの名前で送信できます。参加中のチャンネルを読めるのは、チャンネルの対応を選んだときだけです。",
       "トークンは自分の Mac に保存し、自分のユーザーだけが読めます。式神は Slack に直接つながり、間に当方のサーバーはありません。",
-      "任せたダイレクトメッセージと、チャンネルであなた宛てのスレッドはこの Mac に保存し、返信の下書きのときに上記の Codex または Claude Code に渡します。式神がこれらでモデルを学習させることはありません。",
+      "任せたダイレクトメッセージと、チャンネルであなた宛てのスレッドはこの Mac に保存し、返信の下書きのときに上記の Codex または Claude Code に渡します。任せていないダイレクトメッセージは、「下書きを頼む」を押したときだけ渡します。式神がこれらでモデルを学習させることはありません。",
       "<code>shikigami slack disconnect</code> でトークンを削除し、Slack に無効化を依頼します。アプリ自体は <a href=\"https://api.slack.com/apps\">Slack のアプリのページ</a>で削除します。",
     ]],
     ["Telegram と WhatsApp", [
       "どちらも自分のアカウントでログインします。ログイン情報とメッセージは自分のコンピューターだけに保存し、自分のユーザーだけが読めます。間に当方のサーバーはありません。",
       "Telegram：ログイン情報は <code>~/.config/shikigami/telegram.json</code> にあります。このファイルがあればアカウント全体を読み書きできます。2 段階認証のパスワードは Telegram にだけ渡し、保存しません。グループでは、あなた宛てのメッセージ、あなたへの返信、あなた自身のメッセージだけを Telegram に求めます。",
       "WhatsApp：式神はリンク済みデバイスの 1 台になります。ログイン情報と、このデバイスが受け取ったメッセージは <code>~/.shikigami/oncall/whatsapp/store</code> にあります。WhatsApp はリンク済みのすべてのデバイスに送るため、任せていないチャットも含みます。",
-      "任せたチャットは、返信の下書きのときに上記の Codex または Claude Code に渡します。Telegram の規約は、関係する人の同意を求めています。",
+      "任せたチャットと、「下書きを頼む」を押したチャットは、返信の下書きのときに上記の Codex または Claude Code に渡します。Telegram の規約は、関係する人の同意を求めています。",
       "接続の解除：アプリの「設定 &gt; チャットアプリ」か、<code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code> で行います。Telegram はログイン情報を削除してログアウトします。WhatsApp はリンクを解除し、上記のフォルダを削除します。相手のサーバーにつながらないときもコンピューター側は削除するので、スマホのデバイス一覧からも外してください。当番自身の記録と下書きは <code>~/.shikigami</code> に残り、このフォルダを削除すると消えます。",
     ]],
     ["このサイト", [
@@ -208,8 +208,8 @@ export const privacyEs: Policy = {
       "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
     ]],
     ["La app para iPhone", [
-      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
-      "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido y los 14 últimos informes diarios que viste. La clave está en el llavero de iOS y no se sincroniza con otros dispositivos. Los informes están cifrados y se borran al desvincular.",
+      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios y la lista de quién espera, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste y la última lista de quién espera tu respuesta. La clave está en el llavero de iOS y no se sincroniza con otros dispositivos. Los informes y la lista están cifrados y se borran al desvincular.",
       "La cámara se usa solo para escanear el código de vinculación. La imagen no se guarda ni se envía. El portapapeles se lee solo cuando tocas el botón de pegar el enlace.",
       "En la demostración todos los datos son inventados, y no se conecta a nada.",
     ]],
@@ -225,14 +225,14 @@ export const privacyEs: Policy = {
     ["Slack", [
       "Slack se conecta con una app que creas en tu propio espacio de trabajo, solo para ti. Puede leer tus chats directos, ver la lista de miembros y escribir en tu nombre. Solo puede leer los canales en los que estás si eliges que se atiendan canales.",
       "Los tokens se guardan en tu propio Mac, donde solo tu usuario puede leerlos. Shikigami habla con Slack directamente, sin ningún servidor nuestro en medio.",
-      "Los chats directos que entregas y los hilos de canales que te mencionan se guardan en este Mac y van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Shikigami no entrena ningún modelo con ellos.",
+      "Los chats directos que entregas y los hilos de canales que te mencionan se guardan en este Mac y van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Un chat directo que no entregaste solo va allí cuando pulsas Redactar. Shikigami no entrena ningún modelo con ellos.",
       "<code>shikigami slack disconnect</code> borra los tokens y pide a Slack que los anule. La app en sí se borra en la <a href=\"https://api.slack.com/apps\">página de apps de Slack</a>.",
     ]],
     ["Telegram y WhatsApp", [
       "Los dos usan tu propia cuenta. El acceso y los mensajes se guardan solo en tu propio ordenador, donde solo tu usuario puede leerlos, sin ningún servidor nuestro en medio.",
       "Telegram: el acceso está en <code>~/.config/shikigami/telegram.json</code>. Quien tenga ese archivo puede leer y escribir en toda tu cuenta. La contraseña de la verificación en dos pasos va solo a Telegram y no se guarda. En los grupos, Shikigami pide a Telegram solo los mensajes que te mencionan o te responden, y los tuyos.",
       "WhatsApp: Shikigami es uno de tus dispositivos vinculados. El acceso y los mensajes que recibe ese dispositivo están en <code>~/.shikigami/oncall/whatsapp/store</code>. Eso incluye chats que no entregaste, porque WhatsApp los envía a todos los dispositivos vinculados.",
-      "Los chats que entregas van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Las condiciones de Telegram piden el consentimiento de las personas afectadas.",
+      "Los chats que entregas, y aquellos en los que pulsas Redactar, van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Las condiciones de Telegram piden el consentimiento de las personas afectadas.",
       "Desconectar: en Ajustes &gt; Apps de chat, o con <code>shikigami telegram disconnect</code> y <code>shikigami whatsapp disconnect</code>. En Telegram se borra el acceso y se cierra la sesión. En WhatsApp se desvincula el dispositivo y se borra la carpeta citada. Si no se puede llegar a sus servidores, lo del ordenador se borra igualmente, y quitas el dispositivo también en el teléfono. Los registros y borradores propios de la guardia quedan en <code>~/.shikigami</code> hasta que borres esa carpeta.",
     ]],
     ["Esta web", [
@@ -272,8 +272,8 @@ export const privacyKo: Policy = {
       "코드는 공개되어 있습니다: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">서버와 보낼 수 있는 항목의 목록</a>.",
     ]],
     ["iPhone 앱", [
-      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
-      "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개만 보관합니다. 키는 iOS 키체인에 있고 다른 기기와 동기화되지 않습니다. 보고서는 암호화되며 페어링을 해제하면 지워집니다.",
+      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서와 답장 대기 목록을 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록만 보관합니다. 키는 iOS 키체인에 있고 다른 기기와 동기화되지 않습니다. 보고서와 목록은 암호화되며 페어링을 해제하면 지워집니다.",
       "카메라는 페어링 코드를 찍을 때만 씁니다. 화면은 저장하지도 보내지도 않습니다. 클립보드는 링크 붙여 넣기를 누를 때만 읽습니다.",
       "지어낸 데이터로 둘러보는 화면은 모두 가짜이며 어디에도 연결하지 않습니다.",
     ]],
@@ -289,14 +289,14 @@ export const privacyKo: Policy = {
     ["Slack", [
       "Slack은 내 워크스페이스에 나만 쓰는 앱을 직접 만들어 연결합니다. 이 앱은 내 개인 대화를 읽고, 멤버 목록을 보고, 내 이름으로 메시지를 쓸 수 있습니다. 채널에도 답하도록 고른 경우에만 내가 속한 채널을 읽을 수 있습니다.",
       "토큰은 내 Mac에 보관하며 내 사용자 계정만 읽을 수 있습니다. 시키가미는 Slack에 직접 연결하고, 중간에 저희 서버는 없습니다.",
-      "맡긴 개인 대화와 채널에서 나를 멘션한 스레드는 이 Mac에 보관하며, 답장 초안을 쓸 때 위에서 말한 Codex나 Claude Code로 넘어갑니다. 시키가미는 이 메시지로 모델을 학습시키지 않습니다.",
+      "맡긴 개인 대화와 채널에서 나를 멘션한 스레드는 이 Mac에 보관하며, 답장 초안을 쓸 때 위에서 말한 Codex나 Claude Code로 넘어갑니다. 맡기지 않은 개인 대화는 앱에서 초안을 부탁할 때만 넘어갑니다. 시키가미는 이 메시지로 모델을 학습시키지 않습니다.",
       "<code>shikigami slack disconnect</code>는 토큰을 지우고 Slack에 폐기를 요청합니다. 앱 자체는 <a href=\"https://api.slack.com/apps\">Slack의 앱 페이지</a>에서 삭제합니다.",
     ]],
     ["Telegram과 WhatsApp", [
       "둘 다 내 계정으로 로그인합니다. 로그인 정보와 메시지는 내 컴퓨터에만 보관하고 내 사용자 계정만 읽을 수 있습니다. 중간에 저희 서버는 없습니다.",
       "Telegram: 로그인 정보는 <code>~/.config/shikigami/telegram.json</code>에 있습니다. 이 파일을 가진 사람은 계정 전체를 읽고 쓸 수 있습니다. 2단계 인증 비밀번호는 Telegram에만 보내고 보관하지 않습니다. 그룹에서는 나를 멘션하거나 내게 답한 메시지와 내가 쓴 메시지만 Telegram에 요청합니다.",
       "WhatsApp: 시키가미는 연결된 기기 중 하나가 됩니다. 로그인 정보와 이 기기가 받은 메시지는 <code>~/.shikigami/oncall/whatsapp/store</code>에 있습니다. WhatsApp은 연결된 모든 기기에 메시지를 보내므로 맡기지 않은 대화도 들어 있습니다.",
-      "맡긴 대화는 답장 초안을 쓸 때 위에서 말한 Codex나 Claude Code로 넘어갑니다. Telegram 약관은 관련된 사람들의 동의를 요구합니다.",
+      "맡긴 대화와 앱에서 초안을 부탁한 대화는 답장 초안을 쓸 때 위에서 말한 Codex나 Claude Code로 넘어갑니다. Telegram 약관은 관련된 사람들의 동의를 요구합니다.",
       "연결 해제: 앱의 Settings &gt; Chat apps, 또는 <code>shikigami telegram disconnect</code>와 <code>shikigami whatsapp disconnect</code>. Telegram은 로그인 정보를 지우고 로그아웃합니다. WhatsApp은 기기 연결을 해제하고 위의 폴더를 지웁니다. 서버에 연결할 수 없어도 컴퓨터에 있는 것은 지우므로, 휴대폰의 기기 목록에서도 없애 주세요. 당번 자체의 기록과 초안은 <code>~/.shikigami</code>에 남으며, 그 폴더를 지우면 사라집니다.",
     ]],
     ["이 웹사이트", [

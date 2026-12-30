@@ -1,13 +1,11 @@
 // What the front desk passes on: a problem that somebody in the group had, as an issue in the user's public repository. The
 // AI writes a title and what happens; the rest is put together here. Names, the group and what people wrote word for word
 // stay out. By default the user presses the button for each one.
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
 import type { Asker } from "../confined.ts";
 import type { Locale } from "../i18n.ts";
 import { tongue } from "../mark.ts";
 import { cliRunner } from "../platforms/run.ts";
+import { programPath } from "../program-path.ts";
 import type { CliRun } from "../platforms/types.ts";
 import { delicate } from "./delicate.ts";
 import type { Case, FrontDesk, Item, State } from "./desk.ts";
@@ -84,12 +82,7 @@ export const webOf = (c: Case): string => "https://github.com/" + c.repo + (c.sa
 
 /** GitHub's own program, signed in by the user. Its login is not read here. */
 export interface Hub { ready(): Promise<boolean>; open(repo: string, title: string, text: string): Promise<{ number: number } | "no" | "unsure">; add(repo: string, number: number, text: string): Promise<{ number: number } | "no" | "unsure"> }
-export function ghPath(env: NodeJS.ProcessEnv): string | null {
-  const exe = process.platform === "win32" ? "gh.exe" : "gh";
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) if (dir !== "" && existsSync(join(dir, exe))) return join(dir, exe);
-  return null;
-}
-export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { const bin = ghPath(env); return bin === null ? null : cliRunner(bin, { ...env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }, 60_000); }): Hub {
+export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { const bin = programPath(env, process.platform === "win32" ? "gh.exe" : "gh"); return bin === null ? null : cliRunner(bin, { ...env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }, 60_000); }): Hub {
   const write = async (args: string[], number?: number) => {
     const gh = run();
     if (!gh) return "no" as const;
@@ -108,7 +101,7 @@ export function hub(env: NodeJS.ProcessEnv, run: () => CliRun | null = () => { c
 /** Whether this one may be opened without a click. */
 export function opensItself(d: FrontDesk, s: State, c: Case): boolean {
   const today = s.cases.filter((x) => x.auto && d.now() - (x.opened ?? 0) < DAY);
-  return s.direct === true && !s.paused && !d.halted() && c.state === "draft" && c.looked === true && s.repo === c.repo && s.groups.some((g) => g.id === c.group && g.on) && !delicate(c.title + "\n" + c.text) && today.length < A_DAY && today.filter((x) => x.who === c.who).length < EACH;
+  return s.direct === true && !d.halted() && c.state === "draft" && c.looked === true && s.repo === c.repo && s.groups.some((g) => g.id === c.group && g.on) && !delicate(c.title + "\n" + c.text) && today.length < A_DAY && today.filter((x) => x.who === c.who).length < EACH;
 }
 /** Opens the issue, or adds to the one that is there. The first line of what the user wrote is the title. */
 export async function publish(d: FrontDesk, h: Hub, id: string, words?: string): Promise<"gone" | "failed" | undefined> {
@@ -132,7 +125,7 @@ export const issueUrl = (c: Case): string => (c.number ? "https://github.com/" +
 export async function caseRound(d: FrontDesk, h: Hub, library: Library, tellSession: (session: string, text: string) => Promise<boolean>, signal: AbortSignal, ready: (id: string) => Promise<void>): Promise<void> {
   const now = d.now(), s = d.state();
   if (s.cases.some((c) => c.state === "draft") && now - (s.gh?.at ?? 0) > GH_MS) { const ok = await h.ready().catch(() => false); d.change((x) => { x.gh = { at: now, ok }; }); }
-  if (s.paused || d.halted()) return;
+  if (d.halted()) return;
   if (d.state().gh?.ok) for (const c of s.cases) if (opensItself(d, d.state(), c)) await publish(d, h, c.id);
   for (const c of d.state().cases) {
     if (c.state !== "open" || c.asked || (c.tries ?? 0) >= 3 || !s.fixer) continue;

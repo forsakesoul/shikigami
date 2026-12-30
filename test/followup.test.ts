@@ -469,3 +469,14 @@ test("the note that nobody answered says until when they are busy", async () => 
   await run(t(24, 13, 15));
   expect(mentioned().join()).toContain("Their calendar is taken 13:00–14:30");
 });
+
+test("in a chat that the user switched off nothing is asked at the time, and a session cannot note anything new", async () => {
+  add(); add("tomorrow 3pm");
+  await round(t(24, 9)); // the first one is asked and waits for an answer
+  expect(sent).toHaveLength(1);
+  desk.shut(lin);
+  await round(t(24, 15));
+  expect(sent).toHaveLength(1);
+  expect([get("1"), get("2")].map((f) => [f.state, f.result])).toEqual([["done", "shut"], ["done", "shut"]]);
+  await expect(followup(desk, ["add", "Lin", "tomorrow 9am", "is it done"], () => true, (x) => x ?? S, NOON)).rejects.toThrow("switched off “Lin”");
+});

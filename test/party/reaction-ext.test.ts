@@ -11,11 +11,11 @@ autoCleanupTempDirs();
 
 const CHAT = "oc_group0001";
 const LEO = "ou_leo000001";
-const KARL = "ou_karl00001";
+const OWEN = "ou_owen00001";
 const ZWSP = "\u200b";
 
 test("only the user's own yes or no answers an ask", () => {
-  expect(verdict([{ emoji: "OK", by: LEO }, { emoji: "ThumbsDown", by: KARL }], LEO)).toBe("yes");
+  expect(verdict([{ emoji: "OK", by: LEO }, { emoji: "ThumbsDown", by: OWEN }], LEO)).toBe("yes");
   expect(verdict([{ emoji: "OK", by: LEO }, { emoji: "ThumbsDown", by: LEO }], LEO)).toBeNull();
   expect(verdict([{ emoji: "Get", by: LEO }], LEO)).toBeNull();
 });
@@ -26,7 +26,7 @@ test("a message handed to its session gets no reaction, also with a setting from
   updateState(env, (s) => { Object.assign(s, { reaction: "Get" }); });
   const calls: string[] = [];
   const msg = { message_id: "om_m0000001", chat_id: CHAT, content: "@leo look", message_position: "1",
-    sender: { id: KARL, name: "karl", sender_type: "user" }, mentions: [{ id: LEO, key: "@_user_1", name: "leo" }] } as unknown as LarkMessage;
+    sender: { id: OWEN, name: "owen", sender_type: "user" }, mentions: [{ id: LEO, key: "@_user_1", name: "leo" }] } as unknown as LarkMessage;
   const run: LarkRun = async (args) => {
     calls.push(args.join(" "));
     if (args[1] === "+chat-messages-list") return { code: 0, stdout: JSON.stringify({ ok: true, data: { messages: [msg] } }), stderr: "" };
@@ -45,11 +45,11 @@ test("a message handed to its session gets no reaction, also with a setting from
 
 // #139: an external group goes through lark-use, which does not read <at> tags and has no reply target.
 test("withMentions also gives the plain @name text; agent-written tags stay inert there too", () => {
-  const users = [{ id: KARL, name: "Luis" }];
-  const r = withMentions("@Luis 是这么设计的 @" + KARL + ' <at user_id="ou_x">x</at>', users);
+  const users = [{ id: OWEN, name: "Luis" }];
+  const r = withMentions("@Luis 是这么设计的 @" + OWEN + ' <at user_id="ou_x">x</at>', users);
   expect(r.ok).toBe(true);
   if (!r.ok) return;
-  expect(r.text).toContain('<at user_id="' + KARL + '">Luis</at> 是这么设计的');
+  expect(r.text).toContain('<at user_id="' + OWEN + '">Luis</at> 是这么设计的');
   expect(r.plain).toBe('@Luis 是这么设计的 @Luis <' + ZWSP + 'at user_id="ou_x">x</' + ZWSP + 'at>');
   expect(r.plain).not.toContain("<at");
 });
@@ -58,7 +58,7 @@ function fakeLark(extVersion = "0.1.1", extReply = '{"ok":true,"data":{"message_
   const dir = tempDir("ocs-ext-");
   const log = join(dir, "calls.log");
   const extLog = join(dir, "ext.log");
-  const members = JSON.stringify({ ok: true, data: { items: [{ member_id: LEO, name: "leo" }, { member_id: KARL, name: "Luis" }] } });
+  const members = JSON.stringify({ ok: true, data: { items: [{ member_id: LEO, name: "leo" }, { member_id: OWEN, name: "Luis" }] } });
   const refused = JSON.stringify({ ok: false, error: { type: "api_error", message: "external chat", code: 230027 } });
   const cli = join(dir, "lark-cli");
   writeFileSync(cli, [
@@ -136,7 +136,7 @@ test("lark-use 0.2.0: <at> tags and --reply-to go through, the output reports wh
   const flags = new Map<string, string | true>([["reply-to", "om_parent0001"]]);
   const { out } = await capture(() => partyCommand(["send", CHAT, "@Luis", "收到"], { positional: [], flags }, "en", env, core));
   const args = readFileSync(extLog, "utf8").split("\n").filter((a) => a !== "");
-  expect(args).toEqual(["send-chat", "--chat", CHAT, "--text", '<at user_id="' + KARL + '">Luis</at> 收到', "--reply-to", "om_parent0001", "--as", "user"]);
+  expect(args).toEqual(["send-chat", "--chat", CHAT, "--text", '<at user_id="' + OWEN + '">Luis</at> 收到', "--reply-to", "om_parent0001", "--as", "user"]);
   expect(out).toContain("sent 7400000000000000002 through lark-use");
   expect(out).toContain("mentioned: Luis");
   expect(out).not.toContain("plain text");

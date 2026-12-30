@@ -12,7 +12,7 @@ import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_me", KARL = "ou_karl", LIN = "ou_lin", HOUR = 3_600_000, T0 = Date.parse("2026-12-20T10:00:00Z");
+const ME = "ou_me", OWEN = "ou_owen", LIN = "ou_lin", HOUR = 3_600_000, T0 = Date.parse("2026-12-20T10:00:00Z");
 const before = process.env.OCS_HOME;
 let desk: Desk, home: string, chat: LarkMessage[], prompts: string[], reply: object | string, state: string, agents: Set<string>, reads: number[];
 const say = (n: number, from: string, content: string, over = {}) => chat.unshift({ message_id: "om_" + n, chat_id: "oc_a", msg_type: "text", content, time: T0 + n * 60_000, create_time: String(T0 + n * 60_000), sender: { id: from, name: from.slice(3), sender_type: "user" }, ...over } as unknown as LarkMessage);
@@ -28,7 +28,7 @@ beforeEach(() => {
   reply = { facts: [{ who: "p2", kind: "role", text: "负责登录服务", proof: [1, 2] }] };
   const api = new OncallApi(ME);
   api.identity = () => ME;
-  api.resolve = async (_s, name) => ({ scope: "person", name, chat: "oc_k", peer: KARL, since: 0 });
+  api.resolve = async (_s, name) => ({ scope: "person", name, chat: "oc_k", peer: OWEN, since: 0 });
   desk = new Desk(api, join(home, "oncall"));
   desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
   desk.set("locale", "zh");
@@ -36,7 +36,7 @@ beforeEach(() => {
     if (a[0] === "spawn") { prompts.push(a.at(-1)!); return { id: a[a.indexOf("--run-id") + 1] }; }
     return { id: a[1], state, code: 0, residual: false, reply: typeof reply === "string" ? reply : JSON.stringify(reply) };
   };
-  for (const [n, who, text] of [[1, ME, "登录 500 谁看下"], [2, KARL, "我看 登录服务一直是我在维护"], [3, ME, "行"], [4, KARL, "修好了"], [5, ME, "发吧"], [6, KARL, "发了"]] as const) say(n, who, text);
+  for (const [n, who, text] of [[1, ME, "登录 500 谁看下"], [2, OWEN, "我看 登录服务一直是我在维护"], [3, ME, "行"], [4, OWEN, "修好了"], [5, ME, "发吧"], [6, OWEN, "发了"]] as const) say(n, who, text);
 });
 afterEach(() => { desk.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 /** One round: list the chats, read one, take in the answer. */
@@ -56,23 +56,23 @@ test("nothing is read before the user starts it on the tab", async () => {
   await perform(desk, ask.then, panel);
   await round(T0 + HOUR);
   expect(reads).toHaveLength(1);
-  expect(only()).toMatchObject({ who: KARL, text: "负责登录服务", state: "guess", chat: "登录联调" });
-  expect(view().text).toContain("karl: 负责登录服务 · 登录联调");
+  expect(only()).toMatchObject({ who: OWEN, text: "负责登录服务", state: "guess", chat: "登录联调" });
+  expect(view().text).toContain("owen: 负责登录服务 · 登录联调");
 });
 
 test("a guess is used only once the user has confirmed it; a wrong one is not learned again", async () => {
   start(desk);
   await round(T0 + HOUR);
-  expect(background(desk, new Set([KARL]), T0 + HOUR)).toBe("");
+  expect(background(desk, new Set([OWEN]), T0 + HOUR)).toBe("");
   expect(knows({ SHIKIGAMI_HOME: home })).toBeFalse();
   await perform(desk, { do: "fact", id: only().id, ok: true }, undefined);
-  expect(background(desk, new Set([KARL]), T0 + HOUR)).toContain("karl: 负责登录服务");
-  expect(background(desk, new Set([KARL]), T0 + 90 * 24 * HOUR)).toBe(""); // too long without support
+  expect(background(desk, new Set([OWEN]), T0 + HOUR)).toContain("owen: 负责登录服务");
+  expect(background(desk, new Set([OWEN]), T0 + 90 * 24 * HOUR)).toBe(""); // too long without support
   expect(knows({ SHIKIGAMI_HOME: home })).toBeTrue();
   expect(view(await perform(desk, { do: "know", what: "list" }, undefined)).text).toContain("负责登录服务  [删掉]");
   desk.set("fact:x", { ...only(), id: "x", text: "负责支付", state: "guess" } satisfies Fact);
   judge(desk, "x", false);
-  for (let n = 10; n < 17; n++) say(n, KARL, "支付 " + n);
+  for (let n = 10; n < 17; n++) say(n, OWEN, "支付 " + n);
   reply = { facts: [{ who: "p1", kind: "role", text: "负责支付。", proof: [1] }] };
   await round(T0 + 6 * HOUR);
   expect(prompts.at(-1)).toMatch(/do not repeat: .*负责支付/);
@@ -96,17 +96,17 @@ test("it goes on from where it stopped, waits for enough new lines, and asks whe
   await round(T0 + 11 * HOUR);
   expect(prompts).toHaveLength(2);
   expect(facts(desk).find((f) => f.who === LIN)).toMatchObject({ state: "guess" });
-  // karl did not write in these lines, so nothing is said about karl.
-  expect(facts(desk).find((f) => f.who === KARL)!.doubt).toBeUndefined();
-  for (let n = 200; n < 206; n++) say(n, n % 2 ? KARL : ME, "登录找 lin " + n);
-  reply = { over: [{ id: facts(desk).find((f) => f.who === KARL)!.id, proof: [2] }] };
+  // owen did not write in these lines, so nothing is said about owen.
+  expect(facts(desk).find((f) => f.who === OWEN)!.doubt).toBeUndefined();
+  for (let n = 200; n < 206; n++) say(n, n % 2 ? OWEN : ME, "登录找 lin " + n);
+  reply = { over: [{ id: facts(desk).find((f) => f.who === OWEN)!.id, proof: [2] }] };
   await round(T0 + 16 * HOUR);
-  const karl = facts(desk).find((f) => f.who === KARL)!;
-  expect(karl).toMatchObject({ state: "yes", doubt: true }); // only the user takes it back
-  expect(background(desk, new Set([KARL]), T0 + 16 * HOUR)).toBe("");
-  expect(view().text).toContain("可能变了：karl: 负责登录服务");
-  judge(desk, karl.id, false);
-  expect(facts(desk).find((f) => f.who === KARL)!.state).toBe("old");
+  const owen = facts(desk).find((f) => f.who === OWEN)!;
+  expect(owen).toMatchObject({ state: "yes", doubt: true }); // only the user takes it back
+  expect(background(desk, new Set([OWEN]), T0 + 16 * HOUR)).toBe("");
+  expect(view().text).toContain("可能变了：owen: 负责登录服务");
+  judge(desk, owen.id, false);
+  expect(facts(desk).find((f) => f.who === OWEN)!.state).toBe("old");
 });
 
 test("made-up proof, strangers, secrets and a style learned from an agent's lines are dropped", async () => {
@@ -125,7 +125,7 @@ test("an unusable answer or a run that never ends does not stop the learning", a
   reply = "sorry";
   await round(T0 + HOUR);
   expect(learning(desk)).toMatchObject({ on: true, queue: [] });
-  for (let n = 10; n < 17; n++) say(n, KARL, "登录 " + n);
+  for (let n = 10; n < 17; n++) say(n, OWEN, "登录 " + n);
   state = "running"; reply = "";
   await round(T0 + 6 * HOUR);
   expect(learning(desk).run).toBeDefined();
@@ -142,13 +142,13 @@ test("what the user says in a session is noted as confirmed and replaces the old
   const log = console.log, out: string[] = [];
   console.log = (x: string) => { out.push(x); };
   try {
-    await know(desk, ["add", "karl", "负责小程序后台", only().id]);
+    await know(desk, ["add", "owen", "负责小程序后台", only().id]);
     await know(desk, ["add", "me", "定发版时间"]);
     await know(desk, ["小程序"]);
   } finally { console.log = log; }
-  expect(JSON.parse(out.at(-1)!)).toMatchObject({ confirmed: [{ who: "karl", text: "负责小程序后台" }], guesses: [] });
-  expect(facts(desk).map((f) => [f.who, f.state]).sort()).toEqual([["me", "yes"], [KARL, "old"], [KARL, "yes"]].sort());
-  await expect(know(desk, ["add", "karl"])).rejects.toThrow("know add");
+  expect(JSON.parse(out.at(-1)!)).toMatchObject({ confirmed: [{ who: "owen", text: "负责小程序后台" }], guesses: [] });
+  expect(facts(desk).map((f) => [f.who, f.state]).sort()).toEqual([["me", "yes"], [OWEN, "old"], [OWEN, "yes"]].sort());
+  await expect(know(desk, ["add", "owen"])).rejects.toThrow("know add");
   forget(desk);
   expect(facts(desk)).toEqual([]);
   expect(learning(desk).on).toBeFalse();
@@ -169,7 +169,7 @@ test("Codex cannot work: it rests, says why, and the chat is read later", async 
   again(desk); // the user does not wait
   expect(knowStatus(desk).trouble).toBeUndefined();
   await round(now + 120_000);
-  expect(only()).toMatchObject({ who: KARL });
+  expect(only()).toMatchObject({ who: OWEN });
 });
 test("the run says itself what is wrong", async () => {
   const well = desk.agent;
@@ -210,14 +210,14 @@ test("chats that an older version took for read although the AI had failed are r
   await round(T0 + HOUR);
   await round(T0 + HOUR + 60_000);
   expect(prompts).toHaveLength(1);
-  expect(only()).toMatchObject({ who: KARL });
+  expect(only()).toMatchObject({ who: OWEN });
   expect(desk.get<number>("reread")).toBe(T0 + HOUR);
 });
 test("chats that an older version took for read are read once more, only where nothing was ever learned", async () => {
   start(desk);
   desk.set("learned:oc_a", T0 + HOUR);
   await round(T0 + HOUR);
-  expect(only()).toMatchObject({ who: KARL });
+  expect(only()).toMatchObject({ who: OWEN });
   const had = prompts.length;
   desk.set("reread", 0); // as if the update came now
   desk.set("learned:oc_a", T0 + HOUR);
@@ -233,13 +233,13 @@ test("Codex does not start: said, and tried again after an hour", async () => {
   expect(knowStatus(desk).trouble).toBe("start");
   desk.agent = well;
   await round(T0 + 2 * HOUR + 1);
-  expect(only()).toMatchObject({ who: KARL });
+  expect(only()).toMatchObject({ who: OWEN });
 });
 test("read again at once, and only while the learning is on", async () => {
   expect(() => again(desk)).toThrow();
   start(desk);
   await round(T0 + HOUR);
-  for (let n = 70; n < 77; n++) say(n, KARL, "登录 " + n);
+  for (let n = 70; n < 77; n++) say(n, OWEN, "登录 " + n);
   await round(T0 + HOUR + 20 * 60_000);
   expect(prompts).toHaveLength(1);
   again(desk);

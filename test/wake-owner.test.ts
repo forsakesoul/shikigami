@@ -18,7 +18,7 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 import { chooseVoice, dropVoice } from "../src/voice.ts";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_group00001";
 const GROUP = "claude-aaaa0001", SENDER = "claude-bbbb0002", THIRD = "claude-cccc0003";
 const HOUR = 3_600_000, T0 = Math.floor(Date.now() / 60_000) * 60_000;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
@@ -42,7 +42,7 @@ function world(mode: "group" | "p2p" = "group") {
   const roster = async (): Promise<Roster> => (live === null ? null : new Map(live.map((x) => [x.toLowerCase(), x])));
   const cli = larkWake("en"), text = larkMessages("en"), ids = { user: ME, bot: "cli_app0001" }, log = () => {}, now = () => clock;
   const said = (id: string, content: string, over: object = {}) => {
-    const m = { message_id: id, chat_id: CHAT, content, message_position: String(chat.length + 1), msg_type: "text", sender: { id: KARL, name: "karl", sender_type: "user" }, ...over } as unknown as LarkMessage;
+    const m = { message_id: id, chat_id: CHAT, content, message_position: String(chat.length + 1), msg_type: "text", sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over } as unknown as LarkMessage;
     chat.push(m);
     return m;
   };
@@ -137,9 +137,9 @@ test("a reply in the topic under a message is for the session that sent the mess
   w.join();
   w.partySend(SENDER, "om_sent1");
   w.chat[0]!.thread_id = T;
-  w.topics.set(T, [{ message_id: "om_first", chat_id: CHAT, content: "old", thread_id: T, thread_message_position: "1", reply_to: "om_sent1", sender: { id: KARL, name: "karl", sender_type: "user" } } as unknown as LarkMessage]);
+  w.topics.set(T, [{ message_id: "om_first", chat_id: CHAT, content: "old", thread_id: T, thread_message_position: "1", reply_to: "om_sent1", sender: { id: OWEN, name: "owen", sender_type: "user" } } as unknown as LarkMessage]);
   await w.round(31_000); // the first look only notes where the topics are
-  w.topics.get(T)!.push({ message_id: "om_intopic", chat_id: CHAT, content: "found it", thread_id: T, thread_message_position: "2", reply_to: "om_first", sender: { id: KARL, name: "karl", sender_type: "user" } } as unknown as LarkMessage);
+  w.topics.get(T)!.push({ message_id: "om_intopic", chat_id: CHAT, content: "found it", thread_id: T, thread_message_position: "2", reply_to: "om_first", sender: { id: OWEN, name: "owen", sender_type: "user" } } as unknown as LarkMessage);
   await w.round(31_000);
   await w.round(31_000);
   expect(w.who()).toEqual([SENDER]);
@@ -238,9 +238,9 @@ test("#200: nobody is left: the user is told once for several messages, whose th
   await tell();
   await tell();
   expect(said).toHaveLength(1);
-  expect(said[0]).toMatch(/karl 私聊里回了 2 条，还没人看。.*等了 (9|10) 分钟/);
-  expect(said[0]).toContain("接手 karl 没人看的消息");
-  expect(about[0]).toMatchObject({ id: "unseen:" + CHAT, tier: "fault", title: "karl 的消息没人看", open: { chat: CHAT, app: "lark" }, who: KARL });
+  expect(said[0]).toMatch(/owen 私聊里回了 2 条，还没人看。.*等了 (9|10) 分钟/);
+  expect(said[0]).toContain("接手 owen 没人看的消息");
+  expect(about[0]).toMatchObject({ id: "unseen:" + CHAT, tier: "fault", title: "owen 的消息没人看", open: { chat: CHAT, app: "lark" }, who: OWEN });
   expect(w.who()).toEqual([SENDER, SENDER]); // also in its inbox, should it be opened again
   expect(orphaned(readState(w.env))).toMatchObject([{ owner: SENDER, ids: ["om_a1", "om_a2"] }]);
   w.said("om_a3", "?");
@@ -490,7 +490,7 @@ test("party fresh and takeover: what the old session sent goes with the group, w
 test("a direct chat that was handed over: every message there is its session's, whoever wrote what it quotes", async () => {
   const w = world("p2p");
   w.send(SENDER, "om_sent1");
-  moveChat(w.env, { chat: CHAT, name: "karl", latest: { id: "om_sent1", position: 1, thread: null } }, THIRD, handParty, SENDER, T0);
+  moveChat(w.env, { chat: CHAT, name: "owen", latest: { id: "om_sent1", position: 1, thread: null } }, THIRD, handParty, SENDER, T0);
   w.said("om_answer1", "yes", { reply_to: "om_sent1" });
   await w.round();
   await w.round();
@@ -577,7 +577,7 @@ test("pass: a receiver that is not there, or does not get it, changes nothing", 
 test("pass: also out of a direct chat that belongs to one session, which keeps the rest", async () => {
   const w = world("p2p");
   w.said("om_msg1", "and the invoice?");
-  moveChat(w.env, { chat: CHAT, name: "karl", latest: { id: "om_msg1", position: 1, thread: null } }, GROUP, handParty, undefined, Date.now());
+  moveChat(w.env, { chat: CHAT, name: "owen", latest: { id: "om_msg1", position: 1, thread: null } }, GROUP, handParty, undefined, Date.now());
   await w.pass("om_msg1", SENDER);
   expect(refused(readState(w.env), CHAT, [SENDER], handoffMessages("en"), "om_msg1")).toBeUndefined();
   expect(refused(readState(w.env), CHAT, [SENDER], handoffMessages("en"))).toContain(GROUP);
@@ -588,7 +588,7 @@ test("pass: also out of a direct chat that belongs to one session, which keeps t
 test.skipIf(process.platform === "win32")("on the command line: lark pass hands the message over, and the old session is refused", () => {
   const dir = tempDir("owner-cli-"), sent = join(dir, "dm"), calls = join(dir, "calls");
   const script = (name: string, lines: string[]) => { writeFileSync(join(dir, name), ["#!/bin/sh", ...lines].join("\n") + "\n"); chmodSync(join(dir, name), 0o755); };
-  const message = JSON.stringify({ ok: true, data: { messages: [{ message_id: "om_msg1", chat_id: CHAT, content: "why is it red?", message_position: "1", sender: { id: KARL, name: "karl" } }] } });
+  const message = JSON.stringify({ ok: true, data: { messages: [{ message_id: "om_msg1", chat_id: CHAT, content: "why is it red?", message_position: "1", sender: { id: OWEN, name: "owen" } }] } });
   script("ocs", ['case "$1" in', "  whoami) echo '" + JSON.stringify({ id: GROUP, addresses: [GROUP] }) + "' ;;",
     "  who) echo '" + JSON.stringify({ v: 1, entries: [{ id: GROUP, address: GROUP }, { id: SENDER, address: SENDER }] }) + "' ;;",
     "  dm) printf '%s\\n' \"$@\" >> '" + sent + "'; echo '{\"v\":1,\"wake\":\"accepted\",\"exit\":0}' ;;", "esac"]);

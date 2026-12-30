@@ -1,9 +1,9 @@
 // Shikigami from Homebrew. Homebrew puts each version into a folder of its own and removes the old one with an upgrade, and a
 // program sees itself there even when it was started by the link in bin. What outlives a version has to name the link.
-import { spawnSync } from "node:child_process";
-import { existsSync, readlinkSync, realpathSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { Env } from "./update-state.ts";
 
 const TAP = "leeguooooo/tap";
@@ -45,6 +45,61 @@ const LONG = 10 * 60_000;
 /** Runs Homebrew for our packages only: no question, no password, nothing else updated or cleaned up. */
 export function runBrew(b: Brewed, args: string[], env: Env, show = true) {
   return spawnSync(b.brew, args, { encoding: "utf8", timeout: LONG, stdio: ["ignore", show ? "inherit" : "pipe", show ? "inherit" : "pipe"], env: brewEnv(b, env) });
+}
+/** All processes, by ID: whose child each is, and when it began, as IDs are used again. */
+function processes(): Map<number, { parent: number; began: string }> {
+  const out = String(spawnSync("/bin/ps", ["-axo", "pid=,ppid=,lstart="], { encoding: "utf8", env: { LC_ALL: "C" }, maxBuffer: 32 * 1024 * 1024 }).stdout ?? "");
+  return new Map(out.split("\n").flatMap((l) => { const m = /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(l); return m ? [[Number(m[1]), { parent: Number(m[2]), began: m[3]! }] as const] : []; }));
+}
+/** Ends a process and all that it started, also what has a group of its own. */
+async function end(pid: number, grace: number): Promise<void> {
+  const all = new Map<number, string>();
+  const find = () => {
+    const now = processes(), first = now.get(pid);
+    if (first && !all.has(pid)) all.set(pid, first.began);
+    for (let more = true; more; ) { more = false; for (const [id, p] of now) if (!all.has(id) && all.get(p.parent) !== undefined && now.get(p.parent)?.began === all.get(p.parent)) { all.set(id, p.began); more = true; } }
+    return [...all].filter(([id, began]) => now.get(id)?.began === began).map(([id]) => id);
+  };
+  const tell = (ids: number[], signal: NodeJS.Signals) => { for (const id of ids) try { process.kill(id, signal); } catch { /* it has ended */ } };
+  tell(find(), "SIGTERM");
+  for (const until = Date.now() + grace; Date.now() < until && find().length > 0; ) await Bun.sleep(100);
+  tell(find(), "SIGKILL");
+}
+/** Runs Homebrew for so long at most. Told to stop meanwhile, this process ends Homebrew first and then goes on, to put things right. */
+async function runBrewFor(b: Brewed, args: string[], env: Env, ms: number, grace = 5_000): Promise<boolean> {
+  const run = spawn(b.brew, args, { stdio: ["ignore", "inherit", "inherit"], env: brewEnv(b, env) as NodeJS.ProcessEnv });
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  let stop = () => {};
+  const told = new Promise<"stop">((done) => { stop = () => done("stop"); }), timer = setTimeout(stop, ms);
+  for (const s of signals) process.on(s, stop);
+  try {
+    const how = await Promise.race([told, new Promise<number | null>((done) => { run.once("error", () => done(null)); run.once("exit", (code) => done(code)); })]);
+    if (how === "stop" && run.pid !== undefined) await end(run.pid, grace);
+    return how === 0;
+  } finally { clearTimeout(timer); for (const s of signals) process.off(s, stop); }
+}
+/** Mostly a matter of seconds. Homebrew goes on with a download where it was cut off. */
+const UPGRADE = 3 * 60_000;
+/** Upgrades this package. Homebrew takes the link away before the new version is there: where it ends in between, the link to the version
+ * that was in use comes back. */
+export async function upgradeFormula(b: Brewed, env: Env, execPath = process.execPath, ms = UPGRADE): Promise<boolean> {
+  const was = real(existsSync(b.bin) ? b.bin : execPath), ok = await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, ms);
+  if (!existsSync(b.bin) && existsSync(was) && brewed(was)?.keg === b.keg) {
+    await runBrewFor(b, ["link", "--formula", FORMULA], env, Math.min(ms, 30_000));
+    // Homebrew takes the newest version, of which there may be only a part.
+    if (spawnSync(b.bin, ["--version"], { stdio: "ignore", timeout: 30_000, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } }).status !== 0) relink(b, was);
+  }
+  return ok;
+}
+/** The link as Homebrew makes it, and its note of it: without that the next upgrade would take the link for somebody else's. */
+function relink(b: Brewed, was: string): void {
+  for (const [link, to] of [[b.bin, was], [join(b.prefix, "var", "homebrew", "linked", "shikigami"), dirname(dirname(was))]] as const) try {
+    const next = link + ".back";
+    mkdirSync(dirname(link), { recursive: true });
+    rmSync(next, { force: true });
+    symlinkSync(relative(dirname(link), to), next);
+    renameSync(next, link);
+  } catch { /* the caller looks whether the command is there */ }
 }
 const brewEnv = (b: Brewed, env: Env) => ({
   ...env, PATH: [join(b.prefix, "bin"), env.PATH, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].filter(Boolean).join(":"),

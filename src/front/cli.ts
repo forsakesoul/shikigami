@@ -17,7 +17,7 @@ const terminal: Terminal = { own: process.stdin.isTTY === true && process.stderr
 
 export async function cmdFront(parsed: { positional: string[]; flags: Map<string, string | true> }, lang: Locale, d = new FrontDesk(), at = terminal, fetchImpl: typeof fetch = fetch, h: Hub = hub(d.env)): Promise<void> {
   const [op = "status", ...rest] = parsed.positional, w = frontTexts[lang], line = rest.join(" ").trim(), say = (x: unknown) => console.log(JSON.stringify(x, null, 2));
-  const status = () => { const { items, caps: _caps, cases, ...x } = frontView(d); say({ beta: true, ...x, waiting: items.filter((i) => i.state === "open" || i.state === "unsure").length, problems: cases.filter((c) => c.state === "draft").length, ...(x.connected ? {} : { next: w.none }), ...(x.missed ? { missed: w.missed } : {}) }); };
+  const status = () => { const { items, cases, ...x } = frontView(d); say({ beta: true, ...x, waiting: items.filter((i) => i.state === "open" || i.state === "unsure").length, problems: cases.filter((c) => c.state === "draft").length, ...(x.connected ? {} : { next: w.none }), ...(x.missed ? { missed: w.missed } : {}) }); };
   const mine = () => { if (!at.own) throw Error(w.own); };
   if (parsed.flags.size > 0) throw Error(w.usage);
   if (op === "status" && line === "") return status();
@@ -32,7 +32,7 @@ export async function cmdFront(parsed: { positional: string[]; flags: Map<string
     return;
   }
   const channel = channelOf(d.env, fetchImpl);
-  if (!channel) throw Error(["on", "off", "waiting", "send", "again", "done", "back", "limit", "level", "file", "unfile", "repo", "problems", "report", "drop", "issues", "fixer", "pause", "resume", "disconnect"].includes(op) ? w.none : w.usage);
+  if (!channel) throw Error(["on", "off", "waiting", "send", "again", "done", "back", "level", "file", "unfile", "repo", "problems", "report", "drop", "issues", "fixer", "disconnect"].includes(op) ? w.none : w.usage);
   const listed = () => frontView(d).items;
   const one = () => { const i = /^[1-9]\d{0,2}$/.test(rest[0] ?? "") ? listed()[Number(rest[0]) - 1] : undefined; if (!i) throw Error(w.noNumber); return i; };
   const problems = () => frontView(d).cases, problem = () => { const c = /^[1-9]\d{0,2}$/.test(rest[0] ?? "") ? problems()[Number(rest[0]) - 1] : undefined; if (!c) throw Error(w.noNumber); return c; };
@@ -59,7 +59,6 @@ export async function cmdFront(parsed: { positional: string[]; flags: Map<string
     case "again": if (rest.length === 1) return did(d.again(one().id)); break;
     case "done": if (rest.length === 1) return did(d.done(one().id)); break;
     case "back": if (rest.length === 1) return did((await d.takeBack(channel, one().id)) === undefined); break;
-    case "limit": if (rest.length === 1 && d.cap(Number(line))) return status(); break;
     // What strangers may hear, and what goes out without a click, is for the user alone.
     case "level": mine(); if (d.level(line)) return status(); break;
     case "file": case "unfile": mine(); if (line === "") break; if (!d.file(resolve(line), op === "file")) throw Error(w.noFile); return status();
@@ -77,7 +76,6 @@ export async function cmdFront(parsed: { positional: string[]; flags: Map<string
     case "drop": if (rest.length === 1) return did(d.drop(problem().id)); break;
     case "issues": mine(); if (line === "ask" || line === "direct") { d.direct(line === "direct"); return status(); } break;
     case "fixer": mine(); if (line !== "" && d.fixer(line === "off" ? "" : line)) return status(); break;
-    case "pause": case "resume": if (line === "") { d.pause(op === "pause"); return status(); } break;
     case "disconnect": if (line === "") { dropBot(d); console.log(w.gone); return; } break;
   }
   throw Error(w.usage);

@@ -217,7 +217,7 @@ export const copy: Record<Locale, typeof en> = {
 };
 export type { Locale };
 /** Why a chat waits for the user. */
-export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "paused" | "notes" | "pace" | Exclude<RunTrouble, "failed">;
+export type Reason = "unread" | "sent" | "gap" | "run" | "sender" | "limit" | "long" | "draft" | "front" | "open" | "look" | "request" | "tag" | "notes" | "pace" | Exclude<RunTrouble, "failed">;
 export const reasons: Record<Locale, Record<Reason, string>> = {
   en: {
     ...troubleText.en,
@@ -236,7 +236,6 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "On-call said you are on it. It cannot do that itself: please take a look",
     request: "They may be asking you to decide something. Nothing was answered, please answer yourself",
     tag: "Held back because of the tag on this person: answer yourself",
-    paused: "You paused this chat and they wrote again, nothing was answered",
   },
   zh: {
     ...troubleText.zh,
@@ -255,14 +254,12 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "已经替你应了一声，值班自己处理不了，要你去看",
     request: "对方可能在请你拿主意，没有替你答，请你自己回",
     tag: "这个人的标签要你先看，没有自动发，请你来回",
-    paused: "你暂停了这个聊天，对方又发了消息，还没人回",
   },
   ja: {
     ...troubleText.ja,
     unread: "画像かファイルです。ご確認ください",
     request: "判断を求められている可能性があります。返信していないので、ご自身でお答えください",
     tag: "相手のタグにより自動送信しませんでした。ご自身で返信してください",
-    paused: "一時停止中のチャットに新着があります。まだ返信していません",
     sent: "返信が届いたか不明",
     gap: "新着が多く、すべて読めていません",
     run: "下書きを作成できませんでした",
@@ -293,7 +290,6 @@ export const reasons: Record<Locale, Record<Reason, string>> = {
     look: "Se contestó que lo estás mirando. No puede hacerlo por sí solo: échale un vistazo",
     request: "Quizá te piden que decidas algo. No se respondió: contesta tú",
     tag: "No se envió por la etiqueta de esta persona: contesta tú",
-    paused: "Pausaste este chat y han vuelto a escribir; nadie ha contestado",
   },
 };
 export function language(line: string): Locale {

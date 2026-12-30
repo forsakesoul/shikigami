@@ -332,7 +332,7 @@ export interface PartyNoteText {
   quiet?: string;
   /** Before a reply that was written in a topic. */
   topic?: (about: string) => string;
-  /** Replaces the words in `only` that say there is no AI marker, where the user wants one. */
+  /** Replaces the sentence in `only` on writing as the user, where the user wants one. */
   unmarked?: string;
   marked?: string;
   /** Header for messages that were kept for a while. */
@@ -442,7 +442,7 @@ export function guidance(member: PartyMember, T: PartyNoteText, id: string, reac
     T.answer + " shikigami lark party send " + member.chat + " --reply-to " + id + " -- '…'",
     ...(addressed ? (T.notice !== undefined ? [T.notice(member.chat, reactTo)] : []) : T.quiet !== undefined ? [T.quiet] : []),
     T.silent,
-    member.label === true && T.marked !== undefined ? only.replace(T.unmarked ?? "", "") + " " + T.marked : only,
+    member.label === true && T.marked !== undefined ? only.replace(T.unmarked ?? "", "").trimStart() + " " + T.marked : only,
   ];
 }
 
@@ -511,7 +511,7 @@ export interface PartyPollDeps {
   ended?: (chat: string, title: string) => Promise<void>;
 }
 
-export interface PartyReport { delivered: number; failed: number; unclear?: number; members: number; errors: string[]; /** Groups Lark would not let us read. */ unread: string[]; /** Groups whose messages wait for the next ones. */ settling: number }
+export interface PartyReport { delivered: number; failed: number; members: number; errors: string[]; /** Groups Lark would not let us read. */ unread: string[]; /** Groups whose messages wait for the next ones. */ settling: number }
 
 /** Whose message this answers, when that is not the session that follows the group. */
 const claimed = (deps: PartyPollDeps, member: PartyMember, ids: ReadonlyArray<string | null | undefined>): Claim | undefined => {
@@ -897,7 +897,7 @@ async function pollAsks(deps: PartyPollDeps, self: string, report: PartyReport):
       return true;
     });
     if (done) await unmarkAsk(deps, self, ask.id, items);
-    if (code === "timeout") { report.unclear = (report.unclear ?? 0) + 1; deps.log("party: no answer in time from ocs for decision " + ask.id + ": not known whether it arrived, not resent"); }
+    if (code === "timeout") { deps.log("party: no answer in time from ocs for decision " + ask.id + ": not known whether it arrived, not resent"); }
     else if (!retry) { report.delivered++; deps.log("party: woke " + ask.owner + " with your " + (v === "yes" ? "yes" : "no") + " on " + ask.id); }
     else { report.failed++; deps.log("party: " + (done ? "gave up on" : "will retry") + " decision " + ask.id); }
   });
@@ -1040,7 +1040,6 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     return retry;
   });
   if (code === "timeout") {
-    report.unclear = (report.unclear ?? 0) + 1;
     deps.log("party: no answer in time from ocs for " + ids + " in " + member.chat + ": not known whether it arrived, not resent");
     return waits ? "retry" : "done";
   }

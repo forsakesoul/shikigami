@@ -66,6 +66,26 @@ test("wechat · own rows are marked, quotes become reply_to, recalls are deleted
 });
 
 
+test("watch <id> finds a message that somebody else wrote, and the poller does not look up each one", async () => {
+  const { wechatWake } = await import("../../src/platforms/wechat/cli.ts");
+  const calls: string[][] = [];
+  // As wechat-use 1.19.48 prints it.
+  const run: CliRun = async (args) => {
+    calls.push([...args]);
+    if (args[0] === "accounts") return { code: 0, stdout: JSON.stringify({ accounts: [] }), stderr: "" };
+    if (args[1] === "2328172313153960900") return { code: 0, stdout: JSON.stringify({ ok: true, chat_id: CHAT, create_time: T0, display_text: "answer", message_kind: "text", sender_is_self: false, sender_wxid: "wxid_alice0001", server_id_str: args[1] }), stderr: "" };
+    if (args[1] === "2328172313153960901") return { code: 1, stdout: "", stderr: "message_lookup_incomplete" };
+    return { code: 1, stdout: "", stderr: "message_not_found" };
+  };
+  const find = wechatWake("en").find!;
+  expect(await find(run, "2328172313153960900")).toMatchObject({ ok: true, value: [{ message_id: "2328172313153960900", chat_id: CHAT, message_position: T0 * 1000 }] });
+  expect(await find(run, "2328172313153960902")).toEqual({ ok: true, value: [] });
+  expect(await find(run, "2328172313153960901")).toMatchObject({ ok: false });
+  calls.length = 0;
+  await WECHAT_CHAT.source(run).lookup("user", ["2328172313153960900"]);
+  expect(calls).toEqual([]);
+});
+
 test("send: wechat-use 'submitted_unconfirmed' still finds the message in history, and never sends twice", async () => {
   const { send } = await import("../../src/platforms/wechat/cli.ts");
   const now = Math.floor(Date.now() / 1000);
