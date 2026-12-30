@@ -53,13 +53,14 @@ export function unitProgram(home?: string): string | null {
 }
 /** Does this computer have a systemd for the user? Not in most containers, nor in WSL unless it is switched on. */
 export const hasSystemd = (exec: Exec = real): boolean => ctl(exec, "show-environment");
-export const startUnit = (exec: Exec = real): boolean => ctl(exec, "restart", UNIT);
+/** One that runs already, or is just starting, goes on. */
+export const startUnit = (exec: Exec = real): boolean => ctl(exec, "start", UNIT);
 export const stopUnit = (exec: Exec = real): boolean => ctl(exec, "stop", UNIT);
 export function installUnit(content: string, home?: string, exec: Exec = real): void {
   const path = unitPath(home);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, content, { mode: 0o600 });
-  if (!ctl(exec, "daemon-reload") || !ctl(exec, "enable", UNIT) || !startUnit(exec)) throw Error("systemd did not start " + UNIT + ". See: systemctl --user status " + UNIT);
+  if (!ctl(exec, "daemon-reload") || !ctl(exec, "enable", UNIT) || !ctl(exec, "restart", UNIT)) throw Error("systemd did not start " + UNIT + ". See: systemctl --user status " + UNIT);
 }
 export function removeUnit(home?: string, exec: Exec = real): void {
   ctl(exec, "disable", UNIT);

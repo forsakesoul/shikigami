@@ -45,19 +45,19 @@ echo "$said"
 check "it says how to connect a chat app" sh -c 'echo "$1" | grep -q "shikigami slack connect"' - "$said"
 pid() { systemctl --user show -p MainPID --value "$unit"; }
 online() { [ "$(pid)" -gt 0 ] && [ "$(shikigami oncall status | jq -r .online)" = true ]; }
+# Another process than that one. What it reports may be a few seconds old, so the process itself is looked at.
+other() { now=$(pid); [ "$now" -gt 0 ] && [ "$now" != "$1" ] && online; }
 until_ "on-call runs without Lark" 60 online
 check "it comes back after a sign-in" systemctl --user is-enabled --quiet "$unit"
 first=$(pid)
 kill -9 "$first"
-again() { online && [ "$(pid)" != "$first" ]; }
-until_ "after a crash it is started again" 60 again
+until_ "after a crash it is started again" 60 other "$first"
 second=$(pid)
 check "set up again, the same one goes on" sh -c 'shikigami oncall prepare >/dev/null && [ "$(systemctl --user show -p MainPID --value shikigami-oncall.service)" = '"$second"' ]'
 
 publish "$new" "$next"
 shikigami upgrade
-moved() { online && [ "$(pid)" != "$second" ]; }
-until_ "the new version runs" 90 moved
+until_ "the new version runs" 90 other "$second"
 check "that is the new program" sh -c '[ "$(shikigami --version)" = "shikigami '"$next"'" ] && ! ls -l /proc/'"$(pid)"'/exe | grep -q deleted'
 check "one receiver, not two" [ "$(pgrep -fc 'lark oncall serve')" = 1 ]
 
