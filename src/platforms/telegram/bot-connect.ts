@@ -43,7 +43,6 @@ export class BotSignIn {
       }
       case "again": case "group": return bot ? this.group(bot, l) : this.token(l);
       case "wait": return bot ? this.look(bot, l) : this.token(l);
-      case "later": return { done: true, text: t.ready };
     }
     if (field?.startsWith("take:")) {
       const id = field.slice(5), g = this.d.state().groups.find((x) => x.id === id);
@@ -64,7 +63,7 @@ export class BotSignIn {
     const t = frontTexts[l], s = this.d.state(), now = this.d.now();
     if (s.trouble && s.trouble.why !== "slow") return { done: false, text: whyNot(l, s.trouble.why), next: "again" };
     const g = s.groups.filter((x) => !x.on && !x.gone).sort((a, b) => b.seen - a.seen)[0];
-    if (g) return { done: false, text: t.found(g.name), next: "take:" + g.id, button: t.take, also: { label: t.later, next: "later" } };
+    if (g) return { done: false, text: t.found(g.name), next: "take:" + g.id, button: t.take };
     if (now - Math.max(this.began, s.looked ?? 0) > SILENT) return { done: false, text: t.off, next: "again" };
     if (now - this.began > LIMIT) return { done: false, text: t.late, next: "again" };
     return { done: false, text: t.wait, next: "wait" };

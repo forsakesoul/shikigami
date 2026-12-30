@@ -3,7 +3,7 @@ import type { Locale } from "./i18n.ts";
 import type { RequestText, RunState } from "./plugins.ts";
 
 const en = {
-  usage: "usage: shikigami plugin list | add <directory> | remove <name> | run <name> --title <title> --file <task file> [--cwd <directory>] [--again]\n       | runs [<id>] | finish <id> --file <result file> [--failed]      (--json: machine-readable)\n  A plugin is a program that takes over a complex task (docs/plugins.md). Only you can add one, in your own terminal, and every run needs your yes.",
+  usage: "usage: shikigami plugin list | add <directory> | remove <name> | run <name> --title <title> --file <task file> [--cwd <directory>] [--again]\n       | runs [<id>] | finish <id> --file <result file> [--failed]\n  A plugin is a program that takes over a complex task (docs/plugins.md). Only you can add one, in your own terminal, and every run needs your yes.",
   none: "No plugins.", noRuns: "No runs.", when: "When: ",
   changed: (n: string) => "Plugin " + n + " is not what you added any more, so it is off. Look at it, then run in your own terminal: shikigami plugin add <directory>",
   missing: (n: string) => "No plugin named " + n + ". See: shikigami plugin list",
@@ -38,7 +38,7 @@ const en = {
 export type PluginWords = typeof en;
 
 const zh: PluginWords = {
-  usage: "用法: shikigami plugin list | add <目录> | remove <名> | run <名> --title <标题> --file <任务文件> [--cwd <目录>] [--again]\n       | runs [<id>] | finish <id> --file <结果文件> [--failed]      （--json 输出给程序读）\n  插件是接手复杂任务的程序（docs/plugins.md）。只有你能在自己的终端里添加，每次运行都要你同意。",
+  usage: "用法: shikigami plugin list | add <目录> | remove <名> | run <名> --title <标题> --file <任务文件> [--cwd <目录>] [--again]\n       | runs [<id>] | finish <id> --file <结果文件> [--failed]\n  插件是接手复杂任务的程序（docs/plugins.md）。只有你能在自己的终端里添加，每次运行都要你同意。",
   none: "还没有插件。", noRuns: "还没有运行记录。", when: "适用：",
   changed: (n) => "插件 " + n + " 和你添加时不一样了，已停用。看过之后在你自己的终端运行: shikigami plugin add <目录>",
   missing: (n) => "没有叫 " + n + " 的插件。查看: shikigami plugin list",
@@ -73,7 +73,7 @@ const zh: PluginWords = {
 
 const ja: PluginWords = {
   ...en,
-  usage: "使い方: shikigami plugin list | add <ディレクトリ> | remove <名前> | run <名前> --title <題> --file <タスクファイル> [--cwd <ディレクトリ>] [--again]\n       | runs [<id>] | finish <id> --file <結果ファイル> [--failed]      （--json: 機械可読）\n  プラグインは複雑なタスクを引き受けるプログラムです（docs/plugins.md）。追加はご本人が自分の端末でのみ行え、実行のたびに承認が必要です。",
+  usage: "使い方: shikigami plugin list | add <ディレクトリ> | remove <名前> | run <名前> --title <題> --file <タスクファイル> [--cwd <ディレクトリ>] [--again]\n       | runs [<id>] | finish <id> --file <結果ファイル> [--failed]\n  プラグインは複雑なタスクを引き受けるプログラムです（docs/plugins.md）。追加はご本人が自分の端末でのみ行え、実行のたびに承認が必要です。",
   none: "プラグインはありません。", noRuns: "実行記録はありません。", when: "使う場面: ",
   changed: (n) => "プラグイン " + n + " は追加時と内容が変わったため無効です。確認してから自分の端末で実行してください: shikigami plugin add <ディレクトリ>",
   missing: (n) => n + " というプラグインはありません。shikigami plugin list を確認してください",
@@ -108,7 +108,7 @@ const ja: PluginWords = {
 
 const es: PluginWords = {
   ...en,
-  usage: "uso: shikigami plugin list | add <directorio> | remove <nombre> | run <nombre> --title <título> --file <archivo de tarea> [--cwd <directorio>] [--again]\n       | runs [<id>] | finish <id> --file <archivo de resultado> [--failed]      (--json: legible por programas)\n  Un plugin es un programa que asume una tarea compleja (docs/plugins.md). Solo tú puedes añadirlo, en tu terminal, y cada ejecución necesita tu sí.",
+  usage: "uso: shikigami plugin list | add <directorio> | remove <nombre> | run <nombre> --title <título> --file <archivo de tarea> [--cwd <directorio>] [--again]\n       | runs [<id>] | finish <id> --file <archivo de resultado> [--failed]\n  Un plugin es un programa que asume una tarea compleja (docs/plugins.md). Solo tú puedes añadirlo, en tu terminal, y cada ejecución necesita tu sí.",
   none: "No hay plugins.", noRuns: "No hay ejecuciones.", when: "Cuándo: ",
   changed: (n) => "El plugin " + n + " ya no es el que añadiste, así que está desactivado. Revísalo y ejecuta en tu terminal: shikigami plugin add <directorio>",
   missing: (n) => "No hay ningún plugin llamado " + n + ". Mira: shikigami plugin list",
