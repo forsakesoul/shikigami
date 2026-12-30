@@ -34,17 +34,25 @@ func TestDatesAskFirst(t *testing.T) {
 // Nothing is asked: what is kept and what was called off can be taken back.
 func TestDates(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2600)
+	b.settle()
 	b.has("新版首页评审", "聊预算", "看场地", "对方取消了，已去掉", "小周休假")
 	// A leave shows its first and last day, and no words of theirs.
 	if l := b.m.dates().Made[3]; !strings.Contains(b.m.when(l.When), " – ") || b.tt.HasText("“”") {
 		t.Errorf("%q", b.m.when(l.When))
 	}
+	if b.tt.HasText("从消息里认出日程") {
+		t.Error("the settings take room while all is well")
+	}
+	b.click("日程 · 设置")
 	b.has("正在看：Lark、Mail。要加后来连上的，关掉再打开一次")
+	b.click("日程 · 设置")
 	b.click("撤销 新版首页评审")
 	b.click("恢复 看场地")
 	if d := b.m.dates(); len(d.Gone) != 0 || len(d.Made) != 4 || d.Made[3].Title != "看场地" {
 		t.Fatalf("%+v", d)
 	}
+	b.click("日程 · 设置")
 	b.click("从消息里认出日程")
 	if b.m.dates().On {
 		t.Fatal("still on")
@@ -66,7 +74,7 @@ func TestDatesWords(t *testing.T) {
 func TestNoDates(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
 	x := b.m.snap.Peek()
-	x.Dates, x.Absent = nil, nil
+	x.Dates, x.Absent, x.Follow = nil, nil, nil
 	b.m.snap.Set(x)
 	b.settle()
 	b.m.Go(pageHome)
@@ -79,6 +87,7 @@ func TestNoDates(t *testing.T) {
 // The app offers to write them, and where there was a no it leads to the settings.
 func TestDatesAllow(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
+	b.click("日程 · 设置")
 	if b.tt.HasText("写进日历和提醒事项") {
 		t.Fatal("offered where nothing writes")
 	}
@@ -105,6 +114,7 @@ func TestDatesAllow(t *testing.T) {
 // Where it goes can be changed, an overlap is said until the user has seen it, and what stops it is named.
 func TestDatesPlace(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
+	b.click("日程 · 设置")
 	b.has("飞书日历", "重叠 30 分钟", "你来挪")
 	b.click("知道了 新版首页评审")
 	if b.tt.HasText("撞期") {

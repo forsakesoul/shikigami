@@ -34,6 +34,9 @@ func (m *Model) home() {
 		m.meet()
 		m.waitLine()
 		m.forYou()
+		if m.afar() { // it has no page of dates
+			m.follows(false)
+		}
 		m.away()
 		m.handing()
 		m.whenFree()

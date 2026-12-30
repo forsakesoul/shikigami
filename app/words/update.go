@@ -130,7 +130,8 @@ var updateEn = Update{
 			"chats: Under “…”, How to reply sets the AI mark and the most messages an hour for one chat, on a phone too" + "\n" +
 			"chats: How to reply has three levels: Careful shows you every message first, Normal is as before, and Small talk joins in now and then in a group" + "\n" +
 			"sessions: Without Rex, a new session from Tools opens in the terminal you use for sessions: Terminal, iTerm or Ghostty" + "\n" +
-			"memory: What waits for you says so, instead of \"me\"",
+			"memory: What waits for you says so, instead of \"me\"" + "\n" +
+			"dates: See whom Shikigami will ask what and when, in every chat app, and how it ended. Change the time or drop it there, on a phone too",
 		"0.31.0": "assist: Say who to stop covering, pause everything or ask who is waiting, on the Mac or on a phone. Undo stands beside it" + "\n" +
 			"chats: On-call goes on by itself when the AI allowance or the hourly limit is back" + "\n" +
 			"people: People of WeChat are grouped by what they are to you. Confirm or change a guess with one click" + "\n" +
@@ -189,7 +190,8 @@ var updateZh = Update{
 			"chats: 对话「…」里的「怎么回」，可以单独设带不带 AI 标记、一小时最多发几条，手机上也能改" + "\n" +
 			"chats: 「怎么回」有三档：谨慎，每条先给你看；正常，和以前一样；闲聊群，偶尔也接一句" + "\n" +
 			"sessions: 没装 Rex 时，从「工具」新开的会话会开在你平时开会话的终端里，认得「终端」、iTerm 和 Ghostty" + "\n" +
-			"memory: 等你处理的事写成「等你」，不再是「等 me」",
+			"memory: 等你处理的事写成「等你」，不再是「等 me」" + "\n" +
+			"dates: 到点要帮你问谁、问什么、问出了什么结果，都列在日程里，哪个聊天软件的都有。改时间、不问了，点一下就行，手机上也能",
 		"0.31.0": "assist: 说一句就能停掉接管、全部暂停，或者问谁在等你，手机和 Mac 都行，旁边有「撤销」" + "\n" +
 			"chats: AI 额度恢复，或者过了每小时条数，值班会自己接着回" + "\n" +
 			"people: 微信里的人按关系分组。猜的关系点一下就能确认或改掉" + "\n" +
@@ -248,7 +250,8 @@ var updateJa = Update{
 			"chats: チャットの「…」の「返信のしかた」で、AI の印と 1 時間の上限をチャットごとに決められます。スマホでもできます" + "\n" +
 			"chats: 「返信のしかた」が 3 段階に。慎重はすべて先に見せ、標準は今までどおり、雑談はグループで時々ひとこと参加します" + "\n" +
 			"sessions: Rex がないとき、「ツール」から始めるセッションは、ふだんセッションを開くターミナル、iTerm、Ghostty で開きます" + "\n" +
-			"memory: あなたの対応待ちの件は「me」ではなく「あなた待ち」と表示します",
+			"memory: あなたの対応待ちの件は「me」ではなく「あなた待ち」と表示します" + "\n" +
+			"dates: 時間になったら誰に何を聞くか、その結果まで、すべてのチャットアプリの分を予定に表示します。時刻の変更や取り消しもでき、スマートフォンでも使えます",
 		"0.31.0": "assist: ひとこと言えば、担当を止める、すべて一時停止する、待っている人を聞くことができます。Mac でもスマホでも使え、元に戻せます" + "\n" +
 			"chats: AI の利用枠や 1 時間の上限が戻ると、当番が自動で返信を続けます" + "\n" +
 			"people: WeChat の相手が間柄ごとに並びます。推測はクリックで確認、変更できます" + "\n" +
@@ -307,7 +310,8 @@ var updateEs = Update{
 			"chats: En «…», Cómo responder fija la marca de IA y el máximo de mensajes por hora de cada chat, también en el teléfono" + "\n" +
 			"chats: Cómo responder tiene tres niveles: Con cuidado te enseña antes cada mensaje, Normal sigue igual y Charla comenta algo de vez en cuando en un grupo" + "\n" +
 			"sessions: Sin Rex, una sesión nueva desde Herramientas se abre en la terminal que usas para tus sesiones: Terminal, iTerm o Ghostty" + "\n" +
-			"memory: Lo que espera por ti lo dice así, ya no «me»",
+			"memory: Lo que espera por ti lo dice así, ya no «me»" + "\n" +
+			"dates: Ve a quién preguntará Shikigami, qué y cuándo, en todas las aplicaciones de chat, y en qué quedó. Cambia la hora o quítalo ahí mismo, también en el teléfono",
 		"0.31.0": "assist: Dile a quién dejar de cubrir, que lo pause todo o pregunta quién te espera, en el Mac o en el teléfono. Se puede deshacer" + "\n" +
 			"chats: La guardia sigue sola cuando vuelve la cuota de la IA o pasa el límite por hora" + "\n" +
 			"people: Las personas de WeChat se agrupan por relación. Confirma o cambia una suposición con un clic" + "\n" +

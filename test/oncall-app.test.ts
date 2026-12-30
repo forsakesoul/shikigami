@@ -75,7 +75,7 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((await send({ id: 1, do: "hello", protocol: PROTOCOL })).ok.can).toEqual(LOOK);
   expect(await confirm(open.question)).toMatchObject({ error: "readonly" });
   ask("a1", "发布");
-  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["limit", "oc_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"]])
+  for (const [verb, id] of [["pause"], ["all"], ["trial"], ["cover", "oc_lin"], ["hold", "oc_lin"], ["off", "oc_lin"], ["admit", "oc_lin"], ["leave", "oc_g"], ["review", "oc_g"], ["agree", "a1"], ["refuse", "a1"], ["later", "a1"], ["trust", "oc_lin"], ["trustall"], ["free"], ["unfree"], ["learn"], ["forget"], ["retry"], ["reopen", "claude-a"], ["close", "x"], ["unwatch", "m1@example.com"], ["mailstart"], ["dy-on", "a"], ["dy-send", "c"], ["dy-look", "a"], ["dy-remove", "a"], ["dy-signin", "Default"], ["pp-set", "ou_lin"], ["pp-say"], ["pp-undo", "x"], ["pp-link", "ou_lin"], ["pp-mark", "ou_lin"], ["limit", "oc_lin"], ["bd-done", "0a1b"], ["dd-done", "0a1b"], ["dd-open", "0a1b"], ["fu-move", "lark:1"], ["fu-cancel", "lark:1"]])
     expect(await act(verb!, { id })).toMatchObject({ error: "readonly" });
   // Opening the session of a covered chat would start one.
   expect(await act("session", { id: "oc_lin" })).toMatchObject({ error: "readonly" });
@@ -268,6 +268,38 @@ test("a chat is switched on again without a question, a followed group keeps its
   await act("review", { id: "oc_g" });
   expect(chat("oc_g")).toMatchObject({ review: true });
   expect(await act("hold", { id: "oc_unknown" })).toMatchObject({ error: "gone" });
+});
+
+test("what is to be asked at a time is there for every chat app, and can be moved, left out once and dropped", async () => {
+  const noon = new Date(now).setHours(12, 0, 0, 0), amu: Target = { chat: "wxid_a", scope: "person", peer: "wxid_a", name: "阿木", since: 1 };
+  wechat.set("plan", { owner: "wxid_me", epoch: "w", allSince: 0, targets: { wxid_a: amu }, excluded: [] });
+  desk.others = [wechat];
+  now = noon;
+  const one = note(desk, { target: lin, time: "tomorrow 10am", wish: "接口好了没", owner: "claude-a" }, noon), two = note(wechat, { target: amu, time: "every day at 9:30", wish: "到了没" }, noon);
+  expect([one.id, two.id]).toEqual(["1", "1"]); // each app counts for itself
+  const list = () => (s.state() as unknown as { follow: Record<string, unknown>[] }).follow, of = (id: string) => list().find((f) => f.id === id)!;
+  expect(of("lark:1")).toMatchObject({ app: "lark", chat: "oc_lin", name: "小林", scope: "person", what: "接口好了没", state: "set", halted: false, due: new Date(one.due).toISOString(), every: "", result: "" });
+  expect(of("wechat:1")).toMatchObject({ app: "wechat", name: "阿木", canSkip: true });
+  expect(of("wechat:1").every).toContain("09:30");
+  // A phone sees it too, and no key of a person.
+  expect(of("lark:1")).not.toHaveProperty("who");
+  await send({ id: 9, do: "hello", protocol: PROTOCOL, people: true, locale: "zh", apps: ["lark", "wechat"] });
+  expect(of("lark:1")).toHaveProperty("who");
+
+  const [time] = of("lark:1").times as string[];
+  expect(await act("fu-move", { id: "lark:1", text: time })).toMatchObject({ ok: {} });
+  expect(of("lark:1").due).toBe(new Date(time!.replace(" ", "T")).toISOString());
+  const kept = of("lark:1").due;
+  expect(await act("fu-move", { id: "lark:1", text: "whenever" })).toMatchObject({ error: "unclear", message: expect.stringMatching(/\p{sc=Han}/u) });
+  expect(of("lark:1").due).toBe(kept);
+
+  expect(await act("fu-skip", { id: "wechat:1" })).toMatchObject({ ok: {} });
+  expect(new Date(of("wechat:1").due as string).getTime()).toBe(new Date(two.due).setDate(new Date(two.due).getDate() + 1));
+  expect(await act("fu-cancel", { id: "wechat:1" })).toMatchObject({ ok: {} });
+  expect(list().map((f) => f.id)).toEqual(["lark:1"]); // the one of the other app with the same number stays
+  for (const id of ["wechat:1", "lark:9", "nowhere:1", ""]) expect(await act("fu-cancel", { id })).toMatchObject({ error: "gone" });
+  await act("pause");
+  expect(of("lark:1")).toMatchObject({ halted: true });
 });
 
 test("each chat app has its own switches; pausing takes both", async () => {
