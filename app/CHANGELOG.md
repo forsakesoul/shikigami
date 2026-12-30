@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## Next
+
+- **Memory links a date to the matter it is about,** also when it was agreed in another chat or another chat app.
+- **Memory puts what is quiet below the rest.** Nothing heard for a week, or for a month of what waits for you: it stands last, and is not taken for done.
+- **Memory joins a matter that was called something else** on another day. It asks no extra question of the AI, asks you only when it is unclear, once a day at most, and a day that was joined by mistake can be split off.
+
 ## 0.32.0
 
 - **Backup**, in Settings. A copy of on-call's data is kept every day and before each update; go back to any of them, and undo that.

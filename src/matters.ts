@@ -5,24 +5,29 @@ import { Database } from "bun:sqlite";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { flat, hash, type Matter, type Report } from "./daily.ts";
+import { apart, asked, PAIR, pieces, weigher } from "./pieces.ts";
 import { secretive } from "./secretive.ts";
+
+export { asked, pieces };
 
 export type Circle = "work" | "life";
 export type Kind = "person" | "session" | "chat" | "note" | "date";
 /** Why two things belong together. The app says it in the user's language. */
-export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed";
+export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed" | "about";
 export interface Link { kind: Kind; ref: string; app: string; name: string; at: number; why: Why }
 /** One day of a matter: what came of it then. */
-export interface Step { at: number; text: string; where: string; app: string; chat: string; session: string; sessionName: string }
+export interface Step { /** The matter of that day's report. */ id: string; at: number; text: string; where: string; app: string; chat: string; session: string; sessionName: string }
 export interface Thing { id: string; title: string; outcome: string; state: Matter["state"]; waits: string; circle: Circle; from: number; to: number; renamed: boolean }
 export interface Folk { key: string; /** All their accounts. */ keys: string[]; name: string; /** What else they are called. */ names: string[]; about: string }
 export interface Page { /** Path in the notes. */ path: string; title: string; text: string; at: number }
 export interface Session { id: string; /** What the reports call it. */ address: string; title: string; dir: string; last: number }
-/** A date that was agreed on. chat: where, as a link has it. */
-export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number }
+/** A date that was agreed on. chat: where, as a link has it. who: the name of whoever said it, empty for the user. */
+export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number; who?: string; /** When it is over. */ until?: number }
 export interface Sources {
   reports(): Report[];
   dates?(): Agreed[];
+  /** Matters that the user said are not over, by their ID, and when they said so. */
+  kept?(): Map<string, number>;
   people(): Folk[];
   notes(): Page[];
   sessions(): Session[];
@@ -33,24 +38,6 @@ export interface Sources {
 }
 export type Hit = { kind: "matter" | Exclude<Kind, "chat">; ref: string; title: string; line: string; at: number; /** Only one word of the question fits: it may be something else. */ weak?: true };
 
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu;
-const bare = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
-/** Words of scripts with spaces, and pairs of neighbouring characters of Chinese and Japanese, which have none. SQLite's own trigrams do not find a word of two characters. */
-export function pieces(text: string): string[] {
-  const t = text.normalize("NFKC").toLowerCase(), out: string[] = [];
-  for (const [run] of t.matchAll(CJK)) { const c = [...run]; if (c.length === 1) out.push(run); for (let i = 0; i + 1 < c.length; i++) out.push(c[i]! + c[i + 1]!); }
-  return [...out, ...(bare(t.replace(CJK, " ")).match(/[\p{L}\p{N}]+/gu) ?? [])];
-}
-/** They are in every question and tell nothing. */
-const EMPTY = new Set(("the a an is was were are did do does of to for on in at and or it we i you my me our with about what who why how when which where that this happened decided " +
-  "que el la los las de del en por quien con se un una y paso como cuando donde " +
-  "什么 怎么 为什 多少 哪天 时候 是什 了什 后来 最后 那个 这个 我们 你们 他们 之前 上次 的事 怎样 来着 还是 是不 不是 有没 没有 可以 一下 事情 后怎 么定 么样 定的 " +
-  "です ます した って どう うな なっ った の件 あの その この だっ").split(" "));
-/** Pairs with such a character in them only join two words. */
-const JOINS = /^(?:.*[的了吗呢吧啊谁哪么是在和跟就都也还把被让给我你他她它这那]|.*[はがをにのもへ])/u;
-export const asked = (q: string) => [...new Set(pieces(q))].filter((p) => !EMPTY.has(p) && !(PAIR.test(p) && JOINS.test(p)) && (p.length > 1 || CJK_ONE.test(p) || /\d/.test(p)));
-const PAIR = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{2}$/u;
-const CJK_ONE = /^\p{Script=Han}$/u;
 const MOST = 24;
 
 export const memoryPath = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI_HOME || join(env.HOME ?? "", ".shikigami"), "oncall", "memory.sqlite");
@@ -61,6 +48,8 @@ export class Matters {
   readonly db: Database;
   private folk: Folk[] = [];
   private dates: Agreed[] = [];
+  private handed = new Map<string, string>();
+  private kept = new Map<string, number>();
   private asOf = 0;
   constructor(path: string, private from: Sources) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -97,10 +86,11 @@ export class Matters {
       const fresh = this.takeList("note", notes.map((n) => ({ ref: n.path, title: n.title, body: n.text.split("\n").filter((l) => !secretive(l)).join("\n") })));
       this.cite(notes, changed, fresh);
       const came = this.takeList("date", dates.map((d) => ({ ref: d.id, title: d.title, body: d.line })));
-      if (changed.size > 0 || came.size > 0) this.agree(dates);
+      if (changed.size > 0 || came.size > 0 || this.mark("agree") !== AGREE) { this.agree(dates, people); this.setMark("agree", AGREE); }
     })();
     this.folk = people;
     this.dates = dates;
+    this.kept = this.from.kept?.() ?? new Map();
     this.asOf = now;
   }
   /** Of a list, those that changed; what is no longer in it goes. */
@@ -112,29 +102,47 @@ export class Matters {
     return fresh;
   }
   private takeMatters(reports: Report[]): Set<string> {
-    const had = JSON.parse(this.mark("reports") ?? "{}") as Record<string, string>, now: Record<string, string> = {}, changed = new Set<string>(), days = new Map<string, { day: string; m: Matter }[]>();
+    // Made by an older version: everything is put together anew, and what the user changed stays.
+    const had = (this.mark("steps") === STEPS ? JSON.parse(this.mark("reports") ?? "{}") : {}) as Record<string, string>, now: Record<string, string> = {}, changed = new Set<string>(), days = new Map<string, { day: string; m: Matter }[]>(), moved = new Map<string, string>();
     for (const r of reports) {
       const h = now[r.day] = hash(JSON.stringify(r.matters)), fresh = had[r.day] !== h;
-      if (fresh) for (const { matter } of this.db.query("select matter from step where day=?").all(r.day) as { matter: string }[]) changed.add(matter);
-      for (const m of r.matters) { const id = m.first ?? m.id; days.set(id, [...(days.get(id) ?? []), { day: r.day, m }]); if (fresh) changed.add(id); }
+      if (fresh) for (const { matter } of this.db.query("select matter from step where day=?1 or day like ?1||'#%'").all(r.day) as { matter: string }[]) changed.add(matter);
+      for (const m of r.matters) {
+        const id = m.first ?? m.id;
+        if (id !== m.id) moved.set(m.id, id);
+        // Forgotten before it turned out to belong to another one: it does not come back with that.
+        if (this.db.query("select 1 from gone where id=?").get(hash(m.id))) continue;
+        days.set(id, [...(days.get(id) ?? []), { day: r.day, m }]); if (fresh) changed.add(id);
+      }
+    }
+    // One that is part of another now hands on what the user called it and cut from it.
+    for (const id of changed) {
+      const to = moved.get(id), name = to === undefined || days.has(id) ? undefined : (this.db.query("select name from matter where id=?").get(id) as { name: string | null } | null);
+      if (to === undefined || !name) continue;
+      if (name.name !== null) this.handed.set(to, name.name);
+      this.db.query("insert or ignore into cut select ?, kind, ref from cut where matter=?").run(to, id);
     }
     for (const id of changed) {
-      const all = days.get(id), one = this.db.query("select 1 from gone where id=?").get(hash(id));
+      const all = days.get(id)?.sort((a, b) => a.m.to - b.m.to), one = this.db.query("select 1 from gone where id=?").get(hash(id));
       this.db.query("delete from step where matter=?").run(id);
       this.db.query("delete from link where matter=? and why<>'cited'").run(id);
       if (!all || one) { this.remove(id); continue; }
       const last = all.at(-1)!.m, first = all[0]!.m;
       this.db.query("insert into matter values(?,?,null,?,?,?,?,?,?) on conflict(id) do update set title=excluded.title, outcome=excluded.outcome, state=excluded.state, waits=excluded.waits, circle=excluded.circle, since=excluded.since, until=excluded.until")
         .run(id, first.title, last.outcome, last.state, last.waits ?? "", all.some((x) => x.m.life) ? "life" : "work", first.from, last.to);
-      for (const { day, m } of all) {
-        this.db.query("insert or replace into step values(?,?,?,?)").run(id, day, m.to, JSON.stringify({ text: flat(m.outcome || m.title, 120), where: m.where, app: m.app, chat: m.chat, session: m.session, sessionName: m.sessionName }));
+      for (const [i, { day, m }] of all.entries()) {
+        this.db.query("insert or replace into step values(?,?,?,?)").run(id, all.findIndex((x) => x.day === day) === i ? day : day + "#" + m.id, m.to, JSON.stringify({ id: m.id, text: flat(m.outcome || m.title, 120), where: m.where, app: m.app, chat: m.chat, session: m.session, sessionName: m.sessionName }));
         if (m.who) this.link(id, { kind: "person", ref: m.who, app: m.app, name: m.name, at: m.to, why: "with" });
         for (const o of m.others) if (o.who) this.link(id, { kind: "person", ref: o.who, app: m.app, name: o.name, at: m.to, why: "named" });
         if (m.session) this.link(id, { kind: "session", ref: m.session, app: "", name: m.sessionName, at: m.to, why: "worked" });
         if (m.chat) this.link(id, { kind: "chat", ref: m.app + ":" + m.chat, app: m.app, name: m.where || m.name, at: m.to, why: "asked" });
       }
+      const name = this.handed.get(id);
+      if (name !== undefined) this.db.query("update matter set name=coalesce(name, ?) where id=?").run(name, id);
       this.words(id);
     }
+    this.handed.clear();
+    this.setMark("steps", STEPS);
     if (changed.size > 0 || Object.keys(had).length !== reports.length) this.setMark("reports", JSON.stringify(now));
     return changed;
   }
@@ -164,12 +172,29 @@ export class Matters {
     }
   }
 
-  /** A date belongs to a matter when it was agreed in the same chat and is about the same. */
-  private agree(dates: Agreed[]): void {
-    this.db.query("delete from link where why='agreed'").run();
-    for (const t of this.list()) {
-      const chats = new Set(this.links(t.id).filter((l) => l.kind === "chat").map((l) => l.ref)), words = new Set(asked(t.title));
-      for (const d of dates) if (chats.has(d.chat) && Math.abs(d.at - t.to) < MONTH && alike(words, new Set(asked(d.title)))) this.link(t.id, { kind: "date", ref: d.id, app: d.app, name: d.title, at: d.at, why: "agreed" });
+  /** A date belongs to a matter that it is about, whichever chat it was agreed in. In a chat of the matter, or from
+   * somebody who is in it, two words of it are enough; from anywhere else it takes most of them. Words that are in many
+   * matters say little. Of several matters only those that fit best get it. */
+  private agree(dates: readonly Agreed[], people: readonly Folk[]): void {
+    this.db.query("delete from link where kind='date'").run();
+    const called = new Map(people.flatMap((p) => p.keys.map((k) => [k, [p.name, ...p.names]] as const)));
+    const all = this.list().map((t) => {
+      const links = this.links(t.id), first = (this.db.query("select title from matter where id=?").get(t.id) as { title: string }).title;
+      const title = new Set(asked(t.title + "\n" + first)), whole = new Set([...title, ...asked(this.steps(t.id).map((s) => s.text).join("\n"))]);
+      return { t, title, whole, chats: new Set(links.filter((l) => l.kind === "chat").map((l) => l.ref)), names: new Set(links.filter((l) => l.kind === "person").flatMap((l) => [l.name, ...(called.get(l.ref) ?? [])])) };
+    });
+    const weigh = weigher(all.map((x) => x.whole));
+    for (const d of dates) {
+      const words = asked(d.title), full = weigh(words), fits: { id: string; near: boolean; score: number }[] = [];
+      for (const x of all) {
+        if (d.at < x.t.from - MONTH || d.at > x.t.to + MONTH) continue;
+        const near = x.chats.has(d.chat) || (!!d.who && x.names.has(d.who)), own = words.filter((w) => x.title.has(w)), any = words.filter((w) => x.whole.has(w));
+        const score = own.length === 0 ? 0 : Math.max(weigh(own) / Math.min(full, weigh(x.title)), weigh(any) / full);
+        // Two pairs of Chinese characters may be one word of three, such as "review meeting": elsewhere that is too little.
+        if (near ? (any.length >= 2 && score >= 0.6) || (apart(any) >= 2 && score >= 0.35) : (any.length >= 3 || own.filter((w) => !PAIR.test(w)).length >= 2) && score >= 0.7) fits.push({ id: x.t.id, near, score });
+      }
+      const near = fits.some((f) => f.near), best = Math.max(...fits.filter((f) => f.near === near).map((f) => f.score));
+      for (const f of fits) if (f.near === near && f.score >= best * 0.8) this.link(f.id, { kind: "date", ref: d.id, app: d.app, name: d.title, at: d.at, why: this.db.query("select 1 from link where matter=? and kind='chat' and ref=?").get(f.id, d.chat) ? "agreed" : "about" });
     }
   }
 
@@ -181,6 +206,16 @@ export class Matters {
     if (who === undefined) return (this.db.query("select * from matter order by until desc").all() as Row[]).map(thing);
     const keys = this.folk.find((p) => p.keys.includes(who))?.keys ?? [who];
     return (this.db.query("select * from matter where id in (select matter from link where kind='person' and ref in (" + keys.map(() => "?").join(",") + ")) order by until desc").all(...keys) as Row[]).map(thing);
+  }
+  /** Nothing was heard of it for long. That is not an end: it only stands further down. What waits for the user stays much
+   * longer, and what has a date ahead is on its way. */
+  quiet(t: Thing, now = Date.now()): boolean {
+    if (t.state === "done" || now - Math.max(t.to, this.kept.get(t.id) ?? 0) < (t.waits === "me" ? MONTH : WEEK)) return false;
+    return !this.links(t.id).some((l) => l.kind === "date" && (this.dates.find((d) => d.id === l.ref)?.until ?? 0) > now);
+  }
+  /** The newest first, and after all of them those that are quiet. */
+  ranked(who?: string, now = Date.now()): (Thing & { quiet: boolean })[] {
+    return this.list(who).map((t) => ({ ...t, quiet: this.quiet(t, now) })).sort((a, b) => Number(a.quiet) - Number(b.quiet));
   }
   session(address: string): Session | undefined { return this.from.sessions().find((x) => x.address === address); }
   person(key: string): Folk | undefined { return this.folk.find((p) => p.keys.includes(key)); }
@@ -201,7 +236,7 @@ export class Matters {
   /** Takes it out for good. The daily report it was in stays as it is. */
   forget(id: string): boolean {
     if (!this.get(id)) return false;
-    this.db.transaction(() => { this.db.query("insert or ignore into gone values(?)").run(hash(id)); this.remove(id); })();
+    this.db.transaction(() => { for (const x of [id, ...this.steps(id).map((s) => s.id)]) this.db.query("insert or ignore into gone values(?)").run(hash(x)); this.remove(id); })();
     // Until then the text is still in the file beside the database.
     this.db.query("pragma wal_checkpoint(TRUNCATE)").all();
     return true;
@@ -237,9 +272,11 @@ export class Matters {
     return out.slice(0, most);
   }
 }
-const MONTH = 30 * 86_400_000;
-/** Most of the shorter one is in the other, and more than one word. */
-const alike = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].filter((x) => b.has(x)).length >= Math.max(2, Math.ceil(Math.min(a.size, b.size) * 0.6));
+const WEEK = 7 * 86_400_000, MONTH = 30 * 86_400_000;
+/** How dates are given to matters: another value has it done anew. */
+const AGREE = "2";
+/** How the days of matters are kept: likewise. */
+const STEPS = "2";
 /** The line of a note that says most of what was asked, never one with a password in it. */
 function bestLine(text: string, q: readonly string[]): string {
   let best = "", most = 0;

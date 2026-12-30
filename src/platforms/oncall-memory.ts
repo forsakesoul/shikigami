@@ -3,7 +3,8 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { sorter, type Asker } from "../confined.ts";
 import { clean, dailyPath, grounded, Ledger, numbers, speak } from "../daily.ts";
-import { standings } from "../daily-ends.ts";
+import { ends, rootOf, standings } from "../daily-ends.ts";
+import { split, told, wondered } from "../daily-kin.ts";
 import { dayOf, look as datesOf, type Time } from "../dates.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { Matters, memoryPath, type Agreed, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
@@ -58,7 +59,7 @@ export function noteReader(root: () => string | null): () => Page[] {
 }
 const when = (t: Time): string => { if ("day" in t) return t.day + (t.to ? " – " + t.to : ""); const d = new Date(t.at); return dayOf(t.at) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 /** What was agreed on in any chat app: not what is still asked about, nobody's leave, and no quotes. */
-const agreed = (env: NodeJS.ProcessEnv): Agreed[] => datesOf(env, Date.now()).plans.flatMap((p) => (p.state === "on" && p.time && !p.leave ? [{ id: p.id, title: p.title, line: [when(p.time), p.where].filter(Boolean).join(" · "), app: p.source, chat: p.chat, at: p.from.at }] : []));
+const agreed = (env: NodeJS.ProcessEnv): Agreed[] => datesOf(env, Date.now()).plans.flatMap((p) => (p.state === "on" && p.time && !p.leave ? [{ id: p.id, title: p.title, line: [when(p.time), p.where].filter(Boolean).join(" · "), app: p.source, chat: p.chat, at: p.from.at, who: p.from.who, until: "day" in p.time ? new Date((p.time.to ?? p.time.day) + "T23:59:59").getTime() : p.time.at }] : []));
 export function sourcesOf(desk: () => Pick<Desk, "db" | "get">, env: NodeJS.ProcessEnv, history: () => History = (() => { let h: History | undefined; return () => (h ??= new History()); })(), notes: () => string | null = () => notesDir(env)): Sources {
   const path = dailyPath(env);
   let ledger: Ledger | undefined;
@@ -74,6 +75,7 @@ export function sourcesOf(desk: () => Pick<Desk, "db" | "get">, env: NodeJS.Proc
       // As it stands by now, also where the user said so later.
       return l.reports().map((r) => ({ ...r, matters: r.matters.map((m) => { const s = at.of(m).state; return s === m.state ? m : { ...m, state: s }; }) }));
     },
+    kept: () => (existsSync(path) ? new Map([...ends((ledger ??= new Ledger(path)))].flatMap(([id, e]) => (e.over ? [] : [[id, e.at] as const]))) : new Map()),
     people: () => folk(desk(), localeOf(desk().get("locale"))),
     dates: () => agreed(env),
     notes: noteReader(notes), sessions: all,
@@ -103,14 +105,22 @@ export async function answer(m: Matters, question: string, hits: readonly Hit[],
 export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.env, ask: Asker = sorter("memory"), open: () => Matters = () => new Matters(memoryPath(env), sourcesOf(desk, env))): MemoryPage {
   let m: Matters | undefined;
   const at = () => { m ??= open(); m.sync(); return m; };
+  const kept = <T>(fn: (l: Ledger) => T): T | undefined => { if (!existsSync(dailyPath(env))) return undefined; const l = new Ledger(dailyPath(env)); try { return fn(l); } finally { l.close(); } };
+  /** Whatever it changed shows at once. */
+  const anew = <T>(got: T): T => { m ??= open(); m.sync(Date.now(), 0); return got; };
+  const side = (id: string) => { const t = at().get(id); return t && { id, title: t.title, outcome: t.outcome, to: iso(t.to) }; };
   return {
     renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; },
-    view(who) { const list = at().list(who || undefined); return { matters: list.slice(0, who ? 50 : 60).map((t) => ({ ...row(t), people: at().links(t.id).filter((l) => l.kind === "person").slice(0, 3).map((l) => ({ id: l.ref, name: l.name })) })), total: list.length }; },
+    view(who) {
+      const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet), doubt = who ? undefined : kept((l) => wondered(l, Date.now()));
+      const a = doubt && side(rootOf(doubt.a)), b = doubt && side(rootOf(doubt.b));
+      return { ...(a && b ? { pair: { id: doubt.id, a, b } } : {}), matters: [...list.filter((t) => !t.quiet).slice(0, who ? 50 : 60), ...quiet.slice(0, 20)].map((t) => ({ ...row(t), people: at().links(t.id).filter((l) => l.kind === "person").slice(0, 3).map((l) => ({ id: l.ref, name: l.name })) })), total: list.length };
+    },
     one(id) {
       const s = at(), t = s.get(id);
       if (!t) return undefined;
       const links = s.links(id).map((l) => ({ ...l, at: iso(l.at), ...(l.kind === "person" ? { id: s.person(l.ref)?.key ?? l.ref, name: l.name || s.person(l.ref)?.name || "" } : l.kind === "session" ? { id: s.session(l.ref)?.id ?? "", name: s.session(l.ref)?.title || l.name } : { id: l.ref }) }));
-      return { ...row(t), steps: s.steps(id).map((x) => ({ ...x, at: iso(x.at) })), links };
+      return { ...row(t), quiet: s.quiet(t), steps: s.steps(id).map((x) => ({ ...x, at: iso(x.at), ...(x.id !== id ? { apart: true } : {}) })), links };
     },
     find(q) { return { hits: at().search(q).map((h) => ({ ...h, at: h.at ? iso(h.at) : "" })) }; },
     async answer(q, lang, signal) { const s = at(), got = await answer(s, q, s.search(q), lang, ask, signal); return got ? { text: got.text, from: got.from.map((h) => ({ kind: h.kind, ref: h.ref, title: h.title })) } : { text: "", from: [] }; },
@@ -118,22 +128,24 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
     unlink: (id, kind, ref) => at().unlink(id, kind, ref),
     title: (id) => at().get(id)?.title,
     forget: (id) => at().forget(id),
+    same: (pair, one) => anew(kept((l) => told(l, pair, one, Date.now())) ?? false),
+    split: (id, step) => anew(at().steps(id).some((s) => s.id === step) && kept((l) => split(l, step, Date.now())) !== undefined),
   };
 }
 
-const words: Record<Locale, { none: string; empty: string; weak: string; forgot: (t: string) => string; usage: string; gone: string; kinds: Record<Hit["kind"] | "chat", string>; why: Record<string, string>; waits: (w: string) => string; note: string }> = {
+const words: Record<Locale, { none: string; empty: string; weak: string; forgot: (t: string) => string; usage: string; gone: string; kinds: Record<Hit["kind"] | "chat", string>; why: Record<string, string>; waits: (w: string) => string; quiet: string; note: string }> = {
   zh: { none: "没找到。", empty: "还没有记下的事。式神日报每天整理一次，有了日报就有。", weak: "没有完全对得上的，这些可能有关：", forgot: (t) => "已忘掉「" + t + "」，以后也不会再整理出来。日报、聊天和会话记录都还在。", gone: "没有这件事。",
     usage: "recall [<想找的话>] [--json] | recall show <编号> | recall forget <编号>", kinds: { matter: "事", person: "人", session: "会话", note: "笔记", chat: "聊天", date: "日程" },
-    why: { with: "跟这个人聊的", asked: "在这里聊过", named: "这个人在聊天里", worked: "是它做的", cited: "会话里写到了这条笔记", agreed: "在同一个聊天里说定的" }, waits: (w) => "等 " + w, note: "只存在这台电脑上。" },
+    why: { with: "跟这个人聊的", asked: "在这里聊过", named: "这个人在聊天里", worked: "是它做的", cited: "会话里写到了这条笔记", agreed: "在同一个聊天里说定的", about: "说的是同一件事" }, waits: (w) => "等 " + w, quiet: "有一阵没动静", note: "只存在这台电脑上。" },
   en: { none: "Nothing found.", empty: "Nothing kept yet. It comes from the daily report, once a day.", weak: "Nothing fits fully. These may be related:", forgot: (t) => "Forgot “" + t + "”. It will not be put together again. The daily report, chats and sessions stay as they are.", gone: "No such matter.",
     usage: "recall [<words>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "matter", person: "person", session: "session", note: "note", chat: "chat", date: "date" },
-    why: { with: "talked with them", asked: "talked about here", named: "took part in the chat", worked: "did the work", cited: "a session wrote about this note", agreed: "agreed in the same chat" }, waits: (w) => "waiting for " + w, note: "Kept on this computer only." },
+    why: { with: "talked with them", asked: "talked about here", named: "took part in the chat", worked: "did the work", cited: "a session wrote about this note", agreed: "agreed in the same chat", about: "about the same thing" }, waits: (w) => "waiting for " + w, quiet: "nothing heard for a while", note: "Kept on this computer only." },
   ja: { none: "見つかりませんでした。", empty: "まだ記録がありません。日報から 1 日 1 回まとめます。", weak: "ぴったりのものはありません。関係がありそうなもの：", forgot: (t) => "「" + t + "」を忘れました。もう作り直しません。日報、チャット、セッションはそのままです。", gone: "その件はありません。",
     usage: "recall [<探す言葉>] [--json] | recall show <番号> | recall forget <番号>", kinds: { matter: "件", person: "人", session: "セッション", note: "メモ", chat: "チャット", date: "予定" },
-    why: { with: "この人と話した", asked: "ここで話した", named: "チャットにいた", worked: "作業した", cited: "セッションがこのメモに触れた", agreed: "同じチャットで決まった" }, waits: (w) => w + "待ち", note: "このパソコンにだけ保存しています。" },
+    why: { with: "この人と話した", asked: "ここで話した", named: "チャットにいた", worked: "作業した", cited: "セッションがこのメモに触れた", agreed: "同じチャットで決まった", about: "同じ件の予定" }, waits: (w) => w + "待ち", quiet: "しばらく動きなし", note: "このパソコンにだけ保存しています。" },
   es: { none: "No se ha encontrado nada.", empty: "Aún no hay nada guardado. Sale del informe diario, una vez al día.", weak: "Nada encaja del todo. Esto puede tener que ver:", forgot: (t) => "Olvidado: «" + t + "». No se volverá a crear. El informe diario, los chats y las sesiones siguen igual.", gone: "No existe ese asunto.",
     usage: "recall [<palabras>] [--json] | recall show <id> | recall forget <id>", kinds: { matter: "asunto", person: "persona", session: "sesión", note: "nota", chat: "chat", date: "fecha" },
-    why: { with: "se habló con esta persona", asked: "se habló aquí", named: "estaba en el chat", worked: "hizo el trabajo", cited: "una sesión escribió sobre esta nota", agreed: "se acordó en el mismo chat" }, waits: (w) => "espera a " + w, note: "Solo se guarda en este ordenador." },
+    why: { with: "se habló con esta persona", asked: "se habló aquí", named: "estaba en el chat", worked: "hizo el trabajo", cited: "una sesión escribió sobre esta nota", agreed: "se acordó en el mismo chat", about: "trata de lo mismo" }, waits: (w) => "espera a " + w, quiet: "sin novedades desde hace tiempo", note: "Solo se guarda en este ordenador." },
 };
 const day = (ms: number) => { const d = new Date(ms), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
 /** `shikigami recall`. No AI is asked here: a session that runs it is one. */
@@ -147,7 +159,7 @@ export function recall(args: string[], lang: Locale, open: () => Matters, say: (
       const t = m.get(id)!;
       if (first === "forget") { m.forget(id); say(w.forgot(t.title)); return 0; }
       if (json) return out({ ...row(t), steps: m.steps(id).map((s) => ({ ...s, at: iso(s.at) })), links: m.links(id).map((l) => ({ ...l, at: iso(l.at) })) });
-      say(t.title + (t.waits ? " (" + w.waits(t.waits) + ")" : "") + "\n" + t.outcome);
+      say(t.title + (t.waits ? " (" + w.waits(t.waits) + ")" : "") + (m.quiet(t) ? " (" + w.quiet + ")" : "") + "\n" + t.outcome);
       for (const s of m.steps(id)) say("  " + day(s.at) + "  " + s.text + (s.where ? "  (" + s.where + ")" : ""));
       for (const l of m.links(id)) say("  " + w.kinds[l.kind] + ": " + (l.name || l.ref) + "  [" + l.ref + "]  " + w.why[l.why]);
       return 0;
@@ -156,9 +168,9 @@ export function recall(args: string[], lang: Locale, open: () => Matters, say: (
     if (first === "forget" && rest.length === 0) { say(id === "" ? w.usage : w.gone); return 1; }
     const q = args.filter((a) => a !== "--json").join(" ").trim();
     if (q === "") {
-      const all = m.list(), over = (t: Thing) => Number(t.state === "done"), list = all.sort((a, b) => over(a) - over(b)).slice(0, 20);
+      const over = (t: Thing) => Number(t.state === "done"), all = m.ranked(), list = [...all.filter((t) => !t.quiet).sort((a, b) => over(a) - over(b)), ...all.filter((t) => t.quiet)].slice(0, 20);
       if (json) return out({ matters: list.map(row) });
-      say(list.length === 0 ? w.empty : list.map((t) => t.id + "  " + day(t.to) + "  " + t.title + (t.waits ? " (" + w.waits(t.waits) + ")" : "") + (t.outcome ? ": " + t.outcome : "")).join("\n") + "\n" + w.note);
+      say(list.length === 0 ? w.empty : list.map((t) => t.id + "  " + day(t.to) + "  " + t.title + (t.waits ? " (" + w.waits(t.waits) + ")" : "") + (t.quiet ? " (" + w.quiet + ")" : "") + (t.outcome ? ": " + t.outcome : "")).join("\n") + "\n" + w.note);
       return 0;
     }
     const hits = m.search(q);

@@ -102,22 +102,54 @@ test("a matter that got a new name is found by the old one and the new one", () 
 });
 
 const date = (id: string, title: string, more: Partial<Agreed> = {}): Agreed => ({ id, title, line: "2026-12-30 · 支付联调群", app: "lark", chat: "lark:oc_pay", at: T + DAY, ...more });
-test("a date belongs to a matter when it was agreed in the same chat and is about the same", () => {
-  const { m, at, again } = setup(refund(), [GU], [], {}, [date("p1", "退款超时上线"), date("p2", "吃饭"), date("p3", "退款超时上线", { chat: "lark:oc_other" }), date("p4", "退款超时上线", { at: T - 60 * DAY })]);
-  const linked = () => m.links("a1").filter((l) => l.kind === "date").map((l) => l.ref + " " + l.why);
-  expect(linked()).toEqual(["p1 agreed"]);
+test("a date belongs to the matter it is about, whichever chat it was agreed in", () => {
+  const { m, at, again } = setup(refund(), [GU], [], {}, [date("p1", "退款超时上线"), date("p2", "吃饭"), date("p3", "退款超时上线", { chat: "slack:C0OTHER", app: "slack" }), date("p5", "退款评审会", { chat: "slack:C0OTHER" }), date("p4", "退款超时上线", { at: T - 60 * DAY })]);
+  const linked = () => m.links("a1").filter((l) => l.kind === "date").map((l) => l.ref + " " + l.why).sort();
+  expect(linked()).toEqual(["p1 agreed", "p3 about"]);
   expect(m.search("吃饭")).toMatchObject([{ kind: "date", ref: "p2", line: "2026-12-30 · 支付联调群" }]);
   // Put off, it is still one; cut, it does not come back; called off, it is not found.
   at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-08" }));
   again();
-  expect(linked()).toEqual(["p1 agreed"]);
-  m.unlink("a1", "date", "p1");
+  expect(linked()).toEqual(["p1 agreed", "p3 about"]);
+  m.unlink("a1", "date", "p1"); m.unlink("a1", "date", "p3");
   at.dates = at.dates.map((d) => ({ ...d, line: "2027-01-09" }));
   again();
   expect(linked()).toEqual([]);
   at.dates = [];
   again();
   expect(m.search("吃饭")).toEqual([]);
+});
+test("dates from another chat: the right matter among many, and none for a word that fits everywhere", () => {
+  const far = { chat: "dingtalk:cid_far", app: "dingtalk", at: T };
+  const want: [string, string][] = [["数据库迁移上线", "db-move"], ["新办公室搬办公室", "office-move"], ["灰度发布 50%", "gray-release"], ["澄海合同续签", "contract"], ["Okta single sign-on", "sso"], ["Webhook retries go live", "webhook"], ["請求書の印刷 修正版", "insatsu"], ["Firma del contrato", "firma"],
+    ["需求评审会", ""], ["接口评审会", ""], ["发布评审", ""], ["周末吃饭", ""], ["Release review", ""], ["Mail to the customers", ""], ["定例会議", "kaigi"], ["打ち合わせ", ""], ["Reunión con clientes", ""]];
+  const { m } = setup([report("2026-12-26", ...cases.docs.map(([id, title, text]) => matter(id!, title!, text!)))], [], [], {}, want.map(([title], i) => date("p" + i, title, far)));
+  const got = want.map(([title], i) => [title, m.list().filter((t) => m.links(t.id).some((l) => l.ref === "p" + i)).map((t) => t.id).join()] as [string, string]);
+  expect(got).toEqual(want);
+});
+test("said by somebody who is in the matter, fewer of its words are enough, also from another chat app", () => {
+  const near = { chat: "slack:D0GU", app: "slack", at: T };
+  const dates = [date("p1", "退款接口联调", { ...near, who: "老顾" }), date("p2", "退款接口联调", near), date("p3", "吃饭", { ...near, who: "老顾" }), date("p4", "需求评审会", { ...near, who: "老顾" })];
+  const { m, at, again } = setup([report("2026-12-26", matter("a1", "退款超时", "接口超时改成 30 秒", { who: "ou_gu", name: "顾言", app: "lark", chat: "oc_pay" }), matter("a2", "搬办公室", "一月搬"), matter("a3", "接口评审会", "改到周四", { who: "ou_gu", name: "顾言" }))], [GU], [], {}, dates);
+  const linked = () => m.links("a1").filter((l) => l.kind === "date").map((l) => l.ref + " " + l.why);
+  expect(linked()).toEqual(["p1 about"]);
+  expect(m.links("a3").filter((l) => l.kind === "date")).toEqual([]); // both are reviews, of different things
+  // Links made by the rule before this one are made anew after an update, though nothing changed.
+  m.db.query("delete from link where kind='date'").run(); m.db.query("delete from marks where k='agree'").run();
+  again();
+  expect(linked()).toEqual(["p1 about"]);
+  expect(at.dates.length).toBe(4);
+});
+test("what nothing was heard of for long goes below what goes on, and is not done", () => {
+  const now = T + 20 * DAY, open = (id: string, days: number, more: Partial<Matter> = {}) => matter(id, "事情" + id, "在做", { state: "open", from: now - days * DAY, to: now - days * DAY, ...more });
+  const list = [open("old", 8), open("new", 6), open("mine", 20, { state: "waits", waits: "me" }), open("dated", 12, { title: "退款超时" }), open("kept", 15), matter("done", "搬办公室", "搬完了", { to: now - 2 * DAY }), open("ages", 40, { state: "waits", waits: "me" })];
+  const from: Sources = { reports: () => [report("2026-12-26", ...list)], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false,
+    dates: () => [date("p1", "退款超时上线", { at: now - DAY, until: now + DAY })], kept: () => new Map([["kept", now - DAY]]) };
+  const m = new Matters(":memory:", from);
+  m.sync(now);
+  expect(m.ranked(undefined, now).map((t) => t.id + " " + t.state + (t.quiet ? " quiet" : ""))).toEqual(["done done", "new open", "dated open", "kept open", "mine waits", "old open quiet", "ages waits quiet"]);
+  // Once the date is over, it is like the others.
+  expect(m.ranked(undefined, now + 2 * DAY).find((t) => t.id === "dated")!.quiet).toBeTrue();
 });
 test("nothing of a forgotten matter is left in the files", () => {
   const path = join(tempDir("matters-"), "m.sqlite"), m = new Matters(path, { reports: () => [report("2026-12-26", matter("a1", "zebrafish migration", "quokka settled"))], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });

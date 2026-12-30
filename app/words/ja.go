@@ -311,7 +311,7 @@ var ja = Text{
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
-		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("WeChat から学び始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
+		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("WeChat から学び始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.SameThing: fixed(memoryJa.SameDone), desk.OtherThing: fixed(memoryJa.OtherDone), desk.SplitThing: fixed(memoryJa.SplitDone), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
 	},
 
 	OpenApp: "式神を開く", Quit: "終了", MenuDuty: "当番", MenuView: "表示", MenuScenes: "デモ",
