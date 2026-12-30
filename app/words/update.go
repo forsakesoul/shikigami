@@ -126,11 +126,13 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next": "settings: Telegram and WhatsApp connect with a code you scan (beta)" + "\n" +
+		"next": "tools: Recommended programs, such as Rex and what your chat apps need, are installed with one press" + "\n" +
+			"settings: Telegram and WhatsApp connect with a code you scan (beta)" + "\n" +
 			"home: The pages have a new order, and ⌘1 to ⌘9 follow it" + "\n" +
 			"home: It says which chat app cannot be read, and signs you in again" + "\n" +
 			"settings: Drafted replies can take their voice from a Skill of yours" + "\n" +
-			"home: A count without names, once a day at most. It starts only after you say “Got it”",
+			"home: A count without names, once a day at most. It starts only after you say “Got it”" + "\n" +
+			"dates: Set your own leave and those of colleagues here",
 		"0.26.0": "More works without Lark now: the daily report, your own leave, who does what. Slack is connected here in the app, and groups in DingTalk can be covered. When on-call has no answer, it stays silent and tells you, instead of writing that you will get back to them.",
 		"0.25.0": "A new Tools page shows what else your AI can learn, such as using your own Chrome, your phone or your mail. It says what comes with a tool, what it can see and which step is missing, and removes it again. Homebrew can keep Shikigami and the app up to date.",
 		"0.24.0": "Before a leave you get a handover note that you check and send. Meetings from your chats go into a private Lark calendar, and colleagues' leave is noted. Sessions that only wait can be put away to free memory. New users start in the app with one press.",
@@ -156,11 +158,13 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next": "settings: Telegram、WhatsApp 扫码就能连（试用）" + "\n" +
+		"next": "tools: 推荐的程序点一下就都装好，像 Rex 和聊天软件要用的工具" + "\n" +
+			"settings: Telegram、WhatsApp 扫码就能连（试用）" + "\n" +
 			"home: 侧栏重新排过，⌘1 到 ⌘9 跟着变了" + "\n" +
 			"home: 哪个聊天软件读不到会写明，点一下就去登录" + "\n" +
 			"settings: 代写回复可以用你自己的 Skill 定口吻" + "\n" +
-			"home: 每天最多报一次匿名统计，你点了「知道了」才开始，随时能关",
+			"home: 每天最多报一次匿名统计，你点了「知道了」才开始，随时能关" + "\n" +
+			"dates: 自己和同事的休假，在这里就能设",
 		"0.26.0": "没有飞书，现在也能看日报、设自己的休假、记谁负责什么。Slack 可以直接在 App 里连接，钉钉的群也能逐个接管。值班答不了的，不再替你回「我确认一下」，会先告诉你，你定了再回对方。",
 		"0.25.0": "新的「工具」页列出你的 AI 还能多会些什么，比如用你自己的 Chrome 办事、操作手机、查邮件。装之前说清会装什么、能看到什么，装好了告诉你还差哪一步，不要了也能在这里卸载。也可以改由 Homebrew 更新式神和 App。",
 		"0.24.0": "休假前会写好交接单，你看过、点发送才发出去。聊天里定下的会自动记进飞书日历，只有你看得到。同事说了哪天休假也会记下来。只在等消息的会话可以收起，省内存。新用户装好 App 点一下就能开始。",
@@ -186,11 +190,13 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next": "settings: Telegram と WhatsApp につながります（ベータ）" + "\n" +
+		"next": "tools: Rex やチャットアプリに必要なものなど、おすすめをまとめて入れられます" + "\n" +
+			"settings: Telegram と WhatsApp につながります（ベータ）" + "\n" +
 			"home: ページと ⌘1〜⌘9 の順が変わりました" + "\n" +
 			"home: 読めないアプリから、すぐログインへ" + "\n" +
 			"settings: 返信の下書きの口調を自分の Skill で決められます" + "\n" +
-			"home: 匿名の集計を 1 日 1 回まで送ります。「わかりました」を押すまで始まりません",
+			"home: 匿名の集計を 1 日 1 回まで送ります。「わかりました」を押すまで始まりません" + "\n" +
+			"dates: 自分と同僚の休暇をここで設定できます",
 		"0.26.0": "Lark がなくても、日報、自分の休暇、担当の記録が使えます。Slack はアプリから接続でき、DingTalk のグループにも対応します。当番が答えられないときは「確認します」と返さず、先にあなたへ知らせます。",
 		"0.25.0": "新しい「ツール」ページで、AI にできることを増やせます。いつもの Chrome、スマホ、メールなどです。何が入り、何が見えるかを先に示し、足りない手順も伝えます。不要になればここで削除できます。式神とアプリの更新は Homebrew にも任せられます。",
 		"0.24.0": "休暇前に引き継ぎメモを用意し、確認して送信を押すまで送りません。チャットで決まった予定は自分だけの Lark カレンダーに入ります。同僚の休暇も記録します。メッセージ待ちのセッションは閉じてメモリを空けられます。初めての方はアプリから始められます。",
@@ -216,11 +222,13 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next": "settings: Telegram y WhatsApp se conectan escaneando un código (beta)" + "\n" +
+		"next": "tools: Los programas recomendados, como Rex y lo que piden tus apps de chat, se instalan de una vez" + "\n" +
+			"settings: Telegram y WhatsApp se conectan escaneando un código (beta)" + "\n" +
 			"home: Las páginas tienen otro orden, y ⌘1 a ⌘9 lo siguen" + "\n" +
 			"home: Dice qué app de chat no se puede leer y te lleva a entrar" + "\n" +
 			"settings: Los borradores pueden tomar su voz de una Skill tuya" + "\n" +
-			"home: Un recuento anónimo, como mucho una vez al día. Empieza solo si pulsas «Entendido»",
+			"home: Un recuento anónimo, como mucho una vez al día. Empieza solo si pulsas «Entendido»" + "\n" +
+			"dates: Pon aquí tus vacaciones y las de tus colegas",
 		"0.26.0": "Ahora funciona más sin Lark: el informe diario, tus vacaciones y quién lleva qué. Slack se conecta aquí en la app y se pueden cubrir grupos de DingTalk. Si la guardia no sabe responder, no escribe nada y te avisa a ti.",
 		"0.25.0": "La nueva página Herramientas muestra qué más puede aprender tu IA, como usar tu Chrome, tu móvil o tu correo. Dice qué se instala, qué puede ver y qué paso falta, y también lo desinstala. Homebrew puede mantener al día Shikigami y la app.",
 		"0.24.0": "Antes de unas vacaciones tienes una nota de traspaso que revisas y envías tú. Las reuniones de tus chats van a un calendario privado de Lark, y se anotan las ausencias de colegas. Las sesiones que solo esperan se pueden cerrar para liberar memoria. Quien empieza lo hace desde la app.",

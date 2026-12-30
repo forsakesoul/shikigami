@@ -99,6 +99,22 @@ Set `RUN_ID` to the ID of an active run. The Rex console supports pause, continu
 - **Shikigami tracks the handoff.** Local SQLite records events, approvals, runs, outgoing messages and audit history. After a restart, the controller checks each run by ID and holds uncertain work for review.
 - **[Open Cross Session](https://github.com/leeguooooo/open-cross-session) (OCS) manages execution.** Check `ocs capabilities` for managed runs and available hosts such as Codex, Claude Code and Pi. The bundled isolated worker targets macOS.
 
+## Better with Rex
+
+[Rex](https://www.superlogical.com/rex) is a terminal, and the sessions Shikigami opens for you are in its tabs. Chats are answered without it too. With it:
+
+- **Each person or group you hand over gets a tab.** The session first goes through what you had not answered, looks things up, and drafts replies for you to approve. Open the tab to see how far it is, and type to step in.
+- **The tab shows the state**: 🟢 following, 🟡 paused, 🔴 cut off, ⚪️ no longer following. One more tab is for on-call: who is covered and what was answered last.
+- **Closed is not lost.** A closed session opens again with the same conversation. Claude Code sessions that only wait can also be [put away](docs/sessions.md#put-away) until a message comes.
+
+The Mac app can install it along with Shikigami the first time you press Start. Or run:
+
+```sh
+brew install --cask rex-app        # or: shikigami recommend install rex
+```
+
+Rex is free and made by Superlogical, not by us. It needs Apple silicon and macOS 15 or later. On other computers leave it out: you only miss the things above.
+
 ## Quick start
 
 Install with [Homebrew](https://brew.sh). On a Mac this brings the command and the [Mac app](app/README.md). On Linux run `brew install leeguooooo/tap/shikigami`.

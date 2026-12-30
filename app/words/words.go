@@ -45,6 +45,7 @@ type Text struct {
 	Notify   Notify
 	Calm     Calm
 	Away     Away
+	Leaves   Leave
 	Handover Handover
 	Decide   Decide
 	Island   Island
@@ -54,6 +55,7 @@ type Text struct {
 	Menu     Menu
 	Apps     Apps
 	First    First
+	Extras   Extras
 	Douyin   Site
 	WeCom    WeCom
 	Net      Net

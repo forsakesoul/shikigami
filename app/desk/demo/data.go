@@ -38,7 +38,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.WeCom = wecom(now)
 	s.Net, s.Dates = net(scene, now, lang), dates(scene, now, lang)
-	s.Tools = tools(scene, lang)
+	s.Tools, s.Extras = tools(scene, lang), extras(scene, lang)
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
@@ -109,6 +109,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Delegates = []desk.Delegate{{ID: "group:c2", Scope: "group", Name: n["c2"], People: []desk.Decider{{ID: "p1", Name: n["c1"]}, {ID: "p2", Name: n["c4"]}}}}
 	s.Suggested = []desk.Delegate{{ID: "all", Scope: "all", From: n["s2"], People: []desk.Decider{{ID: "p5", Name: n["p5"]}}}}
 	s.Learning = desk.Learning{On: true, Last: ago(140), Known: 7}
+	leaves(&s, now)
 	switch scene {
 	case Paused:
 		s.Paused = true
@@ -135,7 +136,7 @@ func withoutLark(s *desk.Snapshot) {
 	s.Contacts = slices.DeleteFunc(s.Contacts, func(c desk.Contact) bool { return c.App != desk.WeChat && !c.Me })
 	s.Asks = slices.DeleteFunc(s.Asks, func(a desk.Ask) bool { return a.To != "" || a.WaitsFor != "" })
 	s.Trusts = slices.DeleteFunc(s.Trusts, func(x desk.Trusted) bool { return x.App != desk.WeChat })
-	s.Away, s.Decide = nil, nil
+	s.Away, s.AwayWith, s.Absent, s.Decide = nil, nil, []desk.Absence{}, nil
 	s.Delegates, s.Suggested, s.Learning, s.TrustAll = []desk.Delegate{}, nil, desk.Learning{}, false
 	if i := slices.IndexFunc(s.Contacts, func(c desk.Contact) bool { return c.App == desk.WeChat && !c.Me }); i >= 0 {
 		who := []desk.Decider{{ID: s.Contacts[i].ID, Name: s.Contacts[i].Name}}

@@ -382,8 +382,8 @@ type Snapshot struct {
 	Trial    bool
 	// Apps is nil when shikigami is too old to say.
 	Apps []Connection
-	// First is the step of the first use that the user is at: app, ai, chats or
-	// done. Empty for everybody who did not start in this app.
+	// First is the step of the first use that the user is at: extras, app, ai,
+	// chats or done. Empty for everybody who did not start in this app.
 	First string
 
 	Asks     []Ask
@@ -403,6 +403,11 @@ type Snapshot struct {
 	// Away is nil when the user is not on leave and there is nothing to look
 	// at from the last one.
 	Away *Away `json:"leave"`
+	// AwayWith is nil where nobody can be named to decide during a leave.
+	AwayWith *AwayWith `json:"leaveWith"`
+	// Absent are the colleagues on leave, now or later. It is nil when shikigami
+	// is too old to say, and on a phone.
+	Absent []Absence
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
@@ -421,6 +426,8 @@ type Snapshot struct {
 	Dates *Dates
 	// Tools is nil when shikigami is too old to say, and on a phone.
 	Tools *Toolbox
+	// Extras is nil when shikigami is too old to say, and on a phone.
+	Extras *Extras
 	// Notify is nil when shikigami is too old to say, and on a phone.
 	Notify *Notify
 	// Net is nil when shikigami is too old to say.
@@ -606,26 +613,24 @@ type Service interface {
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)
-	// Where tells where the user makes the app that connects a chat app.
+	// Where tells of a chat app that is connected.
 	Where(ctx context.Context, app App) (Place, error)
-	// Join connects it with a key that the user pasted into a field, and Part
-	// disconnects it. The key must not be kept, shown or logged anywhere.
-	// Where Place has Steps, the first field is "start", and "stop" is sent
-	// when the user gives up.
+	// Join takes the user through connecting it one step at a time, and Part
+	// disconnects it. The first field is "start", and "stop" is sent when the
+	// user gives up. What they typed must not be kept, shown or logged.
 	Join(ctx context.Context, app App, field, key string) (Joined, error)
 	Part(ctx context.Context, app App) (Joined, error)
 }
 
-// Place has the page that makes the app with everything filled in, and the one
-// where it is deleted.
+// Place is a chat app that is connected.
 type Place struct {
-	Link, Page string
-	Live       bool   // messages arrive at once
-	Wide       string // makes one that may also read channels
-	Channels   bool   // the one that is connected may
-	Steps      bool   // Join leads through it one step at a time
-	About      string // with Steps, what is said of it once it is connected
+	Live  bool    // messages arrive at once
+	About string  // what is said of it
+	More  *Choice // gets more out of it
 }
+
+// Choice is another step to go to. Next is the field to send.
+type Choice struct{ Label, Next string }
 
 // Joined is what came of it.
 type Joined struct {
@@ -633,14 +638,16 @@ type Joined struct {
 	Live bool
 	Text string // what is wrong or what else to know, in the service's words
 
-	// Next is the step that follows where Join leads through several, and the
-	// field to send once the user did what this one asks. "scan" and "wait"
+	// Next is the step that follows, and the field to send once the user did what this one asks. "scan" and "wait"
 	// are sent by themselves, again and again.
 	Next  string
 	Wrong string // what went wrong; the step stays
 	QR    string // to be scanned
 	Ask   []Blank
 	Link  *Link
+
+	Button string  // what the button says that sends Next, where not the usual
+	Also   *Choice // another way to go on
 }
 
 // Blank is a field for the user to fill in.
@@ -652,5 +659,5 @@ type Blank struct {
 	Like string
 }
 
-// Link is a page for the user to open.
-type Link struct{ URL, Label string }
+// Link is a page for the user to open. Copy goes to the clipboard first.
+type Link struct{ URL, Label, Copy string }

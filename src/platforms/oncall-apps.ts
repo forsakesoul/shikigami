@@ -10,7 +10,11 @@ import { dwsPath } from "./dingtalk/dws.ts";
 import { slackDesk, SlackDesk } from "./oncall-slack.ts";
 import { TelegramDesk, telegramDesk } from "./oncall-telegram.ts";
 import { telegramAccount } from "./telegram/gramjs.ts";
+import { sayProblem } from "./slack/connect.ts";
 import { slackTokenPath } from "./slack/chat.ts";
+import { lookAgain } from "./slack/signin.ts";
+import { signInWords } from "./slack/signin-words.ts";
+import { tell } from "./lark/notify.ts";
 import { WechatDesk, WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
 import { wechatSetup } from "./wechat/wechat-setup.ts";
 import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
@@ -33,6 +37,17 @@ export type SideApp = {
   /** Asks the program; may take seconds. A failure counts as unclear. */
   standing(desk: Desk | undefined): Promise<Standing>;
 };
+/** True while an admin has to approve the app of the user and nothing else is connected. Goes on by itself once they did, and tells the user what came of it. */
+export async function slackAwaits(desk: Desk | undefined, look = lookAgain, env = process.env): Promise<boolean> {
+  const r = await look();
+  if (r === null) return false;
+  if (r.at === "waiting") return slackTokenPath(env) === null;
+  const l = detectLang(), w = signInWords[l], main = (desk as SideDesk | undefined)?.main;
+  if (r.at === "connected" && desk instanceof SlackDesk) desk.ready();
+  const body = r.at === "connected" ? w.done : r.problem ? sayProblem(r.problem, l) : w.why[r.why];
+  if (main) await tell(main, "Slack\n" + body, { tier: "fyi", title: "Slack", body, open: { page: "settings" } });
+  return false;
+}
 const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   wechat: { make: wechatDesks, more: async (main) => (main.others.some((d) => d.app === "wechat") ? moreWechats(main) : wechatDesks()), async standing(desk) {
     if (!desk) return { state: "missing" };
@@ -43,6 +58,7 @@ const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
     try { desk.api.identity(); return { state: "ready" }; } catch (e) { if (e instanceof DingtalkTrouble && e.login) return { state: "signin", how: e.message }; throw e; }
   } },
   slack: { make: slackDesk, async standing(desk) {
+    if (await slackAwaits(desk)) return { state: "approval", how: signInWords[detectLang()].row };
     if (slackTokenPath() === null || !(desk instanceof SlackDesk)) return { state: "missing" };
     const l = detectLang(), how = desk.note(l);
     return (await desk.api.alive()) ? { state: "ready", ...(how ? { how } : {}) } : { state: "signin", how: desk.signin(l) };

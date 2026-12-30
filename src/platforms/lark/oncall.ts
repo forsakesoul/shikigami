@@ -951,7 +951,7 @@ export class Desk {
   private people?: People;
   private jotted?: string;
   /** The groups that have a name here, in every app. */
-  private groups(): { chat: string; name: string }[] {
+  groups(): { chat: string; name: string }[] {
     const party = (readState() as unknown as { party?: { members?: { chat: string; title?: string }[] } }).party?.members ?? [];
     const own = [this as Desk, ...this.others].flatMap((d) => [...Object.values(d.plan()?.targets ?? {}), ...d.rooms().map((r) => r.target)]).filter((t) => t.scope === "group");
     return [...new Map([...own.map((t) => ({ chat: t.chat, name: t.name })), ...party.map((m) => ({ chat: m.chat, name: m.title ?? "" }))].filter((g) => g.name !== "").map((g) => [g.chat, g])).values()];

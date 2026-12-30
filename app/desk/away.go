@@ -8,11 +8,66 @@ type Away struct {
 	On    bool
 	Days  string   // as the service writes them
 	Rules []string // who decides what meanwhile
+	// From and To are the first and the last day, as 2006-01-02, Mark whether
+	// the messages say that the user is on leave, and Plan the Rules to change
+	// them by. Empty when shikigami is too old to say.
+	From, To string
+	Mark     bool
+	Plan     []AwayRule
 	// Decided is what others decided for the user, Did what the sessions did by
 	// themselves. Both only once it is over.
 	Decided []Settled
 	Did     []Deed
 }
+
+// AwayRule is who decides during a leave: in the group or for the project ID,
+// or everywhere. With nobody it waits for the user.
+type AwayRule struct {
+	Scope, ID, Name string // Scope as in Delegate
+	People          []Decider
+}
+
+// AwayPlan is what the user chose, as the service reads it.
+type AwayPlan struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	Mark bool   `json:"mark"`
+	// Wait: everything waits for the user, and there are no Rules.
+	Wait  bool        `json:"wait,omitempty"`
+	Rules []AwayNamed `json:"rules,omitempty"`
+}
+
+// AwayNamed is an AwayRule with the IDs of the people.
+type AwayNamed struct {
+	Scope  string   `json:"scope"`
+	ID     string   `json:"id,omitempty"`
+	People []string `json:"people"`
+}
+
+// AwayWith are the groups and projects that somebody can be named for.
+type AwayWith struct{ Groups, Projects []Spot }
+
+// Spot is one of them.
+type Spot struct{ ID, Name string }
+
+// Absence is the leave of a colleague. ID is the key of the person.
+type Absence struct {
+	ID, Name       string
+	App            App
+	From, To, Back string // days; Back is the first working day
+	Why            string
+	Waits          int // what is kept for them until then
+}
+
+const (
+	// SetAway sets or changes the user's own leave. Text is an AwayPlan. It asks
+	// first, with all of it in Detail.
+	SetAway Verb = "leave-set"
+	// NoteAbsence has the person as ID and the first and the last day in Text,
+	// EndAbsence says that they are back.
+	NoteAbsence Verb = "lv-note"
+	EndAbsence  Verb = "lv-off"
+)
 
 // Settled is a request that somebody else answered for the user.
 type Settled struct {

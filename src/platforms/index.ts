@@ -14,6 +14,9 @@ import { MAIL_CHAT } from "./mail/chat.ts";
 import { XDM } from "./xdm/chat.ts";
 import { X_CHAT } from "./x/chat.ts";
 
+/** The program WhatsApp is read with, for src/recommended.ts. */
+export { install as installWacli, cannot as noWacli, usable as usableWacli } from "./whatsapp/install.ts";
+
 export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";
 
 /** `platform` in config.json; Lark when absent (configurations written before there was a choice). */

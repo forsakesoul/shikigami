@@ -17,7 +17,7 @@ export type Rule = { scope: Scope; people: Person[] };
 /** The days are those of this Mac, `to` is the last day off. */
 export type Plan = { from: string; to: string; rules: Rule[]; mark: boolean };
 /** `by`: the Lark login that agreed, or "me" without Lark. */
-export type OwnLeave = Plan & { by: string; at: number };
+export type OwnLeave = Plan & { by: string; at: number; /** When it began, once it was changed after that. */ since?: number };
 /** The last one, once it began: `since` its first moment. `told`: the user knows that it is over. */
 export type Back = { from: string; to: string; since: number; ended: number; by: string; told?: boolean; seen?: boolean };
 const KEY = "leave:me", LAST = "leave-back", BACK_MS = 30 * 86_400_000, TEN = 10, RULES = 8, DAYS = 120;
@@ -38,19 +38,23 @@ export const leaveEnded = (desk: Desk): number => desk.get<Back | null>(LAST)?.e
 export const backOf = (desk: Desk, at = Date.now()): Back | undefined => { const b = desk.get<Back | null>(LAST); return b && theirs(desk, b.by) && at - b.ended < BACK_MS ? b : undefined; };
 /** What was decided or done since then is kept: from the leave that holds, or the last one for a month after it. */
 export const keptSince = (desk: Desk, at = Date.now()): number => { const l = leaveNow(desk, at); return Math.min(l ? since(l) : Infinity, backOf(desk, at)?.since ?? Infinity); };
-const since = (l: OwnLeave): number => Math.max(l.at, atClock(l.from, 0));
+const since = (l: OwnLeave): number => l.since ?? Math.max(l.at, atClock(l.from, 0));
 
 export function check(p: Plan, now = Date.now()): Plan {
   if (p.to < p.from) throw Error("It ends before it begins");
   if (p.to < dayKey(now)) throw Error("These days are over already");
   if (atClock(p.to) - now > DAYS * 86_400_000) throw Error("At most " + DAYS + " days ahead");
-  if (p.rules.length > RULES) throw Error("At most " + RULES + " entries for who decides");
+  if (p.rules.filter((r) => r.people.length > 0).length > RULES || p.rules.length > 10 * RULES) throw Error("At most " + RULES + " entries for who decides");
   return p;
 }
-/** Only decide() calls this, with the user's own yes. */
+/** Only the user's own yes leads here: decide(), and agreedInApp(). One that is set already is changed: what happened since it began stays part of it. */
 export function setOwn(desk: Desk, p: Plan, at = Date.now()): void {
   if (p.to < dayKey(at)) return; // agreed to when it was over
-  desk.set(KEY, { ...p, by: desk.me(), at } satisfies OwnLeave);
+  let was = ownLeave(desk, at);
+  // It had begun and now begins later: those days are over.
+  if (was && was.from <= dayKey(at) && p.from > dayKey(at)) { endOwn(desk, at); was = undefined; }
+  const begun = was && was.from <= dayKey(at) ? since(was) : undefined;
+  desk.set(KEY, { ...p, by: desk.me(), at, ...(begun === undefined ? {} : { since: begun }) } satisfies OwnLeave);
   setLeaveMark(p.mark ? { from: p.from, to: p.to } : undefined);
   desk.event("", "leave");
 }
@@ -135,7 +139,7 @@ export const ruleLine = (r: Rule, l: Locale): string => { const w = words[l]; re
 export function card(desk: Desk, p: Plan, o: { free: boolean; kept: number }, l = lang(desk)): string {
   const w = words[l], m = marksOf(), bare = [...Object.values(m.people), ...Object.values(m.chats)].filter((x) => !x).length;
   const off = leaves(desk.db).filter((x) => x.from <= p.to && x.to >= p.from && p.rules.some((r) => r.people.some((q) => q.id === x.who)));
-  return [w.title + "  " + spanText(p, l), "", ...p.rules.map((r) => "· " + ruleLine(r, l)), "· " + (p.rules.some((r) => r.scope.kind === "all") ? w.all : w.rest), ...(p.rules.some((r) => r.people.length > 0) ? ["· " + w.grave, "· " + w.note] : []), ...(o.kept > 0 ? ["· " + w.kept(o.kept)] : []),
+  return [w.title + "  " + spanText(p, l), "", ...p.rules.map((r) => "· " + ruleLine(r, l)), "· " + (p.rules.some((r) => r.scope.kind === "all" && r.people.length > 0) ? w.all : w.rest), ...(p.rules.some((r) => r.people.length > 0) ? ["· " + w.grave, "· " + w.note] : []), ...(o.kept > 0 ? ["· " + w.kept(o.kept)] : []),
     "· " + (p.mark ? w.mark(sample(l)) : w.noMark), ...(p.mark && bare > 0 ? ["· " + w.but(bare)] : []), ...(o.free ? ["· " + w.free] : []), ...(desk.plan() ? ["· " + w.status] : []), ...off.map((x) => w.off(x.name, spanText(x, l)))].join("\n");
 }
 export const setText = (p: Plan, l: Locale, lark = true): string => words[l][lark ? "on" : "onApp"](p.from === p.to ? dayText(p.to, l) : spanText(p, l));

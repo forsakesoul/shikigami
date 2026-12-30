@@ -99,6 +99,22 @@ shikigami background "$RUN_ID"
 - **式神负责交接。** 本地 SQLite 记录事件、授权、轮次、待发通知和审计日志。服务重启后按运行 ID 核对进度，无法确认的轮次保留现场。
 - **[OCS](https://github.com/leeguooooo/open-cross-session) 负责执行。** 通过命令行接入 Codex、Claude Code 或 Pi。执行端需支持托管轮次，可用 `ocs capabilities` 检查。仓库自带的隔离执行脚本面向 macOS。
 
+## 推荐配 Rex 用
+
+[Rex](https://www.superlogical.com/rex) 是一个终端，式神替你开的会话都在它的标签里。不装也能代答，装了能多做这些：
+
+- **接管一个人或一个群，就多一个标签。** 会话先看之前没回的消息，查清楚，起草好等你同意。点进去能看到它做到哪，直接打字就能插话。
+- **标签上有状态**：🟢 跟进中，🟡 暂停了，🔴 断开了，⚪️ 不再跟进。另有一个值班标签，写着接管了谁、最近回了什么。
+- **关了也接得上。** 关掉的会话能接着原来的对话打开。只等消息的 Claude Code 会话还可以[自动收起](docs/sessions.zh-CN.md)，来了消息再打开。
+
+在 Mac App 里第一次点「开始」时可以一起装，也可以自己运行：
+
+```sh
+brew install --cask rex-app        # 或者 shikigami recommend install rex
+```
+
+Rex 免费，是 Superlogical 做的，不是我们的，要 Apple 芯片和 macOS 15 以上。别的电脑不用装，只是少了上面这几样。
+
 ## 快速开始
 
 用 [Homebrew](https://brew.sh) 安装。Mac 上会装好命令行和 [Mac App](app/README.md)。Linux 运行 `brew install leeguooooo/tap/shikigami`。

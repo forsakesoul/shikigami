@@ -56,7 +56,6 @@ type Service struct {
 	over      map[string]bool // what the user said of a matter in a report
 	n         int
 	begun     bool // the first use, in the scene of it
-	live      bool // Slack tells of messages at once
 	scans     int
 	asked     []string
 }
@@ -253,6 +252,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return mailbox, d.s.Mail.Round.Last.IsZero()
 	case desk.HandSend:
 		return d.noteOf(a.ID), true
+	case desk.SetAway:
+		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
 	case desk.DatesOn:
@@ -511,6 +512,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
 	case desk.HandMake, desk.HandTo, desk.HandEdit, desk.HandSend:
 		return d.hand(a)
+	case desk.SetAway, desk.NoteAbsence, desk.EndAbsence:
+		return d.leave(a)
 	case desk.EndAway, desk.SeenAway:
 		if s.Away == nil {
 			return errGone
@@ -591,7 +594,9 @@ func (d *Service) apply(a desk.Action) error {
 		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State = true, x.Name, x.Path, "ok"
 	case desk.DropVoice:
 		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State, s.Voice.Cut = false, "", "", "off", false
-	case desk.LookAI:
+	case desk.LookAI, desk.LookExtras, desk.SignInAI:
+	case desk.GetExtras:
+		return d.getExtras(a.Text)
 	case desk.UseAI:
 		x, ok := s.AI.Of(a.ID)
 		if !ok || !x.Ready {
@@ -607,7 +612,7 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.Forget:
 		s.Learning = desk.Learning{}
 	case desk.Begin:
-		d.begun, s.First = true, "app"
+		d.begun, s.First = true, "extras"
 	case desk.GoToStep:
 		s.First = a.Text
 	case desk.Connect:

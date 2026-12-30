@@ -74,10 +74,19 @@ export const zh = {
   unix: "macOS / Linux，没有 Homebrew 时", win: "Windows x64，在 PowerShell 里运行",
   first: "第一次先试一个聊天",
   steps: [
-    "在 Mac 上打开式神，点「开始」。推荐的软件可以一起装，再选聊天软件、AI 和要代答的聊天。",
+    "在 Mac 上打开式神，点「开始」。推荐的软件可以一起装，包括 Rex，再选聊天软件、AI 和要代答的聊天。",
     `一开始只写草稿，不发出去。看几条觉得行，再关掉「试写」。不用 App 的，按<a href="${doc("oncall.zh-CN.md")}">值班说明</a>装。`,
     "先选一个测试聊天。请对方发个问题，等它答完，你回一句，它就让开了。",
   ],
+
+  rexH: "推荐<br>配 Rex 用", rexP: "Rex 是一个终端，会话都开在它的标签里。不装也能代答，装了就看得见式神在做什么，随时能插手。",
+  rex: [
+    ["看得见，插得上话", "接管一个人或一个群，就多一个标签。会话先看之前没回的消息，查清楚，起草好等你同意。点进去能看到它做到哪，直接打字就能插话。"],
+    ["标签上有状态", "会话跟进的群，标签名前面有标记：🟢 跟进中，🟡 暂停了，🔴 断开了，⚪️ 不再跟进。另有一个值班标签，写着接管了谁、最近回了什么。"],
+    ["关了也接得上", "关掉的会话能接着原来的对话打开。还可以让只等消息的 Claude Code 会话自动收起，省下内存，来了消息再打开。"],
+  ],
+  rexTabs: ["阿青","🟢 登录联调","🟡 对账"], rexLog: ["阿青有 2 条消息还没回","查了代码，过期时间是 30 分钟，昨天改的","草稿：「30 分钟，昨天改的」。发给阿青吗？","发"],
+  rexGet: "单独装 Rex", rexNote: "在 App 里第一次点「开始」时，可以一起装上 Rex。用命令装的，运行上面这条，或者 shikigami recommend install rex。<a href=\"https://www.superlogical.com/rex\">Rex</a> 免费，是 Superlogical 做的，不是我们的。要 Apple 芯片和 macOS 15 以上。",
 
   connectH: "用哪个<br>就连哪个", connectP: "飞书、微信、钉钉、Slack、Telegram、WhatsApp，连上一个就能开始，没有飞书也行。代答、请示和日报都能用。",
   connect: [
@@ -123,6 +132,7 @@ export const zh = {
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用拉机器人进群。连接时会建一个只归你用的飞书应用，在浏览器里点两次同意就行。同事还是在原来的聊天里找你。"],
     ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」只会从飞书聊天里自动整理，没有飞书时跟会话说一句，它也记得住。这种用法刚做好，还没人在没装飞书的真机上用过。"],
     ["钉钉、Slack、Telegram、WhatsApp 试过吗？", "代答都没用真实账号跑过，所以标着试用。连上后先只写草稿，不会发出去。你要是试了，欢迎到 GitHub 说一声结果，别写人名和聊天内容。"],
+    ["一定要装 Rex 吗？", "不用。不装也能代答、请示、出日报，你自己在别的终端里开着的会话，同事回了话照样会被叫醒。少的是这几样：接管一个人或一个群时，不会自动开会话去看之前没回的消息；没有值班标签，标签上也没有状态；不能从邮件直接开会话去办；只等消息的会话不会自动收起。关掉的会话还能接着打开，在 Mac 上会开在自带的「终端」里。<a href=\"https://www.superlogical.com/rex\">Rex</a> 是 Superlogical 做的免费软件，不是我们的，要 Apple 芯片和 macOS 15 以上。Intel 的 Mac、更旧的系统、Linux 和 Windows 不用装它，式神照样能用，只是少了上面这几样。Linux 和 Windows 还是试用版，别的限制见「能在哪儿用」。"],
     ["有手机版吗？", "有 iPhone 版，能开关代答、答复请示、看日报，还在 TestFlight 内测，没有上架。手机连的是你的 Mac，Mac 要开着。"],
     ["会收集使用数据吗？", "只有一份匿名统计，用来知道有多少台电脑在用。每台每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。没有编号、账号、名字和聊天内容。国家由服务器从网络地址认出来，地址不存。你看过说明，再过 24 小时才报第一次。随时能在设置里关掉，也可以用 DO_NOT_TRACK=1 彻底禁止。这个网站也数访问，同样不知道是谁。详细的写在<a href=\"https://shikigami.leeguoo.com/privacy/\">隐私政策</a>里。"],
     ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
@@ -213,10 +223,19 @@ export const en: typeof zh = {
   unix: "macOS / Linux without Homebrew", win: "Windows x64, in PowerShell",
   first: "Try one chat first",
   steps: [
-    "On a Mac, open Shikigami and press Start. Take the recommended programs along if you like, then choose your chat app, your AI and the chats to answer.",
+    "On a Mac, open Shikigami and press Start. Take the recommended programs along if you like, Rex among them, then choose your chat app, your AI and the chats to answer.",
     `At first it writes drafts and sends none. When you like what you read, turn Trial off. Without the app, follow the <a href="${doc("oncall.md")}">on-call guide</a>.`,
     "Begin with one test chat. Have somebody ask a question, let it answer, then write one line and it steps aside.",
   ],
+
+  rexH: "Better<br>with Rex", rexP: "Rex is a terminal, and sessions open in its tabs. Chats are answered without it too. With it you see what Shikigami is doing and can step in at any time.",
+  rex: [
+    ["See it, talk to it", "Each person or group you hand over gets a tab. The session first goes through what you had not answered, looks things up, and drafts replies for you to approve. Open the tab to see how far it is, and type to step in."],
+    ["The tab shows the state", "A group that a session follows has a mark before its name: 🟢 following, 🟡 paused, 🔴 cut off, ⚪️ no longer following. One more tab is for on-call: who is covered and what was answered last."],
+    ["Closed is not lost", "A closed session opens again with the same conversation. You can also have Claude Code sessions that only wait put away to free memory. A message opens them again."],
+  ],
+  rexTabs: ["Nora","🟢 Login QA","🟡 Ledger"], rexLog: ["Nora has 2 messages without an answer","Looked in the code: tokens last 30 minutes, changed yesterday","Draft: “30 minutes, changed yesterday.” Send it to Nora?","Send it"],
+  rexGet: "Rex by itself", rexNote: "The app can install Rex along with it, the first time you press Start. From the command line, run the line above, or shikigami recommend install rex. <a href=\"https://www.superlogical.com/rex\">Rex</a> is free and made by Superlogical, not by us. It needs Apple silicon and macOS 15 or later.",
 
   connectH: "Connect the one<br>you use", connectP: "Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp: one is enough to begin, and it need not be Lark. Answering, decisions and the daily report work with any of them.",
   connect: [
@@ -262,6 +281,7 @@ export const en: typeof zh = {
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no bot to add to a group. Connecting creates a Lark app that only you use: you agree twice in the browser. People write to you where they always did."],
     ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned by itself only from Lark chats; without Lark, tell a session and it remembers. This is new, and nobody has used it on a real Mac without Lark yet."],
     ["Have DingTalk, Slack, Telegram and WhatsApp been tried?", "On-call has not run with a real account in any of the four yet, which is why they are marked as trials. After connecting it only writes drafts. If you try one, please tell us on GitHub how it went, without names or messages."],
+    ["Do I need Rex?", "No. Without it chats are answered, decisions reach you and the daily report is written, and a session you have open in another terminal still wakes when a colleague answers. What you miss: no session opens by itself to go through what was unanswered when you hand over a person or a group, there is no on-call tab and no state on the tabs, you cannot open a session straight from a mail, and sessions that only wait are not put away. A closed session can still be opened again, on a Mac in its own Terminal. <a href=\"https://www.superlogical.com/rex\">Rex</a> is free, made by Superlogical and not by us, and needs Apple silicon and macOS 15 or later. On an Intel Mac, an older system, Linux or Windows, leave it out: Shikigami works, without the things above. Linux and Windows are still trials; their other limits are under “Where it works”."],
     ["Is there a phone app?", "There is one for the iPhone. It turns answering on and off, takes your decisions and shows the daily report. It is in TestFlight and not in the App Store yet. The phone talks to your Mac, so the Mac has to be on."],
     ["Does it collect usage data?", "Only an anonymous count, to know how many computers use Shikigami. Each one reports once a day at most: the versions of Shikigami and the app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. No id, no account, no names, nothing from your chats. The server tells the country from the network address and does not store the address. The first report goes out 24 hours after you saw what it says. You can turn it off in Settings at any time, or block it for good with DO_NOT_TRACK=1. This website counts visits too, without knowing whose. The <a href=\"https://shikigami.leeguoo.com/en/privacy/\">privacy policy</a> has the details."],
     ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],

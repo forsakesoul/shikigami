@@ -92,16 +92,23 @@ shikigami wecom done 1
 
 Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats and, if you allow it, mentions in channels, as a beta.
 
-Press **Connect** at Slack in the Mac app, under **Settings > Chat apps**, or run `shikigami slack connect`. Both lead you through these steps:
+Press **Connect** at Slack in the Mac app, under **Settings > Chat apps**, or run `shikigami slack connect`. This has not been tried with a real workspace yet; please report how it goes in an issue.
 
-1. Open the link it prints, choose your workspace and create the app. The link carries the settings: `im:history`, `im:read`, `im:write`, `users:read` and `chat:write` as user scopes, and Socket Mode. The app is for you alone. Do not distribute it: Slack does not allow that outside its Marketplace, and since May 2025 such apps may read history only once a minute.
-2. Install it to the workspace. An admin may have to approve it first; then go on from there.
-3. Copy the **User OAuth Token** (`xoxp-…`) from **OAuth & Permissions** and paste it. It is not shown.
-4. Optional: make an **App-Level Token** (`xapp-…`) with `connections:write` under **Basic Information** and run `connect` again. New messages then arrive at once. Without it on-call looks about every ten seconds. If you connect another account later, the old one is deleted; paste the one of the new app.
+1. Read what the app may do and go on. The first time, Slack's own command line ([slack-cli](https://github.com/slackapi/slack-cli)) is downloaded from Slack and checked. It is kept in `~/.shikigami/tools`, off your PATH, sees nothing of a Slack command line of your own, and reports no usage.
+2. Press the button: a command is copied and Slack opens. Paste it into any chat and send it. Nobody else sees it.
+3. Choose **Confirm** and copy the code. The window takes it from the clipboard by itself; in a terminal you type it.
+
+Shikigami then makes an app in your workspace that is for you alone, installs it and keeps its two tokens. The user scopes are `im:history`, `im:read`, `im:write`, `users:read` and `chat:write`, with Socket Mode, so that new messages arrive at once. The sign-in ends as soon as the app is made, and also when something goes wrong, when you close the window, or after ten minutes. Connecting again uses the same app, because a free workspace has room for ten.
+
+If an admin has to approve the app, the request is sent and you can close the window. While the Mac app runs, it asks every ten minutes and goes on by itself. Only for this the sign-in stays on this computer, for seven days at most. **Withdraw the request** ends it at once.
+
+**Connect by hand**, in the same window, or `shikigami slack connect manual` is the way without that sign-in, also for organizations with several workspaces: make the app from a link that fills everything in, install it, and copy the **User OAuth Token** (`xoxp-…`) from **OAuth & Permissions**. An **App-Level Token** (`xapp-…`) with `connections:write` from **Basic Information** is optional; without it on-call looks about every ten seconds.
+
+The app is for you alone. Do not distribute it. Since May 2025 Slack lets distributed apps outside its Marketplace read history only once a minute, 15 messages at a time. Apps made in your own workspace count as internal and keep the usual limits. Slack's terms also speak of apps that customers make from a template, so it may become stricter with apps like this one. On-call then goes on, more slowly.
 
 The tokens are kept in `~/.config/shikigami`, where only you can read them, and are never passed on the command line. `shikigami slack disconnect` stops on-call in Slack, deletes them and ends the user token at Slack. If Slack cannot be reached, they are deleted here all the same, and you delete the app at <https://api.slack.com/apps>. `OCS_SLACK_TOKEN_FILE` names another file for the wake commands; on-call uses only what `connect` saved.
 
-For on-call to answer mentions in channels, tick that in the window, or run `shikigami slack connect channels`. The link then also asks for `channels:history`, `channels:read`, `groups:history` and `groups:read`. With them the app can read every channel you are in; Slack has no permission for the mentions alone. If you have connected before, make a new app with that link and delete the old one, or add these scopes to the old one, with the events `message.channels` and `message.groups` on behalf of users, and install it again.
+For on-call to answer mentions in channels, open **Manage** at Slack and press **Add channels**, or run `shikigami slack connect channels`. You sign in once more, and the app also gets `channels:history`, `channels:read`, `groups:history` and `groups:read`. With them it can read every channel you are in; Slack has no permission for the mentions alone. By hand: `shikigami slack connect manual channels` gives a link for a new app with them; delete the old one.
 
 To send to or watch channels and group messages from a session, add `channels:history`, `groups:history`, `mpim:history`, `channels:read`, `groups:read` and `mpim:read` under **User Token Scopes**, install the app again and connect with the new token.
 

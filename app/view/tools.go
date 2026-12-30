@@ -63,6 +63,7 @@ func (m *Model) toolbox() {
 	column(t.Title, nil)
 	sheet(func() {
 		m.toolTrouble("")
+		m.restExtras()
 		ui.DynamicOn(func() string { // drawn anew only when there are other tools, not when one of them stands otherwise
 			var ids strings.Builder
 			for _, x := range m.box().Items {

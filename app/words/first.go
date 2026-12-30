@@ -7,7 +7,7 @@ type First struct {
 	Skill, SkillSub, Quiet, QuietSub        string
 	Anytime, Start, Starting, Fetching      string
 	Failed, FailedSub, Details              string
-	Steps                                   [4]string
+	Steps                                   [5]string
 	Which, WhichSub, Browser, Install       string
 	Risk, RiskYes                           string
 	AI, AISub, AISafe                       string
@@ -27,7 +27,7 @@ var firstZh = First{
 	Quiet: "选好对话之前，谁都不回", QuietSub: "聊天记录和设置只存在这台 Mac 上。写回复时，相关的消息会交给你选的 AI",
 	Anytime: "随时可以停下，下次接着来", Start: "开始", Starting: "正在准备…", Fetching: "正在下载，要一两分钟",
 	Failed: "没有装好", FailedSub: "多半是网络断了，或者连不上 GitHub。可以直接再点一次「开始」。", Details: "复制错误详情",
-	Steps: [4]string{"聊天软件", "选 AI", "选对话", "开始值班"},
+	Steps: [5]string{"推荐安装", "聊天软件", "选 AI", "选对话", "开始值班"},
 	Which: "你用什么聊天", WhichSub: "先连一个就能开始，以后在设置里随时能再加。连上以后也不会马上回消息，后面还要你选对话。",
 	Browser: "飞书的安装和登录在「终端」里进行，照提示在浏览器里点两次同意，完成后回到这里点「连接」。有的公司要管理员批准新应用。", Install: "安装并登录",
 	Risk:    "微信要另装 wechat-use 和一个专用微信，还要用 Telegram 申请激活码，人工审核 1 到 24 小时，只支持 Apple 芯片的 Mac。这不是腾讯的工具，专用微信会被重新签名。微信有可能限制或封禁账号，后果要自己承担。",
@@ -51,7 +51,7 @@ var firstEn = First{
 	Quiet: "Nobody gets a reply before you choose chats", QuietSub: "Chats and settings stay on this Mac. To write a reply, the messages it needs go to the AI you choose",
 	Anytime: "Stop at any time and go on later", Start: "Start", Starting: "Getting ready…", Fetching: "Downloading, this takes a minute or two",
 	Failed: "It was not installed", FailedSub: "Most likely the network broke off, or GitHub cannot be reached. Just press Start again.", Details: "Copy the error",
-	Steps: [4]string{"Chat app", "AI", "Chats", "On call"},
+	Steps: [5]string{"Extras", "Chat app", "AI", "Chats", "On call"},
 	Which: "Where do you chat?", WhichSub: "One is enough to begin, and you can add more in the settings. Nothing is answered yet once it is connected: you choose the chats two steps on.",
 	Browser: "Lark is set up in Terminal. Follow the steps there and agree twice in the browser, then come back here and press Connect. In some companies an admin has to approve a new app.", Install: "Install and sign in",
 	Risk:    "WeChat needs wechat-use, a second WeChat of its own, and an activation code that you ask for in Telegram and a person approves within 1 to 24 hours. It works only on Macs with Apple silicon. This is not a Tencent tool, and the second WeChat is signed anew. WeChat may restrict or ban the account, and that is your own risk.",
@@ -75,7 +75,7 @@ var firstJa = First{
 	Quiet: "チャットを選ぶまで、だれにも返信しません", QuietSub: "チャットと設定はこの Mac にだけ保存します。返信を書くときは、必要なメッセージを選んだ AI に渡します",
 	Anytime: "いつでも中断して、続きから再開できます", Start: "始める", Starting: "準備しています…", Fetching: "ダウンロード中です。1、2 分かかります",
 	Failed: "インストールできませんでした", FailedSub: "ネットワークが切れたか、GitHub に接続できないようです。もう一度「始める」を押してください。", Details: "エラーをコピー",
-	Steps: [4]string{"チャットアプリ", "AI", "チャット", "当番開始"},
+	Steps: [5]string{"おすすめ", "チャットアプリ", "AI", "チャット", "当番開始"},
 	Which: "どのアプリでチャットしますか？", WhichSub: "1 つ接続すれば始められます。あとから設定で追加できます。接続してもすぐには返信しません。先にチャットを選びます。",
 	Browser: "Lark のインストールとログインは「ターミナル」で進めます。案内に従ってブラウザーで 2 回同意したら、ここに戻って「接続」を押してください。会社によっては、新しいアプリに管理者の承認が必要です。", Install: "入れてログイン",
 	Risk:    "WeChat には wechat-use と専用の WeChat が別に必要です。Telegram で有効化コードを申請し、人による審査に 1〜24 時間かかります。Apple シリコンの Mac だけで使えます。Tencent のツールではなく、専用の WeChat は署名し直されます。アカウントが制限または停止されるおそれがあり、その責任は自分で負うことになります。",
@@ -99,7 +99,7 @@ var firstEs = First{
 	Quiet: "Nadie recibe respuesta hasta que elijas chats", QuietSub: "Los chats y ajustes se quedan en este Mac. Para redactar, los mensajes necesarios van a la IA que elijas",
 	Anytime: "Puedes parar y seguir más tarde", Start: "Empezar", Starting: "Preparando…", Fetching: "Descargando, tarda uno o dos minutos",
 	Failed: "No se pudo instalar", FailedSub: "Seguramente se cortó la red o no se llega a GitHub. Pulsa Empezar otra vez.", Details: "Copiar el error",
-	Steps: [4]string{"App de chat", "IA", "Chats", "De guardia"},
+	Steps: [5]string{"Extras", "App de chat", "IA", "Chats", "De guardia"},
 	Which: "¿Dónde chateas?", WhichSub: "Con una basta para empezar; las demás se añaden en los ajustes. Al conectarla aún no responde a nadie: antes eliges los chats.",
 	Browser: "Lark se instala e inicia sesión en Terminal. Acepta dos veces en el navegador como indica, vuelve aquí y pulsa Conectar. En algunas empresas un administrador debe aprobar la app nueva.", Install: "Instalar y entrar",
 	Risk:    "WeChat necesita wechat-use, otro WeChat aparte y un código de activación que se pide en Telegram y una persona aprueba en 1 a 24 horas. Solo funciona en Mac con Apple silicon. No es una herramienta de Tencent y ese WeChat se vuelve a firmar. WeChat puede restringir o bloquear la cuenta, y el riesgo es tuyo.",

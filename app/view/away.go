@@ -31,19 +31,11 @@ func (m *Model) away() {
 }
 
 func (m *Model) onLeave(x *desk.Away) {
-	t := m.T.Away
-	section(t.Now, func() {
-		ui.Row().Style(row).Children(func() {
-			glyph(icons.Sun, toneAccent, 32)
-			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(x.Days).Style(strong)
-				for _, r := range x.Rules {
-					ui.Text(r).Style(small)
-				}
-			})
-			button(t.End, nil, plain, func() { m.Do(desk.Action{Do: desk.EndAway}) }).Disabled(m.locked)
-		})
-	})
+	title := m.T.Away.Now
+	if x.From > ui.Untrack(m.today) {
+		title = m.T.Leaves.Mine
+	}
+	section(title, func() { m.myLeave(x) })
 }
 
 func (m *Model) afterLeave(x *desk.Away) {

@@ -570,7 +570,7 @@ test("a person's WeChat is read only where the user switches it on, and never wi
   expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
   const found: string[] = [];
   let hit = true;
-  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
+  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, rooms: () => [], api: { resolve: async (_: string, name: string) => { found.push(name); if (!hit) throw Error("several"); return { chat: "wxid_mum" }; } } };
   desk.others.push(other as never);
   try {
     expect(mum().learn).toEqual({ on: false });
@@ -589,7 +589,7 @@ test("a person's WeChat is read only where the user switches it on, and never wi
 
 test("somebody found in WeChat by name can be named to be read, and then shows among the people", async () => {
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
-  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, api: {} };
+  const other = { app: "wechat", ref: "wechat", holds: () => true, plan: () => undefined, rooms: () => [], api: {} };
   desk.others.push(other as never);
   try {
     expect(await act("pp-learn", { id: "wechat:wxid_new", text: "on" })).toMatchObject({ error: "gone" });

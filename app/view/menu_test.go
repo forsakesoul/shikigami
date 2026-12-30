@@ -92,11 +92,10 @@ func TestTrouble(t *testing.T) {
 			b.m.Mend(func() { opened++ })
 			b.settle()
 			if slices.Contains(windowed, app) {
-				if opened != 1 || b.m.steps.Peek() == nil && b.m.joins.Peek() == nil {
+				if opened != 1 || b.m.steps.Peek() == nil {
 					t.Errorf("%s: %s: no window leads through it", tag, app)
 				}
 				b.m.steps.Set(nil)
-				b.m.joins.Set(nil)
 				b.settle()
 			} else if g := b.m.Glance(); opened != 0 || g.Trouble {
 				t.Errorf("%s: %s: opened %d, %+v", tag, app, opened, g)

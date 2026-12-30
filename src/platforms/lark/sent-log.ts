@@ -62,7 +62,7 @@ export function recordCall(env: NodeJS.ProcessEnv, args: readonly string[], outp
   recordSent(env, { ids: /"message_id"\s*:\s*"(om_[A-Za-z0-9]{1,128})"/.exec(output)?.slice(1, 2) ?? [], text });
 }
 
-export interface SentLog { since: number | null; has: (id: string, text: string, at: number | null) => boolean; /** An agent sent it, and it now says what no agent wrote: the user changed it. */ changed: (id: string, text: string) => boolean }
+export interface SentLog { since: number | null; has: (id: string, text: string, at: number | null) => boolean; /** An agent sent it, and it now says what no agent wrote: the user changed it. */ changed: (id: string, text: string) => boolean; /** When it was sent, for one whose id is on record. */ sentAt: (id: string) => number | undefined }
 
 /** Which session sent a message, for those sent since it is on record; else "". */
 export function sentBy(env: NodeJS.ProcessEnv): (id: string, text: string, at: number) => string {
@@ -90,7 +90,7 @@ export function sentTo(env: NodeJS.ProcessEnv, app: string, from: number, to: nu
 }
 
 export function readSent(env: NodeJS.ProcessEnv): SentLog {
-  const ids = new Set<string>();
+  const ids = new Map<string, number>();
   const hashes = new Map<string, number[]>();
   let since: number | null = null;
   let raw = "";
@@ -99,9 +99,9 @@ export function readSent(env: NodeJS.ProcessEnv): SentLog {
     try {
       const r = JSON.parse(line) as { at: number; ids?: string[]; h?: string };
       since = Math.min(since ?? r.at, r.at);
-      for (const id of r.ids ?? []) ids.add(id);
+      for (const id of r.ids ?? []) if (!ids.has(id)) ids.set(id, r.at);
       if (r.h !== undefined) hashes.set(r.h, [...(hashes.get(r.h) ?? []), r.at]);
     } catch { /* blank or torn line */ }
   }
-  return { since, has: (id, text, at) => ids.has(id) || (at !== null && (hashes.get(textHash(text)) ?? []).some((t) => Math.abs(t - at) < HASH_WINDOW_MS)), changed: (id, text) => ids.has(id) && !hashes.has(textHash(text)) };
+  return { since, has: (id, text, at) => ids.has(id) || (at !== null && (hashes.get(textHash(text)) ?? []).some((t) => Math.abs(t - at) < HASH_WINDOW_MS)), changed: (id, text) => ids.has(id) && !hashes.has(textHash(text)), sentAt: (id) => ids.get(id) };
 }

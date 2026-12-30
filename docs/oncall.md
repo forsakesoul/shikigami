@@ -130,6 +130,10 @@ The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per 
 
 **The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. It downloads the command, checks it, puts it into `~/.local/bin` and has the service run in the background. Then you choose a chat app, an AI and the chats, and on-call begins.
 
+- **Recommended with it** comes first: programs that go well with Shikigami and are not on this Mac yet, with what each is for and about how large it is. One press installs all that are ticked. Listed are Rex, chrome-use and ocs, the program for each chat app found on the Mac (all of them when none is found), stop-slop if the app speaks Chinese, and an AI only if there is none. What does not run on this computer is left out.
+- They come from their own makers: Rex, lark-cli and dws are installed only with the right signature, downloads from GitHub only with the published checksum, and Codex and Claude Code by their own installers. Nothing that is there already is replaced. By installing Rex you accept [its terms](https://www.superlogical.com/terms). wechat-use is not ticked, because of its risk and its activation code.
+- If one fails, the others go on; the page says which and why, and you can try again. You can skip the step: the **Tools** page shows what is still missing, and `shikigami recommend` lists it in a terminal, also on Windows and Linux. `shikigami recommend install` installs what is ticked, `shikigami recommend install rex` only that one.
+- You sign in, scan codes and allow permissions yourself. An AI that is installed but signed out has a button that opens its sign-in in Terminal.
 - Lark is set up in Terminal: its command line comes from Lark's own GitHub releases, and its checksum and Lark's signature are checked. Then you agree twice in the browser.
 - If you choose WeChat, the page first says what it takes and what the risk is. The guide opens once you tick that you know it.
 - New users get drafts first: a chat app that was just connected only writes drafts and sends nothing. After you switch to **Answer for me**, your choice stays.
@@ -468,9 +472,11 @@ Until they are back:
 - **What comes up for them is kept.** You get the list at 9:00 on their first working day. It skips weekends but does not know public holidays.
 - **What they write still reaches you** as usual.
 
-The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
+The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
 
 ## When you are on leave yourself
+
+**In the Mac app**, press **Set a leave…** on the Dates page. Choose the first and the last day, who decides for you meanwhile (as usual, people for everything, a group or a project, or nobody until you are back), and whether messages carry the mark. The last step shows the whole card, and it holds once you press **Set it**. You can change or end it there. It is on that page whether or not Shikigami looks for dates in your messages. A phone shows a leave and can end it, but not set it. A leave does not switch on-call on: if no chat is covered, nobody is answered.
 
 Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, billing can wait for me". You get a card with the days, who decides what, what waits for you, and the mark on messages. It holds once you react with 👍, or agree in the app or on the on-call tab. To change something, write the whole sentence again. If a person, group or project is not recognised, nothing is set and you are told which part was unclear. You can also tell a session: it fills in the card, and the yes is still yours.
 
