@@ -28,7 +28,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
   const p = cmd + ": ";
   const usage = (to: string, dur: string, sec: string, flags: string) =>
     cmd + " send|reply [--to <" + to + ">] [--for <30m|8h|7d>] [--wide] [--once] -- <" + flags + ">\n" +
-    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">] [--wide] [--once] | unwatch <message_id> | list [--json]\n" +
+    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">] [--wide] [--once] | unwatch <message_id> | list [<message_id>|<chat>|<" + to + ">] [--json]\n" +
     "       " + cmd + " start|serve [--interval <" + sec + ">] [--once] | status [--json] | stop | autostart on|off";
   const texts: Record<Locale, WakeText> = {
   zh: {
@@ -55,6 +55,8 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "不再盯 " + id,
     notWatched: (id) => p + id + " 本来就没在盯",
     none: p + "没有在盯的消息",
+    nobody: (what) => p + "没人在盯 " + what,
+    statusWatches: (n, chats) => p + "在盯 " + n + " 条消息，" + chats + " 个聊天。明细：" + cmd + " list",
     replied: (who, origin, chat) => "[" + name + "] " + who + " 回复了你发的" + name + "消息 " + origin + "（会话 " + chat + "）：",
     replyStyle: replyStyle.zh + firstWord.zh,
     replyHint: "回复用：",
@@ -101,6 +103,8 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "no longer watching " + id,
     notWatched: (id) => p + id + " was not being watched",
     none: p + "no watched messages",
+    nobody: (what) => p + "nobody watches " + what,
+    statusWatches: (n, chats) => p + n + " watched message(s) in " + chats + " chat(s). All of them: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " answered your " + name + " message " + origin + " (chat " + chat + "):",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "Answer with:",
@@ -147,6 +151,8 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + id + " の監視をやめました",
     notWatched: (id) => p + id + " は監視していません",
     none: p + "監視中のメッセージはありません",
+    nobody: (what) => p + what + " を監視しているセッションはありません",
+    statusWatches: (n, chats) => p + chats + " チャットの " + n + " 件を監視中。一覧: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " さんが、あなたの " + name + " メッセージ " + origin + " に返信しました（チャット " + chat + "）:",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "返信に使うコマンド:",
@@ -193,6 +199,8 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
     removed: (id) => p + "ya no se vigila " + id,
     notWatched: (id) => p + id + " no se estaba vigilando",
     none: p + "no hay mensajes vigilados",
+    nobody: (what) => p + "nadie vigila " + what,
+    statusWatches: (n, chats) => p + n + " mensaje(s) vigilados en " + chats + " chat(s). Todos: " + cmd + " list",
     replied: (who, origin, chat) => "[" + n.id + "] " + who + " respondió a tu mensaje de " + name + " " + origin + " (chat " + chat + "):",
     replyStyle: replyStyle.en + " " + firstWord.en,
     replyHint: "Para responder:",
