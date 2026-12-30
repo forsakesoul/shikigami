@@ -62,9 +62,14 @@ func (b *bench) settle() {
 			fn()
 			b.tt.Frame()
 		case <-time.After(60 * time.Millisecond):
-			if at := working(); at != "" && time.Now().Before(until) {
+			at := working()
+			if len(b.todo) > 0 {
+				continue // it was done just now
+			}
+			if at != "" && time.Now().Before(until) {
 				continue
-			} else if at != "" {
+			}
+			if at != "" {
 				b.Logf("not quiet after 5 s: %s", at)
 			}
 			b.tt.Advance(300 * time.Millisecond)
@@ -90,10 +95,11 @@ func working() string {
 		state, _, _ = strings.Cut(state, "]")
 		state, _, _ = strings.Cut(state, ",") // "select, 2 minutes"
 		switch strings.TrimSuffix(state, " (scan)") {
-		case "running", "runnable", "syscall", "sync.Mutex.Lock", "sync.RWMutex.Lock", "sync.RWMutex.RLock":
-			if strings.Contains(g, "shikigami/app/") {
-				return g
-			}
+		case "chan receive", "chan send", "select", "sleep", "IO wait", "sync.Cond.Wait", "sync.WaitGroup.Wait":
+			continue
+		}
+		if strings.Contains(g, "shikigami/app/") {
+			return g
 		}
 	}
 	return ""
