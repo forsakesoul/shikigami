@@ -3,7 +3,7 @@ import { doc, GH, type zh } from "./words.ts";
 
 export const es: typeof zh = {
   lang: "es", name: "Español", root: "../", path: "es/",
-  title: "Shikigami: secretario con IA que responde en Lark y WeChat desde tus cuentas",
+  title: "Shikigami: secretario con IA que responde por ti en Lark y WeChat",
   description: "Shikigami es un secretario con IA, de código abierto, que funciona en tu propio ordenador. Cuando no estás, responde en Lark (Feishu) y WeChat desde tus cuentas, sigue con tu trabajo en Claude Code o Codex y solo pregunta cuando tienes que decidir.",
   brand: "Shikigami", docs: "Guías", docsUrl: `${GH}#readme`, skip: "Ir al contenido",
   you: "Estás tú", on: "Shikigami de guardia",
@@ -118,7 +118,7 @@ export const es: typeof zh = {
 
   askH: "Preguntas",
   faq: [
-    ["¿Qué es Shikigami?", "Shikigami es tu secretario con IA: un programa de código abierto que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tu cuenta. Si hay que investigar o arreglar algo, lo hace una sesión de Claude Code o Codex, y lo que tienes que decidir te lo pregunta antes. Escribe en un chat y allí calla cinco minutos, o pulsa Pausar para quedarte con el chat. No tiene relación con las mascotas de escritorio ni con la aplicación de Steam del mismo nombre."],
+    ["¿Qué es Shikigami?", "Shikigami es tu secretario con IA: un programa de código abierto que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tu cuenta. Si hay que investigar o arreglar algo, lo hace una sesión de Claude Code o Codex, y lo que tienes que decidir te lo pregunta antes. Escribe en un chat y allí calla cinco minutos, o pulsa Pausar para quedarte con el chat. No tiene relación con la mascota de escritorio Shikigami ni con los programas del mismo nombre en Steam."],
     ["¿En qué se diferencia de un bot de Lark?", "Responde desde la cuenta con la que ya has entrado. No hay que añadir un bot al grupo. Al conectar se crea una app de Lark que solo usas tú: aceptas dos veces en el navegador. La gente te escribe donde siempre."],
     ["¿Funciona sin Lark?", "Sí. Con WeChat, DingTalk, Slack, Telegram o WhatsApp basta para responder, decidir, recibir el informe diario, pausar y reanudar, y puedes añadir Lark después sin perder nada. Quién lleva cada cosa solo se aprende solo en los chats de Lark; sin Lark, díselo a una sesión y lo recuerda. Es nuevo, y nadie lo ha usado aún en un Mac real sin Lark."],
     ["¿Se han probado DingTalk, Slack, Telegram y WhatsApp?", "La guardia aún no ha funcionado con una cuenta real en ninguna de las cuatro, por eso figuran a prueba. Al conectar solo escribe borradores. Si pruebas alguna, cuéntanos en GitHub cómo te fue, sin nombres ni mensajes."],

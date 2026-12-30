@@ -119,7 +119,7 @@ export const zh = {
 
   askH: "常见问题",
   faq: [
-    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。和同名的桌面宠物、Steam 软件无关。"],
+    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。它和桌面宠物 Shikigami、Steam 上的同名软件没有关系。"],
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用拉机器人进群。连接时会建一个只归你用的飞书应用，在浏览器里点两次同意就行。同事还是在原来的聊天里找你。"],
     ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」只会从飞书聊天里自动整理，没有飞书时跟会话说一句，它也记得住。这种用法刚做好，还没人在没装飞书的真机上用过。"],
     ["钉钉、Slack、Telegram、WhatsApp 试过吗？", "代答都没用真实账号跑过，所以标着试用。连上后先只写草稿，不会发出去。你要是试了，欢迎到 GitHub 说一声结果，别写人名和聊天内容。"],
@@ -258,7 +258,7 @@ export const en: typeof zh = {
 
   askH: "Questions",
   faq: [
-    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. Not related to the desktop companions and the Steam app of the same name."],
+    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. It has nothing to do with the desktop pet Shikigami or the programs of that name on Steam."],
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no bot to add to a group. Connecting creates a Lark app that only you use: you agree twice in the browser. People write to you where they always did."],
     ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned by itself only from Lark chats; without Lark, tell a session and it remembers. This is new, and nobody has used it on a real Mac without Lark yet."],
     ["Have DingTalk, Slack, Telegram and WhatsApp been tried?", "On-call has not run with a real account in any of the four yet, which is why they are marked as trials. After connecting it only writes drafts. If you try one, please tell us on GitHub how it went, without names or messages."],
