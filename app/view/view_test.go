@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -49,17 +50,68 @@ func shoot(t *testing.T, path string, img image.Image) {
 	}
 }
 
-// settle runs what the service posts until it is quiet.
+// settle runs what the service posts until it is quiet: nothing came for a
+// moment, and nothing of the app is still at work. On a slow machine what was
+// begun may not even have had its turn by then.
 func (b *bench) settle() {
+	b.Helper()
+	until := time.Now().Add(5 * time.Second)
 	for {
 		select {
 		case fn := <-b.todo:
 			fn()
 			b.tt.Frame()
 		case <-time.After(60 * time.Millisecond):
+			if at := working(); at != "" && time.Now().Before(until) {
+				continue
+			} else if at != "" {
+				b.Logf("not quiet after 5 s: %s", at)
+			}
 			b.tt.Advance(300 * time.Millisecond)
 			return
 		}
+	}
+}
+
+// working is a goroutine of the app that runs or could, or "". One that waits
+// for a message or for a time is not: that is what settleFor is for.
+func working() string {
+	buf := make([]byte, 1<<20)
+	for n := runtime.Stack(buf, true); ; n = runtime.Stack(buf, true) {
+		if n < len(buf) {
+			buf = buf[:n]
+			break
+		}
+		buf = make([]byte, 2*len(buf))
+	}
+	all := strings.Split(string(buf), "\n\n")
+	for _, g := range all[1:] { // the first is this one
+		_, state, _ := strings.Cut(g, "[")
+		state, _, _ = strings.Cut(state, "]")
+		state, _, _ = strings.Cut(state, ",") // "select, 2 minutes"
+		switch strings.TrimSuffix(state, " (scan)") {
+		case "running", "runnable", "syscall", "sync.Mutex.Lock", "sync.RWMutex.Lock", "sync.RWMutex.RLock":
+			if strings.Contains(g, "shikigami/app/") {
+				return g
+			}
+		}
+	}
+	return ""
+}
+
+// What is still being worked out is waited for, however long the machine
+// takes for it.
+func TestSettleWaits(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	came := false
+	go func() {
+		for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end); {
+		}
+		b.m.post(func() { came = true })
+	}()
+	b.settle()
+	if !came {
+		t.Fatal("went on before it was there")
 	}
 }
 
