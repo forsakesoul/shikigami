@@ -34,16 +34,62 @@ func (m *Model) when(w desk.When) string {
 	return ""
 }
 
-// planned is the page of the dates found in messages: where they go, what
-// overlaps, what is kept, and what was called off. Nothing of it waits for the
-// user but an overlap.
+// planned is the page of what has a time: what Shikigami asks whom, who is busy
+// or on leave, and the dates found in messages.
 func (m *Model) planned() {
 	t := m.T.Dates
-	column(t.Title, nil)
+	column(t.Title, func() {
+		ui.Show(func() bool { return m.snap.Get().Dates != nil && (m.datesOpen.Get() || !m.datesNeed()) }, func() {
+			iconButton(icons.Settings, dotted(t.Title, m.T.Settings), func() { m.datesOpen.Set(!m.datesOpen.Peek()) })
+		})
+	})
 	sheet(func() {
+		ui.Show(func() bool { return m.snap.Get().Dates != nil && m.datesOpen.Get() }, m.datesSet)
+		m.follows(true)
 		m.besides()
 		ui.Show(func() bool { return m.snap.Get().Absent != nil }, m.onLeaves)
+		ui.Show(func() bool { return m.snap.Get().Dates != nil && !m.datesOpen.Get() && m.datesNeed() }, m.datesSet)
 		ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.found)
+	})
+}
+
+// datesNeed tells that the settings have something for the user to do or to
+// know, so they show without a click.
+func (m *Model) datesNeed() bool {
+	x, c := m.dates(), m.Calendar.Get()
+	return !x.On || x.Trouble != "" || x.Stuck != "" || m.uses(Calendar) && (c == "unasked" || c == "denied")
+}
+
+// datesSet is the switch, where the dates go, and the permission for that.
+func (m *Model) datesSet() {
+	t := m.T.Dates
+	at := m.dates
+	ui.Column().Style(card).Children(func() {
+		setting(t.Switch, m.datesSub, m.datesSwitch)
+		ui.Show(func() bool { return at().Reach && (at().On || at().Place == "far") }, func() {
+			line()
+			setting(t.Place, m.placeSub, func() {
+				m.options(t.Place, func() int { return map[bool]int{true: 1}[at().Place == "mac"] }, func(i int) {
+					m.Do(desk.Action{Do: desk.DatePlace, Text: []string{"far", "mac"}[i]})
+				}, t.Far, t.Mac)
+			})
+		})
+		ui.Show(func() bool {
+			c := m.Calendar.Get()
+			return m.uses(Calendar) && (c == "unasked" || c == "denied")
+		}, func() {
+			line()
+			ui.DynamicOn(m.Calendar.Get, func(c string) {
+				sub := t.AllowSub
+				if m.dates().Place == "far" {
+					sub = t.AllowFar
+				}
+				if c == "denied" {
+					sub = t.DeniedSub
+				}
+				setting(t.AllowTitle, sub, func() { m.allowButton(c, primary, func() { m.AskCalendar() }) })
+			})
+		})
 	})
 }
 
@@ -51,57 +97,28 @@ func (m *Model) planned() {
 func (m *Model) found() {
 	t := m.T.Dates
 	at := m.dates
-	{
-		ui.Column().Style(card).Children(func() {
-			setting(t.Switch, m.datesSub, m.datesSwitch)
-			ui.Show(func() bool { return at().Reach && (at().On || at().Place == "far") }, func() {
-				line()
-				setting(t.Place, m.placeSub, func() {
-					m.options(t.Place, func() int { return map[bool]int{true: 1}[at().Place == "mac"] }, func(i int) {
-						m.Do(desk.Action{Do: desk.DatePlace, Text: []string{"far", "mac"}[i]})
-					}, t.Far, t.Mac)
-				})
-			})
-			ui.Show(func() bool {
-				c := m.Calendar.Get()
-				return m.uses(Calendar) && (c == "unasked" || c == "denied")
-			}, func() {
-				line()
-				ui.DynamicOn(m.Calendar.Get, func(c string) {
-					sub := t.AllowSub
-					if m.dates().Place == "far" {
-						sub = t.AllowFar
-					}
-					if c == "denied" {
-						sub = t.DeniedSub
-					}
-					setting(t.AllowTitle, sub, func() { m.allowButton(c, primary, func() { m.AskCalendar() }) })
-				})
-			})
+	ui.Show(func() bool { return len(at().Clash) > 0 }, func() {
+		section(t.Clashes, func() {
+			rows(func() []desk.Clash { return at().Clash }, m.clash)
 		})
-		ui.Show(func() bool { return len(at().Clash) > 0 }, func() {
-			section(t.Clashes, func() {
-				rows(func() []desk.Clash { return at().Clash }, m.clash)
-			})
-		})
-		ui.Show(func() bool { return len(at().Made)+len(at().Gone) > 0 }, func() {
-			section(t.Recent, func() {
-				type row struct {
-					desk.Plan
-					gone bool
+	})
+	ui.Show(func() bool { return len(at().Made)+len(at().Gone) > 0 }, func() {
+		section(t.Recent, func() {
+			type row struct {
+				desk.Plan
+				gone bool
+			}
+			rows(func() (all []row) {
+				for _, x := range at().Made {
+					all = append(all, row{x, false})
 				}
-				rows(func() (all []row) {
-					for _, x := range at().Made {
-						all = append(all, row{x, false})
-					}
-					for _, x := range at().Gone {
-						all = append(all, row{x, true})
-					}
-					return all
-				}, func(x row) { m.kept(x.Plan, x.gone) })
-			})
+				for _, x := range at().Gone {
+					all = append(all, row{x, true})
+				}
+				return all
+			}, func(x row) { m.kept(x.Plan, x.gone) })
 		})
-	}
+	})
 }
 
 // rows is a list with a hairline between two.

@@ -45,6 +45,7 @@ type Text struct {
 	Round     Round
 	Board     Board
 	Dates     Dates
+	Follow    Follow
 	Todos     Todos
 	Tools     Tools
 	Notify    Notify

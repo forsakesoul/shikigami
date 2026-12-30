@@ -457,6 +457,9 @@ type Snapshot struct {
 	Front *Front
 	// Dates is nil when shikigami is too old to say.
 	Dates *Dates
+	// Follow is what is to be asked at a time. It is nil when shikigami is too
+	// old to say.
+	Follow []Follow
 	// Todos is nil when shikigami is too old to say, and on a phone.
 	Todos *Todos
 	// Memory is nil when shikigami is too old to have one, and on a phone.

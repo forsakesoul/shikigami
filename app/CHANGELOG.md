@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Dates shows what Shikigami will ask for you**: whom, what and when, in every chat app, and how it ended. Change the time, skip one of a repeating question, or drop it. A phone has the list on its Overview. The settings of the page are behind the gear.
+
 ## 0.31.0
 
 - **An assistant**, on the Mac and on a phone. Ask who is waiting or who is covered, or tell it to stop covering somebody, pause everything or undo that. It cannot do anything with a time or a condition yet.

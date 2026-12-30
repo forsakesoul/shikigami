@@ -145,6 +145,7 @@ func (d *Service) wait(ctx context.Context) error {
 func (d *Service) fill() {
 	if d.s.Version == "" {
 		d.s = snapshot(d.scene, d.Now(), d.lang)
+		d.s.Follow = follow(d.scene, d.Now(), d.lang, d.s.Chats)
 		d.past = threads(d.scene, d.Now(), cast[d.lang])
 	}
 }
@@ -480,6 +481,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:
 		s.Dates.Place = a.Text
+	case desk.FollowMove, desk.FollowSkip, desk.FollowCancel:
+		return d.askLater(a)
 	case desk.DateNoted:
 		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
 	case desk.TodoLevel, desk.TodoKeep, desk.TodoDone, desk.TodoUndone, desk.TodoDrop, desk.TodoOpen, desk.TodoShut, desk.TodoAllow:
