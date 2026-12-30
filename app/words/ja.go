@@ -14,6 +14,7 @@ var ja = Text{
 	Voice:    voiceJa,
 	Stats:    statsJa,
 	Problems: problemsJa,
+	Permits:  permitsJa,
 	Locale:   "ja", AppName: "式神",
 	AllTab: "すべて", Covered: "追加済み", NotCovered: "ほかのチャット", SomeChats: "個別に対応", Trusted: "代わりに承諾可", TrustIt: "頼まれごとを信頼する",
 	Sessions2: "セッション", SearchSessions: "タイトル、フォルダ、会話の内容を検索", NoSessions: "セッションがありません", NoSessionsSub: "この Mac で使った Claude Code と Codex のセッションがここに並びます",

@@ -74,6 +74,7 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Problems  Problems
+	Permits   Permits
 
 	// Pages.
 	Home, Chats, People, Settings string

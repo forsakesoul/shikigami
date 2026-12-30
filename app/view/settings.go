@@ -37,6 +37,7 @@ func (m *Model) settings() {
 		m.appSection()
 		m.phoneSection()
 		m.noticeSection()
+		m.permitSection()
 		section(t.TrustSection, func() {
 			ui.Show(func() bool { return at().Free != nil }, func() {
 				setting(t.FreeHand, func() string {
