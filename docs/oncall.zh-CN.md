@@ -41,7 +41,7 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 
 Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟，还会卸掉当初随别的包装进来、现在没有包在用的那些。这是 Homebrew 自己的规矩，对你所有的包都一样。这次不想清理，就在命令前面加上 `HOMEBREW_NO_INSTALL_CLEANUP=1`。式神自己更新时不会触发清理。
 
-- **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本，想马上换就运行 `shikigami upgrade`。App 自己更新。
+- **更新。** 式神通过 Homebrew 自己更新，只升这一个包，不提问，也不要密码。新版发布后，Homebrew 这边一般一小时内跟上，没跟上时不算失败。不想自动更新就运行 `brew pin shikigami` 或 `shikigami upgrade --auto off`。你自己跑了 `brew upgrade`，值班服务几分钟内会换到新版本，想马上换就运行 `shikigami upgrade`。更新先下载再安装，安装一分钟没动静就停掉重来，最多三次，这期间原来的版本照常能用。App 自己更新，不用 `brew upgrade` 去升它：Homebrew 会往现有的 App 里写文件，macOS 可能弹窗问允不允许，没人点就一直等着。
 - **从安装脚本换过来。** 运行 `shikigami upgrade --brew`，或在 App 设置的「更新」里点「换过去」。先装好 Homebrew 那份并确认能运行，再把 `~/.local/bin/shikigami` 换成指向它的链接，登录项和 hook 都不用改，值班重启一次。设置和接管范围不变。哪一步失败了，原来的程序都照常运行。不换也没关系。
 - **两份都在时。** 值班用登录项里写的那份，App 也用它，两份各自更新。式神会提醒一次。
 - **卸载。** 先运行 `shikigami oncall uninstall`，再运行 `brew uninstall --cask shikigami-app` 和 `brew uninstall --formula shikigami`。忘了第一步，值班会在十分钟后发现，告诉你一声，再删掉登录项和 hook。要是这段时间电脑一直关着，`~/Library/LaunchAgents` 里会留下一个不起作用的登录项，可以手动删。聊天、记录和设置都留在 `~/.shikigami` 和 `~/.ocs/lark`，加了 `--zap` 也不删，它只清 App 自己存的东西。重新装好后运行 `shikigami oncall prepare` 就能接着用。用过微信的，另外在 App 的「工具」页卸载 wechat-use，再把 `~/Applications` 里名字带 `wechat-use` 的专用微信拖进废纸篓。
@@ -177,7 +177,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 - 新用户默认先试写：每个聊天软件刚连上时只写草稿，不发出去。你自己改成「直接替我回」以后，就按你选的来。
 - 中途关掉窗口没关系，下次打开从那一步接着来。用命令行装好值班的人看不到这几步，试写开关也不会被改。
 
-在 Mac 上用安装命令新装式神，会顺带装上并打开 App。不想要就设 `SHIKIGAMI_INSTALL_APP=0`。用别的办法只装了命令行的，第一次开启值班（`shikigami oncall install`、接管或恢复）时会补装，用 Homebrew 装的由 Homebrew 来装。通过 ssh、在 CI 里、macOS 13 以下和自动更新时都不装。`shikigami app install` 随时可以装，运行过 `shikigami app no` 或自己删掉 App 之后，不会再装。
+在 Mac 上用安装命令新装式神，会顺带装上并打开 App。不想要就设 `SHIKIGAMI_INSTALL_APP=0`。用别的办法只装了命令行的，第一次开启值班（`shikigami oncall install`、接管或恢复）时会补装，用 Homebrew 装的由 Homebrew 来装。通过 ssh、在 CI 里、macOS 13 以下和自动更新时都不装。`shikigami app install` 随时可以装，已经有 App 时只打开它。运行过 `shikigami app no` 或自己删掉 App 之后，不会再装。
 
 **助手。** Mac 侧栏和手机底栏都有「助手」，两边是同一段对话。说一句就行：谁在等我、接管了谁、把某人的接管停了、恢复接管某人、全部暂停、恢复值班。几个聊天软件都能用，没有飞书也一样。
 
