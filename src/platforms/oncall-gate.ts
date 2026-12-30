@@ -7,6 +7,7 @@ import { deniesAi, unmark } from "../mark.ts";
 import { handedTo, platformDir, readState } from "../wake.ts";
 import { whoAmI } from "../wake-cli.ts";
 import { shutWhy } from "./shut.ts";
+import { plainAt, plainAtNow, plainAtWhy } from "./plain-at.ts";
 import { takenBy } from "./take.ts";
 import { commitmentHits } from "./lark/commitment.ts";
 import { hold } from "./lark/oncall-ask.ts";
@@ -130,6 +131,15 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
       if (deniesAi(where.text)) return w.denies;
       const hits = g.now ? [] : commitmentHits(where.text);
       if (hits.length > 0) return w.promise(hits.join(", "));
+    }
+  }
+  // Looked up only when there is an @ at all. A chat that is not known counts as a group: without the @ it can go out anyway.
+  if (!g.now && !g.args.some((a) => /^--mention(?:=|$)/.test(a)) && g.args.some((a) => plainAt(app, a) !== undefined)) {
+    where ??= await (await GOES[app]())(g.run, g.kind, g.args);
+    const at = plainAt(app, where.text);
+    if (at !== undefined && where.person === undefined) {
+      const mode = where.chat === undefined ? undefined : await g.P.source(g.run).chatMode("user", where.chat);
+      if (!(mode?.ok && mode.value === "p2p")) return plainAtWhy[g.lang](at) + plainAtNow[g.lang];
     }
   }
   // Asking others for something needs a reason, also where on-call was never set up. The words are in the arguments, or in a file they name.

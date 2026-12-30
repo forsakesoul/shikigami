@@ -309,6 +309,8 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
     const [{ takenBy }, { CHATS }, { whoAmI }] = await Promise.all([import("../take.ts"), import("../side-faults.ts"), import("../../wake-cli.ts")]);
     const taken = takenBy(process.env, CHATS[desk.app], { chat }, () => whoAmI(process.env), localeOf(desk.get("locale")));
     if (taken !== undefined) throw Error(taken);
+    const { plainAt, plainAtWhy } = await import("../plain-at.ts"), at = agreed || mention !== undefined || desk.plan().targets[chat]?.scope === "person" ? undefined : plainAt(desk.app, text);
+    if (at !== undefined) throw Error(plainAtWhy[localeOf(desk.get("locale"))](at));
   }
   if (mention !== undefined && (desk.app !== "wechat" || !chat.endsWith("@chatroom") || !desk.api.mention))
     throw Error("Not sent. This chat does not support WeChat mentions");
