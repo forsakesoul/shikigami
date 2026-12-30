@@ -5,7 +5,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { promptLocale, type Locale } from "./i18n.ts";
 import { pluginWords, type PluginWords } from "./plugin-words.ts";
@@ -279,13 +278,6 @@ async function notify(env: Env, id: string, lang: Locale): Promise<Notice> {
   });
 }
 
-/** The question goes to stderr, so stdout stays what a program reads. */
-const askOnStderr = (question: string) => new Promise<string | null>((done) => {
-  const lines = createInterface({ input: process.stdin, output: process.stderr, terminal: false });
-  lines.once("close", () => done(null));
-  lines.question(question + " ", (answer) => { done(answer); lines.close(); });
-});
-
 /** Returns the exit code. */
 export async function cmdPlugin(args: string[], deps: PluginDeps): Promise<number> {
   try { return await command(args, deps); }
@@ -299,27 +291,24 @@ export async function cmdPlugin(args: string[], deps: PluginDeps): Promise<numbe
 }
 async function command(args: string[], deps: PluginDeps): Promise<number> {
   const { env, lang, log, err } = deps, w: PluginWords = pluginWords[lang], timeout = deps.timeoutMs ?? ACCEPT_MS;
-  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { json: { type: "boolean" }, help: { type: "boolean", short: "h" }, title: { type: "string" }, file: { type: "string" }, cwd: { type: "string" }, failed: { type: "boolean" }, again: { type: "boolean" } } });
+  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { help: { type: "boolean", short: "h" }, title: { type: "string" }, file: { type: "string" }, cwd: { type: "string" }, failed: { type: "boolean" }, again: { type: "boolean" } } });
   const [op, what, ...more] = positionals;
-  const json = values.json === true;
-  /** For a person: with --json, stdout holds the one line of JSON only. */
-  const note = json ? err : log, say = (data: object, text: string) => log(json ? JSON.stringify(data) : text);
-  if (values.help || op === undefined) { note(w.usage); return 0; }
+  if (values.help || op === undefined) { log(w.usage); return 0; }
   const used: Record<string, string[]> = { list: [], add: [], remove: [], run: ["title", "file", "cwd", "again"], runs: [], finish: ["file", "failed"] };
-  const flags = Object.keys(values).filter((k) => k !== "json" && k !== "help");
+  const flags = Object.keys(values).filter((k) => k !== "help");
   if (!Object.hasOwn(used, op) || more.length > 0 || flags.some((k) => !used[op]!.includes(k)) || (op === "list") !== (what === undefined) && op !== "runs") { err(w.usage); return 1; }
   let me: string[] | undefined;
   const address = () => me ??= (deps.me ?? (() => whoAmI(toolPath(env))))();
   /** The user's own terminal. An agent's session is not one, even where its tool has a terminal. */
   const terminal = () => !SESSION_KEYS.some((k) => env[k] !== undefined) && address().length === 0 && (deps.tty ?? (process.stdin.isTTY === true && process.stdout.isTTY === true));
-  const typed = async (question: string) => (deps.confirm ? deps.confirm(question) : json ? await askOnStderr(question) : prompt(question))?.trim().toLowerCase() === "yes";
+  const typed = async (question: string) => (deps.confirm ? deps.confirm(question) : prompt(question))?.trim().toLowerCase() === "yes";
 
   if (op === "list") {
     const list = Object.entries(readRegistry(env)).map(([name, at]) => {
       const p = checkPlugin(env, name);
       return typeof p === "string" ? { name, path: at.path, ready: false } : { name, path: at.path, ready: true, description: clean(p.manifest.description, MAX_WHEN), when: clean(p.manifest.when, MAX_WHEN) };
     });
-    say(list, list.length === 0 ? w.none : list.map((p) => (p.ready ? p.name + "  " + p.path + "\n  " + p.description + "\n  " + w.when + p.when : p.name + "  " + p.path + "\n  " + w.changed(p.name))).join("\n"));
+    log(list.length === 0 ? w.none : list.map((p) => (p.ready ? p.name + "  " + p.path + "\n  " + p.description + "\n  " + w.when + p.when : p.name + "  " + p.path + "\n  " + w.changed(p.name))).join("\n"));
     return 0;
   }
 
@@ -330,17 +319,17 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
       if (!Object.hasOwn(readRegistry(env), what!)) { err(w.missing(what!)); return 1; }
       if (!(await typed(w.removePrompt(what!)))) { err(w.no); return 4; }
       locked(env, () => { const all = readRegistry(env); delete all[what!]; writeRegistry(env, all); });
-      say({ removed: what }, w.removed(what!));
+      log(w.removed(what!));
       return 0;
     }
     let p: ReturnType<typeof loadPlugin>;
     try { p = loadPlugin(what!); } catch (e) { err(w.invalid(clean((e as Error).message, 300))); return 1; }
     const start = startPath(p);
-    note(w.shows(p.name, clean(p.manifest.description, MAX_WHEN), [start, ...p.manifest.command.slice(1)].map(exact).join(" "), exact(p.dir), start === p.entry ? "" : exact(p.entry)));
+    log(w.shows(p.name, clean(p.manifest.description, MAX_WHEN), [start, ...p.manifest.command.slice(1)].map(exact).join(" "), exact(p.dir), start === p.entry ? "" : exact(p.entry)));
     if (!(await typed(w.addPrompt))) { err(w.no); return 4; }
     // What was shown is what gets recorded: the files were read once, before the question.
     locked(env, () => writeRegistry(env, { ...readRegistry(env), [p.name]: { path: p.dir, file: p.entry, manifest: p.manifestHash, entry: p.entryHash, added: Date.now() } }));
-    say({ added: p.name }, w.added(p.name));
+    log(w.added(p.name));
     return 0;
   }
 
@@ -348,8 +337,7 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     if (what === undefined) {
       const runs = locked(env, () => allRuns(env).map((r) => settle(env, r, timeout))).slice(-20);
       const damaged = runIds(env).filter((id) => readRecord(env, id) === "damaged");
-      say([...runs.map(({ id, plugin, title, state, created, notify: n }) => ({ id, plugin, title, state, created, notify: n })), ...damaged.map((id) => ({ id, state: "damaged" }))],
-        [...runs.map((r) => r.id + "  " + r.state + "  " + r.plugin + "  " + r.title), ...damaged.map((id) => id + "  damaged")].join("\n") || w.noRuns);
+      log([...runs.map((r) => r.id + "  " + r.state + "  " + r.plugin + "  " + r.title), ...damaged.map((id) => id + "  damaged")].join("\n") || w.noRuns);
       return 0;
     }
     if (readRecord(env, what) === "damaged") throw new Conflict(what, recordPath(env, what));
@@ -360,7 +348,7 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     await notify(env, what, lang);
     const run = readRun(env, what)!;
     const result = run.result ? clean((kept ?? keptResult(env, run)).toString("utf8"), SHOWN_RESULT, true) : undefined;
-    say({ ...run, ...(result !== undefined ? { resultText: result, resultIsData: true } : {}) }, [
+    log([
       run.id + "  " + run.state + "  " + run.plugin + "  " + run.title,
       ...(run.ref ? ["ref: " + run.ref] : []), ...(run.message ? [w.data, quote(run.message)] : []),
       ...(run.state === "unknown" ? [w.unknown(run.id)] : []),
@@ -390,7 +378,7 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     if (taken === "none") { err(w.noRun(clean(what, 40))); return 1; }
     if (taken === "conflict") { err(w.conflict(what!)); return 4; }
     const told = await notify(env, what!, lang);
-    say({ run: what, notify: told }, w.saved(what!) + " " + w.notified[told]);
+    log(w.saved(what!) + " " + w.notified[told]);
     return 0;
   }
 
@@ -425,16 +413,15 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     return { run, mine: true };
   };
   const report = (run: Run) => {
-    say({ run: run.id, state: run.state, ...(run.ref ? { ref: run.ref } : {}), ...(run.message ? { message: run.message } : {}) },
-      [w.state[run.state](run.id), ...(run.state === "accepted" ? [run.owner === "" ? w.kept : w.back] : []), ...(run.ref ? ["ref: " + run.ref] : []), ...(run.message ? [w.data, quote(run.message)] : [])].join("\n"));
+    log([w.state[run.state](run.id), ...(run.state === "accepted" ? [run.owner === "" ? w.kept : w.back] : []), ...(run.ref ? ["ref: " + run.ref] : []), ...(run.message ? [w.data, quote(run.message)] : [])].join("\n"));
     return run.state === "failed" || run.state === "unknown" ? 2 : 0;
   };
 
   let got: { run: Run; mine: boolean };
   if (terminal()) {
     const had = locked(env, () => { const r = latest(); return r && settle(env, r, timeout); });
-    if (had && !values.again) { note(w.already(had.id)); return report(had); }
-    note(w.request(about));
+    if (had && !values.again) { log(w.already(had.id)); return report(had); }
+    log(w.request(about));
     if (!(await typed(w.runPrompt))) { err(w.no); return 4; }
     got = locked(env, () => claim(randomUUID().slice(0, 8)));
   } else {
@@ -450,11 +437,11 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
     if (next === undefined) { err(no!); return 4; }
     if ("sent" in next) {
       await next.sent;
-      say({ state: "waiting", ask: next.id }, w.waiting(next.id));
+      log(w.waiting(next.id));
       return 0;
     }
     got = next;
-    if (!got.mine) note(w.already(got.run.id));
+    if (!got.mine) log(w.already(got.run.id));
   }
   if (!got.mine) return report(got.run);
 
