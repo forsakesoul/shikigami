@@ -16,10 +16,11 @@ func named(format string) func(string) string {
 const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然先问你。"
 
 var zh = Text{
-	AI:     aiZh,
-	Voice:  voiceZh,
-	Stats:  statsZh,
-	Locale: "zh-Hans", AppName: "式神",
+	AI:       aiZh,
+	Voice:    voiceZh,
+	Stats:    statsZh,
+	Problems: problemsZh,
+	Locale:   "zh-Hans", AppName: "式神",
 	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "可替你答应", TrustIt: "信任对方托的事",
 	Sessions2: "会话", SearchSessions: "搜标题、目录或聊过的内容", NoSessions: "没有会话", NoSessionsSub: "在这台 Mac 上用过的 Claude Code 和 Codex 会话会列在这里",
 	SessionsFailedOld: "没读到，下面还是上次的结果", SessionsFailed: "没读到会话记录", SessionsOld: "有些会话记录现在读不了，列出来的可能不是最新的",

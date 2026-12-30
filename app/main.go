@@ -105,6 +105,7 @@ func main() {
 		a.notices()
 		a.m.Phones = a.host
 		a.m.Counter = link.Stats
+		a.m.Reporter = link.Problems
 		go a.count()
 	}
 	a.m.Demo = *made
@@ -167,6 +168,7 @@ func main() {
 func (a *app) count() {
 	for {
 		a.m.ReadStats()
+		a.m.ReadProblems()
 		time.Sleep(10 * time.Minute)
 	}
 }
