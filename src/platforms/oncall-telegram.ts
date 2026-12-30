@@ -104,6 +104,8 @@ export class TelegramApi extends TalkApi {
     this.check(chat, peer);
     return this.turned(rowsOf(await (peer === undefined ? this.call("mine", chat, String(NAMED)) : this.call("latest", chat, String(PAGE)))), chat, peer);
   }
+  /** In that time it only gives what the user wrote: what mentions or answers them is among the newest. */
+  override inGroup(chat: string): Promise<LarkMessage[]> { return this.load(chat); }
   async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
     // Without a name for the other side it is known by its id alone what kind of chat this is.
     const group = chat.startsWith("-");

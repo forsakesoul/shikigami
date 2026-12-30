@@ -165,6 +165,12 @@ func (w *webbing) card(id string) {
 		return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == m.Session }).Name
 	})
 	w.accounts(now)
+	ui.Show(func() bool { return now().Drop }, func() {
+		button(t.Drop, nil, bare, func() {
+			w.note(desk.Action{Do: desk.NoteDrop, ID: id})
+			w.choose("")
+		}).Disabled(w.locked).Style(s.AlignSelf(s.Start))
+	})
 	head(t.WillDo)
 	ui.DynamicOn(func() string { return strings.Join(w.manners(now()), "\n") }, func(all string) {
 		for _, x := range strings.Split(all, "\n") {

@@ -80,6 +80,8 @@ export abstract class TalkApi implements DeskApi {
   protected abstract load(chat: string, peer?: string): Promise<LarkMessage[]>;
   /** The same for what is learned about somebody. */
   theirs(chat: string, peer: string): Promise<LarkMessage[]> { return this.load(chat, peer); }
+  /** A group since then, for who talks with the user there. */
+  async inGroup(chat: string, from: number): Promise<LarkMessage[]> { return (await this.since(chat, from)).messages; }
   /** What was written in a chat in that time, for the daily report. What on-call read last stays as it is. */
   abstract during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]>;
   /** From then on, and whether that is all of it. */
@@ -377,7 +379,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text) };
+      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
+        group: (c, since) => api.inGroup(c, since), size: async () => undefined, title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
     });
   }
   async follow(main: Desk): Promise<void> {
