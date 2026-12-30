@@ -3,7 +3,7 @@ import { APPS, localeOf, type ChatApp, TRYOUT } from "../../i18n.ts";
 import { version } from "../../../package.json";
 import type { Desk } from "./oncall.ts";
 import type { Trial } from "./oncall-trial.ts";
-import { copy, reasons, type Locale } from "./oncall-view.ts";
+import { clockAt, copy, reasons, type Locale } from "./oncall-view.ts";
 import { safe } from "./oncall-menu.ts";
 import { nameRexTab } from "../../rex.ts";
 import { readTabs, tabIcon } from "./tabs.ts";
@@ -47,7 +47,6 @@ const dutyWords: Record<Locale, { by: Record<By, string>; part: Record<Part | "t
 };
 
 const restWords: Record<Locale, (t: string) => string> = { zh: (t) => "你刚说过话，" + t + " 自动继续", en: (t) => "you wrote there, goes on at " + t, ja: (t) => "あなたが発言したため " + t + " に再開", es: (t) => "escribiste allí, sigue a las " + t };
-const clockAt = (at: number) => new Date(at + 59_999).toTimeString().slice(0, 5);
 const followWords: Record<Locale, { title: string; hint: string; move: string; cancel: string; pick: (n: string) => string; other: string; state: Record<Exclude<Followed["state"], "done">, string>; again: string }> = {
   zh: { title: "⏰ 跟进", hint: "跟会话说「明早九点问下某某好了没」就会记下", move: "改时间", cancel: "取消", pick: (n) => "「" + n + "」改到什么时候？", other: "要别的时间，跟任何一个会话说一声", state: { set: "", drafting: "正在看聊天", ask: "等你决定", ready: "准备发", sending: "正在发", waiting: "已问，等回复" }, again: "下次" },
   en: { title: "⏰ Follow-ups", hint: "Tell a session “ask Owen tomorrow at nine if it is done”", move: "Change time", cancel: "Cancel", pick: (n) => "When should " + n + " be asked?", other: "For another time, tell any session", state: { set: "", drafting: "reading the chat", ask: "waiting for you", ready: "about to go out", sending: "sending", waiting: "asked, no answer yet" }, again: "next" },

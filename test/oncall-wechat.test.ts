@@ -879,6 +879,27 @@ test("WeChat hourly limits are per group, including agreed sends, and failed sen
   await expect(say(wechat, GROUP, "怎么了", true)).rejects.toThrow("Try again at");
 });
 
+test("in a WeChat group on-call and the session share one count, and a raised limit is for both", async () => {
+  let reply = "看下网关日志";
+  const { come, at, room } = await group(() => ({ reply, why: "" }));
+  at.wake = "parked"; // nobody there: on-call answers itself
+  const went = () => calls.filter((c) => c[0] === "send").length, HOUR = 3600000;
+  wechat.set("sends:" + GROUP, Array.from({ length: 9 }, () => Date.now() - HOUR / 2));
+  await come({ ...row(361, "@我 登录 500 怎么查"), is_mentioned: true });
+  expect(went()).toBe(1);
+  await come({ ...row(362, "看下网关日志", true) });
+  // Nine of the session and one of on-call: full for both.
+  const { withGroupLimit } = await import("../src/platforms/lark/wechat-limit.ts");
+  await expect(withGroupLimit(wechat, GROUP, async () => {})).rejects.toThrow("limit 10 reached");
+  await come({ ...row(363, "@我 还有别的吗"), is_mentioned: true });
+  expect(room()).toMatchObject({ status: "review", why: "limit" });
+  expect(went()).toBe(1);
+  wechat.set("send-limit:" + GROUP, 12);
+  reply = "没有别的了";
+  await wechat.round(desk); await wechat.round(desk);
+  expect([room().status, room().why, went()]).toEqual(["sending", undefined, 2]);
+});
+
 test("a pending WeChat send holds the last slot and old timestamps expire", async () => {
   const { withGroupLimit } = await import("../src/platforms/lark/wechat-limit.ts");
   wechat.set("send-limit:" + GROUP, 1);
