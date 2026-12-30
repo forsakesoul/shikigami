@@ -13,7 +13,7 @@ import { deskSource } from "../src/platforms/oncall-dates.ts";
 import { WechatApi, WechatDesk, wechatTrouble, wechatOncall } from "../src/platforms/oncall-wechat.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { setup } from "../src/platforms/lark/oncall-setup.ts";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -537,6 +537,53 @@ test("WeChat that is closed is said so, and other errors of wechat-use are not t
   } finally { shut.db.close(); }
   const open = new WechatDesk(new WechatApi(fake('{"expected_account":"' + ME + '"}', "", 0)), tempDir("oncall-wechat-"));
   try { expect(open.checked()).toMatchObject({ coverage: { mode: "standby" } }); expect(open.checked().error).toBeFalsy(); } finally { open.db.close(); }
+});
+/** As wechat-use 1.19.51 ends, with --json too. */
+const stalled = (code: string) => ({ code: 1, stdout: "", stderr: "错误：专用微信没有响应，无法确认消息是否更新，不能据此判断没有新消息（错误码：" + code + "）\n详情：" + code + ": 请检查专用微信是否响应。" });
+test("a WeChat that may only be quiet moves no position and is no fault; one that does not answer is", async () => {
+  const at = Math.floor(Date.now() / 1000) - 30;
+  let code = "wechat_progress_unconfirmed";
+  const api = new WechatApi("wechat-use", async (args) => args[0] === "history" && code !== "" ? stalled(code)
+    : { code: 0, stderr: "", stdout: JSON.stringify({ rows: args[0] === "history" ? [row(61, "在吗"), row(60, "好", true)] : args.includes("group") ? [] : [{ username: LIN, display_name: "小林", last_msg_type: 1, last_timestamp: at }] }) }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1);
+  const d = new WechatDesk(api, tempDir("oncall-wechat-")), from = Date.now() - 60_000;
+  try {
+    d.set("plan", { owner: ME, epoch: "one", allSince: from, targets: {}, excluded: [] });
+    for (let i = 0; i < 5; i++) await d.round(desk); // a chat that fails three times by itself is passed over
+    expect([d.get("search") ?? null, d.get("error") ?? null, d.get("failing") ?? null]).toEqual([null, null, null]);
+    expect(d.status().online).toBeTrue();
+    code = "wechat_ui_timeout";
+    for (let i = 0; i < 4; i++) await d.round(desk);
+    expect([d.get("search") ?? null, d.get("error") ?? null, d.get("failing") ?? null]).toEqual([null, "WeChat history failed (wechat_ui_timeout)", expect.any(Number)]);
+    // What came meanwhile is found.
+    code = "";
+    expect((await api.discover(from)).map((t) => t.chat)).toEqual([LIN]);
+  } finally { d.db.close(); }
+});
+test("while wechat-use keeps its WeChat closed it stays closed and nobody is told; then it is opened at once, also when the mark was left behind", async () => {
+  const was = process.env.HOME, home = process.env.HOME = tempDir("wechat-hold-"), mark = join(home, ".wx-rs", "maintenance.json");
+  mkdirSync(join(home, ".wx-rs"));
+  const hold = (until: unknown, schema = "wechat-use/maintenance/v1") => writeFileSync(mark, JSON.stringify({ schema, until_unix_ms: until, reason: "release", token: "x" }));
+  let opened = 0;
+  const api = new WechatApi("wechat-use", async (args) => ({ code: 0, stderr: "", stdout: JSON.stringify(args[0] === "setup" ? { service: { wechat_running: false } } : { managed: { app_path: "/Users/me/Applications/WeChat-tool.app" } }) }),
+    () => { throw wechatTrouble(CLOSED_OUT, CLOSED_ERR); }, 1, () => { opened++; return true; });
+  const d = new WechatDesk(api, tempDir("oncall-wechat-"));
+  try {
+    d.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: { [LIN]: { chat: LIN, scope: "person", peer: LIN, name: "小林", since: 1 } }, excluded: [] });
+    d.set("opened", Date.now() - 60_000); d.set("failing", Date.now() - 20 * 60_000);
+    hold(Date.now() + 10 * 60_000);
+    for (let i = 0; i < 2; i++) await d.round(desk);
+    expect([opened, d.get<string>("error"), d.get("failing"), d.get("asked-login") ?? null]).toEqual([0, setup.zh.wechatHeld, null, null]);
+    expect(await api.open(true)).toBeFalse();
+    expect(desk.get("alert:wechat:login") ?? null).toBeNull();
+    hold(Date.now() - 1); // whoever wrote it is gone
+    await d.round(desk);
+    expect([opened, d.get<string>("error")]).toEqual([1, setup.zh.wechatOpening]);
+    await d.round(desk);
+    expect(opened).toBe(1); // from here on as always
+    expect(await api.open()).toBeTrue();
+    // What is no valid mark holds nothing.
+    for (const write of [() => hold(Date.now() + 31 * 60_000), () => hold(Date.now() + 60_000, "other"), () => hold("soon"), () => writeFileSync(mark, "{"), () => rmSync(mark)]) { write(); const n = opened; expect(await api.open()).toBeTrue(); expect(opened).toBe(n + 1); }
+  } finally { d.db.close(); if (was === undefined) delete process.env.HOME; else process.env.HOME = was; }
 });
 test("a closed WeChat is opened while somebody is covered, and a missing sign-in is told once", async () => {
   let running = false, shut = true;

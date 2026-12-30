@@ -541,6 +541,12 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 			return a, desk.ErrUnsure
 		case "rex":
 			return a, desk.ErrNoRex
+		case "password":
+			return a, desk.ErrPassword
+		case "file":
+			return a, desk.ErrFile
+		case "newer":
+			return a, desk.ErrNewer
 		case "moved":
 			return a, &desk.Moved{Dir: a.Message}
 		case "unclear":

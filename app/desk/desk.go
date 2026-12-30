@@ -445,6 +445,8 @@ type Snapshot struct {
 
 	// Marks is nil when shikigami is too old to say.
 	Marks *Marks
+	// Backup is nil when shikigami is too old to say, and on a phone.
+	Backup *Backup
 	// Free is nil when shikigami is too old to say.
 	Free *FreeHand
 	// Delegates is nil when shikigami is too old to say.

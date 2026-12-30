@@ -11,6 +11,7 @@ import { skillPlaces } from "./skill.ts";
 import { detectLang, type Locale } from "./i18n.ts";
 import { brewed, CASK, findBrew, FORMULA, hasCask, hasFormula, installWith, MOVED_FROM, offered, refreshTap, runBrew, upgradeFormula, type Brewed } from "./brew.ts";
 import { appPath } from "./mac-app.ts";
+import { makeCopy } from "./backup.ts";
 import { alone, autoUpdates, chooseAuto, noteFound, shikigamiHome, type Env } from "./update-state.ts";
 
 interface Words {
@@ -130,6 +131,8 @@ export function cmdAuto(value: string | undefined, deps: UpgradeDeps = {}): numb
   return 0;
 }
 
+/** What Shikigami keeps is copied before a new version gets at it. Without room for that the update goes on. */
+const copyFirst = (env: Env, err: (s: string) => void): void => { try { makeCopy("update", env as NodeJS.ProcessEnv); } catch (e) { err(NAME + ": backup: " + String(e).slice(0, 200)); } };
 /** Exit code while another update is running. */
 export const OTHER_RUNS = 75;
 
@@ -173,6 +176,7 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
     if (b) return withBrew(b, there ? there.join(".") : current, latestV!, { env, w, log, err }, failed, deps);
     log(NAME + ": " + w.serve);
     log(`${NAME} ${current} -> ${latestV}`);
+    copyFirst(env, err);
     const local = env[INSTALLER_ENV];
     const windows = process.platform === "win32" && (!local || local.endsWith(".ps1"));
     const run = spawnSync(windows?"powershell.exe":"sh", windows ?
@@ -219,6 +223,7 @@ async function withBrew(b: Brewed, have: string, latest: string, { env, w, log, 
   if (compareVersions(parseVersion(have) ?? [0, 0, 0], v) >= 0) { log(NAME + ": " + w.later(latest)); return OTHER_RUNS; }
   log(NAME + ": " + w.serve);
   log(`${NAME} ${have} -> ${there.version}`);
+  copyFirst(env, err);
   const ok = await upgradeFormula(b, env, deps.execPath, deps.patience), now = versionOf(b.bin, env);
   if (!ok || now !== there.version) return failed(() => err(NAME + ": " + (now === "" ? w.unlinked : w.brewFailed)(there.version)));
   takeOver(b.bin, env); // it says itself what did not start

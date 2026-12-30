@@ -17,6 +17,7 @@ const stillAsks = "发生产、删数据、花钱、给权限或密钥，仍然�
 
 var zh = Text{
 	AI:       aiZh,
+	Backup:   backupZh,
 	Voice:    voiceZh,
 	Stats:    statsZh,
 	Problems: problemsZh,
@@ -284,6 +285,9 @@ var zh = Text{
 		desk.Grave:         {Title: fixed("高风险的也由这个人定？"), Body: body("平时这些事都要问你本人。"), Yes: "交给这个人", Danger: true},
 		desk.TrustAll:      {Title: fixed("信任所有同事？"), Body: body("飞书里本公司的同事托的事，AI 可以直接替你答应、直接做，外部的人除外。" + stillAsks), Yes: "信任所有同事"},
 		desk.Learn:         {Title: fixed("从聊天里学习？"), Body: body("飞书读你最近 30 天说过话的聊天，最多 40 个。其他聊天软件只读交给式神接管的，和你选了要学习的人。认出是家人朋友的，这里不读；你单独选来学习的，还是会学。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。"), Yes: "开始学习"},
+		desk.OpenCopy:      {Title: named("用 %s 存的文件恢复？"), Body: body("接管、信任的人、设置、人脉、分工和跟进会变成文件里的样子。\n\n恢复后全部暂停，「放手做」也会关掉。动手前先把现在的存一份，能退回去。"), Yes: "恢复"},
+		desk.Resume:        {Title: fixed("旧电脑上的值班停了吗？"), Body: body("这里的数据来自另一台电脑。两台都开着，对方会收到两遍回复。式神看不到那台的情况，请你确认。"), Yes: "已经停了"},
+		desk.GoBack:        {Title: named("恢复到 %s？"), Body: body("接管、信任的人、设置、人脉、分工和跟进会变回那时的样子，之后改的就没了。日报、记忆、日程和待办不动。\n\n恢复后全部暂停，「放手做」也会关掉。动手前先把现在的存一份，随时能退回去。"), Yes: "恢复"},
 		desk.ForgetThing:   {Title: fixed("忘掉这件事？"), Body: body("它的来龙去脉和关联会删掉，以后也不会再整理出来。日报、聊天和会话记录都还在。这一步不能撤销。"), Yes: "忘掉", Danger: true},
 		desk.LearnAll:      {Title: fixed("从全部微信聊天里学一次？"), Body: body("先在这台 Mac 上数你和谁聊得多，私聊和群都算，最多看近 180 天，这一步不用 AI。再把聊得最多的 40 人最近的聊天交给你选的 AI，每天最多问 20 次，可能要两三天。家人朋友也算在内，认出是家人的只记关系，之后不再读。其余的人只记名字和在哪聊的。结果只存在这台 Mac，不会用到飞书里。以后有新内容会接着学，随时能停。"), Yes: "开始学习"},
 		desk.ForgetAll:     {Title: fixed("忘掉从微信学到的？"), Body: body("从微信聊天里读到的会删掉，你自己写的留着。这一步不能撤销。"), Yes: "忘掉", Danger: true},
@@ -305,7 +309,7 @@ var zh = Text{
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始从微信里学习"), desk.StopAll: fixed("已停止"), desk.ForgetAll: fixed("已忘掉"), desk.Forget: fixed("已全部忘掉"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始从微信里学习"), desk.StopAll: fixed("已停止"), desk.ForgetAll: fixed("已忘掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

@@ -92,7 +92,7 @@ const ASK_MS = 120_000;
 const LISTED = 1_000;
 
 /** Why nothing happened. The app has its own words for each. */
-type Code = "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure" | "rex" | "unclear";
+type Code = "password" | "file" | "newer" | "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure" | "rex" | "unclear";
 const rewriteWords: Record<Locale, (card: string) => string> = {
   zh: (c) => "先别发这条。按下面的资料重写一遍，再用同样的办法给我看。" + (c || "这个人的资料我刚清掉了，按不了解对方来写。"),
   en: (c) => "Do not send this one. Write it anew by the notes below and show it to me the same way. " + (c || "I cleared the notes about this person: write as to somebody you do not know."),
@@ -109,7 +109,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -130,6 +130,13 @@ export interface Toolbox {
   /** Reads the list before the page is opened. */
   warm?(): Promise<void>;
 }
+/** The copies on this Mac: oncall-backup.ts. Handed in like the accounts. */
+export interface Backups { view(l: Locale): { list: { id: string; at: string }[] }; back(id: string): void; forget(): void;
+  /** One file to take along, with a password. False: part of it could not be read. */
+  save(path: string, password: string): boolean;
+  open(path: string, password: string, l: Locale): { at: number; detail: string; go(): void };
+  /** It came from another computer, and the user was not yet asked whether that one stopped. */
+  moved(): boolean }
 /** The round the AI makes through the mail, for the page of it. Handed in like the accounts. */
 export interface MailRound {
   view(): object | undefined;
@@ -151,6 +158,8 @@ export interface TodosPage {
 export type Split = "project" | "person" | "group";
 /** The daily reports (docs/oncall.md). Handed in like the accounts, and the same for a paired phone. */
 export interface DailyPage {
+  /** The file was replaced: it is opened anew. */
+  renew?(): void;
   /** Which is the last one, so that an app knows when to look again. */
   latest(): object | undefined;
   /** One day: the last one that has something, unless it says which. kind and key: only what is of that project, person or group, and the days it has something on. by: how the user wants the matters put together from now on. */
@@ -162,6 +171,8 @@ export interface DailyPage {
 }
 /** What can be looked up again, and what belongs together (docs/memory.md). Handed in like the accounts, and never for a paired phone. */
 export interface MemoryPage {
+  /** The file was replaced: it is opened anew. */
+  renew?(): void;
   /** Matters, newest first; with a key those of that person. */
   view(who: string): object;
   one(id: string): object | undefined;
@@ -237,6 +248,7 @@ export interface Deps {
   apps?: () => Promise<Standings>;
   daily?: DailyPage;
   memory?: MemoryPage;
+  backup?: Backups;
   /** Not where something is only tried out. */
   tools?: Toolbox;
   /** The AIs on this computer. */
@@ -650,7 +662,7 @@ export class AppSession {
     if (memory && (verb === "mm-same" || verb === "mm-two")) { if (!memory.same(id, verb === "mm-same")) throw new Refused("gone"); return undefined; }
     const title = memory?.title(id);
     if (!memory || title === undefined) throw new Refused("gone");
-    if (verb === "mm-forget") return this.wonder(title, "", async () => { await this.allowed(); if (!memory.forget(id)) throw new Refused("gone"); this.changed(); });
+    if (verb === "mm-forget") return this.wonder(title, "", async () => { await this.allowed(); if (!memory.forget(id)) throw new Refused("gone"); this.deps.backup?.forget(); this.changed(); });
     if (verb === "mm-split") { if (!memory.split(id, words)) throw new Refused("gone"); return undefined; }
     if (!(verb === "mm-name" ? memory.rename(id, words) : memory.unlink(id, kind, words))) throw new Refused("gone");
     return undefined;
@@ -705,12 +717,37 @@ export class AppSession {
         else if (!this.deps.extras.install(text(a.text).split(" "))) throw new Refused("gone");
         return undefined;
       }
+      if (verb === "bk-save" || verb === "bk-open") {
+        const b = this.withPeople ? this.deps.backup : undefined, path = text(a.id, 2_000), password = text(a.text, 1_000);
+        if (!b || !path) throw new Refused("unknown");
+        const why = (e: unknown) => { const w = /^backup file: (\w+)/.exec(e instanceof Error ? e.message : "")?.[1]; return new Refused(w === "password" ? "password" : w === "format" ? "file" : w === "newer" ? "newer" : "failed"); };
+        if (verb === "bk-save") { try { b.save(path, password); } catch (e) { throw why(e); } return undefined; }
+        let got: ReturnType<Backups["open"]>;
+        try { got = b.open(path, password, this.lang()); } catch (e) { throw why(e); }
+        return this.wonder(new Date(got.at).toLocaleString("sv").slice(5, 16), "", async () => { await this.allowed(); try { got.go(); } finally { this.deps.daily?.renew?.(); this.deps.memory?.renew?.(); this.done(); } }, got.detail);
+      }
+      if (verb === "resume" && this.deps.backup?.moved()) return this.wonder("", "", async () => {
+        await this.allowed();
+        let failed: unknown;
+        // One that is not signed in here yet does not hold up the others.
+        try { for (const d of this.desks) if (d.get("paused")) try { await perform(d, { do: "resume" }, undefined, this.deps.now()); } catch (e) { failed ??= e; } } finally { this.done(); }
+        if (failed) throw failed;
+      });
+      if (verb === "bk-back") {
+        const b = this.deps.backup, c = this.withPeople ? b?.view(this.lang()).list.find((x) => x.id === wish.id) : undefined;
+        if (!b || !c) throw new Refused("gone");
+        return this.wonder(new Date(c.at).toLocaleString("sv").slice(5, 16), "", async () => {
+          await this.allowed();
+          try { b.back(c.id); this.deps.daily?.renew?.(); this.deps.memory?.renew?.(); } catch (e) { console.error(String(e).slice(0, 200)); throw new Refused(/backup: gone/.test(String(e)) ? "gone" : "failed"); }
+          this.done();
+        });
+      }
       if (verb === "vo-set" || verb === "vo-off") return this.useVoice(verb === "vo-set" ? wish.id : null);
       if (verb === "pp-learn") return this.study(wish.id, text(a.text) === "on");
       if (verb === "all-stop") { sweep(this.desk, false); this.done(); return undefined; }
       if (verb === "all-learn" || verb === "all-forget") {
         if (verb === "all-learn" && !this.desk.others.some((d) => d.app === "wechat")) throw new Refused("gone");
-        return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") unsweep(this.desk); else sweep(this.desk, true, this.deps.now()); this.changed(); });
+        return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") { unsweep(this.desk); this.deps.backup?.forget(); } else sweep(this.desk, true, this.deps.now()); this.changed(); });
       }
       if (verb === "level") return this.behave(wish.app, wish.id, text(a.text, 8));
       if (verb === "limit") return this.allow(wish.app, wish.id, text(a.text, 8));
@@ -1589,7 +1626,7 @@ export class AppSession {
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
-      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
+      ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       duty: this.duty(),
       free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
@@ -1649,7 +1686,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1663,7 +1700,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
     ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;

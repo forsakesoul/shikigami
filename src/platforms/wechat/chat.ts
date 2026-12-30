@@ -8,6 +8,7 @@ import { delimiter, join } from "node:path";
 import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
 import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
+import { maintenance, STALLED } from "./hold.ts";
 
 /** With the account in front where it is not the first one (accounts.ts). */
 export const WECHAT_CHAT_RE = new RegExp("^(?:" + ACCOUNT + "~)?(?:\\d{1,20}@chatroom|wxid_[A-Za-z0-9_-]{4,40}|[A-Za-z][A-Za-z0-9_-]{4,40})$");
@@ -30,7 +31,7 @@ export const wechatCliPath = (env: NodeJS.ProcessEnv = process.env): string | nu
 function error(result: CliResult): ChatError {
   const named = told(result), text = (named ? named.code + ": " + named.message : result.stderr.trim() || result.stdout.trim()).slice(0, 300);
   // Not signed in, key not extracted, WeChat not running: a person has to fix it.
-  const auth = named?.code === "WXS-TARGET-OFFLINE" || /not logged in|未登录|wechat-use init|setup|key|doctor|not running|未运行/i.test(text);
+  const auth = !STALLED.test(text) && !maintenance() && (named?.code === "WXS-TARGET-OFFLINE" || /not logged in|未登录|wechat-use init|setup|key|doctor|not running|未运行/i.test(text));
   return { type: result.code === null ? "timeout" : "wechat-use", subtype: String(result.code ?? ""), message: text, exit: result.code, auth };
 }
 

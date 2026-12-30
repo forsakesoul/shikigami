@@ -110,6 +110,7 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
   const anew = <T>(got: T): T => { m ??= open(); m.sync(Date.now(), 0); return got; };
   const side = (id: string) => { const t = at().get(id); return t && { id, title: t.title, outcome: t.outcome, to: iso(t.to) }; };
   return {
+    renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; },
     view(who) {
       const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet), doubt = who ? undefined : kept((l) => wondered(l, Date.now()));
       const a = doubt && side(rootOf(doubt.a)), b = doubt && side(rootOf(doubt.b));
