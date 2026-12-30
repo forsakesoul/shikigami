@@ -151,20 +151,34 @@ export function sessionFor(desk: Desk, chat: string, name: string, run: Exec, ha
 type Session = { block: string; id?: string; cwd?: string };
 async function open(desk: Desk, chat: string, name: string, run: Exec, handover: boolean, found: typeof transcript): Promise<string | null> {
   const old = desk.get<Session | null>("session:" + chat);
-  if (old && (await run("rex", "block", "inspect", old.block, "-s", old.block, "--json")) !== null) return old.block;
+  if (old?.block && (await run("rex", "block", "inspect", old.block, "-s", old.block, "--json")) !== null) return old.block;
+  const { title, command, cwd, kept } = await start(desk, chat, name, old, handover, found);
+  const made = await tab(run, cwd, besideOf(desk), command);
+  if (made === null) return null;
+  const { block } = made;
+  desk.set("session:" + chat, { block, ...kept } satisfies Session);
+  desk.event(chat, "session");
+  await made.name(title);
+  return block;
+}
+/** The same without Rex, in the terminal of the system. False when none opened. */
+export async function sessionInTerminal(desk: Desk, chat: string, name: string, open: (id: string, title: string, command: string[], cwd: string) => Promise<string | null>, found = transcript): Promise<boolean> {
+  const { id, title, command, cwd, kept } = await start(desk, chat, name, desk.get<Session | null>("session:" + chat), false, found);
+  if ((await open(id, title, command, cwd)) === null) return false;
+  desk.set("session:" + chat, { block: "", ...kept } satisfies Session);
+  desk.event(chat, "session");
+  return true;
+}
+/** How the session of a chat starts, with its earlier conversation if there was one. */
+async function start(desk: Desk, chat: string, name: string, old: Session | null | undefined, handover: boolean, found: typeof transcript) {
   const title = safe(name) || chat;
   const host = agent();
   await desk.place(chat);
   const prompt = handoverPrompt(chat, title, localeOf(desk.get("locale")), me(), desk.app, trustsChat(desk, chat), undefined, desk.readsAs);
   const again = host === "claude" && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
   const id = again ? old.id! : randomUUID(), cwd = again ? old.cwd! : project(desk);
-  const made = await tab(run, cwd, besideOf(desk), [host, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt])]);
-  if (made === null) return null;
-  const { block } = made;
-  desk.set("session:" + chat, { block, ...(host === "claude" ? { id, cwd } : {}) } satisfies Session);
-  desk.event(chat, "session");
-  await made.name(title);
-  return block;
+  const command = [host, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [prompt])];
+  return { id, title, cwd, command, kept: host === "claude" ? { id, cwd } : {} };
 }
 const besideOf = (desk: Pick<Desk, "beside">): string | undefined => { try { return desk.beside(); } catch { return undefined; } };
 /** A command in a tab of its own, in the window of `beside`. Null when Rex could not. */
@@ -176,9 +190,10 @@ async function tab(run: Exec, cwd: string, beside: string | undefined, command: 
   return block === undefined ? null : { block, name: (title) => run("rex", "window", "rename", made.window_id, "-s", block, "--", title) };
 }
 const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
+export const workCommand = (prompt: string): string[] => [agent(), prompt];
 /** A new session for a piece of work that belongs to no chat. */
 export async function sessionWith(run: Exec, cwd: string, title: string, prompt: string, beside: () => string | undefined = lastTyped): Promise<string | null> {
-  const made = await tab(run, cwd, besideOf({ beside }), [agent(), prompt]);
+  const made = await tab(run, cwd, besideOf({ beside }), workCommand(prompt));
   await made?.name(safe(title));
   return made?.block ?? null;
 }

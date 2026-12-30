@@ -40,14 +40,14 @@ func TestSteps(t *testing.T) {
 	now("start")
 
 	b.click(w.Agree)
-	b.has(a.Join.Where, "example.com")
+	b.has(a.Who, "example.com")
 	if b.tt.HasText(w.Next) {
 		t.Error("goes on before the page was opened")
 	}
 	b.click("example.com")
 	b.click(w.Next)
 	now("form")
-	b.has(a.Join.Safe, w.Watching)
+	b.has(a.WhoSub, w.Watching)
 	// What does not belong here is not taken.
 	copy("a private note")
 	copy("123456789012")

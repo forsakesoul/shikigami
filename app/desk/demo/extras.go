@@ -44,6 +44,13 @@ func (d *Service) WithoutRex(can bool) {
 	d.changed()
 }
 
+// offersRex is what shikigami does when something needs Rex: where it cannot be
+// installed, or the user did not want it, the terminal of the system will do.
+func (d *Service) offersRex() bool {
+	i := slices.IndexFunc(d.s.Extras.Items, func(x desk.Extra) bool { return x.ID == "rex" })
+	return !d.s.Rex && i >= 0 && !d.s.Extras.Items[i].Declined
+}
+
 // Extra sets how one of the recommended programs stands.
 func (d *Service) Extra(id, state, fault string, percent int) {
 	d.mu.Lock()

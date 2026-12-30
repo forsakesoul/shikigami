@@ -60,29 +60,34 @@ func TestRexInstalls(t *testing.T) {
 	}
 }
 
-// Where Rex cannot be installed nothing is offered, and an action that needs it
-// says why it did not happen.
-func TestRexCannot(t *testing.T) {
-	b := open(t, demo.Normal, pageSessions)
-	b.d.WithoutRex(false)
-	b.settle()
-	if b.tt.HasText(b.m.T.Extras.Rex) {
-		t.Error("offered")
-	}
-	b.m.Do(desk.Action{Do: desk.OpenSession, ID: "c1"})
-	b.settle()
-	if b.m.rexFor.Peek() != nil || b.m.words(desk.ErrNoRex) != b.m.T.Extras.Cannot {
-		t.Error("offered for an action")
+// Where Rex cannot be installed, or the user did not want it, nothing is offered
+// and the work goes on without it.
+func TestRexNotNeeded(t *testing.T) {
+	for _, can := range []bool{false, true} {
+		b := open(t, demo.Normal, pageMail)
+		b.d.WithoutRex(can)
+		if can {
+			b.m.Do(desk.Action{Do: desk.NoRex})
+		}
+		b.settle()
+		if b.tt.HasText(b.m.T.Extras.Rex) {
+			t.Error("offered")
+		}
+		x := b.m.snap.Peek().Mail.Round.Items[0]
+		b.m.work([]string{x.ID})
+		b.settle()
+		if b.m.rexFor.Peek() != nil || !b.m.snap.Peek().Mail.Round.Items[0].Working {
+			t.Error("not done without Rex")
+		}
 	}
 }
 
-// An action that needs Rex waits for it and then happens, also after the user
-// did not want to hear of Rex. Closing the window ends that.
+// An action that needs Rex waits for it and then happens. Closing the window
+// ends that.
 func TestRexThenGoesOn(t *testing.T) {
 	b := open(t, demo.Normal, pageMail)
 	w := b.m.T.Extras
 	b.d.WithoutRex(true)
-	b.m.Do(desk.Action{Do: desk.NoRex})
 	b.settle()
 	id := b.m.snap.Peek().Mail.Round.Items[0].ID
 	working := func() bool { return b.m.snap.Peek().Mail.Round.Items[0].Working }

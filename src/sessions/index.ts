@@ -283,8 +283,15 @@ export class Sessions {
     return named.length === 1 ? { session: named[0]!.session_id } : { label: project.name };
   }
 
+  /** A new session in the terminal of the system. Which one, or null when none opened. */
+  async start(id: string, title: string, command: string[], dir: string): Promise<string | null> {
+    let where: string | null = null;
+    await this.terminal({ id, title }, command, dir, (at) => { where = at; });
+    return where;
+  }
+
   /** Without Rex: a new window of a tmux someone looks at, else of the Mac's own terminal. */
-  private async terminal(p: Past, command: string[], dir: string, made: (where: string) => void): Promise<void> {
+  private async terminal(p: Pick<Past, "id" | "title">, command: string[], dir: string, made: (where: string) => void): Promise<void> {
     if (this.deps.has("tmux") && (await this.deps.run("tmux", "list-clients", "-F", "#{client_pid}"))?.trim()) {
       if ((await this.deps.run("tmux", "new-window", "-c", dir, "-n", p.title, "--", ...command)) !== null) return made("tmux");
     }

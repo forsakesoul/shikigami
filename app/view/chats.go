@@ -298,8 +298,8 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))
-	} else if c.Session != desk.NoSession || c.State == desk.Covered && !c.Followed && ui.Untrack(m.canGetRex) {
-		// On-call opens one for a covered chat, once there is Rex.
+	} else if c.Session != desk.NoSession || c.State == desk.Covered && !c.Followed && ui.Untrack(m.withoutRex) {
+		// In Rex on-call opens one by itself when a chat is handed over.
 		menu.Item(t.OpenSession).OnClick(m.about(c, desk.OpenSession))
 	}
 	menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))

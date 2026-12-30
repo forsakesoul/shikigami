@@ -21,9 +21,12 @@ func (m *Model) rexItem() desk.Extra {
 	return x
 }
 
-// canGetRex tells whether an action that needs Rex may offer it. That the user
-// does not want to hear of it does not count here: they asked for the action.
+// canGetRex tells whether an action that needs Rex may offer it.
 func (m *Model) canGetRex() bool { x := m.rexItem(); return x.ID != "" && x.State != "here" }
+
+// withoutRex tells whether shikigami finds another way for what Rex would show:
+// it offers Rex, or opens the terminal of the system.
+func (m *Model) withoutRex() bool { x := m.snap.Get(); return x.Extras != nil && !x.Rex }
 
 // offerRex is the card on the overview and on top of the sessions. It goes
 // with the first no, and once the user knows what comes after the installation.

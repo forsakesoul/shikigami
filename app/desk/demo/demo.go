@@ -56,7 +56,6 @@ type Service struct {
 	over      map[string]bool // what the user said of a matter in a report
 	n         int
 	begun     bool // the first use, in the scene of it
-	live      bool // Slack tells of messages at once
 	scans     int
 	asked     []string
 }
@@ -468,7 +467,7 @@ func (d *Service) apply(a desk.Action) error {
 			r.Running, r.Stopped, r.Last, r.Read = false, true, d.Now(), r.Done
 		}
 	case desk.MailWork:
-		if !s.Rex {
+		if d.offersRex() {
 			return desk.ErrNoRex
 		}
 		ids := strings.Split(a.ID, ",")
@@ -669,7 +668,7 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		s.Extras = &x
 	case desk.OpenSession:
-		if !s.Rex {
+		if d.offersRex() {
 			return desk.ErrNoRex
 		}
 	case desk.OpenRex, desk.OpenChat:

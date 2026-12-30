@@ -3,8 +3,8 @@ import { doc, GH, type zh } from "./words.ts";
 
 export const es: typeof zh = {
   lang: "es", name: "Español", root: "../", path: "es/",
-  title: "Shikigami: un secretario con IA que responde y trabaja desde tus cuentas",
-  description: "Shikigami es un secretario con IA, de código abierto, que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tus cuentas, sigue con tu trabajo en Claude Code o Codex y solo pregunta cuando tienes que decidir.",
+  title: "Shikigami: secretario con IA que responde por ti en Lark y WeChat",
+  description: "Shikigami es un secretario con IA, de código abierto, que funciona en tu propio ordenador. Cuando no estás, responde en Lark (Feishu) y WeChat desde tus cuentas, sigue con tu trabajo en Claude Code o Codex y solo pregunta cuando tienes que decidir.",
   brand: "Shikigami", docs: "Guías", docsUrl: `${GH}#readme`, skip: "Ir al contenido",
   you: "Estás tú", on: "Shikigami de guardia",
   h1: "Tú te vas<br>Shikigami sigue", lead: "Shikigami es tu secretario con IA. Responde en Lark y WeChat desde tus propias cuentas, sigue con tu trabajo y solo pregunta cuando tienes que decidir. Slack, DingTalk, Telegram y WhatsApp también se conectan, a prueba.",
@@ -73,10 +73,19 @@ export const es: typeof zh = {
   unix: "macOS / Linux sin Homebrew", win: "Windows x64, en PowerShell",
   first: "Primero, un solo chat",
   steps: [
-    "En un Mac, abre Shikigami y pulsa Empezar. Puedes instalar también los programas recomendados. Luego elige tu app de chat, tu IA y los chats que debe responder.",
+    "En un Mac, abre Shikigami y pulsa Empezar. Puedes instalar también los programas recomendados, Rex entre ellos. Luego elige tu app de chat, tu IA y los chats que debe responder.",
     `Al principio escribe borradores y no envía ninguno. Cuando te guste lo que lees, desactiva Prueba. Sin la app, sigue la <a href="${doc("oncall.md")}">guía de guardia (en inglés)</a>.`,
     "Empieza con un chat de prueba. Pide a alguien que pregunte algo, deja que responda y escribe una línea: se aparta.",
   ],
+
+  rexH: "Mejor<br>con Rex", rexP: "Rex es un terminal, y las sesiones se abren en sus pestañas. Sin él también se responde. Con él ves qué hace Shikigami y puedes intervenir cuando quieras.",
+  rex: [
+    ["Lo ves y le hablas", "Cada persona o grupo que entregas tiene su pestaña. La sesión repasa primero lo que no habías contestado, lo investiga y prepara borradores para que los apruebes. Abre la pestaña para ver por dónde va, y escribe para intervenir."],
+    ["La pestaña dice cómo va", "El grupo que sigue una sesión lleva una marca delante del nombre: 🟢 lo sigue, 🟡 en pausa, 🔴 sin conexión, ⚪️ ya no lo sigue. Otra pestaña es la de la guardia: a quién cubre y qué respondió por última vez."],
+    ["Cerrar no es perder", "Una sesión cerrada se abre otra vez con la misma conversación. También puedes hacer que las de Claude Code que solo esperan se cierren para liberar memoria. Un mensaje las vuelve a abrir."],
+  ],
+  rexTabs: ["Alba","🟢 Accesos","🟡 Pagos"], rexLog: ["Alba tiene 2 mensajes sin respuesta","Mirado en el código: el token dura 30 minutos, cambiado ayer","Borrador: «30 minutos, lo cambiamos ayer». ¿Se lo envío a Alba?","Envíalo"],
+  rexGet: "Solo Rex", rexNote: "La app puede instalar también Rex la primera vez que pulsas Empezar. Desde la línea de comandos, ejecuta la línea de arriba o shikigami recommend install rex. <a href=\"https://www.superlogical.com/rex\">Rex</a> es gratis y lo hace Superlogical, no nosotros. Necesita un chip de Apple y macOS 15 o posterior.",
 
   connectH: "Conecta la app<br>que ya usas", connectP: "Lark, WeChat, DingTalk, Slack, Telegram o WhatsApp: con una basta para empezar, y no tiene que ser Lark. Responder, decidir y el informe diario funcionan con cualquiera.",
   connect: [
@@ -118,12 +127,13 @@ export const es: typeof zh = {
 
   askH: "Preguntas",
   faq: [
-    ["¿Qué es Shikigami?", "Shikigami es tu secretario con IA: un programa de código abierto que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tu cuenta. Si hay que investigar o arreglar algo, lo hace una sesión de Claude Code o Codex, y lo que tienes que decidir te lo pregunta antes. Escribe en un chat y allí calla cinco minutos, o pulsa Pausar para quedarte con el chat."],
+    ["¿Qué es Shikigami?", "Shikigami es tu secretario con IA: un programa de código abierto que funciona en tu propio ordenador. Responde en Lark (Feishu), WeChat y otros chats desde tu cuenta. Si hay que investigar o arreglar algo, lo hace una sesión de Claude Code o Codex, y lo que tienes que decidir te lo pregunta antes. Escribe en un chat y allí calla cinco minutos, o pulsa Pausar para quedarte con el chat. No tiene relación con la mascota de escritorio Shikigami ni con los programas del mismo nombre en Steam."],
     ["¿En qué se diferencia de un bot de Lark?", "Responde desde la cuenta con la que ya has entrado. No hay que añadir un bot al grupo. Al conectar se crea una app de Lark que solo usas tú: aceptas dos veces en el navegador. La gente te escribe donde siempre."],
     ["¿Funciona sin Lark?", "Sí. Con WeChat, DingTalk, Slack, Telegram o WhatsApp basta para responder, decidir, recibir el informe diario, pausar y reanudar, y puedes añadir Lark después sin perder nada. Quién lleva cada cosa solo se aprende solo en los chats de Lark; sin Lark, díselo a una sesión y lo recuerda. Es nuevo, y nadie lo ha usado aún en un Mac real sin Lark."],
     ["¿Se han probado DingTalk, Slack, Telegram y WhatsApp?", "La guardia aún no ha funcionado con una cuenta real en ninguna de las cuatro, por eso figuran a prueba. Al conectar solo escribe borradores. Si pruebas alguna, cuéntanos en GitHub cómo te fue, sin nombres ni mensajes."],
+    ["¿Hace falta Rex?", "No. Sin él se responden los chats, te llegan las decisiones y se escribe el informe diario, y una sesión que tengas abierta en otro terminal también se despierta cuando contesta un colega. Lo que pierdes: al entregar una persona o un grupo no se abre sola una sesión que repase lo que estaba sin contestar, no hay pestaña de guardia ni estado en las pestañas, no puedes abrir una sesión directamente desde un correo y las sesiones que solo esperan no se cierran solas. Una sesión cerrada se puede volver a abrir; en un Mac, en su propio Terminal. <a href=\"https://www.superlogical.com/rex\">Rex</a> es gratis, lo hace Superlogical y no nosotros, y necesita un chip de Apple y macOS 15 o posterior. En un Mac con Intel, un sistema más antiguo, Linux o Windows, prescinde de él: Shikigami funciona, sin lo anterior. Linux y Windows siguen a prueba; sus otros límites están en «Dónde funciona»."],
     ["¿Hay app para el móvil?", "Hay una para iPhone. Activa y detiene las respuestas, recoge tus decisiones y muestra el informe diario. Está en TestFlight y aún no en la App Store. El móvil habla con tu Mac, así que el Mac tiene que estar encendido."],
-    ["¿Recoge datos de uso?", "Solo un recuento anónimo, para saber cuántos ordenadores lo usan. Cada uno informa una vez al día como mucho: versión, sistema y chip, idioma, qué tipos de apps de chat están conectadas, si la guardia está activa, la semana en que se instaló y si es la primera vez esta semana y este mes. No lleva ningún identificador, cuenta, nombre ni mensaje. El servidor deduce el país de la dirección de red y no guarda la dirección. Antes de enviar nada te lo explica, puedes desactivarlo en Ajustes cuando quieras, o impedirlo del todo con DO_NOT_TRACK=1. Los detalles están en la <a href=\"https://shikigami.leeguoo.com/en/privacy/\">política de privacidad</a>."],
+    ["¿Recoge datos de uso?", "Solo un recuento anónimo, para saber en cuántos ordenadores se usa. Cada uno informa como mucho una vez al día de esto: las versiones de Shikigami y de la app, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes. Sin identificador, cuentas, nombres ni nada de tus chats. El servidor deduce el país de la dirección de red y no guarda la dirección. El primer informe sale 24 horas después de que veas la explicación. Puedes desactivarlo en Ajustes cuando quieras, o bloquearlo del todo con DO_NOT_TRACK=1. Esta web también cuenta visitas, sin saber de quién. Los detalles están en la <a href=\"https://shikigami.leeguoo.com/es/privacy/\">política de privacidad</a>."],
     ["¿Puede decir algo equivocado?", "Tú eliges en qué chats responde. Puede dejar un mensaje sin responder, y se detiene cuando no sabe seguir o no puede saber si una respuesta llegó. Para ir con cuidado, empieza con Prueba: escribe borradores y no envía nada."],
     ["¿Saben los demás que lo escribió una IA?", "Lo decides tú. Normalmente no lleva marca, salvo cuando estás de vacaciones, y puedes poner una delante de cada mensaje. Si alguien pregunta en serio si es una IA, no lo niega y te deja la respuesta a ti."],
     ["¿Cómo conoce a mis colegas?", "Cuando activas el aprendizaje, lee tus chats de Lark para saber quién lleva cada cosa y cómo llamas a cada uno. En WeChat solo lee a las personas que nombres. Lo aprendido se queda en ese Mac. Puedes corregirlo o hacer que lo olvide todo."],
@@ -136,6 +146,6 @@ export const es: typeof zh = {
     ["¿Pueden restringir mi cuenta?", "WeChat, WhatsApp y Telegram pueden hacerlo. WeChat no ofrece este uso, WhatsApp no permite programas no oficiales y las condiciones de Telegram limitan el uso de sus datos con IA. Empieza con un chat que puedas vigilar."],
   ],
 
-  foot: [["GitHub", GH], ["Guía de guardia (en inglés)", doc("oncall.md")], ["Configuración (en inglés)", doc("configuration.md")], ["Versiones", `${GH}/releases`], ["Privacidad", "https://shikigami.leeguoo.com/en/privacy/"], ["Colaborar", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["Guía de guardia (en inglés)", doc("oncall.md")], ["Configuración (en inglés)", doc("configuration.md")], ["Versiones", `${GH}/releases`], ["Privacidad", "https://shikigami.leeguoo.com/es/privacy/"], ["Colaborar", `${GH}/blob/main/CONTRIBUTING.md`]],
   bye: "Los mensajes salen con tu nombre. Empieza con un chat.",
 };

@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { findAis, type FoundAi } from "./ai.ts";
 import { detectLang, type Locale } from "./i18n.ts";
 import { BUSY, toolDeps, toolEnv } from "./tools.ts";
-import { install as installWacli, cannot as noWacli, usable as usableWacli } from "./platforms/whatsapp/install.ts";
+import { installWacli, noWacli, usableWacli } from "./platforms/index.ts";
 
 type Env = NodeJS.ProcessEnv;
 type Text = Record<Locale, string>;

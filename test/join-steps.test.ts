@@ -20,8 +20,8 @@ test("each step goes to the app as it was sent, also while something else is und
   const s = new AppSession(main, { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); },
     apps: async () => { looked++; return []; },
     join: {
-      dingtalk: { steps: true, where: () => ({ link: "", page: "", live: false }), connect: async (key, field) => { got.push([field, key]); if (field === "bad") throw Error("secret " + key); return next[field ?? ""]!; }, disconnect: async () => ({ done: true, text: "" }) },
-      slack: { where: () => ({ link: "", page: "", live: false }), connect: () => new Promise((done) => { end = () => done({ done: false, text: "" }); }), disconnect: async () => ({ done: true, text: "" }) },
+      dingtalk: { where: () => ({ live: false, about: "" }), connect: async (key, field) => { got.push([field, key]); if (field === "bad") throw Error("secret " + key); return next[field ?? ""]!; }, disconnect: async () => ({ done: true, text: "" }) },
+      slack: { where: () => ({ live: false, about: "" }), connect: () => new Promise((done) => { end = () => done({ done: false, text: "" }); }), disconnect: async () => ({ done: true, text: "" }) },
     } });
   const send = (m: object) => s.handle(JSON.stringify({ id: 1, do: "join", step: "connect", app: "dingtalk", ...m })) as Promise<{ ok?: Step; error?: string }>;
   await s.handle(JSON.stringify({ id: 1, do: "hello", protocol: PROTOCOL, locale: "en" }));

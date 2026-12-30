@@ -43,8 +43,8 @@ import { pausable, pausedChats, perform, type Act, type Panel, type Paused } fro
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { project, sessionFor } from "./oncall-session.ts";
-import { reopenable, transcript } from "./reopen.ts";
+import { project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
+import { addressOf, reopenable, transcript } from "./reopen.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
@@ -111,7 +111,7 @@ export interface Toolbox {
 export interface MailRound {
   view(): object | undefined;
   /** `room`: where sessions are opened. */
-  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string }): ReturnType<Accounts["act"]>;
+  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string; /** Without Rex: in the terminal of the system. */ open?: (title: string, prompt: string, cwd: string) => Promise<boolean> }): ReturnType<Accounts["act"]>;
 }
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
@@ -137,14 +137,11 @@ type Asked = { question: string; name: string; detail?: string; why?: string };
 type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
 export type { Step };
-/** Connecting a chat app with a key that the user pastes, or step by step. Handed in like the accounts. */
+/** Connecting a chat app, one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. Handed in like the accounts. */
 export interface Joining {
-  /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
-  steps?: true;
-  /** Where the app is made, where it is deleted, and whether messages arrive at once. about: with steps, what is said of it once it is connected. */
-  where(l: Locale): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
-  /** text: what is wrong, or what else to know, for the user. */
-  connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | (string & {}) | undefined, l: Locale): Promise<Step>;
+  /** What is said of it once it is connected, and a step that gets more out of it. */
+  where(l: Locale): { live: boolean; about: string; more?: { label: string; next: string } };
+  connect(key: string, field: string | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
 }
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
@@ -382,10 +379,10 @@ export class AppSession {
     const to = Object.hasOwn(this.deps.join ?? {}, text(m.app)) ? this.deps.join![text(m.app)]! : undefined, l = this.locale ?? detectLang();
     if (!this.withPeople || to === undefined) throw new Refused("unknown");
     await this.allowed();
-    if (m.step === "where") return { ...to.where(l), ...(to.steps ? { steps: true } : {}) };
+    if (m.step === "where") return to.where(l);
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
-    if (m.step === "connect" && to.steps) {
+    if (m.step === "connect") {
       let got: Step;
       try { got = await to.connect(text(m.key, 2_000), text(m.field, 20), l); } catch { throw new Refused("failed"); }
       if (got.done) await this.inTurn(async () => { await this.lookAtApps(); this.changed(); });
@@ -393,7 +390,7 @@ export class AppSession {
     }
     return this.inTurn(async () => {
       let got: object;
-      try { got = m.step === "connect" ? await to.connect(text(m.key, 2_000), m.field === "user" || m.field === "app" || m.field === "wide" ? m.field : undefined, l) : await to.disconnect(l); } catch { throw new Refused("failed"); }
+      try { got = await to.disconnect(l); } catch { throw new Refused("failed"); }
       await this.lookAtApps();
       this.changed();
       return got;
@@ -569,6 +566,17 @@ export class AppSession {
       const { parts, name, detail } = this.parts(wish);
       return this.carryOut(parts, name, detail);
     });
+  }
+  /** Whether something that needs Rex offers it. Where it cannot be installed, or the user did not want it, the terminal of the system will do. */
+  private offersRex(): boolean {
+    const x = (this.deps.extras?.view(this.lang()).items as { id: string; state: string; declined?: boolean }[] | undefined)?.find((i) => i.id === "rex");
+    return x !== undefined && x.state !== "here" && x.declined !== true;
+  }
+  private async chatInTerminal(d: Desk, chat: string): Promise<Asked | { app: string; tty: string } | undefined> {
+    const id = d.get<{ id?: string } | null>("session:" + chat)?.id;
+    if (id && (this.live.some((l) => l.id === addressOf(id)) || this.file(id))) return this.resume(addressOf(id));
+    if (!(await sessionInTerminal(d, chat, this.nameOf(d, chat), (...a) => this.deps.sessions().start(...a)))) throw new Refused("failed");
+    return undefined;
   }
   /** Opens Rex and gives it a moment: right after it was installed, a tab can only be shown once it is there. */
   private async openRex(): Promise<void> {
@@ -775,8 +783,9 @@ export class AppSession {
   }
   private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
-    if (verb === "ml-work" && !this.deps.hasRex()) throw new Refused("rex", "Rex is not installed");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk) }));
+    const alone = verb === "ml-work" && !this.deps.hasRex();
+    if (alone && this.offersRex()) throw new Refused("rex", "Rex is not installed");
+    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, cwd) => (await this.deps.sessions().start(randomUUID(), title, workCommand(prompt), cwd)) !== null } : {}) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
@@ -953,9 +962,17 @@ export class AppSession {
     const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
     const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address];
     // Only what a new tab would answer is worth installing it for. A session in another terminal stays there.
-    if (!this.deps.hasRex()) throw d && !member && this.target(d, w.id) || tab?.gone && reopenable(tab) ? new Refused("rex", "Rex is not installed") : new Refused("gone", "Rex is not installed");
+    if (!this.deps.hasRex()) {
+      const own = d && !member && this.target(d, w.id) !== undefined;
+      if (!this.withPeople || !own && !(tab?.gone && reopenable(tab))) throw new Refused("gone", "Rex is not installed");
+      if (this.offersRex()) throw new Refused("rex", "Rex is not installed");
+      await this.allowed();
+      return own ? this.chatInTerminal(d!, w.id) : this.resume(address);
+    }
     if (d && !member && this.target(d, w.id)) {
       await this.allowed();
+      const kept = d.get<{ block: string; id?: string } | null>("session:" + w.id);
+      if (kept?.block === "" && kept.id && this.live.some((l) => l.id === addressOf(kept.id!))) return this.resume(addressOf(kept.id)); // opened before there was Rex
       return show({ kind: "session", chat: w.id, name: this.nameOf(d, w.id) }, (chat, name) => sessionFor(d, chat, name, this.deps.run));
     }
     if (w.do === "reopen" && member && /^codex-[0-9a-f]{8}$/i.test(address)) {
