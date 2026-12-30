@@ -109,8 +109,13 @@ export class Ledger {
   sentIn(day: string, chat: string): number { return (this.db.query("select count(*) n from sent where day=? and chat=?").get(day, chat) as { n: number }).n; }
 
   /** What sessions did, noted while the day goes on: later they do something else. */
-  worked(list: readonly Work[]): void { this.db.transaction(() => { for (const w of list) this.db.query("insert or replace into work(day,id,name,project,v,at,status) values(?,?,?,?,?,?,?)").run(dayAt(w.at), w.id, w.name, w.project, flat(w.text, 300), w.at, w.status ?? ""); })(); }
+  worked(list: readonly Work[]): void { this.db.transaction(() => { for (const w of list) this.db.query("insert into work(day,id,name,project,v,at,status) values(?,?,?,?,?,?,?) on conflict(day,id) do update set name=excluded.name, project=case when excluded.project='' then project else excluded.project end, v=excluded.v, at=excluded.at, status=excluded.status").run(dayAt(w.at), w.id, w.name, w.project, flat(w.text, 300), w.at, w.status ?? ""); })(); }
   work(day: string): Work[] { return (this.db.query("select id, name, project, v as text, at, status from work where day=? order by at").all(day) as (Work & { status: string })[]).map(({ status, ...w }) => (status ? { ...w, status } : w)); }
+
+  /** Days noted before a removed worktree was known by its name: starmap-login was starmap. */
+  moved(list: readonly { id: string; project: string }[]): void { this.db.transaction(() => { const put = this.db.query("update work set project=?1 where id=?2 and ?1<>'' and substr(project,1,length(?1)+1)=?1||'-'"); for (const x of list) put.run(x.project, x.id); })(); }
+  /** The project of each session that ever worked. */
+  projects(): Map<string, string> { return new Map((this.db.query("select id, project from work where project<>'' order by day").all() as { id: string; project: string }[]).map((r) => [r.id, r.project])); }
 
   report(day: string): Report | undefined { const r = this.db.query("select v from reports where day=?").get(day) as { v: string } | null; return r ? JSON.parse(r.v) as Report : undefined; }
   reports(from = "", to = "9"): Report[] { return (this.db.query("select v from reports where day>=? and day<=? order by day").all(from, to) as { v: string }[]).map((r) => JSON.parse(r.v) as Report); }

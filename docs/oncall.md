@@ -260,7 +260,9 @@ This keeps other programs from using the command as a shortcut. It does not stop
 
 ## The daily report
 
-**Daily report** in the app says what was done for you on a day: with whom, what it was about and how it ended. Below that is what is still open and whom it waits for, what you decided, your own projects, what sessions did without asking you, with how to undo it, and private life apart from work. A line unfolds to where it is from, with buttons to the chat and the session. The calendar beside it opens every earlier day. A day runs from four in the morning to four in the next, and days without anything stay empty.
+**Daily report** in the app says what was done for you on a day. What waits for you comes first. The rest is put together by project, person or group, as you choose, and stays that way: a line for each with how much is done and still open, which unfolds to what it was about and how it ended. What belongs to none is in the last line. Below that is what you decided, what sessions did without asking you, with how to undo it, and private life apart from work. A matter unfolds to where it is from, with buttons to the chat and the session. The calendar beside it opens every earlier day.
+
+Each project, person and group has a report of its own: unfold its line and press **Report on …**, or choose **What was done lately** on a person's card under People or in the menu of a chat under Chats. Its calendar shows the days it has something on. The project is the directory a session worked in; all worktrees of a repository are one. A matter with several people belongs to the one it was mostly with. A day runs from four in the morning to four in the next, and days without anything stay empty.
 
 What was open that day and ended later gets "Done Dec 29" in that day's report and leaves the open ones; unfolded it says what shows it. What was written that day stays as it was. After three days without a word a matter says "No news since", unless it waits for you. The tick marks one as done and **Not done after all** takes that back, also on the phone. The next report goes by what you marked.
 

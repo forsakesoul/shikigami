@@ -515,6 +515,10 @@ export function projectOf(dir: string): { name: string; dir: string } {
       break;
     } catch { /* one up */ }
   }
+  // A worktree that was removed is known by its name alone: starmap-login beside the repository starmap.
+  if (root === dir && !existsSync(dir)) for (let at = root.lastIndexOf("-"); at > root.lastIndexOf("/") + 1; at = root.lastIndexOf("-", at - 1)) {
+    if (existsSync(join(root.slice(0, at), ".git"))) { root = root.slice(0, at); break; }
+  }
   const p = { name: basename(root) || root, dir: root };
   if (projects.size > 5_000) projects.clear();
   projects.set(dir, p);

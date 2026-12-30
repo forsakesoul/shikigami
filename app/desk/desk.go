@@ -669,8 +669,8 @@ type Service interface {
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
 	// Folk finds people by name in one app, also those the user never wrote with.
 	Folk(ctx context.Context, app App, query string) (Folk, error)
-	// Daily is the report of a day, empty for the last one.
-	Daily(ctx context.Context, day string) (Daily, error)
+	// Daily is the report of a day.
+	Daily(ctx context.Context, ask DailyAsk) (Daily, error)
 	// Year is the review of a year that a daily report named.
 	Year(ctx context.Context, year int) (Year, error)
 	// Calendars are the days of these people, by their IDs. Without any: of those

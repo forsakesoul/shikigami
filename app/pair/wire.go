@@ -83,6 +83,9 @@ func sift(line []byte) (on, answer []byte) {
 		Scope    string          `json:"scope"`
 		Query    string          `json:"query"`
 		Day      string          `json:"day"`
+		Kind     string          `json:"kind"`
+		Key      string          `json:"key"`
+		By       string          `json:"by"`
 		Year     int             `json:"year"`
 		Question string          `json:"question"`
 		Act      struct {
@@ -116,7 +119,7 @@ func sift(line []byte) (on, answer []byte) {
 	case "find":
 		out["app"], out["scope"], out["query"] = m.App, m.Scope, m.Query
 	case "daily":
-		out["day"] = m.Day
+		out["day"], out["kind"], out["key"], out["by"] = m.Day, m.Kind, m.Key, m.By
 	case "year":
 		out["year"] = m.Year
 	case "confirm":

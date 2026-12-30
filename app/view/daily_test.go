@@ -14,11 +14,14 @@ import (
 
 func TestDaily(t *testing.T) {
 	b := open(t, demo.Normal, pageDaily)
-	for _, x := range []string{"办完的", "还没完", "你定的", "你自己的项目", "生活", "八月流水少的 3 笔查清了", "等你", "等 供应商对接", "你说「蓝色」"} {
-		if !strings.Contains(strings.Join(b.tt.Texts(), "\n"), x) {
-			t.Errorf("no %s: %q", x, b.tt.Texts())
-		}
+	b.has("等你的", "星图 v1.8.2 发到生产", "starmap", "ledger", "tide-app", "你定的", "会话自己做的", "生活")
+	if b.tt.HasText("八月流水少的 3 笔查清了") || b.tt.HasText("你说「蓝色」") {
+		t.Error("unfolded from the start")
 	}
+	b.click("ledger")
+	b.has("八月流水少的 3 笔查清了", "等 供应商对接")
+	b.click("你定的")
+	b.has("你说「蓝色」 · 11:30 · 登录页改造")
 	b.click("八月流水少的 3 笔查清了")
 	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, "会话「对账脚本」办的 · 替你发了 6 条") || !strings.Contains(s, "打开飞书") {
 		t.Errorf("not unfolded: %q", s)
@@ -29,16 +32,16 @@ func TestDaily(t *testing.T) {
 	}
 }
 
-// What sessions did on their own is one line for each, and how to undo it shows
+// What sessions did on their own is one line, and how to undo it shows
 // once that is unfolded. A notification opens the day it is about.
 func TestDailySteps(t *testing.T) {
 	b := open(t, demo.Normal, pageDaily)
 	k, w := b.m.day.Peek().Steps, b.m.T.Daily
-	b.has(w.Steps, k[0].Name, w.StepsN(2))
+	b.has(w.Steps, w.StepsSub)
 	if b.tt.HasText(k[0].Undo) {
 		t.Error("unfolded from the start")
 	}
-	b.click(w.StepsN(2))
+	b.click(w.Steps)
 	b.has(b.m.T.Away.Undo+": "+k[0].Undo, b.m.T.Away.Undo+": "+k[1].Undo)
 	b.m.Go(pageHome)
 	b.settle()
@@ -77,6 +80,62 @@ func TestDailyAsText(t *testing.T) {
 	}
 }
 
+// The user has the day by project, person or group, and it stays that way. Each
+// of them has a report of its own, with the days it has something on.
+func TestDailyBy(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	w := b.m.T.Daily
+	b.click(w.Splits[1])
+	b.has("林知夏", "顾北辰", w.Rest[1])
+	if b.tt.HasText("ledger") {
+		t.Error("still by project")
+	}
+	b.m.day.Set(dayView{})
+	b.m.readDay("")
+	b.settle()
+	if x := b.m.day.Peek(); x.Split != "person" {
+		t.Errorf("by %q again", x.Split)
+	}
+	b.click("顾北辰")
+	b.click(w.ReportOf("顾北辰"))
+	x := b.m.day.Peek()
+	if len(x.Matters) != 2 || len(x.Days) != 5 || x.Kind != "person" {
+		t.Fatalf("%d matters, days %v", len(x.Matters), x.Days)
+	}
+	b.has(w.OnlyDays, w.Done)
+	b.click(w.Before)
+	if y := b.m.day.Peek(); y.Day >= x.Day || y.Of != x.Of || len(y.Matters) == 0 {
+		t.Errorf("before %s: %s %+v", x.Day, y.Day, y.Of)
+	}
+	b.click(b.m.T.Tools.Back)
+	b.has(w.Work)
+	b.m.Go(pageDaily)
+	if b.m.day.Peek().Of.Key != "" {
+		t.Error("the page opens with what was looked at last")
+	}
+}
+
+func TestBunches(t *testing.T) {
+	var all []desk.Handled
+	add := func(project string, k desk.Handled) { k.Project = project; all = append(all, k) }
+	for range 3 {
+		add("many", desk.Handled{State: "done", Chat: "a", Person: "p", Name: "Ann", Sent: 5})
+	}
+	add("waits", desk.Handled{State: "waits", Waits: "me", Person: "p", Room: "g", Where: "Team", Chat: "g", Sent: 2})
+	add("", desk.Handled{State: "open"})
+	list, rest := bunches(all, "project")
+	if len(list) != 2 || list[0].Name != "waits" || list[0].mine != 1 || list[1].done != 3 || rest.open != 1 {
+		t.Errorf("%+v %+v", list, rest)
+	}
+	// A chat counts once, and what went to a group is not said to have gone to the person.
+	if list, _ = bunches(all, "person"); len(list) != 1 || list[0].Name != "Ann" || list[0].sent != 5 || len(list[0].list) != 4 {
+		t.Errorf("%+v", list)
+	}
+	if list, rest = bunches(all, "group"); len(list) != 1 || list[0].Name != "Team" || list[0].sent != 2 || len(rest.list) != 4 {
+		t.Errorf("%+v", list)
+	}
+}
+
 type memoryDays map[string]desk.Daily
 
 func (k memoryDays) Load(day string) (desk.Daily, bool) {
@@ -105,6 +164,8 @@ func TestDailyEnds(t *testing.T) {
 		} else {
 			b = open(t, demo.Normal, pageDaily)
 		}
+		b.click("ledger")
+		b.click("tide-app")
 		w := b.m.T.Daily
 		text := func() string { return strings.Join(b.tt.Texts(), "\n") }
 		find := func(title string) desk.Handled {
@@ -143,6 +204,7 @@ func TestDailyQuiet(t *testing.T) {
 			b.settle()
 		}
 	}
+	b.click("ledger")
 	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, b.m.T.Daily.NoNews) || strings.Contains(s, "等 供应商对接") {
 		t.Errorf("%q", s)
 	}
@@ -163,6 +225,10 @@ func TestDailyWithoutTheMac(t *testing.T) {
 	b.d.Show(demo.Failed)
 	b.m.day.Set(dayView{}) // started anew
 	b.settle()
+	b.click("ledger")
+	if b.tt.HasText(b.m.T.Daily.ReportOf("ledger")) { // the phone kept whole days only
+		t.Error("offers what it cannot show")
+	}
 	if x := b.m.day.Peek(); !x.Old || !b.tt.HasText("八月流水少的 3 笔查清了") || !b.tt.HasText(b.m.T.Daily.Old) {
 		t.Fatalf("%q", b.tt.Texts())
 	}
@@ -186,12 +252,12 @@ func TestDemoDays(t *testing.T) {
 		d := demo.New(demo.Normal, tag)
 		d.Delay = 0
 		d.Now = func() time.Time { return time.Date(2026, 12, 29, 2, 0, 0, 0, time.Local) }
-		x, err := d.Daily(context.Background(), "")
+		x, err := d.Daily(context.Background(), desk.DailyAsk{})
 		if err != nil || x.Today != "2026-12-28" || x.Day != "2026-12-27" || len(x.Matters) != 10 {
 			t.Errorf("%s: %v %+v", tag, err, x)
 		}
 		for day, n := range x.Days {
-			if y, _ := d.Daily(context.Background(), day); y.Day != day || len(y.Matters) != n {
+			if y, _ := d.Daily(context.Background(), desk.DailyAsk{Day: day}); y.Day != day || len(y.Matters) != n {
 				t.Errorf("%s: %d of %d", day, len(y.Matters), n)
 			}
 		}

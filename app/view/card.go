@@ -111,6 +111,13 @@ func (w *webbing) card(id string) {
 	})
 	w.loose(now)
 	w.theirDay(id)
+	ui.Row().Style(s.Margin(12, 0, 0, 0)).Children(func() {
+		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
+			name := now().Name
+			w.Go(pageDaily)
+			w.dayOf(subject{"person", id, name}, "")
+		})
+	})
 	w.shared(id, func() string { return now().Name })
 	// How much they talk, and whom they report to.
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
