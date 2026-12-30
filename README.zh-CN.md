@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/leeguooooo/shikigami/releases/latest"><img src="https://img.shields.io/github/v/release/leeguooooo/shikigami?filter=v*&style=flat-square&label=release&color=2b55d3" alt="最新版本"></a>
+  <a href="https://github.com/leeguooooo/shikigami/stargazers"><img src="https://img.shields.io/github/stars/leeguooooo/shikigami?style=flat-square&label=stars&color=e3b341" alt="GitHub Star 数"></a>
   <a href="https://github.com/leeguooooo/shikigami/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/leeguooooo/shikigami/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-14264a?style=flat-square" alt="macOS 13+">
   <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows-%E8%AF%95%E7%94%A8-8a94a8?style=flat-square" alt="Linux 和 Windows 试用">
@@ -167,7 +168,36 @@ shikigami oncall 我回来了
 
 碰到问题或者想要什么功能，[提个 issue](https://github.com/leeguooooo/shikigami/issues/new/choose)。想改代码，先看[贡献指南](CONTRIBUTING.zh-CN.md)。贴日志前请去掉聊天内容、账号标识和密钥。
 
+谢谢参与过的每个人：
+
+<a href="https://github.com/leeguooooo/shikigami/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=leeguooooo/shikigami" alt="贡献者">
+</a>
+
+## 赞助
+
+式神免费，功能对所有人都一样。要是它帮你省了时间，想请作者喝杯咖啡，可以扫码：
+
+<p>
+  <img src="docs/assets/sponsor/wechat.webp" height="300" alt="微信支付收款码">
+  &nbsp;&nbsp;
+  <img src="docs/assets/sponsor/alipay.webp" height="300" alt="支付宝收款码">
+</p>
+
+在国外可以用银行卡走 GitHub Sponsors：
+
+<a href="https://github.com/sponsors/leeguooooo"><img src="https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+
+## Star 趋势
+
 觉得有用，欢迎点个 Star，更多人能看到它。
+
+<a href="https://www.star-history.com/#leeguooooo/shikigami&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=leeguooooo/shikigami&type=Date" width="640" alt="Star 趋势图">
+  </picture>
+</a>
 
 ## 许可证
 

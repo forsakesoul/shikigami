@@ -142,6 +142,8 @@ type State = {
   request?: { at: number; text: string };
   /** Go on now, after the last message from this account: the user pressed Resume. */
   again?: boolean;
+  /** When the user was told that the AI allowance is used up. Until a draft gets through, they are not told of it again that day. */
+  short?: number;
 };
 /** In front of a draft in a direct chat. A request that a colleague's AI put in their name mostly has no mark. */
 const DECIDES =
@@ -158,6 +160,9 @@ const writtenAt = (m: LarkMessage): number => {
 };
 /** How often a refused reply is tried again, and for how long. */
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
+/** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
+const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
+const outOfQuota = (r: { status: string; why?: Reason }): boolean => r.status === "review" && r.why === "quota";
 /** Messages before the new ones that a first draft gets to see. */
 const EARLIER = 10, EARLIER_MS = 7 * 86_400_000;
 /** How long the rounds go by the last look at who is logged in. */
@@ -819,7 +824,10 @@ export class Desk {
         if (status !== r.status)
           this.event(r.target.chat, status, r.run || r.previous);
         r.why = why;
-        if (this.trial()) { /* the user answers anyway */ }
+        const said = status === "review" && why === "quota" && now() - (r.short ?? 0) < QUOTA_SAID_MS;
+        if (status === "review" && why === "quota") r.short = said ? r.short : now();
+        else if (!["queued", "starting", "drafting"].includes(status)) r.short = undefined;
+        if (this.trial() || said) { /* the user answers anyway, or knows */ }
         else if (needsUser(status, why, r.target.scope))
           this.set("alert:" + r.target.chat, {
             name: r.target.name,
@@ -875,7 +883,7 @@ export class Desk {
     for (const n of notices(this)) {
       if (n.tier !== "fault" || !n.id.startsWith("chat:") || n.over) continue;
       const { desk, id } = this.whose(n.id.slice(5)), r = desk.get<State | null>("room:" + id);
-      if (id === "login" ? !desk.get("asked-login") : !r || (!r.request && !needsUser(r.status, r.why, r.target.scope))) clear(this, n.id);
+      if (id === "login" ? !desk.get("asked-login") : !r || (!r.request && !r.short && !needsUser(r.status, r.why, r.target.scope))) clear(this, n.id);
     }
   }
   /** Nothing to tell the user any more: the chat's session deals with it, or they know. */
@@ -1097,7 +1105,8 @@ export class Desk {
         turns: 0,
         own: [],
       } as State);
-    if (r.status === "review" || (r.status === "handoff" && r.target.assignment)) return;
+    const short = outOfQuota(r);
+    if ((r.status === "review" && !short) || (r.status === "handoff" && r.target.assignment)) return;
     // Where reading is slow, the user's five minutes are not spent on reading.
     if (this.api.slow && r.status === "handoff" && r.spoke && now() - r.spoke.at < REST_MS) return;
     // Where reading is slow, wait for the draft first. The chat is then read once, after the draft: whatever was
@@ -1192,9 +1201,11 @@ export class Desk {
     if (told && action === "request") this.set("told:" + t.chat, { ...told, end: "failed" } satisfies Told);
     else if (told) return this.relay(p, r, t, messages, told);
     if (!m && !r.run) {
-      if (r.status === "discovered") this.save(p, r, "idle");
+      if (r.status === "discovered" || short) this.save(p, r, "idle");
       return;
     }
+    // No late answer once the allowance is back: that message stays with the user, who was told, and the next one is answered.
+    if (short && m && action === "draft" && (now() - writtenAt(m) > AGAIN_FOR_MS || (m.message_id === r.pending && now() - r.at < QUOTA_MS))) return;
     const fingerprint = hash(
       JSON.stringify(
         fresh.map((x) => [x.message_id, x.content, x.deleted, x.sender?.id]),
@@ -2011,6 +2022,7 @@ export class Desk {
         r.run ||
         ["sending", "discovered", "queued", "changed", "waiting"].includes(r.status) ||
         (r.status === "handoff" && !r.target.assignment) ||
+        (outOfQuota(r) && now() - r.at < AGAIN_FOR_MS) ||
         this.told(r.target.chat)
       )
         targets.set(r.target.chat, r.target);

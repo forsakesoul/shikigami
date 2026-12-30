@@ -35,6 +35,8 @@ Everything after `--` goes to the platform CLI unchanged. Each platform runs its
 
 "@name" typed into the text of a group message is only text: they are not notified, and others can see that it is not real. Shikigami stops it before it goes out and has the session write the name without the @. Telegram's @username and `<@id>` in Slack and DingTalk are real mentions and go out; direct chats are left alone. When you want exactly this text, the session adds `--now` (`--agreed` for `oncall say`).
 
+When nothing can be read for three minutes, the sessions that sent something there within the last hour are told once, and once more when it works again: first read what came meanwhile, then decide whether to send. Nothing is sent again by itself. Sessions that only wait for an answer are not woken for this; what they missed reaches them as usual afterwards. A Shikigami command that fails to read or send meanwhile says since when and why.
+
 ## DingTalk
 
 Your organization's admin has to allow the DingTalk CLI first; dws is still at an early stage. Under Settings in the app choose **Sign in**, or run `shikigami dingtalk connect` (`--intl` for DingTalk outside China). It installs dws 1.0.74 if you have none, checked against its published checksum, and opens DingTalk's own page in your browser. If your organization has not allowed the CLI yet, that page sends the request to an admin; sign in again once they agreed. On Windows install dws yourself and run `dws auth login`. **Not tried with a real organization yet.**

@@ -322,6 +322,9 @@ func (m *Model) asking() {
 		panel.Label(title).Style(s.Width(width), s.Padding(24), s.Gap(8), s.Radius(14))
 		ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.LineHeight(1.45))
 		about := w.Body(q.Action.App)
+		if q.Action.Do == desk.Learn && ui.Untrack(m.noLark) {
+			about = m.T.Net.LearnHere
+		}
 		if (q.Action.Do == desk.Cover || q.Action.Do == desk.CoverAll) && ui.Untrack(m.snap.Get).Trial {
 			about = m.T.First.AskTrial
 		}
