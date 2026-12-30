@@ -511,10 +511,17 @@ func (m *Model) done(a desk.Action) {
 	if a.Do == desk.ForgetThing {
 		m.recalled(func(x *memoed) { x.Open = "" })
 	}
-	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie) {
+	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie || a.Do == desk.SameThing || a.Do == desk.OtherThing || a.Do == desk.SplitThing) {
 		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
+	if a.Do == desk.OtherThing || a.Do == desk.SplitThing {
+		back := desk.Action{Do: desk.SameThing, ID: a.ID}
+		if a.Do == desk.SplitThing {
+			back.ID = a.Text + ":" + a.ID
+		}
+		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
+	}
 	if a.Do == desk.MarkDone {
 		back := a
 		back.Do = desk.MarkOpen

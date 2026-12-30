@@ -204,10 +204,30 @@ func (m *Model) allThings() {
 			button(t.All, nil, bare, func() { m.With("", "") })
 		})
 	})
-	of := func(done bool) func() []desk.Thing {
+	ui.DynamicOn(func() string {
+		if x := m.memo.Get(); x.Who == "" && x.List.Pair != nil {
+			return x.List.Pair.ID
+		}
+		return ""
+	}, func(id string) {
+		if id != "" {
+			m.alike(*ui.Untrack(m.memo.Get).List.Pair)
+		}
+	})
+	const open, settled, asleep = 0, 1, 2
+	at := func(x desk.Thing) int {
+		switch {
+		case x.State == "done":
+			return settled
+		case x.Quiet:
+			return asleep
+		}
+		return open
+	}
+	of := func(part int) func() []desk.Thing {
 		return func() (out []desk.Thing) {
 			for _, x := range m.memo.Get().List.Matters {
-				if (x.State == "done") == done {
+				if at(x) == part {
 					out = append(out, x)
 				}
 			}
@@ -217,10 +237,12 @@ func (m *Model) allThings() {
 	for _, part := range []struct {
 		title string
 		list  func() []desk.Thing
-	}{{t.Open, of(false)}, {t.Settled, of(true)}} {
+	}{{t.Open, of(open)}, {t.Settled, of(settled)}, {t.Quiet, of(asleep)}} { // what is quiet is not over, so it has a place of its own
 		ui.Show(func() bool { return len(part.list()) > 0 }, func() {
 			section(part.title, func() {
-				ui.For(part.list, func(x desk.Thing) string { return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Waits, x.To.Unix()) }, func(x desk.Thing) {
+				ui.For(part.list, func(x desk.Thing) string {
+					return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Quiet, x.Waits, x.To.Unix())
+				}, func(x desk.Thing) {
 					between(func() bool { l := part.list(); return len(l) == 0 || l[0].ID == x.ID })
 					m.thingRow(x)
 				})
@@ -234,6 +256,33 @@ func (m *Model) allThings() {
 				return
 			}
 			nothing(icons.Brain, t.None, t.NoneSub, nil)
+		})
+	})
+}
+
+// alike asks whether two matters are one. It waits for nothing: left alone, it goes away by itself.
+func (m *Model) alike(p desk.Pair) {
+	t := m.T.Memory
+	section(t.Same, func() {
+		for i, x := range []struct {
+			id, title, outcome string
+			to                 time.Time
+		}{{p.A.ID, p.A.Title, p.A.Outcome, p.A.To}, {p.B.ID, p.B.Title, p.B.Outcome, p.B.To}} {
+			if i > 0 {
+				line()
+			}
+			pressable(x.title, func() { m.openThing(x.id) }, func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+					ui.Text(x.title).Style(strong, oneLine)
+					ui.Text(x.outcome).Style(small, oneLine)
+				})
+				ui.Text(m.ago(x.to)).Style(small, s.NoWrap(true), s.NoShrink(true))
+			})
+		}
+		line()
+		ui.Row().Style(row, s.Gap(8), s.Justify(s.End)).Children(func() {
+			button(t.SameNo, nil, plain, func() { m.Do(desk.Action{Do: desk.OtherThing, ID: p.ID}) }).Disabled(m.locked)
+			button(t.SameYes, nil, plain, func() { m.Do(desk.Action{Do: desk.SameThing, ID: p.ID}) }).Disabled(m.locked)
 		})
 	})
 }
@@ -378,14 +427,17 @@ func (m *Model) thing(id string) {
 				ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
 					ui.Text(func() string { return now().Outcome }).Style(strong, s.FontSize(14)).Selectable()
 					ui.Text(func() string {
-						x := now()
+						x, note := now(), t.Going
 						switch {
 						case x.State == "done":
 							return t.Done
 						case x.Waits != "":
-							return m.waitsFor(x.Waits)
+							note = m.waitsFor(x.Waits)
 						}
-						return t.Going
+						if x.Quiet {
+							return dotted(note, t.Quiet)
+						}
+						return note
 					}).Style(small)
 				})
 			})
@@ -401,6 +453,9 @@ func (m *Model) thing(id string) {
 									ui.Text(x.Where).Style(small, oneLine)
 								}
 							})
+							if x.Apart {
+								button(t.Split, nil, bare, func() { m.Do(desk.Action{Do: desk.SplitThing, ID: id, Text: x.ID, Name: x.Text}) }).Label(t.Split + " " + x.Text).Disabled(m.locked)
+							}
 						})
 					})
 				})

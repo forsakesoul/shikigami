@@ -1,5 +1,7 @@
 package words
 
+import "fmt"
+
 // Backup is what the settings say of the copies on this Mac.
 type Backup struct {
 	Title, Daily, None, Back string
@@ -17,6 +19,8 @@ type Backup struct {
 	Moved, Partly                                 string
 	// Went says that they went back to a copy, Other which apps did not.
 	Went, Other func(string) string
+	// People says how many colleagues were found again on this computer.
+	People func(met, all int, busy bool) string
 }
 
 var backupZh = Backup{
@@ -50,6 +54,12 @@ var backupZh = Backup{
 	},
 	Other: func(apps string) string {
 		return apps + " 没有动，现在登录的是另一个账号。它也暂停了。"
+	},
+	People: func(met, all int, busy bool) string {
+		if busy {
+			return fmt.Sprintf("正在飞书里找回同事，共 %d 位，已找到 %d 位。", all, met)
+		}
+		return fmt.Sprintf("飞书里的同事找回 %d 位，共 %d 位。没找到的要重新学。", met, all)
 	},
 }
 
@@ -85,6 +95,12 @@ var backupEn = Backup{
 	Other: func(apps string) string {
 		return apps + " was left as it is: another account is signed in there now. It is paused too."
 	},
+	People: func(met, all int, busy bool) string {
+		if busy {
+			return fmt.Sprintf("Looking for your colleagues in Lark: %d of %d found so far.", met, all)
+		}
+		return fmt.Sprintf("%d of %d colleagues were found again in Lark. The others are learned anew.", met, all)
+	},
 }
 
 var backupJa = Backup{
@@ -119,6 +135,12 @@ var backupJa = Backup{
 	Other: func(apps string) string {
 		return apps + " は別のアカウントでログイン中のため、そのままです。こちらも一時停止しました。"
 	},
+	People: func(met, all int, busy bool) string {
+		if busy {
+			return fmt.Sprintf("Lark で同僚を探しています。%d 人中 %d 人が見つかりました。", all, met)
+		}
+		return fmt.Sprintf("Lark の同僚は %d 人中 %d 人が見つかりました。ほかの人は学び直します。", all, met)
+	},
 }
 
 var backupEs = Backup{
@@ -152,5 +174,11 @@ var backupEs = Backup{
 	},
 	Other: func(apps string) string {
 		return apps + " queda como está: ahora hay otra cuenta. También está en pausa."
+	},
+	People: func(met, all int, busy bool) string {
+		if busy {
+			return fmt.Sprintf("Buscando a tus colegas en Lark: %d de %d por ahora.", met, all)
+		}
+		return fmt.Sprintf("Colegas encontrados de nuevo en Lark: %d de %d. Lo de los demás se aprende otra vez.", met, all)
 	},
 }

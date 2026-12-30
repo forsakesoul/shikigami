@@ -25,6 +25,7 @@ const yes = async (r: Awaited<ReturnType<typeof act>>) => send({ id: 1, do: "con
 beforeEach(async () => {
   env = place(); process.env.OCS_HOME = env.OCS_HOME; may = true;
   desk = new Desk(new OncallApi(), join(env.SHIKIGAMI_HOME!, "oncall"));
+  desk.api.get = async () => ({ users: [] }); // nobody is asked for real
   desk.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, excluded: [], targets: { oc_kit: { chat: "oc_kit", name: "Kit", scope: "person", since: 1, peer: "ou_kit" } } });
   desk.set("self", "oc_self"); desk.set("leave:me", { from: "2020-01-01", to: "2099-01-01", by: "ou_me", at: 1, rules: [] });
   await start();
@@ -65,6 +66,7 @@ test("on a new computer going on asks once whether the old one is stopped", asyn
   desk.db.close();
   env = place(); process.env.OCS_HOME = env.OCS_HOME;
   desk = new Desk(new OncallApi(), join(env.SHIKIGAMI_HOME!, "oncall"));
+  desk.api.get = async () => ({ users: [] });
   desk.prepare();
   await start();
   const q = await act("bk-open", { id: path, text: PASS });

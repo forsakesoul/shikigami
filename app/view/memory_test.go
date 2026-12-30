@@ -3,6 +3,7 @@ package view
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -51,6 +52,54 @@ func TestMemoryWaitsForYou(t *testing.T) {
 	if b.tt.HasText(w.Memory.Waits("me")) {
 		t.Errorf("shown: %q", b.tt.Texts())
 	}
+}
+
+// What nothing was heard of for long is below the rest, and is not called done.
+func TestMemoryQuiet(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	x := find(b.m.memo.Peek().List.Matters, func(x desk.Thing) bool { return x.Quiet })
+	all := b.tt.Texts()
+	if a, c, d := slices.Index(all, w.Open), slices.Index(all, w.Settled), slices.Index(all, w.Quiet); a < 0 || c < a || d < c || slices.Index(all, x.Title) < d {
+		t.Fatalf("in this order: %q", all)
+	}
+	b.click(x.Title)
+	b.has(w.Waits(x.Waits) + " · " + w.Quiet)
+	if b.tt.HasText(w.Done) {
+		t.Error("called done")
+	}
+}
+
+// Two that may be one are asked about once, and either answer can be taken back.
+func TestMemorySame(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	b.has(w.Same, w.SameYes, w.SameNo)
+	b.click(w.SameNo)
+	if b.tt.HasText(w.Same) {
+		t.Fatal("asked again")
+	}
+	b.click(b.m.T.Undo)
+	b.has(w.Same)
+	b.click(w.SameYes)
+	if b.tt.HasText(w.Same) || len(b.m.memo.Peek().List.Matters) != 5 {
+		t.Errorf("shown: %q", b.tt.Texts())
+	}
+}
+
+// A day that does not belong there is taken out, and put back.
+func TestMemorySplit(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	b.m.openThing("t1")
+	b.settle()
+	x := find(b.m.memo.Peek().One.Steps, func(x desk.Turn) bool { return x.Apart })
+	b.click(w.Split + " " + x.Text)
+	if b.tt.HasText(w.Split) {
+		t.Fatal("still there")
+	}
+	b.click(b.m.T.Undo)
+	b.has(w.Split)
 }
 
 // A date that was agreed there is one of its links and opens the page of dates.
@@ -120,7 +169,7 @@ func TestMemoryOfSomebody(t *testing.T) {
 		t.Errorf("shows %+v", x.List)
 	}
 	b.click(w.All)
-	if x := b.m.memo.Peek(); x.Who != "" || len(x.List.Matters) != 5 {
+	if x := b.m.memo.Peek(); x.Who != "" || len(x.List.Matters) != 6 {
 		t.Errorf("shows %+v", x.List)
 	}
 	// An older shikigami has none.

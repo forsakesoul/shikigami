@@ -51,6 +51,7 @@ import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { backupPage, followBackup, stoppedThere } from "../oncall-backup.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
+import { followMoved } from "./moved.ts";
 import { ownTerminal } from "./own-terminal.ts";
 import { askOcs } from "../../wake-cli.ts";
 import { lastWord } from "./unpause.ts";
@@ -183,6 +184,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followDaily(desk);
     void followHandover(desk, asking());
     void followBackup(desk);
+    void followMoved(desk);
     showScreen(desk);
     return serving;
   }

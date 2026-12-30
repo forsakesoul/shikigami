@@ -25,6 +25,17 @@ type Memory struct{}
 type Things struct {
 	Matters []Thing
 	Total   int
+	// Pair may be one matter, which only the user can tell; nil if there is
+	// nothing to ask.
+	Pair *Pair
+}
+
+type Pair struct {
+	ID   string
+	A, B struct {
+		ID, Title, Outcome string
+		To                 time.Time
+	}
 }
 
 // Thing is a matter over all its days.
@@ -32,6 +43,7 @@ type Thing struct {
 	ID, Title, Outcome string
 	State              string // done, open or waits
 	Waits              string // for whom
+	Quiet              bool   // nothing was heard of it for long, and it is not over
 	Circle             Circle
 	From, To           time.Time
 	People             []Someone
@@ -43,6 +55,9 @@ type Someone struct{ ID, Name string }
 
 // Turn is what came of it on one day.
 type Turn struct {
+	// ID is what SplitThing takes. Apart: it can be taken out.
+	ID          string
+	Apart       bool
 	At          time.Time
 	Text, Where string
 	App, Chat   string
@@ -56,7 +71,7 @@ type Tie struct {
 	// Ref is what Untie takes, ID what opens it, empty for what is gone.
 	Ref, ID, App, Name string
 	At                 time.Time
-	Why                string // with, named, asked, worked, cited or agreed
+	Why                string // with, named, asked, worked, cited, agreed or about
 }
 
 // Hit is something that was found.
@@ -91,4 +106,11 @@ const (
 	Untie Verb = "mm-cut"
 	// ForgetThing takes a matter out for good.
 	ForgetThing Verb = "mm-forget"
+	// SameThing says that the two of a Pair are one matter, OtherThing that
+	// they are not. SameThing takes OtherThing and SplitThing back: then its ID
+	// is that of the pair, or of the day and the matter with a colon between.
+	SameThing  Verb = "mm-same"
+	OtherThing Verb = "mm-two"
+	// SplitThing makes the day in Text a matter of its own.
+	SplitThing Verb = "mm-split"
 )

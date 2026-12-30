@@ -56,6 +56,8 @@ func samples(f reflect.Type) (calls [][]reflect.Value) {
 		switch f.In(i) {
 		case reflect.TypeFor[string]():
 			values = []any{"X", "working", "unknown"}
+		case reflect.TypeFor[bool]():
+			values = []any{true, false}
 		case reflect.TypeFor[[]string]():
 			values = []any{[]string{"X", "Y"}}
 		case reflect.TypeFor[int]():

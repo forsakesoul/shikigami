@@ -126,6 +126,10 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"0.33.0": "memory: A date is linked to the matter it is about, also when it was agreed in another chat" + "\n" +
+			"memory: What nothing was heard of for a week stands below the rest, and is not taken for done" + "\n" +
+			"memory: A matter that was called something else on another day is joined. A wrong join can be split off" + "\n" +
+			"settings: A backup file takes Lark colleagues along to a new computer",
 		"0.32.0": "settings: Backup keeps a copy every day and before each update. Go back to any of them, and undo that" + "\n" +
 			"settings: Take everything to another computer in one file with a password",
 		"0.31.1": "chats: Under “…”, How to reply has three levels: Careful shows you every message first, Normal is as before, Small talk joins in now and then in a group" + "\n" +
@@ -189,6 +193,10 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"0.33.0": "memory: 换个聊天约好的日期，也会挂到同一件事上" + "\n" +
+			"memory: 一周没动静的事沉到最下面，不当成办完" + "\n" +
+			"memory: 同一件事换了说法也能接上。拿不准才问你一句，合错了点「拆开」" + "\n" +
+			"settings: 换电脑时，备份文件会带上飞书同事的资料",
 		"0.32.0": "settings: 「备份」每天自动留一份，更新前也留一份，点一下就能回到那天，也能退回去" + "\n" +
 			"settings: 换电脑时，存成一个带密码的文件，在新电脑上恢复",
 		"0.31.1": "chats: 对话「…」里的「怎么回」有三档：谨慎，每条先给你看；正常，和以前一样；闲聊群，偶尔也接一句" + "\n" +
@@ -252,6 +260,10 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"0.33.0": "memory: 別のチャットで決めた予定も、同じ件につながります" + "\n" +
+			"memory: 1 週間動きのない件は一番下に移ります。完了扱いにはしません" + "\n" +
+			"memory: 呼び方が変わった件も 1 つにまとめます。間違いは切り離せます" + "\n" +
+			"settings: バックアップファイルで Lark の同僚の情報も引き継げます",
 		"0.32.0": "settings: 「バックアップ」が毎日と更新の前に自動で保存します。選べばその時点に戻せ、取り消しもできます" + "\n" +
 			"settings: パスワード付きのファイル 1 つで、別のパソコンに引き継げます",
 		"0.31.1": "chats: チャットの「…」の「返信のしかた」が 3 段階に。慎重はすべて先に見せ、標準は今までどおり、雑談はグループで時々ひとこと参加します" + "\n" +
@@ -315,6 +327,10 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"0.33.0": "memory: Una fecha se une a su asunto aunque se acordara en otro chat" + "\n" +
+			"memory: Lo que lleva una semana sin novedades baja al final, sin darse por terminado" + "\n" +
+			"memory: Se une un asunto que otro día se llamó de otra forma, y lo mal unido se puede separar" + "\n" +
+			"settings: El archivo de copia lleva también a tus colegas de Lark",
 		"0.32.0": "settings: Copia de seguridad guarda una cada día y antes de cada actualización. Vuelve a cualquiera, y también puedes deshacerlo" + "\n" +
 			"settings: Llévate todo a otro ordenador en un archivo con contraseña",
 		"0.31.1": "chats: En «…», Cómo responder tiene tres niveles: Con cuidado te enseña antes cada mensaje, Normal sigue igual y Charla comenta algo de vez en cuando en un grupo" + "\n" +

@@ -125,6 +125,21 @@ test("shikigami recall: lists, finds, shows, and says what it changed, in four l
   expect(run("en", "show", "退款接口")).toBe(0);
   expect(out.join("\n")).toContain("note");
 });
+test("a quiet matter says so and stays open, until the user says that it is not over", () => {
+  const now = Date.now(), DAY = 86_400_000, l = new Ledger(dailyPath(env)), r = l.report("2026-12-28")!;
+  l.put({ ...r, matters: r.matters.map((m) => ({ ...m, state: "open" as const, from: now - 9 * DAY, to: now - 9 * DAY })) });
+  expect(page.view("")).toMatchObject({ matters: [{ id: "a1", state: "open", quiet: true }] });
+  expect(page.one("a1")).toMatchObject({ state: "open", quiet: true });
+  const out: string[] = [], say = () => { out.length = 0; recall([], "zh", open, (s) => { out.push(s); }); return out.join(); };
+  expect(say()).toContain("有一阵没动静");
+  // However many there are, those that are quiet have a place in the list, and take none from the others.
+  l.put({ day: "2026-12-29", made: T, headline: "", matters: Array.from({ length: 70 }, (_, i) => ({ ...r.matters[0]!, id: "n" + i, title: "新事 " + i, state: i % 2 ? "open" as const : "done" as const, from: now, to: now - i })), decided: [], open: [], tries: 1 });
+  const shown = (memoryPage(() => desk, env, undefined, open).view("") as { matters: { state: string; quiet: boolean }[] }).matters;
+  expect([shown.length, shown.filter((t) => t.state === "done").length, shown.at(-1)!.quiet]).toEqual([61, 30, true]);
+  mark(l, "a1", false, now);
+  l.close();
+  expect(say()).not.toContain("有一阵没动静");
+});
 test("a date from any chat app is linked, without what was said", () => {
   const now = Date.now(), l = new Ledger(dailyPath(env)), r = l.report("2026-12-28")!;
   l.put({ ...r, matters: r.matters.map((m) => ({ ...m, from: now, to: now })) });
