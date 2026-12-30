@@ -139,8 +139,10 @@ function place(b: Brewed, env: Env, was: string): boolean {
 }
 /** Does Homebrew take this version for installed, linked and current? */
 const knows = (b: Brewed, env: Env, v: string): boolean => {
-  const f = JSON.parse(ask(b, env, "info", "--json=v2", "--formula", FORMULA)).formulae[0];
-  return f.linked_keg === v && f.outdated === false && f.installed.some((i: { version: string }) => i.version === v);
+  try {
+    const f = JSON.parse(ask(b, env, "info", "--json=v2", "--formula", FORMULA)).formulae[0];
+    return f.linked_keg === v && f.outdated === false && f.installed.some((i: { version: string }) => i.version === v);
+  } catch { return false; } // no answer is no yes
 };
 const says = (bin: string, env: Env, v?: string): boolean => {
   const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
