@@ -22,6 +22,7 @@ var zh = Text{
 	Locale: "zh-Hans", AppName: "式神",
 	AllTab: "全部", Covered: "已添加", NotCovered: "其他对话", SomeChats: "单独接管", Trusted: "可替你答应", TrustIt: "信任对方托的事",
 	Sessions2: "会话", SearchSessions: "搜标题、目录或聊过的内容", NoSessions: "没有会话", NoSessionsSub: "在这台 Mac 上用过的 Claude Code 和 Codex 会话会列在这里",
+	SessionsFailedOld: "没读到，下面还是上次的结果", SessionsFailed: "没读到会话记录", SessionsOld: "有些会话记录现在读不了，列出来的可能不是最新的",
 	SessionsSub: "关掉的会话随时能从这里开回来，接着原来的对话。记录不会删。", ReadingSessions: "正在读这台 Mac 上的会话记录，先列出已经读到的", DirGone: "目录已经删掉，打不开",
 	GoTo: "跳过去", CloseSession: "关闭", Pin: "置顶", Unpin: "取消置顶", Pinned: "置顶",
 	ShowAll: "显示全部", ShowFewer: "收起", ShownAll: "现在列出的是全部会话，包括脚本跑的和几乎没内容的",

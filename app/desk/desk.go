@@ -210,6 +210,9 @@ type History struct {
 	Hidden, More int
 	// Reading: the transcripts are still being read, and there will be more.
 	Reading bool
+	// Old: some transcripts cannot be read right now, and what is shown of them
+	// may be out of date.
+	Old bool
 	// PutAway is nil where the service cannot do it.
 	PutAway *PutAway
 }
