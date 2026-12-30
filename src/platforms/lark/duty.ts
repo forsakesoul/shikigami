@@ -75,6 +75,18 @@ export function phrase(d: Duty, lang: Locale): string {
   return place === "" ? d.text : place + (d.text === "" ? "" : " (" + d.text + ")");
 }
 
+/** The way back: what the user makes of such a phrase. Without a mark that tells the parts apart it is all text, unless it was one part before. */
+export function unphrase(s: string, was: Duty): Record<Part | "text", string> {
+  const m = /^(.*?)\s*(?:[(（](.*)[)）])?$/u.exec(clean(s))!, parts = m[1]!.split(/\s*·\s*/u).filter(Boolean), out = { project: "", area: "", module: "", text: m[2] ?? "" };
+  if (!named(was) && parts.length < 2) return { ...out, text: clean(s) };
+  for (const p of parts) {
+    if (!out.area && (known(p) || key(p) === key(was.area))) out.area = p;
+    else if (!out.project && (parts.length > 1 || was.project || !was.module)) out.project = p;
+    else out.module = [out.module, p].filter(Boolean).join(" ");
+  }
+  return out;
+}
+
 /** Does the text speak of this name? A Latin name has to stand alone: "app" is not in "happy". */
 export function mentions(text: string, name: string): boolean {
   if (key(name).length < 2) return false;

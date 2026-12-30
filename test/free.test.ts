@@ -13,7 +13,7 @@ import { link } from "../src/platforms/lark/people.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_me", LIN = "ou_lin", KARL = "ou_karl", HOUR = 3_600_000;
+const ME = "ou_me", LIN = "ou_lin", OWEN = "ou_owen", HOUR = 3_600_000;
 /** 2026-12-30 is a Wednesday. */
 const t = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m).getTime();
 const NOON = t(30, 12);
@@ -22,7 +22,7 @@ let desk: Desk, busy: Record<string, Range[]>, days: { summary: string; from: st
 beforeEach(() => {
   external = false;
   busy = {}; days = []; role = "free_busy_reader"; calls = []; fail = undefined; me = ME;
-  const api = new OncallApi(), folk: Record<string, string> = { Lin: LIN, Karl: KARL };
+  const api = new OncallApi(), folk: Record<string, string> = { Lin: LIN, Owen: OWEN };
   api.identity = () => me;
   api.resolve = async (scope, name) => { if (!folk[name]) throw Error("Need one exact contact"); return { scope, name, chat: "oc_" + name, peer: folk[name]!, since: 0 }; };
   api.get = async (...a: string[]) => {
@@ -85,7 +85,7 @@ test("a whole day is leave only when they show a title that says so; the times a
   role = "reader";
   expect(await at(NOON)).toEqual({ is: "leave", from: "2026-12-30", to: "2026-12-31", by: "calendar" });
   for (const x of ["请假", "年假（全天）", "Lin OOO", "Annual leave", "On vacation", "有休", "Vacaciones"]) expect([x, saysLeave(x, "Lin")]).toEqual([x, true]);
-  for (const x of ["Karl on leave", "讨论年假方案", "Plan vacation rota", "小周请假", "Offsite", ""]) expect([x, saysLeave(x, "Lin")]).toEqual([x, false]);
+  for (const x of ["Owen on leave", "讨论年假方案", "Plan vacation rota", "小周请假", "Offsite", ""]) expect([x, saysLeave(x, "Lin")]).toEqual([x, false]);
 });
 
 test("a noted leave and the calendar make one: theirs counts where they differ, and it says where it is from", async () => {
@@ -114,14 +114,14 @@ test("the command: several people, when they have time together, and who could n
   busy[LIN] = [[t(30, 14), t(30, 15)], [t(30, 17), t(30, 18)]];
   const out: string[] = [], log = spyOn(console, "log").mockImplementation((x: string) => { out.push(x); });
   try {
-    await free(desk, ["Lin", "Karl", "--at", "14:30"], NOON);
+    await free(desk, ["Lin", "Owen", "--at", "14:30"], NOON);
     const got = JSON.parse(out[0]!);
-    expect(got.people).toMatchObject([{ name: "Lin", state: "busy", until: "2026-12-30 15:00" }, { name: "Karl", state: "blank", forColleagues: "" }]);
-    expect(got.notCounted).toEqual(["Karl"]);
+    expect(got.people).toMatchObject([{ name: "Lin", state: "busy", until: "2026-12-30 15:00" }, { name: "Owen", state: "blank", forColleagues: "" }]);
+    expect(got.notCounted).toEqual(["Owen"]);
     expect(got.together.slice(0, 2)).toEqual([{ from: "2026-12-30 15:00", to: "2026-12-30 17:00" }, { from: "2026-12-31 09:00", to: "2026-12-31 18:00" }]);
     expect(out.join()).not.toContain("ou_");
     out.length = 0;
-    await free(desk, ["Karl", "me"], NOON);
+    await free(desk, ["Owen", "me"], NOON);
     expect(JSON.parse(out[0]!).together).toEqual([]); // nothing is known: nothing is offered
   } finally { log.mockRestore(); }
   await expect(free(desk, [], NOON)).rejects.toThrow("free");
@@ -153,8 +153,8 @@ test("an app without a calendar says so, unless the same person is known in Lark
 test("the page of the app has the day in pieces, with titles only where they show them, and never on disk", async () => {
   busy[LIN] = [[t(30, 14), t(30, 15)], [t(31, 9), t(31, 10)]];
   expect(await today(desk, LIN, "Lin", "en", NOON)).toEqual({ state: "clear", line: expect.any(String), slots: [{ from: new Date(t(30, 14)).toISOString(), to: new Date(t(30, 15)).toISOString() }] });
-  busy[KARL] = [[t(30, 0), t(31, 0)]]; days = [{ summary: "Merger talks", from: "2026-12-30", to: "2026-12-31" }]; role = "reader";
-  expect((await today(desk, KARL, "Karl", "en", NOON)).slots).toMatchObject([{ whole: true, title: "Merger talks" }]);
+  busy[OWEN] = [[t(30, 0), t(31, 0)]]; days = [{ summary: "Merger talks", from: "2026-12-30", to: "2026-12-31" }]; role = "reader";
+  expect((await today(desk, OWEN, "Owen", "en", NOON)).slots).toMatchObject([{ whole: true, title: "Merger talks" }]);
   expect(JSON.stringify(desk.db.query("select * from local").all())).not.toContain("Merger");
 });
 

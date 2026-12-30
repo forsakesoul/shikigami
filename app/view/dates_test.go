@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,13 +146,6 @@ func TestDatesShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, b.tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }

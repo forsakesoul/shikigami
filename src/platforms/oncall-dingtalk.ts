@@ -14,13 +14,14 @@ import { toMessage } from "./dingtalk/normalize.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
-import type { Hit } from "./lark/oncall-menu.ts";
+import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const PAGE = 50;
@@ -134,6 +135,15 @@ export class DingtalkApi extends TalkApi {
     if (pages < 20) return out; // to choose from: the newest will do
     throw Error("Search still has more");
   }
+  private tell(groups: Json[]): void {
+    this.heard(groups.flatMap((g) => {
+      const chat = g.openConversationId, direct = g.singleChat === true;
+      if (typeof chat !== "string" || !DINGTALK_CHAT_RE.test(chat)) return [];
+      const rows = this.turned(listOf(g, ["messages"]), chat).map((m) => ({ ...m, to_me: (m as { to_ids?: string[] }).to_ids?.some((x) => this.mine.has(x)) === true }));
+      const name = [g.title, g.conversationTitle, direct ? rows.find((m) => m.sender?.id !== this.owner)?.sender?.name : undefined].find((x): x is string => typeof x === "string" && x !== "") ?? "";
+      return heardIn({ chat, scope: direct ? "person" : "group", name }, rows, this.owner);
+    }));
+  }
   /** The direct chats among them in which the other one wrote. */
   private twos(groups: Json[], since: number): Target[] {
     const out = new Map<string, Target>();
@@ -151,7 +161,11 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     if (!this.sure) throw new DingtalkTrouble((l) => texts[l].self);
   }
-  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.twos(await this.between(from, until), since); }
+  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> {
+    const all = await this.between(from, until);
+    if (this.sure) this.tell(all);
+    return this.twos(all, since);
+  }
   async recent(scope: Target["scope"]): Promise<Target[]> {
     if (scope === "group") return this.inGroups("+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "50");
     await this.who();
@@ -194,8 +208,8 @@ export class DingtalkApi extends TalkApi {
     if (odd || (out.length === 0 && /\d{4}-\d\d-\d\dT|\d{13}/.test(JSON.stringify(got)) && !/"free"/i.test(JSON.stringify(got)))) throw new Unseen("failed");
     return out;
   }
-  /** People in the directory whose name fits, with the chat the user has with them. chat is empty where there is none. */
-  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+  /** People in the directory whose name fits, by their id. */
+  private async listed(query: string, fits: (name: string) => boolean): Promise<Map<string, string>> {
     const found = new Map<string, string>();
     const walk = (v: unknown): void => {
       if (Array.isArray(v)) return v.forEach(walk);
@@ -205,7 +219,18 @@ export class DingtalkApi extends TalkApi {
       Object.values(x).forEach(walk);
     };
     walk(await this.call("contact", "user", "search", "--query", query));
-    return Promise.all([...found].slice(0, 5).map(async ([peer, name]) => {
+    return found;
+  }
+  override book: Book = "directory";
+  override async whois(query: string): Promise<Folk[]> {
+    const q = query.trim();
+    if (q === "") return [];
+    await this.who(); // the user is not offered to themselves
+    return [...await this.listed(q, (n) => n.toLowerCase().includes(q.toLowerCase()))].slice(0, 20).map(([peer, name]) => ({ peer, name }));
+  }
+  /** The same, with the chat the user has with them. chat is empty where there is none. */
+  private async people(query: string, fits: (name: string) => boolean): Promise<Target[]> {
+    return Promise.all([...await this.listed(query, fits)].slice(0, 5).map(async ([peer, name]) => {
       const chat = deepFind(await this.call("chat", "conversation-info", "--open-dingtalk-id", peer), ["openConversationId", "conversationId"]);
       return { scope: "person" as const, chat: typeof chat === "string" && DINGTALK_CHAT_RE.test(chat) ? chat : "", name, peer, since: 0 };
     }));

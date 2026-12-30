@@ -349,12 +349,12 @@ for (const which of ["telegram", "whatsapp"] as const) {
     expect(await go("I promise it will be done by tomorrow", ONE)).toContain("promises something for the user");
     expect(await go("I promise it will be done by tomorrow", ONE, { now: true })).toBeUndefined();
     expect(await go("I am not an AI", ONE, { now: true })).toContain("never deny");
-    // Pause and trial, as the user set them for on-call.
+    // "Pause everything" and trial, as the user set them for on-call.
     open();
     setSystemTime(Date.now() + 10 * 60 * S);
-    desk.set("hold:" + CHAT, { since: 1, count: 0 });
-    expect(await go("The build is out", ONE)).toContain("paused this chat");
-    desk.set("hold:" + CHAT, null);
+    desk.set("paused", { groups: [], targets: {} });
+    expect(await go("The build is out", ONE)).toContain("paused everything");
+    desk.set("paused", null);
     expect(await go("The build is out", ONE)).toBeUndefined();
     desk.set("trial", true);
     expect(await go("The build is out", ONE)).toContain("wants to see messages");

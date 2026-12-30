@@ -3,21 +3,18 @@
 // What is found was written by strangers and judged by a model. So it is decided here, not there, what is noted by itself: from
 // whom, how many a day, and that what the user ticked off or removed does not come back.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { dayOf } from "./dates.ts";
 import type { Locale } from "./i18n.ts";
-import { acquireLock } from "./store.ts";
-import { platformDir } from "./wake.ts";
+import { kept } from "./kept.ts";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** Noted by themselves: a day, of these from half-known senders, from one sender, and in the first round, which reads a week. */
 const A_DAY = 10, HALF = 3, EACH = 2, FIRST = 5;
 /** So long one that found no room is tried again. */
 const TRIES = 3 * DAY;
-/** Between two looks, questions a day, and how long a busy computer can put a look off. */
+/** Between two looks, and questions a day. */
 export const EVERY = 30 * 60_000;
-const ASKS = 12, PUT_OFF = 4 * HOUR;
+const ASKS = 12;
 const SEEN = 30 * DAY, KEEP = 180 * DAY, DEALT = 365 * DAY, MOST = 500;
 
 /** auto: noted by itself. list: only shown, the user picks. off: nothing is read by itself. */
@@ -84,35 +81,13 @@ export interface Offer {
 }
 
 export const hash = (s: string): string => createHash("sha256").update(s).digest("hex").slice(0, 24);
-const path = (env: NodeJS.ProcessEnv) => join(platformDir(env, "todos"), "todos.json");
-function load(env: NodeJS.ProcessEnv): Todos {
-  let s: Partial<Todos> = {};
-  // One that cannot be read is not taken for empty: everything would be noted a second time.
-  try { s = JSON.parse(readFileSync(path(env), "utf8")) as Partial<Todos>; } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
-  return { ...s, seen: s.seen ?? {}, dealt: s.dealt ?? {}, todos: s.todos ?? [] };
-}
+const whole = (s: Partial<Todos>): Todos => ({ ...s, seen: s.seen ?? {}, dealt: s.dealt ?? {}, todos: s.todos ?? [] });
 function tidy(s: Todos, now: number): void {
   for (const [k, at] of Object.entries(s.seen)) if (now - at > SEEN) delete s.seen[k];
   for (const [k, at] of Object.entries(s.dealt)) if (now - at > DEALT) delete s.dealt[k];
   s.todos = s.todos.filter((t) => (t.state === "open" && !t.held) || now - Math.max(t.at, t.made, t.ended?.at ?? 0) <= KEEP).slice(-MOST);
 }
-/** Read, change and write under a lock. */
-export function change<T>(env: NodeJS.ProcessEnv, now: number, fn: (s: Todos) => T): T {
-  mkdirSync(platformDir(env, "todos"), { recursive: true, mode: 0o700 });
-  const unlock = acquireLock(path(env) + ".lock", env);
-  try {
-    const s = load(env), before = JSON.stringify(s);
-    tidy(s, now);
-    const got = fn(s);
-    if (JSON.stringify(s) !== before) {
-      const tmp = path(env) + "." + process.pid + ".tmp";
-      writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-      renameSync(tmp, path(env));
-    }
-    return got;
-  } finally { unlock(); }
-}
-export function look(env: NodeJS.ProcessEnv, now: number): Todos { const s = load(env); tidy(s, now); return s; }
+export const { change, look } = kept("todos", "todos.json", whole, tidy);
 export const active = (s: Todos): boolean => s.on !== undefined && s.on.level !== "off";
 
 // ---- when to look
@@ -129,13 +104,11 @@ export function setLevel(env: NodeJS.ProcessEnv, level: Level, now: number): boo
     return true;
   });
 }
-/** Is it time for a look? A busy computer puts it off, but not for ever: some are always busy. */
-export function ready(s: Todos, now: number, busy: boolean): boolean {
+/** Is it time for a look? */
+export function ready(s: Todos, now: number): boolean {
   if (!active(s)) return false;
   if (s.failed && now - s.failed.at < HOUR * 2 ** Math.min(s.failed.n - 1, 2)) return false;
-  if (s.looked === undefined) return !busy || now - s.on!.at >= PUT_OFF;
-  const gone = now - s.looked;
-  return gone >= EVERY && (!busy || gone >= PUT_OFF);
+  return s.looked === undefined || now - s.looked >= EVERY;
 }
 export const asksLeft = (s: Todos, now: number): number => ASKS - (s.asked?.day === dayOf(now) ? s.asked.n : 0);
 export function countAsk(s: Todos, now: number): void { const day = dayOf(now); s.asked = { day, n: (s.asked?.day === day ? s.asked.n : 0) + 1 }; }

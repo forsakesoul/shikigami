@@ -11,6 +11,7 @@ import { perform } from "../src/platforms/lark/oncall-controls.ts";
 import { classify } from "../src/platforms/lark/oncall-policy.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { hear } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -129,4 +130,21 @@ test("the tab and the app show it, and only who may act there answers", async ()
   await act("de-drop", { id: b.message_id + "#1" });
   expect(open()).toEqual([]);
   expect(sent).toHaveLength(2);
+});
+
+test("the app gets who waits, without those whose question has options, and puts one away until they write again", async () => {
+  const deps: Deps = { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => true, sessions: () => undefined as never };
+  const s = new AppSession(desk, deps), act = (id: string) => s.handle(JSON.stringify({ id: 1, do: "act", act: { do: "wt-drop", id, app: "lark" } })) as Promise<any>, waits = () => (s.state() as any).waiting as any[];
+  desk.set("heartbeat", Date.now()); desk.set("lastPoll", Date.now());
+  expect(waits()).toEqual([]);
+  const said = (chat: string, name: string, text: string, at: number) => hear(desk, [{ chat, scope: "person", name, mine: false, who: "", peer: "ou_" + name, text, type: "text", at }]);
+  msg(TWO); await look();
+  said(CHAT.chat, "lin", TWO, NOW - 1000);
+  said("oc_gu", "gu", "几点开会？", NOW - 60_000);
+  expect(waits()).toMatchObject([{ id: "oc_gu", app: "lark", name: "gu", text: "几点开会？", from: new Date(NOW - 60_000).toISOString() }]);
+  expect(await act("oc_gu")).toEqual({ id: 1, ok: {} });
+  expect(waits()).toMatchObject([{ id: "oc_gu", idle: "dropped" }]);
+  expect(await act("oc_gu")).toMatchObject({ error: "gone" });
+  said("oc_gu", "gu", "人呢", NOW);
+  expect(waits()[0]!.idle).toBeUndefined();
 });

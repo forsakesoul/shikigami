@@ -10,10 +10,13 @@ type Daily struct {
 	Day, Today, First string
 	// Days are those that have something, and how many matters.
 	Days map[string]int
-	// People is with how many it was, Sent how many messages an AI sent, and
-	// Hours how many in each hour of the clock.
-	People, Sent int
-	Hours        []int
+	// Kind is what it is only about, as in DailyAsk. Split is how the user wants
+	// the matters put together: project, person or group.
+	Kind, Split string
+	// Sent is how many messages an AI sent, and Hours how many in each hour of
+	// the clock.
+	Sent  int
+	Hours []int
 	// Year is the one whose review can be opened from here, 0 for none.
 	Year int
 	// Ready: it was put into matters. Partial: the day was not over then.
@@ -29,6 +32,11 @@ type Daily struct {
 	// for two weeks.
 	Steps []Alone
 }
+
+// DailyAsk is which report: of a day, empty for the last one. With Kind
+// (project, person or group) and Key it is only about that one. By keeps a new
+// way to put the matters together.
+type DailyAsk struct{ Day, Kind, Key, By string }
 
 // Alone is one of them. Name is empty for a session without a title, and
 // Session on a phone.
@@ -54,8 +62,11 @@ type Handled struct {
 	// Sent is how many messages an AI sent in that chat that day.
 	Sent                 int
 	Session, SessionName string
-	Life                 bool
-	Again                bool // it began on another day
+	// Project, Person and Room are what it belongs to, empty for none. The last
+	// two are keys.
+	Project, Person, Room string
+	Life                  bool
+	Again                 bool // it began on another day
 	Fate
 }
 
@@ -85,6 +96,7 @@ type Decided struct {
 // Waits is empty while it is being worked on.
 type Unfinished struct {
 	Text, Waits, Session, Name string
+	Project, Person, Room      string // as in Handled
 	Since                      time.Time
 	State                      string // done once it is over
 	Fate

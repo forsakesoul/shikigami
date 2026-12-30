@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 	"time"
@@ -34,11 +33,6 @@ func TestBoardShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 }

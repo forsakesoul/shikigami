@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 
@@ -58,11 +57,6 @@ func TestWeChatNewsShots(t *testing.T) {
 		b.alter(func(s *desk.Snapshot) { s.WeChatNews = true })
 		b.settle()
 		b.has(b.m.T.WxNews.Title)
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 }

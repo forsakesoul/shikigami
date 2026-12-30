@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"slices"
 	"strings"
@@ -54,6 +53,25 @@ func TestConfirmGuess(t *testing.T) {
 	b.click("没错 职位")
 	if p := b.known("p4").Side("p4").Of("title"); !p.Sure || p.Text != "前端工程师" {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// What somebody takes care of is changed where it stands, and taken back.
+func TestChangeDuty(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
+	b.click("林知夏")
+	is := func() desk.Duty { return b.known("p1").Sides[0].Duties[0] }
+	was := is().Text
+	b.click("负责 " + was)
+	b.click(b.m.T.Net.Clear + " " + was)
+	if n := len(b.known("p1").Sides[0].Duties); n != 0 {
+		t.Fatal(n)
+	}
+	b.click(b.m.T.Undo)
+	if x := is(); x.Text != was || !x.Sure {
+		t.Fatalf("%+v", x)
 	}
 }
 
@@ -124,7 +142,7 @@ func TestReading(t *testing.T) {
 	b.click(w.ReadAll)
 	b.has("Claude Code")
 	set(desk.Learning{On: true}, desk.NoFault)
-	b.has(w.Apps["lark"]+" · "+w.SoonRead, w.Halt, w.ReadWhat)
+	b.has(w.SoonRead, w.Halt, w.ReadWhat)
 	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
 	b.has("已认识", w.Halt)
 	set(desk.Learning{On: true, Last: now}, desk.NoFault)
@@ -386,6 +404,33 @@ func TestLeftFriend(t *testing.T) {
 	}
 }
 
+// Those of a WeChat group that was handed over: tied to each other by its name,
+// and somebody known only from there can be left out, and taken back.
+func TestPeopleOfAGroup(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	w := b.m.T.Net
+	if b.tt.HasExactText("周末徒步") {
+		t.Error("the group shows before anybody is chosen")
+	}
+	b.click(b.m.owner("wechat:p6").Name)
+	b.has("周末徒步")
+	if b.tt.HasExactText(w.Drop) {
+		t.Error("somebody the user noted things about can be left out")
+	}
+	name := b.m.owner("wechat:o8").Name
+	b.click(name)
+	b.has("周末徒步", w.By["group"], w.Drop)
+	b.click(w.Drop)
+	b.has(w.Dropped)
+	if b.m.owner("wechat:o8").ID != "" {
+		t.Error("still there")
+	}
+	b.click(b.m.T.Undo)
+	if b.m.owner("wechat:o8").ID == "" {
+		t.Error("not taken back")
+	}
+}
+
 // SHOTS=dir draws the page, to look at.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
@@ -401,7 +446,7 @@ func TestShots(t *testing.T) {
 	}
 	for _, x := range []shot{
 		{"graph", "zh-Hans", 0, 1320, 860, "", 0, false}, {"graph-dark", "zh-Hans", 0, 1320, 860, "", 0, true},
-		{"card", "zh-Hans", 0, 1320, 860, "p1", 0, false}, {"card-dark", "zh-Hans", 0, 1320, 860, "p1", 0, true},
+		{"card", "zh-Hans", 0, 1320, 860, "p1", 0, false}, {"room", "zh-Hans", 0, 1320, 860, "wechat:o8", 0, false}, {"room-dark", "zh-Hans", 0, 1320, 860, "wechat:o8", 0, true}, {"card-dark", "zh-Hans", 0, 1320, 860, "p1", 0, true},
 		{"crowd", "zh-Hans", 0, 1320, 860, "", 30, false}, {"crowd-card", "zh-Hans", 0, 1320, 860, "m4", 30, false},
 		{"crowd-dark", "zh-Hans", 0, 1320, 860, "", 30, true},
 		{"min", "zh-Hans", 0, 860, 560, "", 0, false}, {"min-card", "zh-Hans", 0, 860, 560, "p2", 0, false}, {"min-crowd", "zh-Hans", 0, 860, 560, "", 30, false},
@@ -490,12 +535,7 @@ func TestShots(t *testing.T) {
 			}
 		}
 		b.tt.Advance(time.Second)
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 }
 

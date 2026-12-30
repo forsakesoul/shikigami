@@ -20,6 +20,7 @@ It works with any chat app, with several, and with none: what your agent session
 | --- | --- |
 | Matters, and what came of them | The [daily report](oncall.md). Without daily reports there are no matters, and the page says so. |
 | People | The People page. Work and private life stay apart, as they do there. |
+| Dates | The Dates page. One belongs to a matter when it was agreed in the same chat and is about the same thing. |
 | Sessions | The Claude Code and Codex sessions that worked on it |
 | Notes | Your memory-use notes, if you have them. A note belongs to a matter when a session of it named the file and the note is about the same thing. |
 
@@ -32,8 +33,6 @@ Every link says why it is there. When Shikigami is not sure, it makes no link.
 - **Forget** a matter, and it is gone with its links and its search entries. It is not built again. The daily report, the session and the note it came from stay where they are.
 
 ```sh
-shikigami recall rename <id> <new name>
-shikigami recall unlink <id> <person|session|chat|note> <ref>
 shikigami recall forget <id>
 ```
 

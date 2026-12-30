@@ -68,7 +68,6 @@ func (m *Model) todo() {
 				})
 			})
 		})
-		ui.Text(t.Elsewhere(m.T.Home, m.T.ForYou)).Style(small, s.Padding(0, 4))
 	})
 }
 

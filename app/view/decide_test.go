@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 	"time"
@@ -24,7 +23,9 @@ func asked() []desk.Dilemma {
 // What others ask stands by person. One click or a sentence answers, and what
 // was answered is gone.
 func TestDecideFor(t *testing.T) {
-	b := open(t, demo.Normal, pageHome)
+	b := open(t, demo.Normal, pageChats)
+	b.m.chatTab.Set(0)
+	b.settle()
 	w := b.m.T.Decide
 	if b.tt.HasText(w.Sub) {
 		t.Fatal("shown without a question")
@@ -59,16 +60,12 @@ func TestDecideForShots(t *testing.T) {
 		t.Skip()
 	}
 	for _, dark := range []bool{false, true} {
-		b := open(t, demo.Normal, pageHome)
+		b := open(t, demo.Normal, pageChats)
+		b.m.chatTab.Set(0)
 		b.tt = ui.NewTester(b.m.Main, 1080, 900)
 		b.tt.SetDark(dark)
 		b.d.Ask(asked()...)
 		b.settle()
-		f, err := os.Create(dir + map[bool]string{false: "/decide.png", true: "/decide-dark.png"}[dark])
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+map[bool]string{false: "/decide.png", true: "/decide-dark.png"}[dark], b.tt.Image())
 	}
 }

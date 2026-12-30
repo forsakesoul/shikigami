@@ -4,11 +4,23 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  "next": {
-    en: "oncall ask needs --checked (where you looked) and --advise. Find out facts yourself; decide what can be taken back, then tell the user",
-    zh: "oncall ask 要写 --checked（查过哪里）和 --advise（建议）。能查到的自己查，能撤回的自己定，做完告诉用户",
-    ja: "oncall ask には --checked（調べた場所）と --advise（提案）が必要です。事実は自分で調べ、取り消せることは自分で決めて後で伝えます",
-    es: "oncall ask exige --checked (dónde miraste) y --advise. Averigua tú los hechos; decide lo que se puede deshacer y luego cuéntalo",
+  "0.86.0": {
+    en: "The AI mark decides how you write: marked, others can tell you from the user; unmarked, write as the user. Claim nothing you do not know to be true",
+    zh: "AI 标记决定话怎么说：带标记，要让对方分得清你和用户；不带标记，就用用户本人的口气。不确定做过、看过、答应过的事，别说有",
+    ja: "AI の印で書き方が決まります。印ありは、あなたとユーザーを区別できるように。印なしは、ユーザー本人として書きます。確かでないことを、したと書かないこと",
+    es: "La marca de IA decide cómo escribes: con marca, que te distingan del usuario; sin ella, escribe como el usuario. No afirmes nada que no sepas cierto",
+  },
+  "0.85.2": {
+    en: "A chat the user switched off is shut to every AI: tell them, do not go around it. In a WeChat group answer one person about one thing at a time",
+    zh: "用户关掉的聊天，AI 都不能进：命令这样提示时告诉用户，别换办法绕过去。微信群里一条只回一个人的一件事",
+    ja: "ユーザーがオフにしたチャットには、どの AI も入れません。そう表示されたらユーザーに伝え、回避しないこと。WeChat グループでは 1 通で 1 人の 1 件に答えます",
+    es: "Un chat que el usuario apagó está cerrado para toda IA: avísale, no lo rodees. En un grupo de WeChat, responde a una persona sobre un asunto cada vez",
+  },
+  "0.85.1": {
+    en: "Problems with shikigami, also those you got round: shikigami report '…'. oncall ask needs --checked and --advise; decide yourself what can be taken back",
+    zh: "式神出错、要绕路，都用 shikigami report '…' 记一下。oncall ask 要写 --checked（查过哪里）和 --advise（建议）；能撤回的自己定，做完告诉用户",
+    ja: "式神の不具合や回り道は shikigami report '…' で記録。oncall ask には --checked（調べた場所）と --advise（提案）が必要。取り消せることは自分で決めて後で伝えます",
+    es: "¿Falla shikigami o te obliga a un rodeo? shikigami report '…'. oncall ask exige --checked y --advise; decide tú lo que se puede deshacer",
   },
   "0.85.0": {
     en: "An anonymous count, once a day, starts after the user saw what it says: shikigami stats show, stats off. Never agree for them",

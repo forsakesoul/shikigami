@@ -156,6 +156,7 @@ func (m *Model) things() {
 	})
 	column(t.Title, nil)
 	sheet(func() {
+		m.noReport()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.SearchField(m.memoAsk).Placeholder(t.Ask).OnSubmit(ask).Label(t.Title).Style(s.Height(34))
 			ui.Show(func() bool { return m.memo.Get().Found == "" }, func() {
@@ -169,6 +170,29 @@ func (m *Model) things() {
 			}
 			m.allThings()
 		})
+	})
+}
+
+// noReport says why nothing new comes in here, and has the way to change it.
+func (m *Model) noReport() {
+	t := m.T.Memory
+	ui.DynamicOn(func() string {
+		x := m.snap.Get()
+		_, lacks := x.AI.Lacking()
+		switch {
+		case x.Paused:
+			return "paused"
+		case x.AI != nil && (x.AI.On == "" || lacks):
+			return "ai"
+		}
+		return ""
+	}, func(why string) {
+		switch why {
+		case "paused":
+			notice(t.OffPaused, func() { button(m.T.ResumeAll, nil, plain, m.Toggle).Disabled(m.locked) })
+		case "ai":
+			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.Go(pageSettings) }) })
+		}
 	})
 }
 
@@ -300,6 +324,8 @@ func (m *Model) openHit(h desk.Hit) {
 		m.Do(desk.Action{Do: desk.Open, ID: h.Ref, Name: h.Title})
 	case "note":
 		m.copy(h.Ref)
+	case "date":
+		m.Go(pageDates)
 	}
 }
 
@@ -371,7 +397,7 @@ func (m *Model) thing(id string) {
 					})
 				})
 			})
-			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"session", t.Sessions}, {"note", t.Notes}} {
+			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}} {
 				list := func() (out []desk.Tie) {
 					for _, l := range now().Links {
 						if l.Kind == part.kind {
@@ -404,6 +430,8 @@ func (m *Model) tie(matter string, l desk.Tie) {
 			glyph(icons.SquareTerminal, toneQuiet, 30)
 		case "note":
 			glyph(icons.BookOpen, toneQuiet, 30)
+		case "date":
+			glyph(icons.CalendarDays, toneQuiet, 30)
 		default:
 			glyph(icons.MessagesSquare, toneQuiet, 30)
 		}
@@ -415,7 +443,7 @@ func (m *Model) tie(matter string, l desk.Tie) {
 			}
 			ui.Text(about).Style(small, oneLine)
 		})
-		if l.ID != "" && (l.Kind == "person" || l.Kind == "session") {
+		if l.ID != "" && (l.Kind == "person" || l.Kind == "session" || l.Kind == "date") {
 			label := m.T.Open
 			button(label, nil, plain, func() { m.openHit(desk.Hit{Kind: l.Kind, Ref: l.ID, Title: name}) }).Label(label + " " + name)
 		}

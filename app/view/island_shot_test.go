@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,14 +25,7 @@ func TestIslandShots(t *testing.T) {
 			shot := func(name string) {
 				b.tt.SetScale(2)
 				b.tt.Advance(time.Second)
-				f, err := os.Create(filepath.Join(dir, "island-"+lang+"-"+kind+"-"+name+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer f.Close()
-				if err := png.Encode(f, b.tt.Image()); err != nil {
-					t.Fatal(err)
-				}
+				shoot(t, filepath.Join(dir, "island-"+lang+"-"+kind+"-"+name+".png"), b.tt.Image())
 			}
 			shot("peek")
 			b.tt.MoveTo(ui.Point{X: IslandWidth / 2, Y: 10})

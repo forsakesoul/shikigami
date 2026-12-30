@@ -636,6 +636,14 @@ func (c *Client) Find(ctx context.Context, app desk.App, scope desk.Scope, query
 	return p, err
 }
 
+func (c *Client) Folk(ctx context.Context, app desk.App, query string) (f desk.Folk, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "folk", "app": app, "query": query})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &f)
+	}
+	return f, err
+}
+
 func (c *Client) Sessions(ctx context.Context, query string, all bool) (h desk.History, err error) {
 	got, err := c.call(ctx, map[string]any{"do": "sessions", "query": query, "all": all})
 	if err == nil {
@@ -649,8 +657,8 @@ func (c *Client) Sessions(ctx context.Context, query string, all bool) (h desk.H
 	return h, err
 }
 
-func (c *Client) Daily(ctx context.Context, day string) (d desk.Daily, err error) {
-	got, err := c.call(ctx, map[string]any{"do": "daily", "day": day})
+func (c *Client) Daily(ctx context.Context, ask desk.DailyAsk) (d desk.Daily, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "daily", "day": ask.Day, "kind": ask.Kind, "key": ask.Key, "by": ask.By})
 	if err == nil {
 		err = json.Unmarshal(got.OK, &d)
 	}

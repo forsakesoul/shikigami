@@ -4,6 +4,23 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "The daily report by project, person or group": { zh: "日报按项目、人或群看", ja: "プロジェクト、人、グループごとの日報", es: "El informe diario por proyecto, persona o grupo", ko: "프로젝트, 사람, 그룹별 일일 보고" },
+  "Learn from all of WeChat once": { zh: "从全部微信聊天里学一次", ja: "WeChat 全体から一度に学ぶ", es: "Aprender una vez de todo WeChat", ko: "WeChat 전체에서 한 번에 배우기" },
+  "People you only hear about, and agreed dates": { zh: "听说过的人，和约好的日期", ja: "話に聞く人と、決めた日程", es: "Personas de las que oyes hablar y fechas acordadas", ko: "전해 들은 사람과 약속한 날짜" },
+  "Sessions: the right tab, and no waiting at a question": { zh: "会话：直接到那个标签，不再停在确认页", ja: "セッション：該当するタブへ直接、確認待ちで止まらない", es: "Sesiones: a su pestaña y sin quedarse en una pregunta", ko: "세션: 해당 탭으로 바로 이동, 확인 질문에서 멈추지 않음" },
+  "With the AI mark or without": { zh: "带不带 AI 标记", ja: "AI の印あり、印なし", es: "Con marca de IA o sin ella", ko: "AI 표시를 붙일 때와 뺄 때" },
+  "Fewer switches": { zh: "少几个开关", ja: "スイッチを減らしました", es: "Menos interruptores", ko: "줄어든 스위치" },
+  "Who waits for you, in one list": { zh: "谁在等你回，一栏看完", ja: "返信待ちを 1 つの一覧に", es: "Quién espera tu respuesta, en una lista", ko: "답장을 기다리는 사람을 한 목록에서" },
+  "Off means off": { zh: "关掉就是关掉", ja: "オフは本当にオフ", es: "Apagado es apagado", ko: "끄면 정말 꺼집니다" },
+  "WeChat groups": { zh: "微信群", ja: "WeChat グループ", es: "Grupos de WeChat", ko: "WeChat 그룹" },
+  "Smaller changes": { zh: "其他变化", ja: "そのほか", es: "Además", ko: "그 밖의 변경" },
+  "To-dos from your mail": { zh: "邮件变待办", ja: "メールからやることへ", es: "Pendientes desde el correo", ko: "메일에서 할 일로" },
+  "A front desk for your group (beta)": { zh: "群前台（试用）", ja: "グループの受付（ベータ）", es: "Una recepción para tu grupo (beta)", ko: "그룹 안내 데스크 (시험판)" },
+  "Fewer questions for you": { zh: "少来问你", ja: "あなたへの質問を減らす", es: "Menos preguntas para ti", ko: "나에게 덜 묻기" },
+  "Look it up again: the Memory page": { zh: "「记忆」页，问一句就能找到", ja: "「記憶」ページで探す", es: "La página Memoria", ko: "기억 페이지에서 다시 찾기" },
+  "People, leave and calendars": { zh: "人脉、休假和日历", ja: "人脈、休暇、カレンダー", es: "Personas, ausencias y calendarios", ko: "사람, 휴가, 캘린더" },
+  "Lark, connected in the app": { zh: "飞书在 App 里就能连", ja: "Lark をアプリで接続", es: "Lark, desde la app", ko: "앱에서 Lark 연결" },
+  "Also in this version": { zh: "其他变化", ja: "そのほか", es: "Además", ko: "그 밖의 변경" },
   "If you use WeChat, read this first": { zh: "用微信的请先看这条", ja: "WeChat をお使いの方へ", es: "Si usas WeChat, lee esto primero", ko: "WeChat을 쓴다면 먼저 읽어 주세요" },
   "Your leave, set in the app": { zh: "在 App 里设休假", ja: "アプリで休暇を設定", es: "Tus ausencias, en la app", ko: "앱에서 휴가 설정" },
   "Slack, Telegram and WhatsApp, connected in the app": { zh: "在 App 里连接 Slack、Telegram 和 WhatsApp", ja: "Slack、Telegram、WhatsApp をアプリで接続", es: "Slack, Telegram y WhatsApp, desde la app", ko: "앱에서 Slack, Telegram, WhatsApp 연결" },
@@ -15,6 +32,57 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "The daily report by project, person or group": {
+    ko: "맨 위에 숫자 세 개가 있습니다. 대신 답한 수, 끝난 수, 나를 기다리는 수입니다. 나를 기다리는 일이 먼저 나오고, 나머지는 프로젝트, 사람, 그룹 중 고른 기준으로 나뉩니다. 고른 기준은 기억합니다. 한 줄마다 끝난 일과 남은 일의 수가 있고, 누르면 내용이 펼쳐집니다. 프로젝트, 사람, 그룹마다 자기 보고가 있어 이전 날짜도 볼 수 있습니다. 사람 카드와 대화의 '…' 메뉴에서도 열 수 있습니다. 오늘 내용이 정리되면 오늘 보고가 열립니다. 전에는 어제 보고였습니다. 휴대폰에서도 볼 수 있지만 Mac의 세션은 열 수 없습니다. Mac에 연결되지 않으면 저장된 하루 전체 보고만 보입니다.",
+  },
+  "Learn from all of WeChat once": {
+    ko: "전에는 배울 사람을 한 명씩 골라야 했습니다. 이제 People의 Learning에서 WeChat 줄의 Learn from all을 누르면 됩니다. 무엇을 읽고 누구에게 넘기는지 알려 주고, 동의해야 시작합니다. 먼저 이 Mac에서 최대 180일 전까지 누구와 많이 이야기했는지 셉니다. 이때 AI는 쓰지 않습니다. 그룹에서는 말이 많은 사람이 아니라 나와 주고받은 사람을 봅니다. 그다음 상위 40명의 최근 대화를 내가 고른 AI에 넘깁니다. 하루 질문은 20번까지라 며칠 걸립니다. 가족은 관계만 적습니다. 세션이 대신 보낸 메시지는 내 말로 세지 않습니다. 이를 가려내려고 이 Mac의 Claude Code와 Codex 기록을 한 번 읽으며, 기록이 많으면 시간이 걸립니다. 저희 쪽에서는 34GB에 15분이었습니다. 멈춰도 배운 내용은 남고, Forget을 누르면 지워집니다. 직접 쓴 내용은 지우지 않습니다. 실제 WeChat에서 첫 10명을 시험했고, AI가 다시 확인하니 21건 중 20건은 대화에 근거가 있었습니다. 40명 전체 실행은 만든 데이터로만 시험했습니다.",
+  },
+  "People you only hear about, and agreed dates": {
+    ko: "직접 이야기한 적은 없지만 다른 사람이 두 번 이상 말을 전한 사람도 기록합니다. 누가 말했는지, 누구에게 물어야 하는지 함께 적고, People 목록의 마지막에 둡니다. 약속한 날까지 소식이 없으면 물어보라고 할 일에 올립니다. People의 Learning에서 끌 수 있습니다. Lark에서는 학습과 함께, 다른 채팅 앱과 메일에서는 Dates와 함께 날짜가 있는 메시지만 읽습니다. Memory 페이지에서는 같은 대화에서 정한 날짜가 해당 일에 연결되고, 일일 보고가 없으면 이유가 나옵니다. 둘 다 만든 데이터로만 시험했습니다. 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Sessions: the right tab, and no waiting at a question": {
+    ko: "세션을 열면 터미널, iTerm, Ghostty(1.4 이상)의 해당 탭으로 바로 갑니다. 전에는 Rex에서만 됐습니다. Rex가 없으면 닫힌 세션은 원래 있던 앱에서 다시 열립니다. macOS가 앱마다 한 번씩 Shikigami의 제어를 허용할지 묻습니다. 대화용 세션이 폴더를 신뢰할지 묻는 Claude Code의 질문에서 계속 멈춰 있을 수 있었습니다. 이제 앱에서 미리 한 번 확인하면 됩니다. 그래도 멈추면 알림이 오고, 누르면 그 탭이 열립니다. Shikigami가 대신 답하지는 않습니다. 설정의 Permissions에서 Shikigami가 쓰는 macOS 권한의 상태를 보고 바꿀 수 있습니다.",
+  },
+  "With the AI mark or without": {
+    ko: "AI 표시가 이제 메시지 앞의 글자뿐 아니라 말하는 방식도 정합니다. 표시를 붙이면 상대가 나와 AI를 구분할 수 있습니다. 붙이지 않으면 내 말투로, 내가 쓰는 것처럼 씁니다. 설정에서 고르고, 사람이나 그룹별로도 정할 수 있습니다. 이미 정한 것은 그대로입니다. 돈, 권한, 약속은 전처럼 먼저 나에게 묻습니다. 상대가 AI인지 진지하게 물으면 부인하지 않고 답을 나에게 맡깁니다. 표시를 붙이는 경우 Lark의 사진, 파일, 카드와 DingTalk의 사진, 카드는 표시가 있는 문장과 함께일 때만 보냅니다. WeChat 사진처럼 함께 보낼 수 없는 것은 표시 없이 보냅니다. 실제 대화에서 AI가 얼마나 잘 지키는지는 아직 시험하지 않았습니다.",
+  },
+  "Fewer switches": {
+    ko: "그룹 안내 데스크의 별도 일시 정지와 하루 초안 수 선택을 없앴습니다. 멈추려면 전체 일시 정지나 그룹별 스위치를 쓰세요. 초안은 하루 100건까지입니다. 안내 데스크만 일시 정지해 두었다면 업데이트 뒤 그 그룹들은 꺼져 있으니, 쓸 그룹을 다시 켜세요. 플러그인 실행에 동의하면 같은 자리에 끝났는지 실패했는지 나옵니다. 명령 `recall rename`, `recall unlink`, `plugin … --json`은 없어졌고, 앞의 두 가지는 Memory 페이지에서 합니다.",
+  },
+  "Who waits for you, in one list": {
+    ko: "Chats 페이지의 첫 번째 탭이 새로운 Waiting입니다. Mac과 휴대폰 모두에서 볼 수 있습니다. 상대가 마지막으로 말한 개인 대화와, 그룹에서 나를 언급하거나 나에게 답한 메시지를 모든 채팅 앱에서 모아 보여 줍니다. 상사나 고객으로 표시한 사람이 먼저, 그다음은 오래 기다린 순서입니다. 어느 앱에서든 답하면 목록에서 사라집니다. Draft a reply를 누르면 AI가 그 대화를 읽고 답장을 씁니다. 고친 뒤 Send를 누르면 10초 뒤 원래 앱에서 나갑니다. 그 전에는 취소할 수 있고, 앱을 닫으면 보내지 않습니다. 내가 정해야 하는 일은 지어내지 않고 무엇이 부족한지 알려 줍니다. 상대가 다시 썼거나 세션이 답하는 중이면 보내지 않고 글은 남겨 둡니다. 목록에는 AI를 쓰지 않으며, 맡기지 않은 대화는 Draft a reply를 눌렀을 때만 AI가 읽습니다. 메시지 내용은 이 컴퓨터에 7일만 보관합니다. 목록과 초안 3건은 실제 대화로 시험했지만, 보내기는 만든 데이터로만 시험했습니다. 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Off means off": {
+    ko: "대화를 끄면 다시 켤 때까지 당번도 세션도, 어떤 AI도 들어갈 수 없습니다. 여섯 가지 채팅 앱 모두 같습니다. 들어가려는 세션에는 사용자가 껐다고 알려 줍니다. 아직 AI가 손대지 않은 대화는 '…' 메뉴의 Keep AI out으로 막습니다. 대화 하나만 일시 정지하던 기능은 이것으로 바뀌었습니다. 전에 직접 끈 대화는 그대로 꺼져 있습니다.",
+  },
+  "WeChat groups": {
+    ko: "WeChat 그룹마다 한 시간에 보낼 수 있는 메시지 수를 정할 수 있습니다. 기본은 10건이고 1~60건까지이며, 내 터미널에서 `shikigami wechat oncall limit <그룹> <건수>`를 실행합니다. 나가지 않은 메시지는 세지 않고, 나갔는지 확실하지 않은 것은 셉니다. 세션은 한 번에 한 사람의 한 가지 일에만 답하고, 언급과 질문을 먼저 봅니다. 맡긴 그룹에서 이야기한 사람은 People 페이지에 자동으로 나타납니다. 그룹마다 많이 이야기한 순서로 최대 12명입니다. DingTalk, Slack, Telegram, WhatsApp도 같고, 이 컴퓨터에서 세기만 하며 AI는 쓰지 않습니다. 뺀 사람은 다시 나타나지 않습니다. 그룹은 번호가 아니라 이름으로 표시됩니다.",
+  },
+  "Smaller changes": {
+    ko: "사람이나 그룹별로 정한 AI 표시가 이제 WeChat, Slack, Telegram, DingTalk에서 세션이 보내는 모든 메시지에 붙습니다. 전에는 첫 메시지에서 빠질 수 있었습니다. 허락한 답장이 잘못 거부되던 문제를 고쳤습니다(`oncall say … --agreed`, #437). 대화 줄에 어느 세션이 맡고 있는지 나오고, 누르면 그 세션으로 갑니다. Mac의 Orca에서 실행 중이면 해당 탭이 열립니다. 연락한 적 없는 동료도 People 페이지와 맡길 대화를 고를 때 찾을 수 있습니다. Discord나 Weibo 계정을 연결한 동료는 더 이상 팬으로 세지 않습니다. 메시지에 휴가 중인 사람이 나오면 깨어난 세션에 알려 줍니다. Tools와 Mail에서 여는 세션은 설정에서 고른 Claude Code나 Codex를 씁니다(#442). `shikigami wechat watch <id>`는 내가 보내지 않은 메시지에도 쓸 수 있습니다(#428). Windows에서 당번을 지우거나 다시 설치할 때 가끔 실패하던 문제를 고쳤습니다.",
+  },
+  "To-dos from your mail": {
+    ko: "새 To-dos 페이지에 메일에서 내가 해야 할 일이 모입니다. 켜기 전에는 동작하지 않습니다. 30분마다 최근 일주일의 새 메일을 보고 답장이나 처리가 필요한 것을 하루 최대 10건까지 적어 둡니다. 단체 메일과 이미 답한 메일은 빼고, 답장하면 그것만 기다리던 항목은 완료됩니다. 연락한 적 없는 사람이 돈, 클릭, 정보를 요구하면 주의 표시와 함께 목록에만 보여 주며 링크는 누를 수 없습니다. Tools 페이지에서 [reminders-use](https://github.com/leeguooooo/reminders-use)를 설치하면 Apple 미리 알림의 전용 목록에도 들어가고, iCloud를 쓰면 휴대폰에서 완료해도 반영됩니다. 제목과 보낸 사람은 이 컴퓨터에만 저장되고, 메일을 읽는 AI는 도구를 쓸 수 없습니다. mail-use가 필요합니다. 실제 메일함에서 매일 쓰는 것과 iCloud 동기화 속도는 아직 시험하지 못했습니다.",
+  },
+  "A front desk for your group (beta)": {
+    ko: "내 Telegram 봇을 그룹에 넣으면, 누군가 봇을 언급하거나 봇에게 답할 때 AI가 답장을 씁니다. Settings > Chat apps에서 연결합니다. 내가 준 파일(최대 5개)과 공개 GitHub 저장소를 바탕으로 답합니다. 처음에는 모든 답장을 먼저 확인하며, 자주 묻는 질문만 또는 전부 자동으로 보내게 할 수 있고, 보낸 것은 48시간 안에 취소할 수 있습니다. 환불, 결제, 활성화 코드, 계정, 차단에 관한 질문은 항상 나를 기다립니다. 그룹에서 나온 문제는 GitHub 이슈로 정리합니다. 먼저 중복을 찾고 이름, 링크, 원문은 뺍니다. 고칠 세션을 고를 수 있고, 새 버전이 나오면 알려 준 사람에게 답합니다. 봇은 자기에게 온 메시지만 저장하고, AI는 도구를 쓸 수 없으며 누가 물었는지 보지 못합니다. 실제 그룹에서는 아직 시험하지 못했으니 결과를 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Fewer questions for you": {
+    ko: "세션은 묻기 전에 스스로 찾아보고, 어디를 봤는지와 제안을 함께 적습니다. 찾아보면 알 수 있거나 나중에 되돌릴 수 있는 작은 결정은 한 번 세션에 돌려보냅니다. 운영 환경, 삭제, 돈, 권한, 내 개인 일정은 대신 정하지 않습니다. 내 이름으로 다른 사람에게 부탁하기 전에도 무엇을 찾아봤는지 밝혀야 하며, 모든 채팅 앱에서 같습니다. 대화를 맡은 세션이 닫혀 있는데 상대가 기다리면 자동으로 다시 열리거나 같은 프로젝트의 다른 세션이 이어받습니다. 둘 다 안 될 때만 누가 무엇을 기다리는지와 함께 한 번 묻습니다. 메시지와 알림에는 이름만 나오고 내부 번호는 나오지 않습니다. 시키가미가 오류를 내거나 돌아가게 만들면 세션이 바로 적어 둡니다. 이미 알려졌거나 고쳐졌는지 확인하고 이름, 대화 내용, 키는 뺍니다. 처음에는 내가 보고 보내며 한꺼번에 보낼 수도 있습니다. 설정에서 문제없는 것만 하루 3건까지 자동으로 보내거나 이 컴퓨터에만 남길 수 있습니다. 실제로 보내는 것은 아직 시험하지 못했습니다.",
+  },
+  "Look it up again: the Memory page": {
+    ko: "새 Memory 페이지에서 무엇을 누구와 어느 세션에서 정했는지 평소 말하듯 물어볼 수 있습니다. 터미널에서는 `shikigami recall`입니다. 각 일에는 날짜별 경과와 관련된 사람, 대화, 세션, 메모가 이유와 함께 나옵니다. 사람 카드에서도 그 사람과 관련된 일을 볼 수 있습니다. 이름을 바꾸거나 연결을 끊거나 잊게 할 수 있고, 바꾼 내용은 그대로 유지됩니다. 검색에는 AI를 쓰지 않으며, 한 문장으로 답하기를 눌렀을 때만 찾은 내용으로 답합니다. 지금은 일일 보고에서 가져오므로 일일 보고를 켜야 합니다. 모두 이 컴퓨터에만 저장됩니다. 실제 보고로는 아직 시험하지 못했습니다.",
+  },
+  "People, leave and calendars": {
+    ko: "휴가 중임을 상대가 알 수 있습니다. Dates 페이지와 첫 화면에서 메시지 앞에 붙는 휴가 표시를 켜고 끄고, 지금 보내면 어떻게 시작하는지 볼 수 있으며, 아직 시작하지 않은 휴가를 오늘부터 시작할 수 있습니다. 동료의 휴가를 적거나 내 휴가 중 결정할 사람을 고를 때, 대화한 적 없는 동료도 Lark, DingTalk, Slack 주소록에서 찾습니다. 세션에 누가 지금 시간이 있는지, 모두 언제 시간이 되는지 물어볼 수 있습니다. 상대가 Lark에서 이미 공유한 캘린더를 봅니다(DingTalk와 Slack은 시험판). Dates 페이지에는 나와 동료 최대 5명의 오늘 일정이 나란히 나옵니다. 누가 자리에 있는지 물으면 당번이 먼저 확인하고, 회사 밖 사람에게는 자리에 없다고만 말합니다. 예약한 질문은 상대의 회의가 끝날 때까지 기다리며, 빈 캘린더를 시간이 있다는 뜻으로 보지 않습니다. 휴가 중이거나 퇴사한 사람은 모든 채팅 앱의 초안에서 고려하고, 개인 대화에서는 Lark에만 적힌 동료를 언급하지 않습니다. People 페이지에서 사람을 어떻게 부를지 여러 명을 한꺼번에 정할 수도 있습니다.",
+  },
+  "Lark, connected in the app": {
+    ko: "Lark(Feishu)를 터미널 없이 앱 창에서 연결합니다. 필요한 프로그램도 함께 설치되고, 단계마다 스캔할 코드와 브라우저 버튼이 있으며, 동의하면 자동으로 넘어갑니다. 로그인이 만료되어도 같은 창에서 다시 로그인하고, 맡긴 대화와 설정은 그대로입니다. 새 계정으로 처음부터 끝까지는 아직 시험하지 못했습니다. 중간에 멈추면 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",
+  },
+  "Also in this version": {
+    ko: "앱이 쓰는 CPU가 크게 줄어, 앞에 떠 있을 때 예전의 약 10분의 1입니다. 일일 보고, 날짜, 메일은 작은 모델로 처리해 사용량을 아끼며, 답장은 쓰던 모델 그대로이고 설정에서 되돌릴 수 있습니다. WeChat, DingTalk, Slack, Telegram, WhatsApp의 대화 하나를 통째로 한 세션에 맡길 수 있고(시험판), 그동안 당번은 비켜 줍니다. DingTalk는 버튼과 코드 스캔으로 연결합니다(시험판, 조직의 허용 필요). 세션을 깨웠는데 제때 답이 없으면 더는 전달된 것으로 치지 않고, 두 번 보내지도 않습니다. 폴더를 잠시 읽지 못해도 세션이 목록에서 사라지지 않습니다. 다음 업데이트부터는 끊긴 앱 다운로드를 이어받습니다. 복잡한 작업은 직접 설치한 플러그인에 맡길 수 있고, 매번 내 허락이 필요합니다([설명](https://github.com/leeguooooo/shikigami/blob/main/docs/plugins.md)). Lark 그룹에서 세션이 말을 건 사람은 10분 동안 인용 없이 답해도 됩니다. 나중에 Rex를 설치해도 당번이 스스로 옮겨 갑니다. 예전에 WeChat을 연결했다면 보도된 WeChat 공지를 첫 화면에서 한 번 알려 줍니다. lark-cli-ext의 이름은 lark-use로 바뀌었습니다. 시험판 기능은 꾸며 낸 데이터로만 시험했습니다.",
+  },
   "If you use WeChat, read this first": {
     ko: "보도에 따르면 WeChat은 12월 3일 공지에서 자동 답장과 여러 개 실행을 금지된 프로그램으로 꼽았습니다. 시키가미는 WeChat에서 둘 다 해당해 계정이 제재될 수 있습니다. 중요한 계정에는 쓰지 마세요. 초안만 쓰게 하고 직접 보내면 위험은 줄지만 없어지지는 않습니다. 앱에서도 WeChat을 연결하기 전에 이 내용을 보여 줍니다.",
   },
