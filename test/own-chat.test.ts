@@ -8,7 +8,7 @@ import { choose, notices, tell } from "../src/platforms/lark/notify.ts";
 import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
-import { Desk } from "../src/platforms/lark/oncall.ts";
+import { Desk, stillOn } from "../src/platforms/lark/oncall.ts";
 import type { SideDesk } from "../src/platforms/oncall-apps.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
 import { SlackApi, SlackDesk } from "../src/platforms/oncall-slack.ts";
@@ -344,6 +344,9 @@ test("somebody without a Mac is not sent to the app", () => {
     for (const os of ["linux", "win32"] as const) {
       expect(answerPlace(os)[l]).toContain("shikigami oncall answer");
       expect(answerPlace(os)[l]).not.toMatch(/Mac|App\b/);
+      expect(stillOn(os)[l]("Slack")).toMatch(/shikigami oncall (pause|暂停)/);
     }
+    // On a Mac nobody has to type a command.
+    expect(stillOn("darwin")[l]("Slack")).not.toContain("shikigami oncall");
   }
 });
