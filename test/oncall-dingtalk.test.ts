@@ -278,6 +278,15 @@ test("a group is not covered while the user's own messages cannot be told", asyn
   expect(desk.plan().targets).toEqual({});
 });
 
+test("the directory finds people without looking for a chat with them", async () => {
+  await desk.command("cover Lin");
+  contacts = [...contacts, { userId: "79", openDingTalkId: "openWen001", name: "温以宁" }];
+  calls.length = 0;
+  expect(await desk.whois("温")).toEqual([{ peer: "openWen001", name: "温以宁" }]);
+  expect(calls.some((c) => c.includes("conversation-info"))).toBeFalse();
+  expect(desk.book()).toBe("directory");
+});
+
 test("a name that two people have is not guessed", async () => {
   contacts = [...contacts, { userId: "78", openDingTalkId: "openLin002", name: "Lin" }];
   await expect(desk.command("cover Lin")).rejects.toThrow("exact");

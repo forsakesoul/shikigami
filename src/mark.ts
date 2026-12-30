@@ -139,6 +139,12 @@ export function isMarked(to: Recipient, env: NodeJS.ProcessEnv = process.env): b
 }
 /** The text as it goes out. A mark that the model wrote itself never does. */
 export const outgoing = (text: string, to: Recipient, env: NodeJS.ProcessEnv = process.env): string => (isMarked(to, env) ? mark(text, to.approved, leaveFor(to, env)) : unmark(text));
+/** How a message that goes out now begins, where nothing else is set for the chat or the person: "" without a mark. */
+export function opening(l: Locale, env: NodeJS.ProcessEnv = process.env): string {
+  return isMarked({}, env) ? (markedLeave(env) ? leaveText(l) : MARKS[l][0]).trim() : "";
+}
+/** How many people and chats are set to have no mark, whatever holds for the others. */
+export const without = (env: NodeJS.ProcessEnv = process.env): number => { const m = marksOf(env); return [...Object.values(m.people), ...Object.values(m.chats)].filter((x) => !x).length; };
 const leaveFor = (to: Recipient, env: NodeJS.ProcessEnv): { to?: string } | undefined => { const l = onLeave(marksOf(env)); return l && (to.inside === true ? { to: l.to } : {}); };
 
 type Json = Record<string, unknown>;

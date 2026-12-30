@@ -8,7 +8,7 @@ import { projectNames, projects } from "./know.ts";
 import { agreedInApp, cardFor, inUse } from "./oncall-ask.ts";
 import { keyOf, MOST, type Person, type Scope } from "./oncall-delegate.ts";
 import type { Desk } from "./oncall.ts";
-import { check, ownLeave, type OwnLeave, type Plan, type Rule } from "./own-leave.ts";
+import { beginOwn, check, markOwn, ownLeave, type OwnLeave, type Plan, type Rule } from "./own-leave.ts";
 import { appOf } from "./people.ts";
 
 type Known = readonly { key: string; name: string }[];
@@ -57,6 +57,7 @@ function planOf(desk: Desk, text: string, known: Known): Plan | undefined {
   return { from, to, rules: [...rules.values()], mark: x.mark !== false };
 }
 
+/** `known`: the first one with a key has its name, never the page. */
 export function leaveAct(desk: Desk, verb: string, id: string, text: string, known: Known, l: Locale, clock: () => number = Date.now): Came | { name: string; detail: string; do: () => Promise<Came> } {
   const now = clock();
   if (verb === "leave-set") {
@@ -65,6 +66,8 @@ export function leaveAct(desk: Desk, verb: string, id: string, text: string, kno
     try { check(p, now); } catch { return "failed"; }
     return { name: "", detail: cardFor(desk, p, now, l), do: async () => { if (p.to < dayKey(clock())) return "gone"; agreedInApp(desk, p, clock()); return undefined; } };
   }
+  if (verb === "lv-mark") return (text === "on" || text === "off") && markOwn(desk, text === "on", now) ? undefined : "gone";
+  if (verb === "lv-now") return beginOwn(desk, now) ? undefined : "gone";
   const was = leaves(desk.db, now).find((x) => x.who === id);
   if (verb === "lv-off") return was && endLeave(desk, id) ? undefined : "gone";
   if (verb !== "lv-note") return "gone";

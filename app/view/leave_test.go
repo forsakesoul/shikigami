@@ -51,7 +51,7 @@ func TestLeaves(t *testing.T) {
 	if b.m.leaving.Peek() != nil {
 		t.Error("the window is still open")
 	}
-	b.has(w.Soon, w.Marked)
+	b.has(w.Soon, w.MarkFrom(w.Day(dayOf(ahead(1)))), w.StartNow)
 
 	// Changed: it opens with what is set.
 	b.click(w.Edit)
@@ -232,4 +232,82 @@ func TestLeaveShots(t *testing.T) {
 		b.m.Stop()
 		b.tt.Close()
 	}
+}
+
+// The words in front are switched right on the row, and a leave that begins
+// later says so and can begin today.
+func TestLeaveMarkOnTheRow(t *testing.T) {
+	b := open(t, demo.Normal, pageDates)
+	w := b.m.T.Leaves
+	b.d.Leave(&desk.Away{On: true, Days: "x", From: ahead(1), To: ahead(3), Mark: true, Opens: "-", Plain: 2})
+	b.settle()
+	b.has(w.MarkFrom(w.Day(dayOf(ahead(1)))), w.Bare, w.But(2))
+	b.click(w.StartNow)
+	x := b.m.snap.Peek().Away
+	if x.From != ahead(0) || x.To != ahead(3) || !x.Mark {
+		t.Fatalf("started %+v", x)
+	}
+	b.has(w.Opening(x.Opens), w.Started)
+	if b.tt.HasText(w.StartNow) {
+		t.Error("can start again")
+	}
+	b.click(w.Mark)
+	if x = b.m.snap.Peek().Away; x.Mark || x.From != ahead(0) {
+		t.Fatalf("switched off %+v", x)
+	}
+	b.has(w.Bare)
+	b.m.Go(pageHome)
+	b.settle()
+	b.has(w.Mark, w.Bare)
+	b.click(w.Mark)
+	if !b.m.snap.Peek().Away.Mark {
+		t.Error("not on again")
+	}
+	// A service from before this has only the window for it.
+	b.d.Leave(&desk.Away{On: true, Days: "x", From: ahead(0), To: ahead(3), Mark: true})
+	b.settle()
+	if b.has(w.Marked); b.tt.HasText(w.Mark) {
+		t.Error("offers a switch that does nothing")
+	}
+}
+
+// Whoever is only in the directory can be noted, and two of one name are told
+// apart by their department.
+func TestLeaveFromTheDirectory(t *testing.T) {
+	b := open(t, demo.Normal, pageDates)
+	w := b.m.T.Leaves
+	look := func(q string) {
+		b.m.absent.Set(&absent{})
+		b.settle()
+		b.click(w.Person)
+		b.tt.Type(q)
+		b.settleFor(500 * time.Millisecond)
+	}
+	look("温以")
+	b.has("设计部")
+	b.click("温以宁")
+	b.click(w.Quick[1])
+	b.click(w.Save)
+	if !slices.ContainsFunc(b.m.snap.Peek().Absent, func(x desk.Absence) bool { return x.ID == "b1" && x.Name == "温以宁" }) {
+		t.Fatalf("%+v", b.m.snap.Peek().Absent)
+	}
+	look("沈砚")
+	b.has("沈砚 (财务部)")
+	b.m.absent.Set(nil)
+	b.settle()
+	look("没有这个人")
+	b.has("没找到「没有这个人」", b.m.T.Seek.Chatted, "飞书通讯录")
+	if l := b.tt.OwnedWrites(); len(l) > 0 {
+		t.Error(l)
+	}
+}
+
+func TestLeaveDirectoryWithoutLark(t *testing.T) {
+	b := open(t, demo.NoLark, pageDates)
+	b.m.absent.Set(&absent{})
+	b.settle()
+	b.click(b.m.T.Leaves.Person)
+	b.tt.Type("没有这个人")
+	b.settleFor(500 * time.Millisecond)
+	b.has(b.m.T.Seek.NoLark)
 }
