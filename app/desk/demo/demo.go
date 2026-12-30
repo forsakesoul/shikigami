@@ -57,6 +57,8 @@ type Service struct {
 	n         int
 	begun     bool // the first use, in the scene of it
 	live      bool // Slack tells of messages at once
+	scans     int
+	asked     []string
 }
 
 type asked struct {

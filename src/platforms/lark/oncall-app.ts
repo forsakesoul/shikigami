@@ -130,12 +130,26 @@ type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: P
 type Asked = { question: string; name: string; detail?: string; why?: string };
 type Live = { id: string; name: string; project?: string; busy: boolean; keys: string[]; pid?: number };
 
-/** Connecting a chat app with a key that the user pastes. Handed in like the accounts. */
+/** What came of a step, and which one is next: the window sends `next` back once the user did what this one asks. All its words come from here. */
+export interface Step {
+  done: boolean; live?: boolean; text: string;
+  /** "scan" and "wait" are asked again every two seconds, "again" is a button. With any other name the user agrees, or fills in what `ask` lists: that comes back one a line. */
+  next?: string;
+  /** What went wrong. The step stays as it is. */
+  wrong?: string;
+  /** To be scanned. May be another one each time. */
+  qr?: string;
+  ask?: { label: string; secret?: boolean }[];
+  link?: { url: string; label: string };
+}
+/** Connecting a chat app with a key that the user pastes, or step by step. Handed in like the accounts. */
 export interface Joining {
-  /** Where the app is made, where it is deleted, and whether messages arrive at once. */
-  where(): { link: string; page: string; live: boolean; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
+  /** It is led through one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. */
+  steps?: true;
+  /** Where the app is made, where it is deleted, and whether messages arrive at once. about: with steps, what is said of it once it is connected. */
+  where(): { link: string; page: string; live: boolean; about?: string; /** The link of an app that may also do more, here answer in channels, and whether it may. */ wide?: string; channels?: boolean };
   /** text: what is wrong, or what else to know, for the user. */
-  connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | undefined, l: Locale): Promise<{ done: boolean; live?: boolean; text: string }>;
+  connect(key: string, field: "user" | "app" | /** The user's, of an app that may do more. */ "wide" | (string & {}) | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
 }
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
@@ -344,6 +358,13 @@ export class AppSession {
     await this.allowed();
     if (m.step === "where") return to.where();
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
+    // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
+    if (m.step === "connect" && to.steps) {
+      let got: Step;
+      try { got = await to.connect(text(m.key, 2_000), text(m.field, 20), l); } catch { throw new Refused("failed"); }
+      if (got.done) await this.inTurn(async () => { await this.lookAtApps(); this.changed(); });
+      return got;
+    }
     return this.inTurn(async () => {
       let got: object;
       try { got = m.step === "connect" ? await to.connect(text(m.key, 2_000), m.field === "user" || m.field === "app" || m.field === "wide" ? m.field : undefined, l) : await to.disconnect(l); } catch { throw new Refused("failed"); }

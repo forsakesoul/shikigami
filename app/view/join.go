@@ -32,7 +32,12 @@ func (m *Model) connect(app desk.App) {
 				return
 			}
 			c := find(m.snap.Peek().Apps, func(c desk.Connection) bool { return c.App == app })
-			m.joins.Set(&keyed{app: app, place: p, on: c.Connected && c.State != "signin", had: c.Connected})
+			on := c.Connected && c.State != "signin"
+			if p.Steps {
+				m.steps.Set(&stepped{app: app, place: p, on: on, had: c.Connected})
+				return
+			}
+			m.joins.Set(&keyed{app: app, place: p, on: on, had: c.Connected})
 		})
 	}()
 }
