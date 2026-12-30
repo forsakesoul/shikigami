@@ -44,7 +44,7 @@ import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
 import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
-import { endTask, installTask, removeTask, serviceRecord, startTask } from "./oncall-task.ts";
+import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
 import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
@@ -75,11 +75,12 @@ async function ended(desk: Desk): Promise<boolean> {
 }
 /** `install`, `prepare` and `uninstall` on Windows. */
 async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configure"]>[0], t: (typeof setup)[keyof typeof setup]): Promise<void> {
+  const end = async () => { endTask(); if (!(await ended(desk))) { taskOn(true); throw Error(t.stuck); } };
   if (op === "uninstall") {
     if (!serviceRecord(home())) return;
     await desk.standDown();
-    endTask();
-    if (!(await ended(desk)) || !removeTask(home())) throw Error(t.stuck);
+    await end();
+    if (!removeTask(home())) throw Error(t.stuck);
     return;
   }
   if (op === "prepare") {
@@ -90,7 +91,7 @@ async function onWindows(desk: Desk, op: string, drill: Parameters<Desk["configu
   // Not everybody has Git there. Without a project it stands in the user's folder.
   const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8", windowsHide: true });
   const dir = git.status === 0 && git.stdout.trim() === "true" ? projectOf(process.cwd()).dir : homedir();
-  if (serviceRecord(home())) { endTask(); if (!(await ended(desk))) throw Error(t.stuck); }
+  if (serviceRecord(home())) await end();
   if (op !== "prepare") await desk.configure(drill);
   installTask(home(), dir);
   console.log(op === "prepare" ? prepared(desk) : t.installed);
