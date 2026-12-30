@@ -106,6 +106,21 @@ test("a chat that waits for the AI allowance has no answer yet: the other Mac gi
   expect(sent).toEqual(["laptop: laptop answers 1"]);
 });
 
+test("a chat that has used up the messages of the hour is answered by the other Mac, once", async () => {
+  for (let i = 0; i < 10; i++) study.desk.db.run("insert into events values(?,?,?,?)", [START - 55 * MIN, "oc_lin", "sending", ""]);
+  write("lin", "Is the build out?");
+  pass(2 * MIN);
+  await study.rounds();
+  expect(study.desk.rooms()[0]).toMatchObject({ status: "review", why: "limit" });
+  const given = (await study.step("give", "s1", to(laptop))).ok;
+  await laptop.step("take", "s1", { cover: given.cover });
+  await study.step("done", "s1");
+  await rounds();
+  pass(4 * MIN); // when the first would have gone on
+  await rounds();
+  expect(sent).toEqual(["laptop: laptop answers 1"]);
+});
+
 test("an answer on its way out is waited for, and not given again", async () => {
   let land = () => {};
   study.hold = new Promise((done) => { land = done; });

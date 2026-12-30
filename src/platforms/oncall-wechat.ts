@@ -678,8 +678,9 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
     const [chat, value] = rest;
     if (!chat || rest.length > 2 || !WECHAT_CHAT_RE.test(chat) || !chat.endsWith("@chatroom") || !desk.holds(chat))
       throw Error("limit <group@chatroom> [1-60|default]");
-    const { groupLimit, changeLimit } = await import("./lark/wechat-limit.ts");
+    const { groupLimit, changeLimit, limitRisk } = await import("./lark/wechat-limit.ts");
     if (value !== undefined) changeLimit(desk, chat, value, session);
+    if (value !== undefined && groupLimit(desk, chat) > 10) console.error(limitRisk[detectLang()]);
     return console.log(JSON.stringify({ chat, perHour: groupLimit(desk, chat) }));
   }
   if (op === "trusted") return trusted(desk, rest);

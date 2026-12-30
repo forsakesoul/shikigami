@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { Paused } from "./oncall-controls.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
-import { outOfQuota, type Reason } from "./oncall-view.ts";
+import { goesOn, type Reason } from "./oncall-view.ts";
 import type { Desk } from "./oncall.ts";
 import { textHash } from "./sent-log.ts";
 
@@ -18,7 +18,7 @@ const FLYING_MS = 120_000;
 /** For the ID of the other person in a direct chat. */
 const PEER_MS = 30 * 86_400_000;
 const OPEN = ["discovered", "queued", "drafting", "waiting", "changed", "sending", "unread", "handoff"], ROOMS = 60, IDS = 20;
-const open = (r: { status: string; why?: Reason }): boolean => OPEN.includes(r.status) || outOfQuota(r);
+const open = (r: { status: string; why?: Reason }): boolean => OPEN.includes(r.status) || goesOn(r);
 
 type Chat = Pick<Target, "chat" | "name" | "scope" | "in" | "peer">;
 type Room = Chat & { since: number; said: string[] };

@@ -22,9 +22,11 @@ import { knowers, lastTyped } from "../../sessions/near.ts";
 import {
   copy,
   language,
+  clockAt,
+  limitedUntil,
   coverage,
   render,
-  outOfQuota,
+  goesOn,
   reasons,
   routes,
   type Reason,
@@ -57,6 +59,7 @@ import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } 
 import { stalls } from "./holding.ts";
 import { isMarked, unmark } from "./mark.ts";
 import { deniesAi, wayToWrite } from "../../mark.ts";
+import { usedUp } from "./wechat-limit.ts";
 import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
@@ -146,6 +149,8 @@ type State = {
   again?: boolean;
   /** When the user was told that the AI allowance is used up. Until a draft gets through, they are not told of it again that day. */
   short?: number;
+  /** When the user was told that the messages of an hour are used up. They are not told of it again that day. */
+  full?: number;
 };
 /** In front of a draft in a direct chat. A request that a colleague's AI put in their name mostly has no mark. */
 const DECIDES =
@@ -853,7 +858,9 @@ export class Desk {
         if (status !== r.status)
           this.event(r.target.chat, status, r.run || r.previous);
         r.why = why;
-        const said = status === "review" && why === "quota" && now() - (r.short ?? 0) < QUOTA_SAID_MS;
+        const limited = status === "review" && why === "limit" ? usedUp(this, r.target.chat) : undefined;
+        const said = (status === "review" && why === "quota" && now() - (r.short ?? 0) < QUOTA_SAID_MS) || (limited !== undefined && now() - (r.full ?? 0) < QUOTA_SAID_MS);
+        if (limited && !said) r.full = now();
         if (status === "review" && why === "quota") r.short = said ? r.short : now();
         else if (!["queued", "starting", "drafting"].includes(status)) r.short = undefined;
         if (this.trial() || said) { /* the user answers anyway, or knows */ }
@@ -864,6 +871,7 @@ export class Desk {
             id: randomUUID(),
             owner: p.owner,
             ...(draft === undefined ? {} : { draft }),
+            ...(limited ? { limited } : {}),
             ...(r.wants && (why === "open" || why === "look") ? { wants: r.wants } : {}),
           });
         r.status = status;
@@ -892,7 +900,7 @@ export class Desk {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
     }
-    const chat = row.k.slice(6), why = reasons[lang][a.why as Reason], look = a.why === "unread" || a.why === "request" || a.why === "open" || a.why === "look";
+    const chat = row.k.slice(6), why = a.limited ? limitedUntil[lang](a.limited.limit, clockAt(a.limited.until)) : reasons[lang][a.why as Reason], look = a.why === "unread" || a.why === "request" || a.why === "open" || a.why === "look";
     const { desk, id } = this.whose(chat);
     // Another request after one that the user was told of is told as well; a reminder of the same one is not.
     if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request?.at ?? 0)) clear(this, "chat:" + chat);
@@ -1134,8 +1142,8 @@ export class Desk {
         turns: 0,
         own: [],
       } as State);
-    const short = outOfQuota(r);
-    if ((r.status === "review" && !short) || (r.status === "handoff" && r.target.assignment)) return;
+    const held = goesOn(r);
+    if ((r.status === "review" && !held) || (r.status === "handoff" && r.target.assignment)) return;
     // Where reading is slow, the user's five minutes are not spent on reading.
     if (this.api.slow && r.status === "handoff" && r.spoke && now() - r.spoke.at < REST_MS) return;
     // Where reading is slow, wait for the draft first. The chat is then read once, after the draft: whatever was
@@ -1201,13 +1209,13 @@ export class Desk {
     // A WeChat group with a session: what is for the user goes to it at once, of the rest what the draft finds worth an answer.
     const led = this.led(t);
     // More was written than one page holds: a group goes on with what is there.
-    if (!led && (cut < 0 || (!assignment && !r.cursor && has_more))) {
+    if (!led && !held && (cut < 0 || (!assignment && !r.cursor && has_more))) {
       this.save(p, r, "review", "gap");
       return;
     }
     // An answer to what a session asked there goes to that session.
     const wake = messages.some((x) => x.reply_to) ? this.wake() : undefined;
-    const fresh = assignment
+    let fresh = assignment
       ? messages.filter((m) => assignment.ids.includes(m.message_id!))
       : messages.slice(0, cut < 0 ? messages.length : cut).filter((x) => !wake || !isAnswer(wake, x));
     const m = fresh[0];
@@ -1218,7 +1226,7 @@ export class Desk {
           .filter((x) => x.sender?.id === p.owner && said.includes(textHash(x.content || "")))
           .map((x) => x.message_id!)
       : [];
-    const action = classify(fresh, p.owner, t, [...r.own, ...own]);
+    let action = classify(fresh, p.owner, t, [...r.own, ...own]);
     if (action === "handoff" && !assignment) {
       if (r.run) stopRun(r.run);
       r.run = r.previous = r.ready = undefined;
@@ -1230,11 +1238,20 @@ export class Desk {
     if (told && action === "request") this.set("told:" + t.chat, { ...told, end: "failed" } satisfies Told);
     else if (told) return this.relay(p, r, t, messages, told);
     if (!m && !r.run) {
-      if (r.status === "discovered" || short) this.save(p, r, "idle");
+      if (r.status === "discovered" || held) this.save(p, r, "idle");
       return;
     }
-    // No late answer once the allowance is back: that message stays with the user, who was told, and the next one is answered.
-    if (short && m && action === "draft" && (now() - writtenAt(m) > AGAIN_FOR_MS || (m.message_id === r.pending && now() - r.at < QUOTA_MS))) return;
+    if (held && m && action === "draft") {
+      if (r.why === "quota" && m.message_id === r.pending && now() - r.at < QUOTA_MS) return;
+      // No late answer: what is older stays with the user, who was told, and only the last messages are answered.
+      const late = fresh.findIndex((x, i) => i >= EARLIER || now() - writtenAt(x) > AGAIN_FOR_MS);
+      if (late === 0) return;
+      if (late > 0) {
+        r.cursor = fresh[late]!.message_id;
+        fresh = fresh.slice(0, late);
+        action = classify(fresh, p.owner, t, [...r.own, ...own]);
+      }
+    }
     const fingerprint = hash(
       JSON.stringify(
         fresh.map((x) => [x.message_id, x.content, x.deleted, x.sender?.id]),
@@ -1287,12 +1304,11 @@ export class Desk {
     )
       return this.save(p, r, "review", "sender");
     if (led && !r.run && fresh.some((x) => this.meant(p, x, messages)) && (await this.hand(p, r, t, m, fresh))) return;
-    const recent = this.db
-      .query(
-        "select count(*) as n from events where chat=? and state='sending' and at>?",
-      )
-      .get(t.chat, now() - 3600000) as { n: number };
-    if (recent.n >= 10) return this.save(p, r, "review", "limit");
+    if (usedUp(this, t.chat)) {
+      if (held && r.why === "limit") return;
+      if (r.run) { stopRun(r.run); r.run = r.previous = undefined; }
+      return this.save(p, r, "review", "limit");
+    }
     const text = this.material(fresh);
     if (text.length > 4000) return this.save(p, r, "review", "long");
     if (!r.run) {
@@ -2052,7 +2068,7 @@ export class Desk {
         r.run ||
         ["sending", "discovered", "queued", "changed", "waiting"].includes(r.status) ||
         (r.status === "handoff" && !r.target.assignment) ||
-        (outOfQuota(r) && now() - r.at < AGAIN_FOR_MS) ||
+        (goesOn(r) && now() - r.at < AGAIN_FOR_MS + (r.why === "limit" ? 3_600_000 : 0)) ||
         this.told(r.target.chat)
       )
         targets.set(r.target.chat, r.target);
