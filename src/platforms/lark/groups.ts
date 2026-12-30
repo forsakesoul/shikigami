@@ -1,11 +1,12 @@
 // Who talks with the user in the groups beside Lark that a session or on-call has: handing a group over names it for this. Only
-// those groups are read, once a day, and it is counted on this Mac: no text is kept and none goes to a model.
+// those groups are read, once a day. It is counted on this Mac and no text is kept; what a model learns there is in group-study.ts.
 import type { LarkMessage } from "./chat.ts";
 import type { FriendReader } from "./friends.ts";
+import { studyGroup } from "./group-study.ts";
 import { learning } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
-import { FORGOT, keyOf, metBeside } from "./people.ts";
+import { FORGOT, keyOf, metBeside, metIn } from "./people.ts";
 import { messageTime } from "../../wake.ts";
 
 export interface GroupReader extends FriendReader {
@@ -61,13 +62,14 @@ export async function countGroup(main: Desk, desk: Desk, reader: GroupReader, no
   const [chat, called] = one, from = Math.max(now - BACK, main.get<number | null>(FORGOT) ?? 0);
   // Groups that were taken back are not kept here: handed over again, they are read at once.
   const later = (ms: number) => { const next = main.get<Next | null>(slot(desk)) ?? {}; main.set(slot(desk), { ...Object.fromEntries([...held(desk, now).keys()].flatMap((c) => (next[c] ? [[c, next[c]]] : []))), [chat]: now + ms } satisfies Next); };
-  let found: Partner[], name: string;
+  let rows: LarkMessage[], found: Partner[], name: string;
   try {
-    const rows = (await reader.group(chat, from)).filter((m) => (messageTime(m) ?? 0) > from);
+    rows = (await reader.group(chat, from)).filter((m) => (messageTime(m) ?? 0) > from);
     found = partners(rows, reader.owner, await reader.size(chat).catch(() => undefined));
     name = called || (found.length > 0 ? await reader.title(chat) : "");
   } catch { return later(HOUR); }
   if (!wanted(main) || !held(desk, now).has(chat) || (main.get<number | null>(FORGOT) ?? 0) > from) return; // meanwhile it is not wanted any more
   metBeside(main, keyOf(desk.app, chat), name, found.map((p) => ({ who: keyOf(desk.app, p.id), name: p.name, last: p.last })));
   later(DAY);
+  studyGroup(main, reader, keyOf(desk.app, chat), rows, metIn(main.db).flatMap((m) => found.some((p) => keyOf(desk.app, p.id) === m.who) ? [{ who: m.who, name: m.name }] : []), now);
 }
