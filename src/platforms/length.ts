@@ -7,11 +7,9 @@ import type { ChatApp, Locale } from "../i18n.ts";
 import { isMarked, unmark } from "../mark.ts";
 import { habits } from "../reply-style.ts";
 import { platformDir } from "../wake.ts";
-import { mayBeLong, outOfScale } from "./lark/party/check.ts";
 import { readSent, textHash } from "./lark/sent-log.ts";
 import type { Message } from "./types.ts";
 
-export { mayBeLong };
 /** What was written so far back tells what is usual. */
 export const USUAL_MS = 3 * 86_400_000;
 /** The next text within this time is the one written anew: it goes out, also if it is still long. */
@@ -23,6 +21,17 @@ const words: Record<Locale, (chars: number, usual: number) => string> = {
   ja: (c, u) => "送信していません。" + c + " 文字ありますが、このチャットの発言は普段 " + u + " 文字ほどです。相手が今知りたいことだけに絞り、本人の打ち方で書き直してから送ってください。ユーザーがこの文面に同意している場合や、この長さが必要な場合は、同じコマンドをもう一度実行してください。",
   es: (c, u) => "No enviado: son " + c + " caracteres y aquí un mensaje suele tener unos " + u + ". Escríbelo de nuevo: solo lo que necesitan ahora, tal como escribe el usuario, y envíalo. Si el usuario aceptó justo este texto, o tiene que ser así de largo, repite el mismo comando.",
 };
+
+const size = (text: string) => [...text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim()].length;
+const floor = (text: string) => (/\p{Script=Han}/u.test(text) ? 60 : 160);
+/** Below this nobody has to look what is usual. */
+export const mayBeLong = (body: string): boolean => size(body) > floor(body);
+/** Several times longer than what people write in this group (#47)? Needs a few messages to compare with. */
+export function outOfScale(body: string, others: readonly string[]): { chars: number; usual: number } | null {
+  if (others.length < 5) return null;
+  const sizes = others.map(size).sort((a, b) => a - b), usual = sizes[Math.floor(sizes.length / 2)]!, chars = size(body);
+  return chars > Math.max(floor(body), 4 * usual) ? { chars, usual } : null;
+}
 
 type Noted = Record<string, { at: number; passed?: string }>;
 const path = (env: NodeJS.ProcessEnv, app: string) => join(platformDir(env, app), "long.json");
