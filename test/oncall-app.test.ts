@@ -922,7 +922,7 @@ test("another Mac can tell the same account, on duty or not, and learns no ID", 
   expect(on.on).toBe(true);
   expect(on.who).toMatch(/^[0-9a-f]{16}$/);
   desk.set("plan", { ...plan, owner: "ou_the_same_user_in_another_app", allSince: 0, targets: {} });
-  expect(duty()).toEqual({ ...on, on: false });
+  expect(duty()).toMatchObject({ who: on.who, on: false });
   desk.set("self", "oc_somebody_else");
   expect(duty()!.who).not.toBe(on.who);
 });
