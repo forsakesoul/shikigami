@@ -217,6 +217,8 @@ test("what runs is told from the process, not from a note it left behind", () =>
   runs(6, U(6), { env: "REX_BLOCK=" + B(1) + " --x REX_BLOCK=" + B(6) });
   expect(running(deps).sort((a, b) => a.pid - b.pid).map((r) => [r.pid, r.block, r.host, r.busy])).toEqual([[1, B(1), "", false], [2, undefined, "iTerm", true], [5, undefined, "tmux", false], [6, B(6), "", false]]);
   expect(() => running({ ...deps, look: () => null })).toThrow(Trouble);
+  runs(7, U(7), { env: "TERM_PROGRAM=ghostty __CFBundleIdentifier=com.cmuxterm.app" });
+  expect(running(deps).find((r) => r.pid === 7)!.host).toBe("cmux");
 });
 
 test("an open session is shown where it is and never opened again", async () => {
@@ -290,16 +292,20 @@ test("without Rex: tmux when someone looks at one, else the Mac's terminal", asy
 test("without Rex a session opens in the terminal it was in, else in the one used last", async () => {
   for (const n of [1, 2, 3]) talk(U(n), said("user", "一" + n));
   runs(1, U(1), { env: "TERM_PROGRAM=iTerm.app", tty: "ttys001" }); runs(2, U(2), { env: "TERM_PROGRAM=ghostty", tty: "ttys002" });
-  const run = deps.run, d: Deps = { ...deps, has: (p) => p === "tmux", run: async (...c) => { await run(...c); return c[1] === "list-clients" || c.includes("Gone") ? null : ""; } }, s = new Sessions(d);
+  const run = deps.run, d: Deps = { ...deps, has: (p) => p === "tmux", run: async (...c) => { await run(...c); return c[1] === "list-clients" ? null : ""; } }, s = new Sessions(d);
   await s.list();
   ps = {}; calls = [];
-  const inside = () => calls.filter((c) => c[1] === "-a" && c.length > 3).map((c) => c[2]);
+  const inside = () => calls.flatMap((c) => (c[0] === "/usr/bin/osascript" ? [/application "(\w+)"/.exec(c[2]!)![1]] : c[1] === "-a" && c.length > 3 ? ["file in " + c[2]] : []));
   for (const n of [1, 2, 3]) await s.open(U(n));
+  expect(calls.find((c) => c[0] === "/usr/bin/osascript")!.at(-1)).toBe("'" + join(root, "home", "open-" + U(1).slice(0, 8) + ".command") + "'");
   expect(inside()).toEqual(["iTerm", "Ghostty", "Ghostty"]);
-  // Not on this Mac any more.
+  // Not allowed, and then not on this Mac any more.
+  talk(U(5), said("user", "五")); calls = [];
+  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[0] === "/usr/bin/osascript" || c[1] === "list-clients" ? null : ""; } }).open(U(5));
+  expect(inside()).toEqual(["Ghostty", "file in Ghostty"]);
   talk(U(4), said("user", "四")); calls = [];
-  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[2] === "Ghostty" || c[1] === "list-clients" ? null : ""; } }).open(U(4));
-  expect(inside()).toEqual(["Ghostty", "Terminal"]);
+  await new Sessions({ ...d, run: async (...c) => { await run(...c); return c[0] === "/usr/bin/osascript" || c[2] === "Ghostty" || c[1] === "list-clients" ? null : ""; } }).open(U(4));
+  expect(inside()).toEqual(["Ghostty", "file in Ghostty", "file in Terminal"]);
 });
 
 test("Terminal, iTerm and Ghostty show the tab with its tty; without an answer the program comes to the front", async () => {

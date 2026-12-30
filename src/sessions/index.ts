@@ -15,7 +15,7 @@ import { History, projectOf, roots, type Agent, type Past, type Roots } from "./
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
-import { showByTty, TERMINALS } from "./terminals.ts";
+import { runIn, showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 
 /** A session that runs, and what it runs in. */
@@ -108,7 +108,7 @@ export function running(deps: Deps): Running[] {
     if (put?.id === f.id) return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: false, waits: false, background: false, ppid: Number(m[2]), tty: m[3]!, block: put.block, host: "", put }];
     // The environment comes after the arguments, and those can hold anything.
     const env = (name: string) => [...m[4]!.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
-    const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("TERM_PROGRAM");
+    const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("__CFBundleIdentifier") === "com.cmuxterm.app" ? "cmux" : env("TERM_PROGRAM"); // cmux says it is Ghostty
     // What Orca passes on also reaches a terminal of another app that was opened from there.
     const orca = term === "Orca" && !tmux && block === undefined && f.app === undefined && !m[3]!.startsWith("?") ? orcaPane(env("ORCA_PANE_KEY")) : undefined;
     return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, ppid: Number(m[2]), tty: m[3]!.startsWith("?") ? "" : m[3]!,
@@ -323,7 +323,7 @@ export class Sessions {
     const inside = async (app: string | undefined): Promise<boolean> => {
       if (!this.deps.mac || app === undefined) return false;
       writeFileSync(script, "#!/bin/zsh -il\nrm -f -- " + quote(script) + "\ncd " + quote(dir) + " && exec " + command.map(quote).join(" ") + "\n", { mode: 0o700 });
-      if ((await this.deps.run("/usr/bin/open", "-a", app, script)) === null) return false; // it is not here any more
+      if (!(await runIn(app, script, this.deps.run))) return false; // it is not here any more
       made(app);
       return true;
     };

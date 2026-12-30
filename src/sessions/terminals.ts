@@ -35,6 +35,27 @@ const FIND: Record<string, string> = {
 /** Those a closed session can be opened in. */
 export const TERMINALS = Object.keys(FIND);
 
+/** Given a script file they ask each time whether to run it; told to open a window for it they do not. */
+const RUN: Record<string, string> = {
+  iTerm: "create window with default profile command item 1 of argv",
+  Ghostty: `set c to new surface configuration
+    set command of c to item 1 of argv
+    new window with configuration c`,
+};
+/** Runs a script file in a new window of this program. */
+export async function runIn(app: string, file: string, run: Exec): Promise<boolean> {
+  if (Object.hasOwn(RUN, app)) {
+    const script = `on run argv
+  tell application "${app}"
+    activate
+    ${RUN[app]}
+  end tell
+end run`;
+    if ((await run("/usr/bin/osascript", "-e", script, "'" + file.replaceAll("'", "'\\''") + "'")) !== null) return true;
+  }
+  return (await run("/usr/bin/open", "-a", app, file)) !== null;
+}
+
 /** True once the tab with this tty is the one in front there. */
 export async function showByTty(app: string, tty: string, run: Exec): Promise<boolean> {
   if (!Object.hasOwn(FIND, app) || !/^ttys\d+$/.test(tty)) return false;
