@@ -46,6 +46,7 @@ that is not shown here.
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
 | Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
 | Somebody is on leave ("Karl is off until January 5") | `shikigami oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
+| To know whether somebody is there ("is Karl free now?", "can I ask Tess at three?", "when do we all have time?") | `shikigami oncall free '<name>'[ '<name>' …] [--at '<time>']`, see [below](#is-somebody-there). Look yourself, do not ask the user |
 | Their own leave ("I'm off until January 5, ask Tess about Atlas") | `shikigami oncall leave suggest <first day> <last day> …`, see [below](#the-users-own-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
 | What a closed session was waiting for ("take over the unseen messages from Alex", "接手 某某 没人看的消息", "take over what claude-… watched") | find its address in `shikigami lark status --json` (`unseen`: name and owner), then `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
@@ -270,6 +271,19 @@ shikigami oncall away 'Karl' off                               # back early, or 
   `--anyway` on `send` and `party send` is only for what the user told you to send to them now, never your own decision.
 - WeChat, DingTalk, Slack, Telegram, WhatsApp: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall away …`, by their name there. Instead of `--anyway` it is `--now` before the `--`.
 - A follow-up noted for that time moves to the day they are back. Tell the user.
+
+## Is somebody there
+
+```sh
+shikigami oncall free 'Karl'                       # now; also --at '15:00' or 'tomorrow 3pm'
+shikigami oncall free 'Karl' 'Tess' me            # and when all of them have time in the next days
+```
+
+- Look before you chase an answer, note a follow-up or hand work to somebody. `busy`: wait until then. `leave`: ask who stands in. `offHours`: not now.
+- It reads what is open to the user anyway. `unseen` says why it cannot. `blank` is an empty calendar: many do not use it, so never say that they are free.
+- `forUser` is for the user only. To colleagues say `forColleagues`, to people outside and in public groups `forOthers`; where it is empty, say nothing about it. Never pass on what they are doing, where or with whom.
+- It changes no calendar and invites nobody. Neither do you, unless the user asked for it.
+- `shikigami dingtalk oncall free …` for people in DingTalk (not tried with a real account). WeChat, Slack, Telegram and WhatsApp have no calendar that can be asked.
 
 ## The user's own leave
 

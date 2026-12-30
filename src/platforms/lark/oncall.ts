@@ -70,6 +70,7 @@ import { countTalk } from "./talk.ts";
 import { absent, checkLeft, strands, type Absent } from "./left.ts";
 import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
+import { forget } from "./free.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
@@ -2139,7 +2140,7 @@ export class Desk {
     })();
     // Its own round too: reading WeChat takes long, and nobody's answer waits for it.
     void (async () => {
-      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); if (this.plan()) await welcome(this).catch(() => {}); await Bun.sleep(5000); }
+      while (!this.stopping) { for (const desk of [this, ...this.others]) await followups(this, desk).catch(() => {}); await leaveRound(this).catch(() => {}); try { forget(this); } catch { /* the next look */ } await ownRound(this, () => [...Object.keys(this.plan()?.targets ?? {}), ...this.rooms().map((r) => r.target.chat), ...routes(this.wake()).map((r) => r.chat)]).catch(() => {}); if (this.plan()) await welcome(this).catch(() => {}); await Bun.sleep(5000); }
     })();
     let errors = 0;
     while (!this.stopping) {

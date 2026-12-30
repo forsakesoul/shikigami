@@ -491,6 +491,20 @@ Until they are back:
 
 The leave ends by itself. The on-call tab lists leaves with **Change days** and **Is back**. The Dates page of the Mac app has them too, under **Colleagues on leave**, and adds new ones there. "Karl is back" to yourself ends one early, and the follow-ups go back to their own time if that is still ahead. It works for people in Lark, WeChat, DingTalk, Slack, Telegram and WhatsApp. If you linked somebody's accounts in People, a leave noted in one app holds in the others. For agents: `shikigami lark|wechat|dingtalk|slack|telegram|whatsapp oncall away`.
 
+## Is somebody free
+
+Ask any session "is Karl free now?", "can I catch Tess at three?" or "when do we all have time?". It looks at their calendars instead of asking you. It only reads what your colleagues already let you see, and asks for no permission. An empty calendar is not taken for free time: it says that it cannot tell.
+
+- **A follow-up** that comes due while they are busy waits until they are done, for 3 hours at most. If their calendar shows leave, it moves to the day they are back and you are told. One that you want asked now does not wait.
+- **When nobody answers**, the note to you says from when until when they are busy.
+- **Requests that others decide** go first to somebody who is not busy, if there are several.
+- **Leave**: a whole day called "Leave" or "OOO" in a calendar they share counts as leave. Where it differs from what you noted, their calendar counts, and it says where that is from.
+- **Others hear only this much**: colleagues, that somebody is busy and until when; people outside, that they are not here right now. Never with what, where or whom.
+
+What was read stays on this Mac for 10 minutes, without titles. Nobody's calendar is changed and no invitation is sent.
+
+It works with Lark and DingTalk (DingTalk is a trial: not tried with a real account yet). WeChat, Slack, Telegram and WhatsApp cannot be asked yet; if you linked somebody's accounts in People, their Lark calendar counts there too. The command for sessions is `shikigami oncall free`.
+
 ## When you are on leave yourself
 
 **In the Mac app**, press **Set a leave…** on the Dates page. Choose the first and the last day, who decides for you meanwhile (as usual, people for everything, a group or a project, or nobody until you are back), and whether messages carry the mark. The last step shows the whole card, and it holds once you press **Set it**. You can change or end it there. It is on that page whether or not Shikigami looks for dates in your messages. A phone shows a leave and can end it, but not set it. A leave does not switch on-call on: if no chat is covered, nobody is answered.

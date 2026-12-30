@@ -4,6 +4,7 @@
 import { APPS, detectLang, localeOf, type Locale } from "../i18n.ts";
 import { sendMessages } from "../i18n-send.ts";
 import { away } from "./lark/away.ts";
+import { free } from "./lark/free.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -535,6 +536,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   const { desk, args } = chosen(desks, given), [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "delegate") { desk.main ??= new Desk(); desk.ready(); return sideDelegate(desk, desk.main, rest, () => { if (!session) throw Error("Only for a session"); return session(); }); }
