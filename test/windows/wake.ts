@@ -49,7 +49,6 @@ try {
     const other = Bun.spawn(["ping", "-n", "300", "127.0.0.1"], { stdout: "ignore" });
     writeFileSync(at, JSON.stringify({ pid: other.pid, interval: 15, started: 1 }));
     writeFileSync(at + ".lock", String(other.pid));
-    await Bun.sleep(6000); // a lock is not broken in its first seconds
     check("another program with its number is not taken for it", run("start").status === 0 && poller() !== other.pid && poller() !== second);
     check("and is left alone", other.exitCode === null);
     other.kill();

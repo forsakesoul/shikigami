@@ -28,3 +28,7 @@ export function isOurs(pid: number, platform: string = process.platform, image =
   const at = image(pid);
   return at === undefined || (at !== null && at.split(/[\\/]/).pop()!.toLowerCase().startsWith(basename(selfCommand()[0]!).toLowerCase()));
 }
+export function runs(pid: number): boolean {
+  try { process.kill(pid, 0); } catch { return false; }
+  return isOurs(pid);
+}

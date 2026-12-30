@@ -20,7 +20,7 @@ import {
 import { settleInflight } from "./unsettled.ts";
 import { goHome } from "./place.ts";
 import { acquireLock, replaceFile } from "./store.ts";
-import { isOurs } from "./windows-pid.ts";
+import { runs } from "./windows-pid.ts";
 import { ADDRESS_KEYS, who, thaw } from "./live.ts";
 import { ensureKeeper } from "./sessions/put-away.ts";
 import { willHear } from "./sessions/put-state.ts";
@@ -403,8 +403,7 @@ function readPoller(env: NodeJS.ProcessEnv): PollerRecord | null {
   try {
     const record = JSON.parse(readFileSync(pollerPath(env), "utf8")) as PollerRecord;
     if (!Number.isInteger(record.pid) || record.pid <= 0) return null;
-    process.kill(record.pid, 0);
-    return isOurs(record.pid) ? record : null;
+    return runs(record.pid) ? record : null;
   } catch {
     return null;
   }
@@ -665,6 +664,11 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     mkdirSync(larkDir(env), { recursive: true, mode: 0o700 });
     // One poller per platform and OCS_HOME: a lock file held for the process lifetime (stale ones are broken by pid).
     let unlock: () => void;
+    // On Windows a poller that is stopped cannot take its lock away.
+    if (process.platform === "win32") try {
+      const holder = Number(readFileSync(pollerPath(env) + ".lock", "utf8"));
+      if (holder > 0 && !runs(holder)) unlinkSync(pollerPath(env) + ".lock");
+    } catch { /* none */ }
     try {
       unlock = acquireLock(pollerPath(env) + ".lock", { ...env, OCS_LOCK_TIMEOUT_MS: "300" });
     } catch {
