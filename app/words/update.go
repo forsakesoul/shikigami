@@ -126,7 +126,8 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next": "settings: Telegram and WhatsApp connect with a code you scan (beta)" + "\n" +
+		"next": "tools: Recommended programs, such as Rex and what your chat apps need, are installed with one press" + "\n" +
+			"settings: Telegram and WhatsApp connect with a code you scan (beta)" + "\n" +
 			"home: The pages have a new order, and ⌘1 to ⌘9 follow it" + "\n" +
 			"home: It says which chat app cannot be read, and signs you in again" + "\n" +
 			"settings: Drafted replies can take their voice from a Skill of yours" + "\n" +
@@ -157,7 +158,8 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next": "settings: Telegram、WhatsApp 扫码就能连（试用）" + "\n" +
+		"next": "tools: 推荐的程序点一下就都装好，像 Rex 和聊天软件要用的工具" + "\n" +
+			"settings: Telegram、WhatsApp 扫码就能连（试用）" + "\n" +
 			"home: 侧栏重新排过，⌘1 到 ⌘9 跟着变了" + "\n" +
 			"home: 哪个聊天软件读不到会写明，点一下就去登录" + "\n" +
 			"settings: 代写回复可以用你自己的 Skill 定口吻" + "\n" +
@@ -188,7 +190,8 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next": "settings: Telegram と WhatsApp につながります（ベータ）" + "\n" +
+		"next": "tools: Rex やチャットアプリに必要なものなど、おすすめをまとめて入れられます" + "\n" +
+			"settings: Telegram と WhatsApp につながります（ベータ）" + "\n" +
 			"home: ページと ⌘1〜⌘9 の順が変わりました" + "\n" +
 			"home: 読めないアプリから、すぐログインへ" + "\n" +
 			"settings: 返信の下書きの口調を自分の Skill で決められます" + "\n" +
@@ -219,7 +222,8 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next": "settings: Telegram y WhatsApp se conectan escaneando un código (beta)" + "\n" +
+		"next": "tools: Los programas recomendados, como Rex y lo que piden tus apps de chat, se instalan de una vez" + "\n" +
+			"settings: Telegram y WhatsApp se conectan escaneando un código (beta)" + "\n" +
 			"home: Las páginas tienen otro orden, y ⌘1 a ⌘9 lo siguen" + "\n" +
 			"home: Dice qué app de chat no se puede leer y te lleva a entrar" + "\n" +
 			"settings: Los borradores pueden tomar su voz de una Skill tuya" + "\n" +

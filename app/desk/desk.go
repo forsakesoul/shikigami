@@ -382,8 +382,8 @@ type Snapshot struct {
 	Trial    bool
 	// Apps is nil when shikigami is too old to say.
 	Apps []Connection
-	// First is the step of the first use that the user is at: app, ai, chats or
-	// done. Empty for everybody who did not start in this app.
+	// First is the step of the first use that the user is at: extras, app, ai,
+	// chats or done. Empty for everybody who did not start in this app.
 	First string
 
 	Asks     []Ask
@@ -426,6 +426,8 @@ type Snapshot struct {
 	Dates *Dates
 	// Tools is nil when shikigami is too old to say, and on a phone.
 	Tools *Toolbox
+	// Extras is nil when shikigami is too old to say, and on a phone.
+	Extras *Extras
 	// Notify is nil when shikigami is too old to say, and on a phone.
 	Notify *Notify
 	// Net is nil when shikigami is too old to say.

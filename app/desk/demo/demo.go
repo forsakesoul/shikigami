@@ -594,7 +594,9 @@ func (d *Service) apply(a desk.Action) error {
 		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State = true, x.Name, x.Path, "ok"
 	case desk.DropVoice:
 		s.Voice.On, s.Voice.Name, s.Voice.Path, s.Voice.State, s.Voice.Cut = false, "", "", "off", false
-	case desk.LookAI:
+	case desk.LookAI, desk.LookExtras, desk.SignInAI:
+	case desk.GetExtras:
+		return d.getExtras(a.Text)
 	case desk.UseAI:
 		x, ok := s.AI.Of(a.ID)
 		if !ok || !x.Ready {
@@ -610,7 +612,7 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.Forget:
 		s.Learning = desk.Learning{}
 	case desk.Begin:
-		d.begun, s.First = true, "app"
+		d.begun, s.First = true, "extras"
 	case desk.GoToStep:
 		s.First = a.Text
 	case desk.Connect:

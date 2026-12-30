@@ -211,6 +211,24 @@ test("the first use starts in the app, and every app that is connected then writ
   expect(state().first).toBeUndefined();
 });
 
+test("the first use begins with what is recommended, and with the chat apps where nothing is missing", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const got: string[][] = []; let items: object[] = [];
+  const again = async (people: boolean) => { s = new AppSession(desk, { ...(s as any).deps, prepare: async () => desk.prepare(), extras: { look: () => {}, view: () => ({ looked: true, busy: false, items }), install: (ids: readonly string[]) => { got.push([...ids]); return ids[0] === "rex"; } } }); await send({ id: 1, do: "hello", protocol: PROTOCOL, people }); };
+  await again(true);
+  items = [{ id: "rex" }];
+  expect(await act("begin")).toEqual({ id: 1, ok: {} });
+  expect([state().first, state().extras.items.length]).toEqual(["extras", 1]);
+  expect(await act("rc-install", { text: "rex ocs" })).toEqual({ id: 1, ok: {} });
+  expect(got).toEqual([["rex", "ocs"]]);
+  expect(await act("rc-install", { text: "nonsense" })).toMatchObject({ error: "gone" });
+  await act("first", { text: "app" });
+  expect(state().first).toBe("app");
+  await again(false); // a phone installs nothing on the Mac
+  expect(state().extras).toBeUndefined();
+  expect(await act("rc-install", { text: "rex" })).toMatchObject({ error: "unknown" });
+});
+
 test("whoever is set up already never sees the first use, and no trial starts for them", async () => {
   desk.prepare(); beat(); cover();
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });

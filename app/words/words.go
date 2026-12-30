@@ -55,6 +55,7 @@ type Text struct {
 	Menu     Menu
 	Apps     Apps
 	First    First
+	Extras   Extras
 	Douyin   Site
 	WeCom    WeCom
 	Net      Net
