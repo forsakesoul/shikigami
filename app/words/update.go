@@ -1,34 +1,136 @@
 package words
 
-// Update is what is said about new versions.
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
+
+// Update is what is said about new versions. The app and shikigami are one
+// thing to the user.
 type Update struct {
-	Title, Auto, AutoSub     string
-	App, Latest, Renewing    string
-	IsOut, Waits             func(version string) string
-	Stuck                    string
-	LastCheck, Never, Failed string
-	Check, Checking          string
-	Ready, Found, Updated    func(version string) string
-	Restart, Do, Close       string
+	Title, Auto, AutoSub string
+	// Where it stands, and what is behind that.
+	Latest, Never, Is, Self          string
+	Ready, ReadySub, ReadyLong       string
+	Failed                           string
+	Why                              map[string]string // net, space, place or other
+	Undone, UndoneSub                string
+	Checking                         string
+	Loading                          func(percent int) string
+	Looked                           func(ago string) string
+	Found                            func(version string) string
+	Check, Restart, Do, Again, Close string
+	Download                         string
+	// Fresh is said once after an update.
+	Fresh, What, See, This string
 	// Brew is said where Homebrew could look after the updates.
-	Brew, BrewSub, Brewing, BrewFailed string
-	// News is what a version of the app brought, in a sentence or two. What is
-	// merged before its version is known stands under "next".
+	Brew, BrewSub, Brewing, Brewed, BrewFailed string
+	// News is what a version of the app brought, a line for each thing, the
+	// best first: "chats: Groups in DingTalk can be covered", with the page to
+	// try it on. Every language has the same lines. What is merged before its
+	// version is known stands under "next". Old versions have a paragraph.
 	News map[string]string
 }
 
+// Item is one thing that a version brought. Page is where to try it, or "".
+type Item struct{ Page, Text string }
+
+var onPage = regexp.MustCompile(`^([a-z]+): +(.+)$`)
+
+// Items are the news of a version, those of an old paragraph sentence by
+// sentence.
+func (u *Update) Items(version string) (out []Item) {
+	all := u.News[version]
+	if all == "" {
+		return nil
+	}
+	lines := strings.Split(all, "\n")
+	if len(lines) == 1 && !onPage.MatchString(all) {
+		lines = sentences(all)
+	}
+	for _, x := range lines {
+		if x = strings.TrimSpace(x); x == "" {
+			continue
+		}
+		if m := onPage.FindStringSubmatch(x); m != nil {
+			out = append(out, Item{m[1], m[2]})
+		} else {
+			out = append(out, Item{"", x})
+		}
+	}
+	return out
+}
+
+// sentences keeps "0.84" and "Shikigami.app" whole.
+func sentences(text string) (out []string) {
+	r, from := []rune(text), 0
+	for i, c := range r {
+		if c == '。' || (c == '.' || c == '!' || c == '?') && i+2 < len(r) && r[i+1] == ' ' && unicode.IsUpper(r[i+2]) {
+			out, from = append(out, string(r[from:i+1])), i+1
+		}
+	}
+	if from < len(r) {
+		out = append(out, string(r[from:]))
+	}
+	return out
+}
+
+// About is where the news of a version stand: a version that came out by
+// itself has none of its own.
+func (u *Update) About(version string) string {
+	if u.News[version] != "" {
+		return version
+	}
+	return "next"
+}
+
+// Versions are those with news, the newest first.
+func (u *Update) Versions() (out []string) {
+	for v := range u.News {
+		out = append(out, v)
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		switch {
+		case a == b:
+			return 0
+		case a == "next" || b != "next" && desk.Older(b, a):
+			return -1
+		}
+		return 1
+	})
+	return out
+}
+
+func percent(n int) string { return strconv.Itoa(n) + "%" }
+
 var updateEn = Update{
 	Title: "Updates", Auto: "Update automatically", AutoSub: "New versions of the app, of Shikigami and of what you installed under Tools are installed by themselves, when nothing is being written or sent.",
-	App: "App", Latest: "up to date", Renewing: "being updated",
-	IsOut: func(v string) string { return v + " is out" }, Waits: func(v string) string { return v + " is installed and starts when the app reopens" },
-	Stuck:     "could not update itself; Check now tries again",
-	LastCheck: "Last check", Never: "Not yet", Failed: "The last try did not work. Check the network, then try again.",
-	Check: "Check now", Checking: "Checking and updating…",
-	Ready: func(v string) string { return v + " is installed" }, Found: func(v string) string { return v + " is out" }, Updated: func(v string) string { return "Updated to " + v },
-	Restart: "Reopen", Do: "Update", Close: "Close",
-	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", BrewFailed: "That did not work. Nothing was changed, and updates go on as before. You can try again.",
+	Latest: "Up to date", Never: "Not checked yet", Is: "A newer version is out", Self: "It installs itself, there is nothing to do",
+	Ready: "The new version is installed", ReadySub: "It takes over by itself in a quiet moment", ReadyLong: "Reopen to use it. You come back to this page",
+	Failed: "The update did not work",
+	Why: map[string]string{
+		"net":   "GitHub cannot be reached. Check the network; this version goes on working",
+		"space": "The disk is full. Free some space first; this version goes on working",
+		"place": "The app may not be changed where it is. Download it and put it into Applications",
+		"other": "Something went wrong. This version goes on working",
+	},
+	Undone: "Back to the version before", UndoneSub: "The new one did not start. The next one comes by itself",
+	Checking: "Checking and updating…", Loading: func(n int) string { return "Downloading " + percent(n) },
+	Looked: func(ago string) string { return "checked " + ago }, Found: func(v string) string { return v + " is out" },
+	Check: "Check now", Restart: "Reopen", Do: "Update", Again: "Try again", Close: "Close", Download: "Download",
+	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
+	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next":   "New: an anonymous count. Once a day at most, Shikigami reports its versions, the system and which kinds of chat app are connected, without an account or anything from your chats. It starts 24 hours after “Got it” on the Overview; “No, thanks” beside it or Settings ends it. Drafted replies can take their voice from a Skill of yours: choose it in Settings, next to the AI. The pages have a new order, and Cmd+1 to Cmd+9 follow it. The menu bar icon says which chat app cannot be read and signs you in again.",
+		"next": "home: A count without names, once a day at most. It starts only after you say “Got it”" + "\n" +
+			"settings: Telegram and WhatsApp connect with a code you scan (beta)" + "\n" +
+			"home: The pages have a new order, and ⌘1 to ⌘9 follow it" + "\n" +
+			"home: It says which chat app cannot be read, and signs you in again" + "\n" +
+			"settings: Drafted replies can take their voice from a Skill of yours",
 		"0.26.0": "More works without Lark now: the daily report, your own leave, who does what. Slack is connected here in the app, and groups in DingTalk can be covered. When on-call has no answer, it stays silent and tells you, instead of writing that you will get back to them.",
 		"0.25.0": "A new Tools page shows what else your AI can learn, such as using your own Chrome, your phone or your mail. It says what comes with a tool, what it can see and which step is missing, and removes it again. Homebrew can keep Shikigami and the app up to date.",
 		"0.24.0": "Before a leave you get a handover note that you check and send. Meetings from your chats go into a private Lark calendar, and colleagues' leave is noted. Sessions that only wait can be put away to free memory. New users start in the app with one press.",
@@ -38,16 +140,27 @@ var updateEn = Update{
 
 var updateZh = Update{
 	Title: "更新", Auto: "自动更新", AutoSub: "App、式神和工具页里装的工具有新版就自己装好，会避开正在写稿和发消息的时候。",
-	App: "App", Latest: "已是最新", Renewing: "正在更新",
-	IsOut: func(v string) string { return "有新版 " + v }, Waits: func(v string) string { return "新版 " + v + " 已装好，重新打开后生效" },
-	Stuck:     "自动更新没成功，点「检查更新」再试一次",
-	LastCheck: "上次检查", Never: "还没查过", Failed: "刚才没更新成功，看看网络，再试一次。",
-	Check: "检查更新", Checking: "正在检查和更新…",
-	Ready: func(v string) string { return "新版 " + v + " 已装好" }, Found: func(v string) string { return "有新版 " + v }, Updated: func(v string) string { return "已更新到 " + v },
-	Restart: "重新打开", Do: "更新", Close: "关闭",
-	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", BrewFailed: "没换成，什么都没变，还是照原来的方式更新。可以再试一次。",
+	Latest: "已是最新", Never: "还没查过", Is: "有新版", Self: "会自己装好，不用管",
+	Ready: "新版装好了", ReadySub: "你不用的时候会自动换上", ReadyLong: "重新打开就能用，还是回到这一页",
+	Failed: "没更新成",
+	Why: map[string]string{
+		"net":   "连不上 GitHub，看看网络。现在的版本照常能用",
+		"space": "磁盘满了，先腾点地方。现在的版本照常能用",
+		"place": "App 放的位置改不了。下载新版，拖进「应用程序」",
+		"other": "中间出了点问题。现在的版本照常能用",
+	},
+	Undone: "已换回原来的版本", UndoneSub: "新版没能打开。下一版出来会自己更新",
+	Checking: "正在检查和更新…", Loading: func(n int) string { return "正在下载 " + percent(n) },
+	Looked: func(ago string) string { return ago + "检查过" }, Found: func(v string) string { return "有新版 " + v },
+	Check: "检查更新", Restart: "重新打开", Do: "更新", Again: "再试一次", Close: "关闭", Download: "去下载",
+	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
+	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next":   "新增匿名统计：每台电脑每天最多报一次版本、系统和连了哪几种聊天软件，不含账号和聊天内容。在总览里点了「知道了」，24 小时后才开始；点旁边的「不参加」或者在设置里关掉，就什么都不发。代写回复可以用你自己的 Skill 决定口吻，在设置里选 AI 的下面选。侧栏重新排过，⌘1 到 ⌘9 跟着新顺序变了。哪个聊天软件读不到，右键菜单栏图标就能看到，点一下去重新登录。",
+		"next": "home: 每天最多报一次匿名统计，你点了「知道了」才开始，随时能关" + "\n" +
+			"settings: Telegram、WhatsApp 扫码就能连（试用）" + "\n" +
+			"home: 侧栏重新排过，⌘1 到 ⌘9 跟着变了" + "\n" +
+			"home: 哪个聊天软件读不到会写明，点一下就去登录" + "\n" +
+			"settings: 代写回复可以用你自己的 Skill 定口吻",
 		"0.26.0": "没有飞书，现在也能看日报、设自己的休假、记谁负责什么。Slack 可以直接在 App 里连接，钉钉的群也能逐个接管。值班答不了的，不再替你回「我确认一下」，会先告诉你，你定了再回对方。",
 		"0.25.0": "新的「工具」页列出你的 AI 还能多会些什么，比如用你自己的 Chrome 办事、操作手机、查邮件。装之前说清会装什么、能看到什么，装好了告诉你还差哪一步，不要了也能在这里卸载。也可以改由 Homebrew 更新式神和 App。",
 		"0.24.0": "休假前会写好交接单，你看过、点发送才发出去。聊天里定下的会自动记进飞书日历，只有你看得到。同事说了哪天休假也会记下来。只在等消息的会话可以收起，省内存。新用户装好 App 点一下就能开始。",
@@ -57,18 +170,27 @@ var updateZh = Update{
 
 var updateJa = Update{
 	Title: "アップデート", Auto: "自動アップデート", AutoSub: "アプリ、式神、「ツール」で入れたものの新しい版を自動で入れます。返信の作成中や送信中は避けます。",
-	App: "アプリ", Latest: "最新です", Renewing: "更新しています",
-	IsOut: func(v string) string { return v + " が出ています" }, Waits: func(v string) string {
-		return v + " をインストール済み。開き直すと切り替わります"
+	Latest: "最新です", Never: "まだ確認していません", Is: "新しい版があります", Self: "自動で入るので、何もしなくて大丈夫です",
+	Ready: "新しい版が入りました", ReadySub: "使っていないときに自動で切り替わります", ReadyLong: "開き直すと使えます。このページに戻ります",
+	Failed: "更新できませんでした",
+	Why: map[string]string{
+		"net":   "GitHub につながりません。ネットワークをご確認ください。今の版はそのまま使えます",
+		"space": "ディスクがいっぱいです。先に空きを作ってください。今の版はそのまま使えます",
+		"place": "今の場所ではアプリを書き換えられません。ダウンロードして「アプリケーション」に入れてください",
+		"other": "途中で問題が起きました。今の版はそのまま使えます",
 	},
-	Stuck:     "自動で更新できませんでした。「今すぐ確認」でもう一度試せます",
-	LastCheck: "前回の確認", Never: "まだ確認していません", Failed: "更新できませんでした。ネットワークを確かめて、もう一度お試しください。",
-	Check: "今すぐ確認", Checking: "確認して更新しています…",
-	Ready: func(v string) string { return v + " インストール済み" }, Found: func(v string) string { return v + " が出ています" }, Updated: func(v string) string { return v + " に更新しました" },
-	Restart: "開き直す", Do: "アップデート", Close: "閉じる",
-	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", BrewFailed: "切り替えられませんでした。何も変わっておらず、更新は今までどおりです。もう一度試せます。",
+	Undone: "前の版に戻しました", UndoneSub: "新しい版を開けませんでした。次の版は自動で入ります",
+	Checking: "確認して更新しています…", Loading: func(n int) string { return "ダウンロード中 " + percent(n) },
+	Looked: func(ago string) string { return ago + "に確認" }, Found: func(v string) string { return v + " が出ています" },
+	Check: "今すぐ確認", Restart: "開き直す", Do: "アップデート", Again: "もう一度試す", Close: "閉じる", Download: "ダウンロードへ",
+	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
+	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next":   "匿名の集計が加わりました。1 日 1 回まで、バージョン、OS、接続しているチャットアプリの種類を送ります。アカウントやチャットの内容は含みません。ホームで「わかりました」を押して 24 時間後に始まり、隣の「参加しない」か設定でいつでもやめられます。返信の下書きの口調を自分の Skill で決められます。設定の AI の下で選んでください。ページの並びが変わり、⌘1〜⌘9 も新しい順になりました。読めないチャットアプリはメニューバーのアイコンの右クリックで分かり、そこからログインし直せます。",
+		"next": "home: 匿名の集計を 1 日 1 回まで送ります。「わかりました」を押すまで始まりません" + "\n" +
+			"settings: Telegram と WhatsApp につながります（ベータ）" + "\n" +
+			"home: ページと ⌘1〜⌘9 の順が変わりました" + "\n" +
+			"home: 読めないアプリから、すぐログインへ" + "\n" +
+			"settings: 返信の下書きの口調を自分の Skill で決められます",
 		"0.26.0": "Lark がなくても、日報、自分の休暇、担当の記録が使えます。Slack はアプリから接続でき、DingTalk のグループにも対応します。当番が答えられないときは「確認します」と返さず、先にあなたへ知らせます。",
 		"0.25.0": "新しい「ツール」ページで、AI にできることを増やせます。いつもの Chrome、スマホ、メールなどです。何が入り、何が見えるかを先に示し、足りない手順も伝えます。不要になればここで削除できます。式神とアプリの更新は Homebrew にも任せられます。",
 		"0.24.0": "休暇前に引き継ぎメモを用意し、確認して送信を押すまで送りません。チャットで決まった予定は自分だけの Lark カレンダーに入ります。同僚の休暇も記録します。メッセージ待ちのセッションは閉じてメモリを空けられます。初めての方はアプリから始められます。",
@@ -78,16 +200,27 @@ var updateJa = Update{
 
 var updateEs = Update{
 	Title: "Actualizaciones", Auto: "Actualizar automáticamente", AutoSub: "Las versiones nuevas de la app, de Shikigami y de lo que instalaste en Herramientas se instalan solas, cuando no se está escribiendo ni enviando nada.",
-	App: "App", Latest: "al día", Renewing: "actualizándose",
-	IsOut: func(v string) string { return "ya salió la " + v }, Waits: func(v string) string { return "la " + v + " está instalada y empieza al reabrir la app" },
-	Stuck:     "no se pudo actualizar solo; Buscar ahora lo intenta otra vez",
-	LastCheck: "Última búsqueda", Never: "Todavía ninguna", Failed: "El último intento falló. Revisa la red e inténtalo de nuevo.",
-	Check: "Buscar ahora", Checking: "Buscando y actualizando…",
-	Ready: func(v string) string { return "La " + v + " está instalada" }, Found: func(v string) string { return "Ya salió la " + v }, Updated: func(v string) string { return "Actualizada a la " + v },
-	Restart: "Reabrir", Do: "Actualizar", Close: "Cerrar",
-	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", BrewFailed: "No se pudo cambiar. Todo sigue igual y las actualizaciones continúan como antes. Puedes intentarlo otra vez.",
+	Latest: "Al día", Never: "Sin comprobar todavía", Is: "Hay una versión nueva", Self: "Se instala sola, no hay que hacer nada",
+	Ready: "La versión nueva está instalada", ReadySub: "Empieza sola cuando no uses la app", ReadyLong: "Reabre para usarla. Vuelves a esta página",
+	Failed: "No se pudo actualizar",
+	Why: map[string]string{
+		"net":   "No se llega a GitHub. Revisa la red; esta versión sigue funcionando",
+		"space": "El disco está lleno. Libera espacio primero; esta versión sigue funcionando",
+		"place": "La app no se puede cambiar donde está. Descárgala y ponla en Aplicaciones",
+		"other": "Algo salió mal. Esta versión sigue funcionando",
+	},
+	Undone: "De vuelta a la versión anterior", UndoneSub: "La nueva no se abrió. La siguiente llega sola",
+	Checking: "Buscando y actualizando…", Loading: func(n int) string { return "Descargando " + percent(n) },
+	Looked: func(ago string) string { return "comprobado " + ago }, Found: func(v string) string { return "Ya salió la " + v },
+	Check: "Buscar ahora", Restart: "Reabrir", Do: "Actualizar", Again: "Reintentar", Close: "Cerrar", Download: "Descargar",
+	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
+	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next":   "Novedad: un recuento anónimo. Como mucho una vez al día, Shikigami informa de sus versiones, el sistema y qué tipos de app de chat están conectados, sin cuentas ni nada de tus chats. Empieza 24 horas después de «Entendido» en el Resumen; «No participar», al lado, o los Ajustes lo desactivan. Los borradores pueden tomar su voz de una Skill tuya: elígela en Ajustes, debajo de la IA. Las páginas tienen un orden nuevo y ⌘1 a ⌘9 lo siguen. El icono de la barra de menús dice qué app de chat no se puede leer y te lleva a entrar otra vez.",
+		"next": "home: Un recuento anónimo, como mucho una vez al día. Empieza solo si pulsas «Entendido»" + "\n" +
+			"settings: Telegram y WhatsApp se conectan escaneando un código (beta)" + "\n" +
+			"home: Las páginas tienen otro orden, y ⌘1 a ⌘9 lo siguen" + "\n" +
+			"home: Dice qué app de chat no se puede leer y te lleva a entrar" + "\n" +
+			"settings: Los borradores pueden tomar su voz de una Skill tuya",
 		"0.26.0": "Ahora funciona más sin Lark: el informe diario, tus vacaciones y quién lleva qué. Slack se conecta aquí en la app y se pueden cubrir grupos de DingTalk. Si la guardia no sabe responder, no escribe nada y te avisa a ti.",
 		"0.25.0": "La nueva página Herramientas muestra qué más puede aprender tu IA, como usar tu Chrome, tu móvil o tu correo. Dice qué se instala, qué puede ver y qué paso falta, y también lo desinstala. Homebrew puede mantener al día Shikigami y la app.",
 		"0.24.0": "Antes de unas vacaciones tienes una nota de traspaso que revisas y envías tú. Las reuniones de tus chats van a un calendario privado de Lark, y se anotan las ausencias de colegas. Las sesiones que solo esperan se pueden cerrar para liberar memoria. Quien empieza lo hace desde la app.",

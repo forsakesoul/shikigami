@@ -35,3 +35,24 @@ test("a group gives its name, a direct chat the other person's", async () => {
   expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [mine]), "user", "oc_x", me)).toBeNull();
   expect(await chatName(answer({ chat_mode: "p2p", name: "" }, [theirs]), "user", "oc_x", async () => undefined)).toBeNull();
 });
+
+test.if(process.platform === "darwin")("either Rex command that can start the server answers for itself on macOS", () => {
+  const dir = tempDir("shikigami-supervise-"), rex = join(dir, "rex.ts");
+  writeFileSync(rex, `#!/usr/bin/env bun
+import { dlopen } from "bun:ffi";
+import { appendFileSync } from "node:fs";
+const who = dlopen("/usr/lib/libSystem.B.dylib", {
+  responsibility_get_pid_responsible_for_pid: { args: ["i32"], returns: "i32" },
+}).symbols.responsibility_get_pid_responsible_for_pid;
+const args = process.argv.slice(2);
+appendFileSync(process.env.HOME + "/calls", args.slice(0, 2).join(" ") + " " + (who(process.pid) === process.pid) + "\\n");
+if (args[1] === "ls") console.log('{"sessions":[]}');
+else process.exit(1); // Stop the supervisor after its first attempt.
+`, { mode: 0o755 });
+  const result = Bun.spawnSync([process.execPath, "src/cli.ts", "lark", "oncall", "supervise", rex], {
+    env: { HOME: dir, PATH: process.env.PATH, SHIKIGAMI_HOME: dir, SHIKIGAMI_LANG: "en", SHIKIGAMI_NO_UPDATE_CHECK: "1" },
+    timeout: 10_000,
+  });
+  expect(result.stderr.toString()).toContain("Could not open Rex session");
+  expect(readFileSync(join(dir, "calls"), "utf8")).toBe("session ls true\nsession new true\n");
+}, 15_000);

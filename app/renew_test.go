@@ -1,15 +1,22 @@
 package main
 
 import (
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo"
+
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 func TestMayRenew(t *testing.T) {
@@ -68,22 +75,56 @@ func TestRenewArgs(t *testing.T) {
 	}
 }
 
-// What a version brought is said at its first start, and not to somebody who
-// has the app since today.
-func TestBecame(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "version")
+// What a version brought is said until it was seen, each thing once, and not
+// to somebody who has the app since today.
+func TestUnsaid(t *testing.T) {
+	news := words.For("en").Update.News
+	news["9.0.0"], news["9.1.0"] = "home: A\nB", "home: A\nC"
+	defer delete(news, "9.0.0")
+	defer delete(news, "9.1.0")
+	file := filepath.Join(t.TempDir(), "news.json")
 	for _, c := range []struct {
-		now   string
-		first bool
-		want  string
-	}{{"0.21.0", true, ""}, {"0.21.0", false, ""}, {"0.22.0", false, "0.22.0"}, {"0.22.0", false, ""}, {"0.21.0", false, ""}} {
-		if got := became(file, c.now, c.first); got != c.want {
-			t.Errorf("%s: %q", c.now, got)
+		version string
+		seen    bool
+		lines   string
+	}{{"9.0.0", false, "0 1"}, {"9.0.0", true, "0 1"}, {"9.0.0", false, ""}, {"9.1.0", true, "1"}, {"9.1.0", false, ""}} {
+		_, lines, said := unsaid(file, c.version, false)
+		if lines != c.lines {
+			t.Errorf("%s: %q", c.version, lines)
+		}
+		if c.seen {
+			said()
 		}
 	}
-	// From an app that did not note its version yet.
-	if got := became(filepath.Join(t.TempDir(), "version"), "0.21.0", false); got != "0.21.0" {
-		t.Error(got)
+	file = filepath.Join(t.TempDir(), "news.json")
+	for _, first := range []bool{true, false} {
+		if _, lines, _ := unsaid(file, "9.0.0", first); lines != "" {
+			t.Error("told somebody new:", lines)
+		}
+	}
+}
+
+// A whole day without a quiet moment, and then not in the middle of something.
+func TestMaySay(t *testing.T) {
+	quiet := inUse{window: true, away: 10 * time.Second}
+	typing, busy, begun := quiet, quiet, quiet
+	typing.typing, busy.away, begun.unsaved = true, time.Second, true
+	if quiet.maySay(time.Hour) || !quiet.maySay(25*time.Hour) || typing.maySay(25*time.Hour) || busy.maySay(25*time.Hour) || begun.maySay(25*time.Hour) {
+		t.Error("at the wrong time")
+	}
+}
+
+func TestWhy(t *testing.T) {
+	for want, err := range map[string]error{
+		"space": fmt.Errorf("mygo: %w", &os.PathError{Err: syscall.ENOSPC}), "place": &os.PathError{Err: syscall.EACCES},
+		"net": errors.Join(nil, &url.Error{Op: "Get", Err: &net.OpError{Err: errors.New("no route")}}), "other": errors.New("x"),
+	} {
+		if got := why(err); got != want {
+			t.Errorf("%s: %s", want, got)
+		}
+	}
+	if share(1, 0) != 0 || share(5, 10) != 50 {
+		t.Error("share")
 	}
 }
 

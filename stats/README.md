@@ -28,3 +28,22 @@ can tell a made-up report from a real one.
 ```sh
 sh stats/publish.sh             # publishes; --dry-run uploads nothing
 ```
+
+# The visits of the website
+
+The same Worker takes them at `/site` and puts them into a table of their own. `site.ts` is all that a page may say, `../site/count.ts` says it.
+
+- One line when the page is left for the first time: page and language, phone or computer, the kind of place somebody came from, the lowest
+  part reached, which buttons were pressed (each once), and one of four lengths of time. What happens after coming back to the tab is not counted.
+- No cookie, nothing stored in the browser, no number for a visitor, no full address of where somebody came from. Whoever comes twice is two visits.
+- The line becomes sums of the day and is not stored. Only the source, the device and the lowest part are kept together with whether somebody
+  pressed an install command or the releases.
+- Nothing is sent with Do Not Track or Global Privacy Control, by programs that say what they are, or from any address but the real one. The page
+  looks at the User-Agent for that and does not send it.
+- **Our own visits** to the real address count, as nothing is stored that could tell them apart. `?nocount` in the address leaves out that one page view.
+  Programs that pretend to be a person count too.
+
+Sums of a period: `TOTALS` in `site.ts`, and `summary()` makes the funnel, the parts and the rates of it. Each day: `DAILY`. New installations of
+the app come from the download count of the releases. They cannot be matched with visits, so that rate only compares two totals.
+
+A visit costs one request and one written row, as a report does, and shares the same limits.

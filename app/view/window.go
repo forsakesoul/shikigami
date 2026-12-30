@@ -100,6 +100,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	m.joinDialog()
 	m.stepDialog()
 	m.letterDialog()
+	m.newsDialog()
 	m.palette()
 }
 

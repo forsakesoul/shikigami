@@ -47,7 +47,7 @@ for (const w of [zh, en]) {
     whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
     hold: w.hold.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""),
     people: w.people.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""),
-    faq: w.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join(""),
+    faq: w.faq.map(([q, a]) => `<details><summary data-count="faq">${q}</summary><p>${a}</p></details>`).join(""),
     steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
     where: table(w.whereHead, w.where), device: table(w.deviceHead, w.device),
     foot: w.foot.map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),

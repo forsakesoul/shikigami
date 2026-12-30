@@ -14,6 +14,7 @@ sh site/publish.sh                                   # publishes; --dry-run uplo
 
 - `words.ts`: every word, both languages. Facts follow the README and `docs/`.
 - `page.html`, `style.css`, `page.js`: the page. Each act names its shape, hour and place in `data-…`.
+- `count.ts`: one anonymous line about a visit, sent when the page is left. What is in it: `../stats/README.md`. A new part of the page or button has to be on the list in `../stats/site.ts`.
 - `scene.js`: the sky, the folded paper and the red thread, in WebGL2. With reduced motion it stands still, without WebGL2 the page works on a plain background.
 - `assets/*.zh.webp`, `*.en.webp`: the app's own views with made-up data, `.phone` for narrow screens. `sh site/shots.sh` draws
   them again without opening a window. Needs Go and cwebp.
