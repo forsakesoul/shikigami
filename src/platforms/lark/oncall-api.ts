@@ -41,16 +41,17 @@ export class OncallApi {
       return heardIn({ chat: m.chat_id!, scope: group ? "group" : "person", name: x.chat_name || (m.sender?.id === this.owner ? "" : m.sender?.name) || "" }, [m], this.owner);
     }));
   }
-  /** Three short searches: direct chats, what mentions the user in groups, and what they wrote themselves. */
+  /** Three short searches: direct chats, what mentions the user in groups, and what they wrote themselves in groups. */
   async glance(from: number): Promise<void> {
     const all: LarkMessage[] = [], end = new Date().toISOString().slice(0, 19) + "Z";
-    for (const which of [["--chat-type", "p2p"], ["--chat-type", "group", "--is-at-me"], ["--sender", this.owner]]) for (let i = 0, token = ""; i < 20; i++) {
-      const r = await this.get("im", "+messages-search", "--start", new Date(from).toISOString().slice(0, 19) + "Z", "--end", end, "--no-reactions", ...which, ...(which[0] === "--sender" ? [] : ["--sender-type", "user"]), "--page-size", "50", ...(token ? ["--page-token", token] : []));
+    // What they wrote in direct chats comes with the first search.
+    await Promise.all([["--chat-type", "p2p"], ["--chat-type", "group", "--is-at-me"], ["--chat-type", "group", "--sender", this.owner]].map(async (which) => { for (let i = 0, token = ""; i < 20; i++) {
+      const r = await this.get("im", "+messages-search", "--start", new Date(from).toISOString().slice(0, 19) + "Z", "--end", end, "--no-reactions", ...which, ...(which.includes("--sender") ? [] : ["--sender-type", "user"]), "--page-size", "50", ...(token ? ["--page-token", token] : []));
       if (!Array.isArray(r.messages)) throw Error("Invalid search page");
       all.push(...r.messages);
       if (!r.has_more || !r.page_token) break;
       token = r.page_token;
-    }
+    } }));
     this.hear(all);
   }
   bin = larkCliPath() || (process.platform === "win32" ? "lark-cli.exe" : "lark-cli");
