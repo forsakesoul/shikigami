@@ -286,6 +286,8 @@ var ja = Text{
 		desk.TrustAll:      {Title: fixed("同僚全員を信頼しますか？"), Body: body("Lark の自社の同僚から頼まれたことを、AI が確認なしで引き受けて実行できます。社外の人は含みません。" + stillAsksJa), Yes: "同僚全員を信頼"},
 		desk.Learn:         {Title: fixed("Lark のチャットから学びますか？"), Body: body("直近 30 日に発言したチャットを、最大 40 件読みます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。"), Yes: "学習を始める"},
 		desk.ForgetThing:   {Title: fixed("この件を忘れますか？"), Body: body("流れとつながりを消し、もう作り直しません。日報、チャット、セッションはそのまま残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
+		desk.LearnAll:      {Title: fixed("WeChat のすべてのチャットから学びますか？"), Body: body("まず、よく話す人をこの Mac で数えます。個人チャットとグループが対象で、最大 180 日前までです。ここでは AI を使いません。次に、上位 40 人の最近のチャットを選んだ AI に渡します。質問は 1 日 20 回までで、2、3 日かかることがあります。ほかの人は、名前と話した場所だけを記録します。結果はこの Mac だけに保存し、Lark では使いません。新しいメッセージからも学び続け、いつでも停止できます。"), Yes: "学習を始める"},
+		desk.ForgetAll:     {Title: fixed("WeChat から学んだことを忘れますか？"), Body: body("WeChat のチャットから読み取った内容を消します。自分で書いた内容は残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
 		desk.Forget:        {Title: fixed("担当の記録をすべて忘れますか？"), Body: body("記録をすべて消し、学習を停止します。元に戻せません。"), Yes: "すべて忘れる", Danger: true},
 		desk.AccountOn:     {Title: named("「%s」の Douyin コメントに対応しますか？"), Body: body("自動で操作されるアカウントは Douyin に制限されることがあり、この危険はなくせません。オンにすると、式神がときどき新しいコメントを確認し、返信の下書きを見せます。勝手に送信することはありません。"), Yes: "対応する"},
 		desk.ToolAdd:       {Title: named("「%s」を入れますか？"), Body: body("下に書いた場所から入手します。入れたあと、使えるかどうかを確かめます。"), Yes: "入れる"},
@@ -304,7 +306,7 @@ var ja = Text{
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
-		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.Forget: fixed("すべて忘れました"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
+		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("WeChat から学び始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
 	},
 
 	OpenApp: "式神を開く", Quit: "終了", MenuDuty: "当番", MenuView: "表示", MenuScenes: "デモ",

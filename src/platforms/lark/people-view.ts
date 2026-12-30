@@ -6,7 +6,8 @@ import { meant, namings, PLAIN } from "./names.ts";
 import { clean, key, phrase, projectKey } from "./duty.ts";
 import { facts, heir, reach, setTag, usable, type Fact } from "./know.ts";
 import { dayFound, leftIn, loose, type Gone } from "./left.ts";
-import { friend, friends } from "./friends.ts";
+import { befriend, friend, friends } from "./friends.ts";
+import { progress } from "./sweep.ts";
 import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, unmeet, type ApartWhat, type AppName, type Circle } from "./people.ts";
@@ -24,6 +25,7 @@ interface Part { what: string; text: string; sure: boolean; by: string; to?: str
 interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
 export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; /** Groups beside Lark in which they talk with the user. */ rooms?: { chat: string; name: string }[]; /** Known only from there: the user can have them left out. */ drop?: true; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number; /** The day it was found out that they left the company; not the day they left. */ left?: string; /** On leave, the first and the last day. */ away?: { from: string; to: string; now: boolean }; /** What they were responsible for and nobody is now, and who may have it. */ loose?: { ids: string[]; to: string[] } }
 const MOST = 400;
+const direct: Record<Locale, string> = { zh: "私聊", en: "Direct chat", ja: "個人チャット", es: "Chat directo" };
 
 /** What is known of the organisation, in the order of the list. */
 function nodesOf(traits: ReturnType<typeof traitsIn>, list: ReturnType<typeof facts>, keys: readonly string[], names: ReadonlyMap<string, string>, now: number, gone: ReadonlyMap<string, Gone>): Node[] {
@@ -67,16 +69,16 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   for (const p of says) if (p.said) put(p.key, p.name);
   for (const f of friends(desk)) put(f.key, f.name);
   for (const p of all) for (const a of p.accounts) put(a.key, a.name);
-  const talk = spoken(desk, now);
+  const talk = spoken(desk, now), swept = progress(desk);
   for (const [k, name] of talk.names) put(k, name);
   const marks = shownMarks()?.people ?? {};
   const roomsOf = (k: string) => Object.entries(met.find((m) => m.who === k)?.groups ?? {}).map(([chat, name]) => ({ chat, name }));
   /** Where they are known from, unless something is noted about that. */
-  const fromGroup = (k: string): Part[] => { const text = roomsOf(k).map((r) => r.name).filter(Boolean).slice(-2).join(lang === "zh" || lang === "ja" ? "、" : ", "); return text === "" || notes.some((n) => n.key === k && n.what === "met") ? [] : [{ what: "met", text, sure: true, by: "group" }]; };
+  const fromGroup = (k: string): Part[] => { const text = [...(met.some((m) => m.who === k && m.groups && m.direct) ? [direct[lang]] : []), ...roomsOf(k).map((r) => r.name).filter(Boolean).slice(-2)].join(lang === "zh" || lang === "ja" ? "、" : ", "); return text === "" || notes.some((n) => n.key === k && n.what === "met") ? [] : [{ what: "met", text, sure: true, by: "group" }]; };
   const side = (k: string, name: string): Side => {
     const c = cardOf(traits, k, now), lark = appOf(k) === "lark";
     const f = friend(desk, k), pron = k === ME ? undefined : pronounOf(says, all, k);
-    return { circle: circleOf(desk, k, all), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined, ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
+    return { circle: circleOf(desk, k, all), app: appOf(k), key: k, name, ...(beside.has(appOf(k)) ? { learn: { on: f !== undefined && (!f.auto || swept?.on === true), ...(f?.at ? { last: new Date(f.at).toISOString() } : {}) } } : {}), ...(marks[k] === undefined ? {} : { mark: marks[k] ? "on" as const : "off" as const }),
       parts: [...(lark ? WHATS.flatMap((w): Part[] => {
         const nick = w === "call" || w === "mention", seen = nick ? traits.filter((t) => t.who === k && t.what === w && t.state !== "no" && t.text !== PLAIN).sort((a, b) => b.last - a.last) : [], once = c[w] ? undefined : seen.find((t) => t.state === "on" && t.by === "read");
         const also = [...new Set(seen.map((t) => t.text))].filter((x) => x !== c[w]?.text).slice(0, 4), more = also.length ? { also } : {};
@@ -93,7 +95,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     for (const a of accounts) done.add(a.key);
     const beside = accounts.flatMap((a) => { const m = met.find((x) => x.who === a.key); return m?.groups ? [m.last] : []; }), rooms = accounts.flatMap((a) => roomsOf(a.key));
     const said = talk.of(accounts.map((a) => a.key), beside.length ? Math.max(...beside) : undefined), groups = Math.max(0, ...accounts.map((a) => { const m = met.find((x) => x.who === a.key); return m ? m.chats.length - (m.direct ? 1 : 0) : 0; }));
-    people.push({ id: p?.id ?? k, name: p?.name ?? name, degree: said?.ring === 3 ? 2 : 1, ...(said ? { talk: said } : {}), ...(groups > 0 ? { groups } : {}), ...(rooms.length ? { rooms } : {}), ...(rooms.length && !p && !contacts.some((c) => c.key === k) && !friend(desk, k) ? { drop: true as const } : {}), sides: accounts.map((a) => side(a.key, a.name)), accounts: accounts.map(({ key: x, app, name: n, by }) => ({ key: x, app, name: n, by })) });
+    people.push({ id: p?.id ?? k, name: p?.name ?? name, degree: said?.ring === 3 ? 2 : 1, ...(said ? { talk: said } : {}), ...(groups > 0 ? { groups } : {}), ...(rooms.length ? { rooms } : {}), ...(beside.length && !p && !contacts.some((c) => c.key === k) && (friend(desk, k)?.auto || !friend(desk, k)) ? { drop: true as const } : {}), sides: accounts.map((a) => side(a.key, a.name)), accounts: accounts.map(({ key: x, app, name: n, by }) => ({ key: x, app, name: n, by })) });
   }
   // Whoever the user talks to more comes first.
   people.sort((a, b) => (a.talk?.ring ?? 0) - (b.talk?.ring ?? 0) || (b.talk?.days ?? 0) - (a.talk?.days ?? 0) || (b.talk?.last ?? "").localeCompare(a.talk?.last ?? "") || a.name.localeCompare(b.name));
@@ -120,7 +122,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (open.length > 0) p.loose = { ids: open.map((f) => f.id), to: heirs(open, out.key) };
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), heard: heardOf(desk, now), ...(heardOff(desk) ? { heardOff: true } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
+  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), heard: heardOf(desk, now), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
@@ -262,6 +264,8 @@ export class People {
   /** Somebody who is known from a group only is taken off the page, and not put there again. */
   drop(k: string) {
     if (appOf(k) === "lark" || personOf(persons(this.desk.db), k) || !metIn(this.desk.db).some((m) => m.who === k)) throw Error("Only for people from a group");
+    const f = friend(this.desk, k);
+    if (f) befriend(this.desk, f, false);
     return this.change(() => unmeet(this.desk, k));
   }
 

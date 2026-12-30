@@ -131,6 +131,13 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	return x
 }
 
+// swept is the people with that much learned from WeChat.
+func swept(x *desk.Net, to *desk.Sweep) *desk.Net {
+	y := *x
+	y.Sweep = to
+	return &y
+}
+
 // unasked takes those who are settled out of the questions.
 func unasked(x *desk.Net, keys []string) {
 	x.Org.Orphans = slices.DeleteFunc(slices.Clone(x.Org.Orphans), func(q desk.Orphans) bool { return slices.Contains(keys, q.Keys[0]) })

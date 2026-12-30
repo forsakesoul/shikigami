@@ -572,6 +572,10 @@ const (
 	// ReadNow reads what is new at once, or tries again after trouble.
 	ReadNow Verb = "readnow"
 	Forget  Verb = "forget"
+	// LearnAll learns from all of WeChat, ForgetAll takes back what that found.
+	LearnAll  Verb = "all-learn"
+	StopAll   Verb = "all-stop"
+	ForgetAll Verb = "all-forget"
 
 	Open  Verb = "open"  // goes back to a session: its tab, or a new one
 	Close Verb = "close" // ends a session; it can be opened again

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -58,6 +59,11 @@ func (w *webbing) sources() {
 		ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) {
 			ui.Column().Children(func() {
 				line()
+				if a == desk.WeChat {
+					w.sweep()
+					w.findFriend(a)
+					return
+				}
 				setting(t.Study(t.Apps[string(a)]), t.WeChatSub, func() {})
 				ui.For(func() []string { return w.studied(a) }, func(k string) string { return k }, func(key string) {
 					now := func() desk.Side {
@@ -76,6 +82,43 @@ func (w *webbing) sources() {
 		ui.Show(func() bool { return at().Douyin != nil }, func() {
 			line()
 			setting(t.FansFrom, t.FansSub, func() {})
+		})
+	})
+}
+
+// sweep is the learning from all of WeChat: a button until the user agreed, then
+// how far it is. Whom it found is on the list, and not named here one by one.
+func (w *webbing) sweep() {
+	t, m := w.T.Net, w.Model
+	at := func() *desk.Sweep { return w.web().Sweep }
+	setting(t.Study(t.Apps[string(desk.WeChat)]), func() string {
+		x := at()
+		switch {
+		case x == nil:
+			return t.AllSub
+		case !x.On:
+			return t.AllOff
+		case len(x.Counted) == 2 && x.Counted[1] == 0:
+			return m.T.LearnSoon
+		case len(x.Counted) == 2:
+			return t.AllCount(x.Counted[0], x.Counted[1])
+		}
+		since, _ := time.Parse(time.DateOnly, x.Since)
+		return t.AllDone(x.Learned, x.People, x.None, since)
+	}, func() {
+		ui.Show(func() bool { return at() == nil }, func() {
+			button(t.AllOnce, nil, plain, func() { m.Do(desk.Action{Do: desk.LearnAll, App: desk.WeChat}) }).Disabled(m.locked)
+		})
+		ui.Show(func() bool { return at() != nil }, func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool { x := at(); return x != nil && x.On && x.Learned > 0 }, func() {
+					button(t.AllWho, nil, plain, func() { w.peopleTab.Set(1) })
+				})
+				ui.Show(func() bool { x := at(); return x != nil && !x.On }, func() {
+					button(m.T.Forget, nil, danger, func() { m.Do(desk.Action{Do: desk.ForgetAll, App: desk.WeChat}) }).Disabled(m.locked)
+				})
+				m.toggle(t.Study(t.Apps[string(desk.WeChat)]), func() bool { x := at(); return x != nil && x.On }, m.pair(desk.LearnAll, desk.StopAll, desk.WeChat))
+			})
 		})
 	})
 }

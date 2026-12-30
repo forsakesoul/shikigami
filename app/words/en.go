@@ -298,6 +298,8 @@ var en = Text{
 		desk.TrustAll:      {Title: fixed("Trust all colleagues?"), Body: body("The AI may agree to what anybody of your organisation in Lark asks and do it without asking you. People from outside are not included." + stillAsksEn), Yes: "Trust all colleagues"},
 		desk.Learn:         {Title: fixed("Learn from Lark chats?"), Body: body("Reads the chats you wrote in during the last 30 days, at most 40. The text goes to the AI you choose and counts against your allowance there. The result stays on this Mac."), Yes: "Start learning"},
 		desk.ForgetThing:   {Title: fixed("Forget this matter?"), Body: body("How it went and what belongs to it are deleted, and it is not put together again. The daily report, chats and sessions stay as they are. This cannot be undone."), Yes: "Forget it", Danger: true},
+		desk.LearnAll:      {Title: fixed("Learn from all WeChat chats?"), Body: body("First this Mac counts whom you talk with most, in direct chats and groups, up to 180 days back. That needs no AI. Then the recent chats of the top 40 go to the AI you choose, with at most 20 questions a day, so it can take two or three days. Of the others only the name and where you talk is noted. The result stays on this Mac and is not used in Lark. It goes on with new messages, and you can stop it at any time."), Yes: "Start learning"},
+		desk.ForgetAll:     {Title: fixed("Forget what came from WeChat?"), Body: body("What was read in WeChat chats is deleted. What you wrote yourself stays. This cannot be undone."), Yes: "Forget", Danger: true},
 		desk.Forget:        {Title: fixed("Forget who does what?"), Body: body("Everything noted is deleted, and learning stops. This cannot be undone."), Yes: "Forget everything", Danger: true},
 		desk.AccountOn:     {Title: named("Cover the Douyin comments of “%s”?"), Body: body("Douyin may restrict accounts that are operated automatically, and this risk cannot be ruled out. Shikigami will look for new comments from time to time and show you drafted replies. It never sends one by itself."), Yes: "Cover"},
 		desk.ToolAdd:       {Title: named("Install “%s”?"), Body: body("It comes from the place below. Afterwards it is checked whether it works."), Yes: "Install"},
@@ -316,7 +318,7 @@ var en = Text{
 		desk.Appoint: fixed("Set"), desk.Unappoint: fixed("Ended"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.ToolFix: fixed("Look at the window that just opened, it takes you through it"), desk.MailStart: fixed("Looking for new mail"),
 		desk.BrowserConnect: fixed("Look at the Chrome window that just opened, then refresh"), desk.AccountOff: named("“%s” is no longer covered"), desk.AccountRemove: named("Removed “%s”"),
-		desk.Reopen: named("Reopened the session of “%s”"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
+		desk.Reopen: named("Reopened the session of “%s”"), desk.LearnAll: fixed("Learning from WeChat"), desk.StopAll: fixed("Stopped"), desk.ForgetAll: fixed("Forgotten"), desk.Forget: fixed("Everything is forgotten"), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
 	},
 
 	OpenApp: "Open Shikigami", Quit: "Quit", MenuDuty: "On call", MenuView: "View", MenuScenes: "Demo",

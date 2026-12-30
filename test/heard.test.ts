@@ -8,7 +8,7 @@ import { apply, concerned, forget, know, learnPrompt, type Learning } from "../s
 import { befriend } from "../src/platforms/lark/friends.ts";
 import { link, setApart } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
-import { dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, heardOff, nameOk, setHeard, takeHeard, type Line } from "../src/platforms/heard.ts";
+import { dueNow, forgetHeard, heard, heardCommand, heardHere, heardIn, heardIs, heardPart, heardOff, mayPass, nameOk, setHeard, takeHeard, type Line } from "../src/platforms/heard.ts";
 import { hearsay, remindHeard } from "../src/platforms/oncall-dates.ts";
 import { look as lookTodos, turnOn as todosOn } from "../src/todos.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -138,6 +138,9 @@ test("WeChat only through those the user named, and nobody once the user turned 
   const wx = { app: "wechat" as const, by: "wechat:wxid_lu", byName: "陆遥", chat: "wxid_lu" };
   twice("老秦", {}, wx); // 24
   expect(names()).toEqual([]);
+  // Found by the reading of all of WeChat: not somebody the user named.
+  befriend(desk, { key: "wechat:wxid_lu", chat: "wxid_lu", name: "陆遥", auto: true }, true, NOW);
+  expect(mayPass(desk, { ...wx, mine: false })).toBe(false);
   befriend(desk, { key: "wechat:wxid_lu", chat: "wxid_lu", name: "陆遥" }, true, NOW);
   twice("老秦", {}, wx);
   expect(heard(desk.db, NOW)).toMatchObject([{ name: "老秦", circle: "life" }]);
