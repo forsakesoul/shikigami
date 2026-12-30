@@ -23,7 +23,9 @@ export { localTime };
 import type { LateRead } from "./late.ts";
 import { answered, arrived, DM_MS, handing, landed, markOut, settleUnclear, stored, told as repeated, unclear, type Unclear } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
-import { voiced } from "./reply-style.ts";
+import { inChinese, voiced } from "./reply-style.ts";
+import { isMarked, wayToWrite } from "./mark.ts";
+import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -452,6 +454,15 @@ export function updateState<T>(env: NodeJS.ProcessEnv, a: ChatPlatform | ((state
   }
 }
 
+/** How to write in the chat of a watch, by whether messages there carry the AI mark, unless the session was told and it has not changed. */
+function wayThere(watch: Watch, message: Message, platform: ChatPlatform, style: string | undefined, told: readonly string[], env: NodeJS.ProcessEnv): { line?: string; tells: string[] } {
+  if (style === undefined || style === "" || !Object.hasOwn(APPS, platform.id)) return { tells: [] };
+  const app = platform.id as ChatApp, peer = app === "wechat" || app === "whatsapp" || app === "telegram" ? watch.chat : watch.p2p === true ? message.sender?.id : undefined;
+  let marked: boolean;
+  try { marked = isMarked({ chat: watch.chat, person: peer === undefined ? undefined : app === "lark" ? peer : app + ":" + peer }, env); } catch { return { tells: [] }; }
+  const key = "way:" + watch.chat + ":" + marked;
+  return told.includes(key) ? { tells: [] } : { line: wayToWrite(marked, inChinese(style)), tells: [key] };
+}
 /** What `ocs dm --json` said about the wake: "parked" = stored, but the owner has no live session. */
 export function dmWake(output: string): string | null {
   for (const line of output.split("\n").reverse()) {
@@ -714,8 +725,7 @@ export async function each<T>(items: Iterable<T>, work: (item: T) => Promise<voi
   }));
 }
 
-/** `unclear`: ocs did not answer in time, so nobody knows yet. */
-export interface PollReport { delivered: number; failed: number; unclear?: number; errors: string[]; watches: number }
+export interface PollReport { delivered: number; failed: number; errors: string[]; watches: number }
 
 /** Did the message reach the watch only because its session follows the chat? */
 const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
@@ -724,7 +734,7 @@ const loose = (w: Watch, m: Message, inThread: boolean): boolean => {
 };
 
 /** Wake one session for one message, at most once. `gone`: the closed session it would have been for. */
-export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed" | "unclear">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
+export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivered" | "failed">, message: Message, routed: Watch, inThread: boolean, gone?: string, why?: string): Promise<"done" | "retry"> {
   const { env, now } = deps, platform = deps.platform ?? defaultChatPlatform(), source = deps.source ?? platform.source(deps.run);
   const id = String(message.message_id);
   let watch = routed, aside: string | undefined;
@@ -753,13 +763,13 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   if (go === "hold") return "retry";
   if (!go) return "done";
   return handing(env, platform, [id], deps.log, async () => {
-  const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said, watch);
+  const context = deps.context?.(watch.owner) ?? null, said = remembered(readState(env, platform).told?.[watch.owner], context, now()), told = said.includes("style"), about = deps.about?.(message, said, watch), way = wayThere(watch, message, platform, deps.text.replyStyle, said, env);
   const near = gone === undefined && why === undefined && deps.text.mayBe !== undefined && loose(watch, message, inThread) ? await alsoHere(readState(env, platform), watch.chat, watch.owner, now(), deps.roster) : [];
   const hint = platform.id === "lark" ? await conversationBrief({
     chat: watch.chat, group: watch.p2p !== true, me: deps.selfIds[watch.as],
     history: deps.historyFor?.(message) ?? [], current: message,
   }, env) : "";
-  const extra = [hint || undefined, readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), aside].filter((x) => x !== undefined).join("\n");
+  const extra = [hint || undefined, readState(env, platform).twice?.includes(id) ? deps.text.again : undefined, deps.text.late?.([messageTime(message)], now()), gone !== undefined ? deps.text.senderGone?.(gone) : undefined, why, near.length > 0 ? deps.text.mayBe?.(near, id) : undefined, ...(about?.lines ?? []), way.line, aside].filter((x) => x !== undefined).join("\n");
   const style = told && deps.text.styleAgain !== undefined ? deps.text.styleAgain : deps.text.replyStyle, voice = voiceOf(env);
   const text = { ...deps.text, ...(voice.asks ? { most: WAKE_BYTES, ...(deps.text.cutWithVoice !== undefined ? { cut: deps.text.cutWithVoice } : {}) } : {}), ...(style !== undefined ? { replyStyle: voiced(style, voice) } : {}), ...(extra !== "" ? { aside: extra } : {}),
     ...(deps.text.wrote !== undefined && watch.p2p === true && !inThread && !message.reply_to ? { replied: (name: string, _origin: string, chat: string) => deps.text.wrote!(name, chat) } : {}) };
@@ -780,7 +790,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   const gaveUp = updateState(env, platform, (state) => {
     if (open) unclear(state, [id], watch.owner, now(), watch.id);
     landed(state, [id]);
-    if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? [])], context, now());
+    if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? []), ...way.tells], context, now());
     if (retry) {
       const attempts = (state.attempts[id] ?? 0) + 1;
       state.attempts[id] = attempts;
@@ -809,7 +819,6 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     return retry;
   });
   if (open) {
-    report.unclear = (report.unclear ?? 0) + 1;
     deps.log("no answer in time from ocs for " + id + " → " + watch.owner + ": not known whether it arrived, not resent");
     return "done";
   }
@@ -1236,8 +1245,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       }
     });
     if (retry) report.failed++;
-    else if (code === "timeout") report.unclear = (report.unclear ?? 0) + 1;
-    else report.delivered++;
+    else if (code !== "timeout") report.delivered++;
     deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;

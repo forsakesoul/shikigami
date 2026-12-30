@@ -3,7 +3,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked } from "../src/mark.ts";
+import { deniesAi, isMarked, mark, marksOf, outgoing, outgoingArgs, setMark, tongue, undoMark, unmark, unmarked, wayToWrite, wentBare } from "../src/mark.ts";
+import { handoverPrompt } from "../src/platforms/lark/oncall-session.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { guidance } from "../src/platforms/lark/party/party.ts";
 import { chatMark, larkOut, recipientOf, setChatMark } from "../src/platforms/lark/mark.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
@@ -180,6 +183,118 @@ test("Slack, Telegram, DingTalk, WeChat, X and mail send what the setting says",
   console.log = (x: string) => { preview = x; };
   try { await xReply(run({}), "reply", ["--reply-to", "1234567890123456789", "--text", "行"], env, "zh"); } finally { console.log = quiet; }
   expect(JSON.parse(preview).text).toBe("[AI 代发] 行");
+});
+
+test("WeChat: what is set for one group or person holds for the first message too, and an unknown chat gets none", async () => {
+  const LAB = "12345678@chatroom", LIN = "wxid_lin0001", quiet = [console.error, process.stdout.write] as const;
+  let known: string | undefined = LAB, calls: string[][] = [];
+  // Nothing was sent there lately: `sent` is empty.
+  const run = async (args: readonly string[]) => { calls.push([...args]); return args.includes("--dry-run") ? { code: 0, stdout: JSON.stringify(known ? { resolved_wxid: known } : {}), stderr: "" } : { code: 1, stdout: args[0] === "sent" ? "[]" : "{}", stderr: "" }; };
+  const go = async (...args: string[]) => {
+    calls = []; process.exitCode = 0; console.error = () => {}; process.stdout.write = () => true;
+    try { await wechatSend(run, "send", ["--text", "行", ...args], "zh"); } finally { [console.error, process.stdout.write] = quiet; }
+    return calls.find((c) => c[0] === "send" && !c.includes("--dry-run"))?.find((x) => x.includes("行"));
+  };
+  setMark("chats", [LAB], true, env);
+  expect(await go("--recipient", LAB)).toBe("[AI 代发] 行");
+  expect(calls.some((c) => c.includes("--dry-run"))).toBeFalse();
+  expect(await go("--recipient=" + LAB)).toBe("[AI 代发] 行");
+  expect(await go("--recipient", "联调群")).toBe("[AI 代发] 行");
+  known = undefined;
+  expect(await go("--recipient", "联调群")).toBeUndefined();
+  expect(process.exitCode).toBe(4);
+  setMark("chats", [LAB], null, env);
+  setMark("people", ["wechat:" + LIN], true, env);
+  expect(await go("--recipient", LIN)).toBe("[AI 代发] 行");
+  known = LIN;
+  expect(await go("--recipient", "小林")).toBe("[AI 代发] 行");
+  // Another app's exception, or one that says the same as the setting, asks nothing.
+  known = undefined;
+  setMark("people", ["wechat:" + LIN], null, env);
+  setMark("chats", [GROUP], true, env);
+  expect(await go("--recipient", "小林")).toBe("行");
+  setMark("all", [], true, env);
+  setMark("people", ["wechat:" + LIN], true, env);
+  expect(await go("--recipient", "小林")).toBe("[AI 代发] 行");
+});
+
+test("Slack, Telegram and DingTalk: what is set for one person or group holds for send and reply", async () => {
+  const quiet = [console.error, console.log, process.stdout.write] as const;
+  let calls: string[][] = [], known = true;
+  const run = async (args: readonly string[]) => {
+    calls.push([...args]);
+    const is = (x: string) => args.some((a) => a === x), ok = (v: unknown) => ({ code: 0, stdout: JSON.stringify(v), stderr: "" });
+    if (is("conversations.open")) return ok({ ok: true, channel: { id: "D0FAKELIN" } });
+    if (is("conversations.info")) return ok({ ok: true, channel: { id: "D0FAKELIN", is_im: true, ...(known ? { user: "U0FAKELIN" } : {}) } });
+    if (is("info")) return ok({ ok: true, chat: "@lin_test", kind: "user", ...(known ? { id: "12345" } : {}) });
+    if (is("+messages-mget")) return ok({ messages: known ? [{ messageId: "msg0000001", conversationId: "cidLab0123456789==", text: "x" }] : [] });
+    if (is("conversation-info")) return ok({ result: is("cidLab0123456789==") ? { conversationType: "group" } : { conversationType: "single", ...(known ? { openConversationId: "cidLin0123456789==" } : {}) } });
+    return { code: 1, stdout: "{}", stderr: "" };
+  };
+  const go = async (send: (run: never, kind: "send" | "reply", args: string[], lang: "zh", env: NodeJS.ProcessEnv) => Promise<unknown>, kind: "send" | "reply", ...args: string[]) => {
+    calls = []; process.exitCode = 0; console.error = console.log = () => {}; process.stdout.write = () => true;
+    try { await send(run as never, kind, [...args, "--text", "行"], "zh", env); } finally { [console.error, console.log, process.stdout.write] = quiet; }
+    return calls.flat().find((x) => x.includes("行"))?.replace(/^text=/, "");
+  };
+  const MARKED = "[AI 代发] 行", OPEN = ["--open-dingtalk-id", "openLin001"];
+  setMark("chats", ["cidLab0123456789=="], true, env);
+  expect(await go(dingtalkSend, "reply", "--message-id", "msg0000001")).toBe(MARKED);
+  setMark("people", ["slack:U0FAKELIN", "telegram:12345", "dingtalk:openLin001"], true, env);
+  expect(await go(slackSend, "send", "--user", "U0FAKELIN")).toBe(MARKED);
+  expect(await go(slackSend, "send", "--channel", "D0FAKELIN")).toBe(MARKED);
+  expect(await go(slackSend, "send", "--channel", "C0FAKELAB")).toBe("行");
+  expect(await go(telegramSend, "send", "--chat", "12345")).toBe(MARKED);
+  expect(await go(telegramSend, "reply", "--reply-to", "12345/7")).toBe(MARKED);
+  expect(await go(telegramSend, "send", "--chat", "@lin_test")).toBe(MARKED);
+  expect(await go(telegramSend, "send", "--chat", "-10012345")).toBe("行");
+  expect(await go(dingtalkSend, "send", ...OPEN)).toBe(MARKED);
+  expect(calls.flat()).toContain("--ai-tag=true");
+  expect(await go(dingtalkSend, "send", "--group", "cidLin0123456789==")).toBe(MARKED);
+  expect(await go(dingtalkSend, "send", "--group", "cidBen0123456789==")).toBe("行");
+  known = false;
+  for (const [send, kind, ...args] of [[slackSend, "send", "--channel", "D0FAKELIN"], [telegramSend, "send", "--chat", "@lin_test"], [dingtalkSend, "reply", "--message-id", "msg0000001"], [dingtalkSend, "send", "--group", "cidLin0123456789=="]] as const) {
+    expect([args, await go(send as never, kind, ...args), process.exitCode]).toEqual([args, undefined, 4]);
+  }
+  setMark("people", ["slack:U0FAKELIN", "telegram:12345", "dingtalk:openLin001"], null, env);
+  setMark("chats", ["cidLab0123456789=="], null, env);
+  for (const [send, ...args] of [[slackSend, "--channel", "D0FAKELIN"], [telegramSend, "--chat", "@lin_test"], [dingtalkSend, "--group", "cidLin0123456789=="]] as const) {
+    expect([args, await go(send as never, "send", ...args), calls.length]).toEqual([args, "行", 1]); // nothing is asked for nothing
+  }
+});
+
+test("a chat's drafts and sessions are told which of the two ways holds there", () => {
+  const desk = Object.create(Desk.prototype) as Desk, lin = { chat: DIRECT, peer: ANN };
+  Object.defineProperty(desk, "app", { value: "lark", configurable: true });
+  expect([desk.way(lin), desk.way(lin, true)]).toEqual([wayToWrite(false, false), wayToWrite(false, true)]);
+  setMark("people", [ANN], true, env);
+  expect([desk.way(lin), desk.way({ chat: GROUP })]).toEqual([wayToWrite(true, false), wayToWrite(false, false)]);
+  Object.defineProperty(desk, "app", { value: "telegram" });
+  setMark("people", ["telegram:12345"], true, env);
+  expect(desk.way({ chat: "12345", peer: "12345" }, true)).toBe(wayToWrite(true, true));
+  for (const [app, chat] of [["lark", DIRECT], ["wechat", "1@chatroom"], ["slack", "D1"]] as const) for (const lang of ["zh", "en"] as const)
+    expect(handoverPrompt(chat, "A", lang, "shikigami", app, false, undefined, "", "", wayToWrite(true, lang === "zh"))).toContain(wayToWrite(true, lang === "zh"));
+});
+test("where the mark is wanted, what could have text with it is not sent alone, and what cannot goes out with a word to the session", async () => {
+  const quiet = [console.error, process.stdout.write] as const, LAB = "12345678@chatroom";
+  let sent = 0, said = "";
+  const run = async (args: readonly string[]) => {
+    if (args.includes("--dry-run")) return { code: 0, stdout: JSON.stringify({ resolved_wxid: LAB }), stderr: "" };
+    if (args.includes("--media-id") || args.includes("--file") || args.includes("--image")) sent++;
+    return { code: 1, stdout: "{}", stderr: "" };
+  };
+  const go = async (f: () => Promise<unknown>) => {
+    sent = 0; said = ""; process.exitCode = 0; console.error = (x: string) => { said += x; }; process.stdout.write = () => true;
+    try { await f(); } finally { [console.error, process.stdout.write] = quiet; }
+    return [sent, process.exitCode === 4, said.includes(wentBare.zh)];
+  };
+  const dingtalk = (...what: string[]) => go(() => dingtalkSend(run, "send", ["--group", "cid", ...what], "zh", env)), PIC = ["--media-id", "m1"], DOC = ["--file", "a.pdf"], wechat = () => go(() => wechatSend(run, "send", ["--image", "a.png", "--recipient", "联调群"], "zh"));
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[1, false, false], [1, false, false], [1, false, false]]);
+  setMark("chats", [LAB], true, env);
+  expect(await wechat()).toEqual([1, false, true]);
+  setMark("all", [], true, env);
+  expect([await dingtalk(...PIC), await dingtalk(...DOC), await wechat()]).toEqual([[0, true, false], [1, false, true], [1, false, true]]);
+  setMark("chats", [LAB], false, env);
+  expect(await wechat()).toEqual([1, false, false]);
 });
 
 test("a note to oneself changes it, and says what", () => {

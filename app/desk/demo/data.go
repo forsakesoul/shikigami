@@ -42,11 +42,12 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Notify = &desk.Notify{Decide: desk.OnIsland, Fault: desk.OnIsland, FYI: desk.List, Lark: true, From: 23, To: 8, Allowed: scene != Offline}
 	s.Voice = &desk.Voice{State: "off", Found: []desk.FoundVoice{{ID: "a1", Name: "my-voice", Path: "/Users/demo/.claude/skills/my-voice/SKILL.md"}, {ID: "b2", Name: "team-voice", Path: "/Users/demo/.agents/skills/team-voice/SKILL.md"}}}
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
-	s.Marks = &desk.Marks{}
+	s.Marks, s.Waiting = &desk.Marks{}, []desk.Wait{}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
 		return s
 	}
+	s.Waiting = waitings(scene, now, lang)
 	s.Asks = []desk.Ask{
 		{ID: "a1", From: n["s2"], At: ago(6), CanOpen: true, CanLater: true,
 			Text: n["a1"]},
@@ -56,6 +57,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "a3", From: n["s3"], At: ago(31), CanOpen: true, WaitsFor: n["c1"], Text: n["a3"]},
 		{ID: "a4", From: n["s1"], At: ago(140), CanOpen: true, Calm: true, Text: n["a4"]},
 		{ID: "a5", From: n["s3"], At: ago(260), CanOpen: true, Calm: true, Text: n["a5"]},
+	}
+	s.Runs = []desk.PluginRun{
+		{ID: "7c1d20aa", Plugin: "crew", Title: n["run1"], State: "accepted", At: ago(12)},
+		{ID: "5e0b93f1", Plugin: "crew", Title: n["run2"], State: "completed", At: ago(95)},
 	}
 	s.Blocked = []desk.Halted{{ID: "s3", Name: n["s3"], Text: n["bdt"], At: ago(12)}}
 	s.Board = []desk.Pending{
@@ -124,7 +129,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		withoutLark(&s)
 		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
 		s.Apps[0].State = "missing"
-		s.Chats, s.Contacts, s.Asks, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, true, false
+		s.Chats, s.Contacts, s.Asks, s.Runs, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
 }
@@ -148,6 +153,7 @@ func withoutLark(s *desk.Snapshot) {
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
 		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1
 	})
+	n.Heard = slices.DeleteFunc(slices.Clone(n.Heard), func(h desk.Heard) bool { return h.Circle != desk.Life })
 	s.Net = &n
 }
 

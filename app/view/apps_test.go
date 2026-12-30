@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,10 +19,10 @@ func TestNoLark(t *testing.T) {
 	b := open(t, demo.NoLark, pageHome)
 	w := b.m.T
 	for page, no := range map[string][]string{
-		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
+		pageHome:     {w.AllLark, w.FaultTitle},
 		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
-		pagePeople:   {w.Net.Meet},
+		pagePeople:   {w.Apps.Who},
 	} {
 		b.m.Go(page)
 		b.settle()
@@ -38,6 +37,18 @@ func TestNoLark(t *testing.T) {
 	b.settle()
 	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
+	b.settle()
+	// Who does what is learned from any app. Only without one it says so.
+	b.click(w.Net.ReadAll)
+	if b.m.question.Peek() == nil {
+		t.Error("cannot learn without Lark")
+	}
+	b.click(w.Cancel)
+	b.alter(func(s *desk.Snapshot) {
+		s.WeChatReady, s.Apps = false, []desk.Connection{{App: desk.Lark, State: "ready"}}
+		n := *s.Net
+		n.People, s.Net = nil, &n
+	})
 	b.settle()
 	b.has(w.Apps.Who)
 	b.click(w.Apps.GoConnect)
@@ -122,14 +133,7 @@ func TestAppShots(t *testing.T) {
 		b.tt.SetDark(x.dark)
 		b.settle()
 		b.tt.Advance(time.Second)
-		f, err := os.Create(filepath.Join(dir, x.name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, b.tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
+		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }
 

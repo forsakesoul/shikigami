@@ -20,7 +20,6 @@ const SPAWN_WAIT_MS = 90_000;
 
 const back = (chat: string, me: string) => "shikigami lark handoff " + chat + " --to " + me;
 const en = {
-  usage: "usage: shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>|-]",
   taken: (owner: string, chat: string, me: string) => "shikigami lark: not sent, nothing changed. This direct chat (" + chat + ") was handed to " + owner + ", and only that session writes there. Pass on what matters with: ocs dm " + owner + " \"…\". To take the chat back: " + back(chat, me),
   answering: (owner: string, chat: string, me: string) => "shikigami lark: not sent. That message woke " + owner + ", which answers it. To take the whole chat over: " + back(chat, me),
   passed: (owner: string, id: string) => "shikigami lark: not sent. " + id + " was passed to " + owner + ", and only that session answers it. Pass on what matters with: ocs dm " + owner + " \"…\"",
@@ -57,7 +56,6 @@ const en = {
   lost: (name: string, chat: string, to: string, me: string) => "[lark] The direct chat with " + name + " (" + chat + ") now belongs to " + to + ". Messages there no longer wake you, and shikigami refuses yours. Do not send a draft you still have: pass it on with ocs dm " + to + " \"…\". To take the chat back: " + back(chat, me),
 };
 const zh: typeof en = {
-  usage: "用法: shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>|-]",
   taken: (owner, chat, me) => "shikigami lark: 没有发出，也没有改动。这个私聊（" + chat + "）已经交给 " + owner + "，只有它能在那里说话。要转告的事用：ocs dm " + owner + " \"…\"。要拿回来：" + back(chat, me),
   answering: (owner, chat, me) => "shikigami lark: 没有发出。那条消息叫醒的是 " + owner + "，由它来回。要把整个私聊接过来：" + back(chat, me),
   passed: (owner, id) => "shikigami lark: 没有发出。" + id + " 已经转给 " + owner + "，只有它能回这条。要转告的事用：ocs dm " + owner + " \"…\"",
@@ -94,10 +92,8 @@ const zh: typeof en = {
   lost: (name, chat, to, me) => "[飞书] 和 " + name + " 的私聊（" + chat + "）现在归 " + to + "。那里的消息不会再叫醒你，你往那里发也会被拦下。手里还没发的草稿不要发，用 ocs dm " + to + " \"…\" 转给它。要拿回来：" + back(chat, me),
 };
 // Read by agents, like the reminder of the hook: English does for the others.
-const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en, usage: "使い方: shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>|-]",
-  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
-  es: { ...en, usage: "uso: shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>|-]",
-  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
+const texts: Record<Locale, typeof en> = { en, zh, ja: { ...en,  passed: (owner, id) => "shikigami lark: 送信していません。" + id + " は " + owner + " に渡されており、返信できるのはそのセッションだけです。伝えることがあれば: ocs dm " + owner + " \"…\"", tab: (name) => name + " さんとのチャット" },
+  es: { ...en,  passed: (owner, id) => "shikigami lark: no se envió. " + id + " se pasó a " + owner + " y solo esa sesión lo responde. Para avisarle de algo: ocs dm " + owner + " \"…\"", tab: (name) => "Chat con " + name } };
 export const handoffMessages = (lang: Locale): typeof en => texts[lang];
 
 const same = (owner: string, me: readonly string[]) => me.includes(owner.toLowerCase());

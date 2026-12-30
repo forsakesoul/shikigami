@@ -51,7 +51,7 @@ Every question is complete: why it comes up now, two to four options, the one ad
 
 In a direct chat the first question goes out at once. Those of the next half hour go together in one message, with numbers. They can reply "1A 2B" or answer only one. If it is not clear which one they mean, they are asked once. A choice is confirmed with "Noted".
 
-If they use Shikigami too, and on-call covers their direct chat with you, their Overview and on-call tab get a part "Decide for you": they pick an option, write a sentence, or skip it. The answer still comes from their own Lark. Their on-call never answers such a question, whether it carries an AI mark or not.
+If they use Shikigami too, and on-call covers their direct chat with you, the list **Waiting** on their Chats page and their on-call tab get a part "Decide for you": they pick an option, write a sentence, or skip it. The answer still comes from their own Lark. Their on-call never answers such a question, whether it carries an AI mark or not.
 
 They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if only one message waits for an answer there. Only the accounts you named count, not others in the group and not bots. "Let me check and get back to you" is not an answer: the request goes on waiting. Nor is a message marked as written by an AI, unless the mark says that the person approved it.
 

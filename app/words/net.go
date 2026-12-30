@@ -30,11 +30,16 @@ type Net struct {
 	Nobody, NoNick, ToFace, ToOthers string
 	// SettleTeam and SettleLeads ask about several at once; Whys tell why
 	// somebody may be the boss.
-	SettleTeam                                func(team, boss string, n int) string
-	SettleLeads                               func(boss string, n int) string
-	SettleN                                   func(n int) string
-	Whys                                      map[string]func(n int) string
-	AllRight, NotAll, Others, FindOne, IsBoss string
+	SettleTeam                        func(team, boss string, n int) string
+	SettleLeads                       func(boss string, n int) string
+	SettleN                           func(n int) string
+	Whys                              map[string]func(n int) string
+	AllRight, NotAll, Others, FindOne string
+	// All is the learning from all of WeChat. AllDone: about so many of so many people,
+	// about none others nothing was found, and the oldest message there is.
+	AllSub, AllOnce, AllOff, AllWho string
+	AllCount                        func(n, of int) string
+	AllDone                         func(n, of, none int, since time.Time) string
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, LearnThem string
 	// These name the chat app.
@@ -60,8 +65,9 @@ type Net struct {
 	Back                                                                                                                                                                                                                                               func(time.Time) string
 	// LastSaid is when something was last said in a session.
 	LastSaid func(ago string) string
-	// MarkTitle is whether what an AI sends says so. MarkWord is the mark itself, as in src/mark.ts.
-	MarkTitle, Mark, MarkSub, MarkOff, MarkOn, MarkFollow, MarkSeen, MarkWord, MarkEg, MarkYes, MarkNone, MarkSet string
+	// MarkTitle is how an AI writes for the user: with the mark, told apart from them, or without, as
+	// they do themselves. MarkWord is the mark itself, as in src/mark.ts.
+	MarkTitle, MarkSub, MarkOff, MarkOn, MarkFollow, MarkWord, MarkOnSub, MarkOnEg, MarkOffSub, MarkOffEg, MarkSet string
 	// Parts, Tones, Cares and Near name what the service writes in one word.
 	Parts, Tones, Cares, Near, Apps map[string]string
 }
@@ -108,7 +114,7 @@ var netZh = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("确认这 %d 个", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向这个人汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向这个人汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向这个人汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
-	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字", IsBoss: "向这个人汇报",
+	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
 	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习这个人",
 	ReadWhat: "读什么", NotRead: "还不能读",
@@ -118,7 +124,7 @@ var netZh = Net{
 		}
 		return fmt.Sprintf("已选 %d 人", n)
 	},
-	ReadAll: "从飞书开始", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
+	ReadAll: "开始读", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
 	LastRead:   func(ago string) string { return "上次 " + ago },
 	Troubles:   map[string]string{"quota": "{AI} 额度用完了", "key": "{AI} 缺 key", "net": "{AI} 连不上它的服务器，检查网络和代理", "model": "{AI} 现在的模型用不了", "signin": "{AI} 没有登录", "start": "{AI} 打不开", "old": "{AI} 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
@@ -132,15 +138,27 @@ var netZh = Net{
 	YouSaidSub: "最优先，不会被推测改掉",
 	Book:       "飞书通讯录",
 	BookSub:    "每周核对一次部门，跟着上面的学习开关",
-	WeChatSub:  "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
-	FansFrom:   "抖音评论",
-	FansSub:    "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
-	Never:      "还没有读过",
-	Sessions:   "会话图",
-	NoWeb:      "没有会话在跟进对话",
-	NoWebSub:   "会话开始跟进一个群，或者在等谁回复时，会出现在这里。",
-	Someone:    "私聊",
-	SomeGroup:  "群",
+	AllSub:     "读一遍这台 Mac 上的微信记录，学和你聊得多的人。也可以在下面搜名字，只学一个人", AllOnce: "全部学一次", AllOff: "已停，学到的还在", AllWho: "看学到了谁",
+	AllCount: func(n, of int) string { return fmt.Sprintf("正在数和谁聊得多，%d / %d 个聊天", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("学了 %d / %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf("，另有 %d 人看过，没有可记的", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf("。这台 Mac 上最早的微信记录是 %d 年 %d 月 %d 日", since.Year(), int(since.Month()), since.Day())
+		}
+		return out
+	},
+	WeChatSub: "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
+	FansFrom:  "抖音评论",
+	FansSub:   "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
+	Never:     "还没有读过",
+	Sessions:  "会话图",
+	NoWeb:     "没有会话在跟进对话",
+	NoWebSub:  "会话开始跟进一个群，或者在等谁回复时，会出现在这里。",
+	Someone:   "私聊",
+	SomeGroup: "群",
 
 	Closed: "已关闭",
 	HandTo: named("交给「%s」"),
@@ -177,8 +195,9 @@ var netZh = Net{
 	No:     "不是",
 	Duties: "负责",
 	HowTo:  "怎么说话", LastSaid: named("最后活动：%s"),
-	MarkTitle: "AI 替我发的消息", Mark: "AI 标记", MarkSub: "选了马上生效。你自己打的字不会标。单个人在人物卡片里改，单个群在对话页的菜单里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
-	MarkSeen: "对方会看到", MarkWord: "[AI 代发] ", MarkEg: "可以，明天上午发你", MarkYes: "你点过同意再发的，写「[AI 代发，本人已确认]」。", MarkNone: "只是不加字。对方认真问是不是 AI，不会否认，会转给你来答。", MarkSet: "改好了",
+	MarkTitle: "AI 替我发的消息", MarkSub: "从下一条起生效。你自己打的字不会标。单个人在人物卡片里改，单个群在「对话」页的「…」里改", MarkOff: "不带标记", MarkOn: "带标记", MarkFollow: "跟随总设置",
+	MarkWord: "[AI 代发] ", MarkOnSub: "对方分得清哪句是你说的，哪句是 AI 代发的。你点过同意再发的，写「[AI 代发，本人已确认]」。图片和文件要配一句话一起发；有的合不到一条，比如微信里的，就不带标记照发。", MarkOnEg: "文件在群文档里，价格要等本人定",
+	MarkOffSub: "代发的就是你说的，用你的口气，对方不会觉得换了人。认真问是不是 AI，不会否认，会转给你来答。", MarkOffEg: "文件在群文档里，价格我来定", MarkSet: "改好了",
 
 	ToLife:   "归到生活",
 	ToFans:   "归到粉丝",
@@ -254,7 +273,7 @@ var netEn = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirm these %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
-	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name", IsBoss: "Reports to them",
+	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
 	MeetFrom: named("Choose from %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Learn",
 	ReadWhat: "What to read", NotRead: "not possible yet",
@@ -264,7 +283,7 @@ var netEn = Net{
 		}
 		return fmt.Sprintf("%d chosen", n)
 	},
-	ReadAll: "Start with Lark", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
+	ReadAll: "Start reading", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
 	LastRead:   func(ago string) string { return "Last read " + ago },
 	Troubles:   map[string]string{"quota": "Your {AI} allowance is used up", "key": "{AI} has no key", "net": "{AI} cannot reach its server: check the network and the proxy", "model": "{AI} cannot use its current model", "signin": "{AI} is not signed in", "start": "{AI} does not start", "old": "{AI} is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
@@ -278,15 +297,27 @@ var netEn = Net{
 	YouSaidSub: "Goes first. No guess changes it",
 	Book:       "Lark contacts",
 	BookSub:    "Departments, once a week, while the switch above is on",
-	WeChatSub:  "Only people you name, and groups you hand over. Find them below, one click starts it",
-	FansFrom:   "Douyin comments",
-	FansSub:    "Counts who comments and how often. With many comments, a model sums up once a day what people say",
-	Never:      "Not read yet",
-	Sessions:   "Sessions",
-	NoWeb:      "No session follows a chat",
-	NoWebSub:   "A session shows up here when it follows a group or waits for an answer.",
-	Someone:    "Direct chat",
-	SomeGroup:  "Group",
+	AllSub:     "Goes through the WeChat history on this Mac once and learns about the people you talk with most. Or find a single person below", AllOnce: "Learn from all", AllOff: "Stopped. What was learned is still here", AllWho: "See who",
+	AllCount: func(n, of int) string { return fmt.Sprintf("Counting whom you talk with most: %d of %d chats", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("Learned about %d of %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf(". Read %d more with nothing to note", none)
+		}
+		if !since.IsZero() {
+			out += ". The oldest message on this Mac is from " + since.Format("January 2, 2006")
+		}
+		return out
+	},
+	WeChatSub: "Only people you name, and groups you hand over. Find them below, one click starts it",
+	FansFrom:  "Douyin comments",
+	FansSub:   "Counts who comments and how often. With many comments, a model sums up once a day what people say",
+	Never:     "Not read yet",
+	Sessions:  "Sessions",
+	NoWeb:     "No session follows a chat",
+	NoWebSub:  "A session shows up here when it follows a group or waits for an answer.",
+	Someone:   "Direct chat",
+	SomeGroup: "Group",
 
 	Closed: "Closed",
 	HandTo: named("Hand to “%s”"),
@@ -323,8 +354,9 @@ var netEn = Net{
 	No:     "No",
 	Duties: "Takes care of",
 	HowTo:  "How you talk", LastSaid: named("Last active: %s"),
-	MarkTitle: "Messages an AI sends for me", Mark: "AI mark", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
-	MarkSeen: "They will see", MarkWord: "[sent by AI] ", MarkEg: "Sure, I'll send it tomorrow morning", MarkYes: "With your yes to the text it reads “[sent by AI, approved by me]”.", MarkNone: "It only leaves the words out. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkSet: "Changed",
+	MarkTitle: "Messages an AI sends for me", MarkSub: "Applies at once. What you type yourself is never marked. Set one person on their card, one group in its menu under Chats", MarkOff: "No mark", MarkOn: "Marked", MarkFollow: "As set for all",
+	MarkWord: "[sent by AI] ", MarkOnSub: "Others can tell what you wrote from what an AI sent for you. With your yes to the text it reads “[sent by AI, approved by me]”. Pictures and files need a line of text with them. Where an app cannot combine the two, as in WeChat, they go out unmarked.", MarkOnEg: "The file is in the group docs. The price is for the owner to decide",
+	MarkOffSub: "What is sent is you speaking, in your own voice, as if nobody else wrote. If somebody seriously asks whether it is an AI, that is never denied but handed to you.", MarkOffEg: "The file is in the group docs. I decide on the price", MarkSet: "Changed",
 
 	ToLife:   "Move to private",
 	ToFans:   "Move to audience",
@@ -398,7 +430,7 @@ var netJa = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("この %d 人で確定", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
-	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す", IsBoss: "この人が上司",
+	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
 	MeetFrom: named("%s から選ぶ"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を学ぶ",
 	ReadWhat: "読む対象", NotRead: "まだ読めません",
@@ -408,7 +440,7 @@ var netJa = Net{
 		}
 		return fmt.Sprintf("%d 人を選択中", n)
 	},
-	ReadAll: "Lark から始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
+	ReadAll: "読み始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
 	LastRead:   func(ago string) string { return "前回：" + ago },
 	Troubles:   map[string]string{"quota": "{AI} の利用枠を使い切りました", "key": "{AI} のキーがありません", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください", "model": "{AI} の今のモデルが使えません", "signin": "{AI} にログインしていません", "start": "{AI} を起動できません", "old": "{AI} が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
@@ -422,15 +454,29 @@ var netJa = Net{
 	YouSaidSub: "最優先です。推測で変わることはありません",
 	Book:       "Lark の連絡先",
 	BookSub:    "上の設定がオンの間、週に 1 回部署を確認します",
-	WeChatSub:  "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
-	FansFrom:   "Douyin のコメント",
-	FansSub:    "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
-	Never:      "まだ読んでいません",
-	Sessions:   "セッション図",
-	NoWeb:      "チャットを担当しているセッションはありません",
-	NoWebSub:   "グループを担当したり返信を待ったりすると、ここに表示されます。",
-	Someone:    "個人チャット",
-	SomeGroup:  "グループ",
+	AllSub:     "この Mac にある WeChat の履歴を一度読み、よく話す人を学びます。下で名前を検索して、1 人だけ学ぶこともできます", AllOnce: "全体から一度学ぶ", AllOff: "停止中です。学んだ内容は残っています", AllWho: "学んだ人を見る",
+	AllCount: func(n, of int) string {
+		return fmt.Sprintf("よく話す人を数えています：%d / %d 件のチャット", n, of)
+	},
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("%d / %d 人を学習しました", n, of)
+		if none > 0 {
+			out += fmt.Sprintf("。ほかに %d 人は、読みましたが記録することがありませんでした", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf("。この Mac にある最も古いメッセージは %d 年 %d 月 %d 日です", since.Year(), int(since.Month()), since.Day())
+		}
+		return out
+	},
+	WeChatSub: "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
+	FansFrom:  "Douyin のコメント",
+	FansSub:   "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
+	Never:     "まだ読んでいません",
+	Sessions:  "セッション図",
+	NoWeb:     "チャットを担当しているセッションはありません",
+	NoWebSub:  "グループを担当したり返信を待ったりすると、ここに表示されます。",
+	Someone:   "個人チャット",
+	SomeGroup: "グループ",
 
 	Closed: "終了済み",
 	HandTo: named("「%s」に渡す"),
@@ -467,8 +513,9 @@ var netJa = Net{
 	No:     "いいえ",
 	Duties: "担当",
 	HowTo:  "話し方", LastSaid: named("最後の動き：%s"),
-	MarkTitle: "AI が代わりに送るメッセージ", Mark: "AI の印", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
-	MarkSeen: "相手に見える文", MarkWord: "[AI 代理送信] ", MarkEg: "大丈夫です。明日の午前に送ります", MarkYes: "あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。", MarkNone: "印を付けないだけです。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkSet: "変更しました",
+	MarkTitle: "AI が代わりに送るメッセージ", MarkSub: "すぐに反映されます。自分で入力した文には付きません。個人は人物カード、グループはチャット画面のメニューで変えられます", MarkOff: "印なし", MarkOn: "印あり", MarkFollow: "全体の設定",
+	MarkWord: "[AI 代理送信] ", MarkOnSub: "あなたの言葉と AI の代理送信を、相手が見分けられます。あなたが承認した文には「[AI 代理送信・本人確認済み]」と付きます。画像やファイルには一文を添えて送ります。WeChat のように一緒に送れない場合は、印なしで送ります。", MarkOnEg: "ファイルはグループの資料にあります。価格は本人が決めます",
+	MarkOffSub: "あなた自身の言葉として、あなたの口調で送ります。AI かどうか真剣に聞かれたら、否定せず、あなたに回します。", MarkOffEg: "ファイルはグループの資料にあります。価格は私が決めます", MarkSet: "変更しました",
 
 	ToLife:   "プライベートに移す",
 	ToFans:   "ファンに移す",
@@ -546,7 +593,7 @@ var netEs = Net{
 	},
 	SettleN:  func(n int) string { return fmt.Sprintf("Confirmar estas %d", n) },
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
-	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre", IsBoss: "Responde a",
+	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
 	MeetFrom: named("Elegir de %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Aprender",
 	ReadWhat: "Qué leer", NotRead: "aún no es posible",
@@ -556,7 +603,7 @@ var netEs = Net{
 		}
 		return fmt.Sprintf("%d elegidas", n)
 	},
-	ReadAll: "Empezar con Lark", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
+	ReadAll: "Empezar a leer", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
 	LastRead:   func(ago string) string { return "Última lectura: " + ago },
 	Troubles:   map[string]string{"quota": "Se agotó tu cuota de {AI}", "key": "A {AI} le falta la clave", "net": "{AI} no llega a su servidor: revisa la red y el proxy", "model": "{AI} no puede usar su modelo actual", "signin": "{AI} no tiene la sesión iniciada", "start": "{AI} no arranca", "old": "{AI} es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },
@@ -570,15 +617,27 @@ var netEs = Net{
 	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
 	Book:       "Contactos de Lark",
 	BookSub:    "Los departamentos, una vez por semana, con el ajuste de arriba activado",
-	WeChatSub:  "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
-	FansFrom:   "Comentarios de Douyin",
-	FansSub:    "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
-	Never:      "Aún sin leer",
-	Sessions:   "Sesiones",
-	NoWeb:      "Ninguna sesión sigue un chat",
-	NoWebSub:   "Una sesión aparece aquí cuando sigue un grupo o espera una respuesta.",
-	Someone:    "Chat directo",
-	SomeGroup:  "Grupo",
+	AllSub:     "Recorre una vez el historial de WeChat de este Mac y aprende de las personas con las que más hablas. O busca abajo a una sola", AllOnce: "Aprender de todo", AllOff: "Detenido. Lo aprendido sigue aquí", AllWho: "Ver a quién",
+	AllCount: func(n, of int) string { return fmt.Sprintf("Contando con quién hablas más: %d de %d chats", n, of) },
+	AllDone: func(n, of, none int, since time.Time) string {
+		out := fmt.Sprintf("Aprendido de %d de %d", n, of)
+		if none > 0 {
+			out += fmt.Sprintf(". Otras %d leídas, sin nada que anotar", none)
+		}
+		if !since.IsZero() {
+			out += fmt.Sprintf(". El mensaje más antiguo de este Mac es del %d/%d/%d", since.Day(), int(since.Month()), since.Year())
+		}
+		return out
+	},
+	WeChatSub: "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
+	FansFrom:  "Comentarios de Douyin",
+	FansSub:   "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
+	Never:     "Aún sin leer",
+	Sessions:  "Sesiones",
+	NoWeb:     "Ninguna sesión sigue un chat",
+	NoWebSub:  "Una sesión aparece aquí cuando sigue un grupo o espera una respuesta.",
+	Someone:   "Chat directo",
+	SomeGroup: "Grupo",
 
 	Closed: "Cerrada",
 	HandTo: named("Pasar a «%s»"),
@@ -615,8 +674,9 @@ var netEs = Net{
 	No:     "No",
 	Duties: "Se encarga de",
 	HowTo:  "Cómo le hablas", LastSaid: named("Última actividad: %s"),
-	MarkTitle: "Mensajes que la IA envía por mí", Mark: "Marca de IA", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
-	MarkSeen: "Lo que verán", MarkWord: "[enviado por IA] ", MarkEg: "Claro, te lo envío mañana por la mañana", MarkYes: "Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]».", MarkNone: "Solo se omite el texto. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkSet: "Cambiado",
+	MarkTitle: "Mensajes que la IA envía por mí", MarkSub: "Se aplica al momento. Lo que escribes tú no se marca. Una persona se ajusta en su ficha y un grupo en su menú de Chats", MarkOff: "Sin marca", MarkOn: "Con marca", MarkFollow: "Ajuste general",
+	MarkWord: "[enviado por IA] ", MarkOnSub: "Los demás distinguen lo que escribes tú de lo que envía la IA. Si diste el sí al texto, pone «[enviado por IA, aprobado por mí]». Las imágenes y los archivos van con una línea de texto. Donde no se pueden combinar, como en WeChat, salen sin marca.", MarkOnEg: "El archivo está en los documentos del grupo. El precio lo decide el titular",
+	MarkOffSub: "Lo enviado eres tú, con tu forma de hablar, como si nadie más escribiera. Si alguien pregunta en serio si es una IA, nunca se niega y te lo paso a ti.", MarkOffEg: "El archivo está en los documentos del grupo. El precio lo decido yo", MarkSet: "Cambiado",
 
 	ToLife:   "Pasar a vida privada",
 	ToFans:   "Pasar a público",

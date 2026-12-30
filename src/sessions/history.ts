@@ -212,7 +212,7 @@ export class History {
     this.db.exec("pragma busy_timeout=5000; pragma journal_mode=wal; pragma synchronous=normal; pragma secure_delete=on");
     this.db.exec(`create table if not exists sessions(id text primary key, agent text, path text, size integer, mtime integer, at integer, dir text, title text, first text, entry text, typed integer, replies integer, last integer);
       create table if not exists said(id text, body text); create index if not exists said_id on said(id);
-      create table if not exists pins(id text primary key); create table if not exists starts(id text primary key, cwd text, args text);
+      create table if not exists pins(id text primary key); create table if not exists starts(id text primary key, cwd text, args text); create table if not exists terminals(id text primary key, app text);
       create table if not exists tabs(id text primary key, name text);
       create table if not exists prints(id text primary key, at integer, print text)`);
     const v = (this.db.query("pragma user_version").get() as { user_version: number }).user_version;
@@ -487,6 +487,12 @@ export class History {
   remember(id: string, cwd: string, args: string[] | undefined): void {
     this.db.query("insert or replace into starts values(?,?,?)").run(id, cwd, args === undefined ? null : JSON.stringify(args));
   }
+  /** The terminal a session was last seen in. */
+  ran(id: string, app: string): void { this.db.query("insert or replace into terminals values(?,?)").run(id, app); }
+  /** That of this session, or without an id the one a session was seen in last. */
+  terminal(id?: string): string | undefined {
+    return (id === undefined ? this.db.query("select app from terminals order by rowid desc limit 1").get() as { app: string } | null : this.db.query("select app from terminals where id=?").get(id) as { app: string } | null)?.app;
+  }
   /** `args` is missing when one of them is not known here; undefined when it was never seen running. */
   start(id: string): { cwd: string; args?: string[] } | undefined {
     const s = this.db.query("select cwd,args from starts where id=?").get(id) as { cwd: string; args: string | null } | null;
@@ -494,13 +500,19 @@ export class History {
   }
 }
 
+/** Would only looking at it have macOS ask the user? Nobody may be there to answer, and nothing would say what the question is for. */
+export function asksFirst(dir: string, home = homedir(), mac = process.platform === "darwin"): boolean {
+  return mac && ["Documents", "Desktop", "Downloads"].some((d) => (dir + sep).toLowerCase().startsWith(join(home, d).toLowerCase() + sep));
+}
+const here = () => { try { return process.cwd(); } catch { return ""; } };
 const projects = new Map<string, { name: string; dir: string }>();
-/** The project a directory belongs to: the repository, also for its worktrees, or the directory itself. */
-export function projectOf(dir: string): { name: string; dir: string } {
+/** The project a directory belongs to: the repository, also for its worktrees, or the directory itself. Where macOS would ask, its path has to do,
+ * unless this program was started there. */
+export function projectOf(dir: string, closed = asksFirst(dir) && dir !== here()): { name: string; dir: string } {
   const known = projects.get(dir);
   if (known) return known;
   let root = /^(.+?)\/\.(?:claude|codex)\/worktrees\//.exec(dir)?.[1] ?? dir;
-  for (let at = root; at !== dirname(at); at = dirname(at)) {
+  if (!closed) for (let at = root; at !== dirname(at); at = dirname(at)) {
     const git = join(at, ".git");
     try {
       if (statSync(git).isDirectory()) { root = at; break; }
@@ -508,6 +520,10 @@ export function projectOf(dir: string): { name: string; dir: string } {
       root = /^gitdir:\s*(.+?)\/\.git\/worktrees\//m.exec(readFileSync(git, "utf8"))?.[1] ?? at;
       break;
     } catch { /* one up */ }
+  }
+  // A worktree that was removed is known by its name alone: starmap-login beside the repository starmap.
+  if (!closed && root === dir && !existsSync(dir)) for (let at = root.lastIndexOf("-"); at > root.lastIndexOf("/") + 1; at = root.lastIndexOf("-", at - 1)) {
+    if (existsSync(join(root.slice(0, at), ".git"))) { root = root.slice(0, at); break; }
   }
   const p = { name: basename(root) || root, dir: root };
   if (projects.size > 5_000) projects.clear();

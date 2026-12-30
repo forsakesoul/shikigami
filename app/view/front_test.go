@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,9 +50,8 @@ func TestFront(t *testing.T) {
 		t.Error("still there")
 	}
 	b.click("Otter testers")
-	b.click(w.Pause)
-	if x := b.m.snap.Peek().Front; !x.Groups[1].On || !x.Paused {
-		t.Errorf("group %v, paused %v", x.Groups[1].On, x.Paused)
+	if x := b.m.snap.Peek().Front; !x.Groups[1].On {
+		t.Errorf("group %v", x.Groups[1].On)
 	}
 	b.has(w.LevelSub, w.Levels["me"], "answers.md", w.FilesSub, w.RepoSub)
 	old := pickFile
@@ -107,14 +105,7 @@ func TestFrontShots(t *testing.T) {
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, "front-"+name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shoot(t, filepath.Join(dir, "front-"+name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

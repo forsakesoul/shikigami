@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"slices"
 	"strings"
@@ -54,6 +53,25 @@ func TestConfirmGuess(t *testing.T) {
 	b.click("没错 职位")
 	if p := b.known("p4").Side("p4").Of("title"); !p.Sure || p.Text != "前端工程师" {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// What somebody takes care of is changed where it stands, and taken back.
+func TestChangeDuty(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.settle()
+	b.click("林知夏")
+	is := func() desk.Duty { return b.known("p1").Sides[0].Duties[0] }
+	was := is().Text
+	b.click("负责 " + was)
+	b.click(b.m.T.Net.Clear + " " + was)
+	if n := len(b.known("p1").Sides[0].Duties); n != 0 {
+		t.Fatal(n)
+	}
+	b.click(b.m.T.Undo)
+	if x := is(); x.Text != was || !x.Sure {
+		t.Fatalf("%+v", x)
 	}
 }
 
@@ -124,7 +142,7 @@ func TestReading(t *testing.T) {
 	b.click(w.ReadAll)
 	b.has("Claude Code")
 	set(desk.Learning{On: true}, desk.NoFault)
-	b.has(w.Apps["lark"]+" · "+w.SoonRead, w.Halt, w.ReadWhat)
+	b.has(w.SoonRead, w.Halt, w.ReadWhat)
 	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
 	b.has("已认识", w.Halt)
 	set(desk.Learning{On: true, Last: now}, desk.NoFault)
@@ -517,12 +535,7 @@ func TestShots(t *testing.T) {
 			}
 		}
 		b.tt.Advance(time.Second)
-		f, err := os.Create(dir + "/" + x.name + ".png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+"/"+x.name+".png", b.tt.Image())
 	}
 }
 

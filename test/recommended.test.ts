@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locale } from "../src/i18n.ts";
-import { cmdRecommend, download, EXTRAS, newestRex, Recommended, RELEASES, sumOf, type ExtraDeps, type ExtraId, type Fault } from "../src/recommended.ts";
+import { byUse, cmdRecommend, download, EXTRAS, newestRex, Recommended, RELEASES, sumOf, type ExtraDeps, type ExtraId, type Fault } from "../src/recommended.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -153,4 +153,17 @@ test("after Rex is installed the command says what the user does next", async ()
   const out: string[] = [];
   expect(await cmdRecommend(["install", "rex"], "en", new Recommended(deps()), (s) => { out.push(s); }, () => {})).toBe(0);
   expect(out.at(-1)).toContain("Remote Control");
+});
+
+test("a use from before its list is replaced before it installs anything", async () => {
+  for (const [was, comes] of [["old", true], ["none", true], ["new", true], ["old", false]] as const) {
+    let use: string = was;
+    const said: string[] = [];
+    const t = {
+      use: () => (use === "none" ? null : async (args: readonly string[]) => { said.push(use + " " + args[0]); return { code: use === "old" ? 2 : 0, stdout: "", stderr: "" }; }),
+      bring: async () => { said.push("bring"); if (comes) use = "new"; return comes; }, now: () => 0, wait: async () => {},
+    };
+    expect(await byUse("reminders-use", {}, t)).toBe(comes ? undefined : "download");
+    expect(said).toEqual([...(was === "none" ? [] : [was + " catalog"]), ...(was === "new" ? [] : ["bring"]), ...(comes ? ["new install"] : [])]);
+  }
 });

@@ -355,9 +355,12 @@ func TestSift(t *testing.T) {
 		`{"id":1,"do":"confirm","question":"q"}`:                        "on",
 		`{"id":1,"do":"act","act":{"do":"cover","id":"c"}}`:             "on",
 		`{"id":1,"do":"daily","day":"2026-12-28","rule":"x"}`:           "on",
+		`{"id":1,"do":"daily","kind":"person","key":"k","by":"group"}`:  "on",
 		`{"id":1,"do":"year","year":2026,"rule":"x"}`:                   "on",
 		`{"id":1,"do":"act","act":{"do":"dd-done","id":"b:0a1b"}}`:      "on",
 		`{"id":1,"do":"act","act":{"do":"leave-end"}}`:                  "on",
+		`{"id":1,"do":"act","act":{"do":"wt-drop","id":"c"}}`:           "on",
+		`{"id":1,"do":"act","act":{"do":"de-pick","id":"q"}}`:           "on",
 		`{"id":1,"do":"act","act":{"do":"leave-set"}}`:                  "readonly",
 		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:        "readonly",
 		`{"do":"ping"}`:            "pong",
@@ -385,11 +388,13 @@ func TestSift(t *testing.T) {
 
 // The words of an answer go along, and with nothing else.
 func TestSiftReply(t *testing.T) {
-	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"reply","id":"a4","text":"the blue one"}}`))
-	if !strings.Contains(string(on), "the blue one") {
-		t.Errorf("%s", on)
+	for _, do := range []string{"reply", "de-pick", "de-say", "wt-send"} {
+		on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `","id":"a4","text":"the blue one"}}`))
+		if !strings.Contains(string(on), "the blue one") {
+			t.Errorf("%s: %s", do, on)
+		}
 	}
-	on, _ = sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
+	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
 	if strings.Contains(string(on), "text") {
 		t.Errorf("%s", on)
 	}

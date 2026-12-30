@@ -206,11 +206,13 @@ func caption[V ui.StringValue](text V) ui.Element {
 }
 
 // section is a title over a card.
-func section[V ui.StringValue](title V, fn func()) {
-	ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+func section[V ui.StringValue](title V, fn func()) ui.Element {
+	e := ui.Column().Style(s.Gap(8), s.NoShrink(true))
+	e.Children(func() {
 		ui.Box().Style(s.Padding(0, 4)).Children(func() { caption(title) })
 		ui.Column().Style(card).Children(fn)
 	})
+	return e
 }
 
 // tilde is a path with the user's directory shortened.

@@ -153,6 +153,14 @@ type Ask struct {
 	Final string
 }
 
+// PluginRun is what became of a plugin run that the user agreed to. State is
+// starting, accepted (no result yet), completed, failed or unknown.
+type PluginRun struct {
+	ID, Plugin, Title, State string
+	// At is when the result came, or before that when it started.
+	At time.Time
+}
+
 // Rule is what a tag does to messages for the people who have it.
 type Rule string
 
@@ -386,6 +394,9 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Folder is set while the folder for sessions of chats is not confirmed yet:
+	// "needed" when the next one would wait for that, else "open".
+	Folder string
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -398,6 +409,7 @@ type Snapshot struct {
 	First string
 
 	Asks     []Ask
+	Runs     []PluginRun // agreed to in the last day; none on a phone
 	Blocked  []Halted
 	Board    []Pending
 	Chats    []Chat
@@ -422,7 +434,10 @@ type Snapshot struct {
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
-	Decide   []Dilemma
+	Decide []Dilemma
+	// Waiting is who waits for an answer, the longest first. It is nil when
+	// shikigami is too old to say.
+	Waiting  []Wait
 	TrustAll bool
 	Trusts   []Trusted
 	Learning Learning
@@ -540,6 +555,13 @@ const (
 	PickFor Verb = "de-pick"
 	SayFor  Verb = "de-say"
 	DropFor Verb = "de-drop"
+	// NoAnswer takes a chat out of those that wait, until they write again.
+	NoAnswer Verb = "wt-drop"
+	// WriteFor has the AI draft an answer there, SendIt sends what the user made
+	// of it after ten seconds, and UndoIt takes it back until then.
+	WriteFor Verb = "wt-write"
+	SendIt   Verb = "wt-send"
+	UndoIt   Verb = "wt-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"
@@ -550,6 +572,10 @@ const (
 	// ReadNow reads what is new at once, or tries again after trouble.
 	ReadNow Verb = "readnow"
 	Forget  Verb = "forget"
+	// LearnAll learns from all of WeChat, ForgetAll takes back what that found.
+	LearnAll  Verb = "all-learn"
+	StopAll   Verb = "all-stop"
+	ForgetAll Verb = "all-forget"
 
 	Open  Verb = "open"  // goes back to a session: its tab, or a new one
 	Close Verb = "close" // ends a session; it can be opened again
@@ -560,6 +586,8 @@ const (
 	PutAwayOff Verb = "pa-off"
 	// WeChatSeen says that the user read what WeChat announced.
 	WeChatSeen Verb = "wx-seen"
+	// ConfirmFolder opens the tab in which Claude Code asks for it.
+	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
@@ -645,8 +673,8 @@ type Service interface {
 	Find(ctx context.Context, app App, scope Scope, query string) (Page, error)
 	// Folk finds people by name in one app, also those the user never wrote with.
 	Folk(ctx context.Context, app App, query string) (Folk, error)
-	// Daily is the report of a day, empty for the last one.
-	Daily(ctx context.Context, day string) (Daily, error)
+	// Daily is the report of a day.
+	Daily(ctx context.Context, ask DailyAsk) (Daily, error)
 	// Year is the review of a year that a daily report named.
 	Year(ctx context.Context, year int) (Year, error)
 	// Calendars are the days of these people, by their IDs. Without any: of those

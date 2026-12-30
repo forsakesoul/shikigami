@@ -98,6 +98,8 @@ export async function countPrivate(main: Desk, reader: FriendReader, chats: () =
   const people: Private["people"] = {};
   if (all) for (const c of await chats()) if (c.at > 0) people[app + ":" + c.chat] = { p: [], last: dayOf(c.at) };
   for (const f of friends(main).filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false)) {
+    // Forty chats at once would keep the answers waiting: these are counted when they are read.
+    if (f.auto) { people[f.key] = { ...people[f.key], p: recent(f.days ?? [], now) }; continue; }
     const rows = await reader.past(f.chat, 1000);
     const p = recent(rows.flatMap((m) => { const at = messageTime(m); return at && m.sender?.id === reader.owner && m.marked !== true && !reader.ours(m.content ?? "") && !readsAsAi(m.content ?? "", process.env) ? [dayOf(at)] : []; }), now);
     for (const k of new Set([f.key, ...(app === "wechat" ? ["wechat:" + f.chat] : [])])) people[k] = { ...people[k], p };
@@ -120,7 +122,7 @@ export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<
   const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = counted(desk, a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
   return {
-    counted: { state: whole ? "done" : on ? "counting" : "off", often: OFTEN },
+    counted: { state: whole ? "done" : on && (desk.plan() || w.size > 0) ? "counting" : "off", often: OFTEN },
     names: new Map(lark ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
     /** group: when they last talked with the user in a group beside Lark. */
     of(keys, met) {

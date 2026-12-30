@@ -49,12 +49,14 @@ type Text struct {
 	Notify    Notify
 	Calm      Calm
 	WxNews    WeChatNews
+	Folder    Folder
 	Away      Away
 	Leaves    Leave
 	Seek      Seek
 	Calendars Calendars
 	Handover  Handover
 	Decide    Decide
+	Waits     Waits
 	Prons     Pron
 	Island    Island
 	Daily     Daily
@@ -73,6 +75,8 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Problems  Problems
+	Heard     Heard
+	Permits   Permits
 
 	// Pages.
 	Home, Chats, People, Settings string
@@ -97,10 +101,12 @@ type Text struct {
 
 	// Waiting for the user.
 	ForYou, NothingWaits, NothingWaitsSub string
-	WantsTo                               func(who string) string
-	WantsToSend                           func(who, chat string) string
-	Refuse, AgreeDots, AskTomorrow        string
-	AsksAgain                             func(t time.Time) string
+	// Runs is what became of a plugin run, by its state.
+	Runs                           map[string]string
+	WantsTo                        func(who string) string
+	WantsToSend                    func(who, chat string) string
+	Refuse, AgreeDots, AskTomorrow string
+	AsksAgain                      func(t time.Time) string
 	// Sessions that stand at a question or a permission prompt, and those with a command left running.
 	WaitForYou, InBackground string
 	// Sessions put away until a message comes.
@@ -115,7 +121,7 @@ type Text struct {
 	Reasons                                    map[desk.Reason]string
 	Sessions                                   map[desk.Session]string
 	Kind                                       func(app desk.App, scope desk.Scope) string
-	OpenSession, Reopen                        string
+	OpenSession, NewSession, Reopen            string
 	OpenChat                                   map[desk.App]string
 	Resume, Leave, Cover                       string
 	Review                                     string

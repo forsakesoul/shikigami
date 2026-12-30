@@ -97,18 +97,21 @@ export interface FreshDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Just before the new session starts. */
   prepare?: () => void;
+  /** The new session stands at a question of Claude Code: tells the user, once for a tab. */
+  waits?: (block: string) => Promise<void>;
   /** How long the new session may take to come up. */
   patience?: number;
 }
 
 /** Opens Claude Code in a new tab. Its address once it is running, "none" when nothing opened, else that it did not come up. */
-export async function openClaude(o: { args: readonly string[]; cwd: string; tab: string; task: string; room: { session: string } | { label: string }; patience?: number }, deps: Pick<FreshDeps, "exec" | "live" | "sleep">): Promise<{ up: string } | { late: string } | "none"> {
+export async function openClaude(o: { args: readonly string[]; cwd: string; tab: string; task: string; room: { session: string } | { label: string }; patience?: number }, deps: Pick<FreshDeps, "exec" | "live" | "sleep" | "waits">): Promise<{ up: string } | { late: string } | "none"> {
   const id = randomUUID(), to = addressOf(id);
-  let opened = false;
-  await inRex(["claude", ...o.args, "--session-id", id, o.task], o.cwd, o.tab, async () => o.room, deps.exec, () => { opened = true; });
-  if (!opened) return "none";
+  let opened: string | undefined;
+  await inRex(["claude", ...o.args, "--session-id", id, o.task], o.cwd, o.tab, async () => o.room, deps.exec, (block) => { opened = block; });
+  if (opened === undefined) return "none";
   for (const until = Date.now() + (o.patience ?? COMES_UP_MS); Date.now() < until;) {
     if ((await deps.live())?.has(to) === true) return { up: to };
+    await deps.waits?.(opened).catch(() => {});
     await (deps.sleep ?? Bun.sleep)(2000);
   }
   return { late: to };

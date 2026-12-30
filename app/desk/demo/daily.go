@@ -1,8 +1,10 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -92,18 +94,50 @@ var reports = map[string]report{
 
 // Daily has a report for yesterday, a shorter one for every other day of the
 // last week but one, and today until now.
-func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
+func (d *Service) Daily(ctx context.Context, ask desk.DailyAsk) (desk.Daily, error) {
 	if err := d.wait(ctx); err != nil {
 		return desk.Daily{}, err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if ask.By != "" {
+		d.split = ask.By
+	}
+	x, err := d.daily(ask.Day)
+	if ask.Kind == "" || err != nil {
+		return x, err
+	}
+	its := func(x desk.Daily) desk.Daily {
+		x.Matters = slices.DeleteFunc(x.Matters, func(k desk.Handled) bool {
+			return map[string]string{"project": k.Project, "person": k.Person, "group": k.Room}[ask.Kind] != ask.Key
+		})
+		return x
+	}
+	days := map[string]int{}
+	for day := range x.Days {
+		y, _ := d.daily(day)
+		if n := len(its(y).Matters); n > 0 {
+			days[day] = n
+		}
+	}
+	x = its(x)
+	x.Kind, x.Days, x.Sent, x.Hours = ask.Kind, days, 0, nil
+	for _, k := range x.Matters {
+		x.Sent += k.Sent
+	}
+	if ask.Kind != "project" || ask.Key != "starmap" { // the one that all of it is of
+		x.Open, x.Decided, x.Steps = nil, nil, nil
+	}
+	return x, nil
+}
+
+func (d *Service) daily(day string) (desk.Daily, error) {
 	if d.scene == Failed {
 		return desk.Daily{}, ErrDown
 	}
 	now := d.Now().Add(-4 * time.Hour)
 	at := func(n int) string { return now.AddDate(0, 0, -n).Format(time.DateOnly) }
-	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24), Year: review(now)}
+	x := desk.Daily{Day: day, Today: at(0), First: at(7), Days: map[string]int{}, Hours: make([]int, 24), Year: review(now), Split: cmp.Or(d.split, "project")}
 	if d.scene == Empty || d.scene == NoLark {
 		x.Day, x.First, x.Year = x.Today, x.Today, 0
 		return x, nil
@@ -138,9 +172,16 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 		} else {
 			m.App, m.Sent = "", 0
 		}
+		m.Person = m.Who
+		if m.Group {
+			m.Room = m.Chat
+		}
+		if i != 9 {
+			m.Project = map[string]string{"s1": "ledger", "s3": "starmap", "s4": "starmap", "s7": "tide-app", "s8": "starmap"}[m.Session]
+		}
 		switch i {
 		case 0:
-			m.Where, m.Sent = c["c2"], 6
+			m.Where, m.Sent, m.Room = c["c2"], 6, "c2"
 		case 6:
 			m.State, m.Waits, m.Again = "waits", c["c10"], true
 		case 9:
@@ -165,16 +206,16 @@ func (d *Service) Daily(ctx context.Context, day string) (desk.Daily, error) {
 	}
 	x.Ready, x.Made = true, clock(28, 6)
 	x.Hours = []int{1, 0, 0, 0, 0, 0, 0, 0, 1, 4, 7, 5, 2, 3, 8, 9, 6, 4, 3, 0, 2, 3, 1, 0}
-	x.Headline, x.People = r.matters[which[0]][1], min(len(which), 5)
+	x.Headline = r.matters[which[0]][1]
 	switch n {
 	case 0:
-		x.Partial, x.Made, x.People = true, d.Now().Add(-25*time.Minute), 2
+		x.Partial, x.Made = true, d.Now().Add(-25*time.Minute)
 		x.Hours = make([]int, 24)
 		x.Hours[now.Add(3*time.Hour).Hour()], x.Hours[now.Add(4*time.Hour).Hour()] = 3, 4
 	case 1:
 		x.Headline = r.headline
 		x.Steps = []desk.Alone{{Text: r.alone[0][0], Undo: r.alone[0][1], At: clock(14, 5), Session: "s4", Name: c["s4"]}, {Text: r.alone[1][0], Undo: r.alone[1][1], At: clock(16, 40), Session: "s4", Name: c["s4"]}}
-		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Since: clock(17, 0)}}
+		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Project: "starmap", Since: clock(17, 0)}}
 		x.Decided = []desk.Decided{{Text: r.yes, How: "yes", At: clock(15, 2), Session: "s4", Name: c["s4"]}, {Text: r.which, How: "words", Words: r.blue, At: clock(11, 30), Session: "s4", Name: c["s4"]}}
 	}
 	for _, h := range x.Hours {

@@ -22,11 +22,15 @@ import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
+import { catchUp, sessionsSince } from "./lark/session-lines.ts";
+import type { Room } from "./lark/sweep.ts";
+import { heardHere } from "./heard.ts";
 import { absentBeside, restingBeside } from "./lark/know.ts";
 import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
@@ -41,6 +45,8 @@ import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, t
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
 const OWN = "filehelper";
 const PAGE = 50;
+/** So many chats are read in one look for those who wait. */
+const ASKED = 30;
 /** last_msg_type of links and cards: all that an official account sends. */
 const LINK = 49;
 const TRIES = 3;
@@ -159,12 +165,40 @@ export class WechatApi implements DeskApi {
   switched = false;
   private last = new Map<string, string>();
   /** Recent chats with a person or a group, newest first. */
-  private async sessions(scope: Target["scope"]): Promise<Session[]> {
+  private async sessions(scope: Target["scope"], ask?: (s: Session) => boolean): Promise<Session[]> {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
-    return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type })));
+    const all = rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type, unread: Number(x.unread_count) || 0, text: typeof x.summary === "string" ? x.summary : "" })));
+    // This list does not say who wrote last. What is unread is from the other one. Links are all that an official account sends.
+    if (scope === "person") this.heard(all.filter((s) => s.at > 0 && (s.type !== LINK || this.known.get(s.chat) === true) && !(s.unread === 0 && ask?.(s))).map((s): Heard => ({ chat: s.chat, scope, name: s.name, mine: false, who: "", text: s.text, type: "text", at: s.at * (s.at < 1e11 ? 1000 : 1), ...(s.unread > 0 ? {} : { unsure: true }) })));
+    return all.map(({ unread: _u, text: _t, ...s }) => s);
+  }
+  heard: (rows: Heard[]) => void = () => {};
+  /** Chats that were read for the list below, as of their last message. */
+  private asked = new Map<string, number>();
+  /** Reads who wrote, for the list of those who wait. The list of chats is enough for what is unread. Where the user has read
+   * the last message, only the chat itself says whose it is: it is read once for each new last message. */
+  async glance(from: number): Promise<void> {
+    const due: Session[] = [];
+    await this.sessions("person", (s) => {
+      const is = s.at * (s.at < 1e11 ? 1000 : 1) >= from && s.type !== LINK && this.asked.get(s.chat) !== s.at && due.length < ASKED;
+      if (is) due.push(s);
+      return is;
+    });
+    for (const s of due) {
+      const { messages } = await this.read({ ...s, since: 0 });
+      this.heard(heardIn(s, messages, this.owner).map((x) => (x.mine ? x : { ...x, seen: true })));
+      this.asked.set(s.chat, s.at);
+    }
   }
   /** How many are in a group. */
   async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
+  /** All chats with a person and all groups, as far back as WeChat lists them. */
+  async rooms(): Promise<Room[]> {
+    const out: Room[] = [];
+    for (const scope of ["person", "group"] as const) for (const x of await this.rows("sessions", "-n", "2000", "--filter", scope === "group" ? "group" : "private"))
+      for (const t of this.target(scope, x.username, x.display_name)) { const at = Number(x.last_timestamp) || 0; out.push({ chat: t.chat, name: t.name, group: scope === "group", at: at * (at < 1e11 ? 1000 : 1) }); }
+    return out;
+  }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */
@@ -402,7 +436,7 @@ export class WechatDesk extends Desk {
   main?: Desk;
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
-  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + restingBeside(this.main, "wechat", t, writers, about, at) + pronounPrompt(this.main.db, "wechat", about) + hereNow(this, t, about, writers, at) : ""; }
+  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + restingBeside(this.main, "wechat", t, writers, about, at) + pronounPrompt(this.main.db, "wechat", about) + hereNow(this, t, about, writers, at) + heardHere(this.main, "wechat", { chat: t.chat, ...(t.scope === "person" ? { peer: t.peer ?? t.chat } : {}) }, about, at) : ""; }
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, "wechat", t) : []; }
   /** Reads the chats of those the user named for it, beside the answers. */
   study(main: Desk): Promise<void> {
@@ -410,14 +444,15 @@ export class WechatDesk extends Desk {
       if (!this.api.owner) this.ready();
       const api = this.api;
       return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
-        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
-    }, () => this.api.times());
+        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
+        ready: (since) => catchUp(main.db, since), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
+    }, () => this.api.times(), () => this.api.rooms());
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
     if ((this.get("paused") ?? null) !== null) return [];
     if (!this.api.owner) this.ready();
-    const chats = new Map<string, string>(friends(main).filter((f) => this.holds(f.chat)).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
+    const chats = new Map<string, string>(friends(main).filter((f) => !f.auto && this.holds(f.chat)).map((f) => [f.chat, f.name])), ours = new Set(this.ours()), out: Word[] = [];
     for (const t of Object.values((this.plan()?.targets ?? {}) as Record<string, Target>)) chats.set(t.chat, t.name);
     for (const [chat, name] of chats) {
       const direct = !chat.endsWith("@chatroom"), rows = await this.api.past(chat, 300);

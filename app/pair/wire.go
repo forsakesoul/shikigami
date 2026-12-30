@@ -66,7 +66,8 @@ var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
 	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true,
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
-	"dd-done": true, "dd-open": true, "leave-end": true,
+	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
+	"de-pick": true, "de-say": true, "de-drop": true,
 }
 
 // sift reads one line of a phone. It returns what goes on to the service,
@@ -82,6 +83,9 @@ func sift(line []byte) (on, answer []byte) {
 		Scope    string          `json:"scope"`
 		Query    string          `json:"query"`
 		Day      string          `json:"day"`
+		Kind     string          `json:"kind"`
+		Key      string          `json:"key"`
+		By       string          `json:"by"`
 		Year     int             `json:"year"`
 		Question string          `json:"question"`
 		Act      struct {
@@ -115,7 +119,7 @@ func sift(line []byte) (on, answer []byte) {
 	case "find":
 		out["app"], out["scope"], out["query"] = m.App, m.Scope, m.Query
 	case "daily":
-		out["day"] = m.Day
+		out["day"], out["kind"], out["key"], out["by"] = m.Day, m.Kind, m.Key, m.By
 	case "year":
 		out["year"] = m.Year
 	case "confirm":
@@ -126,7 +130,8 @@ func sift(line []byte) (on, answer []byte) {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
-		if m.Act.Do == "reply" { // the only one with words of the user
+		switch m.Act.Do { // the only ones with words of the user
+		case "reply", "de-pick", "de-say", "wt-send":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

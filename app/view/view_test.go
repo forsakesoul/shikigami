@@ -1,6 +1,10 @@
 package view
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -25,11 +29,24 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
 	b.m.page.Set(page)
+	b.m.chatTab.Set(1) // all chats
 	b.tt = ui.NewTester(b.m.Main, 1080, 2000)
 	b.m.Start()
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })
 	b.settle()
 	return b
+}
+
+// shoot writes a picture to look at.
+func shoot(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // settle runs what the service posts until it is quiet.
@@ -199,9 +216,17 @@ func TestChatSession(t *testing.T) {
 	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
 		t.Error("on-call itself answers there, and yet it leads to a session")
 	}
+	// Nobody wrote there yet: a session can be had all the same.
+	b.click(w.NewSession + " " + b.m.chatOf("c6").Name)
+	if b.tt.Click(w.NewSession+" "+c.Name) == nil {
+		t.Error("offers a second session")
+	}
 	onPhone = true
 	t.Cleanup(func() { onPhone = false })
 	b = open(t, demo.Normal, pageChats)
+	if b.tt.Click(w.NewSession+" "+b.m.chatOf("c6").Name) == nil {
+		t.Error("a phone cannot show the new session")
+	}
 	b.has(b.m.under(c))
 	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
 		t.Error("a phone cannot show a session")

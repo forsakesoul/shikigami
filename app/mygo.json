@@ -2,7 +2,7 @@
   "name": "Shikigami",
   "slug": "shikigami",
   "identifier": "com.leeguooooo.shikigami.app",
-  "version": "0.28.0",
+  "version": "0.30.0",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
   "updates": {
@@ -12,7 +12,9 @@
   },
   "macos": {
     "minimumSystemVersion": "13.0",
+    "entitlements": "entitlements.plist",
     "infoPlist": {
+      "NSAppleEventsUsageDescription": "打开会话时切到它所在的那个终端标签，不读里面的内容，也不输入。 Shikigami switches to the terminal tab a session runs in. It reads nothing there and types nothing.",
       "LSHasLocalizedDisplayName": true,
       "LSApplicationCategoryType": "public.app-category.productivity"
     }

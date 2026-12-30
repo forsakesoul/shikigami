@@ -64,18 +64,18 @@ func (m *Model) found() {
 			})
 			ui.Show(func() bool {
 				c := m.Calendar.Get()
-				return (len(at().Write) > 0 || len(at().Move) > 0 || (at().On && at().Place != "far")) && (c == "unasked" || c == "denied")
+				return m.uses(Calendar) && (c == "unasked" || c == "denied")
 			}, func() {
 				line()
 				ui.DynamicOn(m.Calendar.Get, func(c string) {
-					sub, do := t.AllowSub, t.Allow
+					sub := t.AllowSub
 					if m.dates().Place == "far" {
 						sub = t.AllowFar
 					}
 					if c == "denied" {
-						sub, do = t.DeniedSub, t.Settings
+						sub = t.DeniedSub
 					}
-					setting(t.AllowTitle, sub, func() { button(do, nil, primary, func() { m.AskCalendar() }) })
+					setting(t.AllowTitle, sub, func() { m.allowButton(c, primary, func() { m.AskCalendar() }) })
 				})
 			})
 		})

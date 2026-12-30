@@ -101,9 +101,15 @@ type Model struct {
 	day     *ui.Signal[dayView]
 	dayOpen *ui.Signal[map[string]bool]
 	dayLook context.CancelFunc
+	// dayGo is the part of the report to scroll to.
+	dayGo *ui.Signal[string]
 	// beside are the calendars of today on the page of dates.
 	beside *ui.Signal[[]desk.Calendar]
 	Kept   Kept
+	// chatTab is the list that shows on the page of chats: who waits, all,
+	// people, groups. KeptWaits is set on a phone only.
+	chatTab   *ui.Signal[int]
+	KeptWaits KeptWaits
 	// yearOn is the review that is open, 0 for none.
 	yearOn *ui.Signal[int]
 	// Picture is the window as a PNG, for saving the review; nil where there
@@ -136,6 +142,12 @@ type Model struct {
 	AskCalendar func()
 	// AllowNotices shows where the user lets the app show notifications.
 	AllowNotices func()
+	// Permits are what macOS allows the app, by Calendar and the like: read by
+	// LookPermits while the settings show, else nil. Allow has macOS ask for one,
+	// or shows where to change it.
+	Permits     *ui.Signal[map[string]string]
+	LookPermits func()
+	Allow       func(what string)
 	// NoIsland: this system has no island at the top of the screen, and shows a
 	// notification instead.
 	NoIsland bool
@@ -185,12 +197,13 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 	return &Model{
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
-		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
+		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
+		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
@@ -299,6 +312,7 @@ func (m *Model) load() {
 			m.locked.Set(got.ReadOnly)
 			m.now.Set(time.Now())
 			m.snap.Set(got)
+			m.keep(got.Waiting)
 			m.phase.Set(ready)
 		})
 	}()
@@ -448,6 +462,9 @@ func (m *Model) Fail(err error) { m.fail(err) }
 func (m *Model) Go(page string) {
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
+	if m.day.Peek().Of.Key != "" {
+		m.dayOf(subject{}, "")
+	}
 	m.page.Set(page)
 }
 

@@ -22,10 +22,12 @@ import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
+import { heardHere } from "./heard.ts";
 import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
@@ -65,6 +67,9 @@ export abstract class TalkApi implements DeskApi {
   /** Since when everybody is covered, 0 when not. Nothing older is answered. */
   began: () => number = () => 0;
   wrote: (m: Sent, chat: string, peer?: string) => void = () => {};
+  heard: (rows: Heard[]) => void = () => {};
+  /** Reads who wrote since then, for the list of those who wait: the same look at all chats that "cover all" takes. */
+  async glance(from: number): Promise<void> { await this.sureOfSelf(); await this.wroteIn(from, this.now(), from); }
   /** The app's name in errors. */
   protected abstract title: string;
   constructor(protected now: () => number = Date.now) {}
@@ -371,7 +376,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
   }
   /** What the user noted about somebody, in the direct chat with them. */
-  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) + hereNow(this, t, about, writers, at) : ""; }
+  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) + hereNow(this, t, about, writers, at) + heardHere(this.main, this.app, t, about, at) : ""; }
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, this.app, t) : []; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** What the user typed themselves in the chats they named, for `style`. */

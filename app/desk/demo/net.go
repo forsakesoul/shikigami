@@ -55,7 +55,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		return k
 	}
 	duty := func(k desk.Known, text string, sure bool) desk.Known {
-		k.Sides[0].Duties = []desk.Duty{{Text: text, Sure: sure}}
+		k.Sides[0].Duties = []desk.Duty{{ID: "f-" + k.ID, Text: text, Sure: sure}}
 		return k
 	}
 	x := &desk.Net{Back: now.AddDate(0, -4, 0), Me: []desk.Part{said("city", w["c1"])}, People: []desk.Known{
@@ -107,6 +107,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	}
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
+	x.Heard = heard(now, lang)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true, Code: "ledger-a9", Doing: n["do1"], Last: ago(1)},
@@ -128,6 +129,13 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		}
 	}
 	return x
+}
+
+// swept is the people with that much learned from WeChat.
+func swept(x *desk.Net, to *desk.Sweep) *desk.Net {
+	y := *x
+	y.Sweep = to
+	return &y
 }
 
 // unasked takes those who are settled out of the questions.
@@ -241,6 +249,25 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			}
 		}
 	case desk.NoteSet:
+		if a.Tag == "duty" {
+			for i := range x.People {
+				for j := range x.People[i].Sides {
+					side := &x.People[i].Sides[j]
+					k := slices.IndexFunc(side.Duties, func(y desk.Duty) bool { return y.ID == a.ID })
+					if k < 0 {
+						continue
+					}
+					side.Duties = slices.Clone(side.Duties)
+					if a.Text == "" {
+						side.Duties = slices.Delete(side.Duties, k, k+1)
+					} else {
+						side.Duties[k].Text, side.Duties[k].Sure = a.Text, true
+					}
+					return got, nil
+				}
+			}
+			return got, errGone
+		}
 		for _, key := range strings.Split(a.ID, ",") {
 			_, side := at(key)
 			if side == nil {
@@ -320,6 +347,8 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		if d.s.Asks = slices.DeleteFunc(slices.Clone(d.s.Asks), func(y desk.Ask) bool { return y.ID == a.ID }); len(d.s.Asks) == n {
 			return got, errGone
 		}
+	case desk.NoteHeard:
+		return got, noteHeard(x, a)
 	case desk.NoteDrop:
 		x.People = slices.DeleteFunc(x.People, func(y desk.Known) bool { return y.ID == a.ID && y.Drop })
 	case desk.NoteLearn:

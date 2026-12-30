@@ -61,6 +61,13 @@ func (m *Model) toSession(c desk.Chat) desk.Verb {
 	return desk.Reopen
 }
 
+// without tells of a covered chat that has no session yet: nobody wrote since
+// it was handed over, or on-call answers by itself. The user can have one all
+// the same, to read what was said before and deal with it.
+func without(c desk.Chat) bool {
+	return !onPhone && c.State == desk.Covered && !c.Followed && c.Session == desk.NoSession
+}
+
 func (m *Model) stands(c desk.Chat) string {
 	t, kind := m.T, m.T.Kind(c.App, c.Scope)
 	if c.Account != "" {
@@ -96,13 +103,34 @@ func typed(ctx context.Context, query string) bool {
 
 // chats is one list to find a chat in and switch it on or off.
 func (m *Model) chats() {
-	t, scope := m.T, ui.NewSignal(0)
-	column(t.Chats, func() { ui.Segmented(scope, t.AllTab, t.PersonTab, t.GroupTab).Label(t.Chats) })
-	sheet(func() { m.finder(scope) })
+	t := m.T
+	ui.DynamicOn(func() bool { return m.snap.Get().Waiting != nil }, func(tells bool) {
+		tab, labels, first := m.chatTab, []string{t.Waits.Tab, t.AllTab, t.PersonTab, t.GroupTab}, 1
+		if !tells {
+			tab, labels, first = ui.NewSignal(0), labels[1:], 0
+		}
+		lists := func() { ui.Segmented(tab, labels...).Label(t.Chats) }
+		if onPhone { // no room beside the title
+			column(t.Chats, nil)
+			ui.Row().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(lists)
+		} else {
+			column(t.Chats, lists)
+		}
+		// The finder asks every app as soon as it shows.
+		ui.DynamicOn(func() bool { return tab.Get() < first }, func(waits bool) {
+			sheet(func() {
+				if waits {
+					m.whoWaits()
+				} else {
+					m.finder(func() int { return max(0, tab.Get()-first) })
+				}
+			})
+		})
+	})
 }
 
 // finder is the list itself, of all, of people or of groups.
-func (m *Model) finder(scope *ui.Signal[int]) {
+func (m *Model) finder(scope func() int) {
 	t := m.T
 	query := ui.NewSignal("")
 	found, searching := ui.NewSignalFunc([]desk.Chat(nil), nil), ui.NewSignal(0)
@@ -113,7 +141,7 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 		return slices.ContainsFunc(found.Get(), func(f desk.Chat) bool { return f.ID == c.ID && f.Match != "" && f.Query == q })
 	}
 	fits := func(c desk.Chat) bool {
-		return (matches(c.Name, query.Get()) || other(c)) && (scope.Get() == 0 || (scope.Get() == 1) == (c.Scope == desk.Person))
+		return (matches(c.Name, query.Get()) || other(c)) && (scope() == 0 || (scope() == 1) == (c.Scope == desk.Person))
 	}
 	mine := func() []desk.Chat {
 		out := slices.DeleteFunc(slices.Clone(m.snap.Get().Chats), func(c desk.Chat) bool { return !fits(c) })
@@ -169,7 +197,7 @@ func (m *Model) finder(scope *ui.Signal[int]) {
 	// Only Lark says that there is no chat yet.
 	seen := m.lookFor(query.Get, func(string) bool { return onPhone }, []desk.App{desk.Lark}, func(desk.Found) {})
 	never := func() []desk.Found {
-		if scope.Get() == 2 {
+		if scope() == 2 {
 			return nil
 		}
 		return slices.DeleteFunc(slices.Clone(seen.Get().found), func(p desk.Found) bool { return !p.Never })
@@ -310,6 +338,9 @@ func (m *Model) chatRow(c desk.Chat) {
 		ui.Show(func() bool { x := now(); return stopped(x) && x.State != desk.Held }, func() {
 			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)
 		})
+		ui.Show(func() bool { return without(now()) }, func() {
+			iconButton(icons.SquareTerminal, t.NewSession+" "+c.Name, m.about(c, desk.OpenSession)).Tooltip(t.NewSession).Disabled(m.locked)
+		})
 		iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu)
 		m.toggle(t.Cover+" "+c.Name, on, func(on bool) {
 			if on {
@@ -330,6 +361,13 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	t := m.T
 	if c.ID == "" {
 		return
+	}
+	if of := (subject{"person", c.Who, c.Name}); of.Key != "" || c.Scope == desk.Group {
+		if c.Scope == desk.Group {
+			of = subject{"group", c.ID, c.Name}
+		}
+		menu.Item(t.Daily.Recent).OnClick(func() { m.Go(pageDaily); m.dayOf(of, "") })
+		menu.Separator()
 	}
 	flip := func(on bool, set, unset desk.Verb) func() {
 		if on {
@@ -372,8 +410,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))
-	} else if c.Session != desk.NoSession || c.State == desk.Covered && !c.Followed && ui.Untrack(m.withoutRex) {
-		// In Rex on-call opens one by itself when a chat is handed over.
+	} else if c.Session != desk.NoSession {
 		menu.Item(t.OpenSession).OnClick(m.about(c, desk.OpenSession))
 	}
 	menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))

@@ -20,9 +20,10 @@ Sessions that stand at a permission prompt or a question of the agent come first
 | --- | --- |
 | Is open in Rex | Rex switches to its tab. |
 | Is open in a terminal of Orca, on a Mac | Orca shows that very terminal, also when several sessions share a directory. If Orca does not answer or does not confirm it, Orca comes to the front and you are told that the session is there. |
+| Is open in Terminal, iTerm or Ghostty (1.4 or later), on a Mac | Its tab comes to the front. macOS asks once whether that is allowed; after a no, or without an answer, it goes as in the next line. |
 | Is open in tmux or another terminal | You are told where, and the program comes to the front. It is never opened a second time. |
 | Is closed | It opens again as the same conversation, in the directory it was started in. The new tab goes into the Rex window that has a tab in the same directory, else in the same project, else into a new one with the project's name. |
-| Is closed, and there is no Rex | It opens in a window of a tmux you are attached to, else in Terminal. On Windows in a new tab of Windows Terminal, else in a PowerShell window. |
+| Is closed, and there is no Rex | On a Mac it opens in the terminal it was last seen in, if that is Terminal, iTerm or Ghostty. Else in a window of a tmux you are attached to, else in the one of the three that a session was last seen in, else in Terminal. On Windows in a new tab of Windows Terminal, else in a PowerShell window. |
 | Was started in a directory that is gone, such as a deleted worktree | Nothing opens, and you are told which directory it was. |
 
 A session starts with the options it had before, if Shikigami saw it running. If it did not, the session gets the usual options and you are told so. If one of its options is not known to this version, nothing opens until you add `--plain` for the usual options.
@@ -69,13 +70,14 @@ What is put away is in `~/.ocs/lark/put-away.json`; `put-away.log` beside it has
 ## What is read and kept
 
 - The transcripts of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) are read and never changed or deleted.
+- On a Mac, directories in Documents, Desktop and Downloads are not looked at for the list, as macOS would ask you about it. Sessions there are grouped by the name of their directory, so subdirectories and worktrees of one repository can stand apart, and a directory that is gone is only noticed when you open the session.
 - To search quickly, what you and the agent wrote is copied to `~/.shikigami/sessions.sqlite`, which only your user can read. The output of tools is not copied. When a transcript is deleted, its copy goes at the next look.
 - Nothing is sent anywhere, and nothing of it is logged.
 - The first look reads all transcripts in the background: about a minute for 15 GB. After that only what was added is read. Delete the database at any time to start again. Pins and the options of sessions that are closed are lost with it.
 
 ## Limits
 
-- macOS, Linux and Windows. A new tab needs Rex, tmux, the Mac's own Terminal or a terminal of Windows. While any Codex is open on Windows, it cannot be told which conversation it has, so closed Codex sessions are not opened.
+- macOS, Linux and Windows. A new tab needs Rex, tmux, Terminal, iTerm or Ghostty on a Mac, or a terminal of Windows. While any Codex is open on Windows, it cannot be told which conversation it has, so closed Codex sessions are not opened.
 - Codex does not tell whether a session is working, so the app always asks before it closes one. Shikigami does not store the full Codex command line.
 - When you reopen a group session in the Mac app or run `shikigami open`, Shikigami checks the permission profile recorded in the last Codex turn. It passes `-p <name>` only if the matching local `<name>.config.toml` defines that permission profile and makes it the default. Otherwise Codex resolves the saved permissions itself.
 - Sessions open in the Claude or Codex desktop app are listed. Close them there.

@@ -6,6 +6,7 @@ import { learning } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
 import { FORGOT, keyOf, metBeside } from "./people.ts";
+import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
 
 export interface GroupReader extends FriendReader {
@@ -20,7 +21,7 @@ const DAY = 86_400_000, HOUR = 3_600_000, BACK = 30 * DAY;
  *  each other: only a mention or a quote counts. MOST: more people of one group would hide the others in the graph. */
 const SMALL = 10, LARGE = 30, MOST = 12, NEAR = HOUR / 2;
 
-export interface Partner { id: string; name: string; /** How often. */ n: number; last: number }
+export interface Partner { id: string; name: string; /** How often. */ n: number; last: number; /** How often with the user, whatever the size of the group, and on which days. */ with: number; days: string[] }
 /** Those who talked with the user, or with whoever writes for them there: the ones who did it most. */
 export function partners(rows: readonly LarkMessage[], me: string, size: number | undefined): Partner[] {
   const list = rows.flatMap((m) => { const at = messageTime(m), id = m.sender?.id; return at === null || !id || m.deleted || m.msg_type === "system" || !["user", undefined].includes(m.sender?.sender_type) ? [] : [{ m, at, id, name: m.sender?.name?.trim() ?? "" }]; }).sort((a, b) => a.at - b.at);
@@ -33,8 +34,8 @@ export function partners(rows: readonly LarkMessage[], me: string, size: number 
     if (!name) continue; // nobody could tell who that is
     const named = [...said.filter((x) => (x.m as { to_me?: boolean }).to_me === true || by.get(String(x.m.reply_to)) === me), ...mine.filter((x) => by.get(String(x.m.reply_to)) === id || x.m.content?.includes("@" + name))];
     const after = said.filter((x) => mine.some((y) => y.at <= x.at && x.at - y.at <= NEAR)), before = said.filter((x) => mine.some((y) => y.at > x.at && y.at - x.at <= NEAR));
-    const hits = many < SMALL ? said : many < LARGE && after.length > 0 && before.length > 0 ? [...new Set([...named, ...after, ...before])] : named;
-    if (hits.length > 0) out.push({ id, name, n: hits.length, last: Math.max(...hits.map((x) => x.at)) });
+    const turns = many < LARGE && after.length > 0 && before.length > 0 ? [...new Set([...named, ...after, ...before])] : named, hits = many < SMALL ? said : turns;
+    if (hits.length > 0) out.push({ id, name, n: hits.length, last: Math.max(...hits.map((x) => x.at)), with: turns.length, days: [...new Set(turns.map((x) => dayOf(x.at)))] });
   }
   return out.sort((a, b) => b.n - a.n || b.last - a.last).slice(0, MOST);
 }
