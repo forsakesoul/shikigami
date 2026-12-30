@@ -428,7 +428,7 @@ func (m *Model) bunch(b bunch, x dayView) {
 	if b.sent > 0 {
 		count = dotted(t.Replied(b.sent), count)
 	}
-	m.fold(id, b.Name, func() { m.pictured(b.subject, 32) }, dotted(said.Title, said.Outcome), func() {
+	m.fold(id, b.Name, func() { m.pictured(b.subject, 32) }, func() string { return dotted(said.Title, said.Outcome) }, func() {
 		if b.mine > 0 {
 			pill(t.WaitsYou+" "+itoa(b.mine), toneAccent)
 		}
@@ -446,7 +446,7 @@ func (m *Model) bunch(b bunch, x dayView) {
 
 // fold is a line that shows more once it is pressed. Tail comes before the
 // count, which is under the line on a phone.
-func (m *Model) fold(id, title string, picture func(), sub string, tail func(), count string, body func()) {
+func (m *Model) fold(id, title string, picture func(), sub func() string, tail func(), count string, body func()) {
 	open := func() bool { return m.dayOpen.Get()[id] }
 	ui.ButtonBase().Label(title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, s.Hover(s.Background(quiet))).Children(func() {
 		picture()
@@ -535,7 +535,7 @@ func (m *Model) also(x dayView) {
 				line()
 			}
 			first = false
-			m.fold("besides "+title, title, func() { glyph(icon, look, 32) }, sub, nil, t.N(n), body)
+			m.fold("besides "+title, title, func() { glyph(icon, look, 32) }, func() string { return sub }, nil, t.N(n), body)
 		}
 		var sub string
 		if len(x.Decided) > 0 {

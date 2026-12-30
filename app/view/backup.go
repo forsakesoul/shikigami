@@ -42,7 +42,8 @@ func (m *Model) backupSection() {
 				if len(x.List) == 0 {
 					setting(t.Daily, t.None, func() {})
 				} else {
-					m.fold("backup", t.Daily, func() {}, t.Newest(m.ago(x.List[0].At)()), nil, "", func() {
+					ago := m.ago(x.List[0].At)
+					m.fold("backup", t.Daily, func() {}, func() string { return t.Newest(ago()) }, nil, "", func() {
 						ui.Column().Style(s.Gap(10)).Children(func() {
 							ui.Text(t.Goes).Style(small)
 							ui.Text(t.Stays).Style(small)
