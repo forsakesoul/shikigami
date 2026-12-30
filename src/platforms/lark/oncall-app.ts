@@ -37,7 +37,6 @@ import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
-import { splitChat } from "../wechat/accounts.ts";
 import { forApp, hasId, unnamed } from "./no-ids.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
@@ -1416,8 +1415,8 @@ export class AppSession {
     for (const scope of ["group", "person"] as const) {
       const of = bare.filter((x) => (x.scope === "person") === (scope === "person"));
       if (of.length === 0) continue;
-      // WeChat finds one by its id; its list of people would read each chat.
-      const found = d.app === "wechat" ? (await Promise.all(of.map((x) => d.search(scope, splitChat(x.chat).chat)))).flat() : (await d.candidates(scope, undefined, true)).items;
+      // WeChat finds one by its id, without the account before it; its list of people would read each chat.
+      const found = d.app === "wechat" ? (await Promise.all(of.map((x) => d.search(scope, x.chat.slice(x.chat.indexOf("~") + 1))))).flat() : (await d.candidates(scope, undefined, true)).items;
       for (const t of found) if (t.name && of.some((x) => x.chat === t.chat)) this.names.set(t.chat, t.name);
     }
   }
