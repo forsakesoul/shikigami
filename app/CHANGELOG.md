@@ -1,5 +1,43 @@
 # Shikigami for Mac
 
+## 0.30.0
+
+- **The daily report** is by project, person or group. What waits for you comes first, and each project, person and group has a report of its own. On a phone too.
+- **Learn from all of WeChat once**, under People, Learning: the 40 people you talk with most, in groups as well. It says what is read and who gets it, and starts only when you agree.
+- **People you only hear about** are the last group of the list under People, with who said it and whom to ask. Turn it off under Learning.
+- **Opening a session** goes to its tab in Terminal, iTerm and Ghostty. macOS asks once for each of them.
+- **Permissions**, in Settings, shows what macOS allows Shikigami, and where to change it.
+- **Trusting a folder** is confirmed once, before a session would wait for it.
+- **The AI mark:** marked, others can tell you and the AI apart; without it, messages are written as you.
+- **Memory** links agreed dates to their matter, and says why when there is no daily report.
+- The front desk has no pause of its own and no daily limit to choose any more. After you agree to a plugin run, its result shows in the same place.
+- Needs shikigami 0.86.0.
+
+## 0.29.0
+
+- **Waiting**, the first tab of Chats: who waits for your answer, from all your chat apps. Draft a reply has the AI write one, you change it and send it, and can take it back for 10 seconds. On a phone too.
+- **Off means off.** Switch a chat off and no AI gets in, on-call or session, until you switch it on again. "Keep AI out" in the "…" menu does it for a chat that no AI has touched.
+- **The row of a chat says which session has it**, and opens it. A session in Orca opens in its own tab.
+- **People** of WeChat, DingTalk, Slack, Telegram and WhatsApp groups that you handed over appear by themselves. Colleagues you never wrote with are found in the directory, also when you choose chats to cover. A colleague with a linked Discord or Weibo account is no fan any more.
+- Sessions opened from Tools and Mail use the AI you picked in Settings, if it is Claude Code or Codex.
+- WeChat groups are shown by name.
+- Needs shikigami 0.85.2.
+
+## 0.28.0
+
+- **Memory**, a page of its own. Ask in your own words what was settled, with whom and in which session. The card of a person shows the matters you have with them. Matters come from the daily report.
+- **To-dos** (⌘6): what your mail wants you to do, off until you turn it on. With reminders-use they are in Apple Reminders too.
+- **A front desk for your group** (beta), with a Telegram bot of your own, under Settings > Chat apps. You see every reply first, unless you choose otherwise.
+- **Lark connects in a window here**, without Terminal, also when the sign-in has expired.
+- **Dates** shows who is busy today, you and up to five colleagues beside each other. On your own leave, switch the words in front of your messages, see how one begins now, and start a later leave today. Colleagues you never wrote with are found in the directory.
+- **People:** choose he, she or neither, for several people at once if you like.
+- **Problems with Shikigami** that your sessions met are under Settings: send them, let clean ones go out by themselves, or keep them here.
+- DingTalk connects with a button (beta). WhatsApp, Telegram, Slack and WeChat chats can be handed to a session as a whole (beta).
+- Searching sessions is two to three times as fast, and a failed search says so.
+- The app's background process takes about a tenth of the processor time it took. A download that breaks off goes on where it stopped, from the next update on.
+- A phone does not have Memory, and cannot switch the words about your leave.
+- Needs shikigami 0.85.1.
+
 ## 0.27.0
 
 - **Recommended programs** come first when you start: Rex, chrome-use, ocs and what your chat apps need. One press installs those that are ticked. Later they are on the Tools page.

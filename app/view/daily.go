@@ -28,11 +28,16 @@ type Kept interface {
 // dayView is a report and how it came.
 type dayView struct {
 	desk.Daily
+	Of     subject
 	Read   bool // one is there
 	Failed bool // none could be read
 	Old    bool // it is the phone's own
 	Gone   bool // the phone has none of that day
 }
+
+// subject is what a report is only about: a project, a person or a group.
+// Empty for the whole day.
+type subject struct{ Kind, Key, Name string }
 
 func sameDay(a, b dayView) bool { return reflect.DeepEqual(a, b) }
 
@@ -43,6 +48,13 @@ func (m *Model) Day(day string) {
 	m.readDay(day)
 }
 
+// dayOf shows the report that is only about one, of the last day with something
+// where it does not say which.
+func (m *Model) dayOf(of subject, day string) {
+	m.day.Set(dayView{Of: of})
+	m.readDay(day)
+}
+
 // readDay gets the report of a day, empty for the last one.
 func (m *Model) readDay(day string) {
 	if m.dayLook != nil {
@@ -50,8 +62,8 @@ func (m *Model) readDay(day string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.dayLook = cancel
-	kept := m.Kept
-	if m.Demo {
+	of, kept := m.day.Peek().Of, m.Kept
+	if m.Demo || of.Key != "" {
 		kept = nil
 	}
 	if kept != nil && m.phase.Peek() == failed {
@@ -59,7 +71,10 @@ func (m *Model) readDay(day string) {
 		return
 	}
 	go func() {
-		got, err := m.svc.Daily(ctx, day)
+		got, err := m.svc.Daily(ctx, desk.DailyAsk{Day: day, Kind: of.Kind, Key: of.Key})
+		if err == nil && got.Kind != of.Kind { // from a shikigami that cannot tell them apart
+			err = desk.ErrGone
+		}
 		m.post(func() {
 			switch {
 			case ctx.Err() != nil:
@@ -67,11 +82,11 @@ func (m *Model) readDay(day string) {
 				if kept != nil {
 					kept.Save(got)
 				}
-				m.day.Set(dayView{Daily: got, Read: true})
+				m.day.Set(dayView{Daily: got, Of: of, Read: true})
 			case kept != nil:
 				m.fromKept(kept, day)
 			case !m.day.Peek().Read:
-				m.day.Set(dayView{Failed: true})
+				m.day.Set(dayView{Of: of, Failed: true})
 			}
 		})
 	}()
@@ -100,7 +115,11 @@ func dateOf(day string) time.Time {
 
 // daily is what was done for the user: today until now, and every day before.
 func (m *Model) daily() {
-	m.readDay(m.day.Peek().Day)
+	at := m.day.Peek().Day
+	if x := m.day.Peek(); at == x.Today && at != time.Now().Add(-4*time.Hour).Format(time.DateOnly) {
+		at = "" // it was today when it was looked at
+	}
+	m.readDay(at)
 	ui.Watch(m.phase.Get, func(phase, phase) { m.readDay(m.day.Peek().Day) })
 	ui.DynamicOn(m.yearOn.Get, func(year int) {
 		if year != 0 {
@@ -115,7 +134,20 @@ func (m *Model) days() {
 	t := m.T.Daily
 	column(t.Title, nil)
 	sheet(func() {
-		m.problemLine()
+		ui.DynamicOn(func() subject { return m.day.Get().Of }, func(of subject) {
+			if of.Key == "" {
+				m.problemLine()
+				return
+			}
+			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				iconButton(icons.ChevronLeft, m.T.Tools.Back, func() { m.dayOf(subject{}, m.day.Peek().Day) })
+				m.pictured(of, 40)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(of.Name).Style(s.FontSize(18), s.FontWeight(s.Semibold), oneLine)
+					ui.Text(t.OnlyDays).Style(small)
+				})
+			})
+		})
 		ui.DynamicOn(func() int {
 			switch x := m.day.Get(); {
 			case x.Failed:
@@ -147,15 +179,17 @@ func (m *Model) report(x dayView) {
 			ui.Text(t.Old).Style(small, s.Grow(1), s.MinWidth(0))
 		})
 	}
-	if x.Year != 0 && !x.Old {
+	if x.Year != 0 && !x.Old && x.Of.Key == "" {
 		m.lookBack(x)
 	}
-	m.top(x)
+	all := itemsOf(x)
+	m.top(x, all)
 	if len(x.Matters)+len(x.Decided)+len(x.Open)+len(x.Steps) == 0 {
 		title, sub := t.Quiet, ""
 		switch {
 		case x.Gone:
 			title, sub = t.NotKept, t.NotKeptSub
+		case x.Of.Key != "":
 		case x.Sent > 0 && x.Trouble == "":
 			title = t.Making
 		case x.Sent > 0:
@@ -167,112 +201,376 @@ func (m *Model) report(x dayView) {
 		m.source(x)
 		return
 	}
-	of := func(is func(desk.Handled) bool) (out []desk.Handled) {
-		for _, k := range x.Matters {
-			if is(k) {
-				out = append(out, k)
-			}
-		}
-		return out
+	m.onYou(only(all, waitsMe), x)
+	if x.Of.Key == "" {
+		m.split(only(all, func(k desk.Handled) bool { return !k.Life }), x)
+	} else {
+		m.entries(t.Open, only(all, func(k desk.Handled) bool { return k.State != "done" && !waitsMe(k) }), x)
+		m.entries(t.Done, only(all, isDone), x)
 	}
-	done := func(k desk.Handled) bool { return k.State == "done" }
-	m.byWhom(t.Done, of(func(k desk.Handled) bool { return done(k) && !k.Life && k.Name != "" }), x)
-	m.unfinished(of(func(k desk.Handled) bool { return !done(k) && !k.Life && k.Name != "" }), x)
-	m.sinceDone(x)
-	if len(x.Decided) > 0 {
-		section(t.Decided, func() {
-			for i, k := range x.Decided {
-				if i > 0 {
-					line()
-				}
-				m.decided(k)
-			}
-		})
-	}
-	if own := of(func(k desk.Handled) bool { return !k.Life && k.Name == "" }); len(own) > 0 {
-		section(t.Own, func() {
-			for i, k := range own {
-				if i > 0 {
-					line()
-				}
-				ui.Row().Style(row, s.Align(s.Start), s.Padding(8, 16)).Children(func() {
-					glyph(icons.SquareTerminal, toneAccent, 32)
-					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-						var tail func()
-						if k.State != "done" {
-							tail = func() { m.whom(k.Waits, k.Fate) }
-						}
-						m.matter(k, x.Day, tail)
-					})
-					m.finish(k.State, k.Fate, k.Title)
-				})
-			}
-		})
-	}
-	m.alone(x)
-	m.byWhom(t.Life, of(func(k desk.Handled) bool { return k.Life }), x)
+	m.also(x)
 	m.source(x)
 }
 
-// alone is what sessions did without asking: a line for each session, and what
-// it did with how to undo it once that is unfolded.
-func (m *Model) alone(x dayView) {
-	t := m.T.Daily
-	if len(x.Steps) == 0 {
+func isDone(k desk.Handled) bool  { return k.State == "done" }
+func waitsMe(k desk.Handled) bool { return !isDone(k) && k.Waits == "me" }
+
+func only(all []desk.Handled, is func(desk.Handled) bool) []desk.Handled {
+	return slices.DeleteFunc(slices.Clone(all), func(k desk.Handled) bool { return !is(k) })
+}
+
+// itemsOf is everything of a day that was seen to or is open, what waits for
+// the user first, and what nobody hears of any more after the rest that is open.
+func itemsOf(x dayView) []desk.Handled {
+	out := slices.Clone(x.Matters)
+	for _, k := range x.Open {
+		h := desk.Handled{ID: k.Key, Title: k.Text, State: k.State, Waits: k.Waits, From: k.Since, To: k.Since, Session: k.Session, SessionName: k.Name, Project: k.Project, Person: k.Person, Room: k.Room, Fate: k.Fate}
+		if !strings.HasPrefix(k.Key, "b:") { // the others are answered where they were asked
+			h.Key = ""
+		}
+		out = append(out, h)
+	}
+	rank := func(k desk.Handled) int {
+		switch {
+		case isDone(k):
+			return 3
+		case waitsMe(k):
+			return 0
+		case k.Quiet:
+			return 2
+		}
+		return 1
+	}
+	slices.SortStableFunc(out, func(a, b desk.Handled) int { return rank(a) - rank(b) })
+	return out
+}
+
+// onYou is what the user has to do something about, whatever it belongs to.
+func (m *Model) onYou(all []desk.Handled, x dayView) {
+	if len(all) == 0 {
 		return
 	}
-	var names []string
-	of := map[string][]desk.Alone{}
-	for _, k := range x.Steps {
-		name := cmp.Or(k.Name, t.Unnamed)
-		if of[name] == nil {
-			names = append(names, name)
-		}
-		of[name] = append(of[name], k)
-	}
-	section(t.Steps, func() {
-		for i, name := range names {
+	box := section(m.T.Daily.Mine, func() {
+		for i, k := range all {
 			if i > 0 {
 				line()
 			}
-			id, list := "steps "+x.Day+" "+name, of[name]
-			open := func() bool { return m.dayOpen.Get()[id] }
-			ui.ButtonBase().Label(name).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, s.Hover(s.Background(quiet))).Children(func() {
-				glyph(icons.SquareTerminal, toneAccent, 32)
+			ui.Row().Style(row).Children(func() {
+				glyph(icons.Hand, toneAccent, 32)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Text(name).Style(strong, oneLine)
-					ui.Text(t.StepsN(len(list))).Style(small, oneLine)
+					ui.Text(k.Title).Style(strong)
+					ui.Text(dotted(k.Project, cmp.Or(k.Name, k.SessionName), m.whenOf(k.From, x))).Style(small)
 				})
-				ui.DynamicOn(open, func(on bool) {
-					icon := icons.ChevronRight
-					if on {
-						icon = icons.ChevronDown
-					}
-					ui.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
-				})
+				if label := m.T.OpenChat[k.App]; !onPhone && k.Session != "" {
+					button(m.T.OpenSession, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
+				} else if !onPhone && label != "" && k.Chat != "" {
+					button(label, nil, primary, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
+				}
+				m.finish(k.State, k.Fate, k.Title)
 			})
-			ui.Show(open, func() {
-				ui.Column().Style(s.Gap(10), s.Padding(2, 16, 14, 60)).Children(func() {
-					for _, k := range list {
-						ui.Column().Style(s.Gap(2)).Children(func() {
-							ui.Text(dotted(words.Clock(k.At.Local()), k.Text)).Style(normal).Selectable()
-							ui.Text(m.T.Away.Undo + ": " + k.Undo).Style(small).Selectable()
-						})
+		}
+	})
+	m.arrive("mine", box)
+}
+
+// whenOf is the time, and the day where it was another.
+func (m *Model) whenOf(at time.Time, x dayView) string {
+	if at = at.Local(); at.Add(-4*time.Hour).Format(time.DateOnly) != x.Day {
+		return words.DateOf(m.T.Locale, at)
+	}
+	return words.Clock(at)
+}
+
+// arrive scrolls to a part of the page if a number at the top was pressed.
+func (m *Model) arrive(part string, to ui.Element) {
+	ui.Watch(m.dayGo.Get, func(at, _ string) {
+		if at == part {
+			m.dayGo.Set("")
+			to.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
+		}
+	})
+}
+
+var splits = []string{"project", "person", "group"}
+
+// bunch is what belongs to one project, person or group.
+type bunch struct {
+	subject
+	list                   []desk.Handled
+	done, open, mine, sent int
+}
+
+func bunches(all []desk.Handled, kind string) (out []bunch, rest bunch) {
+	at, chats := map[string]int{}, map[string]bool{}
+	for _, k := range all {
+		of := map[string]subject{"project": {kind, k.Project, k.Project}, "person": {kind, k.Person, k.Name}, "group": {kind, k.Room, cmp.Or(k.Where, k.Name)}}[kind]
+		b := &rest
+		if of.Key != "" {
+			i, seen := at[of.Key]
+			if !seen {
+				i = len(out)
+				at[of.Key], out = i, append(out, bunch{subject: of})
+			}
+			b = &out[i]
+			b.Name = cmp.Or(b.Name, of.Name)
+			chat := of.Key + " " + string(k.App) + " " + k.Chat
+			if (kind == "group" || kind == "person" && k.Room == "") && !chats[chat] {
+				chats[chat] = true
+				b.sent += k.Sent
+			}
+		}
+		b.list = append(b.list, k)
+		switch {
+		case isDone(k):
+			b.done++
+		case waitsMe(k):
+			b.mine++
+			fallthrough
+		default:
+			b.open++
+		}
+	}
+	slices.SortStableFunc(out, func(a, b bunch) int {
+		return cmp.Or(cmp.Compare(b.mine, a.mine), cmp.Compare(len(b.list), len(a.list)))
+	})
+	return out, rest
+}
+
+// said is the one line about it: what was finished last, or else what is open.
+func (b bunch) said() desk.Handled {
+	last := b.list[0]
+	for _, k := range b.list {
+		if isDone(k) && (!isDone(last) || k.To.After(last.To)) {
+			last = k
+		}
+	}
+	return last
+}
+
+// So many show before the rest is asked for.
+const fewBunches, fewDone = 6, 8
+
+// split is what was done, by project, person or group as the user likes it.
+func (m *Model) split(all []desk.Handled, x dayView) {
+	t := m.T.Daily
+	if len(all) == 0 {
+		return
+	}
+	i := max(0, slices.Index(splits, x.Split))
+	list, rest := bunches(all, splits[i])
+	box := ui.Column().Style(s.Gap(10), s.NoShrink(true))
+	box.Children(func() {
+		ui.Row().Style(s.Padding(0, 4), s.Align(s.Center), s.Gap(10)).Children(func() {
+			caption(t.Work).Style(s.Grow(1))
+			at := ui.NewSignal(i)
+			ui.Segmented(at, t.Splits[:]...).Label(t.Work).OnChange(func() { m.splitBy(splits[at.Peek()]) })
+		})
+		ui.Column().Style(card).Children(func() {
+			more := "more " + splits[i]
+			ui.DynamicOn(func() bool { return m.dayOpen.Get()[more] }, func(every bool) {
+				show := list
+				if !every && len(list) > fewBunches+1 {
+					show = list[:fewBunches]
+				}
+				for j, b := range show {
+					if j > 0 {
+						line()
 					}
-				})
+					m.bunch(b, x)
+				}
+				if n := len(list) - len(show); n > 0 {
+					line()
+					ui.ButtonBase().Label(t.More[i](n)).OnClick(func() { m.unfold(more) }).Style(row, s.Justify(s.Center), s.Hover(s.Background(quiet))).Children(func() {
+						ui.Text(t.More[i](n)).Style(small)
+					})
+				}
+			})
+			if len(rest.list) > 0 {
+				if len(list) > 0 {
+					line()
+				}
+				rest.Name = t.Rest[i]
+				m.bunch(rest, x)
+			}
+		})
+	})
+	m.arrive("work", box)
+}
+
+// splitBy is kept for the next time.
+func (m *Model) splitBy(kind string) {
+	m.day.Update(func(x dayView) dayView { x.Split = kind; return x })
+	if m.day.Peek().Old {
+		return
+	}
+	day := m.day.Peek().Day
+	go func() { _, _ = m.svc.Daily(context.Background(), desk.DailyAsk{Day: day, By: kind}) }()
+}
+
+// pictured is the picture of a project, a person or a group.
+func (m *Model) pictured(of subject, size float32) {
+	switch {
+	case of.Key == "":
+		glyph(icons.Ellipsis, toneQuiet, size)
+	case of.Kind == "person":
+		m.portrait(of.Key, of.Name, false, size)
+	case of.Kind == "group":
+		m.portrait("chat:"+of.Key, of.Name, true, size)
+	default:
+		face(of.Name, true, size)
+	}
+}
+
+func (m *Model) bunch(b bunch, x dayView) {
+	t := m.T.Daily
+	id := "of " + b.Kind + " " + b.Key + b.Name
+	said, count := b.said(), t.Count(b.done, b.open)
+	if b.sent > 0 {
+		count = dotted(t.Replied(b.sent), count)
+	}
+	m.fold(id, b.Name, func() { m.pictured(b.subject, 32) }, dotted(said.Title, said.Outcome), func() {
+		if b.mine > 0 {
+			pill(t.WaitsYou+" "+itoa(b.mine), toneAccent)
+		}
+	}, count, func() {
+		for _, k := range b.list {
+			m.entry(k, x)
+		}
+		if b.Key != "" && !x.Old {
+			ui.Row().Style(s.Margin(6, 0, 0, 0)).Children(func() {
+				button(t.ReportOf(b.Name), icons.BookOpen, plain, func() { m.dayOf(b.subject, x.Day) })
 			})
 		}
 	})
 }
 
+// fold is a line that shows more once it is pressed. Tail comes before the
+// count, which is under the line on a phone.
+func (m *Model) fold(id, title string, picture func(), sub string, tail func(), count string, body func()) {
+	open := func() bool { return m.dayOpen.Get()[id] }
+	ui.ButtonBase().Label(title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, s.Hover(s.Background(quiet))).Children(func() {
+		picture()
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(strong, oneLine)
+			ui.Text(sub).Style(small, oneLine)
+			if onPhone && count != "" {
+				ui.Text(count).Style(small, oneLine)
+			}
+		})
+		if tail != nil {
+			tail()
+		}
+		if !onPhone && count != "" {
+			ui.Text(count).Style(small, s.NoWrap(true), s.NoShrink(true), digits)
+		}
+		ui.DynamicOn(open, func(on bool) {
+			icon := icons.ChevronRight
+			if on {
+				icon = icons.ChevronDown
+			}
+			ui.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
+		})
+	})
+	ui.Show(open, func() {
+		side := float32(60)
+		if onPhone {
+			side = 16
+		}
+		ui.Column().Style(s.Padding(0, 16, 12, side)).Children(body)
+	})
+}
+
+func (m *Model) entry(k desk.Handled, x dayView) {
+	ui.Row().Style(s.Align(s.Start), s.Gap(10)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() { m.matter(k, x.Day) })
+		m.finish(k.State, k.Fate, k.Title)
+	})
+}
+
+// entries is a list with a title. Of a long one the first few show.
+func (m *Model) entries(title string, all []desk.Handled, x dayView) {
+	if len(all) == 0 {
+		return
+	}
+	box := section(title, func() {
+		ui.Column().Style(s.Padding(8, 16)).Children(func() {
+			more := "all " + title
+			ui.DynamicOn(func() bool { return m.dayOpen.Get()[more] }, func(every bool) {
+				show := all
+				if !every && len(all) > fewDone {
+					show = all[:fewDone]
+				}
+				for _, k := range show {
+					m.entry(k, x)
+				}
+				if len(show) < len(all) {
+					ui.Row().Style(s.Margin(6, 0, 4, 0)).Children(func() {
+						button(m.T.Daily.ShowAll(len(all)), nil, plain, func() { m.unfold(more) })
+					})
+				}
+			})
+		})
+	})
+	m.arrive(title, box)
+}
+
+// also is what the user decided, what sessions did without asking, and
+// private life: a line for each.
+func (m *Model) also(x dayView) {
+	t := m.T.Daily
+	life := only(itemsOf(x), func(k desk.Handled) bool { return k.Life })
+	if x.Of.Key != "" { // there it is among the rest
+		life = nil
+	}
+	if len(x.Decided)+len(x.Steps)+len(life) == 0 {
+		return
+	}
+	section(t.Besides, func() {
+		first := true
+		put := func(title string, icon *ui.SVG, look tone, sub string, n int, body func()) {
+			if n == 0 {
+				return
+			}
+			if !first {
+				line()
+			}
+			first = false
+			m.fold("besides "+title, title, func() { glyph(icon, look, 32) }, sub, nil, t.N(n), body)
+		}
+		var sub string
+		if len(x.Decided) > 0 {
+			sub = x.Decided[0].Text
+		}
+		put(t.Decided, icons.Check, toneGood, sub, len(x.Decided), func() {
+			for _, k := range x.Decided {
+				m.decided(k)
+			}
+		})
+		put(t.Steps, icons.SquareTerminal, toneAccent, t.StepsSub, len(x.Steps), func() {
+			for _, k := range x.Steps {
+				ui.Column().Style(s.Gap(2), s.Padding(6, 0)).Children(func() {
+					ui.Text(k.Text).Style(normal).Selectable()
+					ui.Text(dotted(words.Clock(k.At.Local()), cmp.Or(k.Name, t.Unnamed))).Style(small)
+					ui.Text(m.T.Away.Undo + ": " + k.Undo).Style(small).Selectable()
+				})
+			}
+		})
+		put(t.Life, icons.House, toneQuiet, t.LifeSub, len(life), func() {
+			for _, k := range life {
+				m.entry(k, x)
+			}
+		})
+	})
+}
+
 // top is the day at a glance, beside the calendar or under the week.
-func (m *Model) top(x dayView) {
+func (m *Model) top(x dayView, all []desk.Handled) {
 	box := ui.Row().Style(card, s.Align(s.Stretch))
 	size := box.Size()
 	box.Children(func() {
 		ui.DynamicOn(func() bool { return !onPhone && size.Get().Width >= 660 }, func(wide bool) {
 			if wide {
-				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(20, 22)).Children(func() { m.glance(x) })
+				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(20, 22)).Children(func() { m.glance(x, all) })
 				rule()
 				ui.Column().Style(s.Width(252), s.NoShrink(true), s.Padding(14, 18, 16, 18)).Children(func() { m.calendar(x) })
 				return
@@ -280,20 +578,27 @@ func (m *Model) top(x dayView) {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Column().Style(s.Padding(14, 14)).Children(func() { m.weekOf(x) })
 				line()
-				ui.Column().Style(s.Padding(18, 20)).Children(func() { m.glance(x) })
+				ui.Column().Style(s.Padding(18, 20)).Children(func() { m.glance(x, all) })
 			})
 		})
 	})
 }
 
-func (m *Model) glance(x dayView) {
+func (m *Model) glance(x dayView, all []desk.Handled) {
 	t, tag := m.T.Daily, m.T.Locale
 	day := words.DayOf(tag, dateOf(x.Day))
 	if x.Day == x.Today {
 		day = t.Now + " · " + day
 	}
-	ui.Text(day).Style(small)
 	head := x.Headline
+	if x.Of.Key == "" {
+		ui.Text(day).Style(small)
+	} else {
+		m.turns(x, day)
+		if len(all) > 0 {
+			head = bunch{list: all}.said().Title
+		}
+	}
 	if head == "" && len(x.Matters) > 0 {
 		head = t.Did(len(x.Matters))
 	}
@@ -306,14 +611,43 @@ func (m *Model) glance(x dayView) {
 	if x.Gone {
 		return
 	}
-	ui.Row().Style(s.Gap(30), s.Margin(14, 0, 16, 0), s.Justify(s.Start), s.When(onPhone, s.Gap(8), s.Justify(s.SpaceBetween))).Children(func() {
-		for _, k := range []struct {
-			n    int
-			unit string
-		}{{len(x.Matters), t.Matters}, {x.People, t.People}, {x.Sent, t.Sent}, {len(x.Decided), t.Settled}} {
-			ui.Column().Style(s.MinWidth(0)).Children(func() {
+	type number struct {
+		n    int
+		unit string
+		do   func()
+	}
+	done, mine, work := len(only(all, func(k desk.Handled) bool { return isDone(k) && (!k.Life || x.Of.Key != "") })), len(only(all, waitsMe)), func() { m.dayGo.Set("work") }
+	numbers := []number{{x.Sent, t.NSent, func() {
+		if x.Split != "person" {
+			m.splitBy("person")
+		}
+		m.post(work) // the list is drawn anew
+	}}, {done, t.NDone, work}, {mine, t.NMine, func() { m.dayGo.Set("mine") }}}
+	if x.Of.Key != "" {
+		numbers = []number{{done, t.NDone, func() { m.dayGo.Set(t.Done) }}, {len(all) - done, t.NOpen, func() {
+			if mine > 0 {
+				m.dayGo.Set("mine")
+			} else {
+				m.dayGo.Set(t.Open)
+			}
+		}}, {x.Sent, t.NSent, nil}}
+	}
+	ui.Row().Style(s.Gap(26), s.Margin(12, 0, 14, -8), s.Justify(s.Start), s.When(onPhone, s.Gap(0), s.Justify(s.SpaceBetween))).Children(func() {
+		for _, k := range numbers {
+			var b ui.Element
+			if k.do != nil && k.n > 0 {
+				b = ui.ButtonBase().Label(itoa(k.n) + " " + k.unit).OnClick(k.do).Style(s.Hover(s.Background(quiet)))
+			} else {
+				b = ui.Column()
+			}
+			b.Style(s.Direction(s.Vertical), s.Align(s.Start), s.MinWidth(0), s.Padding(2, 8), s.Radius(8)).Children(func() {
 				ui.Text(itoa(k.n)).Style(s.FontSize(26), s.FontWeight(s.Semibold), s.LineHeight(1.2), s.LetterSpacing(-.2), digits)
-				ui.Text(k.unit).Style(small)
+				ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
+					ui.Text(k.unit).Style(small)
+					if k.do != nil && k.n > 0 {
+						ui.Icon(icons.ChevronRight).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted))
+					}
+				})
 			})
 		}
 	})
@@ -321,6 +655,24 @@ func (m *Model) glance(x dayView) {
 		ui.Spacer()
 	}
 	m.hours(x)
+}
+
+// turns is the day, and the ones before and after it that have something.
+func (m *Model) turns(x dayView, day string) {
+	var before, next string
+	for d := range x.Days {
+		if d < x.Day && d > before {
+			before = d
+		}
+		if d > x.Day && (next == "" || d < next) {
+			next = d
+		}
+	}
+	ui.Row().Style(s.Align(s.Center), s.Gap(4), s.Margin(0, 0, 0, -7)).Children(func() {
+		iconButton(icons.ChevronLeft, m.T.Daily.Before, func() { m.readDay(before) }).Disabled(before == "")
+		ui.Text(day).Style(small)
+		iconButton(icons.ChevronRight, m.T.Daily.Next, func() { m.readDay(next) }).Disabled(next == "")
+	})
 }
 
 // hours is when an AI sent something, from the start of the day on.
@@ -331,7 +683,7 @@ func (m *Model) hours(x dayView) {
 	t := m.T.Daily
 	top := max(slices.Max(x.Hours), 1)
 	soft := s.LightDark(s.RGBA(49, 87, 213, 0.24), s.RGBA(142, 166, 255, 0.30))
-	ui.Row().Label(t.Sent).Style(s.Height(34), s.Align(s.End), s.Gap(3), s.NoShrink(true)).Children(func() {
+	ui.Row().Label(t.NSent).Style(s.Height(34), s.Align(s.End), s.Gap(3), s.NoShrink(true)).Children(func() {
 		for i := range 24 {
 			h := (i + 4) % 24
 			n := x.Hours[h]
@@ -474,65 +826,6 @@ func (m *Model) calendar(x dayView) {
 	})
 }
 
-// byWhom is a list of matters under those they were with.
-func (m *Model) byWhom(title string, all []desk.Handled, x dayView) {
-	if len(all) == 0 {
-		return
-	}
-	var order []string
-	by := map[string][]desk.Handled{}
-	for _, k := range all {
-		key := k.Who
-		if key == "" {
-			key = fmt.Sprint(k.Group, k.Name)
-		}
-		if by[key] == nil {
-			order = append(order, key)
-		}
-		by[key] = append(by[key], k)
-	}
-	section(title, func() {
-		for i, key := range order {
-			if i > 0 {
-				line()
-			}
-			list := by[key]
-			k := list[0]
-			ui.Row().Style(s.Padding(14, 16, 8, 16), s.Gap(12), s.Align(s.Start)).Children(func() {
-				m.whose(k)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Row().Style(s.Gap(6), s.Align(s.Baseline)).Children(func() {
-						ui.Text(k.Name).Style(strong, oneLine)
-						n := m.T.Daily.N(len(list))
-						if k.Life && k.App != "" {
-							n = dotted(m.T.Net.Apps[string(k.App)], n)
-						}
-						ui.Text(n).Style(small, s.NoWrap(true), s.NoShrink(true))
-					})
-					for _, k := range list {
-						if k.State == "done" {
-							m.matter(k, x.Day, nil)
-							continue
-						}
-						ui.Row().Style(s.Align(s.Start), s.Gap(10)).Children(func() {
-							ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() { m.matter(k, x.Day, func() { m.whom(k.Waits, k.Fate) }) })
-							m.finish(k.State, k.Fate, k.Title)
-						})
-					}
-				})
-			})
-		}
-	})
-}
-
-func (m *Model) whose(k desk.Handled) {
-	if k.Who == "" && k.Chat == "" {
-		face(k.Name, k.Group, 32)
-		return
-	}
-	m.addressee(k.Who, k.Chat, k.Name, 32)
-}
-
 func (m *Model) unfold(id string) {
 	m.dayOpen.Update(func(was map[string]bool) map[string]bool {
 		next := map[string]bool{id: !was[id]}
@@ -546,18 +839,15 @@ func (m *Model) unfold(id string) {
 }
 
 // matter is one line, and where it is from when it is unfolded.
-// Tail comes before the arrow.
-func (m *Model) matter(k desk.Handled, day string, tail func()) {
+func (m *Model) matter(k desk.Handled, day string) {
 	id := day + k.ID
 	open := func() bool { return m.dayOpen.Get()[id] }
 	ui.ButtonBase().Label(k.Title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(s.Gap(9), s.Padding(6, 8), s.Margin(0, -8), s.Radius(8), s.Align(s.Start), s.Justify(s.Start), s.Hover(s.Background(quiet))).Children(func() {
-		if k.State == "done" || k.Name != "" && tail == nil {
-			icon, ink := icons.Check, green
-			if k.State != "done" {
-				icon, ink = icons.Hourglass, amber
-			}
-			ui.Icon(icon).Style(s.Width(14), s.Height(14), s.Margin(3, 0, 0, 0), s.AlignSelf(s.Start), s.NoShrink(true), s.TextColor(ink))
+		icon, ink := icons.Check, green
+		if !isDone(k) {
+			icon, ink = icons.Hourglass, amber
 		}
+		ui.Icon(icon).Style(s.Width(14), s.Height(14), s.Margin(3, 0, 0, 0), s.AlignSelf(s.Start), s.NoShrink(true), s.TextColor(ink))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(k.Title).Style(normal)
 			if k.Outcome != "" {
@@ -567,8 +857,8 @@ func (m *Model) matter(k desk.Handled, day string, tail func()) {
 				ui.Text(after).Style(small, s.TextColor(green))
 			}
 		})
-		if tail != nil {
-			tail()
+		if !isDone(k) {
+			m.whom(k.Waits, k.Fate)
 		}
 		ui.DynamicOn(open, func(on bool) {
 			icon := icons.ChevronRight
@@ -672,82 +962,6 @@ func (m *Model) finish(state string, k desk.Fate, name string) {
 	}
 }
 
-func (m *Model) unfinished(all []desk.Handled, x dayView) {
-	t := m.T.Daily
-	open := slices.DeleteFunc(slices.Clone(x.Open), func(k desk.Unfinished) bool { return k.State == "done" })
-	if len(all)+len(open) == 0 {
-		return
-	}
-	// What nobody hears of any more comes last.
-	slices.SortStableFunc(all, func(a, b desk.Handled) int {
-		switch {
-		case a.Quiet == b.Quiet:
-			return 0
-		case a.Quiet:
-			return 1
-		}
-		return -1
-	})
-	section(t.Open, func() {
-		for i, k := range all {
-			if i > 0 {
-				line()
-			}
-			ui.Row().Style(row, s.Align(s.Start), s.Padding(8, 16)).Children(func() {
-				m.whose(k)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					m.matter(k, x.Day, func() { m.whom(k.Waits, k.Fate) })
-				})
-				m.finish(k.State, k.Fate, k.Title)
-			})
-		}
-		for i, k := range open {
-			if i+len(all) > 0 {
-				line()
-			}
-			ui.Row().Style(row).Children(func() {
-				glyph(icons.Hourglass, toneWait, 32)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Text(k.Text).Style(normal)
-					if k.Name != "" {
-						ui.Text(k.Name).Style(small, oneLine)
-					}
-				})
-				m.whom(k.Waits, k.Fate)
-				// The others are answered where they were asked.
-				if strings.HasPrefix(k.Key, "b:") {
-					m.finish(k.State, k.Fate, k.Text)
-				}
-			})
-		}
-	})
-}
-
-// sinceDone are the items beside the matters that are over by now.
-func (m *Model) sinceDone(x dayView) {
-	over := slices.DeleteFunc(slices.Clone(x.Open), func(k desk.Unfinished) bool { return k.State != "done" })
-	if len(over) == 0 {
-		return
-	}
-	section(m.T.Daily.Closed, func() {
-		for i, k := range over {
-			if i > 0 {
-				line()
-			}
-			ui.Row().Style(row).Children(func() {
-				glyph(icons.Check, toneGood, 32)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Text(k.Text).Style(normal)
-					ui.Text(dotted(m.endedOn(k.Fate), k.Name)).Style(small, oneLine)
-				})
-				if strings.HasPrefix(k.Key, "b:") && !x.Old {
-					button(m.T.Daily.NotYet, nil, plain, func() { m.Do(desk.Action{Do: desk.MarkOpen, ID: k.Key, Name: k.Text}) }).Disabled(m.locked)
-				}
-			})
-		}
-	})
-}
-
 func (m *Model) decided(k desk.Decided) {
 	t := m.T.Daily
 	icon, look, said := icons.Check, toneGood, t.Yes
@@ -757,8 +971,8 @@ func (m *Model) decided(k desk.Decided) {
 	case "words":
 		icon, look, said = icons.MessageCircle, toneAccent, t.Said(k.Words)
 	}
-	ui.Row().Style(row).Children(func() {
-		glyph(icon, look, 32)
+	ui.Row().Style(s.Gap(12), s.Padding(6, 0)).Children(func() {
+		glyph(icon, look, 24)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(k.Text).Style(normal)
 			ui.Text(dotted(said, words.Clock(k.At), k.Name)).Style(small)

@@ -21,6 +21,7 @@ import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
+import { heardIn } from "./waiting.ts";
 
 type Json = Record<string, unknown>;
 const PAGE = 50;
@@ -134,6 +135,15 @@ export class DingtalkApi extends TalkApi {
     if (pages < 20) return out; // to choose from: the newest will do
     throw Error("Search still has more");
   }
+  private tell(groups: Json[]): void {
+    this.heard(groups.flatMap((g) => {
+      const chat = g.openConversationId, direct = g.singleChat === true;
+      if (typeof chat !== "string" || !DINGTALK_CHAT_RE.test(chat)) return [];
+      const rows = this.turned(listOf(g, ["messages"]), chat).map((m) => ({ ...m, to_me: (m as { to_ids?: string[] }).to_ids?.some((x) => this.mine.has(x)) === true }));
+      const name = [g.title, g.conversationTitle, direct ? rows.find((m) => m.sender?.id !== this.owner)?.sender?.name : undefined].find((x): x is string => typeof x === "string" && x !== "") ?? "";
+      return heardIn({ chat, scope: direct ? "person" : "group", name }, rows, this.owner);
+    }));
+  }
   /** The direct chats among them in which the other one wrote. */
   private twos(groups: Json[], since: number): Target[] {
     const out = new Map<string, Target>();
@@ -151,7 +161,11 @@ export class DingtalkApi extends TalkApi {
     await this.who();
     if (!this.sure) throw new DingtalkTrouble((l) => texts[l].self);
   }
-  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> { return this.twos(await this.between(from, until), since); }
+  protected async wroteIn(from: number, until: number, since: number): Promise<Target[]> {
+    const all = await this.between(from, until);
+    if (this.sure) this.tell(all);
+    return this.twos(all, since);
+  }
   async recent(scope: Target["scope"]): Promise<Target[]> {
     if (scope === "group") return this.inGroups("+chat-list", "--types", "group", "--sort", "active_time", "--page-size", "50");
     await this.who();

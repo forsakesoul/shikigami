@@ -20,6 +20,7 @@ shikigami recall show <编号>          # 看一件事的来龙去脉
 | --- | --- |
 | 事，和它的结果 | [式神日报](oncall.zh-CN.md)。没开日报就没有事，页面上会写明 |
 | 人 | 「人脉」页。工作和生活照样分开 |
+| 日程 | 「日程」页。在同一个聊天里说定、内容又对得上，才算这件事的 |
 | 会话 | 做过这件事的 Claude Code 和 Codex 会话 |
 | 笔记 | 你的 memory-use 笔记，没有就不显示。会话里写到过这个文件，内容又对得上，才算有关 |
 
@@ -32,8 +33,6 @@ shikigami recall show <编号>          # 看一件事的来龙去脉
 - **忘掉**：这件事连同关联和搜索记录一起删掉，以后也不再整理出来。原来的日报、会话和笔记不动。
 
 ```sh
-shikigami recall rename <编号> <新名字>
-shikigami recall unlink <编号> <person|session|chat|note> <ref>
 shikigami recall forget <编号>
 ```
 

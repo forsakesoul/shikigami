@@ -93,7 +93,7 @@ func (w *webbing) graph() {
 			var b strings.Builder
 			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
 			for _, k := range w.drawable() {
-				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), w.role(k, w.in()), ";")
+				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), ";")
 				for _, x := range k.Sides {
 					p := x.Of("boss")
 					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
@@ -111,6 +111,9 @@ func (w *webbing) graph() {
 
 // upInk is for who reports to whom, apart from who talks to whom.
 var upInk = s.LightDark(s.Hex("#b3651b"), s.Hex("#eba95f"))
+
+// roomInk is for who is in the same group.
+var roomInk = s.LightDark(s.Hex("#7a5bb5"), s.Hex("#b9a3e3"))
 
 func (w *webbing) drawn(width, height float32) {
 	circle := ui.Untrack(w.in)
@@ -144,6 +147,12 @@ func (w *webbing) drawn(width, height float32) {
 	near := func(id, f string) bool {
 		if kin[f] == nil {
 			kin[f] = up.kin(f)
+			_, in := mates(people, f)
+			for _, l := range in {
+				for _, x := range l {
+					kin[f][x] = true
+				}
+			}
 		}
 		return kin[f][id]
 	}
@@ -227,6 +236,13 @@ func (w *webbing) drawn(width, height float32) {
 			if n := ringOf(c.spots[i].k); n == 1 || n == 2 {
 				chat(c.spots[i], true)
 			}
+			// Those of one group belong together, whoever they report to.
+			_, in := mates(people, id)
+			for _, l := range in {
+				for _, x := range l {
+					draw(c.path(id, x), 1.5, roomInk, false, false)
+				}
+			}
 			for _, l := range []struct {
 				of    []tie
 				thick float32
@@ -279,6 +295,24 @@ func (w *webbing) drawn(width, height float32) {
 	for _, x := range c.spots {
 		w.node(x, circle, func() bool { return bright(x.k.ID) }, over)
 	}
+	// The name of the group stands on the line to the first of them.
+	ui.DynamicOn(focus, func(id string) {
+		rooms, in := mates(people, id)
+		for _, r := range rooms {
+			if len(in[r.Chat]) == 0 || r.Name == "" {
+				continue
+			}
+			l := c.path(id, in[r.Chat][0])
+			if len(l) < 2 {
+				continue
+			}
+			q := l[len(l)/2]
+			if len(l) == 2 {
+				q = pt{(l[0].x + l[1].x) / 2, (l[0].y + l[1].y) / 2}
+			}
+			ui.Text(r.Name).Style(place(q.x-60, q.y-9), s.Width(120), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
+		}
+	})
 	w.unseen.Set(c.left)
 }
 

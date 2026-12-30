@@ -8,9 +8,9 @@ import { flat, hash, type Matter, type Report } from "./daily.ts";
 import { secretive } from "./secretive.ts";
 
 export type Circle = "work" | "life";
-export type Kind = "person" | "session" | "chat" | "note";
+export type Kind = "person" | "session" | "chat" | "note" | "date";
 /** Why two things belong together. The app says it in the user's language. */
-export type Why = "with" | "named" | "worked" | "asked" | "cited";
+export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed";
 export interface Link { kind: Kind; ref: string; app: string; name: string; at: number; why: Why }
 /** One day of a matter: what came of it then. */
 export interface Step { at: number; text: string; where: string; app: string; chat: string; session: string; sessionName: string }
@@ -18,8 +18,11 @@ export interface Thing { id: string; title: string; outcome: string; state: Matt
 export interface Folk { key: string; /** All their accounts. */ keys: string[]; name: string; /** What else they are called. */ names: string[]; about: string }
 export interface Page { /** Path in the notes. */ path: string; title: string; text: string; at: number }
 export interface Session { id: string; /** What the reports call it. */ address: string; title: string; dir: string; last: number }
+/** A date that was agreed on. chat: where, as a link has it. */
+export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number }
 export interface Sources {
   reports(): Report[];
+  dates?(): Agreed[];
   people(): Folk[];
   notes(): Page[];
   sessions(): Session[];
@@ -57,6 +60,7 @@ const thing = (r: Row): Thing => ({ id: r.id, title: r.name ?? r.title, outcome:
 export class Matters {
   readonly db: Database;
   private folk: Folk[] = [];
+  private dates: Agreed[] = [];
   private asOf = 0;
   constructor(path: string, private from: Sources) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -85,15 +89,18 @@ export class Matters {
   /** Takes in what changed since the last look. Nobody waits for an AI, and nothing runs while nobody looks. */
   sync(now = Date.now(), every = 60_000): void {
     if (this.asOf > 0 && now - this.asOf < every) return;
-    const reports = this.from.reports(), people = this.from.people().filter((p) => !secretive(p.name)), notes = this.from.notes().filter((n) => !secretive(n.path + "\n" + n.title));
+    const reports = this.from.reports(), people = this.from.people().filter((p) => !secretive(p.name)), notes = this.from.notes().filter((n) => !secretive(n.path + "\n" + n.title)), dates = (this.from.dates?.() ?? []).filter((d) => !secretive(d.title + "\n" + d.line));
     this.db.transaction(() => {
       const changed = this.takeMatters(reports);
       this.takeList("person", people.map((p) => ({ ref: p.key, title: [p.name, ...p.names].join(" "), body: secretive(p.about) ? "" : p.about })));
       // A line with a password in it is not even indexed.
       const fresh = this.takeList("note", notes.map((n) => ({ ref: n.path, title: n.title, body: n.text.split("\n").filter((l) => !secretive(l)).join("\n") })));
       this.cite(notes, changed, fresh);
+      const came = this.takeList("date", dates.map((d) => ({ ref: d.id, title: d.title, body: d.line })));
+      if (changed.size > 0 || came.size > 0) this.agree(dates);
     })();
     this.folk = people;
+    this.dates = dates;
     this.asOf = now;
   }
   /** Of a list, those that changed; what is no longer in it goes. */
@@ -157,6 +164,15 @@ export class Matters {
     }
   }
 
+  /** A date belongs to a matter when it was agreed in the same chat and is about the same. */
+  private agree(dates: Agreed[]): void {
+    this.db.query("delete from link where why='agreed'").run();
+    for (const t of this.list()) {
+      const chats = new Set(this.links(t.id).filter((l) => l.kind === "chat").map((l) => l.ref)), words = new Set(asked(t.title));
+      for (const d of dates) if (chats.has(d.chat) && Math.abs(d.at - t.to) < MONTH && alike(words, new Set(asked(d.title)))) this.link(t.id, { kind: "date", ref: d.id, app: d.app, name: d.title, at: d.at, why: "agreed" });
+    }
+  }
+
   get(id: string): Thing | undefined { const r = this.db.query("select * from matter where id=?").get(id) as Row | null; return r ? thing(r) : undefined; }
   steps(id: string): Step[] { return (this.db.query("select at, v from step where matter=? order by day").all(id) as { at: number; v: string }[]).map((r) => ({ at: r.at, ...(JSON.parse(r.v) as Omit<Step, "at">) })); }
   links(id: string): Link[] { return this.db.query("select kind, ref, app, name, at, why from link where matter=? order by at desc, rowid").all(id) as Link[]; }
@@ -186,6 +202,8 @@ export class Matters {
   forget(id: string): boolean {
     if (!this.get(id)) return false;
     this.db.transaction(() => { this.db.query("insert or ignore into gone values(?)").run(hash(id)); this.remove(id); })();
+    // Until then the text is still in the file beside the database.
+    this.db.query("pragma wal_checkpoint(TRUNCATE)").all();
     return true;
   }
   private remove(id: string): void {
@@ -207,6 +225,7 @@ export class Matters {
     const notes = new Map(this.from.notes().map((n) => [n.path, n])), out: Hit[] = [];
     for (const r of good) {
       if (r.kind === "matter") { const t = this.get(r.ref)!; out.push({ kind: "matter", ref: t.id, title: t.title, line: t.outcome, at: t.to }); }
+      else if (r.kind === "date") { const d = this.dates.find((x) => x.id === r.ref); if (d) out.push({ kind: "date", ref: d.id, title: d.title, line: d.line, at: d.at }); }
       else if (r.kind === "person") { const p = this.person(r.ref); if (p) out.push({ kind: "person", ref: p.key, title: p.name, line: secretive(p.about) ? "" : flat(p.about, 120), at: 0 }); }
       else { const n = notes.get(r.ref); if (n) out.push({ kind: "note", ref: n.path, title: n.title, line: bestLine(n.text, q), at: n.at }); }
     }
@@ -218,6 +237,9 @@ export class Matters {
     return out.slice(0, most);
   }
 }
+const MONTH = 30 * 86_400_000;
+/** Most of the shorter one is in the other, and more than one word. */
+const alike = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].filter((x) => b.has(x)).length >= Math.max(2, Math.ceil(Math.min(a.size, b.size) * 0.6));
 /** The line of a note that says most of what was asked, never one with a password in it. */
 function bestLine(text: string, q: readonly string[]): string {
   let best = "", most = 0;

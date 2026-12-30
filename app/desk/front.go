@@ -11,14 +11,12 @@ const FrontBot App = "telegram-bot"
 type Front struct {
 	Connected bool
 	Bot       string // as people write it, with the @
-	Paused    bool
 	Looked    time.Time
 	// Trouble is why nothing comes in: key, taken, line, slow.
 	Trouble string
 	Missed  bool // nobody listened for longer than the app keeps messages
 	// Used are the drafts of today, and Cap is how many there may be.
 	Used, Cap int
-	Caps      []int
 	// Level is what goes out without a click: me, common or all.
 	Level string
 	// Files are what the AI answers from, and Repo a public one on GitHub.
@@ -85,11 +83,8 @@ type FrontItem struct {
 }
 
 const (
-	FrontPause   Verb = "fd-pause"
-	FrontResume  Verb = "fd-resume"
 	FrontCover   Verb = "fd-cover"
 	FrontUncover Verb = "fd-uncover"
-	FrontCap     Verb = "fd-cap"
 	FrontLevel   Verb = "fd-level"
 	FrontFileAdd Verb = "fd-file"
 	FrontFileOff Verb = "fd-unfile"

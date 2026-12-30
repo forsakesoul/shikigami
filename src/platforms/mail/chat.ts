@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
 
 export const MAIL_CHAT_RE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,100}$/;
@@ -26,14 +27,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** One line, no control characters, at most n characters. */
 export const line = (v: unknown, n: number): string => { const s = text(v).replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
 
-export function mailCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.OCS_MAIL_CLI;
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "mail-use"))) return join(dir, "mail-use");
-  }
-  return null;
-}
+export const mailCliPath = (env: NodeJS.ProcessEnv = process.env): string | null => programPath(env, "mail-use", "OCS_MAIL_CLI");
 
 const ALLOWED = new Set(["account list", "email list", "email show", "email search", "email folders", "email send", "email reply"]);
 /** For cliRunner: this adapter reads and sends. It never marks, moves, flags or deletes mail. */

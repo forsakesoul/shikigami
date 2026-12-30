@@ -22,10 +22,19 @@ export const appOf = (k: string): AppName => (k.startsWith("ou_") ? "lark" : (AP
 export const keyOf = (app: AppName, id: string): string => (app === "lark" ? id : app + ":" + id);
 /** The key of an account that is only known by its name. */
 export const nameKey = (app: AppName, name: string): string => app + ":@" + key(name);
-export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", telegram: "life", whatsapp: "life", douyin: "fans", xiaohongshu: "fans", weibo: "fans", discord: "fans", github: "fans" };
+export const HOME: Record<AppName, Circle> = { lark: "work", mail: "work", wechat: "life", dingtalk: "work", slack: "work", telegram: "life", whatsapp: "life", douyin: "fans", xiaohongshu: "life", weibo: "life", discord: "life", github: "life" };
+/** Where people have a page rather than chats that on-call answers in. */
+export const social = (app: AppName): boolean => ["douyin", "xiaohongshu", "weibo", "discord", "github"].includes(app);
 
-/** Where an account belongs: by its platform, unless the user moved it. */
-export function circleOf(desk: Store, k: string): Circle { return desk.get<Record<string, Circle> | null>("circles")?.[k] ?? HOME[appOf(k)]; }
+/** Where an account belongs: where the user moved it, else by its platform. A social account goes with the others of that
+ *  person, with work before private life, so that nothing of a colleague gets into private chats. Alone, one on Douyin is a
+ *  fan's: they are known from their comments. */
+export function circleOf(desk: Store, k: string, all?: readonly Person[]): Circle {
+  const moved = desk.get<Record<string, Circle> | null>("circles") ?? {}, own = moved[k] ?? HOME[appOf(k)];
+  if (moved[k] || !social(appOf(k))) return own;
+  const rest = (personOf(all ?? persons(desk.db), k)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => moved[a.key] ?? HOME[a.app]);
+  return rest.includes("work") ? "work" : rest.includes("life") ? "life" : own;
+}
 export function move(desk: Store, k: string, to: Circle): void { desk.set("circles", { ...(desk.get<Record<string, Circle> | null>("circles") ?? {}), [k]: to }); }
 
 export const persons = (db: Database): Person[] => (db.query("select v from local where k glob 'person:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Person);
@@ -103,7 +112,9 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 }
 
 /** Who was in the chats that were read: directly, or only among others. */
-export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number }
+export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** The user does not want them noted. */ no?: true }
+/** When the user had everything forgotten: nothing from before is read out of a group again. */
+export const FORGOT = "forgot";
 export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
   const others = people.filter((p) => p.who !== "me" && p.who.startsWith("ou_"));
   for (const p of others) {
@@ -111,7 +122,27 @@ export function meeting(desk: Store, people: { who: string; name: string }[], ch
     desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at) } satisfies Met);
   }
 }
-export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
+/** Those who talk with the user in a group beside Lark (groups.ts). */
+export function metBeside(desk: Store, chat: string, name: string, people: { who: string; name: string; last: number }[]): void {
+  for (const p of people) {
+    const old = desk.get<Met | null>("met:" + p.who);
+    if (old?.no) continue;
+    const chats = [...new Set([...(old?.chats ?? []), chat])].slice(-20);
+    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: old?.direct === true, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.filter((c) => c === chat || old?.groups?.[c] !== undefined).map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])) } satisfies Met);
+  }
+}
+/** Somebody the user talks with in a direct chat beside Lark. */
+export function metDirect(desk: Store, p: { who: string; name: string; last: number }, chat: string): void {
+  const old = desk.get<Met | null>("met:" + p.who);
+  if (old?.no) return;
+  desk.set("met:" + p.who, { who: p.who, name: p.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: true, last: Math.max(old?.last ?? 0, p.last), groups: old?.groups ?? {} } satisfies Met);
+}
+/** Somebody out of a group is not to be noted, also not when that group is read again. */
+export function unmeet(desk: Store, who: string): void {
+  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or k=?2", ["apart:" + who + "|", "pron:" + who]);
+  desk.set("met:" + who, { who, name: "", chats: [], direct: false, last: 0, no: true } satisfies Met);
+}
+export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no);
 /** A name good enough to ask about: a full name, not "Li" or "admin". */
 const telling = (n: string) => { const k = key(n); return (k.match(/\p{Script=Han}/gu) ?? []).length >= 2 || (/\s/.test(n.trim()) && k.length >= 6); };
 /** Accounts of the same name on two apps, each the only one of that name there. Asked about, never linked by themselves. */

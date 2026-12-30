@@ -16,7 +16,7 @@ import { readState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_me", LIN = "ou_lin000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_me", LIN = "ou_lin000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 const lin: Target = { chat: "oc_lin", scope: "person", peer: LIN, name: "小林", since: 1 };
 const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: { oc_lin: lin }, excluded: [] };
 const said = (id: string, sender: string, content = "能帮忙改下吗", name = sender) => ({ message_id: id, chat_id: CHAT, content, msg_type: "text", sender: { id: sender, name, sender_type: "user" } }) as unknown as LarkMessage;
@@ -30,7 +30,7 @@ beforeEach(() => {
   desk = new Desk(api, join(home, "oncall"));
   desk.activeService = true;
   desk.set("plan", plan);
-  desk.candidates = async (_scope, _token, every) => ({ items: every ? [lin, { ...lin, chat: "oc_karl", peer: KARL, name: "Karl" }] : [] });
+  desk.candidates = async (_scope, _token, every) => ({ items: every ? [lin, { ...lin, chat: "oc_owen", peer: OWEN, name: "Owen" }] : [] });
 });
 afterEach(() => { desk.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 
@@ -70,7 +70,7 @@ test("the list belongs to one account, and anything unreadable trusts nobody", (
 test("on call: a promise passes only when everybody who wrote is trusted, and the draft is told the limits", () => {
   const inner = desk as unknown as { sound(p: Plan, chat: string, reply: unknown, messages: LarkMessage[], fresh: LarkMessage[]): boolean; trusts(m: LarkMessage[], owner: string, chat: string): boolean; prompt(t: Target, text: string, earlier: string, trusted: boolean, writers: ReadonlySet<string>): string };
   // English: a Chinese draft also needs stop-slop, which CI does not have.
-  const one = [said("om_1", LIN)], both = [...one, said("om_2", KARL)];
+  const one = [said("om_1", LIN)], both = [...one, said("om_2", OWEN)];
   expect(inner.sound(plan, "oc_lin", "I'll fix it", one, one)).toBeFalse();
   desk.setTrusted(LIN, "小林");
   expect(inner.sound(plan, "oc_lin", "I'll fix it", one, one)).toBeTrue();
@@ -89,9 +89,9 @@ test("a group wake names the trusted writer by account, stays small, and says no
     const T = partyNoteText(lang), people: Trusted = { owner: ME, people: { [LIN]: { name: "小林", at: 1 } } }, long = "长".repeat(3000);
     const mark = lang === "zh" ? "用户信任 小林" : "The user trusts 小林";
     expect(partyNote(said("om_1", LIN, "hi", "小林"), member, "mention", T, false, people)).toContain(mark);
-    expect(partyNote(said("om_1", KARL, "hi", "小林"), member, "mention", T, false, people)).not.toContain(mark); // same name, another account
+    expect(partyNote(said("om_1", OWEN, "hi", "小林"), member, "mention", T, false, people)).not.toContain(mark); // same name, another account
     expect(partyNote(said("om_1", LIN, "hi", "小林"), { ...member, trusted: 1 }, "mention", T, false, people)).not.toContain(mark);
-    const items = [1, 2, 3, 4].map((i) => ({ message: said("om_" + "z".repeat(30) + i, i % 2 ? LIN : KARL, long, i % 2 ? "小林" : "Karl"), kind: "mention" as const }));
+    const items = [1, 2, 3, 4].map((i) => ({ message: said("om_" + "z".repeat(30) + i, i % 2 ? LIN : OWEN, long, i % 2 ? "小林" : "Owen"), kind: "mention" as const }));
     for (const note of [partyNote(items[0]!.message, member, "mention", T, false, people), partyBatchNote(items, member, T, false, people)]) {
       expect(note).toContain(mark);
       expect(Buffer.byteLength(note)).toBeLessThan(4096);
@@ -102,7 +102,7 @@ test("a group wake names the trusted writer by account, stays small, and says no
 test("a group session may promise in answer to a trusted person only; it is kept for the user", async () => {
   const dir = tempDir("trusted-send-"), cli = join(dir, "lark-cli"), slop = join(dir, "slop");
   const ok = (data: object) => JSON.stringify({ ok: true, data });
-  for (const m of [said("om_fromlin1", LIN), said("om_fromkarl", KARL), { ...said("om_elsewhere", LIN), chat_id: "oc_other00001" }]) writeFileSync(join(dir, m.message_id!), ok({ messages: [m] }));
+  for (const m of [said("om_fromlin1", LIN), said("om_fromowen", OWEN), { ...said("om_elsewhere", LIN), chat_id: "oc_other00001" }]) writeFileSync(join(dir, m.message_id!), ok({ messages: [m] }));
   writeFileSync(cli, ["#!/bin/sh", 'case "$2" in', "  +messages-mget) cat '" + dir + "'/\"$6\" ;;", "  +chat-messages-list) echo '" + ok({ messages: [] }) + "' ;;",
     "  chat.members) echo '" + ok({ items: [{ member_id: ME, name: "leo" }] }) + "' ;;",
     "  +messages-send|+messages-reply) echo '" + ok({ message_id: "om_sent0001" }) + "' ;;", "  *) echo '" + ok({}) + "' ;;", "esac"].join("\n") + "\n");
@@ -121,7 +121,7 @@ test("a group session may promise in answer to a trusted person only; it is kept
   };
   expect(await send("om_fromlin1")).toBe(4);
   desk.setTrusted(LIN, "小林");
-  for (const id of ["om_fromkarl", "om_elsewhere", undefined]) expect(await send(id)).toBe(4);
+  for (const id of ["om_fromowen", "om_elsewhere", undefined]) expect(await send(id)).toBe(4);
   expect(await send("om_fromlin1")).toBe(0);
   expect(party(readState(env)).promises.map((x) => x.text)).toEqual(["我来改"]);
 });
@@ -135,10 +135,10 @@ test("all colleagues: the own organisation only, no bots, and single people or c
   expect(view(panel).text).toContain("外部的人除外");
   await perform(desk, (panel as Extract<Panel, { kind: "ask" }>).then, panel);
   const on = (m: LarkMessage, chat = "oc_any") => trusts(desk.trust(), chat, m);
-  expect(on(from(KARL, "t_own"))).toBeTrue();
-  expect(on(from(KARL, "t_other"))).toBeFalse();
-  expect(on(from(KARL))).toBeFalse();
-  expect(on(from(KARL, "t_own", "app"))).toBeFalse();
+  expect(on(from(OWEN, "t_own"))).toBeTrue();
+  expect(on(from(OWEN, "t_other"))).toBeFalse();
+  expect(on(from(OWEN))).toBeFalse();
+  expect(on(from(OWEN, "t_own", "app"))).toBeFalse();
   expect(desk.trustOf("oc_lin").on).toBeFalse(); // not known yet whether this chat is inside
   desk.set("inside:oc_lin", true);
   expect(desk.trustOf("oc_lin")).toEqual({ id: LIN, on: true });
@@ -147,21 +147,21 @@ test("all colleagues: the own organisation only, no bots, and single people or c
   expect(on(from(LIN, "t_own"))).toBeFalse();
   expect(view().text).toContain("除了 小林  [信任]");
   desk.setTrusted("oc_any", null, "群");
-  expect(on(from(KARL, "t_own"))).toBeFalse();
-  expect(on(from(KARL, "t_own"), "oc_else")).toBeTrue();
+  expect(on(from(OWEN, "t_own"))).toBeFalse();
+  expect(on(from(OWEN, "t_own"), "oc_else")).toBeTrue();
   await perform(desk, { do: "distrust", id: EVERYBODY, name: "" }, undefined);
-  expect(on(from(KARL, "t_own"), "oc_else")).toBeFalse();
+  expect(on(from(OWEN, "t_own"), "oc_else")).toBeFalse();
   desk.api.self = async () => [];
   await expect(desk.setTrustAll(true)).rejects.toThrow("Organisation unknown");
 });
 
 test("a trusted chat covers everybody who writes there, bots aside; the buttons sit on the rows", async () => {
   const rows = () => screen(desk.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map(), trust: (c) => desk.trustOf(c), target: () => lin });
-  expect(rows().text).toContain("🟢 小林  [会话]  [飞书]  [暂停]  [关闭]  [信任]");
+  expect(rows().text).toContain("🟢 小林  [会话]  [飞书]  [关掉]  [信任]");
   desk.setTrusted(LIN, "小林");
-  expect(rows().text).toContain("[关闭]  [取消信任]");
+  expect(rows().text).toContain("[关掉]  [取消信任]");
   desk.setTrusted("oc_team", "群");
-  expect(trusts(desk.trust(), "oc_team", from(KARL, "t_other"))).toBeTrue();
+  expect(trusts(desk.trust(), "oc_team", from(OWEN, "t_other"))).toBeTrue();
   expect(trusts(desk.trust(), "oc_team", from("cli_bot", "t_own", "app"))).toBeFalse();
-  expect(trusts(desk.trust(), "oc_else", from(KARL, "t_other"))).toBeFalse();
+  expect(trusts(desk.trust(), "oc_else", from(OWEN, "t_other"))).toBeFalse();
 });

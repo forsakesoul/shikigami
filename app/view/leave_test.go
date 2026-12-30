@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"slices"
 	"strings"
@@ -208,12 +207,7 @@ func TestLeaveShots(t *testing.T) {
 		b.settle()
 		save := func(name string) {
 			b.settle()
-			f, err := os.Create(dir + "/leave-" + lang + "-" + name + ".png")
-			if err != nil {
-				t.Fatal(err)
-			}
-			_ = png.Encode(f, b.tt.Image())
-			_ = f.Close()
+			shoot(t, dir+"/leave-"+lang+"-"+name+".png", b.tt.Image())
 		}
 		w := b.m.T.Leaves
 		save("page")

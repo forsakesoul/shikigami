@@ -8,8 +8,7 @@ type Front struct {
 	Name, Bot, RowOff, RowOn, Connect string
 	Waits                             func(n int) string
 	Note, NoteSub                     string
-	Pause, PauseSub                   string
-	Cap, CapSub                       string
+	CapSub                            string
 	Used                              func(n, of int) string
 	Groups, GroupsSub, NoGroups       string
 	OnlyAsked                         string
@@ -43,7 +42,7 @@ var frontZh = Front{
 	Name: "群前台", Bot: "Telegram 群机器人", RowOff: "没有连接。让你自己的机器人进群，有人找它就写草稿，由你来发", RowOn: "已连接，现在没有等你看的问题", Connect: "连接",
 	Waits: func(n int) string { return fmt.Sprintf("%d 个问题等你看", n) },
 	Note:  "群里有人 @机器人或回复它，AI 就写一份草稿。默认由你点发送才会发到群里。", NoteSub: "其他消息收到就丢掉，不保存，也不给 AI。AI 只看得到问题和你给的资料，没有工具，也看不到其他文件。还没有用真实的群试过。",
-	Pause: "写草稿", PauseSub: "关掉以后，新问题照样会收进来，但不交给 AI", Cap: "每天最多写", CapSub: "到了上限就停，并通知你",
+	CapSub: "到了上限就停，并通知你",
 	Used:   func(n, of int) string { return fmt.Sprintf("今天写了 %d 份，上限 %d 份", n, of) },
 	Groups: "群", GroupsSub: "机器人可能被别人拉进其他群，只有选中的群才写草稿。", NoGroups: "机器人还不在任何群里。", OnlyAsked: "机器人不是管理员，这里只收得到回复和命令，收不到 @",
 	Waiting: "等你看的", Nothing: "现在没有等你看的问题。", Over: "已处理",
@@ -66,7 +65,7 @@ var frontEn = Front{
 	Name: "Group front desk", Bot: "Telegram group bot", RowOff: "Not connected. Your own bot joins a group and drafts replies to those who ask it. You send them", RowOn: "Connected, no question waits for you", Connect: "Connect",
 	Waits: func(n int) string { return several(n, "question") + " waiting for you" },
 	Note:  "When somebody mentions the bot or answers it, the AI writes a draft. Unless you choose otherwise below, it goes to the group only when you press Send.", NoteSub: "Other messages are dropped at once: not kept, and not given to the AI. The AI sees only the question and the material you give it. It has no tools and cannot see other files. Not tried in a real group yet.",
-	Pause: "Write drafts", PauseSub: "When off, new questions still come in, but the AI does not get them", Cap: "Drafts a day", CapSub: "At the limit it stops and tells you",
+	CapSub: "At the limit it stops and tells you",
 	Used:   func(n, of int) string { return fmt.Sprintf("%d of %d written today", n, of) },
 	Groups: "Groups", GroupsSub: "Others can add the bot to groups too. Drafts are written only for those you choose.", NoGroups: "The bot is not in any group yet.", OnlyAsked: "The bot is no admin here: it gets answers and commands, but no mentions",
 	Waiting: "Waiting for you", Nothing: "No question waits for you now.", Over: "Dealt with",
@@ -89,7 +88,7 @@ var frontJa = Front{
 	Name: "グループ受付", Bot: "Telegram グループボット", RowOff: "未接続です。自分のボットをグループに入れ、質問に下書きを作ります。送信は自分で行います", RowOn: "接続済み。確認待ちの質問はありません", Connect: "接続",
 	Waits: func(n int) string { return fmt.Sprintf("確認待ちの質問が %d 件", n) },
 	Note:  "ボットへのメンションや返信があると、AI が下書きを作ります。下で変えないかぎり、送信を押したときだけグループに届きます。", NoteSub: "ほかのメッセージは届いた時点で捨て、保存も AI への受け渡しもしません。AI に見えるのは質問と渡した資料だけで、ツールは使えず、ほかのファイルも見えません。実際のグループでは未検証です。",
-	Pause: "下書きを作る", PauseSub: "オフの間も質問は届きますが、AI には渡しません", Cap: "1 日の上限", CapSub: "上限に達すると止まり、お知らせします",
+	CapSub: "上限に達すると止まり、お知らせします",
 	Used:   func(n, of int) string { return fmt.Sprintf("今日は %d 件作成、上限 %d 件", n, of) },
 	Groups: "グループ", GroupsSub: "ほかの人がボットを別のグループに入れることもあります。下書きを作るのは選んだグループだけです。", NoGroups: "ボットはまだどのグループにも入っていません。", OnlyAsked: "ボットが管理者ではないため、返信とコマンドだけが届き、メンションは届きません",
 	Waiting: "確認待ち", Nothing: "確認待ちの質問はありません。", Over: "対応済み",
@@ -112,7 +111,7 @@ var frontEs = Front{
 	Name: "Recepción de grupos", Bot: "Bot de grupo de Telegram", RowOff: "Sin conectar. Tu propio bot entra en un grupo y escribe borradores para quien le pregunta. Los envías tú", RowOn: "Conectado, ninguna pregunta te espera", Connect: "Conectar",
 	Waits: func(n int) string { return several(n, "pregunta") + " por revisar" },
 	Note:  "Cuando alguien menciona al bot o le responde, la IA escribe un borrador. Salvo que elijas otra cosa abajo, solo llega al grupo cuando pulsas Enviar.", NoteSub: "Los demás mensajes se descartan al llegar: no se guardan ni pasan a la IA. La IA solo ve la pregunta y el material que le das: no tiene herramientas ni ve otros archivos. Aún no se ha probado en un grupo real.",
-	Pause: "Escribir borradores", PauseSub: "Si lo apagas, las preguntas siguen llegando, pero la IA no las recibe", Cap: "Borradores al día", CapSub: "Al llegar al límite se detiene y te avisa",
+	CapSub: "Al llegar al límite se detiene y te avisa",
 	Used:   func(n, of int) string { return fmt.Sprintf("Hoy: %d de %d", n, of) },
 	Groups: "Grupos", GroupsSub: "Otros también pueden añadir el bot a sus grupos. Solo hay borradores para los que elijas.", NoGroups: "El bot aún no está en ningún grupo.", OnlyAsked: "El bot no es administrador aquí: recibe respuestas y órdenes, pero no menciones",
 	Waiting: "Te esperan", Nothing: "Ninguna pregunta te espera ahora.", Over: "Resueltas",

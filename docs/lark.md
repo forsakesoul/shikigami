@@ -290,7 +290,7 @@ The tab of a session that follows a [Party group](party.md), or has a [direct ch
 | Mark | Meaning |
 | --- | --- |
 | 🟢 | Follows a group. |
-| 🟡 | Paused. |
+| 🟡 | Stopped: you switched it off, or paused everything. |
 | 🔴 | Cut off: for about three minutes the session has not been running, or Lark has refused to let us read the group. |
 | ⚪ | No longer follows a group, because it was handed over or left. |
 

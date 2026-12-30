@@ -25,7 +25,7 @@ const ASK_JA = /[、,\s]*を?(?:(?:聞|訊|き)い(?:と?いて|て)|(?:確認|�
 /** The time in front: parts that end like a time, each set off by に, の, a comma or a space. */
 const TIME_JA = /^((?:[^に、,\s]{0,24}?(?:[時半分後朝晩夜日今昼曜]|正午|夕方|午[前後]|まで|あした|あす|あさって|:\d{2})(?:[に、,\s]|の(?=\S*[時分]))+)+)(.+)$/u;
 const useOf: Record<Locale, string> = {
-  en: "Use: cover Karl / cover group Team / cover all / take back", zh: "可以这样写：接管 小林 / 接管群 Team / 接管整个 IM / 我回来了",
+  en: "Use: cover Owen / cover group Team / cover all / take back", zh: "可以这样写：接管 小林 / 接管群 Team / 接管整个 IM / 我回来了",
   ja: "書き方: 対応 田中 / 対応 グループ 開発 / 対応 すべて / 解除", es: "Escribe: cubrir Ana / cubrir grupo Ventas / cubrir todo / retomar",
 };
 const nameless: Record<Locale, string> = { en: "Name required", zh: "缺少名字", ja: "名前を指定してください", es: "Falta el nombre" };
@@ -54,7 +54,7 @@ function followJa(s: string): Follow | null {
   }
   return { op: "add", when, rest: body, ...(group !== undefined ? { group } : {}), ...(app ? { app } : {}) };
 }
-/** "明早九点问下小林好了没", "tomorrow 9am ask Karl if it is done", and the words that change one. Null: about something else. */
+/** "明早九点问下小林好了没", "tomorrow 9am ask Owen if it is done", and the words that change one. Null: about something else. */
 export function follow(line: string): Follow | null {
   const s = line.trim().replace(/^(?:式神|shikigami)[，,:： ]*/i, "").trim();
   if (/^(?:跟进|跟进列表|有哪些跟进|查看跟进|follow-?ups?|フォロー(?:アップ)?(?:一覧|の一覧)?|(?:los )?seguimientos)[?？。]?$/i.test(s)) return { op: "list" };
@@ -159,6 +159,10 @@ export type Target = {
   /** The covered chat that this is a thread of. It is a conversation of its own, and covered as long as that chat is. */
   in?: string;
   assignment?: import("./routing.ts").Assignment;
+  /** Of an excluded chat: the user switched it off, and no session gets in (../shut.ts). */
+  byUser?: true;
+  /** Of an excluded chat: nothing was answered there before, so covering it asks first. */
+  never?: true;
   since: number;
 };
 export type Plan = {

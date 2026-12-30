@@ -21,13 +21,13 @@ const personal = (text: string) => delicate(text) || secretive(text) || /@|\d{6,
 const wordsOf = (lines: readonly Line[]) => new Set(asked(lines.filter((l) => !l.mine).map((l) => l.text).join("\n")));
 /** What the desk itself knows from this group: the talk with this person, how their reports stand, and what the user answered to others who asked the same. Nothing from anywhere else. */
 export function earlier(s: State, i: Item): { before: Line[]; sources: Source[] } {
-  const sent = s.items.filter((x) => x.id !== i.id && x.group === i.group && x.state === "sent" && !x.fix && x.said && !personal([...x.lines, ...x.before].map((l) => l.text).join("\n") + "\n" + x.said.text)).sort((a, b) => a.at - b.at);
+  const sent = s.items.filter((x) => x.id !== i.id && x.group === i.group && x.at >= i.at - 7 * 86400000 && x.at <= i.at && x.state === "sent" && !x.fix && x.said && !personal([...x.lines, ...x.before].map((l) => l.text).join("\n") + "\n" + x.said.text)).sort((a, b) => a.at - b.at);
   const had = new Set(i.before.map((l) => l.id)), words = wordsOf(i.lines);
   const before = sent.filter((x) => x.who === i.who && !had.has(x.said!.id)).slice(-2).flatMap((x) => [...x.lines.slice(-3), { id: x.said!.id, at: x.said!.at, text: x.said!.text, mine: true as const }]);
-  const same = sent.filter((x) => { if (x.who === i.who || x.auto || x.said!.text.includes(x.name)) return false; const w = wordsOf(x.lines), n = [...w].filter((y) => words.has(y)).length; return n >= Math.max(2, Math.ceil(Math.min(w.size, words.size) / 2)); }).slice(-3);
+  const same = sent.filter((x) => { if (x.who === i.who || x.auto || [x.name, ...x.name.split(/\s+/), x.who].some((id) => id && x.said!.text.toLowerCase().includes(id.toLowerCase())) || INSIDE.test(x.said!.text)) return false; const w = wordsOf(x.lines), n = [...w].filter((y) => words.has(y)).length; return n >= Math.max(2, Math.ceil(Math.min(w.size, words.size) / 2)); }).slice(-3);
   const reports = s.cases.filter((c) => c.who === i.who && c.group === i.group && c.number !== undefined && (c.state === "open" || c.state === "closed" || c.state === "fixed")).slice(-3);
   return { before: [...before, ...i.before], sources: [
-    ...same.map((x, n): Source => ({ id: "a" + (n + 1), kind: "a", title: x.lines.at(-1)!.text.slice(0, 80), text: "Asked: " + x.lines.map((l) => l.text).join("\n").slice(0, 600) + "\nAnswer: " + x.said!.text })),
+    ...same.map((x, n): Source => ({ id: "a" + (n + 1), kind: "a", title: "Previous answer " + (n + 1), text: x.said!.text })),
     ...reports.map((c, n): Source => ({ id: "r" + (n + 1), kind: "r", title: c.title, text: c.state === "fixed" ? "Fixed" + (c.tag ? " in " + c.tag : "") : c.state === "closed" ? "Closed without a fix" : "Not fixed yet", url: issueUrl(c) })),
   ] };
 }
@@ -105,7 +105,7 @@ async function answer(item: Item, group: string, ask: Asker, files: readonly str
 /** Begins what may begin, and gives what is under way. ready: a draft is there, to be sent by itself where the level says so. */
 export function frontDrafts(d: FrontDesk, ask: Asker, locale: Locale, paused: boolean, signal: AbortSignal, library?: Library, ready?: (id: string) => Promise<void>, passOn?: (i: Item, group: string, problem: unknown) => Promise<unknown>): Promise<void>[] {
   const s = d.state();
-  if (paused || s.paused || !s.account) {
+  if (paused || !s.account) {
     if (s.items.some((i) => i.run)) d.change((x) => { for (const i of x.items) i.run = undefined; }); // the answer comes too late then
     return [];
   }
