@@ -44,6 +44,10 @@ curl -fsSL https://github.com/$repo/releases/download/$tag/install.sh | sh
 
 Or open the .dmg below. From 0.2.0 on, the app updates itself. It needs macOS 13 and [\`shikigami\`](https://github.com/$repo#readme).
 EOF
+# The command line comes along, so that a new Mac needs nothing from the network. Bun compiles while it runs, which the
+# hardened runtime of a notarized program forbids unless it says so; releases of the command say nothing.
+sh cli.sh resources/bin || exit $?
+plutil -insert macos.helperEntitlements -json '{"bin/shikigami-arm64":"cli.entitlements.plist","bin/shikigami-x64":"cli.entitlements.plist"}' mygo.json
 plutil -insert macos.notarize -json "{\"keychainProfile\":\"$NOTARY_PROFILE\"}" mygo.json
 
 MYGO_UPDATER_PRIVATE_KEY=$(security find-generic-password -s shikigami-app-update-key -w)
@@ -57,6 +61,14 @@ codesign --verify --deep --strict "$app"
 xcrun stapler validate -q "$app"
 spctl --assess --type execute "$app"
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
+# As signed here, and not only as it came: both have to run. The one for Intel needs Rosetta on Apple silicon.
+for arch in arm64 x64; do
+  case "$(uname -m)-$arch" in
+  x86_64-arm64) echo "not tried: shikigami-arm64 does not run on this Mac" >&2; continue ;;
+  esac
+  codesign -d --entitlements - "$app/Contents/Resources/bin/shikigami-$arch" 2>/dev/null | grep -q allow-jit
+  sh cli.sh --try "$app/Contents/Resources/bin/shikigami-$arch"
+done
 set --
 for f in "$out"/*.dmg "$out"/*.tar.gz "$out"/*.delta "$out"/update-*.json "$out"/install.sh build/SHA256SUMS; do
   [ -f "$f" ] && set -- "$@" "$f"

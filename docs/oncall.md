@@ -8,7 +8,7 @@ On-call answers your chats from your own account while you are away. Until you c
 
 ## Set it up from a terminal
 
-If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](../README.md#quick-start). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
+If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](guide.md#installing-and-updating). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
 With Lark: after signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
@@ -129,7 +129,7 @@ The [app](../app/README.md) has the switches of the on-call tab in a window and 
 
 The app starts `shikigami oncall app` and talks to it over a pipe, one JSON per line. Shikigami decides what needs your yes. It hands the app a question with an ID, and does nothing until the app returns that ID. The ID works once and for two minutes. It is void when anything else changes the coverage, when another question is asked, or when Shikigami is upgraded. The app also says which language it speaks, and what Shikigami tells it follows that; the on-call tab and Lark keep their own.
 
-**The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. It downloads the command, checks it, puts it into `~/.local/bin` and has the service run in the background. Then you choose a chat app, an AI and the chats, and on-call begins.
+**The first use starts in the app.** On a Mac without Shikigami, open the app and press **Start**. The command comes with the app, which puts it into `~/.local/bin` without a network; an app from Homebrew has Homebrew install it. Then the service runs in the background. It does not run from inside the app, so you can move or delete the app. Then you choose a chat app, an AI and the chats, and on-call begins.
 
 - **Recommended with it** comes first: programs that go well with Shikigami and are not on this Mac yet, with what each is for and about how large it is. One press installs all that are ticked. Listed are Rex, chrome-use and ocs, the program for each chat app found on the Mac (all of them when none is found), stop-slop if the app speaks Chinese, and an AI only if there is none. What does not run on this computer is left out.
 - They come from their own makers: Rex, lark-cli and dws are installed only with the right signature, downloads from GitHub only with the published checksum, and Codex and Claude Code by their own installers. Nothing that is there already is replaced. By installing Rex you accept [its terms](https://www.superlogical.com/terms). wechat-use is not ticked, because of its risk and its activation code.
@@ -438,6 +438,21 @@ shikigami oncall board done 0b1e
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
+
+**Trace a message.** Replace 0b1e with the ID returned by add. Report one observed result at a time. These commands do not contact GitHub or send messages. The app shows reported progress and marks missing results unknown. Other activity in the chat does not count as a reply.
+
+```sh
+shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
+shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
+shikigami oncall board set 0b1e --event ci:passed
+shikigami oncall board trace om_demo
+shikigami oncall board trace demo/app#2 --json
+shikigami oncall board trace --filter unreplied
+```
+
+`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
+
+Look up an item, message, past session, issue or PR to include retained finished items. Each item keeps up to 64 events. Handoffs reset delivery and turn status. Filters cover open board items only. Use `approval` for items waiting for you, `delivery` for failed or unclear delivery and `unreplied` for ended turns with no successful reply recorded.
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 

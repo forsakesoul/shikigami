@@ -70,6 +70,11 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
+      # As in a release, but signed for this machine only: does the command line run with what the hardened runtime allows?
+      - run: |
+          sh cli.sh "$RUNNER_TEMP/cli" || { [ $? = 75 ] && exit 0; exit 1; }
+          codesign --force -s - -o runtime --entitlements cli.entitlements.plist "$RUNNER_TEMP/cli/shikigami-x64"
+          sh cli.sh --try "$RUNNER_TEMP/cli/shikigami-x64"
       - name: Test and build on one Mac
         shell: bash
         run: |

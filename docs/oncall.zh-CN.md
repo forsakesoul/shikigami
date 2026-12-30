@@ -29,7 +29,7 @@ macOS 可能会提示 `shikigami` 可在后台运行，说的就是值班服务�
 
 Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的标签里运行，登录项负责看着它。
 
-已经装过的会[自己更新](../README.zh-CN.md#快速开始)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
+已经装过的会[自己更新](guide.zh-CN.md#安装和更新)，也可以运行 `shikigami upgrade` 马上更新，**不要重装登录项**。更新会保留当前接管范围，重装会回到待命。
 
 ## 用 Homebrew 安装
 
@@ -145,7 +145,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 [App](../app/README.md) 把值班标签上的开关放进窗口和菜单栏。它只是另一个入口，不装也不影响值班服务和标签。需要 macOS 13。它和命令行程序分开[安装](../app/README.md#install-and-update)，装好以后自己更新。别用 TestFlight 往 Mac 上装，那里只有 iPhone 版。
 
-**第一次用，从 App 开始。** 没装过式神的 Mac，打开 App 点「开始」就行：它下载命令行程序，核对后放到 `~/.local/bin`，再把值班服务放到后台。接着选聊天软件、选 AI、选对话，最后开始值班。
+**第一次用，从 App 开始。** 没装过式神的 Mac，打开 App 点「开始」就行：命令行程序随 App 带着，会放到 `~/.local/bin`，不用联网（用 Homebrew 装的 App 由 Homebrew 来装），再把值班服务放到后台。值班不在 App 里面运行，移动或删掉 App 都不影响。接着选聊天软件、选 AI、选对话，最后开始值班。
 
 - **第一步是「推荐一起装」。** 列出能让式神更好用、这台 Mac 上还没有的程序，写明各自有什么用、大约多大，点一下就把打勾的都装上。会列的有 Rex、chrome-use、ocs，Mac 上有哪个聊天软件就列它要用的程序（一个都没找到就全列出来），App 用中文时加 stop-slop，一个 AI 都没有时才列 AI。这台电脑用不了的不列。
 - **都从各自官方的地方下载。** Rex、lark-cli 和 dws 要签名对得上才装，从 GitHub 下载的要校验值对得上，Codex 和 Claude Code 用它们自己的安装程序。已经有的不动。装 Rex 就表示同意[它的条款](https://www.superlogical.com/terms)。wechat-use 会让微信账号有[被处置的风险](#微信)，还要激活码，所以默认不勾。
@@ -443,6 +443,21 @@ shikigami oncall board done 0b1e
 - **你不用填。** 会话自己写。消息发出去没人回、请示等你定、会话被拦下，这几种式神看得到的自动列出，有了结果自动消失。
 - 会话写的那些由会话划掉，你也可以在 App 里点 ✓。在等某个人、又写了 `--chat` 的，只要有会话还在等那个聊天的回复，对方一回就标「对方已经回了」。
 - 只存在这台 Mac 上，写进去之前会去掉像密钥的内容。最多 200 件。
+
+**按原消息追踪。** 把 0b1e 换成添加时返回的编号。每次只上报一个有证据的结果。式神不会替你查询 GitHub 或发送消息。App 只显示上报的进度，没上报的显示未知。同一群里有人发言不会把这条消息标成已回复。
+
+```sh
+shikigami oncall board add 'Check export' --chat oc_demo --message om_demo --issue demo/app#1 --session claude-a
+shikigami oncall board set 0b1e --session codex-b --pr demo/app#2 --event turn:running
+shikigami oncall board set 0b1e --event ci:passed
+shikigami oncall board trace om_demo
+shikigami oncall board trace demo/app#2 --json
+shikigami oncall board trace --filter unreplied
+```
+
+`--event` · `delivery:accepted|unclear|failed` · `turn:running|ended` · `ci:pending|passed|failed` · `reply:sent|received|failed`
+
+按事项编号、原消息、曾经负责的会话、Issue 或 PR 查找时也包括保留的已完成事项。每项最多保留 64 条记录。交接后，新会话的投递和本轮状态重新算。筛选只看未划掉的事项，`approval` 表示在等你，`delivery` 表示投递失败或待确认，`unreplied` 表示本轮已结束但还没有回复成功的记录。
 
 **被拦下的会话。** Claude Code 的权限检查有时不让会话做某一步，要你在它的标签里亲口说一句。这种会话会列在总览的「等你决定」最前面，写明它想做什么，点「跳过去」就到那个标签。式神不替你答，也绕不过这个检查。
 

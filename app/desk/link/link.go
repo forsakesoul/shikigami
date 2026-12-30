@@ -49,6 +49,9 @@ type Client struct {
 	Renews func() bool
 	// Fetch installs shikigami where there is none.
 	Fetch func(context.Context) error
+	// Bundled came with the app and is taken before anything is loaded.
+	Bundled Bundled
+	tried   bool // only run touches it
 
 	mu       sync.Mutex
 	proc     *proc // nil while none answers
@@ -124,7 +127,7 @@ type answer struct {
 
 func New() *Client {
 	return &Client{Locate: Installed, Waits: []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 30 * time.Second},
-		Grace: patience, Fetch: fetch, news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
+		Grace: patience, Fetch: fetch, Bundled: bundled(), news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
 }
 
 // Start begins to look for the service. Close ends the child.
@@ -217,6 +220,9 @@ func (c *Client) run(ctx context.Context) (why desk.Fault, answered bool) {
 		return c.far(ctx)
 	}
 	how, err := c.Locate()
+	if err != nil && c.first(ctx) {
+		how, err = c.Locate()
+	}
 	if err != nil {
 		return desk.Missing, false
 	}
@@ -723,8 +729,10 @@ func (c *Client) install(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
-	if err := c.Fetch(ctx); err != nil {
-		return err
+	if c.place(ctx) != nil {
+		if err := c.Fetch(ctx); err != nil {
+			return err
+		}
 	}
 	c.set(func() { c.fault = desk.NoFault })
 	select {
@@ -772,9 +780,11 @@ func (c *Client) repair(ctx context.Context) (done bool, err error) {
 		if err != nil {
 			return true, err
 		}
-		// Downloads the newest release with shikigami's own installer.
-		if out, err := how.command(ctx, "upgrade").CombinedOutput(); err != nil {
-			return true, errors.Join(err, errors.New(string(out)))
+		// Else it downloads the newest release with shikigami's own installer.
+		if c.replace(ctx, how, false) != nil {
+			if out, err := how.command(ctx, "upgrade").CombinedOutput(); err != nil {
+				return true, errors.Join(err, errors.New(string(out)))
+			}
 		}
 	}
 	if !alive {

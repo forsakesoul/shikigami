@@ -1,0 +1,43 @@
+name: Released Mac app
+# Runs the command line inside the published, notarized app on both kinds of Mac.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'app-v…', required: true }
+permissions:
+  contents: read
+jobs:
+  runs:
+    if: startsWith(inputs.tag || github.event.release.tag_name, 'app-v')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, arch: x64 }
+          - { runner: macos-15, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/shikigami-${TAG#app-v}.dmg" -o app.dmg
+          mkdir at && hdiutil attach -quiet -nobrowse -readonly -mountpoint "$PWD/at" app.dmg
+          app=$PWD/at/Shikigami.app
+          spctl --assess --type execute "$app"
+          program=$app/Contents/Resources/bin/shikigami-$ARCH
+          codesign --verify --strict "$program"
+          sh app/cli.sh --try "$program"
+          # From the disk image into an empty home, and once more: nothing is older then.
+          export HOME=$RUNNER_TEMP/home SHIKIGAMI_HOME=$RUNNER_TEMP/home/.shikigami
+          mkdir "$HOME"
+          "$program" _place
+          hdiutil detach -quiet at
+          "$HOME/.local/bin/shiki" --version
+          sh app/cli.sh --try "$HOME/.local/bin/shikigami"
