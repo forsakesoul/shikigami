@@ -41,7 +41,7 @@ export function pronounOf(all: readonly Pron[], people: readonly Person[], k: st
 }
 
 /** Everybody who is known, by name and by the nicknames that are sure. */
-function book(db: Database): Map<string, { name: string; keys: Set<string> }> {
+export function book(db: Database): Map<string, { name: string; keys: Set<string> }> {
   const out = new Map<string, { name: string; keys: Set<string> }>(), add = (name: unknown, k: unknown) => {
     if (typeof name !== "string" || typeof k !== "string" || k === "me" || k === "") return;
     const n = clean(name), id = key(n);

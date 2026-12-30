@@ -36,7 +36,7 @@ func TestVersions(t *testing.T) {
 // Every language has the same things for the newest version, or "next", in the same order, on pages
 // that there are: they are noted by their place.
 func TestNextNews(t *testing.T) {
-	pages := []string{"", "home", "chats", "sessions", "people", "daily", "todos", "dates", "tools", "mail", "douyin", "settings"}
+	pages := []string{"", "home", "chats", "sessions", "people", "daily", "todos", "dates", "tools", "mail", "douyin", "memory", "settings"}
 	newest := For("en").Update.Versions()[0]
 	en := For("en").Update.Items(newest)
 	for _, tag := range Tags {

@@ -43,7 +43,9 @@ func (w *webbing) reading() {
 			case !x.on && x.trouble == "": // meet() offers it
 			case x.trouble != "":
 				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
-				if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
+				if x.trouble == string(desk.LarkOffline) && !onPhone {
+					button(w.T.FaultFix[desk.LarkOffline], nil, plain, func() { w.connect(desk.Lark) }).Disabled(w.locked)
+				} else if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
 					button(w.T.FaultFix[desk.Fault(x.trouble)], nil, plain, do(desk.Retry)).Disabled(w.locked)
 				} else {
 					if x.trouble != "quota" && x.trouble != "failed" && !onPhone {

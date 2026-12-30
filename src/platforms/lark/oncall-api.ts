@@ -1,6 +1,7 @@
 import { detectLang } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { randomUUID } from "node:crypto";
+import { isAbsolute } from "node:path";
 import { invoke } from "../../invoke.ts";
 import {
   larkCliDirect,
@@ -13,10 +14,12 @@ import {
 } from "./chat.ts";
 import type { Target, Drill } from "./oncall-policy.ts";
 import { larkOut, unmarked } from "./mark.ts";
+import type { Block } from "./free.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
 export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
+  /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
   /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]> };
 
 /** The app refused the message before it went anywhere: trying again is safe. */
@@ -29,7 +32,14 @@ export class Several extends Error {}
 export class OncallApi {
   bin = larkCliPath() || (process.platform === "win32" ? "lark-cli.exe" : "lark-cli");
   run = larkCliRunner(this.bin, process.env, 18000);
+  /** Installed since this began: found without a restart. */
+  private look(): void {
+    if (isAbsolute(this.bin)) return;
+    const path = larkCliPath();
+    if (path !== null) { this.bin = path; this.run = larkCliRunner(path, process.env, 18000); }
+  }
   identity(): string {
+    this.look();
     const args = ["auth", "status", "--json"];
     const user = invoke(larkCliDirect(this.bin, args), args).identities
       ?.user;

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { detectLang, localeOf, type Locale } from "../i18n.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { LarkMessage } from "./lark/chat.ts";
+import { saysLeave, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
 import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Plan, Target } from "./lark/oncall-policy.ts";
@@ -327,6 +328,14 @@ export class SlackApi extends TalkApi {
       if (typeof id !== "string" || !SLACK_USER_RE.test(id) || this.names.has(id)) continue;
       try { const u = (await this.call("users.info", "user=" + id)).user; if (isObject(u)) this.names.set(id, this.person(u)); } catch (e) { if (e instanceof SlackTrouble && e.login) throw e; /* the id will do */ }
     }
+  }
+  /** Slack has no calendar to ask, but people set a status, which calendars do for them too. Without one that says so nothing is known. */
+  async taken(user: string, name: string, from: number, to: number): Promise<Block[]> {
+    if (!SLACK_USER_RE.test(user)) throw new Unseen("none");
+    const u = (await this.call("users.info", "user=" + user)).user, p = isObject(u) && isObject(u.profile) ? u.profile : {}, said = text(p.status_text).trim(), now = this.now(), ends = (Number(p.status_expiration) || 0) * 1000;
+    if (saysLeave(said, name)) return [{ at: from, end: Math.min(to, Math.max(ends, from + 86_400_000)), whole: true, leave: true, status: true }];
+    if (ends > now && /meeting|on a call|huddle|\bbusy\b|focus|会议|开会|在忙|勿扰|会議|打ち合わせ|取り込み中|reuni[oó]n|ocupad[oa]/i.test(said)) return [{ at: now, end: ends, status: true }];
+    throw new Unseen("none");
   }
   private ims?: { at: number; list: Im[] };
   /** The direct chats the user has, the last used first as far as Slack says. */

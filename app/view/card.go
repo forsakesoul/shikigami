@@ -110,6 +110,8 @@ func (w *webbing) card(id string) {
 		ui.Text(func() string { return t.LeftSeen(w.since(now().Left)) }).Style(small, s.Margin(10, 0, 0, 0))
 	})
 	w.loose(now)
+	w.theirDay(id)
+	w.shared(id, func() string { return now().Name })
 	// How much they talk, and whom they report to.
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
 		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {

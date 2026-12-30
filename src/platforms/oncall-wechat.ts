@@ -4,6 +4,7 @@
 import { APPS, detectLang, localeOf, type Locale } from "../i18n.ts";
 import { sendMessages } from "../i18n-send.ts";
 import { away } from "./lark/away.ts";
+import { free, hereNow } from "./lark/free.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -339,7 +340,7 @@ export class WechatDesk extends Desk {
   main?: Desk;
   /** The private side, in direct chats only: in a group it is nobody's business. */
   override behind(t: Pick<Target, "chat">, _who: string) { return this.main && !t.chat.endsWith("@chatroom") ? behindPrivately(this.main, t.chat) : undefined; }
-  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + restingBeside(this.main, "wechat", t, writers, about, at) + pronounPrompt(this.main.db, "wechat", about) : ""; }
+  override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + restingBeside(this.main, "wechat", t, writers, about, at) + pronounPrompt(this.main.db, "wechat", about) + hereNow(this, t, about, writers, at) : ""; }
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, "wechat", t) : []; }
   /** Reads the chats of those the user named for it, beside the answers. */
   study(main: Desk): Promise<void> {
@@ -535,6 +536,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   const { desk, args } = chosen(desks, given), [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
+  if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "delegate") { desk.main ??= new Desk(); desk.ready(); return sideDelegate(desk, desk.main, rest, () => { if (!session) throw Error("Only for a session"); return session(); }); }

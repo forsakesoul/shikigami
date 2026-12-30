@@ -22,7 +22,7 @@ const ms = (t: Row | undefined): number => (t?.date ? midnight(t.date) : Number(
 /** Lark is given the last day itself, and gives back the day after it. */
 const span = (e: Entry): Row => (e.whole ? { start_time: { date: dayText(e.at) }, end_time: { date: dayText(e.end - HALF_DAY) } } : { start_time: seconds(e.at), end_time: seconds(e.end) });
 /** Shut says why in a word, also where lark-cli gives a number only. */
-function why(e: unknown): Shut {
+export function why(e: unknown): Shut {
   if (e instanceof Shut) return e;
   const s = String(e);
   return new Shut(/scope|permission|9999167[29]/i.test(s) ? "scope" : /login|auth|token|sign/i.test(s) ? "signin" : "failed", e);

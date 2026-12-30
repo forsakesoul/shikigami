@@ -56,6 +56,7 @@ import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { BESIDE, today } from "./free.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { opening, without } from "../../mark.ts";
 import { shownMarks } from "./mark.ts";
@@ -94,7 +95,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-pause", "fd-resume", "fd-cover", "fd-uncover", "fd-cap", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "mm-name", "mm-cut", "mm-forget", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "pa-on", "pa-off", "wx-seen", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open"] as const;
 type Standings = { app: string; state: string; how?: string }[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -142,6 +143,19 @@ export interface DailyPage {
   mark(id: string, over: boolean): boolean;
   /** The review of a year, undefined where there is none. */
   year(year: number): object | undefined;
+}
+/** What can be looked up again, and what belongs together (docs/memory.md). Handed in like the accounts, and never for a paired phone. */
+export interface MemoryPage {
+  /** Matters, newest first; with a key those of that person. */
+  view(who: string): object;
+  one(id: string): object | undefined;
+  find(query: string): object;
+  /** A sentence from what was found. It asks an AI, so only when the user asks for it. */
+  answer(query: string, locale: Locale, signal: AbortSignal): Promise<object>;
+  title(id: string): string | undefined;
+  rename(id: string, name: string): boolean;
+  unlink(id: string, kind: string, ref: string): boolean;
+  forget(id: string): boolean;
 }
 type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
@@ -202,6 +216,7 @@ export interface Deps {
   /** Where every chat app stands; asks their programs. */
   apps?: () => Promise<Standings>;
   daily?: DailyPage;
+  memory?: MemoryPage;
   /** Not where something is only tried out. */
   tools?: Toolbox;
   /** The AIs on this computer. */
@@ -370,6 +385,15 @@ export class AppSession {
         case "year": {
           const got = this.deps.daily?.year(Number(m.year));
           if (!got) throw new Refused("unknown");
+          return { id, ok: got };
+        }
+        case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
+        case "memory": {
+          const memory = this.deps.memory;
+          if (!memory || !this.withPeople) throw new Refused("unknown");
+          if (m.answer === true) { this.asking?.abort(); this.asking = new AbortController(); return { id, ok: await memory.answer(text(m.query), this.locale ?? localeOf(this.desk.get("locale")), this.asking.signal) }; }
+          const got = typeof m.matter === "string" ? memory.one(text(m.matter)) : text(m.query).trim() !== "" ? memory.find(text(m.query)) : memory.view(text(m.who));
+          if (!got) throw new Refused("gone");
           return { id, ok: got };
         }
         case "phones":
@@ -557,6 +581,15 @@ export class AppSession {
       return { undo: done.undo };
     } finally { this.done(); }
   }
+  /** What the user changes on the page of memory. Forgetting asks first, as it cannot be taken back. */
+  private remembered(verb: string, id: string, kind: string, words: string): Asked | undefined {
+    const memory = this.deps.memory, title = memory?.title(id);
+    if (!memory || title === undefined) throw new Refused("gone");
+    if (verb === "mm-forget") return this.wonder(title, "", async () => { await this.allowed(); if (!memory.forget(id)) throw new Refused("gone"); this.changed(); });
+    if (!(verb === "mm-name" ? memory.rename(id, words) : memory.unlink(id, kind, words))) throw new Refused("gone");
+    return undefined;
+  }
+  private asking?: AbortController;
   private act(raw: unknown): Promise<Asked | { app: string; tty: string } | object | undefined> {
     const a = (raw ?? {}) as Record<string, unknown>;
     const verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
@@ -587,6 +620,7 @@ export class AppSession {
       if (verb === "unwatch") return this.unwatch(wish.id);
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
@@ -763,6 +797,21 @@ export class AppSession {
       face: (who) => { const f = facesOf(this.desk)[who]; return f && /\.(?:png|jpg)$/.test(f) ? f : undefined; },
       locale: () => this.locale ?? localeOf(this.desk.get("locale")),
     });
+  }
+  /** The day of these people beside each other. Without any: of those the user chose, or else of those they talk to most at work and whose calendar tells something. */
+  private async calendars(ids: unknown, keep: boolean) {
+    if (!this.withPeople) throw new Refused("unknown");
+    const l = this.lang(), now = this.deps.now(), all = peopleView(this.desk, this.known(), now, this.locale).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
+    const calendar = (k: string) => ["lark", "dingtalk", "slack"].includes(appOf(k)), of = (x: string) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x));
+    const asked = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, BESIDE) : [];
+    if (keep) { await this.allowed(); this.desk.set("freeWith", asked); }
+    const chosen = asked.length > 0 || keep ? asked : this.desk.get<string[] | null>("freeWith") ?? undefined;
+    const list = chosen ? chosen.flatMap((x) => of(x) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
+    const me = this.desk.plan()?.owner as string | undefined, beside = !Array.isArray(ids) || ids.length === 0 || keep;
+    const people = await Promise.all([...(beside && me ? [{ id: "me", name: "", key: me }] : []), ...list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key }))]
+      .map(async ({ key, ...p }) => ({ ...p, ...(await today(this.desk, key, p.name, l, now)) })));
+    // Many keep no calendar. Nobody asked for those, so they take no place.
+    return { people: chosen ? people : people.filter((p) => p.id === "me" || (p.state !== "blank" && p.state !== "unseen")).slice(0, BESIDE + 1) };
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
 
@@ -1321,7 +1370,7 @@ export class AppSession {
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
@@ -1372,7 +1421,7 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1386,7 +1435,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
     ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;

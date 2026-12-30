@@ -1,0 +1,123 @@
+package demo
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
+
+// things are the matters of the made-up reports: the same ones, as the page of
+// memory has them.
+func (d *Service) things() []desk.Thing {
+	if d.scene == Empty || d.scene == Fresh || d.scene == NoLark {
+		return nil
+	}
+	r, c, now := reports[d.lang], cast[d.lang], d.Now()
+	at := func(days, hour int) time.Time {
+		return time.Date(now.Year(), now.Month(), now.Day()-days, hour, 20, 0, 0, now.Location())
+	}
+	who := func(id, name, why string) desk.Tie {
+		return desk.Tie{Kind: "person", Ref: id, ID: id, App: "lark", Name: c[name], At: at(1, 11), Why: why}
+	}
+	of := func(id string, m int, state, waits string, days int, links ...desk.Tie) desk.Thing {
+		t := desk.Thing{ID: id, Title: r.matters[m][0], Outcome: r.matters[m][1], State: state, Waits: waits, Circle: desk.Work, From: at(days, 10), To: at(days, 15), Links: links}
+		t.Steps = []desk.Turn{{At: t.To, Text: t.Outcome, Where: c["c2"], App: "lark"}}
+		for _, l := range links {
+			if l.Kind == "person" {
+				t.People = append(t.People, desk.Someone{ID: l.ID, Name: l.Name})
+			}
+		}
+		return t
+	}
+	session := func(id string) desk.Tie {
+		return desk.Tie{Kind: "session", Ref: "claude-" + id, ID: id, Name: c[id], At: at(1, 15), Why: "worked"}
+	}
+	chat := func(id string) desk.Tie {
+		return desk.Tie{Kind: "chat", Ref: "lark:" + id, ID: "lark:" + id, App: "lark", Name: c[id], At: at(1, 11), Why: "asked"}
+	}
+	list := []desk.Thing{
+		of("t1", 0, "waits", c["c10"], 1, who("p1", "c1", "with"), who("p2", "c4", "named"), chat("c2"), session("s1"),
+			desk.Tie{Kind: "note", Ref: "work/ledger.md", ID: "work/ledger.md", Name: "ledger", At: at(1, 16), Why: "cited"}),
+		of("t2", 6, "open", "", 1, who("p4", "c9", "with"), session("s4")),
+		of("t3", 1, "done", "", 1, who("p1", "c1", "with"), session("s3")),
+		of("t4", 4, "done", "", 2, who("p2", "c4", "with"), chat("c3"), session("s2")),
+		of("t5", 7, "done", "", 3, session("s8")),
+	}
+	list[0].From = at(3, 10)
+	list[0].Steps = append([]desk.Turn{{At: at(3, 10), Text: r.matters[6][1], Where: c["c2"], App: "lark"}}, list[0].Steps...)
+	var out []desk.Thing
+	for _, t := range list {
+		if d.over["gone:"+t.ID] {
+			continue
+		}
+		if n := d.called[t.ID]; n != "" {
+			t.Title = n
+		}
+		t.Links = slices.DeleteFunc(t.Links, func(l desk.Tie) bool { return d.over["cut:"+t.ID+l.Kind+l.Ref] })
+		out = append(out, t)
+	}
+	return out
+}
+
+func (d *Service) recall(ctx context.Context) ([]desk.Thing, error) {
+	if err := d.wait(ctx); err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.scene == Failed {
+		return nil, ErrDown
+	}
+	return d.things(), nil
+}
+
+func (d *Service) Things(ctx context.Context, who string) (desk.Things, error) {
+	all, err := d.recall(ctx)
+	if who != "" {
+		all = slices.DeleteFunc(all, func(t desk.Thing) bool {
+			return !slices.ContainsFunc(t.People, func(p desk.Someone) bool { return p.ID == who })
+		})
+	}
+	return desk.Things{Matters: all, Total: len(all)}, err
+}
+
+func (d *Service) Thing(ctx context.Context, id string) (desk.Thing, error) {
+	all, err := d.recall(ctx)
+	if err != nil {
+		return desk.Thing{}, err
+	}
+	if i := slices.IndexFunc(all, func(t desk.Thing) bool { return t.ID == id }); i >= 0 {
+		return all[i], nil
+	}
+	return desk.Thing{}, errGone
+}
+
+func (d *Service) Look(ctx context.Context, query string) (desk.Hits, error) {
+	all, err := d.recall(ctx)
+	var out desk.Hits
+	q := strings.ToLower(strings.TrimSpace(query))
+	for _, t := range all {
+		if strings.Contains(strings.ToLower(t.Title+" "+t.Outcome), q) {
+			out.Hits = append(out.Hits, desk.Hit{Kind: "matter", Ref: t.ID, Title: t.Title, Line: t.Outcome, At: desk.Moment{Time: t.To}})
+		}
+		for _, p := range t.People {
+			if strings.Contains(strings.ToLower(p.Name), q) && !slices.ContainsFunc(out.Hits, func(h desk.Hit) bool { return h.Ref == p.ID }) {
+				out.Hits = append(out.Hits, desk.Hit{Kind: "person", Ref: p.ID, Title: p.Name})
+			}
+		}
+	}
+	return out, err
+}
+
+func (d *Service) Answer(ctx context.Context, query string) (desk.Said, error) {
+	got, err := d.Look(ctx, query)
+	for _, h := range got.Hits {
+		if h.Kind == "matter" {
+			return desk.Said{Text: h.Line, From: []desk.Hit{h}}, err
+		}
+	}
+	return desk.Said{}, err
+}

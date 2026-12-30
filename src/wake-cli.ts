@@ -100,6 +100,8 @@ export interface WakeText extends NoteText {
   statusContext: (owner: string, tokens: number, big: boolean, start?: number | null) => string;
   statusOwnerGone: (owner: string, gone: boolean, held: { count: number; since: string } | null) => string;
   /** Messages that a closed session still watches. */
+  /** Handed to ocs, which did not answer in time. */
+  statusUnclear: (n: number, which: string) => string;
   statusWatchesGone?: (owner: string, n: number, chats: number) => string;
   authFailed: (detail: string) => string;
 }
@@ -288,10 +290,10 @@ export function knownIds(known: Ids, told: Ids): { ids: Ids; again: number } {
 }
 
 /** One delivery at a time per receiver, so its messages keep their order; receivers do not wait for each other. */
-export function inOrder<T>(deliver: (owner: string, text: string, later?: boolean) => Promise<T>): (owner: string, text: string, later?: boolean) => Promise<T> {
+export function inOrder<T, L = never>(deliver: (owner: string, text: string, later?: boolean, late?: L) => Promise<T>): (owner: string, text: string, later?: boolean, late?: L) => Promise<T> {
   const last = new Map<string, Promise<unknown>>();
-  return (owner, text, later) => {
-    const next = (last.get(owner) ?? Promise.resolve()).then(() => deliver(owner, text, later));
+  return (owner, text, later, late) => {
+    const next = (last.get(owner) ?? Promise.resolve()).then(() => deliver(owner, text, later, late));
     const settled = next.catch(() => {});
     last.set(owner, settled);
     void settled.then(() => { if (last.get(owner) === settled) last.delete(owner); });
@@ -411,7 +413,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     const running = owners.length === 0 ? new Map<string, string>() : await liveAddresses(env);
     // Only local session addresses: name@peer, the agy / cursor receivers are not in `ocs who`'s local list.
     const missing = owners.filter((o) => running !== null && !o.includes("@") && !["agy", "cursor"].includes(o.toLowerCase()) && !running.has(o.toLowerCase()));
-    const parked = state.parked ?? {};
+    const parked = state.parked ?? {}, unclear = state.unclear ?? {};
     // How much each live Claude wake target re-reads on every wake (read-only; nothing when unknown).
     const contexts: Record<string, number> = {};
     const contextStarts: Record<string, number | null> = {};
@@ -423,7 +425,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     }
     if (json) {
       console.log(JSON.stringify({ poller, watches: live.length, autostart, ...extra.json,
-        notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, contexts, contextStarts }));
+        notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, unclear, contexts, contextStarts }));
       return;
     }
     console.log(poller === null ? L.pollerOff : L.pollerUp(poller.pid) + (poller.lastError ? " — " + poller.lastError : ""));
@@ -439,6 +441,8 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
       const own = live.filter((w) => w.owner === owner);
       if (own.length > 0) console.log(L.statusWatchesGone(owner, own.length, new Set(own.map((w) => w.chat)).size));
     }
+    const open = Object.entries(unclear);
+    if (open.length > 0) console.log(L.statusUnclear(open.length, open.slice(-5).map(([k, x]) => (x.by ?? k) + " → " + x.owner).join(", ")));
     for (const line of extra.lines) console.log(line);
     if (running === null && owners.length > 0) console.log(L.statusWhoFailed);
     for (const [owner, tokens] of Object.entries(contexts)) {
@@ -607,7 +611,7 @@ async function ensurePollerLocked(interval: number, env: NodeJS.ProcessEnv, serv
 
 /** `later`: not urgent, so a session at work gets it when its turn ends (ocs waits two minutes at most and joins what waits).
  * `ocs dm --json`; a wake parked for lack of a live session is recorded for `shikigami lark status` (exit 0 alone does not say it). */
-function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false): Promise<Delivered> {
+function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void): Promise<Delivered> {
   const command = "ocs", args: string[] = [], level = later && canHoldBack(env) ? ["--as-result"] : [];
   thaw(owner, env);
   return new Promise((resolve) => {
@@ -619,7 +623,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     const timer = setTimeout(() => { if (!done) { done = true; resolve("timeout"); } }, 90_000);
     child.on("error", () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
     child.on("close", (code) => {
-      if (done) return;
+      // Killed from outside it says nothing, and then nobody knows.
+      if (done) { if (code !== null) try { late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
       done = true;
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
@@ -663,7 +668,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     stamp("poller started (pid " + process.pid + ", every " + interval + "s)");
     let open = settleInflight(env, stamp, P);
     let own = knownIds({}, await cli.selfIds(run));
-    const deliver = inOrder((owner, text, later) => runDm(owner, text, clean, later));
+    const deliver = inOrder((owner, text, later, late?: (code: number | null) => void) => runDm(owner, text, clean, later, late));
     const authFailed = async (owners: Iterable<string>, error: ChatError) => {
       const notify = updateState(env, P, (state) => {
         if (state.authNotified !== 0 && Date.now() - state.authNotified < 3_600_000) return false;

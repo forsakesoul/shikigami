@@ -436,6 +436,8 @@ type Snapshot struct {
 	Dates *Dates
 	// Todos is nil when shikigami is too old to say, and on a phone.
 	Todos *Todos
+	// Memory is nil when shikigami is too old to have one, and on a phone.
+	Memory *Memory
 	// Tools is nil when shikigami is too old to say, and on a phone.
 	Tools *Toolbox
 	// Extras is nil when shikigami is too old to say, and on a phone.
@@ -642,6 +644,10 @@ type Service interface {
 	Daily(ctx context.Context, day string) (Daily, error)
 	// Year is the review of a year that a daily report named.
 	Year(ctx context.Context, year int) (Year, error)
+	// Calendars are the days of these people, by their IDs. Without any: of those
+	// the user keeps beside each other, and of the user. keep has it be these from
+	// now on.
+	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

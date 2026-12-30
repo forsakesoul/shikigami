@@ -943,3 +943,21 @@ test("the directory finds who the user never wrote with, by department, and is n
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(await send({ id: 1, do: "folk", app: "lark", query: "温" })).toMatchObject({ error: "unknown" });
 });
+
+test("the days of colleagues beside each other: who the user talks to, or whom they chose, five at most", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(await send({ id: 2, do: "free", ids: [] })).toMatchObject({ error: "unknown" }); // a phone
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const ask = async (m: object) => (await send({ id: 2, do: "free", ...m })).ok.people as { id: string; name: string; state: string; slots: unknown[] }[];
+  expect((await ask({ ids: ["ou_lin"] })).map((p) => [p.name, p.state, p.slots])).toEqual([["小林", "unseen", []]]);
+  expect((await ask({ ids: ["ou_lin"], keep: true })).map((p) => p.name)).toEqual(["", "小林"]);
+  expect((await ask({ ids: [] })).map((p) => p.name)).toEqual(["", "小林"]);
+  expect(await ask({ ids: ["ou_nobody"] })).toEqual([]);
+  desk.set("freeWith", null);
+  expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // a calendar that says nothing is not picked
+  may = false;
+  expect(await send({ id: 3, do: "free", ids: [], keep: true })).toMatchObject({ error: "readonly" });
+  may = true;
+  expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
+  expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
+});

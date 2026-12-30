@@ -60,6 +60,7 @@ var (
 	Play              = lucide("play")
 	Plus              = lucide("plus")
 	Search            = lucide("search")
+	Brain             = lucide("brain")
 	ExternalLink      = lucide("external-link")
 	SquareTerminal    = lucide("square-terminal")
 	ShieldCheck       = lucide("shield-check")

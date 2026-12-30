@@ -37,6 +37,7 @@ import { covers, end, FREE, given, HOURS, isFree, note as noteStep, steps } from
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
 import { away } from "./away.ts";
+import { free } from "./free.ts";
 import { leave } from "./own-leave-cli.ts";
 import { know } from "./know.ts";
 import { memory } from "./memory.ts";
@@ -60,6 +61,7 @@ import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
+import { memoryPage, recallCommand } from "../oncall-memory.ts";
 import { followHandover } from "./handover.ts";
 import { asking } from "../../confined.ts";
 
@@ -141,7 +143,7 @@ function ownTerminal(session?: (explicit?: string) => string): boolean {
   try { session?.(); return session === undefined; } catch { return true; }
 }
 /** What acts in one chat app. Without Lark it goes to the app that is connected. */
-const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "memory", "delegate"]);
+const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -154,7 +156,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage());
+  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party)), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), standings, (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk));
+  if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
   const [said, ...rest] = moved === null ? args : ["supervise", moved];
@@ -328,6 +331,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "phone") return phone(desk, rest, { now: Date.now, sleep: Bun.sleep, start: () => desk.exec("open", "-g", "-b", "com.leeguooooo.shikigami.app"), running: receiverRunning });
   if (op === "followup") return followup(desk, rest, receiverRunning, session);
   if (op === "away") return away(desk, rest, receiverRunning, session);
+  if (op === "free") return free(desk, rest);
   if (op === "leave") return leave(desk, rest, receiverRunning, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);

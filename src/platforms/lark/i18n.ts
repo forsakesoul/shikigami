@@ -82,6 +82,7 @@ const en = {
   autostartUnsupported: "shikigami lark: login autostart is not supported on this platform",
   statusAutostart: (state: "on" | "stale" | "off", needed: boolean) => "shikigami lark: start at login: " + (state === "on" ? "on" : state === "stale" ? "stale (points at another ocs install — run shikigami lark autostart on)" : "off") +
     (state !== "on" && needed ? " — a --keep party needs it: shikigami lark autostart on" : ""),
+  statusUnclear: (n: number, which: string) => "shikigami lark: " + n + " message(s) went to a session without an answer in time. Not known whether they arrived; they are not sent again: " + which,
   statusWhoFailed: "shikigami lark: could not check which wake targets are running (ocs who --json failed)",
   statusContext: (owner: string, tokens: number, big: boolean, start?: number | null) => "shikigami lark: " + owner + " context ≈ " + Math.round(tokens / 1000) + "k tokens" +
     (typeof start === "number" ? ", " + Math.round(start / 1000) + "k when it started" : "") + " (every wake re-reads it" +
@@ -174,6 +175,7 @@ const zh: typeof en = {
   autostartUnsupported: "shikigami lark: 这个平台不支持登录自启",
   statusAutostart: (state, needed) => "shikigami lark: 登录自启：" + (state === "on" ? "开" : state === "stale" ? "失效（指向别处的 ocs，重跑 shikigami lark autostart on）" : "关") +
     (state !== "on" && needed ? "——有 --keep 的 party 需要它：shikigami lark autostart on" : ""),
+  statusUnclear: (n, which) => "shikigami lark: 有 " + n + " 条消息交给会话时没等到结果，不知道到没到，不会重发：" + which,
   statusWhoFailed: "shikigami lark: 查不了唤醒目标是否在运行（ocs who --json 失败）",
   statusContext: (owner, tokens, big, start) => "shikigami lark: " + owner + " 上下文约 " + (tokens / 10000).toFixed(1).replace(/\.0$/, "") + " 万 token" +
     (typeof start === "number" ? "，刚启动时约 " + (start / 10000).toFixed(1).replace(/\.0$/, "") + " 万" : "") + "（每次唤醒都要读一遍" +
@@ -242,6 +244,7 @@ const ja: typeof en = {
   statusContext: (owner, tokens, big, start) => "shikigami lark: " + owner + " のコンテキストは約 " + Math.round(tokens / 1000) + "k トークン" +
     (typeof start === "number" ? "、起動時は約 " + Math.round(start / 1000) + "k" : "") + "（起こされるたびに読み直します" +
     (big ? "。大半は後から増えた分なので、このグループ用に新しいセッションを使うと毎回の費用がかなり下がります。そのセッションで: shikigami lark party fresh <oc_chat> --brief <ファイル>）" : "）"),
+  statusUnclear: (n, which) => "shikigami lark: セッションに渡したものの、時間内に応答がなかったメッセージが " + n + " 件あります。届いたかは不明で、再送はしません：" + which,
   statusOwnerGone: (owner, gone, held) => "shikigami lark: 通知先 " + owner + (gone ? " は動いていません" : "") +
     (held !== null ? (gone ? "。" : ": ") + held.since + " 以降の " + held.count + " 件が未読のまま残っています" : "") +
     "。通知先を変えるには shikigami lark party join <oc_chat> --to <アドレス>（または --to を付けて watch し直す）",
@@ -291,6 +294,7 @@ const es: typeof en = {
   statusContext: (owner, tokens, big, start) => "shikigami lark: contexto de " + owner + " ≈ " + Math.round(tokens / 1000) + "k tokens" +
     (typeof start === "number" ? ", " + Math.round(start / 1000) + "k al arrancar" : "") + " (se relee entero cada vez que despierta" +
     (big ? "; casi todo se añadió después, así que una sesión nueva para el grupo saldría mucho más barata. En esa sesión: shikigami lark party fresh <oc_chat> --brief <archivo>)" : ")"),
+  statusUnclear: (n, which) => "shikigami lark: " + n + " mensaje(s) enviados a una sesión sin respuesta a tiempo. No se sabe si llegaron; no se vuelven a enviar: " + which,
   statusOwnerGone: (owner, gone, held) => "shikigami lark: la sesión " + owner + (gone ? " no está en marcha" : "") +
     (held !== null ? (gone ? "; " : ": ") + held.count + " mensaje(s) sin ver desde " + held.since : "") +
     ". Asigna otra con shikigami lark party join <oc_chat> --to <dirección> (o vuelve a vigilar con --to)",

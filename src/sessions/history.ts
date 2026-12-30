@@ -4,7 +4,7 @@
 import { constants, Database } from "bun:sqlite";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { redact } from "../report.ts";
 import { codexAddress } from "./address.ts";
 
@@ -88,8 +88,9 @@ export function byHand(o: any): boolean {
 
 function claudeLine(line: Buffer, into: Found, folder: string): void {
   // Most of a transcript is the output of tools: cheap to skip, dear to parse.
+  // The order of the fields says nothing: of the system's lines only a summary is of use, wherever its type stands.
   const head = line.toString("latin1", 0, 400);
-  if (head.startsWith('{"type":"') && !/^\{"type":"(custom-title|ai-title|agent-name|user|assistant)"/.test(head)) return;
+  if (head.startsWith('{"type":"') && !/^\{"type":"(custom-title|ai-title|agent-name|user|assistant)"/.test(head) && !(head.startsWith('{"type":"system"') && line.includes('"away_summary"'))) return;
   if (line.includes('"toolUseResult"') || line.includes('"type":"tool_result"')) {
     if (!line.includes('"toolDenialKind":"automode-blocked"')) { if (into.denied && !line.includes('"is_error":true') && !line.includes('"isSidechain":true')) into.denied.went++; return; }
     try { const d = JSON.parse(line.toString("utf8")); if (!d.isSidechain && d.toolDenialKind === "automode-blocked") into.denied = { at: Date.parse(d.timestamp) || 0, said: "", went: 0 }; } catch { /* not a whole line */ }
@@ -187,8 +188,20 @@ function lastPermission(path: string): unknown {
   } finally { closeSync(fd); }
 }
 
+/** What stands at the start and right before `at`: another print there, and the file was written anew. */
+const EDGE = 4096;
+function print(fd: number, at: number): string {
+  const n = Math.min(EDGE, at), buf = Buffer.alloc(2 * n);
+  return Bun.hash(buf.subarray(0, readSync(fd, buf, 0, n, 0) + readSync(fd, buf, n, n, at - n))).toString(36);
+}
+
+/** Changed without having grown: nobody added a line, so it is another text. `size` is -1 while it was only glanced at. */
+const rewritten = (f: { size: number; mtime: number }, had: { size: number; mtime: number }) => had.size >= 0 && f.size <= had.size && (f.size !== had.size || f.mtime !== had.mtime);
+
 export class History {
   private db: Database;
+  /** Some transcripts could not be looked at the last time: what is shown of them may be old. */
+  unreadable = false;
   constructor(private at: Roots = roots()) {
     mkdirSync(dirname(at.db), { recursive: true, mode: 0o700 });
     this.db = new Database(at.db);
@@ -197,7 +210,8 @@ export class History {
     this.db.exec(`create table if not exists sessions(id text primary key, agent text, path text, size integer, mtime integer, at integer, dir text, title text, first text, entry text, typed integer, replies integer, last integer);
       create table if not exists said(id text, body text); create index if not exists said_id on said(id);
       create table if not exists pins(id text primary key); create table if not exists starts(id text primary key, cwd text, args text);
-      create table if not exists tabs(id text primary key, name text)`);
+      create table if not exists tabs(id text primary key, name text);
+      create table if not exists prints(id text primary key, at integer, print text)`);
     const v = (this.db.query("pragma user_version").get() as { user_version: number }).user_version;
     if (v !== VERSION) this.db.exec("delete from sessions; delete from said; pragma user_version=" + VERSION);
   }
@@ -205,15 +219,23 @@ export class History {
 
   private rows(): Map<string, Row> { return new Map((this.db.query("select * from sessions").all() as Row[]).map((r) => [r.id, r])); }
 
-  /** The transcripts there are, by what the file system says. */
-  private files(): Map<string, { agent: Agent; path: string; size: number; mtime: number }> {
-    const out = new Map<string, { agent: Agent; path: string; size: number; mtime: number }>();
-    const put = (id: string, agent: Agent, path: string) => { try { const f = statSync(path); if (f.isFile()) out.set(id, { agent, path, size: f.size, mtime: Math.trunc(f.mtimeMs) }); } catch { /* just deleted */ } };
-    const list = (dir: string) => { try { return readdirSync(dir); } catch { return []; } };
+  /** The transcripts there are, by what the file system says, and which files and directories it would not show. */
+  private files(): { files: Map<string, { agent: Agent; path: string; size: number; mtime: number }>; unread: string[] } {
+    const out = new Map<string, { agent: Agent; path: string; size: number; mtime: number }>(), unread: string[] = [];
+    // Only what is surely not there is gone.
+    const no = (path: string, error: unknown) => { if (!["ENOENT", "ENOTDIR"].includes((error as { code?: string }).code ?? "")) unread.push(path); };
+    const put = (id: string, agent: Agent, path: string) => { try { const f = statSync(path); if (f.isFile()) out.set(id, { agent, path, size: f.size, mtime: Math.trunc(f.mtimeMs) }); } catch (error) { no(path, error); } };
+    const list = (dir: string) => { try { return readdirSync(dir); } catch (error) { no(dir, error); return []; } };
     const projects = join(this.at.claude, "projects");
     for (const d of list(projects)) for (const f of list(join(projects, d))) { const id = CLAUDE_FILE.exec(f)?.[1]; if (id) put(id, "claude", join(projects, d, f)); }
-    try { for (const f of readdirSync(join(this.at.codex, "sessions"), { recursive: true }) as string[]) { const id = CODEX_FILE.exec(f)?.[1]; if (id) put(id, "codex", join(this.at.codex, "sessions", f)); } } catch { /* no Codex here */ }
-    return out;
+    // By hand: read as a whole, one directory that is closed would hide all of them.
+    const walk = (dir: string) => {
+      let all;
+      try { all = readdirSync(dir, { withFileTypes: true }); } catch (error) { return no(dir, error); }
+      for (const f of all) { const path = join(dir, f.name); if (f.isDirectory()) walk(path); else { const id = CODEX_FILE.exec(f.name)?.[1]; if (id) put(id, "codex", path); } }
+    };
+    walk(join(this.at.codex, "sessions"));
+    return { files: out, unread };
   }
 
   /** Codex keeps its own list, with titles and where each came from. */
@@ -233,16 +255,17 @@ export class History {
 
   /** What still has to be read, newest first. */
   private stale(): { id: string; agent: Agent; path: string; size: number; mtime: number; row?: Row }[] {
-    const rows = this.rows(), files = this.files();
-    const gone = [...rows.keys()].filter((id) => !files.has(id));
-    if (gone.length > 0) this.db.transaction(() => { for (const id of gone) { this.db.query("delete from sessions where id=?").run(id); this.db.query("delete from said where id=?").run(id); } })();
+    const rows = this.rows(), { files, unread } = this.files();
+    this.unreadable = unread.length > 0;
+    const gone = [...rows.values()].filter((r) => !files.has(r.id) && !unread.some((x) => r.path === x || r.path.startsWith(x + sep))).map((r) => r.id);
+    if (gone.length > 0) this.db.transaction(() => { for (const id of gone) { this.db.query("delete from sessions where id=?").run(id); this.db.query("delete from said where id=?").run(id); this.db.query("delete from prints where id=?").run(id); } })();
     return [...files].map(([id, f]) => ({ id, ...f, row: rows.get(id) })).filter((f) => f.row === undefined || f.row.size !== f.size || f.row.mtime !== f.mtime || f.row.path !== f.path)
       .sort((a, b) => b.mtime - a.mtime);
   }
   /** Transcripts never looked at. */
   unseen(): number { return this.stale().filter((f) => f.row === undefined).length; }
   /** Bytes not read yet. */
-  pending(): number { return this.stale().reduce((n, f) => n + Math.max(0, f.size - (f.row?.at ?? 0)), 0); }
+  pending(): number { return this.stale().reduce((n, f) => n + Math.max(0, f.size - (f.row === undefined || rewritten(f, f.row) ? 0 : f.row.at)), 0); }
 
   /** The title and directory of transcripts never seen, from their first and last part: enough for the list. `only`: the
    * start of an ID. */
@@ -271,22 +294,27 @@ export class History {
     const codex = this.codex();
     for (const f of this.stale()) {
       try {
-        const old = f.row !== undefined && f.row.path === f.path && f.row.at <= f.size ? f.row : undefined, from = old?.at ?? 0;
-        const got: Found = { typed: 0, replies: 0, text: [], ...(old?.at ? { dir: old.dir || undefined, entry: old.entry || undefined, first: old.first || undefined } : {}) };
-        let at = from;
         const fd = openSync(f.path, "r"), folder = basename(dirname(f.path));
-        try { for (const { line, end } of lines(fd, from, f.size)) { if (f.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got); at = end; } } finally { closeSync(fd); }
-        this.save(f, got, codex, at, f.size, from);
+        try {
+          const had = f.row && (this.db.query("select at,print from prints where id=?").get(f.id) as { at: number; print: string } | null);
+          const anew = f.row !== undefined && (rewritten(f, f.row) || (had != null && had.at === f.row.at && had.at <= f.size && print(fd, had.at) !== had.print));
+          const old = f.row !== undefined && !anew && f.row.path === f.path && f.row.at <= f.size ? f.row : undefined, from = old?.at ?? 0;
+          const got: Found = { typed: 0, replies: 0, text: [], ...(old?.at ? { dir: old.dir || undefined, entry: old.entry || undefined, first: old.first || undefined } : {}) };
+          let at = from;
+          for (const { line, end } of lines(fd, from, f.size)) { if (f.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got); at = end; }
+          this.save(f, got, codex, at, f.size, from, { anew, print: print(fd, at) });
+        } finally { closeSync(fd); }
       } catch { /* deleted or locked: next time */ }
       progress();
     }
   }
 
-  private save(f: { id: string; agent: Agent; path: string; mtime: number }, got: Found, codex: ReturnType<History["codex"]>, at: number, size: number, from?: number): void {
+  private save(f: { id: string; agent: Agent; path: string; mtime: number }, got: Found, codex: ReturnType<History["codex"]>, at: number, size: number, from?: number, whole?: { anew: boolean; print: string }): void {
     this.db.transaction(() => {
-      const now = this.db.query("select * from sessions where id=?").get(f.id) as Row | null;
+      let now = this.db.query("select * from sessions where id=?").get(f.id) as Row | null;
       // Someone else read the same part in the meantime.
       if (from !== undefined ? (now?.at ?? 0) !== from && from !== 0 : now !== null) return;
+      if (whole?.anew) now = null; // nothing of the text before
       const add = from !== undefined && from > 0 ? now : null, c = f.agent === "codex" ? codex.get(f.id) : undefined;
       if (from === 0) this.db.query("delete from said where id=?").run(f.id);
       const row: Row = {
@@ -296,6 +324,7 @@ export class History {
       };
       this.db.query("insert or replace into sessions values($id,$agent,$path,$size,$mtime,$at,$dir,$title,$first,$entry,$typed,$replies,$last)")
         .run(Object.fromEntries(Object.entries(row).map(([k, v]) => ["$" + k, v])) as Record<string, string | number>);
+      if (whole) this.db.query("insert or replace into prints values(?,?,?)").run(f.id, at, whole.print);
       if (from !== undefined && got.text.length > 0) this.db.query("insert into said values(?,?)").run(f.id, got.text.join("\n"));
     }).immediate();
   }
@@ -326,6 +355,14 @@ export class History {
   }
 
   /** By its ID, the start of it, or its OCS address. */
+  /** How many of these pieces each session has in what was said, for those that have most of them. */
+  share(pieces: readonly string[]): Map<string, number> {
+    const q = pieces.slice(0, 12);
+    if (q.length === 0) return new Map();
+    const rows = this.db.query("select id, " + q.map(() => "max(body like ? escape '\\')").join("+") + " n from said group by id having n>=?").all(...q.map((w) => "%" + w.replace(/[\\%_]/g, "\\$&") + "%"), Math.ceil(q.length * 0.7)) as { id: string; n: number }[];
+    return new Map(rows.map((r) => [r.id, r.n]));
+  }
+  says(id: string, text: string): boolean { return this.db.query("select 1 from said where id=? and instr(body, ?)>0 limit 1").get(id, text) !== null; }
   find(ref: string): Past[] {
     const address = ref.trim().toLowerCase();
     if (/^codex-[0-9a-f]{8}$/.test(address)) {
@@ -351,7 +388,7 @@ export class History {
     return [];
   }
 
-  private ends = new Map<string, { size: number; mtime: number; read: number; to: number; got: Found }>();
+  private ends = new Map<string, { size: number; mtime: number; read: number; to: number; print: string; got: Found }>();
   private missed = new Map<string, number>();
   /** What a session does now, by its ID, the start of it or its OCS address (claude-1a2b3c4d). Only the end of its
    * transcript is read, then what was added, at most every 15 seconds. Undefined: no such session. */
@@ -372,15 +409,17 @@ export class History {
     try {
       const f = statSync(path), mtime = Math.trunc(f.mtimeMs);
       if (!end || ((end.size !== f.size || end.mtime !== mtime) && (fresh || now - end.read >= AGAIN))) {
-        const fd = openSync(path, "r"), folder = basename(dirname(path)), old = end !== undefined && end.to <= f.size && f.size - end.to <= RECENT.at(-1)! ? end : undefined;
-        let got: Found = old?.got ?? { typed: 0, replies: 0, text: [] }, to = old?.to ?? 0;
+        const fd = openSync(path, "r"), folder = basename(dirname(path)), same = end !== undefined && !rewritten({ size: f.size, mtime }, end) && end.to <= f.size && f.size - end.to <= RECENT.at(-1)!;
+        let got: Found = { typed: 0, replies: 0, text: [] }, to = 0, mark = "";
         const read = (from: number) => { for (const { line, end: at } of lines(fd, from, f.size)) { if (p.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got); got.text.length = 0; to = at; } };
         try {
-          if (old) read(old.to);
+          const old = same && print(fd, end!.to) === end!.print ? end : undefined;
+          if (old) { got = old.got; read(to = old.to); }
           // Further back only while nothing was found. A first line that is cut off is not one we know.
           else for (const back of RECENT) { got = { typed: 0, replies: 0, text: [] }; read(Math.max(0, f.size - back)); if (got.now || back >= f.size) break; }
+          mark = print(fd, to);
         } finally { closeSync(fd); }
-        this.ends.set(p.id, end = { size: f.size, mtime, read: now, to, got });
+        this.ends.set(p.id, end = { size: f.size, mtime, read: now, to, print: mark, got });
       }
     } catch { if (!end) return undefined; }
     const { got } = end, last = Math.max(p.last, got.last ?? 0), at = got.now ?? {};
@@ -393,7 +432,7 @@ export class History {
       ...(got.stood && last - got.stood.at < 1_000 ? { stood: { ...got.stood, text: redact(got.stood.text).text } } : {}) };
   }
 
-  private stands = new Map<string, { to: number; list: Stood[] }>();
+  private stands = new Map<string, { to: number; size: number; mtime: number; print: string; list: Stood[] }>();
   /** What a session said of its work, oldest first: every status it gave, and without a state Claude Code's summaries and
    * the lines with which it ended a turn. From the last part of its transcript; then only what was added is read. */
   statuses(ref: string): Stood[] {
@@ -401,11 +440,11 @@ export class History {
     if (!p || !path) return [];
     let had = this.stands.get(p.id);
     try {
-      const size = statSync(path).size;
-      if (!had || had.to > size) this.stands.set(p.id, had = { to: Math.max(0, size - RECENT.at(-1)!), list: [] });
-      if (had.to < size) {
+      const { size, mtimeMs } = statSync(path), mtime = Math.trunc(mtimeMs);
+      if (!had || had.size !== size || had.mtime !== mtime) {
         const fd = openSync(path, "r"), folder = basename(dirname(path));
         try {
+          if (!had || had.to > size || rewritten({ size, mtime }, had) || print(fd, had.to) !== had.print) this.stands.set(p.id, had = { to: Math.max(0, size - RECENT.at(-1)!), size, mtime, print: "", list: [] });
           for (const { line, end } of lines(fd, had.to, size)) {
             had.to = end;
             const over = line.includes('"stop_reason":"end_turn"');
@@ -416,6 +455,7 @@ export class History {
             if (over && got.last) for (const said of got.text.join("\n").split("\n").filter((x) => !x.startsWith("[ocs-status:")).map(flat).filter((x) => x.length >= 12).slice(0, 12).map((x, i, all) => (i === 0 ? x : [...all[0]!].slice(0, 60).join("") + " / " + x))) add({ state: "", text: said, at: got.last });
             if (got.stood) add(got.stood); else if (got.now?.summary) add({ state: "", ...got.now.summary });
           }
+          Object.assign(had, { size, mtime, print: print(fd, had.to) });
         } finally { closeSync(fd); }
       }
     } catch { /* deleted: what is known */ }

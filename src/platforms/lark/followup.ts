@@ -20,6 +20,7 @@ import { careOf, facts, nearHere, reviewed } from "./know.ts";
 import { misfits } from "./meet.ts";
 import { absent, comesUp, goneWord, leftIn } from "./left.ts";
 import { atClock, awayAt, backOn, dayText, namedAway, type Leave } from "./away.ts";
+import { sayState, stateOf, type State } from "./free.ts";
 import { addressOf } from "./reopen.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { binding, control, digest } from "./routing.ts";
@@ -80,6 +81,8 @@ export type Followup = {
   /** When the user last said to go on, and whether they meant right now. */
   go?: number;
   now?: number;
+  /** Waits until they are done with what is in their calendar. from: since when it waits. */
+  held?: { from: number; until: number };
   /** What the user added. */
   words?: string[];
   refused?: number;
@@ -102,6 +105,8 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LATE = HOUR;
 /** How long the hour that the user named still counts. */
 const GRACE = 30 * MIN;
+/** So long at most it waits for somebody whose calendar is taken. */
+const HOLD = 3 * HOUR;
 const RUN = 3 * MIN, TRIES = 3, AGAIN = 15_000, FRONT = 30 * MIN;
 const REMIND = 4 * HOUR, WATCH = 3 * DAY, KEEP = 7 * DAY, CHASES = 3;
 const MOST = 50, WISH = 300, LONGEST = 300, MESSAGES = 40, BACK = 14 * DAY;
@@ -145,7 +150,7 @@ function putOff(desk: Desk, f: Followup, now: number): Followup | undefined {
 }
 /** What belongs to one time only. */
 const fresh = (f: Followup): Followup => ({ ...f, run: undefined, until: undefined, tries: undefined, seen: undefined, text: undefined, key: undefined, askId: undefined, about: undefined, approved: undefined, show: undefined,
-  go: undefined, now: undefined, words: undefined, refused: undefined, tried: undefined, sending: undefined, looked: undefined, reminded: undefined, then: undefined, before: undefined, despite: undefined });
+  go: undefined, now: undefined, held: undefined, words: undefined, refused: undefined, tried: undefined, sending: undefined, looked: undefined, reminded: undefined, then: undefined, before: undefined, despite: undefined });
 function change(desk: Desk, id: string, to: (f: Followup) => Followup): Followup {
   return desk.db.transaction(() => {
     const f = desk.get<Followup | null>("follow:" + id);
@@ -216,7 +221,7 @@ export function followList(desk: Desk, now = Date.now()) {
   return {
     halted: halted(desk),
     list: all(desk).filter((f) => open(f) || (f.result !== "cancelled" && now - (f.ended ?? 0) < DAY)).map((f) => ({
-      id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.due, before: f.before ?? null, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
+      id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.state === "set" && f.held ? f.held.until : f.due, before: f.before ?? null, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
       owner: f.owner ?? null, text: f.sent?.text ?? null, asked: f.sent?.at ?? null, result: f.result ?? null, why: f.why ?? null, ended: f.ended ?? null,
     })),
   };
@@ -463,7 +468,7 @@ const asks = (desk: Desk): Ask[] => (desk.db.query("select v from local where k 
 
 async function step(main: Desk, desk: Desk, f: Followup, at: number): Promise<void> {
   switch (f.state) {
-    case "set": return at < f.due ? undefined : begin(main, desk, f, at);
+    case "set": return at < f.due || at < (f.held?.until ?? 0) || (await waits(main, desk, f, at)) ? undefined : begin(main, desk, f, at);
     case "drafting": return collect(main, desk, f, at);
     case "ask": return decided(main, desk, f, at);
     case "ready": return deliver(main, desk, f, at);
@@ -491,6 +496,26 @@ async function put2user(main: Desk, desk: Desk, f: Followup, about: "late" | "sh
   put(desk, f);
   const a = await ask(main, f.owner ?? "shikigami", body, at, undefined, { follow: desk.ref + ":" + f.id });
   put(desk, { ...f, state: "ask", about, askId: a.id });
+}
+
+/** Where people are kept. */
+const keeper = (main: Desk, desk: Desk): Desk => (desk.app === "lark" ? desk : (desk as { main?: Desk }).main ?? main);
+const theirState = (main: Desk, desk: Desk, f: Followup, at: number): Promise<State> => stateOf(keeper(main, desk), keyOf(desk.app, f.peer ?? f.chat), f.name, at);
+/** Nobody is asked in the middle of a meeting, or on a day that their own calendar shows as leave. Not where the user wants it now, nor for ever. */
+async function waits(main: Desk, desk: Desk, f: Followup, at: number): Promise<boolean> {
+  if (f.scope !== "person" || f.now !== undefined || f.despite || f.approved || f.show || late(f, at) || !mayGo(f, at)) return false;
+  const s = await theirState(main, desk, f, at), since = f.held?.from ?? at;
+  if (s.is === "leave") {
+    const t = new Date(f.due), back = backOn(s), due = (f.repeat ? nextTime(f.repeat, atClock(back) - 1) : null) ?? atClock(back, t.getHours(), t.getMinutes());
+    if (due <= at) return false;
+    const l = lang(main);
+    put(desk, { ...f, due, before: f.due, held: undefined });
+    await tell(main, offWords[l].off(f.name, dayText(s.to, l), f.name, clockText(f.due, l), clockText(due, l), numbered(desk, f)) + "\n" + sayState(s, "user", l), about(desk, f, "fyi"), at);
+    return true;
+  }
+  if (s.is !== "busy" || s.whole || s.until > since + HOLD || !daytime(s.until)) return false;
+  put(desk, { ...f, held: { from: since, until: s.until }, go: s.until });
+  return true;
 }
 
 async function begin(main: Desk, desk: Desk, f: Followup, at: number): Promise<void> {
@@ -673,7 +698,9 @@ async function listen(main: Desk, desk: Desk, f: Followup, at: number): Promise<
   if (f.then === undefined && since > WATCH) return settle(main, desk, f, "quiet", at);
   if (f.then === undefined && !f.reminded && since >= REMIND && daytime(at)) {
     put(desk, { ...f, looked: at, reminded: true });
-    return tell(main, words[lang(main)].quiet(f.name, f.sent!.text), about(desk, f, "fyi"), at);
+    // Why, if their calendar tells: then the user need not guess.
+    const s = f.scope === "person" ? await theirState(main, desk, f, at) : undefined;
+    return tell(main, words[lang(main)].quiet(f.name, f.sent!.text) + (s?.is === "busy" || s?.is === "leave" ? "\n" + sayState(s, "user", lang(main)) : ""), about(desk, f, "fyi"), at);
   }
   put(desk, { ...f, looked: at });
 }

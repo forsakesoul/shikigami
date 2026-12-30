@@ -5,6 +5,7 @@ package view
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +39,7 @@ const (
 	pagePeople   = "people"
 	pageDates    = "dates"
 	pageTodos    = "todos"
+	pageMemory   = "memory"
 	pageHandover = "handover"
 	pageTools    = "tools"
 	pageSettings = "settings"
@@ -87,12 +89,19 @@ type Model struct {
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
 
+	// memo is what the page of memory shows, and memoAsk what is asked there.
+	memo     *ui.Signal[memoed]
+	memoAsk  *ui.Signal[string]
+	memoLook context.CancelFunc
+
 	// day is the daily report that shows, and dayOpen the matters of it that
 	// are unfolded. Kept, on a phone, are those it looked at last.
 	day     *ui.Signal[dayView]
 	dayOpen *ui.Signal[map[string]bool]
 	dayLook context.CancelFunc
-	Kept    Kept
+	// beside are the calendars of today on the page of dates.
+	beside *ui.Signal[[]desk.Calendar]
+	Kept   Kept
 	// yearOn is the review that is open, 0 for none.
 	yearOn *ui.Signal[int]
 	// Picture is the window as a PNG, for saving the review; nil where there
@@ -170,12 +179,13 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
-		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
+		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
+		day:    ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
 	}
 }
 
@@ -189,6 +199,10 @@ func (m *Model) Start() {
 				m.remember(0)
 			case pageDaily:
 				m.readDay(m.day.Peek().Day)
+			case pageMemory:
+				if x := m.memo.Peek(); x.Open != "" || x.Found == "" && !x.Answering {
+					m.readMemory()
+				}
 			}
 		})
 	})
@@ -384,6 +398,12 @@ func (m *Model) done(a desk.Action) {
 	}
 	if fn == nil {
 		return
+	}
+	if a.Do == desk.ForgetThing {
+		m.recalled(func(x *memoed) { x.Open = "" })
+	}
+	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie) {
+		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
 	if a.Do == desk.Hold {

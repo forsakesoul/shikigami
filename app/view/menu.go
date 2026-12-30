@@ -45,6 +45,7 @@ func (m *Model) places() []Place {
 		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
 		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},
 		{pageDates, t.Dates.Title, icons.CalendarDays, ui.Key7, 1, dates, dates},
+		{pageMemory, t.Memory.Title, icons.Brain, 0, 1, m.remembers, m.remembers},
 		{pageTools, t.Tools.Title, icons.Blocks, ui.Key8, 1, tools, tools},
 		{pageMail, t.Mail, icons.Mail, ui.Key9, 2, mail, mail},
 		{pageDouyin, t.Douyin.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.Douyin != nil }), m.showsSite},
@@ -148,7 +149,11 @@ func (m *Model) trouble() *trouble {
 	switch x.Fault {
 	case desk.NoFault:
 	case desk.LarkOffline:
-		return &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
+		out := &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
+		if !onPhone {
+			out.lead = desk.Lark
+		}
+		return out
 	default:
 		return &trouble{title: t.FaultTitle, sub: t.FaultBody[x.Fault], fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
 	}
