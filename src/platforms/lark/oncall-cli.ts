@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { ownRunner } from "../../own-process.ts";
+import { cliRunner } from "../run.ts";
 import { selfCommand } from "../../idle.ts";
 import { brewed } from "../../brew.ts";
 import { startable, watchProgram } from "../../brew-watch.ts";
@@ -166,6 +168,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "supervise") {
     const rex = rest[0];
     if (!rex || !existsSync(rex)) throw Error(t.rex);
+    // Even "session ls" can start the Rex server. Otherwise macOS can attribute
+    // access by every restored terminal to the on-call login item.
+    const runRex = (ms: number) => ownRunner(rex, process.env, ms, cliRunner(rex, process.env, ms));
     const session = "shikigami-oncall";
     const argv = [
       "--cwd",
@@ -189,20 +194,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
       if (!receiverRunning()) {
-        const sessions = JSON.parse(
-          execFileSync(rex, ["session", "ls", "--json"], {
-            encoding: "utf8",
-            timeout: 15000,
-          }),
-        ).sessions;
+        const listed = await runRex(15_000)(["session", "ls", "--json"]);
+        if (listed.code !== 0) throw Error(t.rex);
+        const sessions = JSON.parse(listed.stdout).sessions;
         const cmd = sessions.some((s: any) => s.label === session)
           ? ["run", "-s", session, "--focus=false"]
           : ["session", "new", session];
-        const result = spawnSync(rex, [...cmd, ...argv], {
-          timeout: 20000,
-          stdio: "ignore",
-        });
-        if (result.status !== 0) throw Error(t.rexTab);
+        const result = await runRex(20_000)([...cmd, ...argv]);
+        if (result.code !== 0) throw Error(t.rexTab);
         await Bun.sleep(12000);
       } else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
