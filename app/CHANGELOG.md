@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.32.0
+
+- **Backup**, in Settings. A copy of on-call's data is kept every day and before each update; go back to any of them, and undo that.
+- **Take it to another computer** as one file with a password. Open it on the first page of the setup or in Settings.
+- Needs shikigami 0.88.0.
+
 ## 0.31.1
 
 - **How to reply…**, in the "…" menu of a chat, on a phone too. Careful: you see every message first, in the list of who waits, and it goes out when you press Send. Normal is as before. Small talk, for groups that on-call answers: it also joins in now and then, up to 20 messages an hour.

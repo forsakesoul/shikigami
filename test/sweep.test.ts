@@ -34,6 +34,14 @@ beforeEach(() => {
 });
 afterEach(() => main.db.close());
 
+test("a WeChat that cannot say whether it is up to date costs no chat its tries", async () => {
+  person("wx_lin", 5); sweep(main, true, NOW);
+  const read = reader.past; let asked = 0;
+  reader.past = async () => { asked++; throw Object.assign(Error("x"), { later: true }); };
+  try { await run(30); } finally { reader.past = read; }
+  expect(asked).toBeGreaterThan(3);
+  expect(main.get("sweep")).toMatchObject({ left: [{ chat: "wx_lin" }], missed: 0 });
+});
 test("nothing is read before the user says yes", async () => {
   person("wx_lin", 5);
   await run(5);

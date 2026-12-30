@@ -10,6 +10,7 @@ import { busy, forgetLines } from "./session-lines.ts";
 import { apart, keyOf, metBeside, metDirect, type Met } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
+import { later } from "../later.ts";
 
 export interface Room { chat: string; name: string; group: boolean; /** When it was last used. */ at: number }
 const DAY = 86_400_000, BACK = 180 * DAY, AGAIN = 30 * DAY, TRIES = 3;
@@ -115,7 +116,7 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
     try { if (reader.ready && !(await reader.ready(now - BACK))) return; } catch { return put({ wait: now + 10 * 60_000 }); }
     let got: Awaited<ReturnType<typeof look>>;
     try { got = await look(room, reader, now); }
-    catch { const tries = (room.tries ?? 0) + 1; return put({ wait: now + 60_000, ...(tries < TRIES ? { left: [...rest, { ...room, tries }] } : { left: rest, missed: was.missed + 1 }) }); }
+    catch (e) { const tries = (room.tries ?? 0) + (later(e) ? 0 : 1); return put({ wait: now + 60_000, ...(tries < TRIES ? { left: [...rest, { ...room, tries }] } : { left: rest, missed: was.missed + 1 }) }); }
     const s = still();
     if (!s) return;
     const people = { ...s.people };
@@ -133,5 +134,5 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
     const rows = (await reader.past(job.chat, 1000)).filter((m) => (messageTime(m) ?? 0) > now - BACK && messageTime(m)! < was.id), names = new Map((main.db.query("select v from local where k glob 'met:wechat:*'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no && m.groups?.[keyOf("wechat", job.chat)] !== undefined).map((m) => [m.who, m.name]));
     if (!still()) return;
     if (!studyGroup(main, reader, keyOf("wechat", job.chat), rows, [...names].map(([who, name]) => ({ who, name })), job.cut, now)) put({ jobs: was.jobs.slice(1), looked: [...was.looked, ...job.who] });
-  } catch { put({ wait: now + 10 * 60_000, jobs: (job.tries ?? 0) + 1 < TRIES ? [...was.jobs.slice(1), { ...job, tries: (job.tries ?? 0) + 1 }] : was.jobs.slice(1) }); }
+  } catch (e) { put({ wait: now + 10 * 60_000, jobs: later(e) ? was.jobs : (job.tries ?? 0) + 1 < TRIES ? [...was.jobs.slice(1), { ...job, tries: (job.tries ?? 0) + 1 }] : was.jobs.slice(1) }); }
 }
