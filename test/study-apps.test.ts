@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { befriend, friends } from "../src/platforms/lark/friends.ts";
-import { setApart, apart } from "../src/platforms/lark/people.ts";
+import { setApart, apart, link, move } from "../src/platforms/lark/people.ts";
+import { setLeave } from "../src/platforms/lark/away.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { DingtalkApi, DingtalkDesk } from "../src/platforms/oncall-dingtalk.ts";
@@ -99,6 +100,30 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     expect(background(main, new Set(["ou_x"]), Date.now(), "Warehouse")).not.toContain("Lin");
     main.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
     expect(dutiesBeside(main, app, "Shop")).not.toContain("owner:");
+  });
+  test(app + ": a draft knows who is on leave and who has left, and sends nobody to them", () => {
+    start();
+    const now = new Date(2026, 11, 28, 12).getTime(), asks = "Can Nora Vale or Tom Reed look at the log?", other = { ...target, chat: "other", peer: "other" };
+    const sound = (reply: string) => (side as unknown as { sound(...a: unknown[]): boolean }).sound({ ...side.plan(), targets: { [chat]: target } }, chat, reply, [], [{ content: asks, sender: { id: peer } }]);
+    move(main, key, "work"); move(main, app + ":other", "life");
+    // Noted in Lark only: known at work, and not in private life.
+    setLeave(main, "ou_nora", "Nora Vale", { from: "2026-12-28", to: "2027-01-05" }, "surgery", now);
+    main.set("left", { owner: "ou_me", asked: {}, chatted: 0, people: { ou_tom: { name: "Tom Reed", at: now } } });
+    const told = side.knows(target, new Set([peer]), asks, now);
+    expect(told).toContain("Nora Vale, until 2027-01-05");
+    expect(told).toContain('no longer with the company: ["Tom Reed"]');
+    expect(told).not.toContain("surgery");
+    expect(side.knows(target, new Set([peer]), "Is the log fixed?", now)).not.toContain("on leave");
+    expect(side.knows(target, new Set([peer]), asks, now + 30 * DAY)).not.toContain("on leave");
+    expect(side.knows(other, new Set(), asks, now)).toBe("");
+    expect([sound("Ask Tom Reed about it"), sound("Tom Reed wrote the log")]).toEqual([false, true]);
+    // Noted for the account there: no Lark is needed.
+    setLeave(main, key, "Lin", { from: "2026-12-28", to: "2027-01-03" }, "", now);
+    expect(side.knows(other, new Set(), "Is Lin there?", now)).toContain("Lin, until 2027-01-03");
+    expect(side.knows(target, new Set([peer]), "Lin here", now)).not.toContain("Lin, until"); // they write themselves
+    // One person with two accounts who left: writing there, they are answered as before.
+    link(main, { key: "ou_tom", app: "lark", name: "Tom Reed" }, { key, app, name: "Lin" }, "said", now);
+    expect(side.knows(target, new Set([peer]), asks, now)).toContain('Writing here, and no longer with the company: ["Tom Reed"]');
   });
   test(app + ": samples of the user's own words come from the people they named, and nobody else's chat is read", async () => {
     start();
