@@ -124,7 +124,7 @@ var netZh = Net{
 		}
 		return fmt.Sprintf("已选 %d 人", n)
 	},
-	ReadAll: "从飞书开始", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
+	ReadAll: "开始读", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "马上开始读",
 	LastRead:   func(ago string) string { return "上次 " + ago },
 	Troubles:   map[string]string{"quota": "{AI} 额度用完了", "key": "{AI} 缺 key", "net": "{AI} 连不上它的服务器，检查网络和代理", "model": "{AI} 现在的模型用不了", "signin": "{AI} 没有登录", "start": "{AI} 打不开", "old": "{AI} 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
@@ -283,7 +283,7 @@ var netEn = Net{
 		}
 		return fmt.Sprintf("%d chosen", n)
 	},
-	ReadAll: "Start with Lark", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
+	ReadAll: "Start reading", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Starts in a moment",
 	LastRead:   func(ago string) string { return "Last read " + ago },
 	Troubles:   map[string]string{"quota": "Your {AI} allowance is used up", "key": "{AI} has no key", "net": "{AI} cannot reach its server: check the network and the proxy", "model": "{AI} cannot use its current model", "signin": "{AI} is not signed in", "start": "{AI} does not start", "old": "{AI} is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
@@ -440,7 +440,7 @@ var netJa = Net{
 		}
 		return fmt.Sprintf("%d 人を選択中", n)
 	},
-	ReadAll: "Lark から始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
+	ReadAll: "読み始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "まもなく読み始めます",
 	LastRead:   func(ago string) string { return "前回：" + ago },
 	Troubles:   map[string]string{"quota": "{AI} の利用枠を使い切りました", "key": "{AI} のキーがありません", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください", "model": "{AI} の今のモデルが使えません", "signin": "{AI} にログインしていません", "start": "{AI} を起動できません", "old": "{AI} が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
@@ -603,7 +603,7 @@ var netEs = Net{
 		}
 		return fmt.Sprintf("%d elegidas", n)
 	},
-	ReadAll: "Empezar con Lark", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
+	ReadAll: "Empezar a leer", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Empieza enseguida",
 	LastRead:   func(ago string) string { return "Última lectura: " + ago },
 	Troubles:   map[string]string{"quota": "Se agotó tu cuota de {AI}", "key": "A {AI} le falta la clave", "net": "{AI} no llega a su servidor: revisa la red y el proxy", "model": "{AI} no puede usar su modelo actual", "signin": "{AI} no tiene la sesión iniciada", "start": "{AI} no arranca", "old": "{AI} es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
 	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },

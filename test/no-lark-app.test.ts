@@ -95,6 +95,12 @@ test("requests are answered and the free hand is given; what is about Lark is re
   expect(isFree(desk)).toBeTrue();
   for (const verb of ["learn", "readnow", "trustall", "all", "pause", "trial"]) expect(await act(verb)).toMatchObject({ error: "gone" });
   expect(asked).toEqual([]);
+  // Any app will do for learning who does what.
+  cover();
+  const l = await act("learn");
+  expect(l).toMatchObject({ ask: {} });
+  await send({ id: 2, do: "confirm", question: l.ask.question });
+  expect(state().learning).toMatchObject({ on: true });
 });
 
 test("Lark is connected with a click: first the sign-in, then the set-up", async () => {

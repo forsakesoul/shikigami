@@ -19,10 +19,10 @@ func TestNoLark(t *testing.T) {
 	b := open(t, demo.NoLark, pageHome)
 	w := b.m.T
 	for page, no := range map[string][]string{
-		pageHome:     {w.AllLark, w.Net.Meet, w.FaultTitle},
+		pageHome:     {w.AllLark, w.FaultTitle},
 		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
-		pagePeople:   {w.Net.Meet},
+		pagePeople:   {w.Apps.Who},
 	} {
 		b.m.Go(page)
 		b.settle()
@@ -37,6 +37,18 @@ func TestNoLark(t *testing.T) {
 	b.settle()
 	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
+	b.settle()
+	// Who does what is learned from any app. Only without one it says so.
+	b.click(w.Net.ReadAll)
+	if b.m.question.Peek() == nil {
+		t.Error("cannot learn without Lark")
+	}
+	b.click(w.Cancel)
+	b.alter(func(s *desk.Snapshot) {
+		s.WeChatReady, s.Apps = false, []desk.Connection{{App: desk.Lark, State: "ready"}}
+		n := *s.Net
+		n.People, s.Net = nil, &n
+	})
 	b.settle()
 	b.has(w.Apps.Who)
 	b.click(w.Apps.GoConnect)

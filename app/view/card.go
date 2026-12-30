@@ -284,11 +284,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				ui.Text(t.Duties).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.Width(partWide), s.NoShrink(true))
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.For(func() []desk.Duty { return now().Duties }, func(d desk.Duty) string { return fmt.Sprint(d) }, func(d desk.Duty) {
-						text := d.Text
-						if !d.Sure {
-							text = w.T.Guessed(text)
-						}
-						ui.Text(text).Style(normal).Selectable()
+						w.duty(t.Duties, d)
 					})
 				})
 			})
@@ -400,6 +396,49 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 				}
 			})
 			ui.Show(open, func() { w.choices(label, what, key, circle, p, set) })
+		})
+	})
+}
+
+// duty is one thing somebody takes care of. A click opens it to be changed.
+func (w *webbing) duty(label string, d desk.Duty) {
+	text := d.Text
+	if !d.Sure {
+		text = w.T.Guessed(text)
+	}
+	if d.ID == "" {
+		ui.Text(text).Style(normal).Selectable()
+		return
+	}
+	mark := "duty|" + d.ID
+	open := func() bool { return w.edit.Get() == mark }
+	set := func(to string) {
+		w.edit.Set("")
+		w.note(desk.Action{Do: desk.NoteSet, ID: d.ID, Tag: "duty", Text: to})
+	}
+	ui.Row().Style(s.Align(s.Start)).Children(func() {
+		ui.ButtonBase().Label(label+" "+text).Disabled(w.locked).Expanded(open).OnClick(func() {
+			if w.edit.Peek() == mark {
+				w.edit.Set("")
+			} else {
+				w.edit.Set(mark)
+			}
+		}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Radius(6), s.Hover(s.Background(quiet))).Children(func() {
+			ui.Text(text).Style(normal)
+		})
+		if !d.Sure {
+			iconButton(icons.Check, w.T.Net.Confirm+" "+d.Text, func() { set(d.Text) }).Disabled(w.locked)
+		}
+	})
+	ui.Show(open, func() {
+		v := ui.NewSignal(d.Text)
+		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Padding(2, 0, 8, 0)).Children(func() {
+			ui.TextInput(v).OnSubmit(func() {
+				if x := strings.TrimSpace(v.Peek()); x != "" {
+					set(x)
+				}
+			}).Label(label).Style(s.Grow(1), s.MinWidth(160), s.Height(28), s.Radius(14), s.FontSize(12.5), s.Background(paper))
+			option(w.T.Net.Clear, w.T.Net.Clear+" "+d.Text, false, func() { set("") })
 		})
 	})
 }

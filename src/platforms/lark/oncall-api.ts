@@ -22,7 +22,8 @@ export type DeskApi = Omit<OncallApi, "bin" | "run"> & { /** Where pictures are,
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
   /** Reads who wrote since then, for the list of those who wait (../waiting.ts). */ glance?(from: number): Promise<void>;
-  /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]> };
+  /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]>;
+  /** What was written in a direct chat, or in a group, since then. */ since?(chat: string, from: number, peer?: string): Promise<{ messages: LarkMessage[] }>; inGroup?(chat: string, from: number): Promise<LarkMessage[]> };
 
 /** The app refused the message before it went anywhere: trying again is safe. */
 export class NotSent extends Error {}
