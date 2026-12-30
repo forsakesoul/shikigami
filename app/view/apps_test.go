@@ -72,19 +72,18 @@ func TestDingTalkRow(t *testing.T) {
 		b.settle()
 	}
 	set(desk.Connection{App: desk.DingTalk, State: "signin"})
-	b.has(w.Apps.DingTalkOff, w.Apps.Again)
+	b.has(w.Apps.DingTalkOff, w.Apps.SignIn)
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "signin", How: "dws?"})
-	b.has("dws?", w.Apps.Again)
+	b.has(w.Apps.SignedOut, w.Apps.SignIn) // the button needs no command
 	for _, x := range []string{w.Apps.LarkOff, w.FaultFix[desk.LarkOffline]} {
 		if b.tt.HasText(x) {
 			t.Errorf("shows %q", x)
 		}
 	}
-	for _, x := range []string{w.Apps.SignIn, w.Apps.Connect} {
-		if b.tt.Click(x+" "+w.Net.Apps["dingtalk"]) == nil {
-			t.Errorf("offers %q", x)
-		}
+	if b.tt.Click(w.Apps.Connect+" "+w.Net.Apps["dingtalk"]) == nil {
+		t.Error("offers to connect what is connected")
 	}
+	b.click(w.Apps.SignIn + " " + w.Net.Apps["dingtalk"])
 	set(desk.Connection{App: desk.DingTalk, Connected: true, State: "ready"})
 	b.has(w.Apps.On + " · " + w.Apps.DingTalkOn)
 }

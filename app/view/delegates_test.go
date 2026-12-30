@@ -26,7 +26,7 @@ func TestDelegates(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
 	b.tt = ui.NewTester(b.m.Main, 1080, 2400) // it is far down a long page
 	b.settle()
-	if n := b.m.Glance().Asks; n != 3 {
+	if n := b.m.Glance().Asks - len(b.m.snap.Peek().Blocked); n != 3 {
 		t.Errorf("%d requests wait for the user: one is put to somebody else", n)
 	}
 	b.click(b.m.T.LookAt)

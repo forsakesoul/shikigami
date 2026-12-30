@@ -127,26 +127,40 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 	})).Children(func() {
 		ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
 		ui.Sidebar(m.page, func() {
-			ui.SidebarItem(pageHome, icons.House, t.Home).Children(func() {
-				ui.Show(func() bool { return m.phase.Get() == ready && m.waiting() > 0 }, func() {
-					ui.Badge(func() string { return fmt.Sprint(m.waiting()) }).
-						Style(s.Background(s.LightDark(s.Hex("#d0453e"), s.Hex("#d0453e"))), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
+			all := m.places()
+			for i, p := range all {
+				if i > 0 && p.Group != all[i-1].Group {
+					// No line where nothing of the group shows.
+					ui.Show(func() bool {
+						for _, q := range all {
+							if q.Group == p.Group && q.shows() {
+								return true
+							}
+						}
+						return false
+					}, parting)
+				}
+				ui.Show(p.shows, func() {
+					item := ui.SidebarItem(p.ID, p.Icon, p.Label)
+					if p.ID != pageHome {
+						return
+					}
+					item.Children(func() {
+						ui.Show(func() bool { return m.phase.Get() == ready && m.waiting() > 0 }, func() {
+							ui.Badge(func() string { return fmt.Sprint(m.waiting()) }).
+								Style(s.Background(s.LightDark(s.Hex("#d0453e"), s.Hex("#d0453e"))), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
+						})
+					})
 				})
-			})
-			ui.SidebarItem(pageDaily, icons.BookOpen, t.Daily.Title)
-			ui.SidebarItem(pageChats, icons.MessagesSquare, t.Chats)
-			ui.SidebarItem(pageSessions, icons.SquareTerminal, t.Sessions2)
-			ui.Show(func() bool { return m.snap.Get().Mail != nil }, func() { ui.SidebarItem(pageMail, icons.Mail, t.Mail) })
-			ui.Show(m.showsSite, func() { ui.SidebarItem(pageDouyin, icons.MessageCircle, t.Douyin.Name) })
-			ui.Show(m.showsRelay, func() { ui.SidebarItem(pageWeCom, icons.MessageCircle, t.WeCom.Name) })
-			ui.SidebarItem(pagePeople, icons.Users, t.People)
-			ui.Show(func() bool { return m.snap.Get().Dates != nil }, func() { ui.SidebarItem(pageDates, icons.CalendarDays, t.Dates.Title) })
-			ui.Show(func() bool { return m.snap.Get().Tools != nil }, func() { ui.SidebarItem(pageTools, icons.Blocks, t.Tools.Title) })
-			ui.SidebarItem(pageSettings, icons.Settings, t.Settings)
+			}
 		}).Label(t.AppName).Style(s.Grow(1), s.Padding(4, 10), s.Background(s.Transparent))
 		m.newer()
 		m.status()
-		ui.Row().Style(s.Padding(0, 10, 10, 10), s.NoShrink(true)).Children(func() { m.tongue() })
+		ui.Row().Style(s.Padding(0, 10, 10, 10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			m.tongue()
+			ui.Spacer()
+			m.helpButton()
+		})
 	})
 }
 
@@ -187,9 +201,10 @@ func (m *Model) face(size float32) {
 // mood is the state of everything in one line, the worst first.
 func (m *Model) mood() mood {
 	x, t := m.snap.Get(), m.T
+	if bad := m.trouble(); bad != nil {
+		return mood{bad.title, bad.sub, toneBad, icons.Unplug}
+	}
 	switch {
-	case x.Fault != desk.NoFault:
-		return mood{t.FaultTitle, t.FaultBody[x.Fault], toneBad, icons.Unplug}
 	case x.Paused:
 		return mood{t.PausedAll, t.PausedSub, toneWait, icons.Pause}
 	case x.Trial:
@@ -362,27 +377,15 @@ func (m *Model) palette() {
 		} else {
 			add("pause", t.PauseAll, "", m.Toggle, command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyP})
 		}
-		add("p1", t.Home, "", func() { m.Go(pageHome) }, key(ui.Key1))
-		add("p8", t.Daily.Title, "", func() { m.Go(pageDaily) }, key(ui.Key7))
-		add("p2", t.Chats, "", func() { m.Go(pageChats) }, key(ui.Key2))
-		add("p5", t.Sessions2, "", func() { m.Go(pageSessions) }, key(ui.Key3))
-		add("p3", t.People, "", func() { m.Go(pagePeople) }, key(ui.Key4))
-		if x.Mail != nil {
-			add("p6", t.Mail, "", func() { m.Go(pageMail) }, key(ui.Key5))
+		for _, p := range m.places() {
+			switch {
+			case !p.there():
+			case p.Key != 0 && p.shows(): // the key is the one of the menu
+				add("page:"+p.ID, p.Label, "", func() { m.Go(p.ID) }, key(p.Key))
+			default:
+				add("page:"+p.ID, p.Label, "", func() { m.Go(p.ID) })
+			}
 		}
-		if x.Douyin != nil {
-			add("p7", t.Douyin.Name, "", func() { m.Go(pageDouyin) }, key(ui.Key6))
-		}
-		if x.WeCom != nil {
-			add("p12", m.wecomName(), "", func() { m.Go(pageWeCom) })
-		}
-		if x.Dates != nil {
-			add("p9", t.Dates.Title, "", func() { m.Go(pageDates) }, key(ui.Key8))
-		}
-		if x.Tools != nil {
-			add("p10", t.Tools.Title, "", func() { m.Go(pageTools) }, key(ui.Key9))
-		}
-		add("p4", t.Settings, "", func() { m.Go(pageSettings) }, key(ui.KeyComma))
 		for _, x := range m.Tongues() {
 			add("language:"+x.Tag, x.Name, t.Tongue(), func() { m.SetLanguage(x.Tag) })
 		}

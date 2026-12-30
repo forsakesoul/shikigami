@@ -40,25 +40,7 @@ func (a *app) icon() (err error) {
 		if a.panel != nil {
 			a.panel.Close()
 		}
-		label := a.t.PauseAll
-		if a.shown.Paused {
-			label = a.t.ResumeAll
-		}
-		items := []*mygo.MenuItem{
-			{Label: label, Disabled: !a.shown.Ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.m.Toggle() }},
-			{Label: a.t.OpenApp, Click: func(*mygo.MenuItem, *mygo.Window) { a.open() }},
-			a.tongues(),
-			mygo.Separator(),
-			{Label: a.t.Quit, Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
-		}
-		if t := a.t.Update; a.shown.Newer != "" {
-			do, how := a.fresh.Update, t.Found(a.shown.Newer)+" · "+t.Do
-			if a.shown.Installed {
-				do, how = a.fresh.Restart, t.Ready(a.shown.Newer)+" · "+t.Restart
-			}
-			items = append([]*mygo.MenuItem{{Label: how, Click: func(*mygo.MenuItem, *mygo.Window) { do() }}, mygo.Separator()}, items...)
-		}
-		a.tray.SetMenu(mygo.NewMenu(items))
+		a.tray.SetMenu(mygo.NewMenu(a.iconMenu()))
 		defer a.tray.SetMenu(nil)
 		a.tray.PopUpMenu()
 	})
@@ -73,23 +55,20 @@ func (a *app) show(g view.Glance) {
 	if a.tray == nil {
 		return
 	}
-	title, label, asks := "", a.t.OnDuty, 0
+	title, asks := "", 0
 	switch {
 	case g.Trouble:
-		title, label = "!", a.t.FaultTitle
-	case g.Paused:
-		label = a.t.PausedAll
-	}
-	if g.Asks > 0 && !g.Trouble {
+		title = "!"
+	case g.Asks > 0:
 		title, asks = fmt.Sprint(g.Asks), g.Asks
 	}
 	_ = a.tray.SetIcon(mark(g.Paused || g.Trouble || !g.Ready), true)
-	label = a.t.Tray(label, asks)
+	label := a.t.Tray(g.Title, asks)
 	if g.Newer != "" {
-		title = strings.TrimSpace(title + " ↑")
 		how := a.t.Update.Found
 		if g.Installed {
-			how = a.t.Update.Ready
+			// Only this takes the user.
+			title, how = strings.TrimSpace(title+" ↑"), a.t.Update.Ready
 		}
 		label += " · " + how(g.Newer)
 	}

@@ -126,7 +126,7 @@ func (m *Model) hero() {
 			ui.Text(func() string {
 				x := m.snap.Get()
 				sub := m.mood().sub
-				if x.Fault != desk.NoFault || x.Paused {
+				if x.Paused || m.trouble() != nil {
 					return sub
 				}
 				if x.Checked.IsZero() {
@@ -137,9 +137,13 @@ func (m *Model) hero() {
 		})
 		ui.DynamicOn(func() string {
 			x := m.snap.Get()
+			if bad := m.trouble(); bad != nil {
+				if bad.fix == "" {
+					return ""
+				}
+				return "broken"
+			}
 			switch {
-			case x.Fault != desk.NoFault:
-				return "fault:" + string(x.Fault)
 			case x.Paused:
 				return "paused"
 			case x.Trial:
@@ -156,7 +160,7 @@ func (m *Model) hero() {
 			case "trial", "on":
 				button(t.PauseAll, icons.Pause, plain, m.Toggle).Disabled(m.locked)
 			default:
-				button(t.FaultFix[desk.Fault(k[len("fault:"):])], nil, primary, func() { m.Do(desk.Action{Do: desk.Retry}) }).Disabled(m.locked)
+				m.mends(func() {})
 			}
 		})
 	})
