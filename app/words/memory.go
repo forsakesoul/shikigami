@@ -21,11 +21,11 @@ type Memory struct {
 
 var memoryZh = Memory{
 	Title: "记忆", Ask: "问一句，比如「退款那个超时最后怎么定的」", Open: "还没完的", Settled: "最近定下来的", Where: "每天从日报整理一次，只存在这台电脑上。",
-	None: "还没有记下的事", NoneSub: "式神日报每天整理一次，有了日报，这里就会有。", NoneWith: "还没有和 TA 有关的事",
+	None: "还没有记下的事", NoneSub: "式神日报每天整理一次，有了日报，这里就会有。", NoneWith: "还没有相关的事",
 	With: func(n string) string { return "和 " + n + " 有关的事" }, All: "看全部",
 	Waits: func(n string) string { return "等 " + n }, Done: "办完了", Going: "还没完",
 	Came: "定了什么", Steps: "来龙去脉", People: "涉及的人", Places: "在哪聊的", Sessions: "会话", Notes: "相关笔记",
-	Why:  map[string]string{"with": "跟 TA 聊的", "asked": "在这里聊过", "named": "聊天里有 TA", "worked": "是它做的", "cited": "会话里写到了这条笔记"},
+	Why:  map[string]string{"with": "跟这个人聊的", "asked": "在这里聊过", "named": "这个人在聊天里", "worked": "是它做的", "cited": "会话里写到了这条笔记"},
 	Kind: map[string]string{"matter": "事", "person": "人", "session": "会话", "note": "笔记"},
 	Cut:  "断开", Rename: "改名", NewName: "新名字", Save: "保存", Forget: "忘掉", Back: "返回",
 	Answer: "用一句话回答", Answering: "正在写…", NoAnswer: "找到的内容答不了这个问题。", From: "出自", Found: "找到的", Weak: "可能有关", NotFound: "没找到", NoSecrets: "密码和密钥不会记在这里。",
