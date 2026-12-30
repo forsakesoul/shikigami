@@ -22,7 +22,7 @@ import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
-import { commands, sessionsSince, type Commands } from "./lark/session-lines.ts";
+import { catchUp, sessionsSince } from "./lark/session-lines.ts";
 import type { Room } from "./lark/sweep.ts";
 import { absentBeside, restingBeside } from "./lark/know.ts";
 import { pronounPrompt } from "./lark/pronoun.ts";
@@ -401,22 +401,8 @@ export class WechatDesk extends Desk {
       const api = this.api;
       return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
         group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
-        cut: async (c, rows, since = Infinity) => sessionsSince(await this.sent(Math.min(since, ...rows.map((m) => messageTime(m) ?? Infinity))), splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
+        ready: (since) => catchUp(main.db, since), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
     }, () => this.api.times(), () => this.api.rooms());
-  }
-  private lines?: { from: number; at: number; got: Commands; gone: Timer };
-  /** What sessions sent since then, kept for as long as it is asked for. All of the transcripts can take minutes, so it is read once
-   *  for the whole history, and later only what is new. */
-  private async sent(since: number): Promise<Commands> {
-    const now = Date.now(), old = this.lines && this.lines.from <= since ? this.lines : undefined, from = old?.from ?? Math.min(now, since) - 86_400_000;
-    let got = old?.got;
-    if (!old || !got) got = await commands(from);
-    else if (now - old.at > 30 * 60_000) { const more = await commands(old.at); got = { begin: Math.min(got.begin, more.begin), list: [...got.list, ...more.list] }; }
-    clearTimeout(this.lines?.gone);
-    const gone = setTimeout(() => { this.lines = undefined; }, 60 * 60_000);
-    gone.unref();
-    this.lines = { from, at: old && got === old.got ? old.at : now, got, gone };
-    return got;
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {

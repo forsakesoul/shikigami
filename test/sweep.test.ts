@@ -1,6 +1,6 @@
 // All of WeChat at once: who is counted, whom the AI reads about, and what sessions wrote is not taken for the user's.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { ASKS_A_DAY, befriend, befriended, friend, friends } from "../src/platforms/lark/friends.ts";
@@ -9,7 +9,7 @@ import { forget } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { apart, metIn, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
-import { commands, sessionsSince } from "../src/platforms/lark/session-lines.ts";
+import { catchUp, sessionsSince } from "../src/platforms/lark/session-lines.ts";
 import { MOST, progress, sweep, sweepStep, unsweep, type Room } from "../src/platforms/lark/sweep.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -20,7 +20,7 @@ const said = (who: string, at: number, content: string, name = who) => ({ messag
 /** So many days of talk, two lines from each side a day. */
 const talk = (who: string, days: number) => Array.from({ length: days }, (_, d) => [said("wx_me", NOW - d * DAY - 1, "明天去吗 " + d), said(who, NOW - d * DAY - 2, "去 " + d), said("wx_me", NOW - d * DAY - 3, "几点 " + d), said(who, NOW - d * DAY - 4, "九点 " + d)]).flat();
 const person = (who: string, days: number) => { chats[who] = talk(who, days); rooms.push({ chat: who, name: "名字" + who, group: false, at: NOW - 1 }); };
-const reader: GroupReader = { owner: "wx_me", ours: () => false, past: async (c, k) => { if (!chats[c]) throw Error("closed"); return chats[c]!.slice(0, k); }, group: async (c) => chats[c]!, size: async () => undefined, title: async () => "", cut: async (c) => cuts[c] };
+const reader: GroupReader = { owner: "wx_me", ours: () => false, past: async (c, k) => { if (!chats[c]) throw Error("closed"); return chats[c]!.slice(0, k); }, group: async (c) => chats[c]!, size: async () => undefined, title: async () => "", cut: (c) => cuts[c] };
 /** As the program does it, every 20 seconds. */
 const run = async (steps = 300, from = NOW) => { for (let i = 0; i < steps; i++) { const at = from + i * 20_000; await sweepStep(main, reader, async () => rooms, at, () => false); await befriended(main, reader, at); } };
 beforeEach(() => {
@@ -126,16 +126,56 @@ test("somebody found by it can be left out on their card", async () => {
   new People(main, () => []).drop(LIN);
   expect([friends(main), peopleView(main, [], NOW, "zh").people]).toEqual([[], []]);
 });
-test("finds in the transcripts since when sessions wrote in a chat", async () => {
-  const dir = tempDir("lines-"), line = (at: number, cmd: string) => JSON.stringify({ timestamp: new Date(at).toISOString(), message: { content: [{ type: "tool_use", input: { command: cmd } }] } }) + "\n";
+test("reads the transcripts once, then only what was added, and forgets them", async () => {
+  const dir = tempDir("lines-"), line = (at: number, cmd: string, name = "Bash") => JSON.stringify({ timestamp: new Date(at).toISOString(), message: { content: [{ type: "tool_use", name, input: { command: cmd } }] } }) + "\n";
+  const at = { claude: dir, codex: join(dir, "none") } as Parameters<typeof catchUp>[2], db = main.db, x = join(dir, "projects/a/b/x.jsonl"), old = join(dir, "projects/a/old.jsonl"), now = Date.now(), pace = { ms: 60_000, busy: () => false, rest: async () => {} };
+  const lines = () => (db.query("select count(*) n from sent_lines").get() as { n: number }).n;
   mkdirSync(join(dir, "projects/a/b"), { recursive: true });
-  writeFileSync(join(dir, "projects/a/old.jsonl"), "{}\n");
-  const { utimesSync } = await import("node:fs");
-  utimesSync(join(dir, "projects/a/old.jsonl"), new Date(NOW - 30 * DAY), new Date(NOW - 30 * DAY));
-  writeFileSync(join(dir, "projects/a/b/x.jsonl"), line(NOW - 2 * DAY, "./send.sh '到了吗\n\"我\"在门口'") + line(NOW - DAY, "wechat-use send --text='好' --wxid wx_he") + line(NOW - DAY, "wechat-use history wx_ma"));
-  const c = await commands(NOW - 100 * DAY, { claude: dir, codex: join(dir, "none") } as Parameters<typeof commands>[1]);
-  const own = [{ at: NOW - 3 * DAY, text: "我自己打的" }, { at: NOW - 2 * DAY + 60_000, text: "到了吗 \"我\"在门口" }];
-  expect([sessionsSince(c, "wx_lin", own), sessionsSince(c, "wx_he", []), sessionsSince(c, "wx_ma", own.slice(0, 1)), sessionsSince(c, "wx_ma", [], NOW - 5)]).toEqual([NOW - 2 * DAY + 60_000, NOW - DAY, undefined, NOW - 5]);
+  writeFileSync(old, "{}\n"); utimesSync(old, new Date(now - 30 * DAY), new Date(now - 30 * DAY));
+  writeFileSync(x, line(now - 2 * DAY, "./send.sh '到了吗\n\"我\"在门口'") + line(now - DAY, "wechat-use send --text='好' --wxid wx_he") + line(now - DAY, "wechat-use history wx_ma") + line(now - DAY, "wechat-use send wx_ma", "Write"));
+  expect(await catchUp(db, now - 100 * DAY, at, pace)).toBe(true);
+  const own = [{ at: now - 3 * DAY, text: "我自己打的" }, { at: now - 2 * DAY + 60_000, text: "到了吗 \"我\"在门口" }];
+  expect([sessionsSince(db, "wx_lin", own), sessionsSince(db, "wx_he", []), sessionsSince(db, "wx_ma", own.slice(0, 1)), sessionsSince(db, "wx_ma", [], now - 5)]).toEqual([now - 2 * DAY + 60_000, now - DAY, undefined, now - 5]);
+  // Only what was added: the part before it is not looked at again, so nothing is there twice.
+  const size = statSync(x).size;
+  writeFileSync(x, " ".repeat(size - 1) + "\n");
+  appendFileSync(x, line(now - DAY / 2, "wechat-use send --wxid wx_ma") + line(now, "wechat-use send --wxid wx_half").slice(0, 40));
+  expect([await catchUp(db, now - 100 * DAY, at, pace), lines(), sessionsSince(db, "wx_ma", [])]).toEqual([true, 3, now - DAY / 2]);
+  appendFileSync(x, line(now, "wechat-use send --wxid wx_half").slice(40));
+  expect([await catchUp(db, now - 100 * DAY, at, pace), lines()]).toEqual([true, 4]);
+  // Shorter than before: that one is read anew. Gone: what it said still holds.
+  writeFileSync(x, line(now - DAY, "wechat-use send --wxid wx_he"));
+  expect([await catchUp(db, now - 100 * DAY, at, pace), lines()]).toEqual([true, 1]);
+  rmSync(x);
+  expect([await catchUp(db, now - 100 * DAY, at, pace), lines()]).toEqual([true, 1]);
   // As old as the oldest transcript: who knows what was before it.
-  expect(sessionsSince({ ...c, begin: NOW - 3 * DAY }, "wx_lin", own)).toBe(0);
+  db.run("update sent_files set done=? where path=''", [now - 3 * DAY]);
+  expect(sessionsSince(db, "wx_he", [])).toBe(0);
+  forget(main);
+  expect(lines()).toBe(0);
+});
+test("stops in between and goes on there, also while the computer is busy", async () => {
+  const dir = tempDir("lines-"), at = { claude: dir, codex: join(dir, "none") } as Parameters<typeof catchUp>[2], now = Date.now(), rests: number[] = [], pace = { ms: -1, busy: () => true, rest: async (ms: number) => { rests.push(ms); } };
+  mkdirSync(join(dir, "projects/a"), { recursive: true });
+  const row = JSON.stringify({ timestamp: new Date(now).toISOString(), type: "tool_use", command: "wechat-use send --wxid wx_he" }) + "\n", fill = "x".repeat(1_000_000) + "\n";
+  writeFileSync(join(dir, "projects/a/x.jsonl"), (row + fill.repeat(9)).repeat(2));
+  let calls = 1;
+  while (!(await catchUp(main.db, 0, at, pace))) calls++;
+  expect([calls > 1, rests.length, (main.db.query("select count(*) n from sent_lines").get() as { n: number }).n]).toEqual([true, 3, 2]);
+  expect(rests.every((ms) => ms > 0)).toBe(true);
+});
+test("on a busy computer it takes a step every five minutes", async () => {
+  person("wx_lin", 5);
+  sweep(main, true, NOW);
+  for (let i = 0; i < 60; i++) await sweepStep(main, reader, async () => rooms, NOW + i * 20_000, () => true); // twenty minutes
+  expect(friends(main)).toHaveLength(1);
+});
+test("a chat in which sessions wrote is not looked up again", async () => {
+  person("wx_lin", 9);
+  cuts = { wx_lin: NOW - DAY };
+  let asked = 0;
+  const from = { ...reader, cut: (c: string) => { asked++; return cuts[c]; } };
+  for (let i = 0; i < 10; i++) { if (i === 0) sweep(main, true, NOW); await sweepStep(main, from, async () => rooms, NOW + i * 20_000, () => false); await befriended(main, from, NOW + i * 20_000); }
+  await befriended(main, from, NOW + 2 * DAY);
+  expect([asked, prompts.length]).toEqual([1, 1]);
 });

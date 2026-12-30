@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Desk } from "./oncall.ts";
 import { stopGroupStudy } from "./group-study.ts";
+import { forgetLines } from "./session-lines.ts";
 import { Several } from "./oncall-api.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { LarkMessage } from "./chat.ts";
@@ -200,7 +201,7 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  stopGroupStudy(desk);
+  stopGroupStudy(desk); forgetLines(desk.db);
   desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k in ('circles','unlinked','left','heirless','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);

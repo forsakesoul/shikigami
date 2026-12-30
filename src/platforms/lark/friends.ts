@@ -30,7 +30,9 @@ export interface FriendReader {
   /** Did on-call write this? */
   ours(text: string): boolean;
   /** From when on sessions wrote in this chat, where the app does not tell their messages from the user's. */
-  cut?(chat: string, rows: readonly LarkMessage[], /** Other chats follow, back to then. */ since?: number): Promise<number | undefined>;
+  cut?(chat: string, rows: readonly LarkMessage[]): number | undefined;
+  /** Is all known that this needs, back to then? If not, it goes on finding out for a while, and is asked again the next time. */
+  ready?(since: number): Promise<boolean>;
 }
 /** Did the user type this themselves? */
 export const typedBy = (reader: Pick<FriendReader, "owner" | "ours">, m: LarkMessage, cut?: number): boolean =>
@@ -115,8 +117,13 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   const first = f.auto && f.read === undefined;
   let messages: LarkMessage[], cut: number | undefined;
   // The first time as far back as there is: what the user typed may lie before what sessions wrote.
-  try { messages = await reader.past(f.chat, first ? 1000 : LINES); cut = await reader.cut?.(f.chat, messages.filter((m) => (messageTime(m) ?? 0) > (f.read ?? 0))); } catch { return later(3_600_000); }
-  cut = cut === undefined || f.cut === undefined ? cut ?? f.cut : Math.min(cut, f.cut);
+  try {
+    // Once sessions wrote there, nothing later is the user's: no need to look again.
+    if (f.cut === undefined && reader.ready && !(await reader.ready(f.read ?? now - 2 * FIRST))) return;
+    messages = await reader.past(f.chat, first ? 1000 : LINES);
+    if (f.cut === undefined) cut = reader.cut?.(f.chat, messages.filter((m) => (messageTime(m) ?? 0) > (f.read ?? 0)));
+  } catch { return later(3_600_000); }
+  cut ??= f.cut;
   // Switched off while the chat was being read, or another app was faster.
   if (!friend(desk, f.key) || of(desk).run) return;
   const from = f.read ?? now - (first ? 2 : 1) * FIRST, rows = messages.filter((m) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
