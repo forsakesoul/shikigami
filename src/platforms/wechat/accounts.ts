@@ -20,10 +20,12 @@ export const joinChat = (account: string, chat: string): string => (account === 
 export const as = (run: CliRun, account: string): CliRun => (account === "" ? run : (args) => run(["--account", account, ...args]));
 
 const when = (v: unknown): number => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) ? n : Date.parse(String(v)) || 0; };
-/** From `wechat-use accounts --json`: who is signed in to each copy, the first copy first. It also lists those signed in before, so the one seen last counts. */
+/** From `wechat-use accounts --json`: who is signed in to each copy, the first copy first. It also lists those signed in before, and copies that are gone: `configured` says which count. Without that field, from an older wechat-use, the one seen last does. */
 export function signedIn(value: unknown): Account[] {
   const rows = (value as { accounts?: unknown } | null)?.accounts, by = new Map<string, Account & { seen: number }>();
-  for (const x of (Array.isArray(rows) ? rows : []) as Record<string, unknown>[]) {
+  const all = (Array.isArray(rows) ? rows : []) as Record<string, unknown>[], says = all.some((x) => typeof x?.configured === "boolean");
+  for (const x of all) {
+    if (says && x?.configured !== true) continue;
     if (typeof x?.bundle_id !== "string" || !COPY.test(x.bundle_id) || typeof x.wxid !== "string" || !ID.test(x.wxid)) continue;
     const seen = when(x.last_seen), old = by.get(x.bundle_id);
     if (!old || seen > old.seen) by.set(x.bundle_id, { id: x.wxid, alias: typeof x.alias === "string" ? x.alias.trim() : "", bundle: x.bundle_id, seen });

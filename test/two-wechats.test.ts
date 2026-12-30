@@ -69,6 +69,12 @@ test("who is signed in now counts, one for each copy of WeChat; the first is who
   expect(list).toEqual([{ id: A, alias: "工作", bundle: COPY }, { id: B, alias: "客服", bundle: COPY + "2" }]);
   expect([firstOf(list)?.id, firstOf(list, B)?.id, firstOf(list, "wxid_gone1")?.id]).toEqual([A, B, A]);
   for (const x of [null, {}, { accounts: "x" }, { accounts: [null, { wxid: 1 }] }]) expect(signedIn(x)).toEqual([]);
+  // The second copy was deleted, and the first one has another account by now.
+  const rows = (now: string[]) => ({ accounts: both.accounts.map((a) => ({ ...a, configured: now.includes(a.wxid) })) });
+  expect(signedIn(rows([A, B]))).toEqual(list);
+  expect(signedIn(rows([A])).map((a) => a.id)).toEqual([A]);
+  expect(signedIn(rows(["wxid_before", B])).map((a) => a.id)).toEqual(["wxid_before", B]);
+  expect(signedIn(rows([]))).toEqual([]);
   expect(splitChat(joinChat(B, GROUP))).toEqual({ account: B, chat: GROUP });
   expect(joinChat("", LIN)).toBe(LIN);
   for (const id of [LIN, GROUP, joinChat(B, LIN), joinChat(B, GROUP)]) expect(WECHAT_CHAT_RE.test(id)).toBeTrue();
