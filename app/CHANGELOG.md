@@ -3,6 +3,7 @@
 ## Next
 
 - **Memory links a date to the matter it is about,** also when it was agreed in another chat or another chat app.
+- **Memory puts what is quiet below the rest.** Nothing heard for a week, or for a month of what waits for you: it stands last, and is not taken for done.
 
 ## 0.31.1
 

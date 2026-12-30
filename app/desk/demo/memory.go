@@ -46,7 +46,9 @@ func (d *Service) things() []desk.Thing {
 		of("t3", 1, "done", "", 1, who("p1", "c1", "with"), session("s3")),
 		of("t4", 4, "done", "", 2, who("p2", "c4", "with"), chat("c3"), session("s2")),
 		of("t5", 7, "done", "", 3, session("s8")),
+		of("t6", 2, "waits", c["c4"], 12, who("p2", "c4", "with")),
 	}
+	list[5].Quiet = true
 	list[0].From = at(3, 10)
 	list[0].Steps = append([]desk.Turn{{At: at(3, 10), Text: r.matters[6][1], Where: c["c2"], App: "lark"}}, list[0].Steps...)
 	var out []desk.Thing

@@ -32,6 +32,7 @@ type Thing struct {
 	ID, Title, Outcome string
 	State              string // done, open or waits
 	Waits              string // for whom
+	Quiet              bool   // nothing was heard of it for long, and it is not over
 	Circle             Circle
 	From, To           time.Time
 	People             []Someone

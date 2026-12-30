@@ -14,6 +14,8 @@ You can also ask any agent session: "how did we settle the refund timeout?"
 
 It works with any chat app, with several, and with none: what your agent sessions did is enough.
 
+What nothing was heard of for a week stands below the rest, under "Nothing heard for a while". It is not taken for done. What waits for you stays among the open ones for a month. A date ahead keeps a matter there too, and when you say in the daily report that it is not over, the week starts anew.
+
 ## Where it comes from
 
 | What | From |

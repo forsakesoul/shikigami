@@ -140,6 +140,17 @@ test("said by somebody who is in the matter, fewer of its words are enough, also
   expect(linked()).toEqual(["p1 about"]);
   expect(at.dates.length).toBe(4);
 });
+test("what nothing was heard of for long goes below what goes on, and is not done", () => {
+  const now = T + 20 * DAY, open = (id: string, days: number, more: Partial<Matter> = {}) => matter(id, "事情" + id, "在做", { state: "open", from: now - days * DAY, to: now - days * DAY, ...more });
+  const list = [open("old", 8), open("new", 6), open("mine", 20, { state: "waits", waits: "me" }), open("dated", 12, { title: "退款超时" }), open("kept", 15), matter("done", "搬办公室", "搬完了", { to: now - 2 * DAY }), open("ages", 40, { state: "waits", waits: "me" })];
+  const from: Sources = { reports: () => [report("2026-12-26", ...list)], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false,
+    dates: () => [date("p1", "退款超时上线", { at: now - DAY, until: now + DAY })], kept: () => new Map([["kept", now - DAY]]) };
+  const m = new Matters(":memory:", from);
+  m.sync(now);
+  expect(m.ranked(undefined, now).map((t) => t.id + " " + t.state + (t.quiet ? " quiet" : ""))).toEqual(["done done", "new open", "dated open", "kept open", "mine waits", "old open quiet", "ages waits quiet"]);
+  // Once the date is over, it is like the others.
+  expect(m.ranked(undefined, now + 2 * DAY).find((t) => t.id === "dated")!.quiet).toBeTrue();
+});
 test("nothing of a forgotten matter is left in the files", () => {
   const path = join(tempDir("matters-"), "m.sqlite"), m = new Matters(path, { reports: () => [report("2026-12-26", matter("a1", "zebrafish migration", "quokka settled"))], people: () => [], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
   m.sync(T);

@@ -3,6 +3,7 @@ package view
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,6 +51,22 @@ func TestMemoryWaitsForYou(t *testing.T) {
 	b.has(w.Daily.WaitsYou)
 	if b.tt.HasText(w.Memory.Waits("me")) {
 		t.Errorf("shown: %q", b.tt.Texts())
+	}
+}
+
+// What nothing was heard of for long is below the rest, and is not called done.
+func TestMemoryQuiet(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	w := b.m.T.Memory
+	x := find(b.m.memo.Peek().List.Matters, func(x desk.Thing) bool { return x.Quiet })
+	all := b.tt.Texts()
+	if a, c, d := slices.Index(all, w.Open), slices.Index(all, w.Settled), slices.Index(all, w.Quiet); a < 0 || c < a || d < c || slices.Index(all, x.Title) < d {
+		t.Fatalf("in this order: %q", all)
+	}
+	b.click(x.Title)
+	b.has(w.Waits(x.Waits) + " · " + w.Quiet)
+	if b.tt.HasText(w.Done) {
+		t.Error("called done")
 	}
 }
 
@@ -120,7 +137,7 @@ func TestMemoryOfSomebody(t *testing.T) {
 		t.Errorf("shows %+v", x.List)
 	}
 	b.click(w.All)
-	if x := b.m.memo.Peek(); x.Who != "" || len(x.List.Matters) != 5 {
+	if x := b.m.memo.Peek(); x.Who != "" || len(x.List.Matters) != 6 {
 		t.Errorf("shows %+v", x.List)
 	}
 	// An older shikigami has none.

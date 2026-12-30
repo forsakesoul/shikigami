@@ -19,10 +19,12 @@ export interface Folk { key: string; /** All their accounts. */ keys: string[]; 
 export interface Page { /** Path in the notes. */ path: string; title: string; text: string; at: number }
 export interface Session { id: string; /** What the reports call it. */ address: string; title: string; dir: string; last: number }
 /** A date that was agreed on. chat: where, as a link has it. who: the name of whoever said it, empty for the user. */
-export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number; who?: string }
+export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number; who?: string; /** When it is over. */ until?: number }
 export interface Sources {
   reports(): Report[];
   dates?(): Agreed[];
+  /** Matters that the user said are not over, by their ID, and when they said so. */
+  kept?(): Map<string, number>;
   people(): Folk[];
   notes(): Page[];
   sessions(): Session[];
@@ -61,6 +63,7 @@ export class Matters {
   readonly db: Database;
   private folk: Folk[] = [];
   private dates: Agreed[] = [];
+  private kept = new Map<string, number>();
   private asOf = 0;
   constructor(path: string, private from: Sources) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -101,6 +104,7 @@ export class Matters {
     })();
     this.folk = people;
     this.dates = dates;
+    this.kept = this.from.kept?.() ?? new Map();
     this.asOf = now;
   }
   /** Of a list, those that changed; what is no longer in it goes. */
@@ -200,6 +204,16 @@ export class Matters {
     const keys = this.folk.find((p) => p.keys.includes(who))?.keys ?? [who];
     return (this.db.query("select * from matter where id in (select matter from link where kind='person' and ref in (" + keys.map(() => "?").join(",") + ")) order by until desc").all(...keys) as Row[]).map(thing);
   }
+  /** Nothing was heard of it for long. That is not an end: it only stands further down. What waits for the user stays much
+   * longer, and what has a date ahead is on its way. */
+  quiet(t: Thing, now = Date.now()): boolean {
+    if (t.state === "done" || now - Math.max(t.to, this.kept.get(t.id) ?? 0) < (t.waits === "me" ? MONTH : WEEK)) return false;
+    return !this.links(t.id).some((l) => l.kind === "date" && (this.dates.find((d) => d.id === l.ref)?.until ?? 0) > now);
+  }
+  /** The newest first, and after all of them those that are quiet. */
+  ranked(who?: string, now = Date.now()): (Thing & { quiet: boolean })[] {
+    return this.list(who).map((t) => ({ ...t, quiet: this.quiet(t, now) })).sort((a, b) => Number(a.quiet) - Number(b.quiet));
+  }
   session(address: string): Session | undefined { return this.from.sessions().find((x) => x.address === address); }
   person(key: string): Folk | undefined { return this.folk.find((p) => p.keys.includes(key)); }
 
@@ -255,7 +269,7 @@ export class Matters {
     return out.slice(0, most);
   }
 }
-const MONTH = 30 * 86_400_000;
+const WEEK = 7 * 86_400_000, MONTH = 30 * 86_400_000;
 /** How many words of their own the pieces make: neighbouring pairs of characters are one. */
 const apart = (list: readonly string[]): number => list.filter((w) => !(PAIR.test(w) && list.some((v) => v !== w && PAIR.test(v) && [...v][1] === [...w][0]))).length;
 /** How dates are given to matters: another value has it done anew. */

@@ -204,10 +204,20 @@ func (m *Model) allThings() {
 			button(t.All, nil, bare, func() { m.With("", "") })
 		})
 	})
-	of := func(done bool) func() []desk.Thing {
+	const open, settled, asleep = 0, 1, 2
+	at := func(x desk.Thing) int {
+		switch {
+		case x.State == "done":
+			return settled
+		case x.Quiet:
+			return asleep
+		}
+		return open
+	}
+	of := func(part int) func() []desk.Thing {
 		return func() (out []desk.Thing) {
 			for _, x := range m.memo.Get().List.Matters {
-				if (x.State == "done") == done {
+				if at(x) == part {
 					out = append(out, x)
 				}
 			}
@@ -217,10 +227,12 @@ func (m *Model) allThings() {
 	for _, part := range []struct {
 		title string
 		list  func() []desk.Thing
-	}{{t.Open, of(false)}, {t.Settled, of(true)}} {
+	}{{t.Open, of(open)}, {t.Settled, of(settled)}, {t.Quiet, of(asleep)}} { // what is quiet is not over, so it has a place of its own
 		ui.Show(func() bool { return len(part.list()) > 0 }, func() {
 			section(part.title, func() {
-				ui.For(part.list, func(x desk.Thing) string { return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Waits, x.To.Unix()) }, func(x desk.Thing) {
+				ui.For(part.list, func(x desk.Thing) string {
+					return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Quiet, x.Waits, x.To.Unix())
+				}, func(x desk.Thing) {
 					between(func() bool { l := part.list(); return len(l) == 0 || l[0].ID == x.ID })
 					m.thingRow(x)
 				})
@@ -378,14 +390,17 @@ func (m *Model) thing(id string) {
 				ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
 					ui.Text(func() string { return now().Outcome }).Style(strong, s.FontSize(14)).Selectable()
 					ui.Text(func() string {
-						x := now()
+						x, note := now(), t.Going
 						switch {
 						case x.State == "done":
 							return t.Done
 						case x.Waits != "":
-							return m.waitsFor(x.Waits)
+							note = m.waitsFor(x.Waits)
 						}
-						return t.Going
+						if x.Quiet {
+							return dotted(note, t.Quiet)
+						}
+						return note
 					}).Style(small)
 				})
 			})
