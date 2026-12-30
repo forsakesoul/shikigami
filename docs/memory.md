@@ -20,7 +20,7 @@ It works with any chat app, with several, and with none: what your agent session
 | --- | --- |
 | Matters, and what came of them | The [daily report](oncall.md). Without daily reports there are no matters, and the page says so. |
 | People | The People page. Work and private life stay apart, as they do there. |
-| Dates | The Dates page. One belongs to a matter when it was agreed in the same chat and is about the same thing. |
+| Dates | The Dates page. One belongs to a matter when it is about the same thing, whichever chat it was agreed in. From another chat, more of the words have to fit. |
 | Sessions | The Claude Code and Codex sessions that worked on it |
 | Notes | Your memory-use notes, if you have them. A note belongs to a matter when a session of it named the file and the note is about the same thing. |
 

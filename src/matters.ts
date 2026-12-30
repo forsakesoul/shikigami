@@ -10,7 +10,7 @@ import { secretive } from "./secretive.ts";
 export type Circle = "work" | "life";
 export type Kind = "person" | "session" | "chat" | "note" | "date";
 /** Why two things belong together. The app says it in the user's language. */
-export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed";
+export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed" | "about";
 export interface Link { kind: Kind; ref: string; app: string; name: string; at: number; why: Why }
 /** One day of a matter: what came of it then. */
 export interface Step { at: number; text: string; where: string; app: string; chat: string; session: string; sessionName: string }
@@ -18,8 +18,8 @@ export interface Thing { id: string; title: string; outcome: string; state: Matt
 export interface Folk { key: string; /** All their accounts. */ keys: string[]; name: string; /** What else they are called. */ names: string[]; about: string }
 export interface Page { /** Path in the notes. */ path: string; title: string; text: string; at: number }
 export interface Session { id: string; /** What the reports call it. */ address: string; title: string; dir: string; last: number }
-/** A date that was agreed on. chat: where, as a link has it. */
-export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number }
+/** A date that was agreed on. chat: where, as a link has it. who: the name of whoever said it, empty for the user. */
+export interface Agreed { id: string; title: string; line: string; app: string; chat: string; at: number; who?: string }
 export interface Sources {
   reports(): Report[];
   dates?(): Agreed[];
@@ -97,7 +97,7 @@ export class Matters {
       const fresh = this.takeList("note", notes.map((n) => ({ ref: n.path, title: n.title, body: n.text.split("\n").filter((l) => !secretive(l)).join("\n") })));
       this.cite(notes, changed, fresh);
       const came = this.takeList("date", dates.map((d) => ({ ref: d.id, title: d.title, body: d.line })));
-      if (changed.size > 0 || came.size > 0) this.agree(dates);
+      if (changed.size > 0 || came.size > 0 || this.mark("agree") !== AGREE) { this.agree(dates, people); this.setMark("agree", AGREE); }
     })();
     this.folk = people;
     this.dates = dates;
@@ -164,12 +164,30 @@ export class Matters {
     }
   }
 
-  /** A date belongs to a matter when it was agreed in the same chat and is about the same. */
-  private agree(dates: Agreed[]): void {
-    this.db.query("delete from link where why='agreed'").run();
-    for (const t of this.list()) {
-      const chats = new Set(this.links(t.id).filter((l) => l.kind === "chat").map((l) => l.ref)), words = new Set(asked(t.title));
-      for (const d of dates) if (chats.has(d.chat) && Math.abs(d.at - t.to) < MONTH && alike(words, new Set(asked(d.title)))) this.link(t.id, { kind: "date", ref: d.id, app: d.app, name: d.title, at: d.at, why: "agreed" });
+  /** A date belongs to a matter that it is about, whichever chat it was agreed in. In a chat of the matter, or from
+   * somebody who is in it, two words of it are enough; from anywhere else it takes most of them. Words that are in many
+   * matters say little. Of several matters only those that fit best get it. */
+  private agree(dates: readonly Agreed[], people: readonly Folk[]): void {
+    this.db.query("delete from link where kind='date'").run();
+    const called = new Map(people.flatMap((p) => p.keys.map((k) => [k, [p.name, ...p.names]] as const))), often = new Map<string, number>();
+    const all = this.list().map((t) => {
+      const links = this.links(t.id), first = (this.db.query("select title from matter where id=?").get(t.id) as { title: string }).title;
+      const title = new Set(asked(t.title + "\n" + first)), whole = new Set([...title, ...asked(this.steps(t.id).map((s) => s.text).join("\n"))]);
+      for (const w of whole) often.set(w, (often.get(w) ?? 0) + 1);
+      return { t, title, whole, chats: new Set(links.filter((l) => l.kind === "chat").map((l) => l.ref)), names: new Set(links.filter((l) => l.kind === "person").flatMap((l) => [l.name, ...(called.get(l.ref) ?? [])])) };
+    });
+    const weigh = (words: Iterable<string>) => { let n = 0; for (const w of words) n += Math.log(1 + all.length / (often.get(w) ?? 1)); return n; };
+    for (const d of dates) {
+      const words = asked(d.title), full = weigh(words), fits: { id: string; near: boolean; score: number }[] = [];
+      for (const x of all) {
+        if (d.at < x.t.from - MONTH || d.at > x.t.to + MONTH) continue;
+        const near = x.chats.has(d.chat) || (!!d.who && x.names.has(d.who)), own = words.filter((w) => x.title.has(w)), any = words.filter((w) => x.whole.has(w));
+        const score = own.length === 0 ? 0 : Math.max(weigh(own) / Math.min(full, weigh(x.title)), weigh(any) / full);
+        // Two pairs of Chinese characters may be one word of three, such as "review meeting": elsewhere that is too little.
+        if (near ? (any.length >= 2 && score >= 0.6) || (apart(any) >= 2 && score >= 0.35) : (any.length >= 3 || own.filter((w) => !PAIR.test(w)).length >= 2) && score >= 0.7) fits.push({ id: x.t.id, near, score });
+      }
+      const near = fits.some((f) => f.near), best = Math.max(...fits.filter((f) => f.near === near).map((f) => f.score));
+      for (const f of fits) if (f.near === near && f.score >= best * 0.8) this.link(f.id, { kind: "date", ref: d.id, app: d.app, name: d.title, at: d.at, why: this.db.query("select 1 from link where matter=? and kind='chat' and ref=?").get(f.id, d.chat) ? "agreed" : "about" });
     }
   }
 
@@ -238,8 +256,10 @@ export class Matters {
   }
 }
 const MONTH = 30 * 86_400_000;
-/** Most of the shorter one is in the other, and more than one word. */
-const alike = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].filter((x) => b.has(x)).length >= Math.max(2, Math.ceil(Math.min(a.size, b.size) * 0.6));
+/** How many words of their own the pieces make: neighbouring pairs of characters are one. */
+const apart = (list: readonly string[]): number => list.filter((w) => !(PAIR.test(w) && list.some((v) => v !== w && PAIR.test(v) && [...v][1] === [...w][0]))).length;
+/** How dates are given to matters: another value has it done anew. */
+const AGREE = "2";
 /** The line of a note that says most of what was asked, never one with a password in it. */
 function bestLine(text: string, q: readonly string[]): string {
   let best = "", most = 0;

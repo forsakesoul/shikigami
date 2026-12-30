@@ -56,7 +56,7 @@ type Tie struct {
 	// Ref is what Untie takes, ID what opens it, empty for what is gone.
 	Ref, ID, App, Name string
 	At                 time.Time
-	Why                string // with, named, asked, worked, cited or agreed
+	Why                string // with, named, asked, worked, cited, agreed or about
 }
 
 // Hit is something that was found.

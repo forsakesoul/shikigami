@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Memory links a date to the matter it is about,** also when it was agreed in another chat or another chat app.
+
 ## 0.31.1
 
 - **How to reply…**, in the "…" menu of a chat, on a phone too. Careful: you see every message first, in the list of who waits, and it goes out when you press Send. Normal is as before. Small talk, for groups that on-call answers: it also joins in now and then, up to 20 messages an hour.
